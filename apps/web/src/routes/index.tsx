@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   VFPageContainer,
   VFStatCard,
@@ -358,18 +357,6 @@ export function DashboardPage() {
     setLogoError(false);
   }, [schoolProfile.customLogoUrl]);
 
-  // Hero Welcome Banner <-> KPI Stats Slider (shows Welcome on every load, then glides to Stats after 3.5s)
-  const [activeTopSlide, setActiveTopSlide] = React.useState<'welcome' | 'stats'>('welcome');
-  const [isSliderHovered, setIsSliderHovered] = React.useState(false);
-
-  React.useEffect(() => {
-    if (activeTopSlide !== 'welcome' || isSliderHovered) return;
-    const timer = setTimeout(() => {
-      setActiveTopSlide('stats');
-    }, 3500);
-    return () => clearTimeout(timer);
-  }, [activeTopSlide, isSliderHovered]);
-
   const renderSchoolLogo = (preset?: string) => {
     switch (preset) {
       case 'shield':
@@ -528,7 +515,7 @@ export function DashboardPage() {
         <VFStatCard
           {...kpiProps}
           showTopBar={false}
-          className="h-full hover:bg-slate-50/70 rounded-[4px] shadow-xs transition-all"
+          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
         />
       </div>
     );
@@ -549,128 +536,65 @@ export function DashboardPage() {
 
   return (
     <VFPageContainer>
-      {/* ── UNIFIED HERO / KPI STATS SLIDER (Welcome Banner glides into KPI Stat Cards) ── */}
-      <div
-        className="w-full relative"
-        onMouseEnter={() => setIsSliderHovered(true)}
-        onMouseLeave={() => setIsSliderHovered(false)}
-      >
-        <div className="relative w-full overflow-hidden rounded-[4px]">
-          <AnimatePresence mode="wait" initial={false}>
-            {activeTopSlide === 'welcome' ? (
-              <motion.div
-                key="welcome-slide"
-                initial={{ opacity: 0, x: -32 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -40 }}
-                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="w-full min-h-[112px] relative overflow-hidden rounded-[4px] border border-orange-500/40 hover:border-orange-400/70 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 sm:px-5 sm:py-3.5 shadow-md shadow-orange-950/20 text-white flex items-center transition-all duration-200 group"
-              >
-                {/* Subtle ambient light glow */}
-                <div
-                  className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 z-0"
-                  style={{
-                    background: 'radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, transparent 70%)',
-                  }}
-                  aria-hidden="true"
+      {/* ── UNIFIED ORANGE SCHOOL HERO + KPI STATS CARD ── */}
+      <div className="w-full relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 p-3 sm:p-4 shadow-md shadow-orange-950/20 text-white space-y-3">
+        {/* Subtle ambient light glow */}
+        <div
+          className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 z-0"
+          style={{
+            background: 'radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, transparent 70%)',
+          }}
+          aria-hidden="true"
+        />
+
+        {/* Top Row: School Logo, Identity & Live Clock */}
+        <div className="relative z-10 w-full flex flex-col md:flex-row md:items-center justify-between gap-3">
+          {/* Left: School Logo & Institutional Details */}
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+            <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+              {schoolProfile.customLogoUrl && !logoError ? (
+                <img
+                  src={schoolProfile.customLogoUrl}
+                  alt={schoolProfile.name}
+                  onError={() => setLogoError(true)}
+                  className="h-full w-full object-contain p-1"
                 />
+              ) : (
+                renderSchoolLogo(schoolProfile.logoPreset)
+              )}
+            </div>
 
-                <div className="relative z-10 w-full flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  {/* Left: School Logo & Institutional Details */}
-                  <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-                    <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-                      {schoolProfile.customLogoUrl && !logoError ? (
-                        <img
-                          src={schoolProfile.customLogoUrl}
-                          alt={schoolProfile.name}
-                          onError={() => setLogoError(true)}
-                          className="h-full w-full object-contain p-1"
-                        />
-                      ) : (
-                        renderSchoolLogo(schoolProfile.logoPreset)
-                      )}
-                    </div>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl lg:text-2xl font-black text-white tracking-tight leading-snug truncate">
+                {schoolProfile.name}
+              </h1>
 
-                    <div className="min-w-0">
-                      <h1 className="text-lg sm:text-xl lg:text-2xl font-black text-white tracking-tight leading-snug truncate">
-                        {schoolProfile.name}
-                      </h1>
+              {schoolProfile.tagline && (
+                <p className="text-xs sm:text-[13px] text-orange-100 font-medium leading-snug truncate mt-0.5">
+                  {schoolProfile.tagline}
+                </p>
+              )}
 
-                      {schoolProfile.tagline && (
-                        <p className="text-xs sm:text-[13px] text-orange-100 font-medium leading-snug truncate mt-0.5">
-                          {schoolProfile.tagline}
-                        </p>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] sm:text-xs text-orange-100/90 font-medium">
-                        {schoolProfile.affiliation && (
-                          <span className="px-1.5 py-0.5 rounded-[3px] bg-white/15 border border-white/25 text-white font-semibold text-[11px]">
-                            {schoolProfile.affiliation}
-                          </span>
-                        )}
-                        {schoolProfile.city && <span>{schoolProfile.city}</span>}
-                        {schoolProfile.city && activeSession && <span>•</span>}
-                        {activeSession && <span>{activeSession}</span>}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right: Academic Date & Live Time */}
-                  <LiveClock isHindi={isHindi} />
-                </div>
-
-                {/* Subtle bottom auto-slide progress indicator */}
-                {!isSliderHovered && (
-                  <motion.div
-                    initial={{ scaleX: 1 }}
-                    animate={{ scaleX: 0 }}
-                    transition={{ duration: 3.5, ease: 'linear' }}
-                    style={{ transformOrigin: 'left' }}
-                    className="absolute bottom-0 inset-x-0 h-[2px] bg-white/70 pointer-events-none"
-                  />
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] sm:text-xs text-orange-100/90 font-medium">
+                {schoolProfile.affiliation && (
+                  <span className="px-1.5 py-0.5 rounded-[3px] bg-white/15 border border-white/25 text-white font-semibold text-[11px]">
+                    {schoolProfile.affiliation}
+                  </span>
                 )}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="stats-slide"
-                initial={{ opacity: 0, x: 40 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 32 }}
-                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3 min-h-[112px] items-stretch"
-              >
-                {currentKpis.map((kpiId) => renderKpiCard(kpiId))}
-              </motion.div>
-            )}
-          </AnimatePresence>
+                {schoolProfile.city && <span>{schoolProfile.city}</span>}
+                {schoolProfile.city && activeSession && <span>•</span>}
+                {activeSession && <span>{activeSession}</span>}
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Academic Date & Live Time */}
+          <LiveClock isHindi={isHindi} />
         </div>
 
-        {/* Minimal Slider Dots — centered inside the exact 10px/12px section gap so vertical spacing matches all other gaps */}
-        <div className="absolute inset-x-0 top-full h-2.5 sm:h-3 flex items-center justify-center gap-1.5 z-10">
-          <button
-            type="button"
-            onClick={() => setActiveTopSlide('welcome')}
-            aria-label={isHindi ? 'स्कूल वेलकम बैनर दिखाएं' : 'Show school welcome banner'}
-            title={isHindi ? 'स्कूल वेलकम बैनर' : 'School Welcome Banner'}
-            className={cn(
-              'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
-              activeTopSlide === 'welcome'
-                ? 'w-5 bg-primary'
-                : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-            )}
-          />
-          <button
-            type="button"
-            onClick={() => setActiveTopSlide('stats')}
-            aria-label={isHindi ? 'लाइव स्टैट्स दिखाएं' : 'Show live KPI stats'}
-            title={isHindi ? 'लाइव स्टैट्स' : 'Live KPI Stats'}
-            className={cn(
-              'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
-              activeTopSlide === 'stats'
-                ? 'w-5 bg-primary'
-                : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-            )}
-          />
+        {/* Bottom Row: 4 KPI Stats Cards inside the same orange card */}
+        <div className="relative z-10 pt-3 border-t border-white/20 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3 items-stretch">
+          {currentKpis.map((kpiId) => renderKpiCard(kpiId))}
         </div>
       </div>
 
@@ -706,36 +630,29 @@ export function DashboardPage() {
                     key={action.id}
                     to={action.route}
                     className={cn(
-                      'aspect-square relative overflow-hidden p-2 rounded-[4px] border border-border bg-white hover:bg-slate-50/90 transition-all duration-200 flex flex-col items-center justify-between text-center group/shortcut shadow-xs hover:shadow-md cursor-pointer',
+                      'aspect-square relative overflow-hidden p-2 rounded-[4px] border border-border bg-white hover:bg-slate-50/90 transition-all duration-200 flex flex-col items-center justify-center gap-2 text-center group/shortcut shadow-xs hover:shadow-md cursor-pointer',
                       style.cardHover
                     )}
                   >
                     <div
                       className="absolute inset-0 pointer-events-none transition-opacity duration-300 opacity-35 group-hover/shortcut:opacity-80"
                       style={{
-                        background: `radial-gradient(circle at 50% 32%, ${style.glow} 0%, rgba(255, 255, 255, 0) 68%)`,
+                        background: `radial-gradient(circle at 50% 38%, ${style.glow} 0%, rgba(255, 255, 255, 0) 68%)`,
                       }}
                     />
 
-                    <div className="relative z-1 flex-1 flex items-center justify-center w-full my-auto">
-                      <div
-                        className={cn(
-                          'w-11 h-11 sm:w-12 sm:h-12 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5',
-                          style.plate
-                        )}
-                      >
-                        <Icon className={cn('w-5 h-5 sm:w-6 sm:h-6 transition-colors shrink-0', style.icon)} strokeWidth={2} />
-                      </div>
+                    <div
+                      className={cn(
+                        'relative z-1 w-11 h-11 sm:w-12 sm:h-12 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5 shrink-0',
+                        style.plate
+                      )}
+                    >
+                      <Icon className={cn('w-5 h-5 sm:w-6 sm:h-6 transition-colors shrink-0', style.icon)} strokeWidth={2} />
                     </div>
 
-                    <div className="relative z-1 w-full pt-1">
-                      <p className={cn('text-[11.5px] sm:text-xs font-extrabold text-foreground transition-colors leading-tight truncate px-0.5', style.titleHover)}>
-                        {isHindi ? action.hindiLabel : action.label}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground font-medium mt-0.5 truncate px-0.5">
-                        {isHindi ? action.hindiDesc : action.desc}
-                      </p>
-                    </div>
+                    <p className={cn('relative z-1 w-full text-xs font-extrabold text-foreground transition-colors leading-tight truncate px-1', style.titleHover)}>
+                      {isHindi ? action.hindiLabel : action.label}
+                    </p>
                   </Link>
                 );
               })}
@@ -797,20 +714,27 @@ export function DashboardPage() {
                       className={cn(
                         'px-2.5 py-2 rounded-[4px] border transition-colors cursor-pointer flex items-center gap-2',
                         !item.read
-                          ? 'bg-orange-50/70 border-orange-200 hover:border-orange-300'
-                          : 'bg-slate-50/70 border-border hover:bg-slate-100/70'
+                          ? 'bg-orange-50 border-orange-300 hover:bg-orange-100/70'
+                          : 'bg-slate-50/60 border-border hover:bg-slate-100/70'
                       )}
                     >
                       {renderNotifIcon(item.type)}
-                      <p className="text-xs font-semibold text-foreground truncate flex-1 min-w-0">
+                      <p
+                        className={cn(
+                          'text-xs truncate flex-1 min-w-0',
+                          !item.read ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'
+                        )}
+                      >
                         {item.title}
                       </p>
-                      <span className="text-[10px] text-slate-500 whitespace-nowrap shrink-0">
+                      <span
+                        className={cn(
+                          'text-[10px] whitespace-nowrap shrink-0',
+                          !item.read ? 'text-orange-700 font-semibold' : 'text-slate-400'
+                        )}
+                      >
                         {formatRelativeTime(item.createdAt || Date.now(), isHindi)}
                       </span>
-                      {!item.read && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
-                      )}
                     </div>
                   ))
                 )}
@@ -881,20 +805,27 @@ export function DashboardPage() {
                 className={cn(
                   'px-3 py-2 rounded-[4px] border transition-colors cursor-pointer flex items-center gap-2.5',
                   !item.read
-                    ? 'bg-orange-50/70 border-orange-200 hover:border-orange-300'
-                    : 'bg-slate-50/70 border-border hover:bg-slate-100/70'
+                    ? 'bg-orange-50 border-orange-300 hover:bg-orange-100/70'
+                    : 'bg-slate-50/60 border-border hover:bg-slate-100/70'
                 )}
               >
                 {renderNotifIcon(item.type)}
-                <p className="text-xs font-semibold text-foreground truncate flex-1 min-w-0">
+                <p
+                  className={cn(
+                    'text-xs truncate flex-1 min-w-0',
+                    !item.read ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'
+                  )}
+                >
                   {item.title}
                 </p>
-                <span className="text-[10px] text-slate-500 whitespace-nowrap shrink-0">
+                <span
+                  className={cn(
+                    'text-[10px] whitespace-nowrap shrink-0',
+                    !item.read ? 'text-orange-700 font-semibold' : 'text-slate-400'
+                  )}
+                >
                   {formatRelativeTime(item.createdAt || Date.now(), isHindi)}
                 </span>
-                {!item.read && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
-                )}
               </div>
             ))
           )}
