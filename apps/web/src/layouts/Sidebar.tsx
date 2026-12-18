@@ -111,47 +111,48 @@ export function Sidebar() {
 
   // Unified fixed expanded width ensuring both English and Devanagari Hindi labels fit comfortably
   const expandedWidth = 240;
+  const collapsedWidth = 68;
 
   return (
     <aside
-      className="flex flex-col h-full bg-white border-r border-border transition-[width] duration-300 ease-in-out relative z-40 shrink-0 select-none overflow-hidden"
+      className="flex flex-col h-full bg-white border-r border-border transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] relative z-40 shrink-0 select-none overflow-hidden"
       style={{
-        width: sidebarExpanded ? `${expandedWidth}px` : '68px',
-        minWidth: sidebarExpanded ? `${expandedWidth}px` : '68px',
+        width: sidebarExpanded ? `${expandedWidth}px` : `${collapsedWidth}px`,
       }}
     >
-      {/* ── HEADER ── 64px height, perfectly centered in collapsed mode */}
-      <div
-        className={cn(
-          'flex h-[64px] items-center border-b border-border bg-white relative shrink-0 transition-all duration-300',
-          sidebarExpanded ? 'px-4 justify-start' : 'px-0 justify-center'
-        )}
-      >
-        {/* Logo: strictly centered when collapsed at x = 34px */}
+      {/* ── HEADER ── 64px height; 18px left padding keeps 32px logo dead-center at 68px collapsed width */}
+      <div className="flex h-[64px] items-center justify-start px-[18px] border-b border-border bg-white relative shrink-0 overflow-hidden">
+        {/* Logo: strictly centered at x = 34px in both states (zero horizontal jump) */}
         <div className="h-8 w-8 min-w-[32px] shrink-0 flex items-center justify-center overflow-hidden">
           <img src="/logo.png" alt="VidyaFlow Logo" className="h-8 w-8 object-contain" />
         </div>
 
-        {/* Brand text */}
-        {sidebarExpanded && (
-          <div className="flex flex-col min-w-0 overflow-hidden whitespace-nowrap ml-3">
-            <span className="text-[17px] font-black tracking-tight leading-none text-foreground">
-              Vidya<span className="text-primary">Flow</span>
-            </span>
-          </div>
-        )}
+        {/* Brand text: fades and collapses smoothly without unmounting mid-transition */}
+        <div
+          aria-hidden={!sidebarExpanded}
+          className={cn(
+            'flex flex-col min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+            sidebarExpanded
+              ? 'ml-3 opacity-100 max-w-[150px] translate-x-0'
+              : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
+          )}
+        >
+          <span className="text-[17px] font-black tracking-tight leading-none text-foreground">
+            Vidya<span className="text-primary">Flow</span>
+          </span>
+        </div>
       </div>
 
-      {/* ── NAV LIST ── perfectly centered with identical 4-side padding in collapsed mode */}
-      <div className={cn('flex-1 overflow-y-auto no-scrollbar py-3', sidebarExpanded ? 'px-3.5' : 'px-0')}>
+      {/* ── NAV LIST ── consistent px-3.5 (14px) + px-[10px] + 1px border keeps 18px icons centered at x = 34px */}
+      <div className="flex-1 overflow-y-auto no-scrollbar py-3 px-3.5">
         {NAVIGATION_GROUPS.map((group, groupIdx) => (
           <div key={groupIdx}>
             {/* Divider between navigation groups */}
             {groupIdx > 0 && (
-              <div className={cn('h-[1px] bg-border my-2.5', sidebarExpanded ? '-mx-3.5' : 'w-full')} />
+              <div className="h-[1px] bg-border my-2.5 -mx-3.5" />
             )}
 
-            <div className={cn('flex flex-col gap-1.5', !sidebarExpanded && 'items-center')}>
+            <div className="flex flex-col gap-1.5">
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const label = t(item.labelKey);
@@ -166,29 +167,32 @@ export function Sidebar() {
                     to={item.route}
                     title={!sidebarExpanded ? label : undefined}
                     className={cn(
-                      'flex items-center h-10 rounded-[4px] border outline-none overflow-hidden transition-all duration-150',
-                      sidebarExpanded
-                        ? 'w-full px-3 justify-start'
-                        : 'w-10 h-10 justify-center p-0',
+                      'flex items-center w-full h-10 px-[10px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
                       isActive
                         ? 'bg-orange-50 border-orange-200 text-orange-700 font-bold shadow-xs'
                         : 'border-transparent text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
                     )}
                   >
-                    {/* Icon: always visible, fixed 18px */}
+                    {/* Icon: always visible, fixed 18px, never shifts horizontally */}
                     <Icon
                       className={cn(
-                        'shrink-0 h-[18px] w-[18px]',
+                        'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
                         isActive ? 'text-orange-600' : 'text-slate-500'
                       )}
                     />
 
-                    {/* Label: only rendered when sidebar is expanded for clean zero-offset centering when collapsed */}
-                    {sidebarExpanded && (
-                      <span className="text-sm leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate ml-2.5">
-                        {label}
-                      </span>
-                    )}
+                    {/* Label: smoothly fades and collapses width in sync with sidebar */}
+                    <span
+                      aria-hidden={!sidebarExpanded}
+                      className={cn(
+                        'text-sm leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                        sidebarExpanded
+                          ? 'ml-2.5 opacity-100 max-w-[165px] translate-x-0'
+                          : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
+                      )}
+                    >
+                      {label}
+                    </span>
                   </Link>
                 );
               })}
@@ -197,46 +201,52 @@ export function Sidebar() {
         ))}
       </div>
 
-      {/* ── BOTTOM USER PROFILE CARD ── perfectly centered in collapsed mode */}
-      <div className={cn('border-t border-border bg-white shrink-0 py-3', sidebarExpanded ? 'px-3.5' : 'px-0')}>
+      {/* ── BOTTOM USER PROFILE CARD ── px-3.5 (14px) + px-1 (4px) keeps 32px avatar centered at x = 34px */}
+      <div className="border-t border-border bg-white shrink-0 py-3 px-3.5">
         <div
-          className={cn(
-            'flex items-center h-10 overflow-hidden rounded-[4px] cursor-pointer hover:bg-slate-100/80 transition-colors',
-            sidebarExpanded ? 'w-full px-2 justify-start' : 'w-10 h-10 mx-auto justify-center p-0'
-          )}
+          className="flex items-center h-10 w-full px-1 justify-start overflow-hidden rounded-[4px] cursor-pointer hover:bg-slate-100/80 transition-colors duration-200"
           onClick={() => {
             if (!sidebarExpanded) setIsLogoutModalOpen(true);
           }}
           title={!sidebarExpanded ? `${displayName} (${roleLabel}) - Click to Sign Out` : undefined}
         >
-          {/* Avatar: strictly 32px, centered when collapsed */}
+          {/* Avatar: strictly 32px, centered when collapsed without jumping */}
           <div className="h-8 w-8 min-w-[32px] max-w-[32px] shrink-0 flex items-center justify-center">
             <VFAvatar fallback={displayName} size="sm" className="h-8 w-8 text-xs font-bold rounded-[4px] bg-orange-50 text-orange-700 border border-orange-200" />
           </div>
 
-          {/* User info: visible when expanded */}
-          {sidebarExpanded && (
-            <div className="flex flex-col min-w-0 overflow-hidden whitespace-nowrap ml-2.5">
-              <p className="text-xs font-bold text-foreground truncate leading-none">{displayName}</p>
-              <p className="text-[10px] text-muted-foreground font-semibold truncate mt-[3px]">{roleLabel}</p>
-            </div>
-          )}
+          {/* User info: fades and collapses smoothly */}
+          <div
+            aria-hidden={!sidebarExpanded}
+            className={cn(
+              'flex flex-col min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+              sidebarExpanded
+                ? 'ml-2.5 opacity-100 flex-1 max-w-[140px] translate-x-0'
+                : 'ml-0 opacity-0 flex-none max-w-0 -translate-x-1 pointer-events-none'
+            )}
+          >
+            <p className="text-xs font-bold text-foreground truncate leading-none">{displayName}</p>
+            <p className="text-[10px] text-muted-foreground font-semibold truncate mt-[3px]">{roleLabel}</p>
+          </div>
 
-          {/* Sign-out button: visible when expanded */}
-          {sidebarExpanded && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsLogoutModalOpen(true);
-              }}
-              title="Sign Out of VidyaFlow"
-              aria-label="Sign Out of VidyaFlow"
-              className="ml-auto text-slate-500 hover:text-rose-600 p-1.5 rounded-[4px] hover:bg-rose-50 transition-colors duration-200 shrink-0 cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          )}
+          {/* Sign-out button: smoothly fades and collapses */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsLogoutModalOpen(true);
+            }}
+            tabIndex={sidebarExpanded ? 0 : -1}
+            aria-hidden={!sidebarExpanded}
+            title="Sign Out of VidyaFlow"
+            aria-label="Sign Out of VidyaFlow"
+            className={cn(
+              'text-slate-500 hover:text-rose-600 rounded-[4px] hover:bg-rose-50 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 cursor-pointer overflow-hidden flex items-center justify-center',
+              sidebarExpanded ? 'ml-auto w-7 h-7 opacity-100 scale-100' : 'ml-0 w-0 h-7 opacity-0 scale-90 pointer-events-none'
+            )}
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+          </button>
         </div>
       </div>
 
