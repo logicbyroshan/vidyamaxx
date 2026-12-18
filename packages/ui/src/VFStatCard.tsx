@@ -88,7 +88,7 @@ export function VFStatCard({
   return (
     <div
       className={cn(
-        "rounded-[4px] border bg-card p-3 sm:p-3.5 text-card-foreground flex flex-col justify-center relative overflow-hidden transition-all duration-200 group min-w-0 shadow-xs",
+        "rounded-[4px] border bg-card p-3 text-card-foreground flex flex-col justify-center relative overflow-hidden transition-all duration-200 group min-w-0 shadow-xs",
         accent ? accent.card : "border-border hover:border-slate-300",
         className
       )}

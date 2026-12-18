@@ -91,7 +91,7 @@ export function Header({ onSearchClick }: HeaderProps) {
   }, [isSessionMenuOpen, isBranchMenuOpen]);
 
   return (
-    <header className="h-[64px] border-b border-border bg-white/95 backdrop-blur-md flex items-center justify-between px-4 sticky top-0 z-20 shrink-0 select-none">
+    <header className="h-[64px] border-b border-border bg-white/95 backdrop-blur-md flex items-center justify-between px-2.5 sm:px-3 sticky top-0 z-20 shrink-0 select-none">
       {/* Left: Sidebar Toggle + Academic Session Dropdown */}
       <div className="flex items-center gap-2.5">
         {/* Sidebar Toggle — same square box as Search/Notification buttons */}

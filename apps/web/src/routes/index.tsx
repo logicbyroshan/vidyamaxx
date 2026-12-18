@@ -551,7 +551,7 @@ export function DashboardPage() {
     <VFPageContainer>
       {/* ── UNIFIED HERO / KPI STATS SLIDER (Welcome Banner glides into KPI Stat Cards) ── */}
       <div
-        className="w-full space-y-1.5"
+        className="w-full relative"
         onMouseEnter={() => setIsSliderHovered(true)}
         onMouseLeave={() => setIsSliderHovered(false)}
       >
@@ -564,7 +564,7 @@ export function DashboardPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -40 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="w-full min-h-[112px] relative overflow-hidden rounded-[4px] border border-orange-500/40 hover:border-orange-400/70 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-4 sm:px-5 sm:py-4 lg:px-6 shadow-md shadow-orange-950/20 text-white flex items-center transition-all duration-200 group"
+                className="w-full min-h-[112px] relative overflow-hidden rounded-[4px] border border-orange-500/40 hover:border-orange-400/70 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 sm:px-5 sm:py-3.5 shadow-md shadow-orange-950/20 text-white flex items-center transition-all duration-200 group"
               >
                 {/* Subtle ambient light glow */}
                 <div
@@ -637,7 +637,7 @@ export function DashboardPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 32 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 min-h-[112px] items-stretch"
+                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3 min-h-[112px] items-stretch"
               >
                 {currentKpis.map((kpiId) => renderKpiCard(kpiId))}
               </motion.div>
@@ -645,8 +645,8 @@ export function DashboardPage() {
           </AnimatePresence>
         </div>
 
-        {/* Minimal Slider Dots — allows manual peek back to Welcome Banner or immediate switch to Stats */}
-        <div className="flex items-center justify-center gap-1.5">
+        {/* Minimal Slider Dots — centered inside the exact 10px/12px section gap so vertical spacing matches all other gaps */}
+        <div className="absolute inset-x-0 top-full h-2.5 sm:h-3 flex items-center justify-center gap-1.5 z-10">
           <button
             type="button"
             onClick={() => setActiveTopSlide('welcome')}
@@ -774,7 +774,7 @@ export function DashboardPage() {
             >
               {/* Scrollable Pure Notifications List */}
               <div
-                className="space-y-1.5 overflow-y-auto flex-1 min-h-0 lg:h-0 max-h-[380px] lg:max-h-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                className="space-y-2 overflow-y-auto flex-1 min-h-0 lg:h-0 max-h-[380px] lg:max-h-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {sortedNotifications.length === 0 ? (
@@ -859,7 +859,7 @@ export function DashboardPage() {
           </div>
         }
       >
-        <div className="space-y-1.5 max-h-[380px] overflow-y-auto no-scrollbar">
+        <div className="space-y-2 max-h-[380px] overflow-y-auto no-scrollbar">
           {sortedNotifications.length === 0 ? (
             <div className="py-10 text-center text-xs text-muted-foreground">
               <Bell className="h-6 w-6 text-primary/60 mx-auto mb-2" />
