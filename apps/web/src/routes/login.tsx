@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { Toaster, toast } from 'sonner';
 import {
   Eye,
@@ -68,6 +68,25 @@ function ProfessionalAuthPage() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [rememberMe, setRememberMe] = React.useState(true);
   const [isLoading, setIsLoading] = React.useState(false);
+
+  // Subtle GPU-accelerated 3D glass card pointer tilt
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  const pointerX = useMotionValue(0);
+  const pointerY = useMotionValue(0);
+  const tiltRotateX = useSpring(useTransform(pointerY, [-0.5, 0.5], [2.2, -2.2]), { stiffness: 180, damping: 24 });
+  const tiltRotateY = useSpring(useTransform(pointerX, [-0.5, 0.5], [-2.2, 2.2]), { stiffness: 180, damping: 24 });
+
+  const handleCardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = cardRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    pointerX.set((e.clientX - rect.left) / rect.width - 0.5);
+    pointerY.set((e.clientY - rect.top) / rect.height - 0.5);
+  };
+
+  const handleCardMouseLeave = () => {
+    pointerX.set(0);
+    pointerY.set(0);
+  };
 
   const showToast = React.useCallback(
     (type: 'error' | 'success', message: string) => {
@@ -198,24 +217,21 @@ function ProfessionalAuthPage() {
           className: 'font-sans border-0 bg-transparent p-0 shadow-none',
         }}
       />
-      {/* Dusk Campus Background Image + Darkening Gradient Overlay */}
+      {/* Dusk Campus Background Image + Subtle Dark Vignette */}
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-[1.02] pointer-events-none"
         style={{ backgroundImage: "url('/login-bg.jpg')" }}
         aria-hidden="true"
       />
       <div
-        className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/62 to-black/88 pointer-events-none"
+        className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/48 to-black/75 pointer-events-none"
         aria-hidden="true"
       />
-      {/* Subtle Ambient Warm Highlight */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_-15%,rgba(234,88,12,0.14),transparent_68%)] pointer-events-none" />
-      <div className="absolute -bottom-32 -right-32 w-80 h-80 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* ═══════════════════════════════════════════════════════════════════════
           MINIMAL TOP NAVBAR: LOGO ON LEFT · WORKING LANGUAGE TOGGLE ON RIGHT
           ═══════════════════════════════════════════════════════════════════════ */}
-      <header className="relative z-20 h-14 shrink-0 flex items-center justify-between px-5 sm:px-8 border-b border-white/10 bg-black/55 backdrop-blur-md">
+      <header className="relative z-20 h-14 shrink-0 flex items-center justify-between px-5 sm:px-8 border-b border-white/[0.08] bg-black/35 backdrop-blur-md">
         <div className="flex items-center gap-2.5">
           <img
             src="/logo.png"
@@ -241,43 +257,60 @@ function ProfessionalAuthPage() {
       {/* ═══════════════════════════════════════════════════════════════════════
           CENTER AUTH CARD: ZERO SCROLL, THEME-ALIGNED OBSIDIAN & ORANGE
           ═══════════════════════════════════════════════════════════════════════ */}
-      <main className="relative z-10 flex-1 min-h-0 flex items-center justify-center px-4 py-3 overflow-y-auto no-scrollbar">
-        <div className="w-full max-w-[440px]">
-          <div className="relative rounded-[6px] bg-[#0b0b0f]/88 backdrop-blur-xl border border-white/10 shadow-[0_24px_64px_rgba(0,0,0,0.85)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden">
-            {/* Subtle top accent highlight */}
-            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-primary/80 to-transparent pointer-events-none" />
+      <main
+        className="relative z-10 flex-1 min-h-0 flex items-center justify-center px-4 py-3 overflow-y-auto no-scrollbar"
+        style={{ perspective: '1200px' }}
+      >
+        <motion.div
+          ref={cardRef}
+          onMouseMove={handleCardMouseMove}
+          onMouseLeave={handleCardMouseLeave}
+          initial={{ opacity: 0, y: 18, scale: 0.96, rotateX: 6 }}
+          animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          style={{
+            rotateX: tiltRotateX,
+            rotateY: tiltRotateY,
+            transformStyle: 'preserve-3d',
+            WebkitBackdropFilter: 'blur(26px) saturate(150%)',
+            backdropFilter: 'blur(26px) saturate(150%)',
+          }}
+          className="w-full max-w-[440px] relative rounded-[6px] bg-black/32 border border-white/[0.18] shadow-[0_32px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-1px_0_rgba(0,0,0,0.45)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
+        >
+          {/* Subtle Top White Specular Glass Rim (No Orange Line) */}
+          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none" />
+          {/* Soft Diagonal Glass Reflection Sheen */}
+          <div className="absolute inset-0 bg-gradient-to-br from-white/[0.08] via-transparent to-black/25 pointer-events-none" />
 
+          <div className="relative z-10">
             <AnimatePresence mode="wait">
               {/* ─────────────────────────────────────────────────────────────
-                  1. LOGIN VIEW (COMPACT, SIDE-BY-SIDE SIGN IN + GOOGLE)
+                  1. LOGIN VIEW (COMPACT, TRANSLUCENT 3D GLASS FORM)
                   ───────────────────────────────────────────────────────────── */}
               {authMode === 'login' && (
                 <motion.div
                   key="login"
-                  initial={{ opacity: 0, y: 4 }}
+                  initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.16 }}
-                  className="space-y-3.5"
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  className="space-y-4"
                 >
-                  <div className="text-center space-y-1">
-                    <h1 className="text-[21px] font-black text-foreground tracking-tight leading-tight">
+                  <div className="text-center">
+                    <h1 className="text-[22px] font-black text-white tracking-tight leading-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
                       {isHindi ? 'विद्याफ़्लो में साइन इन करें' : 'Sign In to VidyaFlow'}
                     </h1>
-                    <p className="text-[11px] font-medium text-zinc-400">
-                      {isHindi ? 'इंस्टीट्यूशनल कैंपस कमांड पोर्टल' : 'Institutional Campus Command Portal'}
-                    </p>
                   </div>
 
                   {/* Form */}
                   <form onSubmit={handleLoginSubmit} className="flex flex-col gap-3.5">
                     {/* Identifier */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-bold text-zinc-200" htmlFor="identifier">
+                      <label className="block text-xs font-bold text-zinc-100" htmlFor="identifier">
                         {isHindi ? 'ईमेल या यूज़र आईडी' : 'Institutional Email or User ID'}
                       </label>
                       <div className="relative">
-                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 pointer-events-none" />
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
                         <input
                           id="identifier"
                           type="text"
@@ -286,18 +319,18 @@ function ProfessionalAuthPage() {
                           placeholder={isHindi ? 'principal@vidyafloww.edu.in या ADM-2026' : 'principal@vidyafloww.edu.in or ADM-2026'}
                           value={loginIdentifier}
                           onChange={(e) => setLoginIdentifier(e.target.value)}
-                          className="w-full h-10 pl-10 pr-3.5 rounded-[4px] bg-[#141418] border border-[#28282f] text-sm font-medium text-foreground placeholder:text-zinc-500 focus:border-primary focus:ring-1 focus:ring-primary/40 outline-none transition-all select-text"
+                          className="w-full h-10 pl-10 pr-3.5 rounded-[4px] bg-black/35 hover:bg-black/45 focus:bg-black/60 backdrop-blur-md border border-white/[0.15] text-sm font-medium text-white placeholder:text-zinc-400 focus:border-primary/80 focus:ring-1 focus:ring-primary/35 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] outline-none transition-all select-text"
                         />
                       </div>
                     </div>
 
                     {/* Password */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-bold text-zinc-200" htmlFor="password">
+                      <label className="block text-xs font-bold text-zinc-100" htmlFor="password">
                         {isHindi ? 'पासवर्ड' : 'Password'}
                       </label>
                       <div className="relative">
-                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 pointer-events-none" />
+                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
                         <input
                           id="password"
                           type={showPassword ? 'text' : 'password'}
@@ -306,12 +339,12 @@ function ProfessionalAuthPage() {
                           placeholder="••••••••"
                           value={loginPassword}
                           onChange={(e) => setLoginPassword(e.target.value)}
-                          className="w-full h-10 pl-10 pr-10 rounded-[4px] bg-[#141418] border border-[#28282f] text-sm font-medium text-foreground placeholder:text-zinc-500 focus:border-primary focus:ring-1 focus:ring-primary/40 outline-none transition-all select-text"
+                          className="w-full h-10 pl-10 pr-10 rounded-[4px] bg-black/35 hover:bg-black/45 focus:bg-black/60 backdrop-blur-md border border-white/[0.15] text-sm font-medium text-white placeholder:text-zinc-400 focus:border-primary/80 focus:ring-1 focus:ring-primary/35 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] outline-none transition-all select-text"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-foreground cursor-pointer p-1"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white cursor-pointer p-1 transition-colors"
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
                         >
                           {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -320,26 +353,28 @@ function ProfessionalAuthPage() {
                     </div>
 
                     {/* Remember me */}
-                    <label className="flex items-center gap-2 text-xs font-medium text-zinc-400 cursor-pointer pt-0.5">
+                    <label className="flex items-center gap-2 text-xs font-medium text-zinc-300 cursor-pointer pt-0.5">
                       <input
                         type="checkbox"
                         checked={rememberMe}
                         onChange={(e) => setRememberMe(e.target.checked)}
-                        className="rounded-[3px] border-[#32323a] bg-[#141418] h-3.5 w-3.5 accent-primary cursor-pointer"
+                        className="rounded-[3px] border-white/25 bg-black/40 h-3.5 w-3.5 accent-primary cursor-pointer"
                       />
                       <span>{isHindi ? 'इस डिवाइस को याद रखें' : 'Remember this trusted device'}</span>
                     </label>
 
-                    {/* Side-by-Side Primary Sign In + Forgot Access Button */}
+                    {/* Side-by-Side Primary Sign In + Forgot Password Button */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                      <button
+                      <motion.button
                         type="submit"
                         disabled={isLoading}
-                        className="h-10 px-4 rounded-[4px] bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.985 }}
+                        className="h-10 px-3.5 rounded-[4px] bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap shadow-[0_10px_24px_rgba(234,88,12,0.35),inset_0_1px_0_rgba(255,255,255,0.28)] transition-colors disabled:opacity-50 cursor-pointer"
                       >
                         {isLoading ? (
                           <>
-                            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                            <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
                             <span>{isHindi ? 'साइन इन...' : 'Signing in...'}</span>
                           </>
                         ) : (
@@ -349,20 +384,22 @@ function ProfessionalAuthPage() {
                             <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                           </>
                         )}
-                      </button>
+                      </motion.button>
 
-                      <button
+                      <motion.button
                         type="button"
                         onClick={() => {
                           toast.dismiss('auth-feedback');
                           setAuthMode('forgot-choice');
                         }}
                         disabled={isLoading}
-                        className="h-10 px-4 rounded-[4px] bg-[#15151b]/90 hover:bg-[#1e1e26] border border-[#2c2c36] hover:border-primary/50 text-zinc-200 hover:text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.985 }}
+                        className="h-10 px-3 rounded-[4px] bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-md border border-white/[0.18] hover:border-white/30 text-zinc-100 hover:text-white font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-colors disabled:opacity-50 cursor-pointer"
                       >
                         <KeyRound className="h-3.5 w-3.5 text-primary shrink-0" />
-                        <span>{isHindi ? 'पासवर्ड / आईडी भूल गए' : 'Forgot Password?'}</span>
-                      </button>
+                        <span>{isHindi ? 'पासवर्ड भूल गए?' : 'Forgot Password?'}</span>
+                      </motion.button>
                     </div>
                   </form>
                 </motion.div>
@@ -973,19 +1010,13 @@ function ProfessionalAuthPage() {
               )}
             </AnimatePresence>
           </div>
-        </div>
+        </motion.div>
       </main>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          BOTTOM: COMPACT FLOATING SCHOOL LOGOS MARQUEE (FITS INSIDE 100VH)
+          BOTTOM: COMPACT FLOATING SCHOOL LOGOS MARQUEE (ANIMATED STRIP ONLY)
           ═══════════════════════════════════════════════════════════════════════ */}
-      <footer className="relative z-10 shrink-0 w-full max-w-5xl mx-auto px-4 pb-4 pt-1 select-none space-y-1.5">
-        <div className="text-center">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 font-mono">
-            {isHindi ? 'भारत भर के 150+ लीडिंग एजुकेशनल इंस्टीट्यूट्स द्वारा ट्रस्टेड' : 'Trusted by 150+ Leading Educational Campuses Across India'}
-          </span>
-        </div>
-
+      <footer className="relative z-10 shrink-0 w-full max-w-5xl mx-auto px-4 pb-4 pt-1 select-none">
         {/* Floating Marquee Capsule with Soft Vanishing Fades */}
         <div
           className="relative w-full overflow-hidden py-0.5 group cursor-pointer"
@@ -1005,7 +1036,7 @@ function ProfessionalAuthPage() {
               return (
                 <div
                   key={i}
-                  className="flex items-center gap-2 px-3 py-1 rounded-[4px] bg-[#101014]/85 backdrop-blur-sm border border-white/10 text-xs font-semibold text-zinc-200 hover:border-primary/40 hover:text-foreground transition-colors whitespace-nowrap shrink-0"
+                  className="flex items-center gap-2 px-3 py-1 rounded-[4px] bg-black/35 backdrop-blur-md border border-white/[0.12] text-xs font-semibold text-zinc-200 hover:border-white/30 hover:text-white transition-colors whitespace-nowrap shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                 >
                   <div className="h-4 w-4 rounded-[3px] bg-primary/15 text-primary flex items-center justify-center shrink-0">
                     <Icon className="h-2.5 w-2.5" />
