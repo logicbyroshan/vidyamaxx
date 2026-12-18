@@ -78,15 +78,12 @@ const ALL_ROLES: Role[] = [
   ROLES.PARENT,
 ];
 
-const PLATFORM_AND_PRINCIPAL: Role[] = [
+const PLATFORM_ONLY: Role[] = [
   ROLES.SUPER_ADMIN,
   ROLES.SUPER_EXECUTIVE,
-  ROLES.SCHOOL_ADMIN,
 ];
 
-const PLATFORM_AND_SCHOOL: Role[] = [
-  ROLES.SUPER_ADMIN,
-  ROLES.SUPER_EXECUTIVE,
+const SCHOOL_ONLY: Role[] = [
   ROLES.SCHOOL_ADMIN,
   ROLES.SCHOOL_EXECUTIVE,
 ];
@@ -103,28 +100,35 @@ const SCHOOL_OPERATIONS_DIVISIONS = [
 ];
 
 /**
- * Separate module access map per route across Platform, School, Staff, and End-User tiers.
+ * Strict separate module access map across all 4 tiers:
+ * - Platform Tier (Super Admin, Super Executive): Governance, Licensing, Settings, Security, Audit, Statistics, Reports
+ * - School Tier (Principal, Executive): School management & operations (no License, Settings, Security, or Audit)
+ * - Staff Tier (Teacher): Teaching & classroom modules + scoped StaffResponsibilityAssignment divisions
+ * - End-User Tier (Student, Parent): Self-service portal modules only
  */
 export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/': { roles: ALL_ROLES },
   '/dashboard': { roles: ALL_ROLES },
-  '/students': { roles: [...PLATFORM_AND_SCHOOL, ROLES.STAFF] },
-  '/attendance': { roles: ALL_ROLES },
-  '/timetable': { roles: ALL_ROLES },
-  '/teachers': { roles: PLATFORM_AND_SCHOOL, staffDivisions: ['staff_hr'] },
-  '/academics': { roles: [...PLATFORM_AND_SCHOOL, ROLES.STAFF, ROLES.STUDENT] },
-  '/teaching': { roles: [...PLATFORM_AND_SCHOOL, ROLES.STAFF] },
-  '/homework': { roles: ALL_ROLES },
-  '/statistics': { roles: PLATFORM_AND_SCHOOL, staffDivisions: ['reports_analytics'] },
-  '/operations': { roles: PLATFORM_AND_SCHOOL, staffDivisions: SCHOOL_OPERATIONS_DIVISIONS },
-  '/complaints': { roles: ALL_ROLES },
-  '/surveys': { roles: ALL_ROLES },
-  '/reports': { roles: [...PLATFORM_AND_SCHOOL, ROLES.PARENT], staffDivisions: ['reports_analytics'] },
-  '/shortcuts': { roles: [...PLATFORM_AND_SCHOOL, ROLES.STAFF] },
-  '/settings': { roles: PLATFORM_AND_PRINCIPAL, staffDivisions: ['school_administration'] },
-  '/security': { roles: PLATFORM_AND_PRINCIPAL, staffDivisions: ['security_audit'] },
-  '/audit': { roles: PLATFORM_AND_PRINCIPAL, staffDivisions: ['security_audit'] },
-  '/license': { roles: PLATFORM_AND_PRINCIPAL },
+  // School + Staff classroom modules (excluded from Platform governance clutter)
+  '/students': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
+  '/attendance': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
+  '/timetable': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
+  '/teachers': { roles: SCHOOL_ONLY, staffDivisions: ['staff_hr'] },
+  '/academics': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT] },
+  '/teaching': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF] },
+  '/homework': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
+  '/operations': { roles: SCHOOL_ONLY, staffDivisions: SCHOOL_OPERATIONS_DIVISIONS },
+  '/complaints': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
+  '/surveys': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
+  '/shortcuts': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.STAFF] },
+  // Analytics & reporting (Platform + Principal; Parent read-only reports; Staff via reports_analytics)
+  '/statistics': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN], staffDivisions: ['reports_analytics'] },
+  '/reports': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN, ROLES.PARENT], staffDivisions: ['reports_analytics'] },
+  // Platform Tier governance ONLY (removed from Principal, Executive, Teacher, Student, Parent)
+  '/license': { roles: PLATFORM_ONLY },
+  '/settings': { roles: PLATFORM_ONLY, staffDivisions: ['school_administration'] },
+  '/security': { roles: PLATFORM_ONLY, staffDivisions: ['security_audit'] },
+  '/audit': { roles: PLATFORM_ONLY, staffDivisions: ['security_audit'] },
 };
 
 /** Normalize any role string to the canonical UserType code if recognized. */

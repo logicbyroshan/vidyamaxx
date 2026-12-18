@@ -181,30 +181,53 @@ export function Sidebar() {
 
       {/* ── BOTTOM USER PROFILE CARD ── px-2.5 (10px) + px-[2px] keeps 32px avatar centered at 12px left & right */}
       <div className="border-t border-border bg-white shrink-0 py-2.5 px-2.5">
-        <Link
-          to="/settings"
-          className="flex items-center h-9 w-full px-[2px] justify-start overflow-hidden rounded-[4px] cursor-pointer hover:bg-slate-100/80 transition-colors duration-200"
-          title={`${displayName} (${roleLabel})`}
-        >
-          {/* Avatar: strictly 32px, centered when collapsed without jumping */}
-          <div className="h-8 w-8 min-w-[32px] max-w-[32px] shrink-0 flex items-center justify-center">
-            <VFAvatar fallback={displayName} size="sm" className="h-8 w-8 text-xs font-bold rounded-[4px] bg-orange-50 text-orange-700 border border-orange-200" />
-          </div>
-
-          {/* User info: fades and collapses smoothly */}
-          <div
-            aria-hidden={!sidebarExpanded}
-            className={cn(
-              'flex flex-col min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-              sidebarExpanded
-                ? 'ml-2 opacity-100 flex-1 max-w-[126px] translate-x-0'
-                : 'ml-0 opacity-0 flex-none max-w-0 -translate-x-1 pointer-events-none'
-            )}
+        {canAccessRoute('/settings', userType, responsibilities) ? (
+          <Link
+            to="/settings"
+            className="flex items-center h-9 w-full px-[2px] justify-start overflow-hidden rounded-[4px] cursor-pointer hover:bg-slate-100/80 transition-colors duration-200"
+            title={`${displayName} (${roleLabel})`}
           >
-            <p className="text-xs font-bold text-foreground truncate leading-none">{displayName}</p>
-            <p className="text-[10px] text-muted-foreground font-semibold truncate mt-[3px]">{roleLabel}</p>
+            {/* Avatar: strictly 32px, centered when collapsed without jumping */}
+            <div className="h-8 w-8 min-w-[32px] max-w-[32px] shrink-0 flex items-center justify-center">
+              <VFAvatar fallback={displayName} size="sm" className="h-8 w-8 text-xs font-bold rounded-[4px] bg-orange-50 text-orange-700 border border-orange-200" />
+            </div>
+
+            {/* User info: fades and collapses smoothly */}
+            <div
+              aria-hidden={!sidebarExpanded}
+              className={cn(
+                'flex flex-col min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                sidebarExpanded
+                  ? 'ml-2 opacity-100 flex-1 max-w-[126px] translate-x-0'
+                  : 'ml-0 opacity-0 flex-none max-w-0 -translate-x-1 pointer-events-none'
+              )}
+            >
+              <p className="text-xs font-bold text-foreground truncate leading-none">{displayName}</p>
+              <p className="text-[10px] text-muted-foreground font-semibold truncate mt-[3px]">{roleLabel}</p>
+            </div>
+          </Link>
+        ) : (
+          <div
+            className="flex items-center h-9 w-full px-[2px] justify-start overflow-hidden rounded-[4px]"
+            title={`${displayName} (${roleLabel})`}
+          >
+            <div className="h-8 w-8 min-w-[32px] max-w-[32px] shrink-0 flex items-center justify-center">
+              <VFAvatar fallback={displayName} size="sm" className="h-8 w-8 text-xs font-bold rounded-[4px] bg-orange-50 text-orange-700 border border-orange-200" />
+            </div>
+            <div
+              aria-hidden={!sidebarExpanded}
+              className={cn(
+                'flex flex-col min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                sidebarExpanded
+                  ? 'ml-2 opacity-100 flex-1 max-w-[126px] translate-x-0'
+                  : 'ml-0 opacity-0 flex-none max-w-0 -translate-x-1 pointer-events-none'
+              )}
+            >
+              <p className="text-xs font-bold text-foreground truncate leading-none">{displayName}</p>
+              <p className="text-[10px] text-muted-foreground font-semibold truncate mt-[3px]">{roleLabel}</p>
+            </div>
           </div>
-        </Link>
+        )}
       </div>
     </aside>
   );
