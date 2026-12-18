@@ -358,17 +358,15 @@ export function DashboardPage() {
     setLogoError(false);
   }, [schoolProfile.customLogoUrl]);
 
-  // Fixed orange hero card with inner sliding content: School Identity <-> 4 KPI Stats Cards
+  // Fixed-height orange hero card with continuous unidirectional right-to-left inner scrolling
   const [activeTopSlide, setActiveTopSlide] = React.useState<'welcome' | 'stats'>('welcome');
-  const [isSliderHovered, setIsSliderHovered] = React.useState(false);
 
   React.useEffect(() => {
-    if (isSliderHovered) return;
     const timer = setInterval(() => {
       setActiveTopSlide((prev) => (prev === 'welcome' ? 'stats' : 'welcome'));
     }, 4000);
     return () => clearInterval(timer);
-  }, [isSliderHovered]);
+  }, []);
 
   const renderSchoolLogo = (preset?: string) => {
     switch (preset) {
@@ -524,7 +522,7 @@ export function DashboardPage() {
     if (!kpiProps) return null;
 
     return (
-      <div key={kpiId} className="relative">
+      <div key={kpiId} className="relative h-full min-w-0">
         <VFStatCard
           {...kpiProps}
           showTopBar={false}
@@ -549,13 +547,9 @@ export function DashboardPage() {
 
   return (
     <VFPageContainer>
-      {/* ── PERMANENT ORANGE CARD WITH INNER SLIDING CONTENT (School Identity <-> KPI Stats) ── */}
-      <div
-        className="w-full relative"
-        onMouseEnter={() => setIsSliderHovered(true)}
-        onMouseLeave={() => setIsSliderHovered(false)}
-      >
-        <div className="w-full min-h-[104px] relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 sm:px-5 sm:py-3.5 shadow-md shadow-orange-950/20 text-white flex items-center">
+      {/* ── PERMANENT FIXED-HEIGHT ORANGE CARD WITH CONTINUOUS INNER SCROLLING ── */}
+      <div className="w-full relative">
+        <div className="w-full relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 shadow-md shadow-orange-950/20 text-white">
           {/* Subtle ambient light glow */}
           <div
             className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 z-0"
@@ -565,19 +559,20 @@ export function DashboardPage() {
             aria-hidden="true"
           />
 
-          <div className="relative z-10 w-full overflow-hidden">
-            <AnimatePresence mode="wait" initial={false}>
+          {/* Locked identical height viewport so both slides match pixel-for-pixel */}
+          <div className="relative z-10 w-full h-[80px] overflow-hidden">
+            <AnimatePresence initial={false}>
               {activeTopSlide === 'welcome' ? (
                 <motion.div
                   key="welcome-slide"
-                  initial={{ opacity: 0, x: -32 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -40 }}
-                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                  className="w-full flex flex-col md:flex-row md:items-center justify-between gap-3"
+                  initial={{ x: '100%' }}
+                  animate={{ x: '0%' }}
+                  exit={{ x: '-100%' }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-0 w-full h-full flex items-center justify-between gap-3"
                 >
-                  {/* Left: School Logo, Name & Tagline (no CBSE affiliation/number clutter) */}
-                  <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  {/* Left: School Logo, Name & Tagline */}
+                  <div className="flex items-center gap-3.5 min-w-0">
                     <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
                       {schoolProfile.customLogoUrl && !logoError ? (
                         <img
@@ -610,11 +605,11 @@ export function DashboardPage() {
               ) : (
                 <motion.div
                   key="stats-slide"
-                  initial={{ opacity: 0, x: 40 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 32 }}
-                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                  className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3 w-full items-stretch"
+                  initial={{ x: '100%' }}
+                  animate={{ x: '0%' }}
+                  exit={{ x: '-100%' }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-0 w-full h-full grid grid-cols-4 gap-2.5 sm:gap-3 items-stretch"
                 >
                   {currentKpis.map((kpiId) => renderKpiCard(kpiId))}
                 </motion.div>
@@ -622,17 +617,15 @@ export function DashboardPage() {
             </AnimatePresence>
           </div>
 
-          {/* Subtle bottom auto-slide progress indicator */}
-          {!isSliderHovered && (
-            <motion.div
-              key={activeTopSlide}
-              initial={{ scaleX: 1 }}
-              animate={{ scaleX: 0 }}
-              transition={{ duration: 4, ease: 'linear' }}
-              style={{ transformOrigin: 'left' }}
-              className="absolute bottom-0 inset-x-0 h-[2px] bg-white/70 pointer-events-none"
-            />
-          )}
+          {/* Continuous bottom auto-scroll progress indicator */}
+          <motion.div
+            key={activeTopSlide}
+            initial={{ scaleX: 1 }}
+            animate={{ scaleX: 0 }}
+            transition={{ duration: 4, ease: 'linear' }}
+            style={{ transformOrigin: 'left' }}
+            className="absolute bottom-0 inset-x-0 h-[2px] bg-white/70 pointer-events-none"
+          />
         </div>
 
         {/* Slider Dots — centered inside the exact 10px/12px section gap */}
