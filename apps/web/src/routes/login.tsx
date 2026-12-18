@@ -224,14 +224,14 @@ function ProfessionalAuthPage() {
         aria-hidden="true"
       />
       <div
-        className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/48 to-black/75 pointer-events-none"
+        className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/38 to-black/68 pointer-events-none"
         aria-hidden="true"
       />
 
       {/* ═══════════════════════════════════════════════════════════════════════
           MINIMAL TOP NAVBAR: LOGO ON LEFT · WORKING LANGUAGE TOGGLE ON RIGHT
           ═══════════════════════════════════════════════════════════════════════ */}
-      <header className="relative z-20 h-14 shrink-0 flex items-center justify-between px-5 sm:px-8 border-b border-white/[0.08] bg-black/35 backdrop-blur-md">
+      <header className="relative z-20 h-14 shrink-0 flex items-center justify-between px-5 sm:px-8 border-b border-white/[0.1] bg-black/28 backdrop-blur-md">
         <div className="flex items-center gap-2.5">
           <img
             src="/logo.png"
@@ -272,15 +272,15 @@ function ProfessionalAuthPage() {
             rotateX: tiltRotateX,
             rotateY: tiltRotateY,
             transformStyle: 'preserve-3d',
-            WebkitBackdropFilter: 'blur(26px) saturate(150%)',
-            backdropFilter: 'blur(26px) saturate(150%)',
+            WebkitBackdropFilter: 'blur(18px) saturate(165%)',
+            backdropFilter: 'blur(18px) saturate(165%)',
           }}
-          className="w-full max-w-[440px] relative rounded-[6px] bg-black/32 border border-white/[0.18] shadow-[0_32px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-1px_0_rgba(0,0,0,0.45)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
+          className="w-full max-w-[440px] relative rounded-[6px] bg-white/[0.07] border border-white/[0.24] shadow-[0_28px_70px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.34),inset_0_-1px_0_rgba(255,255,255,0.08)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
         >
-          {/* Subtle Top White Specular Glass Rim (No Orange Line) */}
-          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none" />
+          {/* Subtle Top White Specular Glass Rim */}
+          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent pointer-events-none" />
           {/* Soft Diagonal Glass Reflection Sheen */}
-          <div className="absolute inset-0 bg-gradient-to-br from-white/[0.08] via-transparent to-black/25 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-br from-white/[0.12] via-white/[0.03] to-transparent pointer-events-none" />
 
           <div className="relative z-10">
             <AnimatePresence mode="wait">
@@ -306,11 +306,11 @@ function ProfessionalAuthPage() {
                   <form onSubmit={handleLoginSubmit} className="flex flex-col gap-3.5">
                     {/* Identifier */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-bold text-zinc-100" htmlFor="identifier">
+                      <label className="block text-xs font-bold text-white/90" htmlFor="identifier">
                         {isHindi ? 'ईमेल या यूज़र आईडी' : 'Institutional Email or User ID'}
                       </label>
                       <div className="relative">
-                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-zinc-300 pointer-events-none" />
                         <input
                           id="identifier"
                           type="text"
@@ -319,18 +319,18 @@ function ProfessionalAuthPage() {
                           placeholder={isHindi ? 'principal@vidyafloww.edu.in या ADM-2026' : 'principal@vidyafloww.edu.in or ADM-2026'}
                           value={loginIdentifier}
                           onChange={(e) => setLoginIdentifier(e.target.value)}
-                          className="w-full h-10 pl-10 pr-3.5 rounded-[4px] bg-black/35 hover:bg-black/45 focus:bg-black/60 backdrop-blur-md border border-white/[0.15] text-sm font-medium text-white placeholder:text-zinc-400 focus:border-primary/80 focus:ring-1 focus:ring-primary/35 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] outline-none transition-all select-text"
+                          className="glass-input w-full h-11 pl-10 pr-3.5 rounded-[4px] bg-black/25 hover:bg-black/32 focus:bg-black/42 backdrop-blur-md border border-white/[0.22] text-sm font-medium text-white placeholder:text-zinc-300/65 focus:border-white/50 focus:ring-2 focus:ring-primary/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),inset_0_2px_4px_rgba(0,0,0,0.25)] outline-none transition-all select-text"
                         />
                       </div>
                     </div>
 
                     {/* Password */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-bold text-zinc-100" htmlFor="password">
+                      <label className="block text-xs font-bold text-white/90" htmlFor="password">
                         {isHindi ? 'पासवर्ड' : 'Password'}
                       </label>
                       <div className="relative">
-                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
+                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-zinc-300 pointer-events-none" />
                         <input
                           id="password"
                           type={showPassword ? 'text' : 'password'}
@@ -339,12 +339,12 @@ function ProfessionalAuthPage() {
                           placeholder="••••••••"
                           value={loginPassword}
                           onChange={(e) => setLoginPassword(e.target.value)}
-                          className="w-full h-10 pl-10 pr-10 rounded-[4px] bg-black/35 hover:bg-black/45 focus:bg-black/60 backdrop-blur-md border border-white/[0.15] text-sm font-medium text-white placeholder:text-zinc-400 focus:border-primary/80 focus:ring-1 focus:ring-primary/35 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] outline-none transition-all select-text"
+                          className="glass-input w-full h-11 pl-10 pr-10 rounded-[4px] bg-black/25 hover:bg-black/32 focus:bg-black/42 backdrop-blur-md border border-white/[0.22] text-sm font-medium text-white placeholder:text-zinc-300/65 focus:border-white/50 focus:ring-2 focus:ring-primary/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),inset_0_2px_4px_rgba(0,0,0,0.25)] outline-none transition-all select-text"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white cursor-pointer p-1 transition-colors"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 z-10 text-zinc-300 hover:text-white cursor-pointer p-1 transition-colors"
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
                         >
                           {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -353,12 +353,12 @@ function ProfessionalAuthPage() {
                     </div>
 
                     {/* Remember me */}
-                    <label className="flex items-center gap-2 text-xs font-medium text-zinc-300 cursor-pointer pt-0.5">
+                    <label className="flex items-center gap-2 text-xs font-medium text-white/80 cursor-pointer pt-0.5">
                       <input
                         type="checkbox"
                         checked={rememberMe}
                         onChange={(e) => setRememberMe(e.target.checked)}
-                        className="rounded-[3px] border-white/25 bg-black/40 h-3.5 w-3.5 accent-primary cursor-pointer"
+                        className="rounded-[3px] border-white/30 bg-black/30 h-3.5 w-3.5 accent-primary cursor-pointer"
                       />
                       <span>{isHindi ? 'इस डिवाइस को याद रखें' : 'Remember this trusted device'}</span>
                     </label>
@@ -370,7 +370,7 @@ function ProfessionalAuthPage() {
                         disabled={isLoading}
                         whileHover={{ y: -1 }}
                         whileTap={{ scale: 0.985 }}
-                        className="h-10 px-3.5 rounded-[4px] bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap shadow-[0_10px_24px_rgba(234,88,12,0.35),inset_0_1px_0_rgba(255,255,255,0.28)] transition-colors disabled:opacity-50 cursor-pointer"
+                        className="h-[42px] px-3.5 rounded-[4px] bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap shadow-[0_10px_24px_rgba(234,88,12,0.35),inset_0_1px_0_rgba(255,255,255,0.28)] transition-colors disabled:opacity-50 cursor-pointer"
                       >
                         {isLoading ? (
                           <>
@@ -395,7 +395,7 @@ function ProfessionalAuthPage() {
                         disabled={isLoading}
                         whileHover={{ y: -1 }}
                         whileTap={{ scale: 0.985 }}
-                        className="h-10 px-3 rounded-[4px] bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-md border border-white/[0.18] hover:border-white/30 text-zinc-100 hover:text-white font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-colors disabled:opacity-50 cursor-pointer"
+                        className="h-[42px] px-3 rounded-[4px] bg-white/[0.1] hover:bg-white/[0.18] backdrop-blur-md border border-white/[0.24] hover:border-white/40 text-white font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-colors disabled:opacity-50 cursor-pointer"
                       >
                         <KeyRound className="h-3.5 w-3.5 text-primary shrink-0" />
                         <span>{isHindi ? 'पासवर्ड भूल गए?' : 'Forgot Password?'}</span>
