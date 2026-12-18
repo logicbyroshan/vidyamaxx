@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   VFPageContainer,
   VFStatCard,
@@ -357,6 +358,18 @@ export function DashboardPage() {
     setLogoError(false);
   }, [schoolProfile.customLogoUrl]);
 
+  // Fixed orange hero card with inner sliding content: School Identity <-> 4 KPI Stats Cards
+  const [activeTopSlide, setActiveTopSlide] = React.useState<'welcome' | 'stats'>('welcome');
+  const [isSliderHovered, setIsSliderHovered] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isSliderHovered) return;
+    const timer = setInterval(() => {
+      setActiveTopSlide((prev) => (prev === 'welcome' ? 'stats' : 'welcome'));
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [isSliderHovered]);
+
   const renderSchoolLogo = (preset?: string) => {
     switch (preset) {
       case 'shield':
@@ -536,65 +549,118 @@ export function DashboardPage() {
 
   return (
     <VFPageContainer>
-      {/* ── UNIFIED ORANGE SCHOOL HERO + KPI STATS CARD ── */}
-      <div className="w-full relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 p-3 sm:p-4 shadow-md shadow-orange-950/20 text-white space-y-3">
-        {/* Subtle ambient light glow */}
-        <div
-          className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 z-0"
-          style={{
-            background: 'radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, transparent 70%)',
-          }}
-          aria-hidden="true"
-        />
+      {/* ── PERMANENT ORANGE CARD WITH INNER SLIDING CONTENT (School Identity <-> KPI Stats) ── */}
+      <div
+        className="w-full relative"
+        onMouseEnter={() => setIsSliderHovered(true)}
+        onMouseLeave={() => setIsSliderHovered(false)}
+      >
+        <div className="w-full min-h-[104px] relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 sm:px-5 sm:py-3.5 shadow-md shadow-orange-950/20 text-white flex items-center">
+          {/* Subtle ambient light glow */}
+          <div
+            className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 z-0"
+            style={{
+              background: 'radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, transparent 70%)',
+            }}
+            aria-hidden="true"
+          />
 
-        {/* Top Row: School Logo, Identity & Live Clock */}
-        <div className="relative z-10 w-full flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Left: School Logo & Institutional Details */}
-          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-            <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-              {schoolProfile.customLogoUrl && !logoError ? (
-                <img
-                  src={schoolProfile.customLogoUrl}
-                  alt={schoolProfile.name}
-                  onError={() => setLogoError(true)}
-                  className="h-full w-full object-contain p-1"
-                />
+          <div className="relative z-10 w-full overflow-hidden">
+            <AnimatePresence mode="wait" initial={false}>
+              {activeTopSlide === 'welcome' ? (
+                <motion.div
+                  key="welcome-slide"
+                  initial={{ opacity: 0, x: -32 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -40 }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className="w-full flex flex-col md:flex-row md:items-center justify-between gap-3"
+                >
+                  {/* Left: School Logo, Name & Tagline (no CBSE affiliation/number clutter) */}
+                  <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                    <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+                      {schoolProfile.customLogoUrl && !logoError ? (
+                        <img
+                          src={schoolProfile.customLogoUrl}
+                          alt={schoolProfile.name}
+                          onError={() => setLogoError(true)}
+                          className="h-full w-full object-contain p-1"
+                        />
+                      ) : (
+                        renderSchoolLogo(schoolProfile.logoPreset)
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <h1 className="text-lg sm:text-xl lg:text-2xl font-black text-white tracking-tight leading-snug truncate">
+                        {schoolProfile.name}
+                      </h1>
+
+                      {schoolProfile.tagline && (
+                        <p className="text-xs sm:text-[13px] text-orange-100 font-medium leading-snug truncate mt-0.5">
+                          {schoolProfile.tagline}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Academic Date & Live Time */}
+                  <LiveClock isHindi={isHindi} />
+                </motion.div>
               ) : (
-                renderSchoolLogo(schoolProfile.logoPreset)
+                <motion.div
+                  key="stats-slide"
+                  initial={{ opacity: 0, x: 40 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 32 }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3 w-full items-stretch"
+                >
+                  {currentKpis.map((kpiId) => renderKpiCard(kpiId))}
+                </motion.div>
               )}
-            </div>
-
-            <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl lg:text-2xl font-black text-white tracking-tight leading-snug truncate">
-                {schoolProfile.name}
-              </h1>
-
-              {schoolProfile.tagline && (
-                <p className="text-xs sm:text-[13px] text-orange-100 font-medium leading-snug truncate mt-0.5">
-                  {schoolProfile.tagline}
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] sm:text-xs text-orange-100/90 font-medium">
-                {schoolProfile.affiliation && (
-                  <span className="px-1.5 py-0.5 rounded-[3px] bg-white/15 border border-white/25 text-white font-semibold text-[11px]">
-                    {schoolProfile.affiliation}
-                  </span>
-                )}
-                {schoolProfile.city && <span>{schoolProfile.city}</span>}
-                {schoolProfile.city && activeSession && <span>•</span>}
-                {activeSession && <span>{activeSession}</span>}
-              </div>
-            </div>
+            </AnimatePresence>
           </div>
 
-          {/* Right: Academic Date & Live Time */}
-          <LiveClock isHindi={isHindi} />
+          {/* Subtle bottom auto-slide progress indicator */}
+          {!isSliderHovered && (
+            <motion.div
+              key={activeTopSlide}
+              initial={{ scaleX: 1 }}
+              animate={{ scaleX: 0 }}
+              transition={{ duration: 4, ease: 'linear' }}
+              style={{ transformOrigin: 'left' }}
+              className="absolute bottom-0 inset-x-0 h-[2px] bg-white/70 pointer-events-none"
+            />
+          )}
         </div>
 
-        {/* Bottom Row: 4 KPI Stats Cards inside the same orange card */}
-        <div className="relative z-10 pt-3 border-t border-white/20 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3 items-stretch">
-          {currentKpis.map((kpiId) => renderKpiCard(kpiId))}
+        {/* Slider Dots — centered inside the exact 10px/12px section gap */}
+        <div className="absolute inset-x-0 top-full h-2.5 sm:h-3 flex items-center justify-center gap-1.5 z-10">
+          <button
+            type="button"
+            onClick={() => setActiveTopSlide('welcome')}
+            aria-label={isHindi ? 'स्कूल वेलकम बैनर दिखाएं' : 'Show school welcome banner'}
+            title={isHindi ? 'स्कूल वेलकम बैनर' : 'School Welcome Banner'}
+            className={cn(
+              'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
+              activeTopSlide === 'welcome'
+                ? 'w-5 bg-primary'
+                : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+            )}
+          />
+          <button
+            type="button"
+            onClick={() => setActiveTopSlide('stats')}
+            aria-label={isHindi ? 'लाइव स्टैट्स दिखाएं' : 'Show live KPI stats'}
+            title={isHindi ? 'लाइव स्टैट्स' : 'Live KPI Stats'}
+            className={cn(
+              'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
+              activeTopSlide === 'stats'
+                ? 'w-5 bg-primary'
+                : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+            )}
+          />
         </div>
       </div>
 
