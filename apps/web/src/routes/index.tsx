@@ -542,7 +542,7 @@ export function DashboardPage() {
       kpiProps = {
         title: t('dashboard.totalStudents'),
         value: dashboardData ? dashboardData.total_students.toLocaleString('en-IN') : '—',
-        icon: <Users className="h-5.5 w-5.5 text-foreground" />,
+        icon: <Users className="h-5.5 w-5.5" />,
         trend: 'up',
         trendLabel: dashboardData ? `${dashboardData.total_classes} Active Classes` : 'Loading...',
         accentColor: 'blue',
@@ -554,7 +554,7 @@ export function DashboardPage() {
       kpiProps = {
         title: t('dashboard.totalTeachers'),
         value: dashboardData ? `${staffCount}` : '—',
-        icon: <GraduationCap className="h-5.5 w-5.5 text-foreground" />,
+        icon: <GraduationCap className="h-5.5 w-5.5" />,
         trend: 'up',
         trendLabel: dashboardData ? `${coverage} active faculty` : 'Loading...',
         accentColor: 'cyan',
@@ -563,7 +563,7 @@ export function DashboardPage() {
       kpiProps = {
         title: t('dashboard.todayAttendance'),
         value: dashboardData?.daily_attendance_pct ?? '—',
-        icon: <CalendarCheck className="h-5.5 w-5.5 text-foreground" />,
+        icon: <CalendarCheck className="h-5.5 w-5.5" />,
         trend: 'up',
         trendLabel: dashboardData ? `${studentExceptions.length} exceptions logged` : 'Loading...',
         accentColor: 'emerald',
@@ -572,7 +572,7 @@ export function DashboardPage() {
       kpiProps = {
         title: t('dashboard.newAdmissions'),
         value: dashboardData ? String(dashboardData.pending_admissions) : '—',
-        icon: <FileText className="h-5.5 w-5.5 text-foreground" />,
+        icon: <FileText className="h-5.5 w-5.5" />,
         trend: 'neutral',
         trendLabel: dashboardData ? `${dashboardData.open_grievances} open grievances` : 'Loading...',
         accentColor: 'purple',

@@ -262,9 +262,9 @@ function ComplaintsManagementPage() {
                     value={searchGrievance}
                     onChange={(e) => setSearchGrievance(e.target.value)}
                     placeholder={isHindi ? 'खोजें...' : 'Search ticket or name...'}
-                    className="w-44 sm:w-56 h-8 px-2.5 pl-7 pr-7 border border-border rounded-[3px] bg-slate-100 text-foreground text-xs focus:outline-none focus:border-primary"
+                    className="w-44 sm:w-56 h-8 px-2.5 pl-7 pr-7 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none focus:border-primary"
                   />
-                  <Search className="h-3.5 w-3.5 absolute left-2 text-muted-foreground pointer-events-none" />
+                  <Search className="h-3.5 w-3.5 absolute left-2 z-10 text-slate-500 pointer-events-none" />
                   <button
                     type="button"
                     onClick={() => {
