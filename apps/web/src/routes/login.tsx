@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiClient, ApiError, setAuthToken, setTenantHeaders } from '@vidyafloww/api';
+import { getUserTypeLabel } from '@vidyafloww/constants';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 
@@ -937,7 +938,7 @@ function ProfessionalAuthPage() {
                             setRecoveredUsername({
                               name: matched?.name || 'Verified Account',
                               username: matched?.username || fuPhone.trim(),
-                              role: matched?.user_type || 'Member',
+                              role: getUserTypeLabel(matched?.user_type),
                               campus: matched?.institution || 'VidyaFloww Institution',
                             });
                             setFuStep(3);

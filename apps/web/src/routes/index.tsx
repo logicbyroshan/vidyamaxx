@@ -39,7 +39,7 @@ import {
   DEFAULT_DASHBOARD_KPIS,
 } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, canAccessRoute } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
 
 export const Route = createFileRoute('/')({
@@ -343,6 +343,9 @@ export function DashboardPage() {
     markAllNotificationsRead,
     schoolProfile,
     activeSession,
+    currentUser,
+    activeMembership,
+    responsibilities,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
   const navigate = useNavigate();
@@ -456,14 +459,18 @@ export function DashboardPage() {
   );
 
   const visibleShortcuts = React.useMemo(() => {
-    if (!dashboardShortcuts || dashboardShortcuts.length === 0) {
-      return FIXED_SHORTCUTS;
-    }
-    const ordered = dashboardShortcuts
-      .map((id) => FIXED_SHORTCUTS.find((s) => s.id === id))
-      .filter((s): s is ShortcutAction => Boolean(s));
-    return ordered.length > 0 ? ordered : FIXED_SHORTCUTS;
-  }, [dashboardShortcuts]);
+    const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
+    const base =
+      !dashboardShortcuts || dashboardShortcuts.length === 0
+        ? FIXED_SHORTCUTS
+        : (() => {
+            const ordered = dashboardShortcuts
+              .map((id) => FIXED_SHORTCUTS.find((s) => s.id === id))
+              .filter((s): s is ShortcutAction => Boolean(s));
+            return ordered.length > 0 ? ordered : FIXED_SHORTCUTS;
+          })();
+    return base.filter((action) => canAccessRoute(action.route, activeUserType, responsibilities));
+  }, [dashboardShortcuts, activeMembership, currentUser, responsibilities]);
 
   // Render individual KPI Card
   const renderKpiCard = (kpiId: string) => {

@@ -10,18 +10,36 @@ from django.utils import timezone
 from common.models import TimestampedModel
 
 
+class UserTier(models.TextChoices):
+    PLATFORM = "platform", "Platform Tier"
+    SCHOOL = "school", "School Tier"
+    STAFF = "staff", "Staff Tier"
+    END_USER = "end_user", "End-User Tier"
+
+
 class UserType(models.TextChoices):
-    # Platform-Level Management
+    # Platform Tier
     SUPER_ADMIN = "SUPER_ADMIN", "Super Admin"
     SUPER_EXECUTIVE = "SUPER_EXECUTIVE", "Super Executive"
-    # School-Level Management
-    SCHOOL_ADMIN = "SCHOOL_ADMIN", "School Admin"
-    SCHOOL_EXECUTIVE = "SCHOOL_EXECUTIVE", "School Executive"
-    # Unified General Staff (authorization solely via StaffResponsibilityAssignment)
-    STAFF = "STAFF", "Staff"
-    # End-User Portals
+    # School Tier
+    SCHOOL_ADMIN = "SCHOOL_ADMIN", "Principal"
+    SCHOOL_EXECUTIVE = "SCHOOL_EXECUTIVE", "Executive"
+    # Staff Tier (authorization via StaffResponsibilityAssignment)
+    STAFF = "STAFF", "Teacher"
+    # End-User Tier
     STUDENT = "STUDENT", "Student"
     PARENT = "PARENT", "Parent"
+
+
+USER_TYPE_TIER_MAP = {
+    UserType.SUPER_ADMIN: UserTier.PLATFORM,
+    UserType.SUPER_EXECUTIVE: UserTier.PLATFORM,
+    UserType.SCHOOL_ADMIN: UserTier.SCHOOL,
+    UserType.SCHOOL_EXECUTIVE: UserTier.SCHOOL,
+    UserType.STAFF: UserTier.STAFF,
+    UserType.STUDENT: UserTier.END_USER,
+    UserType.PARENT: UserTier.END_USER,
+}
 
 
 class Membership(TimestampedModel):

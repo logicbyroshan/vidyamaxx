@@ -20,6 +20,7 @@ import {
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { TranslationKey } from '../lib/i18n';
+import { canAccessRoute, getUserTypeLabel } from '@vidyafloww/constants';
 
 interface NavItem {
   id: string;
@@ -73,14 +74,18 @@ const NAVIGATION_GROUPS: NavGroup[] = [
 ];
 
 export function Sidebar() {
-  const { sidebarExpanded, currentUser, activeMembership } = useGlobalStore();
+  const { sidebarExpanded, currentUser, activeMembership, responsibilities } = useGlobalStore();
   const { t } = useTranslation();
   const location = useLocation();
 
+  const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
   const displayName = currentUser?.full_name || 'Authenticated User';
-  const roleLabel = (activeMembership?.user_type || currentUser?.user_type || 'STAFF')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const roleLabel = getUserTypeLabel(userType);
+
+  const visibleGroups = NAVIGATION_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => canAccessRoute(item.route, userType, responsibilities)),
+  })).filter((group) => group.items.length > 0);
 
   // Compact sidebar widths; 57px collapsed = 56px interior + 1px border-r for exact integer left/right symmetry
   const expandedWidth = 192;
@@ -118,7 +123,7 @@ export function Sidebar() {
 
       {/* ── NAV LIST ── px-2.5 (10px) left & right + 36px (h-9) square item = 56px interior */}
       <div className="flex-1 overflow-y-auto no-scrollbar py-2.5 px-2.5">
-        {NAVIGATION_GROUPS.map((group, groupIdx) => (
+        {visibleGroups.map((group, groupIdx) => (
           <div key={groupIdx}>
             {/* Divider between navigation groups */}
             {groupIdx > 0 && (

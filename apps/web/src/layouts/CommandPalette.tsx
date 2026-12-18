@@ -2,7 +2,8 @@ import * as React from 'react';
 import { Command } from 'cmdk';
 import { motion, AnimatePresence } from 'framer-motion';
 import { VFBadge } from '@vidyafloww/ui';
-import { API_ENDPOINTS, MODULE_REGISTRY } from '@vidyafloww/constants';
+import { API_ENDPOINTS, MODULE_REGISTRY, canAccessRoute } from '@vidyafloww/constants';
+import { useGlobalStore } from '../stores/globalStore';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import {
   Search,
@@ -55,6 +56,8 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
 export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const { lang } = useTranslation();
+  const { currentUser, activeMembership, responsibilities } = useGlobalStore();
+  const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
   const isHindi = lang === 'hi';
   const [search, setSearch] = React.useState('');
   const [activeCategory, setActiveCategory] = React.useState<'all' | 'modules' | 'actions'>('all');
@@ -202,8 +205,10 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
       },
     ];
 
-    return [...moduleCommands, ...actionCommands];
-  }, [navigate, onClose]);
+    return [...moduleCommands, ...actionCommands].filter((cmd) =>
+      canAccessRoute(cmd.route, activeUserType, responsibilities)
+    );
+  }, [navigate, onClose, activeUserType, responsibilities]);
 
   // Filter commands by active category tab
   const filteredCommands = React.useMemo(() => {

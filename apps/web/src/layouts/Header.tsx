@@ -16,7 +16,7 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { cn, VFDialog, VFButton } from '@vidyafloww/ui';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, getUserTierLabel, getUserTypeLabel } from '@vidyafloww/constants';
 
 interface HeaderProps {
   onSearchClick: () => void;
@@ -51,10 +51,10 @@ export function Header({ onSearchClick }: HeaderProps) {
   const sessionMenuRef = React.useRef<HTMLDivElement>(null);
   const branchMenuRef = React.useRef<HTMLDivElement>(null);
   const activeBranch = branches.find((b) => b.id === activeBranchId) ?? branches[0] ?? null;
+  const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
   const displayName = currentUser?.full_name || 'Authenticated User';
-  const roleLabel = (activeMembership?.user_type || currentUser?.user_type || 'STAFF')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const roleLabel = getUserTypeLabel(userType);
+  const tierLabel = getUserTierLabel(userType);
 
   const handleConfirmLogout = async () => {
     setIsLoggingOut(true);
@@ -311,7 +311,7 @@ export function Header({ onSearchClick }: HeaderProps) {
         }
       >
         <div className="p-3.5 rounded-[4px] bg-slate-50 border border-border text-xs text-muted-foreground space-y-1">
-          <p>{isHindi ? 'उपयोगकर्ता:' : 'User:'} <strong className="text-foreground">{displayName}</strong> ({roleLabel})</p>
+          <p>{isHindi ? 'उपयोगकर्ता:' : 'User:'} <strong className="text-foreground">{displayName}</strong> ({roleLabel} · {tierLabel})</p>
           <p>{isHindi ? 'एकेडमिक वर्ष:' : 'Academic Year:'} <strong className="text-emerald-700 font-mono">{activeSession}</strong></p>
         </div>
       </VFDialog>
