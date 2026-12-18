@@ -1,6 +1,5 @@
-import * as React from 'react';
-import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { cn, VFAvatar, VFDialog, VFButton } from '@vidyafloww/ui';
+import { Link, useLocation } from '@tanstack/react-router';
+import { cn, VFAvatar } from '@vidyafloww/ui';
 import {
   BarChart3,
   BookMarked,
@@ -11,7 +10,6 @@ import {
   GraduationCap,
   Key,
   LayoutDashboard,
-  LogOut,
   LucideIcon,
   MessageSquareWarning,
   School,
@@ -22,8 +20,6 @@ import {
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { TranslationKey } from '../lib/i18n';
-import { apiClient } from '@vidyafloww/api';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
 
 interface NavItem {
   id: string;
@@ -77,37 +73,14 @@ const NAVIGATION_GROUPS: NavGroup[] = [
 ];
 
 export function Sidebar() {
-  const { sidebarExpanded, activeSession, addNotification, currentUser, activeMembership, clearAuthSession } = useGlobalStore();
-  const { t, lang } = useTranslation();
-  const isHindi = lang === 'hi';
+  const { sidebarExpanded, currentUser, activeMembership } = useGlobalStore();
+  const { t } = useTranslation();
   const location = useLocation();
-  const navigate = useNavigate();
-  const [isLogoutModalOpen, setIsLogoutModalOpen] = React.useState(false);
-  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
   const displayName = currentUser?.full_name || 'Authenticated User';
   const roleLabel = (activeMembership?.user_type || currentUser?.user_type || 'STAFF')
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
-
-  const handleConfirmLogout = async () => {
-    setIsLoggingOut(true);
-    try {
-      await apiClient.post(API_ENDPOINTS.AUTH.LOGOUT);
-    } catch {
-      // Proceed to clear local session even if token already expired
-    } finally {
-      clearAuthSession();
-      setIsLoggingOut(false);
-      setIsLogoutModalOpen(false);
-      addNotification({
-        title: isHindi ? 'साइन आउट किया गया' : 'Signed Out',
-        description: isHindi ? 'VidyaFlow से सफलतापूर्वक साइन आउट हो गए।' : 'Safely signed out of VidyaFlow.',
-        type: 'info',
-      });
-      navigate({ to: '/login' });
-    }
-  };
 
   // Slimmed sidebar widths; 61px collapsed = 60px interior + 1px border-r for exact integer left/right symmetry
   const expandedWidth = 212;
@@ -203,12 +176,10 @@ export function Sidebar() {
 
       {/* ── BOTTOM USER PROFILE CARD ── px-3 (12px) + px-[2px] keeps 32px avatar centered at 14px left & right */}
       <div className="border-t border-border bg-white shrink-0 py-3 px-3">
-        <div
+        <Link
+          to="/settings"
           className="flex items-center h-9 w-full px-[2px] justify-start overflow-hidden rounded-[4px] cursor-pointer hover:bg-slate-100/80 transition-colors duration-200"
-          onClick={() => {
-            if (!sidebarExpanded) setIsLogoutModalOpen(true);
-          }}
-          title={!sidebarExpanded ? `${displayName} (${roleLabel}) - Click to Sign Out` : undefined}
+          title={`${displayName} (${roleLabel})`}
         >
           {/* Avatar: strictly 32px, centered when collapsed without jumping */}
           <div className="h-8 w-8 min-w-[32px] max-w-[32px] shrink-0 flex items-center justify-center">
@@ -228,63 +199,8 @@ export function Sidebar() {
             <p className="text-xs font-bold text-foreground truncate leading-none">{displayName}</p>
             <p className="text-[10px] text-muted-foreground font-semibold truncate mt-[3px]">{roleLabel}</p>
           </div>
-
-          {/* Sign-out button: smoothly fades and collapses */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsLogoutModalOpen(true);
-            }}
-            tabIndex={sidebarExpanded ? 0 : -1}
-            aria-hidden={!sidebarExpanded}
-            title="Sign Out of VidyaFlow"
-            aria-label="Sign Out of VidyaFlow"
-            className={cn(
-              'text-slate-500 hover:text-rose-600 rounded-[4px] hover:bg-rose-50 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 cursor-pointer overflow-hidden flex items-center justify-center',
-              sidebarExpanded ? 'ml-auto w-7 h-7 opacity-100 scale-100' : 'ml-0 w-0 h-7 opacity-0 scale-90 pointer-events-none'
-            )}
-          >
-            <LogOut className="h-4 w-4 shrink-0" />
-          </button>
-        </div>
+        </Link>
       </div>
-
-      {/* Logout Confirmation Dialog */}
-      <VFDialog
-        isOpen={isLogoutModalOpen}
-        onClose={() => setIsLogoutModalOpen(false)}
-        title={t('action.signOut') + '?'}
-        description={isHindi ? 'करेंट सेशन एंड करें? आप अपने क्रेडेंशियल्स के साथ कभी भी वापस साइन इन कर सकते हैं।' : 'End your current session? You can sign back in anytime with your institutional credentials.'}
-        className="max-w-md"
-        footerActions={
-          <div className="flex items-center justify-end gap-2.5 w-full">
-            <VFButton
-              variant="outline"
-              size="sm"
-              onClick={() => setIsLogoutModalOpen(false)}
-              className="rounded-[4px]"
-            >
-              {t('action.cancel')}
-            </VFButton>
-            <VFButton
-              variant="danger"
-              size="sm"
-              disabled={isLoggingOut}
-              leftIcon={<LogOut className="h-3.5 w-3.5" />}
-              className="rounded-[4px] font-bold"
-              onClick={handleConfirmLogout}
-            >
-              {isLoggingOut ? (isHindi ? 'साइन आउट हो रहा है...' : 'Signing out...') : t('action.signOut')}
-            </VFButton>
-          </div>
-        }
-      >
-        <div className="p-3.5 rounded-[4px] bg-slate-50 border border-border text-xs text-muted-foreground space-y-1">
-          <p>User: <strong className="text-foreground">{displayName}</strong> ({roleLabel})</p>
-          <p>Session: <strong className="text-emerald-700 font-mono">{activeSession}</strong></p>
-        </div>
-      </VFDialog>
     </aside>
   );
 }
