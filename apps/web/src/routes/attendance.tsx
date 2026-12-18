@@ -593,8 +593,9 @@ function AttendancePage() {
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.attendance') + ' \u2013 VidyaFloww'; }, [t]);
   const [selectedClass, setSelectedClass] = React.useState<string>('Class 8-A');
-  const [selectedDate] = React.useState<string>('2026-08-20');
+  const [selectedDate, setSelectedDate] = React.useState<string>(() => new Date().toISOString().slice(0, 10));
   const [studentRoster, setStudentRoster] = React.useState<StudentAttendanceRecord[]>(INITIAL_ROSTER);
+  const [brokenPhotoIds, setBrokenPhotoIds] = React.useState<Record<string, boolean>>({});
 
   // Sync daily attendance records & leaves from Django backend (/api/v1/attendance/)
   React.useEffect(() => {
@@ -616,7 +617,8 @@ function AttendancePage() {
           status: string;
           check_in_time: string;
         }>(res);
-        if (active && rows.length > 0) {
+        if (!active) return;
+        if (rows.length > 0) {
           const statusMap: Record<string, StudentAttendanceRecord['status']> = {
             present: 'Present',
             absent: 'Absent',
@@ -628,7 +630,7 @@ function AttendancePage() {
             const byAdm = new Map(prev.map((s) => [s.admNo, s]));
             const merged = rows.map((r) => {
               const existing = byAdm.get(r.admission_number);
-              if (existing) {
+              if (existing && existing.class === selectedClass) {
                 return {
                   ...existing,
                   status: statusMap[r.status] || existing.status,
@@ -646,11 +648,11 @@ function AttendancePage() {
                 status: statusMap[r.status] || 'Present',
                 punchTime: r.check_in_time || '08:00 AM',
                 stats: {
-                  presentDays: 0,
-                  absentDays: 0,
-                  lateDays: 0,
-                  leaveDays: 0,
-                  attendanceRate: 100,
+                  presentDays: r.status === 'present' ? 1 : 0,
+                  absentDays: r.status === 'absent' ? 1 : 0,
+                  lateDays: r.status === 'late' || r.status === 'half_day' ? 1 : 0,
+                  leaveDays: r.status === 'medical_leave' ? 1 : 0,
+                  attendanceRate: r.status === 'present' || r.status === 'late' ? 100 : 0,
                 },
                 leaves: [],
                 monthlyHeatmap: [],
@@ -658,9 +660,13 @@ function AttendancePage() {
             });
             return merged;
           });
+        } else {
+          setStudentRoster(selectedClass === 'Class 8-A' ? INITIAL_ROSTER : []);
         }
       } catch {
-        // Keep current roster state on error
+        if (active) {
+          setStudentRoster(selectedClass === 'Class 8-A' ? INITIAL_ROSTER : []);
+        }
       }
     })();
     return () => {
@@ -809,9 +815,12 @@ function AttendancePage() {
     }
   };
 
+  const isBackendUuid = (val: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+
   const handleApproveLeaveInDrawer = async (leaveId: string) => {
     if (!activeStudent) return;
-    if (leaveId.includes('-')) {
+    if (isBackendUuid(leaveId)) {
       try {
         await apiClient.post(API_ENDPOINTS.ATTENDANCE.LEAVE_DECIDE(leaveId), { status: 'Approved' });
       } catch (err) {
@@ -834,7 +843,7 @@ function AttendancePage() {
 
   const handleRejectLeaveInDrawer = async (leaveId: string) => {
     if (!activeStudent) return;
-    if (leaveId.includes('-')) {
+    if (isBackendUuid(leaveId)) {
       try {
         await apiClient.post(API_ENDPOINTS.ATTENDANCE.LEAVE_DECIDE(leaveId), { status: 'Rejected' });
       } catch (err) {
@@ -855,7 +864,11 @@ function AttendancePage() {
 
   const handleGrantNewLeave = () => {
     if (!activeStudent || !newLeaveReason.trim()) {
-      alert('Please enter a valid reason for the leave slip.');
+      addNotification({
+        title: 'Reason Required',
+        description: 'Please enter a valid reason for the leave slip.',
+        type: 'warning',
+      });
       return;
     }
 
@@ -900,7 +913,8 @@ function AttendancePage() {
     (acc, s) => acc + s.leaves.filter((l) => !l.isApproved).length,
     0
   );
-  const attendanceRate = ((presentCount / studentRoster.length) * 100).toFixed(1);
+  const attendanceRate =
+    studentRoster.length > 0 ? ((presentCount / studentRoster.length) * 100).toFixed(1) : '0.0';
 
   // Clean, perfectly proportioned table columns with standardized h-8 heights & rounded-md tokens
   const attendanceColumns = [
@@ -913,15 +927,16 @@ function AttendancePage() {
       cell: (r: StudentAttendanceRecord) => (
         <div className="flex items-center justify-center">
           <div
-            className="h-9 w-7.5 rounded overflow-hidden bg-muted border border-border shrink-0 shadow-2xs group cursor-pointer"
+            className="h-9 w-[30px] rounded-[4px] overflow-hidden bg-muted border border-border shrink-0 shadow-xs group cursor-pointer"
             onClick={() => openStudentDrawer(r)}
             title={isHindi ? "स्टूडेंट अटेंडेंस प्रोफाइल देखें" : "View Student Attendance Dossier"}
           >
-            {r.photoUrl ? (
+            {r.photoUrl && !brokenPhotoIds[r.id] ? (
               <img
                 src={r.photoUrl}
                 alt={r.name}
                 style={{ aspectRatio: '19.5 / 25' }}
+                onError={() => setBrokenPhotoIds((prev) => ({ ...prev, [r.id]: true }))}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
               />
             ) : (
@@ -952,29 +967,21 @@ function AttendancePage() {
     {
       header: isHindi ? 'स्टूडेंट का नाम & एडमिशन नं.' : 'Student Name & Admission ID',
       accessorKey: 'name',
-      headerClassName: 'w-[45%] min-w-[320px]',
-      className: 'w-[45%] min-w-[320px]',
+      headerClassName: 'w-[45%] min-w-[300px]',
+      className: 'w-[45%] min-w-[300px]',
       cell: (r: StudentAttendanceRecord) => (
-        <div className="flex items-center gap-3">
-          <div
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
             onClick={() => openStudentDrawer(r)}
-            className="overflow-hidden rounded-md border border-border/80 shadow-xs w-10 h-[50px] bg-muted shrink-0 cursor-pointer hover:border-foreground/40 transition-colors flex items-center justify-center"
-            title={isHindi ? "अटेंडेंस & लीव्स देखें" : "Click to view Attendance & Leaves"}
+            className="text-left font-extrabold text-foreground hover:text-primary transition-colors cursor-pointer text-sm leading-tight block truncate tracking-tight"
           >
-            <img src={r.photoUrl} alt={r.name} className="w-full h-full object-cover" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <button
-              onClick={() => openStudentDrawer(r)}
-              className="text-left font-extrabold text-foreground hover:text-primary transition-colors cursor-pointer text-sm leading-tight block truncate tracking-tight"
-            >
-              {r.name}
-            </button>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium mt-1">
-              <span className="font-mono text-[11px] font-semibold text-foreground/80">{r.admNo}</span>
-              <span>•</span>
-              <span className="font-semibold text-foreground/70">{r.class}</span>
-            </div>
+            {r.name}
+          </button>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium mt-1">
+            <span className="font-mono text-[11px] font-semibold text-foreground/80">{r.admNo}</span>
+            <span>•</span>
+            <span className="font-semibold text-foreground/70">{r.class}</span>
           </div>
         </div>
       ),
@@ -1098,8 +1105,8 @@ function AttendancePage() {
           title={isHindi ? 'देर से आने वाले' : 'Late Arrivals'}
           value={`${lateCount} Late`}
           icon={<Clock className="h-5 w-5" />}
-          trend="neutral"
-          trendLabel="Bus Route 4 Delayed"
+          trend={lateCount > 0 ? 'down' : 'up'}
+          trendLabel={lateCount > 0 ? `${lateCount} Late Check-in${lateCount > 1 ? 's' : ''}` : 'All On Time'}
           accentColor="amber"
         />
         <VFStatCard
@@ -1120,6 +1127,13 @@ function AttendancePage() {
         filterPlaceholder="Search by student name, roll no, or admission ID..."
         rightActions={
           <div className="flex items-center gap-2.5 flex-wrap">
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+              aria-label={isHindi ? 'अटेंडेंस तारीख चुनें' : 'Select attendance date'}
+              className="h-8 px-2.5 text-xs font-medium bg-white border border-border rounded-[4px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
+            />
             <VFSelect
               size="sm"
               value={selectedClass}
@@ -1131,12 +1145,13 @@ function AttendancePage() {
                 { label: 'Class 11 - Science', value: 'Class 11-Sci' },
                 { label: 'Class 12 - Commerce', value: 'Class 12-Com' },
               ]}
-              className="w-48 text-xs bg-slate-100 border-border rounded-[4px]"
+              className="w-48 text-xs bg-white border-border rounded-[4px]"
             />
             <VFButton
               size="sm"
               variant="outline"
               className="rounded-[4px]"
+              disabled={studentRoster.length === 0}
               onClick={handleMarkAllPresent}
               leftIcon={<CheckSquare className="h-3.5 w-3.5 text-emerald-700" />}
             >
@@ -1145,11 +1160,12 @@ function AttendancePage() {
             <VFButton
               size="sm"
               className="rounded-[4px]"
+              disabled={absentCount === 0}
               leftIcon={<Send className="h-3.5 w-3.5" />}
               onClick={() =>
                 addNotification({
                   title: 'Absence Broadcast Sent',
-                  description: `Automated WhatsApp/SMS alerts dispatched to ${absentCount} absentee parents.`,
+                  description: `Automated WhatsApp/SMS alerts dispatched to ${absentCount} absentee parent${absentCount > 1 ? 's' : ''}.`,
                   type: 'info',
                 })
               }
@@ -1226,11 +1242,12 @@ function AttendancePage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[4px] bg-card border border-border shadow-xs">
               <div className="flex items-center gap-4">
                 <div className="h-20 w-16 rounded-md border border-border/90 shadow-xs overflow-hidden bg-muted shrink-0 flex items-center justify-center">
-                  {activeStudent.photoUrl ? (
+                  {activeStudent.photoUrl && !brokenPhotoIds[activeStudent.id] ? (
                     <img
                       src={activeStudent.photoUrl}
                       alt={activeStudent.name}
                       style={{ aspectRatio: '19.5 / 25' }}
+                      onError={() => setBrokenPhotoIds((prev) => ({ ...prev, [activeStudent.id]: true }))}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -1266,17 +1283,22 @@ function AttendancePage() {
                     <span>{activeStudent.admNo}</span>
                     <span>•</span>
                     <span className="text-foreground">{activeStudent.class}</span>
-                    <span>•</span>
-                    <span className="text-muted-foreground font-sans font-medium">
-                      Guardian: {activeStudent.guardianName} ({activeStudent.phone})
-                    </span>
+                    {(activeStudent.guardianName || activeStudent.phone) && (
+                      <>
+                        <span>•</span>
+                        <span className="text-muted-foreground font-sans font-medium">
+                          Guardian: {activeStudent.guardianName || '—'}
+                          {activeStudent.phone ? ` (${activeStudent.phone})` : ''}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
 
               {/* Action Buttons in Drawer Header */}
               <div className="flex items-center gap-2 self-end sm:self-center flex-wrap">
-                {activeStudent.status === 'Absent' && (
+                {activeStudent.status === 'Absent' && activeStudent.phone && (
                   <button
                     onClick={() =>
                       window.open(
@@ -1321,7 +1343,12 @@ function AttendancePage() {
                   {activeStudent.stats.attendanceRate}%
                 </span>
                 <span className="text-[10px] text-muted-foreground mt-0.5 block font-medium">
-                  {activeStudent.stats.presentDays} of 96 Days Present
+                  {activeStudent.stats.presentDays} of{' '}
+                  {activeStudent.stats.presentDays +
+                    activeStudent.stats.absentDays +
+                    activeStudent.stats.lateDays +
+                    activeStudent.stats.leaveDays}{' '}
+                  Days Present
                 </span>
               </div>
               <div className="p-3.5 rounded-[4px] bg-muted/40 border border-border">
@@ -1474,6 +1501,13 @@ function AttendancePage() {
                 )}
 
                 {/* Side-by-Side Monthly Mini-Calendars (7 Days per row: Mon-Sun) */}
+                {activeStudent.monthlyHeatmap.length === 0 ? (
+                  <div className="p-8 rounded-[4px] bg-muted/20 border border-dashed border-border text-center text-xs text-muted-foreground">
+                    {isHindi
+                      ? 'इस छात्र के लिए मासिक कैलेंडर इतिहास अभी उपलब्ध नहीं है।'
+                      : 'Monthly calendar attendance history is not yet available for this student.'}
+                  </div>
+                ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {activeStudent.monthlyHeatmap.map((month) => (
                     <div
@@ -1582,6 +1616,7 @@ function AttendancePage() {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
             )}
 

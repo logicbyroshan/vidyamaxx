@@ -122,10 +122,12 @@ function TeachingPage() {
   const [newGrade, setNewGrade] = React.useState('Class 10');
   const [newObjective, setNewObjective] = React.useState('');
   const [isGeneratingAI, setIsGeneratingAI] = React.useState(false);
+  const [isSavingPlan, setIsSavingPlan] = React.useState(false);
 
-  const handleCreatePlan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
+  const handleCreatePlan = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!newTitle.trim() || isSavingPlan) return;
+    setIsSavingPlan(true);
 
     const code = `LP-${Date.now().toString().slice(-4)}`;
     try {
@@ -141,12 +143,13 @@ function TeachingPage() {
         status: 'In Progress',
       });
       await loadPlans();
+      const savedTitle = newTitle.trim();
       setIsNewPlanModalOpen(false);
       setNewTitle('');
       setNewObjective('');
       addNotification({
         title: isHindi ? 'लेसन प्लान क्रिएट हुआ' : 'Lesson Plan Created',
-        description: isHindi ? `"${newTitle.trim()}" सफलतापूर्वक सेव हुआ।` : `"${newTitle.trim()}" persisted to database.`,
+        description: isHindi ? `"${savedTitle}" सफलतापूर्वक सेव हुआ।` : `"${savedTitle}" persisted to database.`,
         type: 'success',
       });
     } catch (err) {
@@ -155,6 +158,8 @@ function TeachingPage() {
         description: err instanceof Error ? err.message : 'Unable to save lesson plan.',
         type: 'error',
       });
+    } finally {
+      setIsSavingPlan(false);
     }
   };
 
@@ -193,7 +198,7 @@ function TeachingPage() {
               onClick={() => setActiveTab('classes')}
               className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
                 activeTab === 'classes'
-                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
+                  ? 'bg-white text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -206,7 +211,7 @@ function TeachingPage() {
               onClick={() => setActiveTab('planner')}
               className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
                 activeTab === 'planner'
-                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
+                  ? 'bg-white text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -284,7 +289,12 @@ function TeachingPage() {
                 <span className="text-xs text-muted-foreground font-mono">{plans.length} Plans</span>
               </div>
               <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
-                {plans.map((p) => {
+                {plans.length === 0 ? (
+                  <div className="p-5 rounded-[4px] border border-dashed border-border bg-white text-center text-xs text-muted-foreground">
+                    {isHindi ? 'अभी कोई लेसन प्लान सेव नहीं है।' : 'No saved lesson plans yet.'}
+                  </div>
+                ) : (
+                  plans.map((p) => {
                   const isSelected = activePlan?.id === p.id || (!activePlan && plans[0]?.id === p.id);
                   return (
                     <div
@@ -293,7 +303,7 @@ function TeachingPage() {
                       className={`p-3.5 rounded-[4px] border cursor-pointer transition-all ${
                         isSelected
                           ? 'bg-slate-100 border-slate-300 text-foreground shadow-xs'
-                          : 'bg-card border-border/80 hover:bg-white text-muted-foreground'
+                          : 'bg-white border-border/80 hover:bg-slate-50 text-muted-foreground'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -307,7 +317,8 @@ function TeachingPage() {
                       </div>
                     </div>
                   );
-                })}
+                })
+                )}
               </div>
             </div>
 
@@ -315,7 +326,29 @@ function TeachingPage() {
             <div className="lg:col-span-2">
               {(() => {
                 const current = activePlan || plans[0];
-                if (!current) return null;
+                if (!current) {
+                  return (
+                    <div className="h-full min-h-[240px] rounded-[4px] border border-dashed border-border bg-white flex flex-col items-center justify-center p-6 text-center space-y-2.5">
+                      <BookOpenCheck className="h-7 w-7 text-primary/70" />
+                      <p className="text-sm font-bold text-foreground">
+                        {isHindi ? 'कोई लेसन प्लान सेलेक्ट नहीं है' : 'No Lesson Plan Available'}
+                      </p>
+                      <p className="text-xs text-muted-foreground max-w-sm">
+                        {isHindi
+                          ? 'क्लास के लिए स्ट्रक्चर्ड लेसन प्लान और लर्निंग ऑब्जेक्टिव्स तैयार करने के लिए नीचे क्लिक करें।'
+                          : 'Create your first structured lesson plan with learning objectives and period timeline.'}
+                      </p>
+                      <VFButton
+                        size="sm"
+                        leftIcon={<Plus className="h-3.5 w-3.5" />}
+                        onClick={() => setIsNewPlanModalOpen(true)}
+                        className="rounded-[4px]"
+                      >
+                        {isHindi ? 'न्यू लेसन प्लान' : 'New Lesson Plan'}
+                      </VFButton>
+                    </div>
+                  );
+                }
                 return (
                   <VFCard
                     title={current.title}
@@ -338,7 +371,7 @@ function TeachingPage() {
                       <div className="border-t border-border/80 pt-3.5">
                         <h4 className="font-bold text-foreground uppercase tracking-wider text-xs mb-2 flex items-center gap-1.5">
                           <Clock className="h-4 w-4 text-primary" />
-                          {isHindi ? '45 मिनट टाइम ब्रेकडाउन' : '45-Minute Period Breakdown'}
+                          {isHindi ? `${current.duration} टाइम ब्रेकडाउन` : `${current.duration} Period Breakdown`}
                         </h4>
                         <div className="p-3.5 bg-slate-50 border border-border/70 rounded-[4px] font-mono text-xs whitespace-pre-wrap text-foreground/90 leading-relaxed">
                           {current.outline}
@@ -381,15 +414,18 @@ function TeachingPage() {
           <div className="border border-border/80 rounded-[4px] bg-white p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-foreground">{isHindi ? 'आज का पीरियड टाइमटेबल' : 'Today’s Period Timetable'}</span>
-              <span className="text-xs text-muted-foreground font-mono">Monday, 07 Sep 2026</span>
+              <span className="text-xs text-muted-foreground font-mono">
+                {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}
+              </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {DAILY_SCHEDULE.map((slot, idx) => (
-                <div key={idx} className="p-2.5 bg-slate-100 border border-border/70 rounded-[4px] text-xs space-y-1">
+                <div key={idx} className="p-2.5 bg-slate-50 border border-border/70 rounded-[4px] text-xs space-y-1">
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-mono font-bold text-primary text-xs">{slot.period}</span>
-                    <span className="text-xs text-muted-foreground font-mono">{slot.type}</span>
+                    <span className="text-[10px] text-muted-foreground font-mono">{slot.type}</span>
                   </div>
+                  <p className="text-[10px] font-mono text-muted-foreground">{slot.time}</p>
                   <p className="font-bold text-foreground truncate text-xs">{slot.class}</p>
                   <p className="text-muted-foreground truncate text-xs">{slot.subject}</p>
                   <p className="text-xs font-mono text-emerald-700 mt-1">{slot.room}</p>
@@ -420,11 +456,13 @@ function TeachingPage() {
             <VFButton
               variant="primary"
               size="sm"
-              onClick={handleCreatePlan}
-              disabled={!newTitle.trim()}
+              onClick={() => handleCreatePlan()}
+              disabled={!newTitle.trim() || isSavingPlan}
               className="rounded-[4px] font-bold"
             >
-              {isHindi ? 'प्लान सेव करें' : 'Save Plan'}
+              {isSavingPlan
+                ? (isHindi ? 'सेव हो रहा है...' : 'Saving...')
+                : (isHindi ? 'प्लान सेव करें' : 'Save Plan')}
             </VFButton>
           </div>
         }

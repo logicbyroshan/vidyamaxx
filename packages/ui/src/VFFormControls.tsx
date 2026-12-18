@@ -413,7 +413,7 @@ export const VFDatePicker = React.forwardRef<HTMLDivElement, VFDatePickerProps>(
                     type="button"
                     onClick={() => handleSelectDay(day)}
                     className={cn(
-                      "h-6.5 w-6.5 rounded-md text-xs font-medium flex items-center justify-center transition-colors duration-100 mx-auto select-none",
+                      "h-[26px] w-[26px] rounded-md text-xs font-medium flex items-center justify-center transition-colors duration-100 mx-auto select-none",
                       isSelected
                         ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                         : isToday
@@ -554,7 +554,7 @@ export const VFSwitch = React.forwardRef<HTMLInputElement, VFSwitchProps>(
               role="switch"
               aria-checked={checked}
               className={cn(
-                "w-8 h-4.5 bg-muted rounded-full transition-colors cursor-pointer relative border border-border/70 outline-none focus-visible:ring-1 focus-visible:ring-primary/40",
+                "w-8 h-[18px] bg-muted rounded-full transition-colors cursor-pointer relative border border-border/70 outline-none focus-visible:ring-1 focus-visible:ring-primary/40",
                 checked && "bg-primary border-primary",
                 error && "border-destructive"
               )}

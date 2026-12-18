@@ -1139,11 +1139,45 @@ function AcademicsPage() {
 
   // ─── HANDLERS: EXPORT ──────────────────────────────────────────────────────
   const handleExport = () => {
+    const headers = ['Subject Code', 'Subject Name', 'Curriculum Tier', 'Weekly Periods', 'Theory Marks', 'Internal Marks', 'Faculty In-Charge', 'Chapters', 'Prescribed Book'];
+    const escapeCell = (v: unknown) => {
+      const s = String(v ?? '');
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const csvRows = [
+      headers.map(escapeCell).join(','),
+      ...subjects.map((sub) =>
+        [
+          sub.code,
+          sub.name,
+          sub.type,
+          sub.weeklyPeriods,
+          sub.theoryMarks,
+          sub.internalMarks,
+          sub.teacherInCharge,
+          sub.syllabusChapters,
+          sub.book?.title || '',
+        ]
+          .map(escapeCell)
+          .join(',')
+      ),
+    ];
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Curriculum_${currentClassProfile.className.replace(/\s+/g, '_')}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
     addNotification({
       title: isHindi ? 'करिकुलम & सब्जेक्ट लिस्ट एक्सपोर्ट हुई' : 'Curriculum & Subject List Exported',
       description: isHindi
-        ? `${currentClassProfile.className} की सभी सब्जेक्ट्स और पीरियड्स अलॉटमेंट लिस्ट सफलतापूर्वक एक्सपोर्ट हुई।`
-        : `Exported official curriculum and weekly period allocation for ${currentClassProfile.className}.`,
+        ? `${currentClassProfile.className} की ${subjects.length} सब्जेक्ट्स CSV के रूप में डाउनलोड हुईं।`
+        : `Downloaded ${subjects.length} curriculum subjects for ${currentClassProfile.className} as CSV.`,
       type: 'success',
     });
   };
@@ -1217,6 +1251,19 @@ function AcademicsPage() {
         type: 'success',
       });
     } else {
+      const duplicateExists = (classesData[selectedClassId]?.subjects || currentClassProfile.subjects).some(
+        (s) => s.code.toLowerCase() === code.toLowerCase()
+      );
+      if (duplicateExists) {
+        addNotification({
+          title: isHindi ? 'डुप्लिकेट सब्जेक्ट कोड' : 'Duplicate Subject Code',
+          description: isHindi
+            ? `कोड "${code}" इस क्लास में पहले से मौजूद है।`
+            : `Subject code "${code}" already exists in ${currentClassProfile.className}.`,
+          type: 'warning',
+        });
+        return;
+      }
       const newSubjectRecord: ClassSubject = {
         code,
         name: subjectForm.name.trim(),
@@ -1508,6 +1555,7 @@ function AcademicsPage() {
     {
       header: isHindi ? 'प्रिस्क्राइब्ड बुक (ई-लाइब्रेरी)' : 'Prescribed Book (E-Library)',
       accessorKey: 'book',
+      sortable: false,
       cell: (r: ClassSubject) => {
         const bookTitle = r.book?.title || `${r.name} Textbook`;
         return (
@@ -1516,7 +1564,7 @@ function AcademicsPage() {
             target="_blank"
             rel="noopener noreferrer"
             title={`${bookTitle} – ${isHindi ? 'ई-लाइब्रेरी में ओपन करें' : 'Open in E-Library'}`}
-            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-[4px] bg-slate-100 hover:bg-slate-100 border border-border/70 hover:border-teal-500/60 text-xs font-semibold text-foreground transition-all cursor-pointer group max-w-sm text-left shadow-2xs"
+            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-[4px] bg-white hover:bg-slate-100 border border-border/70 hover:border-teal-500/60 text-xs font-semibold text-foreground transition-all cursor-pointer group max-w-sm text-left shadow-2xs"
           >
             <span className="truncate max-w-[220px]">{bookTitle}</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded-[3px] bg-teal-500/15 text-teal-700 border border-teal-500/30 font-bold shrink-0">
@@ -1529,6 +1577,7 @@ function AcademicsPage() {
     {
       header: isHindi ? 'एक्शंस' : 'Actions',
       accessorKey: 'actions',
+      sortable: false,
       align: 'center' as const,
       className: 'w-24 text-center',
       cell: (r: ClassSubject) => (
@@ -1536,7 +1585,7 @@ function AcademicsPage() {
           <button
             type="button"
             onClick={() => handleOpenEditSubject(r)}
-            className="p-1.5 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 hover:border-slate-400 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+            className="p-1.5 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 hover:border-slate-400 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
             title={isHindi ? 'सब्जेक्ट डिटेल्स एडिट करें' : 'Edit Subject'}
           >
             <Edit2 className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
@@ -1544,7 +1593,7 @@ function AcademicsPage() {
           <button
             type="button"
             onClick={() => handleDeleteSubject(r.code, r.name)}
-            className="p-1.5 rounded-[3px] bg-slate-100 hover:bg-rose-50 border border-border/80 hover:border-rose-300 text-muted-foreground hover:text-rose-700 transition-all cursor-pointer"
+            className="p-1.5 rounded-[3px] bg-white hover:bg-rose-50 border border-border/80 hover:border-rose-300 text-muted-foreground hover:text-rose-700 transition-all cursor-pointer"
             title={isHindi ? 'सब्जेक्ट डिलीट करें' : 'Delete Subject'}
           >
             <Trash2 className="h-3.5 w-3.5 text-rose-700" />
@@ -1607,7 +1656,7 @@ function AcademicsPage() {
             <VFButton
               variant="outline"
               onClick={handleExport}
-              className="h-9 px-3.5 text-xs font-bold bg-slate-100 hover:bg-slate-100 border-border text-foreground rounded-[4px]"
+              className="h-9 px-3.5 text-xs font-bold bg-white hover:bg-slate-100 border-border text-foreground rounded-[4px]"
               leftIcon={<Download className="h-3.5 w-3.5" />}
             >
               {isHindi ? 'एक्सपोर्ट' : 'Export'}
@@ -1651,7 +1700,7 @@ function AcademicsPage() {
               <button
                 type="button"
                 onClick={handleOpenClassDetailsDrawer}
-                className="px-2.5 py-1 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <UserCheck className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>{isHindi ? 'एडिट करें' : 'Edit Class'}</span>
@@ -1674,7 +1723,7 @@ function AcademicsPage() {
                           {currentClassProfile.room}
                         </VFBadge>
                         <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-[3px] border border-emerald-500/25">
-                          {Math.floor(currentClassProfile.totalStudents / currentClassProfile.sections.length)} / 40 {isHindi ? 'स्टूडेंट्स' : 'Students'}
+                          ~{Math.round(currentClassProfile.totalStudents / Math.max(1, currentClassProfile.sections.length))} {isHindi ? 'स्टूडेंट्स' : 'Students'}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-semibold">
@@ -1713,7 +1762,7 @@ function AcademicsPage() {
                                   <div className="flex-1 h-1.5 rounded-[2px] bg-muted/60 overflow-hidden">
                                     <div
                                       className="h-full bg-primary rounded-[2px] transition-all"
-                                      style={{ width: `${Math.min(percentage * 3, 100)}%` }}
+                                      style={{ width: `${Math.min(percentage, 100)}%` }}
                                     />
                                   </div>
                                   <span className="text-[10px] text-muted-foreground font-mono shrink-0">
@@ -1730,7 +1779,7 @@ function AcademicsPage() {
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditSubject(sub)}
-                                className="p-1 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/60 text-muted-foreground hover:text-foreground opacity-70 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                                className="p-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/60 text-muted-foreground hover:text-foreground opacity-80 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
                                 title={isHindi ? 'एडिट करें' : 'Edit Subject'}
                               >
                                 <Edit2 className="h-3 w-3 text-muted-foreground hover:text-foreground" />
@@ -1842,7 +1891,7 @@ function AcademicsPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenEditMilestone(ms)}
-                        className="p-1 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                        className="p-1 rounded-[3px] bg-white hover:bg-slate-200 border border-border/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                         title={isHindi ? 'माइलस्टोन एडिट करें' : 'Edit Milestone'}
                       >
                         <Edit2 className="h-3 w-3 text-muted-foreground hover:text-foreground" />

@@ -71,11 +71,29 @@ function ShortcutsConfigPage() {
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
 
+  React.useEffect(() => {
+    document.title = (isHindi ? 'शॉर्टकट्स' : 'Quick Actions') + ' – VidyaFloww';
+  }, [isHindi]);
+
   const [selectedIds, setSelectedIds] = React.useState<string[]>(
     dashboardShortcuts && dashboardShortcuts.length > 0 ? dashboardShortcuts.slice(0, MAX_SHORTCUTS) : DEFAULT_DASHBOARD_SHORTCUTS.slice(0, MAX_SHORTCUTS)
   );
   const [searchQuery, setSearchQuery] = React.useState('');
   const [saveToast, setSaveToast] = React.useState(false);
+  const [isSaving, setIsSaving] = React.useState(false);
+  const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const triggerSaveToast = () => {
+    setSaveToast(true);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setSaveToast(false), 3000);
+  };
 
   // Sync state if store updates
   React.useEffect(() => {
@@ -117,39 +135,65 @@ function ShortcutsConfigPage() {
   };
 
   const handleSave = async () => {
-    setDashboardShortcuts(selectedIds);
+    if (selectedIds.length === 0) {
+      addNotification({
+        title: isHindi ? 'कम से कम 1 शॉर्टकट चुनें' : 'Select at Least One Shortcut',
+        description: isHindi
+          ? 'डैशबोर्ड लॉन्चपैड के लिए कम से कम एक शॉर्टकट चुनना आवश्यक है।'
+          : 'Please keep at least 1 shortcut selected for your home launchpad.',
+        type: 'warning',
+      });
+      return;
+    }
+    if (isSaving) return;
+    setIsSaving(true);
     try {
       await apiClient.patch(API_ENDPOINTS.AUTH.ME, {
         preferences: { dashboardShortcuts: selectedIds },
       });
-      setSaveToast(true);
+      setDashboardShortcuts(selectedIds);
+      triggerSaveToast();
       addNotification({
         title: isHindi ? 'शॉर्टकट्स सेव हुए' : 'Shortcuts Saved',
         description: isHindi ? 'डैशबोर्ड क्विक एक्शंस सफलतापूर्वक अपडेट हुए।' : 'Active home workspace quick action links persisted to server.',
         type: 'success',
       });
-      setTimeout(() => setSaveToast(false), 3000);
     } catch (err) {
       addNotification({
         title: 'Sync Failed',
         description: err instanceof Error ? err.message : 'Unable to save shortcuts to server.',
         type: 'error',
       });
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const handleReset = () => {
-    resetDashboardShortcuts();
-    setSelectedIds(DEFAULT_DASHBOARD_SHORTCUTS.slice(0, MAX_SHORTCUTS));
-    setSaveToast(true);
-    addNotification({
-      title: isHindi ? 'डिफ़ॉल्ट रिस्टोर' : 'Defaults Restored',
-      description: isHindi ? 'स्टैंडर्ड 12 क्विक एक्शन शॉर्टकट्स डिफ़ॉल्ट पर रीसेट हुए।' : 'Standard 12 quick action shortcuts reset to default order.',
-      type: 'info',
-    });
-    setTimeout(() => {
-      setSaveToast(false);
-    }, 3000);
+  const handleReset = async () => {
+    if (isSaving) return;
+    const defaults = DEFAULT_DASHBOARD_SHORTCUTS.slice(0, MAX_SHORTCUTS);
+    setIsSaving(true);
+    try {
+      await apiClient.patch(API_ENDPOINTS.AUTH.ME, {
+        preferences: { dashboardShortcuts: defaults },
+      });
+      resetDashboardShortcuts();
+      setSelectedIds(defaults);
+      triggerSaveToast();
+      addNotification({
+        title: isHindi ? 'डिफ़ॉल्ट रिस्टोर' : 'Defaults Restored',
+        description: isHindi ? 'स्टैंडर्ड 12 क्विक एक्शन शॉर्टकट्स डिफ़ॉल्ट पर रीसेट हुए।' : 'Standard 12 quick action shortcuts reset to default order.',
+        type: 'info',
+      });
+    } catch (err) {
+      addNotification({
+        title: 'Reset Failed',
+        description: err instanceof Error ? err.message : 'Unable to persist default shortcuts.',
+        type: 'error',
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // 1. Active items in sequence
@@ -173,13 +217,14 @@ function ShortcutsConfigPage() {
 
   // Filtered list for left side
   const filteredSortedShortcuts = React.useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     return sortedAllShortcuts.filter((a) => {
-      const query = searchQuery.toLowerCase();
       return (
-        !searchQuery ||
+        !query ||
         a.label.toLowerCase().includes(query) ||
-        a.labelHi.includes(query) ||
+        a.labelHi.toLowerCase().includes(query) ||
         a.desc.toLowerCase().includes(query) ||
+        a.descHi.toLowerCase().includes(query) ||
         a.category.toLowerCase().includes(query)
       );
     });
@@ -228,10 +273,11 @@ function ShortcutsConfigPage() {
           <VFButton
             size="sm"
             onClick={handleSave}
+            disabled={isSaving || selectedIds.length === 0}
             className="h-9 px-4 text-xs font-bold cursor-pointer"
             leftIcon={<Check className="h-4 w-4" />}
           >
-            {t('action.saveChanges')}
+            {isSaving ? (isHindi ? 'सेव हो रहा है...' : 'Saving...') : t('action.saveChanges')}
           </VFButton>
         </div>
       </div>
@@ -287,7 +333,17 @@ function ShortcutsConfigPage() {
 
             {/* List of All Modules — Natural page flow */}
             <div className="space-y-2">
-              {filteredSortedShortcuts.map((action) => {
+              {filteredSortedShortcuts.length === 0 ? (
+                <div className="p-6 rounded-[4px] border border-dashed border-border bg-white text-center space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    {isHindi ? 'खोज से मेल खाता कोई शॉर्टकट नहीं मिला।' : 'No shortcut modules match your search.'}
+                  </p>
+                  <VFButton size="sm" variant="outline" onClick={() => setSearchQuery('')}>
+                    {isHindi ? 'खोज साफ़ करें' : 'Clear Search'}
+                  </VFButton>
+                </div>
+              ) : (
+              filteredSortedShortcuts.map((action) => {
                 const Icon = action.icon;
                 const isActive = selectedIds.includes(action.id);
                 const activeIndex = selectedIds.indexOf(action.id);
@@ -330,7 +386,7 @@ function ShortcutsConfigPage() {
                           <p className={cn("text-xs font-bold truncate", isActive ? "text-foreground" : "text-muted-foreground")}>
                             {isHindi ? action.labelHi : action.label}
                           </p>
-                          <span className="text-[9px] font-mono text-muted-foreground uppercase px-1.5 py-0.2 rounded bg-slate-100 border border-border/70">
+                          <span className="text-[9px] font-mono text-muted-foreground uppercase px-1.5 py-0.5 rounded bg-slate-100 border border-border/70">
                             {action.category}
                           </span>
                         </div>
@@ -366,7 +422,8 @@ function ShortcutsConfigPage() {
                     </div>
                   </div>
                 );
-              })}
+              })
+              )}
             </div>
           </VFCard>
         </div>
@@ -405,7 +462,7 @@ function ShortcutsConfigPage() {
                     >
                       {/* Top bar with sequence number & reorder controls */}
                       <div className="w-full flex items-center justify-between text-[10px] text-muted-foreground mb-1">
-                        <span className="font-mono font-black text-primary px-1.5 py-0.2 rounded bg-slate-100 border border-slate-200">
+                        <span className="font-mono font-black text-primary px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">
                           #{idx + 1}
                         </span>
                         <div className="flex items-center gap-0.5 opacity-80 group-hover:opacity-100 transition-opacity">
@@ -438,7 +495,7 @@ function ShortcutsConfigPage() {
 
                       {/* Icon container (matching dashboard orange glassmorphic styling) */}
                       <div className="h-9 w-9 rounded-[4px] flex items-center justify-center border border-orange-500/25 bg-gradient-to-b from-orange-500/15 via-orange-500/10 to-orange-600/5 text-orange-700 mb-1 group-hover:scale-105 group-hover:bg-orange-500/20 group-hover:border-orange-500/50 group-hover:text-orange-700 transition-all shrink-0 shadow-xs">
-                        <Icon className="h-4.5 w-4.5" />
+                        <Icon className="h-[18px] w-[18px]" />
                       </div>
 
                       {/* Label */}

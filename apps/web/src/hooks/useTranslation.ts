@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { useGlobalStore } from '../stores/globalStore';
 import { translate, TranslationKey } from '../lib/i18n';
 
@@ -11,7 +12,10 @@ import { translate, TranslationKey } from '../lib/i18n';
 export function useTranslation() {
   const lang = useGlobalStore((s) => s.language);
 
-  const t = (key: TranslationKey): string => translate(key, lang);
+  const t = React.useCallback(
+    (key: TranslationKey): string => translate(key, lang),
+    [lang]
+  );
 
   return { t, lang };
 }

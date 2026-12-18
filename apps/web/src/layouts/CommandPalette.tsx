@@ -262,7 +262,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
           >
             {/* Top Search Input Row */}
             <div className="flex items-center gap-3 px-5 py-3.5 border-b border-border bg-slate-50/80">
-              <Search className="h-4.5 w-4.5 text-muted-foreground shrink-0" />
+              <Search className="h-[18px] w-[18px] text-slate-600 shrink-0" />
               <Command.Input
                 value={search}
                 onValueChange={setSearch}

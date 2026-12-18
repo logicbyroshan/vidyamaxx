@@ -83,7 +83,7 @@ const OPS_TABS: TabConfig[] = [
       { name: 'asset_tag', label: 'Asset Tag', placeholder: 'AST-LAB-09' },
       { name: 'asset_name', label: 'Asset Name', placeholder: 'Smart Interactive Panel 75"' },
       { name: 'location_room', label: 'Location Room', placeholder: 'Physics Lab 1' },
-      { name: 'purchase_value_inr', label: 'Purchase Value (INR)', placeholder: '125000.00', defaultValue: '85000.00' },
+      { name: 'purchase_value_inr', label: 'Purchase Value (INR)', placeholder: '125000.00', type: 'number', defaultValue: '85000.00' },
       { name: 'condition_status', label: 'Condition', placeholder: 'Operational', defaultValue: 'Operational' },
     ],
   },
@@ -127,8 +127,8 @@ const OPS_TABS: TabConfig[] = [
     fields: [
       { name: 'title', label: 'Event Title', placeholder: 'Annual Science Exhibition' },
       { name: 'category', label: 'Category', placeholder: 'Academic', defaultValue: 'Academic' },
-      { name: 'start_date', label: 'Start Date', placeholder: '2026-11-28', type: 'date', defaultValue: '2026-11-28' },
-      { name: 'end_date', label: 'End Date', placeholder: '2026-11-29', type: 'date', defaultValue: '2026-11-29' },
+      { name: 'start_date', label: 'Start Date', placeholder: 'YYYY-MM-DD', type: 'date', defaultValue: new Date().toISOString().slice(0, 10) },
+      { name: 'end_date', label: 'End Date', placeholder: 'YYYY-MM-DD', type: 'date', defaultValue: new Date().toISOString().slice(0, 10) },
       { name: 'venue', label: 'Venue', placeholder: 'Main Auditorium', defaultValue: 'Main Auditorium' },
     ],
   },
@@ -162,6 +162,7 @@ const OPS_TABS: TabConfig[] = [
     columns: [
       { key: 'admission_number', label: 'Adm No' },
       { key: 'student_name', label: 'Student' },
+      { key: 'class_section_label', label: 'Class' },
       { key: 'visit_date', label: 'Date' },
       { key: 'symptoms', label: 'Symptoms' },
       { key: 'treatment_given', label: 'Treatment' },
@@ -170,7 +171,7 @@ const OPS_TABS: TabConfig[] = [
       { name: 'admission_number', label: 'Admission Number', placeholder: 'ADM-2026-001' },
       { name: 'student_name', label: 'Student Name', placeholder: 'Aarav Sharma' },
       { name: 'class_section_label', label: 'Class', placeholder: 'Class 10-A', defaultValue: 'Class 10-A' },
-      { name: 'visit_date', label: 'Visit Date', placeholder: '2026-11-20', type: 'date', defaultValue: '2026-11-20' },
+      { name: 'visit_date', label: 'Visit Date', placeholder: 'YYYY-MM-DD', type: 'date', defaultValue: new Date().toISOString().slice(0, 10) },
       { name: 'symptoms', label: 'Symptoms', placeholder: 'Mild headache' },
       { name: 'treatment_given', label: 'Treatment Given', placeholder: 'Rest + hydration' },
     ],
@@ -188,12 +189,13 @@ const OPS_TABS: TabConfig[] = [
       { key: 'counsellor_name', label: 'Counsellor' },
       { key: 'session_date', label: 'Session Date' },
       { key: 'category', label: 'Category' },
+      { key: 'confidential_notes', label: 'Notes' },
     ],
     fields: [
       { name: 'admission_number', label: 'Admission Number', placeholder: 'ADM-2026-001' },
       { name: 'student_name', label: 'Student Name', placeholder: 'Aarav Sharma' },
       { name: 'counsellor_name', label: 'Counsellor Name', placeholder: 'Dr. Kavita Iyer' },
-      { name: 'session_date', label: 'Session Date', placeholder: '2026-11-20', type: 'date', defaultValue: '2026-11-20' },
+      { name: 'session_date', label: 'Session Date', placeholder: 'YYYY-MM-DD', type: 'date', defaultValue: new Date().toISOString().slice(0, 10) },
       { name: 'category', label: 'Category', placeholder: 'Academic Guidance', defaultValue: 'Academic Guidance' },
       { name: 'confidential_notes', label: 'Confidential Notes', placeholder: 'Encrypted session observations...' },
     ],
@@ -230,43 +232,73 @@ function CampusOperationsHubPage() {
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [formValues, setFormValues] = React.useState<Record<string, string>>({});
   const [submitting, setSubmitting] = React.useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(null);
+  const requestSeqRef = React.useRef(0);
+
+  React.useEffect(() => {
+    document.title = 'Campus Operations – VidyaFloww';
+  }, []);
 
   const tabCfg = OPS_TABS.find((t) => t.id === activeTab) || OPS_TABS[0];
 
+  const getTabDefaults = React.useCallback((cfg: TabConfig) => {
+    const defaults: Record<string, string> = {};
+    cfg.fields.forEach((f) => {
+      defaults[f.name] = f.defaultValue ?? '';
+    });
+    return defaults;
+  }, []);
+
   const loadData = React.useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     setErrorMsg(null);
     try {
       const res = await apiClient.get(tabCfg.endpoint);
+      if (seq !== requestSeqRef.current) return;
       setRows(extractApiList<Record<string, unknown>>(res));
     } catch (err: unknown) {
+      if (seq !== requestSeqRef.current) return;
       setRows([]);
       const msg = err instanceof Error ? err.message : 'Unable to load records for this division.';
       setErrorMsg(msg);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [tabCfg.endpoint]);
 
   React.useEffect(() => {
-    const defaults: Record<string, string> = {};
-    tabCfg.fields.forEach((f) => {
-      defaults[f.name] = f.defaultValue ?? '';
-    });
-    setFormValues(defaults);
+    setFormValues(getTabDefaults(tabCfg));
+    setPendingDeleteId(null);
     loadData();
-  }, [tabCfg, loadData]);
+  }, [tabCfg, getTabDefaults, loadData]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      tabCfg.id === 'events' &&
+      formValues.start_date &&
+      formValues.end_date &&
+      formValues.end_date < formValues.start_date
+    ) {
+      addNotification({
+        title: 'Invalid Date Range',
+        description: 'End date cannot be earlier than start date.',
+        type: 'warning',
+      });
+      return;
+    }
     setSubmitting(true);
     try {
       const payload: Record<string, unknown> = {};
       tabCfg.fields.forEach((f) => {
         const val = formValues[f.name] ?? '';
-        payload[f.name] = f.type === 'number' ? Number(val || 0) : val;
+        payload[f.name] = f.type === 'number' ? Math.max(0, Number(val || 0)) : val;
       });
       await apiClient.post(tabCfg.endpoint, payload);
+      setFormValues(getTabDefaults(tabCfg));
       addNotification({
         title: `${tabCfg.label} Saved`,
         description: 'Record persisted to VidyaFloww database.',
@@ -288,6 +320,7 @@ function CampusOperationsHubPage() {
     try {
       await apiClient.delete(`${tabCfg.endpoint}${id}/`);
       setRows((prev) => prev.filter((r) => String(r.id) !== id));
+      setPendingDeleteId(null);
       addNotification({ title: 'Record Deleted', description: 'Removed from database.', type: 'info' });
     } catch (err: unknown) {
       addNotification({
@@ -321,7 +354,7 @@ function CampusOperationsHubPage() {
             onClick={() => setActiveTab(t.id)}
             className={`px-3 py-1.5 rounded-[3px] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === t.id
-                ? 'bg-slate-100 text-foreground border border-border'
+                ? 'bg-white text-foreground border border-border shadow-xs'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -367,19 +400,48 @@ function CampusOperationsHubPage() {
                   <tbody className="divide-y divide-border/50">
                     {rows.map((r) => (
                       <tr key={String(r.id)} className="hover:bg-slate-100">
-                        {tabCfg.columns.map((c) => (
-                          <td key={c.key} className="py-2 px-3 text-foreground">{String(r[c.key] ?? '—')}</td>
-                        ))}
+                        {tabCfg.columns.map((c) => {
+                          const raw = r[c.key];
+                          const display =
+                            raw !== null && raw !== undefined && String(raw).trim() !== ''
+                              ? String(raw)
+                              : '—';
+                          return (
+                            <td key={c.key} className="py-2 px-3 text-foreground max-w-[220px] truncate" title={display}>
+                              {display}
+                            </td>
+                          );
+                        })}
                         {tabCfg.canDelete && (
                           <td className="py-2 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(String(r.id))}
-                              className="text-rose-700 hover:text-rose-700 p-1 cursor-pointer"
-                              title="Delete record"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            {pendingDeleteId === String(r.id) ? (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDelete(String(r.id))}
+                                  className="px-2 py-0.5 rounded-[3px] bg-rose-600 text-white text-[10px] font-bold hover:bg-rose-700 cursor-pointer"
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingDeleteId(null)}
+                                  className="px-2 py-0.5 rounded-[3px] bg-slate-100 text-slate-700 text-[10px] font-bold hover:bg-slate-200 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setPendingDeleteId(String(r.id))}
+                                className="text-rose-700 hover:bg-rose-50 hover:text-rose-800 p-1 rounded-[3px] cursor-pointer transition-colors"
+                                title="Delete record"
+                                aria-label="Delete record"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </td>
                         )}
                       </tr>
@@ -400,6 +462,8 @@ function CampusOperationsHubPage() {
                   <label className="block text-muted-foreground font-semibold mb-1">{f.label}</label>
                   <input
                     type={f.type ?? 'text'}
+                    min={f.type === 'number' ? 0 : undefined}
+                    step={f.name === 'purchase_value_inr' ? '0.01' : undefined}
                     required
                     value={formValues[f.name] ?? ''}
                     onChange={(e) => setFormValues((prev) => ({ ...prev, [f.name]: e.target.value }))}

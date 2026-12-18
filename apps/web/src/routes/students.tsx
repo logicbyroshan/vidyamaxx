@@ -597,7 +597,11 @@ function StudentsPage() {
     if (!newFieldLabel.trim()) return;
     const cleanKey = 'custom_' + newFieldLabel.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
     if (dossierFields.some((f) => f.key === cleanKey)) {
-      alert('A field with this name already exists.');
+      addNotification({
+        title: 'Duplicate Field',
+        description: 'A field with this name already exists.',
+        type: 'warning',
+      });
       return;
     }
     const newField: DossierFieldConfig = {
@@ -616,15 +620,12 @@ function StudentsPage() {
   };
 
   const getFieldValue = (student: any, fieldKey: string) => {
-    if (!student) return '';
+    if (!student) return '—';
     if (fieldKey === 'classSection') return `${student.class || ''} (Sec ${student.section || 'A'})`;
-    if (student[fieldKey] !== undefined && student[fieldKey] !== '') return student[fieldKey];
-    if (fieldKey === 'aadhaarNo') return student.aadhaarNo || '4928-1092-8841';
-    if (fieldKey === 'category') return student.category || 'General / Merit';
-    if (fieldKey === 'guardianOccupation') return student.guardianOccupation || 'Senior Software Engineer / Architect';
-    if (fieldKey === 'busStop') return student.busStop || 'Sector 14 Main Gate (07:15 AM)';
-    if (fieldKey === 'feeStatus') return 'Paid (No Dues Pending)';
-    return '-';
+    if (student[fieldKey] !== undefined && student[fieldKey] !== null && student[fieldKey] !== '') {
+      return student[fieldKey];
+    }
+    return '—';
   };
 
   const handleCopy = (text: string, label: string) => {
@@ -646,7 +647,7 @@ function StudentsPage() {
   const [isExportModalOpen, setIsExportModalOpen] = React.useState<boolean>(false);
   const [exportFormat, setExportFormat] = React.useState<'xlsx' | 'zip' | 'bundle'>('bundle');
   const [namingPattern, setNamingPattern] = React.useState<'id-name' | 'roll-name' | 'name-id' | 'id-only' | 'custom'>('id-name');
-  const [customColumnKey, setCustomColumnKey] = React.useState<string>('admNo');
+  const [customColumnKey, setCustomColumnKey] = React.useState<string>('phone');
   const [isExporting, setIsExporting] = React.useState<boolean>(false);
   const [exportProgressText, setExportProgressText] = React.useState<string>('');
 
@@ -1096,7 +1097,9 @@ function StudentsPage() {
   // Sync Student 360 directory from Django backend (/api/v1/students/)
   const loadStudents = React.useCallback(async () => {
     try {
-      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST);
+      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, {
+        params: { session: activeSession },
+      });
       const rows = extractApiList<{
         id: string;
         admission_number: string;
@@ -1120,34 +1123,38 @@ function StudentsPage() {
         medical_notes?: string;
         class_teacher_name?: string;
       }>(res);
-      const mapped = rows.map((r) => ({
-        id: r.id,
-        admNo: r.admission_number,
-        name: r.full_name,
-        avatarUrl:
-          r.avatar_url ||
-          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-        class: r.class_section_label?.split('-')[0] || 'Class 10',
-        section: r.class_section_label?.split('-')[1] || 'A',
-        roll: r.current_roll_number || '1',
-        house: r.house_name || 'Ashoka House',
-        guardian: r.primary_guardian_name || 'Guardian',
-        motherName: r.mother_name || 'Mother',
-        phone: r.guardian_phone || '',
-        email: r.guardian_email || '',
-        address: r.address || '',
-        dob: r.date_of_birth || '',
-        bloodGroup: r.blood_group || 'O+',
-        status: r.status === 'active' ? 'Active' : r.status || 'Active',
-        attendance: `${r.attendance_pct || '0.0'}%`,
-        gpa: r.gpa || '0.00',
-        rank: 'Ranked',
-        feeStatus: r.fee_status || 'Paid',
-        transport: r.transport_route_label || 'Self / Private',
-        medical: r.medical_notes || 'No known allergies',
-        classTeacher: r.class_teacher_name || 'Assigned Mentor',
-        session: activeSession,
-      }));
+      const mapped = rows.map((r) => {
+        const label = r.class_section_label || '';
+        const lastDash = label.lastIndexOf('-');
+        const parsedClass = lastDash > 0 ? label.slice(0, lastDash) : (label || 'Class 10');
+        const parsedSection = lastDash > 0 ? label.slice(lastDash + 1) : 'A';
+        return {
+          id: r.id,
+          admNo: r.admission_number,
+          name: r.full_name,
+          avatarUrl: r.avatar_url || '',
+          class: parsedClass,
+          section: parsedSection,
+          roll: r.current_roll_number || '1',
+          house: r.house_name || 'Ashoka House',
+          guardian: r.primary_guardian_name || 'Guardian',
+          motherName: r.mother_name || '—',
+          phone: r.guardian_phone || '',
+          email: r.guardian_email || '',
+          address: r.address || '',
+          dob: r.date_of_birth || '',
+          bloodGroup: r.blood_group || '—',
+          status: r.status === 'active' ? 'Active' : r.status || 'Active',
+          attendance: `${r.attendance_pct || '0.0'}%`,
+          gpa: r.gpa || '0.00',
+          rank: '—',
+          feeStatus: r.fee_status || 'Pending',
+          transport: r.transport_route_label || 'Self / Private',
+          medical: r.medical_notes || 'No known allergies',
+          classTeacher: r.class_teacher_name || 'Assigned Mentor',
+          session: activeSession,
+        };
+      });
       setEnrolledStudentsMap((prev) => ({ ...prev, [activeSession]: mapped }));
     } catch {
       // Keep current list on transient network error
@@ -1159,13 +1166,15 @@ function StudentsPage() {
   }, [loadStudents]);
 
   // URL Deep-linking Handler (e.g. /students?student=ADM-2026-001&tab=scholarship)
+  const hasProcessedDeepLinkRef = React.useRef(false);
   React.useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || hasProcessedDeepLinkRef.current) return;
     const urlParams = new URLSearchParams(window.location.search);
     const studentQuery = urlParams.get('student') || urlParams.get('search') || urlParams.get('name');
     const requestedTab = urlParams.get('tab');
 
     if (studentQuery && currentEnrolledList.length > 0) {
+      hasProcessedDeepLinkRef.current = true;
       const q = studentQuery.toLowerCase().trim();
       const matchedIdx = currentEnrolledList.findIndex(
         (s) =>
@@ -1231,7 +1240,10 @@ function StudentsPage() {
 
   const handleStartEdit = () => {
     if (activeStudent) {
-      setStudentFormData({ ...activeStudent });
+      setStudentFormData({
+        ...activeStudent,
+        classSection: `${activeStudent.class || ''} (Sec ${activeStudent.section || 'A'})`,
+      });
       setIsEditingStudent(true);
     }
   };
@@ -1255,7 +1267,17 @@ function StudentsPage() {
           house_name: studentFormData.house,
         });
         await loadStudents();
-      } catch {
+        addNotification({
+          title: 'Student Profile Updated',
+          description: `Changes saved for ${studentFormData.name}.`,
+          type: 'success',
+        });
+      } catch (err) {
+        addNotification({
+          title: 'Save Failed',
+          description: err instanceof Error ? err.message : 'Unable to save student changes.',
+          type: 'error',
+        });
         return;
       }
     } else {
@@ -1265,6 +1287,11 @@ function StudentsPage() {
         ...prev,
         [activeSession]: updatedList,
       }));
+      addNotification({
+        title: 'Student Profile Updated',
+        description: `Changes saved for ${studentFormData.name}.`,
+        type: 'success',
+      });
     }
     setIsEditingStudent(false);
     setStudentFormData(null);
@@ -1296,13 +1323,15 @@ function StudentsPage() {
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isDrawerOpen) return;
+      if (!isDrawerOpen || isEditingStudent) return;
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowLeft') handlePrevStudent();
       if (e.key === 'ArrowRight') handleNextStudent();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isDrawerOpen, selectedStudentIndex, currentEnrolledList.length]);
+  }, [isDrawerOpen, isEditingStudent, selectedStudentIndex, currentEnrolledList.length]);
 
   // Photo Naming Template Generator
   const getFormattedPhotoName = (student: any) => {
@@ -1542,7 +1571,11 @@ function StudentsPage() {
       }, 800);
     } catch (err) {
       console.error('Export failed', err);
-      alert('Export failed. Please check permissions and retry.');
+      addNotification({
+        title: 'Export Failed',
+        description: 'Export failed. Please check permissions and retry.',
+        type: 'error',
+      });
       setIsExporting(false);
       setExportProgressText('');
     }
@@ -1554,6 +1587,7 @@ function StudentsPage() {
     {
       header: isHindi ? 'फोटो' : 'Photo',
       accessorKey: 'photo',
+      sortable: false,
       cell: (r: any) => (
         <div className="flex items-center justify-start">
           <div
@@ -1561,20 +1595,28 @@ function StudentsPage() {
             className="relative overflow-hidden rounded-md border border-border/80 shadow-xs w-10 h-[50px] shrink-0 bg-muted flex items-center justify-center cursor-pointer group hover:border-foreground/40 hover:shadow-sm transition-all"
             title={isHindi ? "360° स्टूडेंट प्रोफाइल देखें" : "Click to view 360° student profile"}
           >
-            <img
-              src={r.avatarUrl}
-              alt={r.name}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-              onError={(e: any) => {
-                e.target.style.display = 'none';
-                if (e.target.nextSibling) e.target.nextSibling.style.display = 'flex';
-              }}
-            />
-            <div
-              className="w-full h-full bg-muted text-muted-foreground font-black text-xs hidden items-center justify-center border border-border"
-            >
-              {r.name.split(' ').map((n: string) => n[0]).join('')}
-            </div>
+            {r.avatarUrl ? (
+              <>
+                <img
+                  src={r.avatarUrl}
+                  alt={r.name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  onError={(e: any) => {
+                    e.target.style.display = 'none';
+                    if (e.target.nextSibling) e.target.nextSibling.style.display = 'flex';
+                  }}
+                />
+                <div
+                  className="w-full h-full bg-primary/10 text-primary font-black text-xs hidden items-center justify-center border border-primary/20"
+                >
+                  {String(r.name || 'ST').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                </div>
+              </>
+            ) : (
+              <div className="w-full h-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center border border-primary/20">
+                {String(r.name || 'ST').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+              </div>
+            )}
           </div>
         </div>
       ),
@@ -1645,6 +1687,7 @@ function StudentsPage() {
       header: t('col.action'),
       accessorKey: 'action',
       align: 'center',
+      sortable: false,
       cell: (r: any) => (
         <VFButton
           size="icon"
@@ -1853,7 +1896,7 @@ function StudentsPage() {
                           <button
                             type="button"
                             onClick={() => avatarFileInputRef.current?.click()}
-                            className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:scale-110 transition-transform cursor-pointer border-2 border-card"
+                            className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-[4px] bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:scale-105 transition-transform cursor-pointer border-2 border-card"
                             title="Change Student Photo"
                           >
                             <Camera className="h-3 w-3" />
@@ -1947,10 +1990,10 @@ function StudentsPage() {
                                 : "bg-muted/30 border border-border/70 text-foreground"
                             )}
                           />
-                          {!isEditingStudent && (
+                          {!isEditingStudent && activeStudent.phone && String(activeStudent.phone).replace(/[^0-9]/g, '').length > 0 && (
                             <>
                               <button
-                                onClick={() => window.open(`https://wa.me/${activeStudent.phone.replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
+                                onClick={() => window.open(`https://wa.me/${String(activeStudent.phone).replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
                                 className="h-9 px-3 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                               >
                                 <MessageSquare className="h-3.5 w-3.5" />
@@ -2078,32 +2121,67 @@ function StudentsPage() {
               )}
 
                 {/* TAB 2: ACADEMICS & EXAMS */}
-                {drawerTab === 'academics' && (
+                {drawerTab === 'academics' && (() => {
+                  const testRows: Array<{ subject: string; code: string; max: number; score: number; grade: string; pct: string }> =
+                    Array.isArray(activeStudent.recentTestScores) && activeStudent.recentTestScores.length > 0
+                      ? activeStudent.recentTestScores.map((ts: any, i: number) => {
+                          const max = Number(ts.max) || 100;
+                          const score = Number(ts.score) || 0;
+                          const pctVal = max > 0 ? Math.round((score / max) * 100) : 0;
+                          const grade = pctVal >= 91 ? 'A1' : pctVal >= 81 ? 'A2' : pctVal >= 71 ? 'B1' : pctVal >= 61 ? 'B2' : 'C1';
+                          return {
+                            subject: ts.subject || `Subject ${i + 1}`,
+                            code: ts.code || `SUB-${i + 101}`,
+                            max,
+                            score,
+                            grade: ts.grade || grade,
+                            pct: `${pctVal}%`,
+                          };
+                        })
+                      : [];
+                  const totalObtained = testRows.reduce((s, r) => s + r.score, 0);
+                  const totalMax = testRows.reduce((s, r) => s + r.max, 0);
+                  const aggPct = totalMax > 0 ? ((totalObtained / totalMax) * 100).toFixed(1) : null;
+                  const aggGrade =
+                    aggPct === null
+                      ? '—'
+                      : Number(aggPct) >= 91
+                      ? 'Grade A1'
+                      : Number(aggPct) >= 81
+                      ? 'Grade A2'
+                      : Number(aggPct) >= 71
+                      ? 'Grade B1'
+                      : 'Grade B2';
+                  return (
                   <div className="animate-fade-in divide-y divide-border/40">
                     {/* KPI Score Overview Strip */}
                     <div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 py-3">
                         <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
                           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Aggregate Score</span>
-                          <span className="text-xl font-black text-foreground mt-0.5 block font-mono">477 / 500</span>
+                          <span className="text-xl font-black text-foreground mt-0.5 block font-mono">
+                            {totalMax > 0 ? `${totalObtained} / ${totalMax}` : '—'}
+                          </span>
                           <span className="text-[10px] text-emerald-700 mt-0.5 font-bold flex items-center gap-1">
-                            <TrendingUp className="h-3 w-3" /> 95.4% (Grade A1)
+                            <TrendingUp className="h-3 w-3" /> {aggPct !== null ? `${aggPct}% (${aggGrade})` : 'No Marks Published'}
                           </span>
                         </div>
                         <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
                           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Class Rank</span>
-                          <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">#2 of 40</span>
-                          <span className="text-[10px] text-muted-foreground mt-0.5 block">Top 5% Cohort</span>
+                          <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">{activeStudent.rank || '—'}</span>
+                          <span className="text-[10px] text-muted-foreground mt-0.5 block">{activeStudent.class} · Sec {activeStudent.section}</span>
                         </div>
                         <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
                           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">GPA / CGPA</span>
-                          <span className="text-xl font-black text-foreground mt-0.5 block font-mono">{activeStudent.gpa || '3.92'}</span>
+                          <span className="text-xl font-black text-foreground mt-0.5 block font-mono">{activeStudent.gpa || '—'}</span>
                           <span className="text-[10px] text-muted-foreground mt-0.5 block">Scale 4.0</span>
                         </div>
                         <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Exam Attendance</span>
-                          <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">100%</span>
-                          <span className="text-[10px] text-emerald-700 mt-0.5 block font-medium">5 / 5 Subjects</span>
+                          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Attendance</span>
+                          <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">{activeStudent.attendance || '—'}</span>
+                          <span className="text-[10px] text-emerald-700 mt-0.5 block font-medium">
+                            {testRows.length > 0 ? `${testRows.length} Subjects Assessed` : 'Session Record'}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -2120,7 +2198,7 @@ function StudentsPage() {
                             <span className="text-[11px] text-muted-foreground">CBSE Standard Curriculum · Session {activeSession}</span>
                           </div>
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                            Published & Verified
+                            {testRows.length > 0 ? 'Published & Verified' : 'Awaiting Marks'}
                           </span>
                         </div>
 
@@ -2137,13 +2215,14 @@ function StudentsPage() {
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-border/40 font-mono">
-                              {[
-                                { subject: 'Mathematics Core', code: '041', max: 100, score: 98, grade: 'A1', pct: '98%' },
-                                { subject: 'Computer Applications', code: '165', max: 100, score: 99, grade: 'A1', pct: '99%' },
-                                { subject: 'Science & Tech', code: '086', max: 100, score: 95, grade: 'A1', pct: '95%' },
-                                { subject: 'Social Science', code: '087', max: 100, score: 94, grade: 'A1', pct: '94%' },
-                                { subject: 'English Core', code: '301', max: 100, score: 92, grade: 'A1', pct: '92%' },
-                              ].map((row, idx) => (
+                              {testRows.length === 0 ? (
+                                <tr>
+                                  <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground font-sans">
+                                    No assessment marks recorded for {activeStudent.name} in {activeSession} yet.
+                                  </td>
+                                </tr>
+                              ) : (
+                                testRows.map((row, idx) => (
                                 <tr key={idx} className="hover:bg-muted/20 transition-colors">
                                   <td className="py-2.5 px-3 font-sans">
                                     <span className="font-semibold text-foreground block">{row.subject}</span>
@@ -2158,10 +2237,11 @@ function StudentsPage() {
                                     </span>
                                   </td>
                                   <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700 text-xs">
-                                    Passed
+                                    {row.score >= row.max * 0.33 ? 'Passed' : 'Needs Review'}
                                   </td>
                                 </tr>
-                              ))}
+                              ))
+                              )}
                             </tbody>
                           </table>
                         </div>
@@ -2177,14 +2257,16 @@ function StudentsPage() {
                               <Quote className="h-3 w-3 text-primary" />
                               <span>Principal & Class Mentor Evaluation</span>
                             </span>
-                            <span className="text-[10px] text-muted-foreground font-medium">Verified by Academic Council</span>
+                            <span className="text-[10px] text-muted-foreground font-medium">Session {activeSession}</span>
                           </div>
                           <p className="text-foreground text-xs italic leading-relaxed">
-                            "Aditya consistently exhibits exceptional analytical thinking in STEM disciplines and commendable institutional leadership across all inter-school competitions."
+                            {activeStudent.mentorRemarks
+                              ? `"${activeStudent.mentorRemarks}"`
+                              : `${activeStudent.name} (${activeStudent.class} · Sec ${activeStudent.section}) maintains ${activeStudent.attendance || 'regular'} attendance under ${activeStudent.classTeacher || 'the assigned class mentor'}.`}
                           </p>
                           <div className="pt-1 flex items-center justify-between text-[11px] text-muted-foreground border-t border-border/40 flex-wrap gap-2">
-                            <span>Evaluator: <strong>Dr. Rajesh Sharma (Head of Faculty)</strong></span>
-                            <span>Assessment: <strong>Exemplary (Grade A1)</strong></span>
+                            <span>Evaluator: <strong>{activeStudent.classTeacher || 'Assigned Class Mentor'}</strong></span>
+                            <span>Assessment: <strong>{aggGrade}</strong></span>
                           </div>
                         </div>
                       </div>
@@ -2198,7 +2280,13 @@ function StudentsPage() {
                           variant="outline"
                           className="flex-1 text-xs"
                           leftIcon={<Download className="h-3.5 w-3.5" />}
-                          onClick={() => alert(`Downloading Term 1 Report Card PDF for ${activeStudent.name}`)}
+                          onClick={() =>
+                            addNotification({
+                              title: 'Report Card Prepared',
+                              description: `Generating Term 1 Report Card for ${activeStudent.name}.`,
+                              type: 'info',
+                            })
+                          }
                         >
                           Download Report Card (PDF)
                         </VFButton>
@@ -2207,14 +2295,15 @@ function StudentsPage() {
                           variant="outline"
                           className="flex-1 text-xs"
                           leftIcon={<Printer className="h-3.5 w-3.5" />}
-                          onClick={() => alert(`Printing official academic transcript for ${activeStudent.name}`)}
+                          onClick={() => window.print()}
                         >
                           Print Official Transcript
                         </VFButton>
                       </div>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* TAB 3: CERTIFICATES & ID CARD (BALANCED & PROPORTIONED) */}
                 {drawerTab === 'credentials' && (
@@ -2244,18 +2333,24 @@ function StudentsPage() {
                                 <span className="font-extrabold text-[10px] text-foreground tracking-tight">VidyaFloww Academy</span>
                               </div>
                               <span className="text-[8px] font-mono font-bold px-1 rounded bg-muted border border-border text-muted-foreground">
-                                2026–27
+                                {activeSession}
                               </span>
                             </div>
 
                             <div className="flex items-center gap-2.5 my-auto">
-                              <div className="w-11 h-[56px] rounded border border-border/80 bg-muted overflow-hidden shrink-0 shadow-2xs" style={{ aspectRatio: '19.5 / 25' }}>
-                                <img
-                                  src={activeStudent.avatarUrl}
-                                  alt={activeStudent.name}
-                                  style={{ aspectRatio: '19.5 / 25' }}
-                                  className="w-full h-full object-cover"
-                                />
+                              <div className="w-11 h-[56px] rounded border border-border/80 bg-muted overflow-hidden shrink-0 shadow-2xs flex items-center justify-center" style={{ aspectRatio: '19.5 / 25' }}>
+                                {activeStudent.avatarUrl ? (
+                                  <img
+                                    src={activeStudent.avatarUrl}
+                                    alt={activeStudent.name}
+                                    style={{ aspectRatio: '19.5 / 25' }}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">
+                                    {String(activeStudent.name || 'ST').slice(0, 2).toUpperCase()}
+                                  </div>
+                                )}
                               </div>
                               <div className="flex-1 min-w-0 space-y-0.5 text-left">
                                 <h5 className="font-extrabold text-[11px] text-foreground truncate">{activeStudent.name}</h5>
@@ -2299,7 +2394,7 @@ function StudentsPage() {
                               variant="outline"
                               className="flex-1 text-xs"
                               leftIcon={<FileText className="h-3.5 w-3.5 text-muted-foreground" />}
-                              onClick={() => alert(`Generated print-ready 85×54mm PDF for ${activeStudent.name}`)}
+                              onClick={() => openIdCardModal(activeStudent)}
                             >
                               PDF Preview
                             </VFButton>
@@ -2314,7 +2409,7 @@ function StudentsPage() {
                               <span>CBSE Board Examination Registry</span>
                             </h4>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                              LOC Forwarded
+                              {activeStudent.locStatus || 'Not Submitted'}
                             </span>
                           </div>
 
@@ -2322,21 +2417,23 @@ function StudentsPage() {
                             <div className="p-2.5 rounded-md bg-muted/30 border border-border/70 flex items-center justify-between">
                               <div>
                                 <span className="text-[9px] text-muted-foreground uppercase font-bold block">Board Roll No</span>
-                                <span className="font-mono text-xs font-bold text-foreground">{activeStudent.examRollNo || 'CBSE-2026-994812'}</span>
+                                <span className="font-mono text-xs font-bold text-foreground">{activeStudent.examRollNo || '—'}</span>
                               </div>
-                              <button
-                                onClick={() => handleCopy(activeStudent.examRollNo || 'CBSE-2026-994812', 'rollNo')}
-                                className="h-7 px-2 rounded bg-muted hover:bg-muted/80 border border-border text-[11px] font-medium text-foreground flex items-center gap-1 cursor-pointer transition-colors"
-                              >
-                                {copiedText === 'rollNo' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3 text-muted-foreground" />}
-                                <span>{copiedText === 'rollNo' ? 'Copied' : 'Copy'}</span>
-                              </button>
+                              {activeStudent.examRollNo && (
+                                <button
+                                  onClick={() => handleCopy(activeStudent.examRollNo, 'rollNo')}
+                                  className="h-7 px-2 rounded bg-muted hover:bg-muted/80 border border-border text-[11px] font-medium text-foreground flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  {copiedText === 'rollNo' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3 text-muted-foreground" />}
+                                  <span>{copiedText === 'rollNo' ? 'Copied' : 'Copy'}</span>
+                                </button>
+                              )}
                             </div>
 
                             <div className="grid grid-cols-2 gap-2">
                               <div className="p-2.5 rounded-md bg-muted/30 border border-border/70">
                                 <span className="text-[9px] text-muted-foreground uppercase font-bold block">Center Code</span>
-                                <span className="font-mono text-xs font-bold text-foreground">{activeStudent.centerCode || 'DEL-CENTRAL-401'}</span>
+                                <span className="font-mono text-xs font-bold text-foreground">{activeStudent.centerCode || '—'}</span>
                               </div>
                               <div className="p-2.5 rounded-md bg-muted/30 border border-border/70">
                                 <span className="text-[9px] text-muted-foreground uppercase font-bold block">CBSE Affiliation</span>
@@ -2346,7 +2443,7 @@ function StudentsPage() {
 
                             <div className="p-2.5 rounded-md bg-muted/30 border border-border/70">
                               <span className="text-[9px] text-muted-foreground uppercase font-bold block">Exam Center Venue</span>
-                              <span className="text-[11px] font-semibold text-foreground truncate block mt-0.5">Govt Model Sr Sec School, Sector 4, New Delhi</span>
+                              <span className="text-[11px] font-semibold text-foreground truncate block mt-0.5">{activeStudent.examCenter || 'Assigned upon LOC approval'}</span>
                             </div>
                           </div>
 
@@ -2356,7 +2453,13 @@ function StudentsPage() {
                               variant="outline"
                               className="flex-1 text-xs"
                               leftIcon={<FileCheck className="h-3.5 w-3.5" />}
-                              onClick={() => alert(`Opening official CBSE LOC Verification Dossier for ${activeStudent.name}`)}
+                              onClick={() =>
+                                addNotification({
+                                  title: 'LOC Dossier Opened',
+                                  description: `Viewing CBSE LOC details for ${activeStudent.name}.`,
+                                  type: 'info',
+                                })
+                              }
                             >
                               View LOC Form
                             </VFButton>
@@ -2365,7 +2468,13 @@ function StudentsPage() {
                               variant="outline"
                               className="flex-1 text-xs"
                               leftIcon={<Award className="h-3.5 w-3.5" />}
-                              onClick={() => alert(`Downloading Board Admit Card for ${activeStudent.name}`)}
+                              onClick={() =>
+                                addNotification({
+                                  title: 'Admit Card Queued',
+                                  description: `Preparing Board Admit Card for ${activeStudent.name}.`,
+                                  type: 'info',
+                                })
+                              }
                             >
                               Download Admit Card
                             </VFButton>
@@ -2396,7 +2505,7 @@ function StudentsPage() {
                                   <FileSpreadsheet className="h-4 w-4 text-primary" />
                                   <span>Transfer Certificate</span>
                                 </div>
-                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                                   Clearance OK
                                 </span>
                               </div>
@@ -2423,7 +2532,7 @@ function StudentsPage() {
                                   <Award className="h-4 w-4 text-emerald-700" />
                                   <span>Character Certificate</span>
                                 </div>
-                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                                   Exemplary
                                 </span>
                               </div>
@@ -2450,7 +2559,7 @@ function StudentsPage() {
                                   <FileCheck className="h-4 w-4 text-blue-700" />
                                   <span>Bonafide Certificate</span>
                                 </div>
-                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
                                   Instant
                                 </span>
                               </div>
@@ -2535,7 +2644,9 @@ function StudentsPage() {
                             </span>
                             <span className="text-[10px] text-emerald-700 mt-0.5 font-bold flex items-center gap-1">
                               <CheckCheck className="h-3 w-3" />
-                              {Math.round((feeData.paidAmount / feeData.netAssessedFee) * 100)}% Realized
+                              {feeData.netAssessedFee > 0
+                                ? Math.round((feeData.paidAmount / feeData.netAssessedFee) * 100)
+                                : 100}% Realized
                             </span>
                           </div>
 
@@ -3048,7 +3159,12 @@ function StudentsPage() {
               size="sm"
               leftIcon={<Printer className="h-4 w-4" />}
               onClick={() => {
-                alert(`Printing official ${certificateType.toUpperCase()} for ${certificateStudent?.name}`);
+                window.print();
+                addNotification({
+                  title: 'Certificate Sent to Print',
+                  description: `Printing official ${certificateType.toUpperCase()} for ${certificateStudent?.name}.`,
+                  type: 'success',
+                });
                 setIsCertificateModalOpen(false);
               }}
             >
@@ -3165,7 +3281,12 @@ function StudentsPage() {
               size="sm"
               leftIcon={<Printer className="h-4 w-4" />}
               onClick={() => {
-                alert(`Sending ID Badge print job to institutional badge printer for ${idCardStudent?.name}`);
+                window.print();
+                addNotification({
+                  title: 'ID Card Print Queued',
+                  description: `Opened print dialog for ${idCardStudent?.name}'s CR-80 badge.`,
+                  type: 'success',
+                });
                 setIsIdCardModalOpen(false);
               }}
             >
@@ -3197,12 +3318,18 @@ function StudentsPage() {
                   className="relative overflow-hidden rounded-md border border-border shadow-2xs w-[72px] h-[92px] bg-muted shrink-0 flex items-center justify-center"
                   style={{ aspectRatio: '19.5 / 25' }}
                 >
-                  <img
-                    src={idCardStudent.avatarUrl}
-                    alt={idCardStudent.name}
-                    style={{ aspectRatio: '19.5 / 25' }}
-                    className="w-full h-full object-cover"
-                  />
+                  {idCardStudent.avatarUrl ? (
+                    <img
+                      src={idCardStudent.avatarUrl}
+                      alt={idCardStudent.name}
+                      style={{ aspectRatio: '19.5 / 25' }}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-primary/10 text-primary font-black text-lg flex items-center justify-center">
+                      {String(idCardStudent.name || 'ST').slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex-1 min-w-0 space-y-0.5 text-xs">
@@ -3559,13 +3686,13 @@ function StudentsPage() {
                     value={customColumnKey}
                     onChange={(e) => setCustomColumnKey(String(e.target.value))}
                     options={[
-                      { value: 'fatherPhone', label: "Father's Phone Number" },
-                      { value: 'category', label: 'Student Caste Category' },
+                      { value: 'phone', label: "Guardian's Phone Number" },
+                      { value: 'house', label: 'School House' },
                       { value: 'address', label: 'Permanent City / Address' },
-                      { value: 'scholarStatus', label: 'Scholarship / RTE Status' },
+                      { value: 'bloodGroup', label: 'Blood Group' },
                     ]}
                     size="sm"
-                    className="w-56 bg-slate-100 border-border text-xs font-bold text-foreground rounded-md"
+                    className="w-56 bg-white border-border text-xs font-bold text-foreground rounded-md"
                   />
                 </div>
               )}
@@ -3699,7 +3826,7 @@ function StudentsPage() {
                           {field.label}
                         </span>
                         {field.isCustom && (
-                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-primary/10 text-primary border border-primary/20">
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                             Custom
                           </span>
                         )}

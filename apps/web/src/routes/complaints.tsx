@@ -117,12 +117,30 @@ function ComplaintsManagementPage() {
   const [ticketSubject, setTicketSubject] = React.useState('');
   const [ticketPriority, setTicketPriority] = React.useState<'Urgent' | 'High' | 'Medium' | 'Low'>('High');
   const [ticketDesc, setTicketDesc] = React.useState('');
+  const [isSubmittingTicket, setIsSubmittingTicket] = React.useState(false);
 
-  const handleLodgeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ticketSubject.trim() || !complainantName.trim()) return;
+  const slaByPriority: Record<'Urgent' | 'High' | 'Medium' | 'Low', string> = {
+    Urgent: 'Within 24 Hours',
+    High: 'Within 48 Hours',
+    Medium: 'Within 72 Hours',
+    Low: 'Within 5 Days',
+  };
 
-    const ticketNo = `TKT-2026-${Math.floor(100 + Math.random() * 900)}`;
+  const handleLodgeSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!ticketSubject.trim() || !complainantName.trim()) {
+      addNotification({
+        title: isHindi ? 'आवश्यक फ़ील्ड खाली हैं' : 'Required Fields Missing',
+        description: isHindi ? 'कृपया शिकायतकर्ता का नाम और विषय दर्ज करें।' : 'Please enter both complainant name and subject summary.',
+        type: 'warning',
+      });
+      return;
+    }
+    if (isSubmittingTicket) return;
+    setIsSubmittingTicket(true);
+
+    const yr = new Date().getFullYear();
+    const ticketNo = `TKT-${yr}-${Date.now().toString().slice(-4)}`;
     try {
       await apiClient.post(API_ENDPOINTS.ENGAGEMENT.COMPLAINTS, {
         ticket_number: ticketNo,
@@ -134,7 +152,7 @@ function ComplaintsManagementPage() {
         priority: ticketPriority,
         assigned_officer: 'Department In-Charge',
         status: 'Open',
-        expected_sla: 'Within 48 Hours',
+        expected_sla: slaByPriority[ticketPriority],
       });
       await loadGrievances();
       setIsLodgeModalOpen(false);
@@ -152,10 +170,12 @@ function ComplaintsManagementPage() {
         description: err instanceof Error ? err.message : 'Unable to register grievance ticket.',
         type: 'error',
       });
+    } finally {
+      setIsSubmittingTicket(false);
     }
   };
 
-  const handleMarkResolved = async (id: string) => {
+  const handleMarkResolved = async (id: string): Promise<boolean> => {
     const uuid = backendIdByCode[id] ?? id;
     try {
       await apiClient.patch(API_ENDPOINTS.ENGAGEMENT.COMPLAINT_DETAIL(uuid), {
@@ -170,12 +190,14 @@ function ComplaintsManagementPage() {
         description: `Ticket ${id} closed and persisted to database.`,
         type: 'success',
       });
+      return true;
     } catch (err) {
       addNotification({
         title: 'Update Failed',
         description: err instanceof Error ? err.message : 'Could not update grievance ticket.',
         type: 'error',
       });
+      return false;
     }
   };
 
@@ -192,7 +214,7 @@ function ComplaintsManagementPage() {
               onClick={() => setActiveTab('registry')}
               className={`px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'registry'
-                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
+                  ? 'bg-white text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -205,7 +227,7 @@ function ComplaintsManagementPage() {
               onClick={() => setActiveTab('queue')}
               className={`px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'queue'
-                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
+                  ? 'bg-white text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -325,16 +347,28 @@ function ComplaintsManagementPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {grievances
-                    .filter((g) => (statusFilter === 'All' ? true : g.status === statusFilter))
-                    .filter((g) => (categoryFilter === 'All' ? true : g.category === categoryFilter))
-                    .filter(
-                      (g) =>
-                        g.subject.toLowerCase().includes(searchGrievance.toLowerCase()) ||
-                        g.complainantName.toLowerCase().includes(searchGrievance.toLowerCase()) ||
-                        g.id.toLowerCase().includes(searchGrievance.toLowerCase())
-                    )
-                    .map((item) => (
+                  {(() => {
+                    const q = searchGrievance.trim().toLowerCase();
+                    const filtered = grievances
+                      .filter((g) => (statusFilter === 'All' ? true : g.status === statusFilter))
+                      .filter((g) => (categoryFilter === 'All' ? true : g.category === categoryFilter))
+                      .filter(
+                        (g) =>
+                          !q ||
+                          g.subject.toLowerCase().includes(q) ||
+                          g.complainantName.toLowerCase().includes(q) ||
+                          g.id.toLowerCase().includes(q)
+                      );
+                    if (filtered.length === 0) {
+                      return (
+                        <tr>
+                          <td colSpan={8} className="py-10 text-center text-xs text-muted-foreground">
+                            {isHindi ? 'कोई शिकायत रिकॉर्ड नहीं मिला।' : 'No grievance tickets match the current filters.'}
+                          </td>
+                        </tr>
+                      );
+                    }
+                    return filtered.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
                         <td className="py-2.5 px-3 font-mono font-bold text-xs text-primary">{item.id}</td>
                         <td className="py-2.5 px-3">
@@ -369,13 +403,14 @@ function ComplaintsManagementPage() {
                           <button
                             type="button"
                             onClick={() => setViewingTicket(item)}
-                            className="px-2.5 py-1 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground transition-colors cursor-pointer mx-auto"
+                            className="px-2.5 py-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground transition-colors cursor-pointer mx-auto"
                           >
                             {isHindi ? 'डिटेल्स' : 'Details'}
                           </button>
                         </td>
                       </tr>
-                    ))}
+                    ));
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -405,7 +440,12 @@ function ComplaintsManagementPage() {
             </div>
 
             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-              {grievances
+              {grievances.filter((g) => g.status !== 'Resolved').length === 0 ? (
+                <div className="md:col-span-2 p-8 rounded-[4px] border border-dashed border-border bg-white text-center text-xs text-muted-foreground">
+                  {isHindi ? 'सभी शिकायतों का समाधान हो चुका है!' : 'All caught up — no pending grievances in the action queue.'}
+                </div>
+              ) : (
+              grievances
                 .filter((g) => g.status !== 'Resolved')
                 .map((item) => (
                   <div key={item.id} className="p-3.5 rounded-[3px] border border-border/80 bg-white flex flex-col justify-between">
@@ -413,7 +453,7 @@ function ComplaintsManagementPage() {
                       <div className="flex items-center justify-between mb-2">
                         <span className="font-mono font-bold text-xs text-primary">{item.id}</span>
                         <VFBadge
-                          variant={item.priority === 'Urgent' ? 'danger' : 'warning'}
+                          variant={item.priority === 'Urgent' ? 'danger' : item.priority === 'High' ? 'warning' : 'outline'}
                           className="text-xs px-2 py-0.5 rounded-[3px]"
                         >
                           {item.priority}
@@ -443,11 +483,20 @@ function ComplaintsManagementPage() {
                       </VFButton>
                     </div>
                   </div>
-                ))}
+                ))
+              )}
             </div>
           </div>
 
-          {/* Department Breakdown & Resolution Analytics */}
+          {/* Department Breakdown & Resolution Analytics (Computed Live) */}
+          {(() => {
+            const total = grievances.length;
+            const resolvedCount = grievances.filter((g) => g.status === 'Resolved').length;
+            const openCount = grievances.filter((g) => g.status === 'Open').length;
+            const inProgressCount = grievances.filter((g) => g.status === 'In Progress').length;
+            const resolutionPct = total > 0 ? ((resolvedCount / total) * 100).toFixed(1) : '100.0';
+            const deptCategories = ['Transport', 'Academics', 'Hostel', 'Fees & Accounts', 'Facilities'] as const;
+            return (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-3.5 rounded-[4px] border border-border/80 bg-card space-y-2.5">
               <h5 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -455,39 +504,49 @@ function ComplaintsManagementPage() {
                 Department Breakdown
               </h5>
               <div className="space-y-2 text-xs text-muted-foreground">
-                <div className="flex justify-between"><span>Transport</span><span className="font-bold text-foreground font-mono">14 (33%)</span></div>
-                <div className="flex justify-between"><span>Academics</span><span className="font-bold text-foreground font-mono">11 (26%)</span></div>
-                <div className="flex justify-between"><span>Hostel</span><span className="font-bold text-foreground font-mono">8 (19%)</span></div>
-                <div className="flex justify-between"><span>Fees & Facilities</span><span className="font-bold text-foreground font-mono">9 (22%)</span></div>
+                {deptCategories.map((cat) => {
+                  const cnt = grievances.filter((g) => g.category === cat).length;
+                  const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+                  return (
+                    <div key={cat} className="flex justify-between">
+                      <span>{cat}</span>
+                      <span className="font-bold text-foreground font-mono">{cnt} ({pct}%)</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
             <div className="p-3.5 rounded-[4px] border border-border/80 bg-card space-y-2.5">
               <h5 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <Clock className="h-4 w-4 text-emerald-700" />
-                Avg Resolution Speed
+                Queue Status Summary
               </h5>
               <div className="space-y-2 text-xs text-muted-foreground">
-                <div className="flex justify-between"><span>IT & Accounts</span><span className="font-bold text-emerald-700 font-mono">0.8 Days</span></div>
-                <div className="flex justify-between"><span>Transport</span><span className="font-bold text-emerald-700 font-mono">1.2 Days</span></div>
-                <div className="flex justify-between"><span>Hostel</span><span className="font-bold text-emerald-700 font-mono">1.5 Days</span></div>
-                <div className="flex justify-between"><span>Academics</span><span className="font-bold text-emerald-700 font-mono">2.1 Days</span></div>
+                <div className="flex justify-between"><span>Total Logged Tickets</span><span className="font-bold text-foreground font-mono">{total}</span></div>
+                <div className="flex justify-between"><span>Open (Awaiting Action)</span><span className="font-bold text-rose-700 font-mono">{openCount}</span></div>
+                <div className="flex justify-between"><span>In Progress</span><span className="font-bold text-amber-700 font-mono">{inProgressCount}</span></div>
+                <div className="flex justify-between"><span>Resolved</span><span className="font-bold text-emerald-700 font-mono">{resolvedCount}</span></div>
               </div>
             </div>
 
             <div className="p-3.5 rounded-[4px] border border-border/80 bg-card space-y-2.5">
               <h5 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                SLA Compliance Rate
+                Resolution Rate
               </h5>
               <div className="space-y-1.5 text-xs">
-                <p className="text-emerald-700 font-mono font-bold text-base">96.8% Compliant</p>
+                <p className="text-emerald-700 font-mono font-bold text-base">{resolutionPct}% Resolved</p>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  36 of 42 tickets resolved inside institutional 48-hour SLA limits. Zero overdue cases.
+                  {total > 0
+                    ? `${resolvedCount} of ${total} institutional tickets have been resolved (${total - resolvedCount} remaining in active queue).`
+                    : 'No grievances logged in the institutional register yet.'}
                 </p>
               </div>
             </div>
           </div>
+            );
+          })()}
         </div>
       )}
 
@@ -510,10 +569,13 @@ function ComplaintsManagementPage() {
             </VFButton>
             <VFButton
               size="sm"
-              onClick={handleLodgeSubmit}
+              disabled={!complainantName.trim() || !ticketSubject.trim() || isSubmittingTicket}
+              onClick={() => handleLodgeSubmit()}
               className="rounded-[3px]"
             >
-              {isHindi ? 'शिकायत सबमिट करें' : 'Submit Grievance'}
+              {isSubmittingTicket
+                ? (isHindi ? 'सबमिट हो रहा है...' : 'Submitting...')
+                : (isHindi ? 'शिकायत सबमिट करें' : 'Submit Grievance')}
             </VFButton>
           </div>
         }
@@ -624,7 +686,7 @@ function ComplaintsManagementPage() {
           footerActions={
             <div className="flex items-center justify-between w-full">
               <VFBadge
-                variant={viewingTicket.status === 'Resolved' ? 'success' : 'warning'}
+                variant={viewingTicket.status === 'Resolved' ? 'success' : viewingTicket.status === 'In Progress' ? 'warning' : 'danger'}
                 className="text-xs rounded-[3px]"
               >
                 {viewingTicket.status}
@@ -635,9 +697,9 @@ function ComplaintsManagementPage() {
                     size="sm"
                     variant="success"
                     className="rounded-[3px] text-xs font-bold"
-                    onClick={() => {
-                      handleMarkResolved(viewingTicket.id);
-                      setViewingTicket(null);
+                    onClick={async () => {
+                      const ok = await handleMarkResolved(viewingTicket.id);
+                      if (ok) setViewingTicket(null);
                     }}
                   >
                     {isHindi ? 'समाधान मार्क करें' : 'Mark Resolved'}

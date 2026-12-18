@@ -657,12 +657,13 @@ function StaffPage() {
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState<boolean>(false);
   const [previewPhotoData, setPreviewPhotoData] = React.useState<{ name: string; avatarUrl: string; designation: string; code: string } | null>(null);
 
+  const [brokenAvatarIds, setBrokenAvatarIds] = React.useState<Record<string, boolean>>({});
   // Add Staff Member Side Drawer State
   const [isAddStaffDrawerOpen, setIsAddStaffDrawerOpen] = React.useState<boolean>(false);
   const [addStaffStep, setAddStaffStep] = React.useState<'personal' | 'academic' | 'payroll'>('personal');
-  const [newStaffForm, setNewStaffForm] = React.useState({
+  const buildDefaultNewStaffForm = (count: number) => ({
     name: '',
-    code: `EMP-T${100 + INITIAL_STAFF.length + 1}`,
+    code: `EMP-T${100 + count + 1}`,
     designation: 'PGT Educator',
     department: 'Science & Math',
     subject: 'Mathematics',
@@ -683,13 +684,14 @@ function StaffPage() {
     grossPay: '₹ 72,000',
     weeklyPeriods: 22,
     bankName: 'HDFC Bank',
-    bankAccountNo: '50100482910482',
-    bankIfsc: 'HDFC0000240',
-    pfAccountNo: `DL/CPM/1004829/${100 + INITIAL_STAFF.length + 1}`,
-    aadhaarNo: '4820-9910-3341',
+    bankAccountNo: '',
+    bankIfsc: '',
+    pfAccountNo: `DL/CPM/1004829/${100 + count + 1}`,
+    aadhaarNo: '',
     tetCertification: 'CTET Paper II Certified',
     status: 'Active' as const,
   });
+  const [newStaffForm, setNewStaffForm] = React.useState(() => buildDefaultNewStaffForm(INITIAL_STAFF.length));
 
   // Export Modal State
   const [isExportModalOpen, setIsExportModalOpen] = React.useState<boolean>(false);
@@ -804,10 +806,14 @@ function StaffPage() {
         weekly_periods_load: Number(newStaffForm.weeklyPeriods) || 22,
       });
       await loadStaff();
+      const createdName = newStaffForm.name.trim();
+      const createdCode = newStaffForm.code;
+      setNewStaffForm(buildDefaultNewStaffForm(staffList.length + 1));
+      setAddStaffStep('personal');
       setIsAddStaffDrawerOpen(false);
       addNotification({
         title: 'Faculty Member Onboarded',
-        description: `${newStaffForm.name} registered under ID ${newStaffForm.code} in database.`,
+        description: `${createdName} registered under ID ${createdCode} in database.`,
         type: 'success',
       });
     } catch (err) {
@@ -819,21 +825,34 @@ function StaffPage() {
     }
   };
 
-  const handlePrevStaff = () => {
+  const handlePrevStaff = React.useCallback(() => {
     if (selectedStaffIndex !== null && selectedStaffIndex > 0) {
       setIsEditingStaff(false);
       setStaffFormData(null);
       setSelectedStaffIndex(selectedStaffIndex - 1);
     }
-  };
+  }, [selectedStaffIndex]);
 
-  const handleNextStaff = () => {
+  const handleNextStaff = React.useCallback(() => {
     if (selectedStaffIndex !== null && selectedStaffIndex < staffList.length - 1) {
       setIsEditingStaff(false);
       setStaffFormData(null);
       setSelectedStaffIndex(selectedStaffIndex + 1);
     }
-  };
+  }, [selectedStaffIndex, staffList.length]);
+
+  React.useEffect(() => {
+    if (!isDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditingStaff) return;
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowLeft') handlePrevStaff();
+      if (e.key === 'ArrowRight') handleNextStaff();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isDrawerOpen, isEditingStaff, handlePrevStaff, handleNextStaff]);
 
   const getStaffFieldValue = (staff: StaffRecord | null, fieldKey: string) => {
     if (!staff) return '';
@@ -913,7 +932,11 @@ function StaffPage() {
       setIsExportModalOpen(false);
     } catch (err) {
       console.error(err);
-      alert('An error occurred while compiling the faculty export bundle.');
+      addNotification({
+        title: 'Export Failed',
+        description: 'An error occurred while compiling the faculty export bundle.',
+        type: 'error',
+      });
     } finally {
       setIsExporting(false);
       setExportProgressText('');
@@ -945,14 +968,34 @@ function StaffPage() {
       cell: (r: StaffRecord) => (
         <div className="flex items-center gap-2.5">
           <div
-            onClick={(e) => openPhotoPreview(r, e)}
-            className="overflow-hidden rounded-[3px] border border-border/80 shadow-xs w-8 h-[40px] bg-white shrink-0 cursor-pointer group relative hover:border-foreground/40 transition-colors"
-            title="Click to view full photo"
+            onClick={(e) => {
+              if (r.avatarUrl && !brokenAvatarIds[r.id]) {
+                openPhotoPreview(r, e);
+              } else {
+                e.stopPropagation();
+                openStaffDrawer(r);
+              }
+            }}
+            className="overflow-hidden rounded-[3px] border border-border/80 shadow-xs w-8 h-[40px] bg-white shrink-0 cursor-pointer group relative hover:border-foreground/40 transition-colors flex items-center justify-center"
+            title={r.avatarUrl && !brokenAvatarIds[r.id] ? 'Click to view full photo' : 'Open faculty profile'}
           >
-            <img src={r.avatarUrl} alt={r.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-              <Eye className="h-3 w-3 text-white" />
-            </div>
+            {r.avatarUrl && !brokenAvatarIds[r.id] ? (
+              <>
+                <img
+                  src={r.avatarUrl}
+                  alt={r.name}
+                  onError={() => setBrokenAvatarIds((prev) => ({ ...prev, [r.id]: true }))}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                />
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                  <Eye className="h-3 w-3 text-white" />
+                </div>
+              </>
+            ) : (
+              <div className="w-full h-full bg-primary/10 text-primary font-black text-[11px] flex items-center justify-center">
+                {r.name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s*/i, '').slice(0, 2).toUpperCase()}
+              </div>
+            )}
           </div>
           <div className="min-w-0 max-w-[160px] sm:max-w-[200px]">
             <p className="font-bold text-slate-900 text-xs sm:text-sm leading-tight hover:text-slate-900 cursor-pointer truncate" onClick={() => openStaffDrawer(r)} title={r.name}>
@@ -986,6 +1029,7 @@ function StaffPage() {
       header: isHindi ? 'क्लास मेंटर / रूम' : 'Class Mentor / Room',
       accessorKey: 'classTeacherOf',
       align: 'center',
+      sortable: false,
       cell: (r: StaffRecord) => (
         r.classTeacherOf ? (
           <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-xs font-semibold bg-slate-50 text-slate-800 border border-slate-200">
@@ -1031,6 +1075,7 @@ function StaffPage() {
       header: t('col.action'),
       accessorKey: 'action',
       align: 'center',
+      sortable: false,
       cell: (r: StaffRecord) => (
         <VFButton
           size="icon"
@@ -1046,40 +1091,49 @@ function StaffPage() {
     },
   ];
 
+  const activeStaffCount = staffList.filter((s) => s.status === 'Active').length;
+  const onLeaveCount = staffList.filter((s) => s.status === 'On Leave').length;
+  const activePct = staffList.length > 0 ? ((activeStaffCount / staffList.length) * 100).toFixed(1) : '0.0';
+  const avgWeeklyLoad =
+    staffList.length > 0
+      ? (staffList.reduce((acc, s) => acc + (Number(s.weeklyPeriods) || 0), 0) / staffList.length).toFixed(1)
+      : '0.0';
+  const uniqueDeptsCount = new Set(staffList.map((s) => s.department).filter(Boolean)).size;
+
   return (
     <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
       {/* 1. TOP METRIC KPI SUMMARY CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4 shrink-0">
         <VFStatCard
           title={isHindi ? 'टोटल फैकल्टी' : 'Faculty Strength'}
-          value={`${staffList.length} Teachers`}
+          value={`${staffList.length} ${isHindi ? 'शिक्षक' : 'Teachers'}`}
           icon={<Users className="h-5 w-5" />}
           trend="up"
-          trendLabel="94 Teaching · 30 Ops"
+          trendLabel={`${uniqueDeptsCount} Active Department${uniqueDeptsCount === 1 ? '' : 's'}`}
           accentColor="blue"
         />
         <VFStatCard
           title={isHindi ? 'आज प्रेजेंट' : "Today's Present"}
-          value={`${staffList.filter((s) => s.status === 'Active').length} Present`}
+          value={`${activeStaffCount} Present`}
           icon={<UserCheck className="h-5 w-5" />}
-          trend="up"
-          trendLabel="96.8% Attendance"
+          trend={activeStaffCount === staffList.length ? 'up' : 'neutral'}
+          trendLabel={`${activePct}% Active Coverage`}
           accentColor="emerald"
         />
         <VFStatCard
           title={isHindi ? 'एवरेज वर्कलोड' : 'Average Load'}
-          value="22.8 / Wk"
+          value={`${avgWeeklyLoad} / Wk`}
           icon={<Clock className="h-5 w-5" />}
           trend="neutral"
-          trendLabel="Optimal Load"
+          trendLabel={Number(avgWeeklyLoad) > 26 ? 'High Load' : 'Optimal Load'}
           accentColor="cyan"
         />
         <VFStatCard
-          title={isHindi ? 'फैकल्टी रिटेंशन' : 'Faculty Retention'}
-          value="98.2%"
+          title={isHindi ? 'लीव पर स्टाफ' : 'On Leave / Coverage'}
+          value={`${onLeaveCount} On Leave`}
           icon={<Sparkles className="h-5 w-5" />}
-          trend="up"
-          trendLabel="+2.4% vs last term"
+          trend={onLeaveCount === 0 ? 'up' : 'down'}
+          trendLabel={onLeaveCount === 0 ? 'Full Attendance' : `${activeStaffCount} Active Today`}
           accentColor="purple"
         />
       </div>
@@ -1265,12 +1319,23 @@ function StaffPage() {
                           )}
                           style={{ aspectRatio: '19.5 / 25' }}
                         >
-                          <img
-                            src={isEditingStaff && staffFormData?.avatarUrl ? staffFormData.avatarUrl : activeStaff.avatarUrl}
-                            alt={isEditingStaff && staffFormData?.name ? staffFormData.name : activeStaff.name}
-                            style={{ aspectRatio: '19.5 / 25' }}
-                            className="w-full h-full object-cover"
-                          />
+                          {(() => {
+                            const src = isEditingStaff && staffFormData?.avatarUrl ? staffFormData.avatarUrl : activeStaff.avatarUrl;
+                            const name = isEditingStaff && staffFormData?.name ? staffFormData.name : activeStaff.name;
+                            return src && !brokenAvatarIds[activeStaff.id] ? (
+                              <img
+                                src={src}
+                                alt={name}
+                                style={{ aspectRatio: '19.5 / 25' }}
+                                onError={() => setBrokenAvatarIds((prev) => ({ ...prev, [activeStaff.id]: true }))}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full bg-primary/10 text-primary font-black text-2xl flex items-center justify-center">
+                                {name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s*/i, '').slice(0, 2).toUpperCase()}
+                              </div>
+                            );
+                          })()}
                           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1 transition-opacity text-white">
                             {isEditingStaff ? (
                               <>
@@ -1289,13 +1354,23 @@ function StaffPage() {
                           <button
                             type="button"
                             onClick={() => avatarFileInputRef.current?.click()}
-                            className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center shadow-md hover:scale-110 transition-transform cursor-pointer border-2 border-white"
+                            className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-[4px] bg-primary text-white flex items-center justify-center shadow-md hover:scale-105 transition-transform cursor-pointer border-2 border-white"
                             title="Change Faculty Photo"
                           >
                             <Camera className="h-3 w-3" />
                           </button>
                         ) : (
-                          <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-slate-200 ring-2 ring-emerald-500/20" title="Active Faculty" />
+                          <span
+                            className={cn(
+                              'absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-white',
+                              activeStaff.status === 'Active'
+                                ? 'bg-emerald-500 ring-2 ring-emerald-500/20'
+                                : activeStaff.status === 'On Leave'
+                                ? 'bg-amber-500 ring-2 ring-amber-500/20'
+                                : 'bg-slate-400 ring-2 ring-slate-400/20'
+                            )}
+                            title={activeStaff.status}
+                          />
                         )}
                       </div>
 
@@ -1354,7 +1429,7 @@ function StaffPage() {
                                 : 'bg-white border border-slate-200 text-slate-700'
                             )}
                           />
-                          {!isEditingStaff && (
+                          {!isEditingStaff && activeStaff.phone && activeStaff.phone.replace(/[^0-9]/g, '').length > 0 && (
                             <>
                               <button
                                 onClick={() => window.open(`https://wa.me/${activeStaff.phone.replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
@@ -1543,7 +1618,14 @@ function StaffPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200 font-mono">
-                            {activeStaff.schedule.map((row, idx) => (
+                            {activeStaff.schedule.length === 0 ? (
+                              <tr>
+                                <td colSpan={5} className="py-6 text-center text-xs text-slate-500 font-sans">
+                                  No timetable slots assigned yet.
+                                </td>
+                              </tr>
+                            ) : (
+                              activeStaff.schedule.map((row, idx) => (
                               <tr key={idx} className="hover:bg-slate-50 transition-colors">
                                 <td className="py-2.5 px-3 font-sans font-bold text-slate-900 text-xs">{row.day}</td>
                                 <td className="py-2.5 px-3 text-slate-700 text-xs">{row.period}</td>
@@ -1555,7 +1637,8 @@ function StaffPage() {
                                   </span>
                                 </td>
                               </tr>
-                            ))}
+                            ))
+                            )}
                           </tbody>
                         </table>
                       </div>
@@ -1643,7 +1726,14 @@ function StaffPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200 font-mono">
-                            {activeStaff.attendanceLog.map((row, idx) => (
+                            {activeStaff.attendanceLog.length === 0 ? (
+                              <tr>
+                                <td colSpan={6} className="py-6 text-center text-xs text-slate-500 font-sans">
+                                  No biometric punch logs recorded yet.
+                                </td>
+                              </tr>
+                            ) : (
+                              activeStaff.attendanceLog.map((row, idx) => (
                               <tr key={idx} className="hover:bg-slate-50 transition-colors">
                                 <td className="py-2.5 px-3 font-sans font-bold text-slate-900 text-xs">{row.date}</td>
                                 <td className="py-2.5 px-3 font-sans text-slate-600 text-xs">{row.day}</td>
@@ -1663,7 +1753,8 @@ function StaffPage() {
                                   </span>
                                 </td>
                               </tr>
-                            ))}
+                            ))
+                            )}
                           </tbody>
                         </table>
                       </div>
@@ -1733,13 +1824,20 @@ function StaffPage() {
                           </div>
 
                           <div className="flex items-center gap-2.5 my-auto">
-                            <div className="w-11 h-[56px] rounded border border-slate-200 bg-slate-50 overflow-hidden shrink-0 shadow-xs" style={{ aspectRatio: '19.5 / 25' }}>
-                              <img
-                                src={activeStaff.avatarUrl}
-                                alt={activeStaff.name}
-                                style={{ aspectRatio: '19.5 / 25' }}
-                                className="w-full h-full object-cover"
-                              />
+                            <div className="w-11 h-[56px] rounded border border-slate-200 bg-slate-50 overflow-hidden shrink-0 shadow-xs flex items-center justify-center" style={{ aspectRatio: '19.5 / 25' }}>
+                              {activeStaff.avatarUrl && !brokenAvatarIds[activeStaff.id] ? (
+                                <img
+                                  src={activeStaff.avatarUrl}
+                                  alt={activeStaff.name}
+                                  style={{ aspectRatio: '19.5 / 25' }}
+                                  onError={() => setBrokenAvatarIds((prev) => ({ ...prev, [activeStaff.id]: true }))}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">
+                                  {activeStaff.name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s*/i, '').slice(0, 2).toUpperCase()}
+                                </div>
+                              )}
                             </div>
                             <div className="flex-1 min-w-0 space-y-0.5 text-left">
                               <h5 className="font-bold text-[11px] text-slate-900 truncate">{activeStaff.name}</h5>
@@ -1748,19 +1846,20 @@ function StaffPage() {
                                 {activeStaff.designation} · {activeStaff.department}
                               </p>
                               <div className="flex items-center gap-1.5 text-[8px] text-slate-600 font-mono">
-                                <span>Blood: <strong className="text-slate-900">{activeStaff.bloodGroup || 'O+'}</strong></span>
+                                <span>Blood: <strong className="text-slate-900">{activeStaff.bloodGroup || '—'}</strong></span>
                                 <span>•</span>
-                                <span>Exp: {activeStaff.experience}</span>
+                                <span>Exp: {activeStaff.experience || '—'}</span>
                               </div>
                             </div>
                           </div>
 
                           <div className="flex items-center justify-between border-t border-slate-200 pt-0.5">
-                            <div className="flex items-center gap-0.5 h-2 opacity-60">
-                              <div className="h-full w-0.5 bg-white" />
-                              <div className="h-full w-1 bg-white" />
-                              <div className="h-full w-0.5 bg-white" />
-                              <div className="h-full w-1 bg-white" />
+                            <div className="flex items-center gap-0.5 h-2 opacity-75">
+                              <div className="h-full w-0.5 bg-slate-900" />
+                              <div className="h-full w-1 bg-slate-900" />
+                              <div className="h-full w-0.5 bg-slate-900" />
+                              <div className="h-full w-1 bg-slate-900" />
+                              <div className="h-full w-0.5 bg-slate-900" />
                             </div>
                             <span className="text-[8px] font-mono text-emerald-700 font-bold">
                               ACTIVE ENROLLMENT
@@ -1842,7 +1941,13 @@ function StaffPage() {
                             variant="outline"
                             className="flex-1 text-xs"
                             leftIcon={<FileCheck className="h-3.5 w-3.5" />}
-                            onClick={() => alert(`Verification Dossier for ${activeStaff.name} verified.`)}
+                            onClick={() =>
+                              addNotification({
+                                title: 'Credentials Verified',
+                                description: `Verification dossier confirmed for ${activeStaff.name}.`,
+                                type: 'success',
+                              })
+                            }
                           >
                             Verify Credentials
                           </VFButton>
@@ -1851,7 +1956,14 @@ function StaffPage() {
                             variant="outline"
                             className="flex-1 text-xs"
                             leftIcon={<Award className="h-3.5 w-3.5" />}
-                            onClick={() => alert(`Downloading Appointment Letter for ${activeStaff.name}`)}
+                            onClick={() => {
+                              addNotification({
+                                title: 'Appointment Letter Ready',
+                                description: `Preparing print view for ${activeStaff.name}.`,
+                                type: 'info',
+                              });
+                              window.print();
+                            }}
                           >
                             Appointment Letter
                           </VFButton>
@@ -1882,7 +1994,7 @@ function StaffPage() {
                                 <FileSpreadsheet className="h-4 w-4 text-slate-700" />
                                 <span>Experience Certificate</span>
                               </div>
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                                 Official
                               </span>
                             </div>
@@ -1895,7 +2007,13 @@ function StaffPage() {
                             variant="outline"
                             className="w-full text-xs"
                             leftIcon={<FileText className="h-3.5 w-3.5" />}
-                            onClick={() => alert(`Generated Experience Certificate for ${activeStaff.name}`)}
+                            onClick={() =>
+                              addNotification({
+                                title: 'Experience Certificate Issued',
+                                description: `Generated service experience certificate for ${activeStaff.name}.`,
+                                type: 'success',
+                              })
+                            }
                           >
                             Issue Certificate
                           </VFButton>
@@ -1909,7 +2027,7 @@ function StaffPage() {
                                 <Award className="h-4 w-4 text-emerald-700" />
                                 <span>Conduct Certificate</span>
                               </div>
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                                 Exemplary
                               </span>
                             </div>
@@ -1922,7 +2040,13 @@ function StaffPage() {
                             variant="outline"
                             className="w-full text-xs"
                             leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                            onClick={() => alert(`Generated Conduct Certificate for ${activeStaff.name}`)}
+                            onClick={() =>
+                              addNotification({
+                                title: 'Conduct Certificate Issued',
+                                description: `Generated service conduct certificate for ${activeStaff.name}.`,
+                                type: 'success',
+                              })
+                            }
                           >
                             Conduct Certificate
                           </VFButton>
@@ -1936,7 +2060,7 @@ function StaffPage() {
                                 <FileCheck className="h-4 w-4 text-blue-700" />
                                 <span>Bonafide Employment</span>
                               </div>
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
                                 Instant
                               </span>
                             </div>
@@ -1949,7 +2073,13 @@ function StaffPage() {
                             variant="outline"
                             className="w-full text-xs"
                             leftIcon={<Download className="h-3.5 w-3.5" />}
-                            onClick={() => alert(`Generated Bonafide Employment Letter for ${activeStaff.name}`)}
+                            onClick={() =>
+                              addNotification({
+                                title: 'Bonafide Letter Generated',
+                                description: `Prepared bonafide employment letter for ${activeStaff.name}.`,
+                                type: 'success',
+                              })
+                            }
                           >
                             Bonafide Letter
                           </VFButton>
@@ -2107,7 +2237,14 @@ function StaffPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200 font-mono">
-                            {activeStaff.payoutHistory.map((row, idx) => (
+                            {activeStaff.payoutHistory.length === 0 ? (
+                              <tr>
+                                <td colSpan={6} className="py-6 text-center text-xs text-slate-500 font-sans">
+                                  No salary disbursals recorded yet.
+                                </td>
+                              </tr>
+                            ) : (
+                              activeStaff.payoutHistory.map((row, idx) => (
                               <tr key={idx} className="hover:bg-slate-50 transition-colors">
                                 <td className="py-2.5 px-3 font-sans font-bold text-slate-900 text-xs">{row.month}</td>
                                 <td className="py-2.5 px-3 text-center text-slate-700">{row.gross}</td>
@@ -2120,14 +2257,21 @@ function StaffPage() {
                                 </td>
                                 <td className="py-2.5 px-3 text-right">
                                   <button
-                                    onClick={() => alert(`Downloading Payslip PDF for ${row.month}`)}
+                                    onClick={() =>
+                                      addNotification({
+                                        title: 'Payslip Queued',
+                                        description: `Preparing payslip for ${row.month} (${activeStaff.name}).`,
+                                        type: 'info',
+                                      })
+                                    }
                                     className="text-slate-600 hover:text-slate-900 font-sans text-xs underline cursor-pointer"
                                   >
                                     PDF Slip
                                   </button>
                                 </td>
                               </tr>
-                            ))}
+                            ))
+                            )}
                           </tbody>
                         </table>
                       </div>
@@ -2142,7 +2286,13 @@ function StaffPage() {
                         variant="outline"
                         className="flex-1 text-xs"
                         leftIcon={<Download className="h-3.5 w-3.5" />}
-                        onClick={() => alert(`Downloading Official Salary Certificate & Payslip for ${activeStaff.name}`)}
+                        onClick={() =>
+                          addNotification({
+                            title: 'Salary Certificate Queued',
+                            description: `Preparing official salary statement for ${activeStaff.name}.`,
+                            type: 'info',
+                          })
+                        }
                       >
                         Download Latest Payslip (PDF)
                       </VFButton>
@@ -2151,7 +2301,7 @@ function StaffPage() {
                         variant="outline"
                         className="flex-1 text-xs"
                         leftIcon={<Printer className="h-3.5 w-3.5" />}
-                        onClick={() => alert(`Printing Form-16 Tax Summary for ${activeStaff.name}`)}
+                        onClick={() => window.print()}
                       >
                         Print Tax Form-16
                       </VFButton>
@@ -2512,12 +2662,18 @@ function StaffPage() {
               </button>
             </div>
             <div className="p-5 flex flex-col items-center justify-center bg-slate-50">
-              <div className="w-48 h-60 rounded-md overflow-hidden border border-slate-200 shadow-md">
-                <img
-                  src={previewPhotoData.avatarUrl}
-                  alt={previewPhotoData.name}
-                  className="w-full h-full object-cover"
-                />
+              <div className="w-48 h-60 rounded-md overflow-hidden border border-slate-200 shadow-md flex items-center justify-center bg-white">
+                {previewPhotoData.avatarUrl ? (
+                  <img
+                    src={previewPhotoData.avatarUrl}
+                    alt={previewPhotoData.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-primary/10 text-primary font-black text-4xl flex items-center justify-center">
+                    {previewPhotoData.name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s*/i, '').slice(0, 2).toUpperCase()}
+                  </div>
+                )}
               </div>
             </div>
             <div className="p-3.5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
@@ -2530,8 +2686,10 @@ function StaffPage() {
               </VFButton>
               <VFButton
                 size="sm"
+                disabled={!previewPhotoData.avatarUrl}
                 leftIcon={<Download className="h-3.5 w-3.5" />}
                 onClick={() => {
+                  if (!previewPhotoData.avatarUrl) return;
                   const a = document.createElement('a');
                   a.href = previewPhotoData.avatarUrl;
                   a.download = `${previewPhotoData.name.replace(/\s+/g, '_')}_Photo.jpg`;

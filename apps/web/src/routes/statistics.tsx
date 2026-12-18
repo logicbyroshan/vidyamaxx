@@ -91,14 +91,24 @@ function StatisticsPage() {
 
   useEffect(() => {
     document.title = t('page.statistics') + ' – VidyaFloww';
+  }, [t]);
+
+  useEffect(() => {
+    let cancelled = false;
     apiClient
-      .get(API_ENDPOINTS.ANALYTICS.STATISTICS)
+      .get(API_ENDPOINTS.ANALYTICS.STATISTICS, {
+        params: { session: activeSession },
+      })
       .then((res) => {
+        if (cancelled) return;
         const d = res.data?.data ?? res.data;
         if (d) setStats(d as StatisticsPayload);
       })
       .catch(() => {});
-  }, [t, activeSession]);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSession]);
 
   const wingColors = ['#3b82f6', '#06b6d4', '#10b981', '#f59e0b'];
   const monthlyTrends =
@@ -124,44 +134,44 @@ function StatisticsPage() {
     <VFPageContainer className="space-y-3.5">
       {/* 1. Top Executive KPI Metric Cards (Clickable Deep Links) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <Link to="/students" className="block group focus:outline-hidden">
+        <Link to="/students" className="block group focus:outline-none">
           <VFStatCard
             title={t('students.totalStudents')}
             value={stats ? stats.total_students.toLocaleString('en-IN') : '—'}
-            icon={<Users className="h-4.5 w-4.5" />}
+            icon={<Users className="h-[18px] w-[18px]" />}
             trend="up"
             trendLabel={`Session ${activeSession}`}
             accentColor="blue"
             className="group-hover:border-slate-300 transition-colors"
           />
         </Link>
-        <Link to="/teachers" className="block group focus:outline-hidden">
+        <Link to="/teachers" className="block group focus:outline-none">
           <VFStatCard
             title={isHindi ? 'टीचर-स्टूडेंट रेश्यो' : 'Teacher-Student Ratio'}
             value={stats?.teacher_student_ratio ?? '—'}
-            icon={<School className="h-4.5 w-4.5" />}
+            icon={<School className="h-[18px] w-[18px]" />}
             trend="neutral"
             trendLabel="Live Staff Ratio"
             accentColor="cyan"
             className="group-hover:border-slate-300 transition-colors"
           />
         </Link>
-        <Link to="/attendance" className="block group focus:outline-hidden">
+        <Link to="/attendance" className="block group focus:outline-none">
           <VFStatCard
             title={isHindi ? 'डेली एवरेज अटेंडेंस' : 'Daily Attendance Avg'}
             value={stats?.daily_attendance_avg ?? '—'}
-            icon={<UserCheck className="h-4.5 w-4.5" />}
+            icon={<UserCheck className="h-[18px] w-[18px]" />}
             trend="up"
             trendLabel="Live Attendance Feed"
             accentColor="emerald"
             className="group-hover:border-slate-300 transition-colors"
           />
         </Link>
-        <a href={getSubsystemUrl(SUBSYSTEMS.EXAMINATIONS)} target="_blank" rel="noopener noreferrer" className="block group focus:outline-hidden">
+        <a href={getSubsystemUrl(SUBSYSTEMS.EXAMINATIONS)} target="_blank" rel="noopener noreferrer" className="block group focus:outline-none">
           <VFStatCard
             title={isHindi ? 'एनुअल बोर्ड पास रेट' : 'Board Exam Pass Rate'}
             value={stats?.board_pass_rate ?? '—'}
-            icon={<Award className="h-4.5 w-4.5" />}
+            icon={<Award className="h-[18px] w-[18px]" />}
             trend="up"
             trendLabel="From Exam Marks Ledger"
             accentColor="primary"
@@ -213,14 +223,14 @@ function StatisticsPage() {
                     Daily Attendance (%)
                   </span>
                 </div>
-                <span className="text-[11px] font-mono text-muted-foreground">Session AY 2026–27</span>
+                <span className="text-[11px] font-mono text-muted-foreground">Session AY {activeSession}</span>
               </div>
 
               {/* Trajectory Bars with % INSIDE the attendance bars only */}
               <div className="grid grid-cols-6 gap-2 sm:gap-3 items-stretch pt-2 flex-1 min-h-[170px]">
                 {monthlyTrends.map((m, idx) => {
-                  const intakeHeight = Math.max(12, Math.round((m.intake / maxIntake) * 100));
-                  const attHeight = Math.max(18, Math.round(Math.min(100, m.attendance)));
+                  const intakeHeight = m.intake > 0 ? Math.max(8, Math.round((m.intake / maxIntake) * 100)) : 2;
+                  const attHeight = m.attendance > 0 ? Math.max(16, Math.round(Math.min(100, m.attendance))) : 2;
                   return (
                     <div key={idx} className="flex flex-col items-center justify-end h-full gap-1.5 group/bar">
                       <div className="w-full flex items-end justify-center gap-1.5 flex-1 min-h-[150px] bg-white rounded-[3px] p-1.5 border border-border/60">
@@ -233,12 +243,14 @@ function StatisticsPage() {
                         {/* Attendance Bar with % INSIDE the bar */}
                         <div
                           style={{ height: `${attHeight}%` }}
-                          className="w-1/2 bg-gradient-to-t from-emerald-600 to-emerald-400 rounded-t-[2px] transition-all duration-300 group-hover/bar:brightness-110 shadow-xs flex flex-col items-center justify-start pt-1 overflow-hidden"
+                          className="w-1/2 bg-gradient-to-t from-emerald-700 to-emerald-500 rounded-t-[2px] transition-all duration-300 group-hover/bar:brightness-110 shadow-xs flex flex-col items-center justify-start pt-1 overflow-hidden"
                           title={`Attendance: ${m.attendance}%`}
                         >
-                          <span className="text-[9.5px] font-mono font-black text-black leading-none select-none tracking-tight">
-                            {m.attendance}%
-                          </span>
+                          {m.attendance > 0 && (
+                            <span className="text-[9px] font-mono font-extrabold text-white leading-none select-none tracking-tight whitespace-nowrap">
+                              {Math.round(m.attendance)}%
+                            </span>
+                          )}
                         </div>
                       </div>
                       <span className="text-xs font-bold font-mono text-foreground shrink-0">{m.month}</span>
@@ -253,7 +265,7 @@ function StatisticsPage() {
               <div className="p-2 rounded-[3px] bg-white border border-slate-200 text-center">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold block">Peak Intake</span>
                 <span className="font-mono font-extrabold text-primary text-xs sm:text-sm">
-                  {Math.max(0, ...monthlyTrends.map((m) => m.intake))} Pupils
+                  {Math.max(0, ...(stats?.monthly_trends ?? monthlyTrends).map((m) => m.intake))} Pupils
                 </span>
               </div>
               <div className="p-2 rounded-[3px] bg-white border border-slate-200 text-center">
@@ -263,8 +275,10 @@ function StatisticsPage() {
                 </span>
               </div>
               <div className="p-2 rounded-[3px] bg-white border border-slate-200 text-center">
-                <span className="text-[10px] text-muted-foreground uppercase font-bold block">Biometric Sync</span>
-                <span className="font-mono font-extrabold text-blue-700 text-xs sm:text-sm">Realtime</span>
+                <span className="text-[10px] text-muted-foreground uppercase font-bold block">Latest Sync</span>
+                <span className="font-mono font-extrabold text-blue-700 text-xs sm:text-sm">
+                  {stats?.attendance_summary?.latest_date ?? 'Not Synced'}
+                </span>
               </div>
             </div>
           </VFCard>
@@ -312,7 +326,12 @@ function StatisticsPage() {
 
             {/* Wing Tiles List */}
             <div className="space-y-1.5">
-              {wingBreakdown.map((item, idx) => (
+              {wingBreakdown.length === 0 ? (
+                <div className="p-4 rounded-[3px] border border-dashed border-border bg-white text-center text-xs text-muted-foreground">
+                  {isHindi ? 'विंग वितरण डेटा उपलब्ध नहीं है।' : 'No academic wing enrollment data available yet.'}
+                </div>
+              ) : (
+                wingBreakdown.map((item, idx) => (
                 <div
                   key={idx}
                   className="p-2 px-2.5 rounded-[3px] border border-border/70 bg-white flex items-center justify-between gap-2 hover:border-border transition-colors"
@@ -327,7 +346,8 @@ function StatisticsPage() {
                     <span className="text-[10px] text-muted-foreground">({item.pct}%)</span>
                   </div>
                 </div>
-              ))}
+              ))
+              )}
             </div>
 
             <div className="p-2 rounded-[3px] bg-white border border-slate-200 flex items-center justify-between text-xs">
@@ -364,9 +384,11 @@ function StatisticsPage() {
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'उपस्थिति' : 'Present'}</span>
-              <span className="font-mono font-extrabold text-emerald-700 text-sm">{stats?.daily_attendance_avg ?? '—'}</span>
+              <span className="font-mono font-extrabold text-emerald-700 text-sm">
+                {stats?.attendance_summary?.present_count ?? 0}
+              </span>
               <span className="text-[10px] text-muted-foreground block font-mono">
-                {stats?.attendance_summary ? `${stats.attendance_summary.present_count} pupils` : '—'}
+                {stats?.daily_attendance_avg ?? '—'} avg
               </span>
             </div>
             <div className="p-2 rounded-[3px] bg-white border border-border/60">

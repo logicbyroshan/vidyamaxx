@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   VFPageContainer,
@@ -358,11 +358,17 @@ export function DashboardPage() {
     activeSession,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
+  const navigate = useNavigate();
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
-    document.title = t('page.dashboard') + ' \u2013 VidyaFlow';
+    document.title = t('page.dashboard') + ' \u2013 VidyaFloww';
   }, [t]);
+
+  const [logoError, setLogoError] = React.useState(false);
+  React.useEffect(() => {
+    setLogoError(false);
+  }, [schoolProfile.customLogoUrl]);
 
   // Hero Welcome Banner <-> KPI Stats Slider (shows Welcome on every load, then glides to Stats after 3.5s)
   const [activeTopSlide, setActiveTopSlide] = React.useState<'welcome' | 'stats'>('welcome');
@@ -425,40 +431,42 @@ export function DashboardPage() {
   // Live system & audit logs from Django backend (/api/v1/audit/events/)
   const [auditLogs, setAuditLogs] = React.useState<AuditLogItem[]>([]);
   const [isRefreshingFeed, setIsRefreshingFeed] = React.useState(false);
+  const [dashboardError, setDashboardError] = React.useState(false);
+
+  const fetchDashboardKpis = React.useCallback(async () => {
+    try {
+      setDashboardError(false);
+      const res = await apiClient.get(API_ENDPOINTS.ANALYTICS.DASHBOARD, {
+        params: { session: activeSession },
+      });
+      const d = res.data?.data ?? res.data;
+      if (d) setDashboardData(d);
+    } catch {
+      setDashboardError(true);
+    }
+  }, [activeSession]);
 
   const fetchRightPanelFeed = React.useCallback(async () => {
     setIsRefreshingFeed(true);
     try {
-      const res = await apiClient.get(API_ENDPOINTS.AUDIT.EVENTS);
-      const raw = res.data?.results ?? res.data?.data ?? res.data ?? [];
-      if (Array.isArray(raw)) {
-        setAuditLogs(raw.slice(0, 25));
+      const [auditRes] = await Promise.allSettled([
+        apiClient.get(API_ENDPOINTS.AUDIT.EVENTS),
+        fetchDashboardKpis(),
+      ]);
+      if (auditRes.status === 'fulfilled') {
+        const raw = auditRes.value.data?.results ?? auditRes.value.data?.data ?? auditRes.value.data ?? [];
+        if (Array.isArray(raw)) {
+          setAuditLogs(raw.slice(0, 25));
+        }
       }
-    } catch {
-      // User may not have SECURITY_AUDIT permission — notifications still display cleanly
     } finally {
       setIsRefreshingFeed(false);
     }
-  }, []);
+  }, [fetchDashboardKpis]);
 
   React.useEffect(() => {
-    let cancelled = false;
-    apiClient
-      .get(API_ENDPOINTS.ANALYTICS.DASHBOARD)
-      .then((res) => {
-        if (!cancelled) {
-          const d = res.data?.data ?? res.data;
-          if (d) setDashboardData(d);
-        }
-      })
-      .catch(() => {});
-
     fetchRightPanelFeed();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [activeSession, fetchRightPanelFeed]);
+  }, [fetchRightPanelFeed]);
 
   // Live attendance exceptions mapped from backend response
   const studentExceptions = React.useMemo(() => {
@@ -537,14 +545,24 @@ export function DashboardPage() {
 
   // Render individual KPI Card
   const renderKpiCard = (kpiId: string) => {
-    let kpiProps: any = {};
+    const fallbackLabel = dashboardError
+      ? (isHindi ? 'डेटा लोड नहीं हुआ' : 'Unavailable')
+      : (isHindi ? 'लोड हो रहा है...' : 'Loading...');
+    let kpiProps: {
+      title: string;
+      value: string;
+      icon: React.ReactNode;
+      trend: 'up' | 'down' | 'neutral';
+      trendLabel: string;
+      accentColor: 'blue' | 'cyan' | 'emerald' | 'purple';
+    } | null = null;
     if (kpiId === 'students') {
       kpiProps = {
         title: t('dashboard.totalStudents'),
         value: dashboardData ? dashboardData.total_students.toLocaleString('en-IN') : '—',
-        icon: <Users className="h-5.5 w-5.5" />,
+        icon: <Users className="h-5 w-5" />,
         trend: 'up',
-        trendLabel: dashboardData ? `${dashboardData.total_classes} Active Classes` : 'Loading...',
+        trendLabel: dashboardData ? `${dashboardData.total_classes} Active Classes` : fallbackLabel,
         accentColor: 'blue',
       };
     } else if (kpiId === 'staff' || kpiId === 'teachers') {
@@ -554,36 +572,37 @@ export function DashboardPage() {
       kpiProps = {
         title: t('dashboard.totalTeachers'),
         value: dashboardData ? `${staffCount}` : '—',
-        icon: <GraduationCap className="h-5.5 w-5.5" />,
+        icon: <GraduationCap className="h-5 w-5" />,
         trend: 'up',
-        trendLabel: dashboardData ? `${coverage} active faculty` : 'Loading...',
+        trendLabel: dashboardData ? `${coverage} active faculty` : fallbackLabel,
         accentColor: 'cyan',
       };
     } else if (kpiId === 'attendance') {
       kpiProps = {
         title: t('dashboard.todayAttendance'),
         value: dashboardData?.daily_attendance_pct ?? '—',
-        icon: <CalendarCheck className="h-5.5 w-5.5" />,
+        icon: <CalendarCheck className="h-5 w-5" />,
         trend: 'up',
-        trendLabel: dashboardData ? `${studentExceptions.length} exceptions logged` : 'Loading...',
+        trendLabel: dashboardData ? `${studentExceptions.length} exceptions logged` : fallbackLabel,
         accentColor: 'emerald',
       };
     } else if (kpiId === 'admissions') {
       kpiProps = {
         title: t('dashboard.newAdmissions'),
         value: dashboardData ? String(dashboardData.pending_admissions) : '—',
-        icon: <FileText className="h-5.5 w-5.5" />,
+        icon: <FileText className="h-5 w-5" />,
         trend: 'neutral',
-        trendLabel: dashboardData ? `${dashboardData.open_grievances} open grievances` : 'Loading...',
+        trendLabel: dashboardData ? `${dashboardData.open_grievances} open grievances` : fallbackLabel,
         accentColor: 'purple',
       };
     }
+
+    if (!kpiProps) return null;
 
     return (
       <div key={kpiId} className="relative">
         <VFStatCard
           {...kpiProps}
-          accentColor={kpiProps.accentColor || 'blue'}
           showTopBar={false}
           className="h-full hover:bg-slate-50/70 rounded-[4px] shadow-xs transition-all"
         />
@@ -635,11 +654,12 @@ export function DashboardPage() {
                 <div className="relative z-10 w-full flex flex-col md:flex-row md:items-center justify-between gap-3">
                   {/* Left: School Logo & Institutional Details */}
                   <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-                    <div className="h-13 w-13 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-                      {schoolProfile.customLogoUrl ? (
+                    <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+                      {schoolProfile.customLogoUrl && !logoError ? (
                         <img
                           src={schoolProfile.customLogoUrl}
                           alt={schoolProfile.name}
+                          onError={() => setLogoError(true)}
                           className="h-full w-full object-contain p-1"
                         />
                       ) : (
@@ -776,11 +796,11 @@ export function DashboardPage() {
                     <div className="relative z-1 flex-1 flex items-center justify-center w-full my-auto">
                       <div
                         className={cn(
-                          'w-12 h-12 sm:w-13 sm:h-13 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5',
+                          'w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5',
                           style.plate
                         )}
                       >
-                        <Icon className={cn('w-6 h-6 sm:w-6.5 sm:h-6.5 transition-colors shrink-0', style.icon)} strokeWidth={2} />
+                        <Icon className={cn('w-6 h-6 sm:w-[26px] sm:h-[26px] transition-colors shrink-0', style.icon)} strokeWidth={2} />
                       </div>
                     </div>
 
@@ -855,6 +875,9 @@ export function DashboardPage() {
                         onClick={() => {
                           const rawId = item.id.replace(/^notif-/, '');
                           if (!item.read) markNotificationRead(rawId);
+                          if (item.actionUrl) {
+                            navigate({ to: item.actionUrl as '/' });
+                          }
                         }}
                         className={cn(
                           'p-2.5 rounded-[4px] border transition-all cursor-pointer space-y-1',

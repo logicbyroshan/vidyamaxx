@@ -162,8 +162,8 @@ function HomeworkPage() {
           class: r.class_section_label,
           dueDate: r.due_date,
           instructions: r.description || '',
-          submitted: r.submitted_count || 0,
-          totalStudents: r.total_students || 40,
+          submitted: r.submitted_count ?? 0,
+          totalStudents: r.total_students ?? 0,
           status: r.status === 'Draft' ? 'Draft' : r.status === 'Closed' ? 'Closed' : 'Published',
           createdAt: r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : 'Synced',
         }))
@@ -180,6 +180,50 @@ function HomeworkPage() {
   const [reviewStatusFilter, setReviewStatusFilter] = React.useState<string>('All');
   // When set, shows the submission detail view for that homework
   const [detailHW, setDetailHW] = React.useState<HomeworkRecord | null>(null);
+  const [liveSubmissions, setLiveSubmissions] = React.useState<StudentSubmission[] | null>(null);
+  const [isSubmittingHW, setIsSubmittingHW] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!detailHW) {
+      setLiveSubmissions(null);
+      return;
+    }
+    let active = true;
+    apiClient
+      .get(API_ENDPOINTS.HOMEWORK.SUBMISSIONS(detailHW.id))
+      .then((res) => {
+        if (!active) return;
+        const rows = extractApiList<{
+          roll_number?: string;
+          student_name?: string;
+          submitted_at?: string;
+          attachment_name?: string;
+          status?: string;
+        }>(res);
+        if (rows.length > 0) {
+          setLiveSubmissions(
+            rows.map((r, i) => ({
+              roll: r.roll_number || String(i + 1).padStart(2, '0'),
+              name: r.student_name || 'Student',
+              submittedAt: r.submitted_at ? new Date(r.submitted_at).toLocaleString('en-IN') : '—',
+              file: r.attachment_name || '—',
+              status:
+                r.status === 'Submitted' || r.status === 'Late' || r.status === 'Pending'
+                  ? r.status
+                  : 'Submitted',
+            }))
+          );
+        } else {
+          setLiveSubmissions(null);
+        }
+      })
+      .catch(() => {
+        if (active) setLiveSubmissions(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [detailHW]);
 
   // Filtered all-class homework for review list
   const filteredHomework = React.useMemo(() => {
@@ -195,9 +239,9 @@ function HomeworkPage() {
     });
   }, [homeworkList, reviewSearch, reviewStatusFilter]);
 
-  // Submissions for the detail view
+  // Submissions for the detail view (prefer live API, fallback to class roster)
   const detailSubmissions: StudentSubmission[] = detailHW
-    ? (SUBMISSIONS_BY_CLASS[detailHW.class] ?? [])
+    ? (liveSubmissions ?? SUBMISSIONS_BY_CLASS[detailHW.class] ?? [])
     : [];
 
   // ── IMAGE PASTE HANDLER ───────────────────────────────────
@@ -221,11 +265,13 @@ function HomeworkPage() {
 
   // ── ASSIGN SUBMIT ─────────────────────────────────────────
   const handleAssignHomework = async () => {
+    if (isSubmittingHW) return;
     const textContent = editorRef.current?.textContent?.trim() || '';
     const htmlContent = editorRef.current?.innerHTML?.trim() || '';
+    const hasImage = /<img\b/i.test(htmlContent);
 
-    if (!textContent) {
-      addNotification({ title: 'Empty', description: 'Write the homework before sending.', type: 'warning' });
+    if (!textContent && !hasImage) {
+      addNotification({ title: 'Empty', description: 'Write the homework or attach a photo before sending.', type: 'warning' });
       return;
     }
     if (!assignDue) {
@@ -233,8 +279,12 @@ function HomeworkPage() {
       return;
     }
 
-    const code = `HW-2026-${String(homeworkList.length + 1).padStart(2, '0')}`;
-    const title = textContent.slice(0, 60) + (textContent.length > 60 ? '…' : '');
+    setIsSubmittingHW(true);
+    const yr = new Date().getFullYear();
+    const code = `HW-${yr}-${Date.now().toString().slice(-4)}`;
+    const title = textContent
+      ? textContent.slice(0, 60) + (textContent.length > 60 ? '…' : '')
+      : `${assignSubject} Board Photo Assignment (${assignClass})`;
     const safeHtmlContent = sanitizeHtml(htmlContent);
     try {
       await apiClient.post(API_ENDPOINTS.HOMEWORK.ASSIGNMENTS, {
@@ -261,11 +311,44 @@ function HomeworkPage() {
         description: err instanceof Error ? err.message : 'Unable to save homework assignment.',
         type: 'error',
       });
+    } finally {
+      setIsSubmittingHW(false);
     }
   };
 
   const handleExport = () => {
-    addNotification({ title: 'Exported', description: 'Homework roster exported as CSV.', type: 'success' });
+    const esc = (v: unknown) => {
+      const s = String(v ?? '');
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    let csvLines: string[];
+    let filename: string;
+    if (detailHW) {
+      csvLines = [
+        ['Roll', 'Student', 'Submitted At', 'File', 'Status'].map(esc).join(','),
+        ...detailSubmissions.map((s) => [s.roll, s.name, s.submittedAt, s.file, s.status].map(esc).join(',')),
+      ];
+      filename = `Homework_${detailHW.code}_Submissions.csv`;
+    } else {
+      csvLines = [
+        ['Code', 'Title', 'Subject', 'Class', 'Due Date', 'Submitted', 'Total Students', 'Status'].map(esc).join(','),
+        ...filteredHomework.map((h) =>
+          [h.code, h.title, h.subject, h.class, h.dueDate, h.submitted, h.totalStudents, h.status].map(esc).join(',')
+        ),
+      ];
+      filename = `Homework_Roster_${new Date().toISOString().slice(0, 10)}.csv`;
+    }
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    addNotification({ title: 'Exported', description: `Downloaded ${filename}.`, type: 'success' });
   };
 
   return (
@@ -284,7 +367,7 @@ function HomeworkPage() {
               className={cn(
                 'px-3 py-1.5 font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1.5',
                 activeTab === 'assign'
-                  ? 'bg-slate-200 text-foreground shadow-xs border border-border/70'
+                  ? 'bg-white text-foreground shadow-xs border border-border/70'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -298,7 +381,7 @@ function HomeworkPage() {
               className={cn(
                 'px-3 py-1.5 font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1.5',
                 activeTab === 'review'
-                  ? 'bg-slate-200 text-foreground shadow-xs border border-border/70'
+                  ? 'bg-white text-foreground shadow-xs border border-border/70'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -493,7 +576,7 @@ function HomeworkPage() {
                   type="button"
                   title={btn.title}
                   onMouseDown={(e) => { e.preventDefault(); execFormat(btn.cmd); }}
-                  className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer"
                 >
                   {btn.icon}
                 </button>
@@ -501,13 +584,13 @@ function HomeworkPage() {
 
               <div className="w-[1px] h-4 bg-border/70 mx-1" />
 
-              <button type="button" title="Bullet list" onMouseDown={(e) => { e.preventDefault(); execFormat('insertUnorderedList'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer">
+              <button type="button" title="Bullet list" onMouseDown={(e) => { e.preventDefault(); execFormat('insertUnorderedList'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer">
                 <List className="h-3.5 w-3.5" />
               </button>
-              <button type="button" title="Numbered list" onMouseDown={(e) => { e.preventDefault(); execFormat('insertOrderedList'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer">
+              <button type="button" title="Numbered list" onMouseDown={(e) => { e.preventDefault(); execFormat('insertOrderedList'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer">
                 <FileText className="h-3.5 w-3.5" />
               </button>
-              <button type="button" title="Quote" onMouseDown={(e) => { e.preventDefault(); execFormat('formatBlock', 'blockquote'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer">
+              <button type="button" title="Quote" onMouseDown={(e) => { e.preventDefault(); execFormat('formatBlock', 'blockquote'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer">
                 <Quote className="h-3.5 w-3.5" />
               </button>
 
@@ -519,7 +602,7 @@ function HomeworkPage() {
                   type="button"
                   title={`Heading ${h.slice(1)}`}
                   onMouseDown={(e) => { e.preventDefault(); execFormat('formatBlock', h.toLowerCase()); }}
-                  className="px-1.5 py-1 text-[10px] font-black rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="px-1.5 py-1 text-[10px] font-black rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer"
                 >
                   {h}
                 </button>
@@ -528,7 +611,7 @@ function HomeworkPage() {
               <div className="w-[1px] h-4 bg-border/70 mx-1" />
 
               {/* File-picker attach (for manual pick) */}
-              <label title="Attach photo" className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer flex items-center gap-1">
+              <label title="Attach photo" className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer flex items-center gap-1">
                 <Image className="h-3.5 w-3.5" />
                 <span className="text-[10px] font-semibold hidden sm:inline">Photo</span>
                 <input
@@ -560,11 +643,12 @@ function HomeworkPage() {
                 </button>
                 <VFButton
                   size="sm"
+                  disabled={isSubmittingHW}
                   onClick={handleAssignHomework}
                   className="h-7 px-3 text-[11px] font-bold rounded-[4px] shadow-xs"
                   leftIcon={<Send className="h-3 w-3" />}
                 >
-                  {assignStatus === 'Published' ? 'Send' : 'Save Draft'}
+                  {isSubmittingHW ? 'Saving...' : assignStatus === 'Published' ? 'Send' : 'Save Draft'}
                 </VFButton>
               </div>
             </div>
@@ -626,7 +710,7 @@ function HomeworkPage() {
                 </VFTableRow>
               ) : (
                 filteredHomework.map((hw) => {
-                  const pct = Math.round((hw.submitted / hw.totalStudents) * 100);
+                  const pct = hw.totalStudents > 0 ? Math.round((hw.submitted / hw.totalStudents) * 100) : 0;
                   return (
                     <VFTableRow key={hw.id} className="hover:bg-slate-100 transition-colors">
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
@@ -641,7 +725,7 @@ function HomeworkPage() {
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
                         <span className="font-bold text-xs text-foreground">{hw.class}</span>
                       </VFTableCell>
-                      <VFTableCell className="py-2.5 px-3 font-mono text-[11px] text-muted-foreground">
+                      <VFTableCell className="py-2.5 px-3 font-mono text-[11px] text-muted-foreground text-center" align="center">
                         {hw.dueDate}
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
@@ -693,8 +777,8 @@ function HomeworkPage() {
               const submitted = subs.filter((s) => s.status === 'Submitted').length;
               const late = subs.filter((s) => s.status === 'Late').length;
               const pending = subs.filter((s) => s.status === 'Pending').length;
-              const total = detailHW.totalStudents;
-              const pct = Math.round(((submitted + late) / total) * 100);
+              const total = subs.length > 0 ? subs.length : detailHW.totalStudents;
+              const pct = total > 0 ? Math.round(((submitted + late) / total) * 100) : 0;
               return (
                 <>
                   <div className="flex-1 min-w-[180px] p-3 rounded-[4px] bg-white border border-border/80 flex items-center justify-between">
@@ -733,6 +817,16 @@ function HomeworkPage() {
             })()}
           </div>
 
+          {detailHW.instructions && (
+            <div className="p-3 rounded-[4px] bg-white border border-border/80 text-xs space-y-1 shrink-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Assignment Instructions</p>
+              <div
+                className="text-foreground leading-relaxed [&_img]:max-h-48 [&_img]:rounded-[4px] [&_img]:mt-1"
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(detailHW.instructions) }}
+              />
+            </div>
+          )}
+
           {/* Student table */}
           <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 overflow-auto">
             <VFTable className="w-full text-xs border-0 rounded-none" containerClassName="border-0 rounded-none flex-1 min-h-0">
@@ -766,7 +860,7 @@ function HomeworkPage() {
                       <VFTableCell className="py-2.5 px-3 text-xs max-w-[180px] truncate" title={s.file}>
                         {s.file === '—'
                           ? <span className="text-muted-foreground">—</span>
-                          : <span className="flex items-center gap-1 text-blue-700 font-mono cursor-pointer hover:underline truncate"><FileText className="h-3 w-3 shrink-0" /> <span className="truncate">{s.file}</span></span>
+                          : <span className="flex items-center gap-1 text-slate-700 font-mono truncate"><FileText className="h-3 w-3 shrink-0 text-slate-500" /> <span className="truncate">{s.file}</span></span>
                         }
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-4 text-center" align="center">
