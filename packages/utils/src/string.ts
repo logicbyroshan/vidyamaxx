@@ -39,3 +39,33 @@ export function generateId(prefix: string = 'id', length: number = 8): string {
   }
   return prefix ? `${prefix}_${result}` : result;
 }
+
+/**
+ * Format an uppercase snake_case audit action into readable Title Case
+ * (e.g., "RESPONSIBILITY_ASSIGNED" -> "Responsibility Assigned").
+ */
+export function formatAuditAction(action: string): string {
+  if (!action) return 'System Event';
+  return action
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/**
+ * Format an audit target type and optional ID into a readable label,
+ * shortening raw UUIDs to an 8-character uppercase reference.
+ */
+export function formatAuditTarget(targetType?: string, targetId?: string): string {
+  const cleanType = (targetType || 'Resource')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim();
+  if (!targetId) return cleanType;
+  const trimmedId = targetId.trim();
+  const shortId = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(trimmedId)
+    ? trimmedId.slice(0, 8).toUpperCase()
+    : trimmedId;
+  return `${cleanType} · ${shortId}`;
+}

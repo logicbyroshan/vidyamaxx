@@ -26,7 +26,7 @@ import {
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
-import { escapeCsvCell } from '@vidyafloww/utils';
+import { escapeCsvCell, formatAuditAction, formatAuditTarget } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/audit')({
   component: AuditLogPage,
@@ -123,8 +123,8 @@ function AuditLogPage() {
           timestamp: r.created_at ? new Date(String(r.created_at)).toLocaleString('en-IN') : '—',
           actor: String(r.actor_name || 'System'),
           role: String(r.actor_role_label || 'Staff'),
-          action: String(r.action || 'EVENT'),
-          target: `${r.target_type || 'Resource'} ${r.target_id || ''}`.trim(),
+          action: formatAuditAction(String(r.action || 'EVENT')),
+          target: formatAuditTarget(String(r.target_type || 'Resource'), r.target_id ? String(r.target_id) : undefined),
           category: (validCategories.includes(String(r.category))
             ? String(r.category)
             : 'Settings') as AuditLogEntry['category'],

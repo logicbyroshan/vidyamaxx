@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import {
   Search,
   Calendar,
@@ -9,10 +10,11 @@ import {
   Languages,
   Sparkles,
   Building2,
+  LogOut,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { cn } from '@vidyafloww/ui';
+import { cn, VFDialog, VFButton } from '@vidyafloww/ui';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 
@@ -35,15 +37,43 @@ export function Header({ onSearchClick }: HeaderProps) {
     addNotification,
     toggleAIDrawer,
     isAIDrawerOpen,
+    currentUser,
+    activeMembership,
+    clearAuthSession,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
+  const navigate = useNavigate();
   const [isSessionMenuOpen, setIsSessionMenuOpen] = React.useState(false);
   const [isBranchMenuOpen, setIsBranchMenuOpen] = React.useState(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = React.useState(false);
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   const sessionMenuRef = React.useRef<HTMLDivElement>(null);
   const branchMenuRef = React.useRef<HTMLDivElement>(null);
-  const currentSessionObj = academicSessionRecords.find((s) => s.is_current);
   const activeBranch = branches.find((b) => b.id === activeBranchId) ?? branches[0] ?? null;
+  const displayName = currentUser?.full_name || 'Authenticated User';
+  const roleLabel = (activeMembership?.user_type || currentUser?.user_type || 'STAFF')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
+  const handleConfirmLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await apiClient.post(API_ENDPOINTS.AUTH.LOGOUT);
+    } catch {
+      // Proceed to clear local session even if token already expired
+    } finally {
+      clearAuthSession();
+      setIsLoggingOut(false);
+      setIsLogoutModalOpen(false);
+      addNotification({
+        title: isHindi ? 'साइन आउट किया गया' : 'Signed Out',
+        description: isHindi ? 'VidyaFlow से सफलतापूर्वक साइन आउट हो गए।' : 'Safely signed out of VidyaFlow.',
+        type: 'info',
+      });
+      navigate({ to: '/login' });
+    }
+  };
 
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -80,36 +110,28 @@ export function Header({ onSearchClick }: HeaderProps) {
         <div className="relative" ref={sessionMenuRef}>
           <button
             onClick={() => setIsSessionMenuOpen(!isSessionMenuOpen)}
-            className="flex items-center justify-between gap-2.5 px-3 h-9 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-foreground shadow-xs transition-all cursor-pointer outline-none group min-w-[215px]"
-            title={isHindi ? "एकेडमिक सेशन चेंज करें" : "Switch Academic Session"}
+            className="flex items-center justify-between gap-2 px-3 h-9 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-foreground shadow-xs transition-all cursor-pointer outline-none group"
+            title={isHindi ? 'एकेडमिक वर्ष बदलें' : 'Switch Academic Year'}
           >
             <Calendar className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-slate-900 transition-colors" />
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-              <span>{t('dashboard.session')}:</span>
-              <span className="text-sm font-bold text-foreground font-mono">
-                {activeSession}
-              </span>
-            </div>
-            {(currentSessionObj ? activeSession === currentSessionObj.code : activeSession === '2026-2027') && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                {t('status.active')}
-              </span>
-            )}
+            <span className="text-sm font-bold text-foreground font-mono">
+              {activeSession}
+            </span>
             <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ml-0.5", isSessionMenuOpen && "rotate-180")} />
           </button>
 
           {/* Custom Animated Dropdown Menu */}
           {isSessionMenuOpen && (
-            <div className="absolute left-0 mt-2 w-64 rounded-[4px] border border-border bg-white shadow-xl p-1.5 z-50 animate-scale-in space-y-1">
+            <div className="absolute left-0 mt-2 w-56 rounded-[4px] border border-border bg-white shadow-xl p-1.5 z-50 animate-scale-in space-y-1">
               <div className="px-2.5 py-1.5 border-b border-border/60 mb-1">
                 <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
-                  {isHindi ? 'एकेडमिक सेशन सेलेक्ट करें' : 'Select Academic Session'}
+                  {isHindi ? 'एकेडमिक वर्ष चुनें' : 'Academic Year'}
                 </span>
               </div>
               {academicSessions.map((session) => {
                 const isCurrent = session === activeSession;
                 const rec = academicSessionRecords.find((r) => r.code === session);
-                const isActiveAY = rec ? rec.is_current : session === '2026-2027';
+                const isCurrentAY = rec ? rec.is_current : session === '2026-2027';
                 return (
                   <button
                     key={session}
@@ -134,17 +156,11 @@ export function Header({ onSearchClick }: HeaderProps) {
                       </div>
                       <span className="font-mono text-xs">{session}</span>
                     </div>
-                    <div>
-                      {isActiveAY ? (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          {t('status.active')}
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                          {isHindi ? 'आर्काइव्ड' : 'Archived'}
-                        </span>
-                      )}
-                    </div>
+                    {!isCurrentAY && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                        {isHindi ? 'आर्काइव्ड' : 'Archived'}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -158,7 +174,7 @@ export function Header({ onSearchClick }: HeaderProps) {
             <button
               onClick={() => setIsBranchMenuOpen(!isBranchMenuOpen)}
               className="flex items-center gap-2 px-3 h-9 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-foreground shadow-xs transition-all cursor-pointer outline-none max-w-[220px]"
-              title="Switch Active Campus / Branch"
+              title="Switch Campus / Branch"
             >
               <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span className="text-xs font-bold truncate">{activeBranch.code} · {activeBranch.city}</span>
@@ -168,7 +184,7 @@ export function Header({ onSearchClick }: HeaderProps) {
               <div className="absolute left-0 mt-2 w-72 rounded-[4px] border border-border bg-white shadow-xl p-1.5 z-50 space-y-1">
                 <div className="px-2.5 py-1.5 border-b border-border/60 mb-1">
                   <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
-                    Active Campus Branch
+                    Campus Branch
                   </span>
                 </div>
                 {branches.map((br) => {
@@ -180,7 +196,7 @@ export function Header({ onSearchClick }: HeaderProps) {
                         setActiveBranch(br.id);
                         setIsBranchMenuOpen(false);
                         addNotification({
-                          title: 'Active Campus Switched',
+                          title: 'Campus Switched',
                           description: `Now scoped to ${br.name} (${br.code}).`,
                           type: 'info',
                         });
@@ -251,7 +267,54 @@ export function Header({ onSearchClick }: HeaderProps) {
         >
           <Languages className="h-4 w-4 text-slate-500 group-hover:text-slate-900 transition-colors" />
         </button>
+
+        {/* Sign Out Button (outside Sidebar profile) */}
+        <button
+          type="button"
+          onClick={() => setIsLogoutModalOpen(true)}
+          className="relative text-slate-600 hover:text-rose-600 rounded-[4px] bg-white hover:bg-rose-50 border border-border hover:border-rose-200 transition-colors outline-none cursor-pointer h-9 w-9 aspect-square flex items-center justify-center shadow-xs group"
+          title={isHindi ? 'साइन आउट करें' : 'Sign Out'}
+          aria-label={isHindi ? 'साइन आउट करें' : 'Sign Out'}
+        >
+          <LogOut className="h-4 w-4 text-slate-500 group-hover:text-rose-600 transition-colors" />
+        </button>
       </div>
+
+      {/* Logout Confirmation Dialog */}
+      <VFDialog
+        isOpen={isLogoutModalOpen}
+        onClose={() => setIsLogoutModalOpen(false)}
+        title={t('action.signOut') + '?'}
+        description={isHindi ? 'क्या आप लॉग आउट करना चाहते हैं? आप अपने क्रेडेंशियल्स से कभी भी वापस साइन इन कर सकते हैं।' : 'Are you sure you want to sign out? You can sign back in anytime with your institutional credentials.'}
+        className="max-w-md"
+        footerActions={
+          <div className="flex items-center justify-end gap-2.5 w-full">
+            <VFButton
+              variant="outline"
+              size="sm"
+              onClick={() => setIsLogoutModalOpen(false)}
+              className="rounded-[4px]"
+            >
+              {t('action.cancel')}
+            </VFButton>
+            <VFButton
+              variant="danger"
+              size="sm"
+              disabled={isLoggingOut}
+              leftIcon={<LogOut className="h-3.5 w-3.5" />}
+              className="rounded-[4px] font-bold"
+              onClick={handleConfirmLogout}
+            >
+              {isLoggingOut ? (isHindi ? 'साइन आउट हो रहा है...' : 'Signing out...') : t('action.signOut')}
+            </VFButton>
+          </div>
+        }
+      >
+        <div className="p-3.5 rounded-[4px] bg-slate-50 border border-border text-xs text-muted-foreground space-y-1">
+          <p>{isHindi ? 'उपयोगकर्ता:' : 'User:'} <strong className="text-foreground">{displayName}</strong> ({roleLabel})</p>
+          <p>{isHindi ? 'एकेडमिक वर्ष:' : 'Academic Year:'} <strong className="text-emerald-700 font-mono">{activeSession}</strong></p>
+        </div>
+      </VFDialog>
     </header>
   );
 }

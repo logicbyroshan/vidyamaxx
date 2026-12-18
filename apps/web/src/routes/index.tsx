@@ -43,6 +43,7 @@ import {
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
+import { formatAuditAction, formatAuditTarget } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/')({
   component: DashboardPage,
@@ -516,8 +517,8 @@ export function DashboardPage() {
     const logEntries: UnifiedEntry[] = auditLogs.map((l) => ({
       kind: 'log',
       id: `log-${l.id}`,
-      title: l.action || 'System Event',
-      subtitle: `${l.actor_name || 'System'}${l.target_type ? ` · ${l.target_type}` : ''}`,
+      title: formatAuditAction(l.action || 'System Event'),
+      subtitle: `${l.actor_name || 'System'}${l.target_type ? ` · ${formatAuditTarget(l.target_type)}` : ''}`,
       category: l.category || 'AUDIT',
       status: l.status || 'SUCCESS',
       timestamp: l.created_at ? new Date(l.created_at).getTime() : Date.now(),
@@ -562,7 +563,7 @@ export function DashboardPage() {
         value: dashboardData ? dashboardData.total_students.toLocaleString('en-IN') : '—',
         icon: <Users className="h-5 w-5" />,
         trend: 'up',
-        trendLabel: dashboardData ? `${dashboardData.total_classes} Active Classes` : fallbackLabel,
+        trendLabel: dashboardData ? `${dashboardData.total_classes} Classes` : fallbackLabel,
         accentColor: 'blue',
       };
     } else if (kpiId === 'staff' || kpiId === 'teachers') {
@@ -574,7 +575,7 @@ export function DashboardPage() {
         value: dashboardData ? `${staffCount}` : '—',
         icon: <GraduationCap className="h-5 w-5" />,
         trend: 'up',
-        trendLabel: dashboardData ? `${coverage} active faculty` : fallbackLabel,
+        trendLabel: dashboardData ? `${coverage} faculty` : fallbackLabel,
         accentColor: 'cyan',
       };
     } else if (kpiId === 'attendance') {
@@ -686,7 +687,7 @@ export function DashboardPage() {
                         )}
                         {schoolProfile.city && <span>{schoolProfile.city}</span>}
                         {schoolProfile.city && activeSession && <span>•</span>}
-                        {activeSession && <span>{isHindi ? 'सत्र' : 'Session'} {activeSession}</span>}
+                        {activeSession && <span>{activeSession}</span>}
                       </div>
                     </div>
                   </div>
@@ -852,7 +853,7 @@ export function DashboardPage() {
             >
               {/* Scrollable Unified Notifications & Latest Logs Feed */}
               <div
-                className="space-y-2 overflow-y-auto flex-1 min-h-0 h-0 pr-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                className="space-y-2 overflow-y-auto flex-1 min-h-0 lg:h-0 max-h-[380px] lg:max-h-none pr-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {combinedFeed.length === 0 ? (
@@ -903,8 +904,25 @@ export function DashboardPage() {
                               </p>
                             )}
                             <div className="flex items-center gap-1.5 mt-1 text-[10px] text-slate-500">
-                              <span className="px-1 py-0.5 rounded bg-orange-100 text-orange-700 font-bold uppercase tracking-wider text-[9px]">
-                                {isHindi ? 'अलर्ट' : 'Alert'}
+                              <span
+                                className={cn(
+                                  'px-1 py-0.5 rounded font-bold uppercase tracking-wider text-[9px]',
+                                  item.notifType === 'success'
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : item.notifType === 'error'
+                                    ? 'bg-rose-100 text-rose-700'
+                                    : item.notifType === 'warning'
+                                    ? 'bg-amber-100 text-amber-700'
+                                    : 'bg-sky-100 text-sky-700'
+                                )}
+                              >
+                                {item.notifType === 'success'
+                                  ? isHindi ? 'सफल' : 'Success'
+                                  : item.notifType === 'error'
+                                  ? isHindi ? 'अलर्ट' : 'Alert'
+                                  : item.notifType === 'warning'
+                                  ? isHindi ? 'सूचना' : 'Notice'
+                                  : isHindi ? 'जानकारी' : 'Info'}
                               </span>
                               <span>•</span>
                               <Clock className="h-2.5 w-2.5 shrink-0" />
@@ -949,7 +967,7 @@ export function DashboardPage() {
                   {combinedFeed.length} {isHindi ? 'इवेंट्स' : 'items'}
                 </span>
                 <Link
-                  to="/reports"
+                  to="/audit"
                   className="text-primary hover:text-orange-700 font-bold transition-colors"
                 >
                   {isHindi ? 'सभी देखें →' : 'View All →'}
