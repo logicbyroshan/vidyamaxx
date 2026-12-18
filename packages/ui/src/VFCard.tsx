@@ -14,15 +14,15 @@ export interface VFCardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 
 }
 
 const ACCENT_GLOW_COLORS: Record<string, string> = {
-  blue: 'rgba(59, 130, 246, 0.035)',
-  emerald: 'rgba(16, 185, 129, 0.035)',
-  amber: 'rgba(245, 158, 11, 0.035)',
-  purple: 'rgba(168, 85, 247, 0.035)',
-  rose: 'rgba(244, 63, 94, 0.035)',
-  cyan: 'rgba(6, 182, 212, 0.035)',
-  indigo: 'rgba(99, 102, 241, 0.035)',
-  primary: 'rgba(255, 255, 255, 0.02)',
-  none: 'rgba(255, 255, 255, 0.015)',
+  blue: 'rgba(59, 130, 246, 0.05)',
+  emerald: 'rgba(16, 185, 129, 0.05)',
+  amber: 'rgba(245, 158, 11, 0.05)',
+  purple: 'rgba(168, 85, 247, 0.05)',
+  rose: 'rgba(244, 63, 94, 0.05)',
+  cyan: 'rgba(6, 182, 212, 0.05)',
+  indigo: 'rgba(99, 102, 241, 0.05)',
+  primary: 'rgba(234, 88, 12, 0.04)',
+  none: 'rgba(15, 23, 42, 0.015)',
 };
 
 export function VFCard({
@@ -39,12 +39,12 @@ export function VFCard({
   showAmbientGlow = true,
   ...props
 }: VFCardProps) {
-  const glowColor = (accentColor && ACCENT_GLOW_COLORS[accentColor]) || 'rgba(255, 255, 255, 0.015)';
+  const glowColor = (accentColor && ACCENT_GLOW_COLORS[accentColor]) || 'rgba(15, 23, 42, 0.015)';
 
   return (
     <div
       className={cn(
-        "rounded-[4px] border border-border/80 bg-card text-card-foreground shadow-xs transition-all duration-200 relative overflow-hidden flex flex-col group/vfcard hover:border-zinc-700/80",
+        "rounded-[4px] border border-border bg-card text-card-foreground shadow-xs transition-all duration-200 relative overflow-hidden flex flex-col group/vfcard hover:border-slate-300",
         className
       )}
       {...props}

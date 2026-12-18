@@ -72,92 +72,92 @@ const SHORTCUT_ACCENT_STYLES: Record<
   }
 > = {
   blue: {
-    glow: 'rgba(59, 130, 246, 0.16)',
-    cardHover: 'hover:border-blue-500/45',
+    glow: 'rgba(59, 130, 246, 0.12)',
+    cardHover: 'hover:border-blue-300',
     plate:
-      'bg-gradient-to-b from-blue-500/15 via-blue-500/10 to-blue-600/5 border-blue-500/30 group-hover/shortcut:border-blue-400/60 group-hover/shortcut:bg-blue-500/20 shadow-[0_2px_10px_rgba(59,130,246,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(59,130,246,0.25)]',
-    icon: 'text-blue-400 group-hover/shortcut:text-blue-300',
-    titleHover: 'group-hover/shortcut:text-blue-400',
+      'bg-gradient-to-b from-blue-50 to-blue-100/60 border-blue-200/90 group-hover/shortcut:border-blue-300 group-hover/shortcut:bg-blue-100/80 shadow-xs',
+    icon: 'text-blue-600 group-hover/shortcut:text-blue-700',
+    titleHover: 'group-hover/shortcut:text-blue-700',
   },
   emerald: {
-    glow: 'rgba(16, 185, 129, 0.16)',
-    cardHover: 'hover:border-emerald-500/45',
+    glow: 'rgba(16, 185, 129, 0.12)',
+    cardHover: 'hover:border-emerald-300',
     plate:
-      'bg-gradient-to-b from-emerald-500/15 via-emerald-500/10 to-emerald-600/5 border-emerald-500/30 group-hover/shortcut:border-emerald-400/60 group-hover/shortcut:bg-emerald-500/20 shadow-[0_2px_10px_rgba(16,185,129,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(16,185,129,0.25)]',
-    icon: 'text-emerald-400 group-hover/shortcut:text-emerald-300',
-    titleHover: 'group-hover/shortcut:text-emerald-400',
+      'bg-gradient-to-b from-emerald-50 to-emerald-100/60 border-emerald-200/90 group-hover/shortcut:border-emerald-300 group-hover/shortcut:bg-emerald-100/80 shadow-xs',
+    icon: 'text-emerald-600 group-hover/shortcut:text-emerald-700',
+    titleHover: 'group-hover/shortcut:text-emerald-700',
   },
   violet: {
-    glow: 'rgba(139, 92, 246, 0.16)',
-    cardHover: 'hover:border-violet-500/45',
+    glow: 'rgba(139, 92, 246, 0.12)',
+    cardHover: 'hover:border-violet-300',
     plate:
-      'bg-gradient-to-b from-violet-500/15 via-violet-500/10 to-violet-600/5 border-violet-500/30 group-hover/shortcut:border-violet-400/60 group-hover/shortcut:bg-violet-500/20 shadow-[0_2px_10px_rgba(139,92,246,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(139,92,246,0.25)]',
-    icon: 'text-violet-400 group-hover/shortcut:text-violet-300',
-    titleHover: 'group-hover/shortcut:text-violet-400',
+      'bg-gradient-to-b from-violet-50 to-violet-100/60 border-violet-200/90 group-hover/shortcut:border-violet-300 group-hover/shortcut:bg-violet-100/80 shadow-xs',
+    icon: 'text-violet-600 group-hover/shortcut:text-violet-700',
+    titleHover: 'group-hover/shortcut:text-violet-700',
   },
   cyan: {
-    glow: 'rgba(6, 182, 212, 0.16)',
-    cardHover: 'hover:border-cyan-500/45',
+    glow: 'rgba(6, 182, 212, 0.12)',
+    cardHover: 'hover:border-cyan-300',
     plate:
-      'bg-gradient-to-b from-cyan-500/15 via-cyan-500/10 to-cyan-600/5 border-cyan-500/30 group-hover/shortcut:border-cyan-400/60 group-hover/shortcut:bg-cyan-500/20 shadow-[0_2px_10px_rgba(6,182,212,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(6,182,212,0.25)]',
-    icon: 'text-cyan-400 group-hover/shortcut:text-cyan-300',
-    titleHover: 'group-hover/shortcut:text-cyan-400',
+      'bg-gradient-to-b from-cyan-50 to-cyan-100/60 border-cyan-200/90 group-hover/shortcut:border-cyan-300 group-hover/shortcut:bg-cyan-100/80 shadow-xs',
+    icon: 'text-cyan-600 group-hover/shortcut:text-cyan-700',
+    titleHover: 'group-hover/shortcut:text-cyan-700',
   },
   amber: {
-    glow: 'rgba(245, 158, 11, 0.16)',
-    cardHover: 'hover:border-amber-500/45',
+    glow: 'rgba(245, 158, 11, 0.12)',
+    cardHover: 'hover:border-amber-300',
     plate:
-      'bg-gradient-to-b from-amber-500/15 via-amber-500/10 to-amber-600/5 border-amber-500/30 group-hover/shortcut:border-amber-400/60 group-hover/shortcut:bg-amber-500/20 shadow-[0_2px_10px_rgba(245,158,11,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(245,158,11,0.25)]',
-    icon: 'text-amber-400 group-hover/shortcut:text-amber-300',
-    titleHover: 'group-hover/shortcut:text-amber-400',
+      'bg-gradient-to-b from-amber-50 to-amber-100/60 border-amber-200/90 group-hover/shortcut:border-amber-300 group-hover/shortcut:bg-amber-100/80 shadow-xs',
+    icon: 'text-amber-600 group-hover/shortcut:text-amber-700',
+    titleHover: 'group-hover/shortcut:text-amber-700',
   },
   indigo: {
-    glow: 'rgba(99, 102, 241, 0.16)',
-    cardHover: 'hover:border-indigo-500/45',
+    glow: 'rgba(99, 102, 241, 0.12)',
+    cardHover: 'hover:border-indigo-300',
     plate:
-      'bg-gradient-to-b from-indigo-500/15 via-indigo-500/10 to-indigo-600/5 border-indigo-500/30 group-hover/shortcut:border-indigo-400/60 group-hover/shortcut:bg-indigo-500/20 shadow-[0_2px_10px_rgba(99,102,241,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(99,102,241,0.25)]',
-    icon: 'text-indigo-400 group-hover/shortcut:text-indigo-300',
-    titleHover: 'group-hover/shortcut:text-indigo-400',
+      'bg-gradient-to-b from-indigo-50 to-indigo-100/60 border-indigo-200/90 group-hover/shortcut:border-indigo-300 group-hover/shortcut:bg-indigo-100/80 shadow-xs',
+    icon: 'text-indigo-600 group-hover/shortcut:text-indigo-700',
+    titleHover: 'group-hover/shortcut:text-indigo-700',
   },
   pink: {
-    glow: 'rgba(236, 72, 153, 0.16)',
-    cardHover: 'hover:border-pink-500/45',
+    glow: 'rgba(236, 72, 153, 0.12)',
+    cardHover: 'hover:border-pink-300',
     plate:
-      'bg-gradient-to-b from-pink-500/15 via-pink-500/10 to-pink-600/5 border-pink-500/30 group-hover/shortcut:border-pink-400/60 group-hover/shortcut:bg-pink-500/20 shadow-[0_2px_10px_rgba(236,72,153,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(236,72,153,0.25)]',
-    icon: 'text-pink-400 group-hover/shortcut:text-pink-300',
-    titleHover: 'group-hover/shortcut:text-pink-400',
+      'bg-gradient-to-b from-pink-50 to-pink-100/60 border-pink-200/90 group-hover/shortcut:border-pink-300 group-hover/shortcut:bg-pink-100/80 shadow-xs',
+    icon: 'text-pink-600 group-hover/shortcut:text-pink-700',
+    titleHover: 'group-hover/shortcut:text-pink-700',
   },
   teal: {
-    glow: 'rgba(20, 184, 166, 0.16)',
-    cardHover: 'hover:border-teal-500/45',
+    glow: 'rgba(20, 184, 166, 0.12)',
+    cardHover: 'hover:border-teal-300',
     plate:
-      'bg-gradient-to-b from-teal-500/15 via-teal-500/10 to-teal-600/5 border-teal-500/30 group-hover/shortcut:border-teal-400/60 group-hover/shortcut:bg-teal-500/20 shadow-[0_2px_10px_rgba(20,184,166,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(20,184,166,0.25)]',
-    icon: 'text-teal-400 group-hover/shortcut:text-teal-300',
-    titleHover: 'group-hover/shortcut:text-teal-400',
+      'bg-gradient-to-b from-teal-50 to-teal-100/60 border-teal-200/90 group-hover/shortcut:border-teal-300 group-hover/shortcut:bg-teal-100/80 shadow-xs',
+    icon: 'text-teal-600 group-hover/shortcut:text-teal-700',
+    titleHover: 'group-hover/shortcut:text-teal-700',
   },
   rose: {
-    glow: 'rgba(244, 63, 94, 0.16)',
-    cardHover: 'hover:border-rose-500/45',
+    glow: 'rgba(244, 63, 94, 0.12)',
+    cardHover: 'hover:border-rose-300',
     plate:
-      'bg-gradient-to-b from-rose-500/15 via-rose-500/10 to-rose-600/5 border-rose-500/30 group-hover/shortcut:border-rose-400/60 group-hover/shortcut:bg-rose-500/20 shadow-[0_2px_10px_rgba(244,63,94,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(244,63,94,0.25)]',
-    icon: 'text-rose-400 group-hover/shortcut:text-rose-300',
-    titleHover: 'group-hover/shortcut:text-rose-400',
+      'bg-gradient-to-b from-rose-50 to-rose-100/60 border-rose-200/90 group-hover/shortcut:border-rose-300 group-hover/shortcut:bg-rose-100/80 shadow-xs',
+    icon: 'text-rose-600 group-hover/shortcut:text-rose-700',
+    titleHover: 'group-hover/shortcut:text-rose-700',
   },
   sky: {
-    glow: 'rgba(14, 165, 233, 0.16)',
-    cardHover: 'hover:border-sky-500/45',
+    glow: 'rgba(14, 165, 233, 0.12)',
+    cardHover: 'hover:border-sky-300',
     plate:
-      'bg-gradient-to-b from-sky-500/15 via-sky-500/10 to-sky-600/5 border-sky-500/30 group-hover/shortcut:border-sky-400/60 group-hover/shortcut:bg-sky-500/20 shadow-[0_2px_10px_rgba(14,165,233,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(14,165,233,0.25)]',
-    icon: 'text-sky-400 group-hover/shortcut:text-sky-300',
-    titleHover: 'group-hover/shortcut:text-sky-400',
+      'bg-gradient-to-b from-sky-50 to-sky-100/60 border-sky-200/90 group-hover/shortcut:border-sky-300 group-hover/shortcut:bg-sky-100/80 shadow-xs',
+    icon: 'text-sky-600 group-hover/shortcut:text-sky-700',
+    titleHover: 'group-hover/shortcut:text-sky-700',
   },
   orange: {
-    glow: 'rgba(249, 115, 22, 0.16)',
-    cardHover: 'hover:border-orange-500/45',
+    glow: 'rgba(249, 115, 22, 0.12)',
+    cardHover: 'hover:border-orange-300',
     plate:
-      'bg-gradient-to-b from-orange-500/15 via-orange-500/10 to-orange-600/5 border-orange-500/30 group-hover/shortcut:border-orange-400/60 group-hover/shortcut:bg-orange-500/20 shadow-[0_2px_10px_rgba(249,115,22,0.12)] group-hover/shortcut:shadow-[0_4px_18px_rgba(249,115,22,0.25)]',
-    icon: 'text-orange-400 group-hover/shortcut:text-orange-300',
-    titleHover: 'group-hover/shortcut:text-orange-400',
+      'bg-gradient-to-b from-orange-50 to-orange-100/60 border-orange-200/90 group-hover/shortcut:border-orange-300 group-hover/shortcut:bg-orange-100/80 shadow-xs',
+    icon: 'text-orange-600 group-hover/shortcut:text-orange-700',
+    titleHover: 'group-hover/shortcut:text-orange-700',
   },
 };
 
@@ -585,7 +585,7 @@ export function DashboardPage() {
           {...kpiProps}
           accentColor={kpiProps.accentColor || 'blue'}
           showTopBar={false}
-          className="h-full hover:bg-[#181818] rounded-[4px] shadow-xs transition-all"
+          className="h-full hover:bg-slate-50/70 rounded-[4px] shadow-xs transition-all"
         />
       </div>
     );
@@ -594,11 +594,11 @@ export function DashboardPage() {
   const renderNotifIcon = (type: 'success' | 'error' | 'warning' | 'info') => {
     switch (type) {
       case 'success':
-        return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />;
+        return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />;
       case 'error':
-        return <AlertCircle className="h-3.5 w-3.5 text-rose-400 shrink-0" />;
+        return <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />;
       case 'warning':
-        return <AlertCircle className="h-3.5 w-3.5 text-amber-400 shrink-0" />;
+        return <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />;
       default:
         return <Info className="h-3.5 w-3.5 text-primary shrink-0" />;
     }
@@ -712,7 +712,7 @@ export function DashboardPage() {
               'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
               activeTopSlide === 'welcome'
                 ? 'w-5 bg-primary'
-                : 'w-1.5 bg-zinc-700 hover:bg-zinc-500'
+                : 'w-1.5 bg-slate-300 hover:bg-slate-400'
             )}
           />
           <button
@@ -724,7 +724,7 @@ export function DashboardPage() {
               'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
               activeTopSlide === 'stats'
                 ? 'w-5 bg-primary'
-                : 'w-1.5 bg-zinc-700 hover:bg-zinc-500'
+                : 'w-1.5 bg-slate-300 hover:bg-slate-400'
             )}
           />
         </div>
@@ -744,7 +744,7 @@ export function DashboardPage() {
                 <VFButton
                   size="icon"
                   variant="outline"
-                  className="h-7 w-7 bg-[#141414] hover:bg-[#1f1f1f] text-foreground border-border cursor-pointer shadow-xs rounded-[4px]"
+                  className="h-7 w-7 bg-white hover:bg-slate-50 text-foreground border-border cursor-pointer shadow-xs rounded-[4px]"
                   title={t('action.edit')}
                   aria-label={t('action.edit')}
                 >
@@ -762,14 +762,14 @@ export function DashboardPage() {
                     key={action.id}
                     to={action.route}
                     className={cn(
-                      'aspect-square relative overflow-hidden p-2 sm:p-2.5 rounded-[4px] border border-border/75 bg-[#121212] hover:bg-[#181818] transition-all duration-200 flex flex-col items-center justify-between text-center group/shortcut shadow-xs hover:shadow-md cursor-pointer',
+                      'aspect-square relative overflow-hidden p-2 sm:p-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50/90 transition-all duration-200 flex flex-col items-center justify-between text-center group/shortcut shadow-xs hover:shadow-md cursor-pointer',
                       style.cardHover
                     )}
                   >
                     <div
-                      className="absolute inset-0 pointer-events-none transition-opacity duration-300 opacity-25 group-hover/shortcut:opacity-75"
+                      className="absolute inset-0 pointer-events-none transition-opacity duration-300 opacity-35 group-hover/shortcut:opacity-80"
                       style={{
-                        background: `radial-gradient(circle at 50% 32%, ${style.glow} 0%, rgba(18, 18, 18, 0) 64%)`,
+                        background: `radial-gradient(circle at 50% 32%, ${style.glow} 0%, rgba(255, 255, 255, 0) 68%)`,
                       }}
                     />
 
@@ -822,7 +822,7 @@ export function DashboardPage() {
                 <button
                   type="button"
                   onClick={fetchRightPanelFeed}
-                  className="h-7 w-7 rounded-[4px] bg-[#141414] hover:bg-[#1f1f1f] border border-border text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
+                  className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer"
                   title={isHindi ? 'रिफ्रेश करें' : 'Refresh notifications & logs'}
                   aria-label="Refresh notifications and logs"
                 >
@@ -859,8 +859,8 @@ export function DashboardPage() {
                         className={cn(
                           'p-2.5 rounded-[4px] border transition-all cursor-pointer space-y-1',
                           !item.read
-                            ? 'bg-[#17171c] border-primary/35 hover:border-primary/60'
-                            : 'bg-[#131316] border-border/70 hover:bg-[#18181c]'
+                            ? 'bg-orange-50/70 border-orange-200 hover:border-orange-300'
+                            : 'bg-slate-50/70 border-border hover:bg-slate-100/70'
                         )}
                       >
                         <div className="flex items-start gap-2">
@@ -879,8 +879,8 @@ export function DashboardPage() {
                                 {item.subtitle}
                               </p>
                             )}
-                            <div className="flex items-center gap-1.5 mt-1 text-[10px] text-zinc-500">
-                              <span className="px-1 py-0.5 rounded bg-primary/10 text-primary/90 font-bold uppercase tracking-wider text-[9px]">
+                            <div className="flex items-center gap-1.5 mt-1 text-[10px] text-slate-500">
+                              <span className="px-1 py-0.5 rounded bg-orange-100 text-orange-700 font-bold uppercase tracking-wider text-[9px]">
                                 {isHindi ? 'अलर्ट' : 'Alert'}
                               </span>
                               <span>•</span>
@@ -893,10 +893,10 @@ export function DashboardPage() {
                     ) : (
                       <div
                         key={item.id}
-                        className="p-2.5 rounded-[4px] border border-border/70 bg-[#131316] hover:bg-[#18181c] transition-all space-y-1"
+                        className="p-2.5 rounded-[4px] border border-border bg-slate-50/70 hover:bg-slate-100/70 transition-all space-y-1"
                       >
                         <div className="flex items-start gap-2">
-                          <Activity className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />
+                          <Activity className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-bold text-foreground truncate">
                               {item.title}
@@ -904,8 +904,8 @@ export function DashboardPage() {
                             <p className="text-[11px] text-muted-foreground truncate mt-0.5">
                               {item.subtitle}
                             </p>
-                            <div className="flex items-center gap-1.5 mt-1 text-[10px] text-zinc-500">
-                              <span className="px-1 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono uppercase text-[9px] truncate max-w-[90px]">
+                            <div className="flex items-center gap-1.5 mt-1 text-[10px] text-slate-500">
+                              <span className="px-1 py-0.5 rounded bg-slate-200/80 text-slate-700 font-mono uppercase text-[9px] truncate max-w-[90px]">
                                 {item.category}
                               </span>
                               <span>•</span>
@@ -927,7 +927,7 @@ export function DashboardPage() {
                 </span>
                 <Link
                   to="/reports"
-                  className="text-primary hover:text-orange-300 font-bold transition-colors"
+                  className="text-primary hover:text-orange-700 font-bold transition-colors"
                 >
                   {isHindi ? 'सभी देखें →' : 'View All →'}
                 </Link>

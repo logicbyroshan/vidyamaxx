@@ -181,7 +181,7 @@ const OPS_TABS: TabConfig[] = [
     division: 'Division #20 (RBAC Restricted)',
     endpoint: '/engagement/counselling/records/',
     canDelete: false,
-    icon: <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />,
+    icon: <ShieldAlert className="h-3.5 w-3.5 text-rose-700" />,
     columns: [
       { key: 'admission_number', label: 'Adm No' },
       { key: 'student_name', label: 'Student' },
@@ -300,7 +300,7 @@ function CampusOperationsHubPage() {
 
   return (
     <VFPageContainer className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#141414] border border-border/80 rounded-[4px] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-border/80 rounded-[4px] p-3">
         <div>
           <h1 className="text-sm font-extrabold text-foreground">Campus Operations &amp; Student Welfare Hub</h1>
           <p className="text-xs text-muted-foreground">
@@ -313,7 +313,7 @@ function CampusOperationsHubPage() {
       </div>
 
       {/* 8 Division Tabs */}
-      <div className="flex flex-wrap gap-1.5 bg-[#121214] p-1.5 rounded-[4px] border border-border/70">
+      <div className="flex flex-wrap gap-1.5 bg-slate-50 p-1.5 rounded-[4px] border border-border/70">
         {OPS_TABS.map((t) => (
           <button
             key={t.id}
@@ -321,7 +321,7 @@ function CampusOperationsHubPage() {
             onClick={() => setActiveTab(t.id)}
             className={`px-3 py-1.5 rounded-[3px] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === t.id
-                ? 'bg-[#242428] text-foreground border border-border'
+                ? 'bg-slate-100 text-foreground border border-border'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -344,7 +344,7 @@ function CampusOperationsHubPage() {
             }
           >
             {errorMsg ? (
-              <div className="p-4 rounded bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+              <div className="p-4 rounded bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700">
                 <strong>Access / Server Notice:</strong> {errorMsg}
               </div>
             ) : loading ? (
@@ -366,7 +366,7 @@ function CampusOperationsHubPage() {
                   </thead>
                   <tbody className="divide-y divide-border/50">
                     {rows.map((r) => (
-                      <tr key={String(r.id)} className="hover:bg-[#1a1a1d]">
+                      <tr key={String(r.id)} className="hover:bg-slate-100">
                         {tabCfg.columns.map((c) => (
                           <td key={c.key} className="py-2 px-3 text-foreground">{String(r[c.key] ?? '—')}</td>
                         ))}
@@ -375,7 +375,7 @@ function CampusOperationsHubPage() {
                             <button
                               type="button"
                               onClick={() => handleDelete(String(r.id))}
-                              className="text-rose-400 hover:text-rose-300 p-1 cursor-pointer"
+                              className="text-rose-700 hover:text-rose-700 p-1 cursor-pointer"
                               title="Delete record"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -404,7 +404,7 @@ function CampusOperationsHubPage() {
                     value={formValues[f.name] ?? ''}
                     onChange={(e) => setFormValues((prev) => ({ ...prev, [f.name]: e.target.value }))}
                     placeholder={f.placeholder}
-                    className="w-full h-8 px-2.5 rounded-[3px] bg-[#161616] border border-border text-foreground focus:outline-none focus:border-primary"
+                    className="w-full h-8 px-2.5 rounded-[3px] bg-white border border-border text-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
               ))}

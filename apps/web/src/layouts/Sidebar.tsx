@@ -114,7 +114,7 @@ export function Sidebar() {
 
   return (
     <aside
-      className="flex flex-col h-full bg-black border-r border-border transition-[width] duration-300 ease-in-out relative z-40 shrink-0 select-none overflow-hidden"
+      className="flex flex-col h-full bg-white border-r border-border transition-[width] duration-300 ease-in-out relative z-40 shrink-0 select-none overflow-hidden"
       style={{
         width: sidebarExpanded ? `${expandedWidth}px` : '68px',
         minWidth: sidebarExpanded ? `${expandedWidth}px` : '68px',
@@ -123,7 +123,7 @@ export function Sidebar() {
       {/* ── HEADER ── 64px height, perfectly centered in collapsed mode */}
       <div
         className={cn(
-          'flex h-[64px] items-center border-b border-border bg-black relative shrink-0 transition-all duration-300',
+          'flex h-[64px] items-center border-b border-border bg-white relative shrink-0 transition-all duration-300',
           sidebarExpanded ? 'px-4 justify-start' : 'px-0 justify-center'
         )}
       >
@@ -171,15 +171,15 @@ export function Sidebar() {
                         ? 'w-full px-3 justify-start'
                         : 'w-10 h-10 justify-center p-0',
                       isActive
-                        ? 'bg-[#1c1c1c] border-[#323232] text-foreground font-bold shadow-xs'
-                        : 'border-transparent text-muted-foreground hover:bg-[#141414] hover:text-foreground font-medium'
+                        ? 'bg-orange-50 border-orange-200 text-orange-700 font-bold shadow-xs'
+                        : 'border-transparent text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
                     )}
                   >
                     {/* Icon: always visible, fixed 18px */}
                     <Icon
                       className={cn(
                         'shrink-0 h-[18px] w-[18px]',
-                        isActive ? 'text-foreground' : 'text-muted-foreground'
+                        isActive ? 'text-orange-600' : 'text-slate-500'
                       )}
                     />
 
@@ -198,10 +198,10 @@ export function Sidebar() {
       </div>
 
       {/* ── BOTTOM USER PROFILE CARD ── perfectly centered in collapsed mode */}
-      <div className={cn('border-t border-border bg-black shrink-0 py-3', sidebarExpanded ? 'px-3.5' : 'px-0')}>
+      <div className={cn('border-t border-border bg-white shrink-0 py-3', sidebarExpanded ? 'px-3.5' : 'px-0')}>
         <div
           className={cn(
-            'flex items-center h-10 overflow-hidden rounded-[4px] cursor-pointer hover:bg-[#141414] transition-colors',
+            'flex items-center h-10 overflow-hidden rounded-[4px] cursor-pointer hover:bg-slate-100/80 transition-colors',
             sidebarExpanded ? 'w-full px-2 justify-start' : 'w-10 h-10 mx-auto justify-center p-0'
           )}
           onClick={() => {
@@ -211,7 +211,7 @@ export function Sidebar() {
         >
           {/* Avatar: strictly 32px, centered when collapsed */}
           <div className="h-8 w-8 min-w-[32px] max-w-[32px] shrink-0 flex items-center justify-center">
-            <VFAvatar fallback={displayName} size="sm" className="h-8 w-8 text-xs font-bold rounded-[4px] bg-amber-500/20 text-amber-400 border border-amber-500/30" />
+            <VFAvatar fallback={displayName} size="sm" className="h-8 w-8 text-xs font-bold rounded-[4px] bg-orange-50 text-orange-700 border border-orange-200" />
           </div>
 
           {/* User info: visible when expanded */}
@@ -232,7 +232,7 @@ export function Sidebar() {
               }}
               title="Sign Out of VidyaFlow"
               aria-label="Sign Out of VidyaFlow"
-              className="ml-auto text-muted-foreground hover:text-rose-400 p-1.5 rounded-[4px] hover:bg-white/5 transition-colors duration-200 shrink-0 cursor-pointer"
+              className="ml-auto text-slate-500 hover:text-rose-600 p-1.5 rounded-[4px] hover:bg-rose-50 transition-colors duration-200 shrink-0 cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -270,9 +270,9 @@ export function Sidebar() {
           </div>
         }
       >
-        <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 text-xs text-muted-foreground space-y-1">
+        <div className="p-3.5 rounded-[4px] bg-slate-50 border border-border text-xs text-muted-foreground space-y-1">
           <p>User: <strong className="text-foreground">{displayName}</strong> ({roleLabel})</p>
-          <p>Session: <strong className="text-emerald-400 font-mono">{activeSession}</strong></p>
+          <p>Session: <strong className="text-emerald-700 font-mono">{activeSession}</strong></p>
         </div>
       </VFDialog>
     </aside>

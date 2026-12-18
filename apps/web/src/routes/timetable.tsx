@@ -102,51 +102,51 @@ const DEFAULT_PERIOD_CONFIG: PeriodTiming[] = [
 const DAY_THEMES: Record<string, { label: string; text: string; bg: string; border: string; bar: string; badgeBg: string }> = {
   Monday: {
     label: 'Monday',
-    text: 'text-sky-400',
+    text: 'text-sky-700',
     bg: 'bg-sky-500/10',
     border: 'border-sky-500/30',
     bar: 'bg-sky-400',
-    badgeBg: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+    badgeBg: 'bg-sky-500/15 text-sky-700 border-sky-500/30',
   },
   Tuesday: {
     label: 'Tuesday',
-    text: 'text-emerald-400',
+    text: 'text-emerald-700',
     bg: 'bg-emerald-500/10',
     border: 'border-emerald-500/30',
     bar: 'bg-emerald-400',
-    badgeBg: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    badgeBg: 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30',
   },
   Wednesday: {
     label: 'Wednesday',
-    text: 'text-amber-400',
+    text: 'text-amber-700',
     bg: 'bg-amber-500/10',
     border: 'border-amber-500/30',
     bar: 'bg-amber-400',
-    badgeBg: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    badgeBg: 'bg-amber-500/15 text-amber-700 border-amber-500/30',
   },
   Thursday: {
     label: 'Thursday',
-    text: 'text-purple-400',
+    text: 'text-purple-700',
     bg: 'bg-purple-500/10',
     border: 'border-purple-500/30',
     bar: 'bg-purple-400',
-    badgeBg: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+    badgeBg: 'bg-purple-500/15 text-purple-700 border-purple-500/30',
   },
   Friday: {
     label: 'Friday',
-    text: 'text-rose-400',
+    text: 'text-rose-700',
     bg: 'bg-rose-500/10',
     border: 'border-rose-500/30',
     bar: 'bg-rose-400',
-    badgeBg: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+    badgeBg: 'bg-rose-500/15 text-rose-700 border-rose-500/30',
   },
   Saturday: {
     label: 'Saturday',
-    text: 'text-cyan-400',
+    text: 'text-cyan-700',
     bg: 'bg-cyan-500/10',
     border: 'border-cyan-500/30',
     bar: 'bg-cyan-400',
-    badgeBg: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+    badgeBg: 'bg-cyan-500/15 text-cyan-700 border-cyan-500/30',
   },
   Sunday: {
     label: 'Sunday',
@@ -687,7 +687,7 @@ function TimetablePage() {
           ═══════════════════════════════════════════════════════════════════════ */}
       <div className="flex-1 min-h-0 flex flex-col space-y-3 sm:space-y-3.5 lg:space-y-4">
         {/* Action Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#101010] p-3 rounded-[4px] border border-[#242424] shadow-xs shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-[4px] border border-slate-200 shadow-xs shrink-0">
           <div className="flex items-center gap-2 flex-wrap">
             <VFSelect
               value={selectedClass}
@@ -700,11 +700,11 @@ function TimetablePage() {
               ]}
               className="w-48"
             />
-            <div className="flex items-center gap-2 px-3 h-9 rounded-md bg-[#161616] border border-[#262626] text-xs">
-              <School className="h-4 w-4 text-zinc-400 shrink-0" />
-              <span className="font-medium text-zinc-400">{t('teachers.classTeacher')}:</span>
-              <span className="font-bold text-white">{classTeacher}</span>
-              <span className="text-zinc-400 font-mono">(Room 101)</span>
+            <div className="flex items-center gap-2 px-3 h-9 rounded-md bg-white border border-slate-200 text-xs">
+              <School className="h-4 w-4 text-slate-600 shrink-0" />
+              <span className="font-medium text-slate-600">{t('teachers.classTeacher')}:</span>
+              <span className="font-bold text-slate-900">{classTeacher}</span>
+              <span className="text-slate-600 font-mono">(Room 101)</span>
             </div>
           </div>
 
@@ -712,7 +712,7 @@ function TimetablePage() {
             <VFButton
               variant="outline"
               size="sm"
-              leftIcon={<Clock className="h-3.5 w-3.5 text-zinc-400" />}
+              leftIcon={<Clock className="h-3.5 w-3.5 text-slate-600" />}
               onClick={() => setIsConfigurePeriodsOpen(true)}
             >
               {t('action.edit') + ' ' + t('timetable.period')}
@@ -720,7 +720,7 @@ function TimetablePage() {
             <VFButton
               variant="outline"
               size="sm"
-              leftIcon={<SlidersHorizontal className="h-3.5 w-3.5 text-zinc-400" />}
+              leftIcon={<SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />}
               onClick={() => setIsConfigureTimetableOpen(true)}
             >
               {t('action.edit') + ' ' + t('nav.timetable')}
@@ -728,18 +728,18 @@ function TimetablePage() {
             <VFButton
               variant="outline"
               size="sm"
-              leftIcon={<Users className="h-3.5 w-3.5 text-zinc-400" />}
+              leftIcon={<Users className="h-3.5 w-3.5 text-slate-600" />}
               onClick={() => setIsWorkloadDrawerOpen(true)}
             >
               {t('nav.teachers')}
-              <span className="ml-1 px-1.5 py-0.2 text-[10px] font-mono font-bold bg-[#242424] text-zinc-300 rounded">
+              <span className="ml-1 px-1.5 py-0.2 text-[10px] font-mono font-bold bg-slate-100 text-slate-700 rounded">
                 {substitutionsList.length}
               </span>
             </VFButton>
             <VFButton
               variant="outline"
               size="sm"
-              leftIcon={<Download className="h-3.5 w-3.5 text-zinc-400" />}
+              leftIcon={<Download className="h-3.5 w-3.5 text-slate-600" />}
               onClick={() => setIsExportModalOpen(true)}
             >
               {t('action.export')}
@@ -748,24 +748,24 @@ function TimetablePage() {
         </div>
 
         {/* Sleek Deep Dark Grid with Mathematically Equal Height & Width Distribution */}
-        <div className="flex-1 min-h-0 border border-[#242424] rounded-[4px] bg-[#0a0a0a] overflow-x-auto overflow-y-hidden no-scrollbar shadow-sm flex flex-col min-w-[900px]">
+        <div className="flex-1 min-h-0 border border-slate-200 rounded-[4px] bg-slate-50 overflow-x-auto overflow-y-hidden no-scrollbar shadow-sm flex flex-col min-w-[900px]">
           {/* Header Row */}
-          <div className="grid grid-cols-[130px_repeat(7,minmax(0,1fr))] border-b border-[#242424] bg-[#121212] shrink-0">
-            <div className="p-3 font-black text-xs text-zinc-400 uppercase tracking-wider border-r border-[#242424] select-none flex items-center justify-center text-center">
+          <div className="grid grid-cols-[130px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50 shrink-0">
+            <div className="p-3 font-black text-xs text-slate-600 uppercase tracking-wider border-r border-slate-200 select-none flex items-center justify-center text-center">
               {isHindi ? 'डे / टाइम' : 'Day / Time'}
             </div>
             {classPeriods.map((p) => (
               <div
                 key={p.id}
-                className="p-3 font-bold text-xs text-zinc-300 border-r last:border-r-0 border-[#242424] select-none flex flex-col justify-center space-y-1"
+                className="p-3 font-bold text-xs text-slate-700 border-r last:border-r-0 border-slate-200 select-none flex flex-col justify-center space-y-1"
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-white text-xs font-black uppercase tracking-wider truncate">{p.name}</span>
-                  <span className="text-[10px] font-mono font-bold text-zinc-400 bg-[#181818] px-1.5 py-0.2 rounded border border-[#2a2a2a] shrink-0">
+                  <span className="text-slate-900 text-xs font-black uppercase tracking-wider truncate">{p.name}</span>
+                  <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200 shrink-0">
                     {p.duration}
                   </span>
                 </div>
-                <span className="text-[11px] text-zinc-400 font-mono block font-medium">
+                <span className="text-[11px] text-slate-600 font-mono block font-medium">
                   {p.start} – {p.end}
                 </span>
               </div>
@@ -774,7 +774,7 @@ function TimetablePage() {
 
           {/* Body Rows with 100% Equal Height Distribution */}
           <div className={cn(
-            'flex-1 min-h-0 grid divide-y divide-[#1c1c1c]',
+            'flex-1 min-h-0 grid divide-y divide-slate-200',
             activeDays.length === 6 ? 'grid-rows-6' : 'grid-rows-5'
           )}>
             {activeDays.map((day) => {
@@ -782,33 +782,33 @@ function TimetablePage() {
               return (
                 <div
                   key={day}
-                  className="grid grid-cols-[130px_repeat(7,minmax(0,1fr))] divide-x divide-[#1c1c1c] h-full"
+                  className="grid grid-cols-[130px_repeat(7,minmax(0,1fr))] divide-x divide-slate-200 h-full"
                 >
                   {/* Day Column - Distinct Vibrant Color Pill Badge */}
-                  <div className="p-2 font-bold bg-[#0d0d0d] select-none flex flex-col items-center justify-center space-y-1.5 text-center">
+                  <div className="p-2 font-bold bg-slate-50 select-none flex flex-col items-center justify-center space-y-1.5 text-center">
                     <span className={cn("block text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-md border shadow-2xs", dayTheme.badgeBg)}>
                       {t(('timetable.' + day.toLowerCase()) as any) || day}
                     </span>
-                    <span className="text-[10px] text-zinc-400 font-mono block font-bold bg-[#141414] px-2 py-0.5 rounded border border-[#242424]">
+                    <span className="text-[10px] text-slate-600 font-mono block font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
                       {classPeriods.length} {t('timetable.period')}
                     </span>
                   </div>
 
                   {/* 7 Period Slots: EXACT EQUAL HEIGHT & WIDTH */}
                   {(scheduleData[day] || []).slice(0, classPeriods.length).map((slot, idx) => (
-                    <div key={idx} className="p-1.5 bg-[#0a0a0a] flex flex-col min-h-0 h-full">
+                    <div key={idx} className="p-1.5 bg-slate-50 flex flex-col min-h-0 h-full">
                       <div
                         onClick={() => handleOpenSlotEdit(day, idx, slot)}
-                        className="h-full w-full p-2.5 rounded-[4px] bg-[#141414] border border-[#242424] flex flex-col justify-between space-y-1.5 transition-all group cursor-pointer shadow-xs select-none hover:bg-[#1a1a1a] hover:border-[#383838] hover:shadow-md"
+                        className="h-full w-full p-2.5 rounded-[4px] bg-white border border-slate-200 flex flex-col justify-between space-y-1.5 transition-all group cursor-pointer shadow-xs select-none hover:bg-slate-50 hover:border-slate-300 hover:shadow-md"
                         title={`Click to edit or reassign ${slot.subject} (${slot.teacher})`}
                       >
                         {/* Top Row: Subject & Lab */}
                         <div className="flex items-start justify-between gap-1.5">
-                          <span className="font-extrabold text-foreground text-[13px] leading-tight tracking-tight truncate group-hover:text-white">
+                          <span className="font-extrabold text-foreground text-[13px] leading-tight tracking-tight truncate group-hover:text-slate-900">
                             {slot.subject}
                           </span>
                           {slot.isLab && (
-                            <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 shrink-0">
+                            <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-700 shrink-0">
                               Lab
                             </span>
                           )}
@@ -823,8 +823,8 @@ function TimetablePage() {
                         </div>
 
                         {/* Bottom Row: Room Badge & Edit trigger */}
-                        <div className="flex items-center justify-between pt-1.5 border-t border-[#202020] text-xs">
-                          <span className="font-mono text-zinc-300 bg-[#1a1a1a] px-2.5 py-1 rounded-md border border-[#2a2a2a] text-[11px] font-semibold flex items-center gap-1.5 shadow-2xs group-hover:border-[#383838] truncate">
+                        <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-xs">
+                          <span className="font-mono text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200 text-[11px] font-semibold flex items-center gap-1.5 shadow-2xs group-hover:border-slate-300 truncate">
                             <MapPin className="h-3 w-3 shrink-0 text-primary" />
                             {slot.room}
                           </span>
@@ -896,11 +896,11 @@ function TimetablePage() {
         }
       >
         <div className="flex-1 min-h-0 flex flex-col p-4 sm:p-5 space-y-3.5 overflow-hidden">
-          <div className="p-3.5 rounded-[4px] bg-[#121214] border border-[#27272a] space-y-1 shrink-0">
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+          <div className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-1 shrink-0">
+            <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
               Standard Daily Session Structure
             </h4>
-            <p className="text-xs text-zinc-400 font-medium">
+            <p className="text-xs text-slate-600 font-medium">
               Institutional timing runs from 08:00 AM to 02:15 PM. Each class lecture is 45 minutes with morning and lunch breaks.
             </p>
           </div>
@@ -909,10 +909,10 @@ function TimetablePage() {
             {periodConfig.map((p, idx) => (
               <div
                 key={p.id}
-                className="p-3 rounded-md bg-[#141417] border border-[#24242a] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3 rounded-md bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <span className="h-7 w-7 rounded bg-[#161619] border border-[#27272e] flex items-center justify-center font-mono text-xs font-bold text-white shrink-0">
+                  <span className="h-7 w-7 rounded bg-slate-50 border border-slate-200 flex items-center justify-center font-mono text-xs font-bold text-slate-900 shrink-0">
                     {idx + 1}
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
@@ -924,7 +924,7 @@ function TimetablePage() {
                         updated[idx] = { ...p, name: e.target.value };
                         setPeriodConfig(updated);
                       }}
-                      className="h-8 px-2.5 rounded bg-[#111113] border border-[#27272e] text-xs font-bold text-white outline-none focus:border-zinc-400"
+                      className="h-8 px-2.5 rounded bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 outline-none focus:border-primary"
                     />
                     <div className="flex items-center gap-1">
                       <input
@@ -935,9 +935,9 @@ function TimetablePage() {
                           updated[idx] = { ...p, start: e.target.value };
                           setPeriodConfig(updated);
                         }}
-                        className="h-8 px-2 rounded bg-[#111113] border border-[#27272e] text-xs font-mono text-zinc-200 outline-none w-20 text-center"
+                        className="h-8 px-2 rounded bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 outline-none w-20 text-center"
                       />
-                      <span className="text-zinc-500 text-xs">to</span>
+                      <span className="text-slate-500 text-xs">to</span>
                       <input
                         type="text"
                         value={p.end}
@@ -946,16 +946,16 @@ function TimetablePage() {
                           updated[idx] = { ...p, end: e.target.value };
                           setPeriodConfig(updated);
                         }}
-                        className="h-8 px-2 rounded bg-[#111113] border border-[#27272e] text-xs font-mono text-zinc-200 outline-none w-20 text-center"
+                        className="h-8 px-2 rounded bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 outline-none w-20 text-center"
                       />
                     </div>
                     <div className="flex items-center gap-1.5 justify-end">
-                      <span className="text-[11px] font-mono text-zinc-400 bg-[#161619] px-2 py-1 rounded border border-[#27272e]">
+                      <span className="text-[11px] font-mono text-slate-600 bg-slate-50 px-2 py-1 rounded border border-slate-200">
                         {p.duration}
                       </span>
                       <span className={cn(
                         'text-[10px] font-bold px-2 py-1 rounded border uppercase tracking-wide',
-                        p.type === 'Break' ? 'bg-[#1e1e24] text-zinc-300 border-[#2e2e36]' : 'bg-[#141417] text-white border-[#27272e]'
+                        p.type === 'Break' ? 'bg-slate-100 text-slate-700 border-slate-200' : 'bg-white text-slate-900 border-slate-200'
                       )}>
                         {p.type}
                       </span>
@@ -1005,12 +1005,12 @@ function TimetablePage() {
       >
         <div className="p-4 sm:p-5 space-y-5">
           {/* Operating Working Days Option */}
-          <div className="p-4 rounded-[4px] bg-[#121212] border border-[#242424] space-y-3">
+          <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
             <div>
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                 Academic School Operating Week
               </h4>
-              <p className="text-xs text-zinc-400 font-medium mt-0.5">
+              <p className="text-xs text-slate-600 font-medium mt-0.5">
                 Toggle between a 5-day week or 6-day week with Saturday academic sessions
               </p>
             </div>
@@ -1022,15 +1022,15 @@ function TimetablePage() {
                 className={cn(
                   'p-3.5 rounded-md border text-left transition-all cursor-pointer flex flex-col justify-between shadow-xs',
                   workingDaysMode === '5days'
-                    ? 'bg-[#1c1c1c] border-primary text-white ring-1 ring-primary/40'
-                    : 'bg-[#141414] border-[#242424] text-zinc-400 hover:bg-[#181818]'
+                    ? 'bg-slate-100 border-primary text-slate-900 ring-1 ring-primary/40'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
                 )}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-bold text-white">5-Day Week</span>
+                  <span className="text-sm font-bold text-slate-900">5-Day Week</span>
                   {workingDaysMode === '5days' && <CheckCircle2 className="h-4 w-4 text-primary" />}
                 </div>
-                <p className="text-xs text-zinc-400">Monday to Friday (Saturday Off)</p>
+                <p className="text-xs text-slate-600">Monday to Friday (Saturday Off)</p>
               </button>
 
               <button
@@ -1039,22 +1039,22 @@ function TimetablePage() {
                 className={cn(
                   'p-3.5 rounded-md border text-left transition-all cursor-pointer flex flex-col justify-between shadow-xs',
                   workingDaysMode === '6days'
-                    ? 'bg-[#1c1c1c] border-primary text-white ring-1 ring-primary/40'
-                    : 'bg-[#141414] border-[#242424] text-zinc-400 hover:bg-[#181818]'
+                    ? 'bg-slate-100 border-primary text-slate-900 ring-1 ring-primary/40'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
                 )}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-bold text-white">6-Day Week</span>
+                  <span className="text-sm font-bold text-slate-900">6-Day Week</span>
                   {workingDaysMode === '6days' && <CheckCircle2 className="h-4 w-4 text-primary" />}
                 </div>
-                <p className="text-xs text-zinc-400">Monday to Saturday (Full Session)</p>
+                <p className="text-xs text-slate-600">Monday to Saturday (Full Session)</p>
               </button>
             </div>
           </div>
 
           {/* Class Teacher & Section Settings */}
-          <div className="p-4 rounded-[4px] bg-[#121212] border border-[#242424] space-y-3">
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+          <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+            <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
               Class Section & Mentor Assignment
             </h4>
             <div className="space-y-3">
@@ -1096,9 +1096,9 @@ function TimetablePage() {
             </VFButton>
             <VFButton
               size="sm"
-              variant="outline"
-              className="bg-white text-black hover:bg-zinc-200 border-none font-bold shadow-xs"
-              leftIcon={<Check className="h-3.5 w-3.5 text-black" />}
+              variant="primary"
+              className="font-bold shadow-xs"
+              leftIcon={<Check className="h-3.5 w-3.5 text-white" />}
               onClick={handleSaveSlotEdit}
             >
               Save Changes
@@ -1214,7 +1214,7 @@ function TimetablePage() {
         className="max-w-2xl"
         footerActions={
           <div className="flex items-center justify-between w-full">
-            <span className="text-xs text-zinc-400 font-medium">
+            <span className="text-xs text-slate-600 font-medium">
               Academic Session: 2026–2027 · Term 2
             </span>
             <VFButton
@@ -1232,14 +1232,14 @@ function TimetablePage() {
       >
         <div className="p-4 sm:p-5 space-y-4">
           {/* Drawer Segmented Tab Control */}
-          <div className="flex items-center p-1 rounded-md bg-[#121214] border border-[#27272a] gap-1 w-full">
+          <div className="flex items-center p-1 rounded-md bg-slate-50 border border-slate-200 gap-1 w-full">
             <button
               onClick={() => setWorkloadDrawerTab('substitutions')}
               className={cn(
                 'flex-1 h-8 px-3 rounded text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
                 workloadDrawerTab === 'substitutions'
-                  ? 'bg-[#1c1c1f] text-white border border-[#27272a] shadow-xs'
-                  : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                  ? 'bg-slate-100 text-slate-900 border border-slate-200 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               )}
             >
               <UserCheck className="h-3.5 w-3.5" />
@@ -1250,8 +1250,8 @@ function TimetablePage() {
               className={cn(
                 'flex-1 h-8 px-3 rounded text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
                 workloadDrawerTab === 'faculty'
-                  ? 'bg-[#1c1c1f] text-white border border-[#27272a] shadow-xs'
-                  : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                  ? 'bg-slate-100 text-slate-900 border border-slate-200 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               )}
             >
               <Users className="h-3.5 w-3.5" />
@@ -1262,8 +1262,8 @@ function TimetablePage() {
               className={cn(
                 'flex-1 h-8 px-3 rounded text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
                 workloadDrawerTab === 'rooms'
-                  ? 'bg-[#1c1c1f] text-white border border-[#27272a] shadow-xs'
-                  : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                  ? 'bg-slate-100 text-slate-900 border border-slate-200 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               )}
             >
               <School className="h-3.5 w-3.5" />
@@ -1274,12 +1274,12 @@ function TimetablePage() {
           {/* TAB 1: SUBSTITUTIONS */}
           {workloadDrawerTab === 'substitutions' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between p-3 rounded-md bg-[#121214] border border-[#27272a] shadow-xs">
+              <div className="flex items-center justify-between p-3 rounded-md bg-slate-50 border border-slate-200 shadow-xs">
                 <div>
-                  <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                     Active Substitution Slips ({substitutionsList.length})
                   </h4>
-                  <p className="text-xs text-zinc-400 font-medium mt-0.5">
+                  <p className="text-xs text-slate-600 font-medium mt-0.5">
                     Cover absent faculty with available teachers based on free period slots
                   </p>
                 </div>
@@ -1294,11 +1294,11 @@ function TimetablePage() {
               </div>
 
               {isAssigningProxy && (
-                <div className="p-4 rounded-md bg-[#121214] border border-[#27272a] shadow-md space-y-3 animate-scale-in">
-                  <div className="flex items-center justify-between pb-2 border-b border-[#27272a]">
+                <div className="p-4 rounded-md bg-slate-50 border border-slate-200 shadow-md space-y-3 animate-scale-in">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                     <div className="flex items-center gap-2">
-                      <UserCheck className="h-4 w-4 text-white" />
-                      <h4 className="text-sm font-bold text-white">
+                      <UserCheck className="h-4 w-4 text-slate-900" />
+                      <h4 className="text-sm font-bold text-slate-900">
                         Appoint Substitute Proxy Teacher
                       </h4>
                     </div>
@@ -1389,24 +1389,24 @@ function TimetablePage() {
                 {substitutionsList.map((sub) => (
                   <div
                     key={sub.id}
-                    className="p-3.5 rounded-[4px] bg-[#121214] border border-[#27272a] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-zinc-300 flex items-center gap-1">
-                          <UserX className="h-3.5 w-3.5 text-zinc-500" />
+                        <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                          <UserX className="h-3.5 w-3.5 text-slate-500" />
                           {sub.absentTeacher} (Absent)
                         </span>
-                        <span className="text-xs text-zinc-500">➔</span>
-                        <span className="text-xs font-bold text-white flex items-center gap-1">
-                          <UserCheck className="h-3.5 w-3.5 text-white" />
+                        <span className="text-xs text-slate-500">➔</span>
+                        <span className="text-xs font-bold text-slate-900 flex items-center gap-1">
+                          <UserCheck className="h-3.5 w-3.5 text-slate-900" />
                           Assigned: {sub.proxyTeacher}
                         </span>
                       </div>
-                      <p className="text-xs font-semibold text-white">
-                        {sub.subject} • <span className="text-zinc-400 font-mono">{sub.room}</span>
+                      <p className="text-xs font-semibold text-slate-900">
+                        {sub.subject} • <span className="text-slate-600 font-mono">{sub.room}</span>
                       </p>
-                      <p className="text-xs text-zinc-400 font-mono">
+                      <p className="text-xs text-slate-600 font-mono">
                         {sub.period} · {sub.reason}
                       </p>
                     </div>
@@ -1426,10 +1426,10 @@ function TimetablePage() {
                         className={cn(
                           'text-xs font-mono font-bold px-2.5 py-1 rounded border cursor-pointer transition-all flex items-center gap-1',
                           sub.status === 'Confirmed'
-                            ? 'bg-[#181e28] text-sky-300 border-sky-800/40'
+                            ? 'bg-sky-50 text-sky-700 border-sky-200'
                             : sub.status === 'Completed'
-                            ? 'bg-emerald-950/30 text-emerald-300 border-emerald-800/40'
-                            : 'bg-[#1c1c1f] text-zinc-300 border-[#27272a] hover:text-white'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-slate-100 text-slate-700 border-slate-200 hover:text-slate-900'
                         )}
                         title="Click to toggle status (Assigned -> Confirmed -> Completed)"
                       >
@@ -1447,7 +1447,7 @@ function TimetablePage() {
                             type: 'info',
                           });
                         }}
-                        className="h-7 w-7 rounded bg-[#161619] border border-[#27272a] hover:border-rose-900/60 hover:text-rose-400 text-zinc-500 flex items-center justify-center cursor-pointer transition-colors"
+                        className="h-7 w-7 rounded bg-slate-50 border border-slate-200 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 text-slate-500 flex items-center justify-center cursor-pointer transition-colors"
                         title="Remove proxy appointment"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1462,16 +1462,16 @@ function TimetablePage() {
           {/* TAB 2: FACULTY WORKLOAD */}
           {workloadDrawerTab === 'faculty' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-md bg-[#121214] border border-[#27272a] shadow-xs flex items-center justify-between">
+              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
-                  <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                     Weekly Teaching Quotas & Allocation
                   </h4>
-                  <p className="text-xs text-zinc-400 font-medium mt-0.5">
+                  <p className="text-xs text-slate-600 font-medium mt-0.5">
                     Standard departmental limit: 28 Periods / Week
                   </p>
                 </div>
-                <span className="text-xs font-mono text-zinc-400 px-2 py-0.5 rounded bg-[#1c1c1f] border border-[#27272a]">
+                <span className="text-xs font-mono text-slate-600 px-2 py-0.5 rounded bg-slate-100 border border-slate-200">
                   Quota: 28 P/Wk
                 </span>
               </div>
@@ -1482,28 +1482,28 @@ function TimetablePage() {
                   return (
                     <div
                       key={f.id}
-                      className="p-3.5 rounded-[4px] bg-[#121214] border border-[#27272a] shadow-xs space-y-2"
+                      className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <p className="text-sm font-bold text-white">{f.name}</p>
-                          <p className="text-xs text-zinc-400 font-medium">
+                          <p className="text-sm font-bold text-slate-900">{f.name}</p>
+                          <p className="text-xs text-slate-600 font-medium">
                             {f.department} · Available: {f.freePeriodsToday}
                           </p>
                         </div>
                         <div className="text-right">
-                          <span className="text-xs font-mono font-bold text-white">
+                          <span className="text-xs font-mono font-bold text-slate-900">
                             {f.assignedPeriods} / {f.maxPeriods} Periods
                           </span>
-                          <span className="text-xs font-mono block mt-0.5 text-zinc-400">
+                          <span className="text-xs font-mono block mt-0.5 text-slate-600">
                             {f.status}
                           </span>
                         </div>
                       </div>
 
-                      <div className="w-full h-1.5 bg-[#09090b] rounded-xs overflow-hidden">
+                      <div className="w-full h-1.5 bg-slate-200 rounded-xs overflow-hidden">
                         <div
-                          className="h-full rounded-xs bg-white/70 transition-all"
+                          className="h-full rounded-xs bg-primary transition-all"
                           style={{ width: `${percentage}%` }}
                         />
                       </div>
@@ -1517,16 +1517,16 @@ function TimetablePage() {
           {/* TAB 3: ROOM UTILIZATION */}
           {workloadDrawerTab === 'rooms' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-md bg-[#121214] border border-[#27272a] shadow-xs flex items-center justify-between">
+              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
-                  <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                     Infrastructure & Lab Utilization
                   </h4>
-                  <p className="text-xs text-zinc-400 font-medium mt-0.5">
+                  <p className="text-xs text-slate-600 font-medium mt-0.5">
                     Live schedule occupancy across science laboratories and activity rooms
                   </p>
                 </div>
-                <span className="text-xs font-mono text-zinc-400 px-2 py-0.5 rounded bg-[#1c1c1f] border border-[#27272a]">
+                <span className="text-xs font-mono text-slate-600 px-2 py-0.5 rounded bg-slate-100 border border-slate-200">
                   6 Facilities Monitored
                 </span>
               </div>
@@ -1535,23 +1535,23 @@ function TimetablePage() {
                 {roomList.map((r) => (
                   <div
                     key={r.id}
-                    className="p-3.5 rounded-[4px] bg-[#121214] border border-[#27272a] shadow-xs flex items-center justify-between gap-3"
+                    className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between gap-3"
                   >
                     <div className="space-y-0.5 min-w-0">
-                      <p className="text-sm font-bold text-white">{r.name}</p>
-                      <p className="text-xs text-zinc-400 font-medium">
+                      <p className="text-sm font-bold text-slate-900">{r.name}</p>
+                      <p className="text-xs text-slate-600 font-medium">
                         {r.type} · Capacity: {r.capacity} Students
                       </p>
-                      <p className="text-xs font-mono text-zinc-400 font-semibold truncate">
+                      <p className="text-xs font-mono text-slate-600 font-semibold truncate">
                         Active: {r.currentClass}
                       </p>
                     </div>
 
                     <div className="text-right shrink-0">
-                      <span className="text-sm font-bold font-mono block text-white">
+                      <span className="text-sm font-bold font-mono block text-slate-900">
                         {r.utilizationRate}% Utilized
                       </span>
-                      <span className="text-xs font-mono text-zinc-400 mt-0.5 block">
+                      <span className="text-xs font-mono text-slate-600 mt-0.5 block">
                         Occupied
                       </span>
                     </div>
@@ -1601,13 +1601,13 @@ function TimetablePage() {
               className={cn(
                 'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'bundle'
-                  ? 'bg-[#18181c] border-zinc-400 text-white shadow-xs'
-                  : 'bg-[#121214] border-[#27272e] text-zinc-400 hover:bg-[#161619]'
+                  ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
               )}
             >
-              <Archive className="h-5 w-5 mx-auto text-zinc-300" />
+              <Archive className="h-5 w-5 mx-auto text-slate-700" />
               <span className="text-xs font-bold block">Complete ZIP</span>
-              <span className="text-[10px] text-zinc-500 block">CSV + JSON</span>
+              <span className="text-[10px] text-slate-500 block">CSV + JSON</span>
             </button>
 
             <button
@@ -1616,13 +1616,13 @@ function TimetablePage() {
               className={cn(
                 'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'csv'
-                  ? 'bg-[#18181c] border-zinc-400 text-white shadow-xs'
-                  : 'bg-[#121214] border-[#27272e] text-zinc-400 hover:bg-[#161619]'
+                  ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
               )}
             >
-              <FileSpreadsheet className="h-5 w-5 mx-auto text-zinc-300" />
+              <FileSpreadsheet className="h-5 w-5 mx-auto text-slate-700" />
               <span className="text-xs font-bold block">Excel / CSV</span>
-              <span className="text-[10px] text-zinc-500 block">Spreadsheet</span>
+              <span className="text-[10px] text-slate-500 block">Spreadsheet</span>
             </button>
 
             <button
@@ -1631,19 +1631,19 @@ function TimetablePage() {
               className={cn(
                 'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'pdf'
-                  ? 'bg-[#18181c] border-zinc-400 text-white shadow-xs'
-                  : 'bg-[#121214] border-[#27272e] text-zinc-400 hover:bg-[#161619]'
+                  ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
               )}
             >
-              <Printer className="h-5 w-5 mx-auto text-zinc-300" />
+              <Printer className="h-5 w-5 mx-auto text-slate-700" />
               <span className="text-xs font-bold block">Printable PDF</span>
-              <span className="text-[10px] text-zinc-500 block">Document</span>
+              <span className="text-[10px] text-slate-500 block">Document</span>
             </button>
           </div>
 
           {isExporting && (
-            <div className="p-3 rounded-md bg-[#161619] border border-[#27272e] text-xs font-mono text-zinc-300 flex items-center gap-2">
-              <span className="animate-spin text-white">⟳</span>
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700 flex items-center gap-2">
+              <span className="animate-spin text-slate-900">⟳</span>
               <span>{exportProgressText || 'Processing...'}</span>
             </div>
           )}

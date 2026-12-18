@@ -54,7 +54,7 @@ const DOMAINS: Record<DomainType, DomainConfig> = {
     id: 'students',
     labelEn: 'Student Master Register',
     labelHi: 'स्टूडेंट मास्टर रजिस्टर',
-    icon: <Users className="h-4 w-4 text-blue-400" />,
+    icon: <Users className="h-4 w-4 text-blue-700" />,
     description: 'Complete student profiles, demographics, enrollments, and parent contacts.',
     columns: [
       { key: 'rollNo', label: 'Roll Number' },
@@ -75,7 +75,7 @@ const DOMAINS: Record<DomainType, DomainConfig> = {
     id: 'fees',
     labelEn: 'Fee Ledgers & Defaulters',
     labelHi: 'फीस लेजर व बकाया सूची',
-    icon: <CreditCard className="h-4 w-4 text-emerald-400" />,
+    icon: <CreditCard className="h-4 w-4 text-emerald-700" />,
     description: 'Realized collections, concession grants, installment dues, and payment methods.',
     columns: [
       { key: 'studentId', label: 'Student ID' },
@@ -95,7 +95,7 @@ const DOMAINS: Record<DomainType, DomainConfig> = {
     id: 'attendance',
     labelEn: 'Attendance & Biometrics',
     labelHi: 'अटेंडेंस & बायोमेट्रिक्स',
-    icon: <Calendar className="h-4 w-4 text-cyan-400" />,
+    icon: <Calendar className="h-4 w-4 text-cyan-700" />,
     description: 'Turnstile logs, working days, present/absent tallies, and monthly aggregates.',
     columns: [
       { key: 'memberId', label: 'Member ID' },
@@ -114,7 +114,7 @@ const DOMAINS: Record<DomainType, DomainConfig> = {
     id: 'examinations',
     labelEn: 'Examinations & Marks',
     labelHi: 'एग्जाम रिजल्ट्स & मार्कशीट',
-    icon: <Award className="h-4 w-4 text-amber-400" />,
+    icon: <Award className="h-4 w-4 text-amber-700" />,
     description: 'Term marksheets, subject scores, GPA calculation, and distinction rankings.',
     columns: [
       { key: 'rollNo', label: 'Roll No' },
@@ -134,7 +134,7 @@ const DOMAINS: Record<DomainType, DomainConfig> = {
     id: 'faculty',
     labelEn: 'Faculty & Workload Register',
     labelHi: 'टीचर्स & वर्कलोड रजिस्टर',
-    icon: <School className="h-4 w-4 text-purple-400" />,
+    icon: <School className="h-4 w-4 text-purple-700" />,
     description: 'Educator credentials, teaching load, department allocations, and leaves.',
     columns: [
       { key: 'empId', label: 'Employee ID' },
@@ -152,7 +152,7 @@ const DOMAINS: Record<DomainType, DomainConfig> = {
     id: 'compliance',
     labelEn: 'TC & Regulatory Compliance',
     labelHi: 'टीसी व नियामक अनुपालन',
-    icon: <Shield className="h-4 w-4 text-rose-400" />,
+    icon: <Shield className="h-4 w-4 text-rose-700" />,
     description: 'Transfer Certificates (TC), RTE 25% quota audits, and CBSE filings.',
     columns: [
       { key: 'docId', label: 'Document / TC ID' },
@@ -539,7 +539,7 @@ function ReportsPage() {
       header: isHindi ? 'रिपोर्ट कोड' : 'Report Code',
       accessorKey: 'code',
       cell: (r: ReportCatalogItem) => (
-        <span className="font-mono font-bold text-foreground bg-[#181818] px-2.5 py-1 rounded-[3px] border border-border/80 text-xs">
+        <span className="font-mono font-bold text-foreground bg-slate-100 px-2.5 py-1 rounded-[3px] border border-border/80 text-xs">
           {r.code}
         </span>
       ),
@@ -588,7 +588,7 @@ function ReportsPage() {
       header: isHindi ? 'फाइल साइज' : 'File Size',
       accessorKey: 'size',
       cell: (r: ReportCatalogItem) => (
-        <span className="text-xs font-mono font-bold text-emerald-400">{r.size}</span>
+        <span className="text-xs font-mono font-bold text-emerald-700">{r.size}</span>
       ),
     },
     {
@@ -602,7 +602,7 @@ function ReportsPage() {
           <VFButton
             size="icon"
             variant="outline"
-            className="h-7 w-7 rounded-[4px] bg-[#181818] hover:bg-[#222222] border-border text-foreground shadow-xs shrink-0"
+            className="h-7 w-7 rounded-[4px] bg-slate-100 hover:bg-slate-100 border-border text-foreground shadow-xs shrink-0"
             title={isHindi ? 'डाउनलोड' : 'Download Report'}
             aria-label={isHindi ? 'डाउनलोड' : 'Download Report'}
             onClick={() => handleInstantRowExport(r)}
@@ -612,7 +612,7 @@ function ReportsPage() {
           <VFButton
             size="icon"
             variant="outline"
-            className="h-7 w-7 rounded-[4px] bg-[#181818] hover:bg-[#222222] border-border text-zinc-400 hover:text-foreground shadow-xs transition-colors shrink-0 cursor-pointer"
+            className="h-7 w-7 rounded-[4px] bg-slate-100 hover:bg-slate-100 border-border text-slate-600 hover:text-foreground shadow-xs transition-colors shrink-0 cursor-pointer"
             onClick={() => handleOpenDrawerWithDomain(r.domain)}
             title={isHindi ? "कस्टम पैरामीटर कॉन्फ़िगर करें" : "Configure custom criteria"}
             aria-label={isHindi ? "कस्टम पैरामीटर कॉन्फ़िगर करें" : "Configure custom criteria"}
@@ -646,7 +646,7 @@ function ReportsPage() {
                 { label: isHindi ? 'फैकल्टी वर्कलोड' : 'Faculty Workload', value: 'faculty' },
                 { label: isHindi ? 'टीसी व कंप्लायंस' : 'TC & Compliance', value: 'compliance' },
               ]}
-              className="w-44 sm:w-48 bg-[#141414] border-border h-8 text-xs rounded-[4px]"
+              className="w-44 sm:w-48 bg-white border-border h-8 text-xs rounded-[4px]"
             />
 
             <VFButton
@@ -667,12 +667,12 @@ function ReportsPage() {
         onClose={() => setIsDrawerOpen(false)}
         title={isHindi ? 'कस्टम रिपोर्ट एक्सपोर्ट' : 'Custom Report & Data Export'}
         description={isHindi ? 'डोमेन डेटासेट, फ़िल्टर स्कोप, कॉलम और फॉर्मेट चुनें' : 'Configure domain dataset, filter criteria, columns, and target format.'}
-        className="max-w-xl bg-[#0d0d0d] border-l border-border/90"
+        className="max-w-xl bg-slate-50 border-l border-border/90"
         bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
         headerActions={
           <button
             onClick={() => setIsDrawerOpen(false)}
-            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-[#1f1f1f] transition-colors cursor-pointer"
+            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
             title="Close Drawer"
           >
             <X className="h-4 w-4" />
@@ -711,7 +711,7 @@ function ReportsPage() {
       >
         <div className="space-y-3.5">
           {/* Step 1: Select Domain Dataset */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-2.5">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? '1. डेटासेट श्रेणी चुनें *' : '1. Select Domain Dataset *'}
             </h4>
@@ -726,8 +726,8 @@ function ReportsPage() {
                     onClick={() => setSelectedDomain(domKey)}
                     className={`p-2.5 rounded-[4px] border text-left flex flex-col justify-between gap-1.5 transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#1c1c1c] border-zinc-400 text-foreground ring-1 ring-zinc-500/20 shadow-xs'
-                        : 'bg-[#161616] border-border/70 text-muted-foreground hover:text-foreground hover:border-border'
+                        ? 'bg-slate-100 border-slate-300 text-foreground ring-1 ring-primary/20 shadow-xs'
+                        : 'bg-white border-border/70 text-muted-foreground hover:text-foreground hover:border-border'
                     }`}
                   >
                     <div className="flex items-center justify-between w-full">
@@ -745,7 +745,7 @@ function ReportsPage() {
           </div>
 
           {/* Step 2: Scope & Filters */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-2.5">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? '2. फ़िल्टर स्कोप व अवधि' : '2. Filter Scope & Criteria'}
             </h4>
@@ -762,7 +762,7 @@ function ReportsPage() {
                     { label: '2025-2026', value: '2025-2026' },
                     { label: '2024-2025 (Archive)', value: '2024-2025' },
                   ]}
-                  className="bg-[#181818] border-border h-9 text-xs rounded-[4px] w-full"
+                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
                 />
               </div>
 
@@ -780,7 +780,7 @@ function ReportsPage() {
                     { label: 'Class 12 (Senior Sec)', value: 'Class 12' },
                     { label: 'Class 9 (High School)', value: 'Class 9' },
                   ]}
-                  className="bg-[#181818] border-border h-9 text-xs rounded-[4px] w-full"
+                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
                 />
               </div>
 
@@ -797,14 +797,14 @@ function ReportsPage() {
                     { label: 'Quarter 2 (Jul–Sep)', value: 'Quarter 2' },
                     { label: 'Quarter 1 (Apr–Jun)', value: 'Quarter 1' },
                   ]}
-                  className="bg-[#181818] border-border h-9 text-xs rounded-[4px] w-full"
+                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
                 />
               </div>
             </div>
           </div>
 
           {/* Step 3: Column Attributes Selector */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-2.5">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
             <div className="flex items-center justify-between">
               <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
                 {isHindi ? '3. सम्मिलित कॉलम' : '3. Included Columns'} ({selectedColumnKeys.length}/{DOMAINS[selectedDomain].columns.length})
@@ -828,7 +828,7 @@ function ReportsPage() {
               </div>
             </div>
 
-            <div className="p-2 rounded-[4px] bg-[#181818] border border-border/70 flex flex-wrap gap-1.5">
+            <div className="p-2 rounded-[4px] bg-slate-100 border border-border/70 flex flex-wrap gap-1.5">
               {DOMAINS[selectedDomain].columns.map((col) => {
                 const isChecked = selectedColumnKeys.includes(col.key);
                 return (
@@ -838,12 +838,12 @@ function ReportsPage() {
                     onClick={() => handleToggleColumn(col.key)}
                     className={`px-2.5 py-1 rounded-[3px] text-xs font-semibold flex items-center gap-1.5 border transition-all cursor-pointer ${
                       isChecked
-                        ? 'bg-[#222] border-zinc-400 text-foreground shadow-2xs'
-                        : 'bg-[#161616] border-border/70 text-muted-foreground hover:text-foreground'
+                        ? 'bg-slate-100 border-slate-300 text-foreground shadow-2xs'
+                        : 'bg-white border-border/70 text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     <span
-                      className={`h-2 w-2 rounded-[1px] ${isChecked ? 'bg-zinc-200' : 'bg-muted-foreground/30'}`}
+                      className={`h-2 w-2 rounded-[1px] ${isChecked ? 'bg-primary' : 'bg-slate-300'}`}
                     />
                     <span>{col.label}</span>
                   </button>
@@ -853,7 +853,7 @@ function ReportsPage() {
           </div>
 
           {/* Step 4: Export Format Selection */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-2.5">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? '4. एक्सपोर्ट प्रारूप चुनें *' : '4. Target Export Format *'}
             </h4>
@@ -864,21 +864,21 @@ function ReportsPage() {
                   label: 'Excel / CSV',
                   ext: '.csv',
                   desc: 'Spreadsheets',
-                  icon: <FileSpreadsheet className="h-4 w-4 text-emerald-400" />,
+                  icon: <FileSpreadsheet className="h-4 w-4 text-emerald-700" />,
                 },
                 {
                   id: 'json' as ExportFormat,
                   label: 'Structured JSON',
                   ext: '.json',
                   desc: 'API & Archive',
-                  icon: <Database className="h-4 w-4 text-blue-400" />,
+                  icon: <Database className="h-4 w-4 text-blue-700" />,
                 },
                 {
                   id: 'html' as ExportFormat,
                   label: 'Printable HTML',
                   ext: '.html',
                   desc: 'Official Hardcopy',
-                  icon: <Printer className="h-4 w-4 text-amber-400" />,
+                  icon: <Printer className="h-4 w-4 text-amber-700" />,
                 },
               ].map((fmt) => {
                 const isSelected = selectedFormat === fmt.id;
@@ -889,13 +889,13 @@ function ReportsPage() {
                     onClick={() => setSelectedFormat(fmt.id)}
                     className={`p-2.5 rounded-[4px] border text-left flex flex-col justify-between gap-1 transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#1c1c1c] border-zinc-400 text-foreground ring-1 ring-zinc-500/20 shadow-xs'
-                        : 'bg-[#161616] border-border/70 text-muted-foreground hover:text-foreground hover:border-border'
+                        ? 'bg-slate-100 border-slate-300 text-foreground ring-1 ring-primary/20 shadow-xs'
+                        : 'bg-white border-border/70 text-muted-foreground hover:text-foreground hover:border-border'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       {fmt.icon}
-                      <span className="font-mono text-[10px] font-bold px-1 rounded-[2px] bg-[#1c1c1c]">
+                      <span className="font-mono text-[10px] font-bold px-1 rounded-[2px] bg-slate-100">
                         {fmt.ext}
                       </span>
                     </div>

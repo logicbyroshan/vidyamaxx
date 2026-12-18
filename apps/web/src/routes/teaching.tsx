@@ -186,14 +186,14 @@ function TeachingPage() {
       <VFPageToolbar>
         {/* Left: Tab Switcher */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 bg-[#1a1a1a] p-1 rounded-[4px] border border-border/70">
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-[4px] border border-border/70">
             <button
               type="button"
               id="tab-classes"
               onClick={() => setActiveTab('classes')}
               className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
                 activeTab === 'classes'
-                  ? 'bg-[#242424] text-foreground shadow-xs border border-border/80'
+                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -206,7 +206,7 @@ function TeachingPage() {
               onClick={() => setActiveTab('planner')}
               className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
                 activeTab === 'planner'
-                  ? 'bg-[#242424] text-foreground shadow-xs border border-border/80'
+                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -238,7 +238,7 @@ function TeachingPage() {
             <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full">
               <table className="w-full min-w-full text-left border-collapse text-xs table-auto">
                 <thead>
-                  <tr className="border-b border-border/80 bg-[#141414] text-muted-foreground font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
+                  <tr className="border-b border-border/80 bg-white text-muted-foreground font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
                     <th className="py-2.5 px-3 text-center w-24">{isHindi ? 'क्लास कोड' : 'Class Code'}</th>
                     <th className="py-2.5 px-3">{isHindi ? 'क्लास & सेक्शन' : 'Grade & Section'}</th>
                     <th className="py-2.5 px-3">{t('col.subject')}</th>
@@ -251,14 +251,14 @@ function TeachingPage() {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {classes.map((cls) => (
-                    <tr key={cls.code} className="hover:bg-[#1a1a1a] transition-colors whitespace-nowrap">
+                    <tr key={cls.code} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
                       <td className="py-2.5 px-3 font-mono font-bold text-primary text-xs text-center">{cls.code}</td>
                       <td className="py-2.5 px-3 font-bold text-foreground text-xs sm:text-sm">{cls.grade} – {cls.section}</td>
                       <td className="py-2.5 px-3 text-foreground font-medium text-xs max-w-[180px] truncate" title={cls.subject}>{cls.subject}</td>
                       <td className="py-2.5 px-3 text-muted-foreground font-mono text-xs text-center">{cls.room}</td>
                       <td className="py-2.5 px-3 font-bold text-foreground text-xs text-center">{cls.students} students</td>
                       <td className="py-2.5 px-3 font-mono text-muted-foreground text-xs text-center">{cls.weeklyPeriods} periods/wk</td>
-                      <td className="py-2.5 px-3 font-bold text-emerald-400 text-xs text-center">{cls.avgAttendance}</td>
+                      <td className="py-2.5 px-3 font-bold text-emerald-700 text-xs text-center">{cls.avgAttendance}</td>
                       <td className="py-2.5 px-3 text-center">
                         <VFBadge variant="success" className="text-xs px-2 py-0.5 rounded-[3px] mx-auto">{cls.status}</VFBadge>
                       </td>
@@ -279,7 +279,7 @@ function TeachingPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Left: Saved Plans */}
             <div className="lg:col-span-1 space-y-2.5">
-              <div className="p-3 bg-[#141414] border border-border/80 rounded-[4px] flex items-center justify-between">
+              <div className="p-3 bg-white border border-border/80 rounded-[4px] flex items-center justify-between">
                 <span className="text-sm font-bold text-foreground">{isHindi ? 'सेव्ड लेसन प्लान्स' : 'Saved Lesson Plans'}</span>
                 <span className="text-xs text-muted-foreground font-mono">{plans.length} Plans</span>
               </div>
@@ -292,8 +292,8 @@ function TeachingPage() {
                       onClick={() => setActivePlan(p)}
                       className={`p-3.5 rounded-[4px] border cursor-pointer transition-all ${
                         isSelected
-                          ? 'bg-[#1c1c1c] border-zinc-500 text-foreground shadow-xs'
-                          : 'bg-card border-border/80 hover:bg-[#161616] text-muted-foreground'
+                          ? 'bg-slate-100 border-slate-300 text-foreground shadow-xs'
+                          : 'bg-card border-border/80 hover:bg-white text-muted-foreground'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -325,7 +325,7 @@ function TeachingPage() {
                     <div className="space-y-4 text-xs mt-1">
                       <div>
                         <h4 className="font-bold text-foreground uppercase tracking-wider text-xs mb-2 flex items-center gap-1.5">
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                          <CheckCircle2 className="h-4 w-4 text-emerald-700" />
                           {isHindi ? 'प्राइमरी लर्निंग ऑब्जेक्टिव्स' : 'Learning Objectives'}
                         </h4>
                         <ul className="space-y-1.5 pl-4 list-disc text-muted-foreground text-xs leading-relaxed">
@@ -340,7 +340,7 @@ function TeachingPage() {
                           <Clock className="h-4 w-4 text-primary" />
                           {isHindi ? '45 मिनट टाइम ब्रेकडाउन' : '45-Minute Period Breakdown'}
                         </h4>
-                        <div className="p-3.5 bg-[#121212] border border-border/70 rounded-[4px] font-mono text-xs whitespace-pre-wrap text-foreground/90 leading-relaxed">
+                        <div className="p-3.5 bg-slate-50 border border-border/70 rounded-[4px] font-mono text-xs whitespace-pre-wrap text-foreground/90 leading-relaxed">
                           {current.outline}
                         </div>
                       </div>
@@ -378,21 +378,21 @@ function TeachingPage() {
           </div>
 
           {/* Daily Schedule Row */}
-          <div className="border border-border/80 rounded-[4px] bg-[#141414] p-3.5 space-y-2.5">
+          <div className="border border-border/80 rounded-[4px] bg-white p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-foreground">{isHindi ? 'आज का पीरियड टाइमटेबल' : 'Today’s Period Timetable'}</span>
               <span className="text-xs text-muted-foreground font-mono">Monday, 07 Sep 2026</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {DAILY_SCHEDULE.map((slot, idx) => (
-                <div key={idx} className="p-2.5 bg-[#1a1a1a] border border-border/70 rounded-[4px] text-xs space-y-1">
+                <div key={idx} className="p-2.5 bg-slate-100 border border-border/70 rounded-[4px] text-xs space-y-1">
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-mono font-bold text-primary text-xs">{slot.period}</span>
                     <span className="text-xs text-muted-foreground font-mono">{slot.type}</span>
                   </div>
                   <p className="font-bold text-foreground truncate text-xs">{slot.class}</p>
                   <p className="text-muted-foreground truncate text-xs">{slot.subject}</p>
-                  <p className="text-xs font-mono text-emerald-400 mt-1">{slot.room}</p>
+                  <p className="text-xs font-mono text-emerald-700 mt-1">{slot.room}</p>
                 </div>
               ))}
             </div>
@@ -440,13 +440,13 @@ function TeachingPage() {
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="e.g. Electromagnetic Induction"
-                className="flex-1 px-3 py-2 border border-border rounded-[4px] bg-[#161616] text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                className="flex-1 px-3 py-2 border border-border rounded-[4px] bg-white text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary"
               />
               <VFButton
                 type="button"
                 size="sm"
                 variant="outline"
-                leftIcon={<Sparkles className="h-3 w-3 text-amber-400" />}
+                leftIcon={<Sparkles className="h-3 w-3 text-amber-700" />}
                 onClick={handleAIAssist}
                 disabled={isGeneratingAI}
                 className="rounded-[4px] text-[11px] shrink-0"
@@ -462,7 +462,7 @@ function TeachingPage() {
               <select
                 value={newSubject}
                 onChange={(e) => setNewSubject(e.target.value)}
-                className="w-full px-2.5 py-2 border border-border rounded-[4px] bg-[#161616] text-foreground text-xs focus:outline-none"
+                className="w-full px-2.5 py-2 border border-border rounded-[4px] bg-white text-foreground text-xs focus:outline-none"
               >
                 <option value="Physics">Physics</option>
                 <option value="Mathematics">Mathematics</option>
@@ -475,7 +475,7 @@ function TeachingPage() {
               <select
                 value={newGrade}
                 onChange={(e) => setNewGrade(e.target.value)}
-                className="w-full px-2.5 py-2 border border-border rounded-[4px] bg-[#161616] text-foreground text-xs focus:outline-none"
+                className="w-full px-2.5 py-2 border border-border rounded-[4px] bg-white text-foreground text-xs focus:outline-none"
               >
                 <option value="Class 9">Class 9</option>
                 <option value="Class 10">Class 10</option>
@@ -494,7 +494,7 @@ function TeachingPage() {
               value={newObjective}
               onChange={(e) => setNewObjective(e.target.value)}
               placeholder="e.g. Derive induced EMF equation and solve 2 numerical exercises..."
-              className="w-full px-3 py-2 border border-border rounded-[4px] bg-[#161616] text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary resize-none"
+              className="w-full px-3 py-2 border border-border rounded-[4px] bg-white text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary resize-none"
             />
           </div>
         </form>

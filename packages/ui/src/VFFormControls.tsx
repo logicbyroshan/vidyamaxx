@@ -53,7 +53,7 @@ export const VFInput = React.forwardRef<HTMLInputElement, VFInputProps>(
             type={type}
             ref={ref}
             className={cn(
-              "flex h-9 w-full rounded-[4px] border border-border bg-[#161616] px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:border-zinc-400 focus-visible:ring-1 focus-visible:ring-zinc-400/20 disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
+              "flex h-9 w-full rounded-[4px] border border-border bg-white px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
               leftIcon && "pl-9",
               rightIcon && "pr-9",
               error && "border-destructive focus-visible:ring-destructive",
@@ -95,7 +95,7 @@ export const VFTextarea = React.forwardRef<HTMLTextAreaElement, VFTextareaProps>
           id={inputId}
           ref={ref}
           className={cn(
-            "flex min-h-[56px] w-full rounded-[4px] border border-border/60 bg-muted/40 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
+            "flex min-h-[56px] w-full rounded-[4px] border border-border bg-white px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
             error && "border-destructive focus-visible:ring-destructive",
             className
           )}
@@ -182,7 +182,7 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
           <SelectPrimitive.Trigger
             id={selectId}
             className={cn(
-              "flex w-full items-center justify-between rounded-[4px] border border-border bg-[#161616] text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:bg-[#202020] hover:border-zinc-500 data-[state=open]:border-zinc-400 shadow-xs",
+              "flex w-full items-center justify-between rounded-[4px] border border-border bg-white text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:bg-slate-50 hover:border-slate-300 data-[state=open]:border-primary shadow-xs",
               computedSize === 'sm' ? "h-8 min-h-[32px] px-2.5 py-1 text-xs" : computedSize === 'lg' ? "h-10 min-h-[40px] px-3.5 py-2 text-base" : "h-9 min-h-[36px] px-3 py-1.5 text-sm",
               error && "border-destructive",
               disabled && "opacity-50 cursor-not-allowed",
@@ -202,7 +202,7 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
 
           <SelectPrimitive.Portal>
             <SelectPrimitive.Content
-              className="z-50 min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-[4px] border border-border/90 bg-[#161616] p-1 shadow-2xl animate-scale-in text-sm text-foreground backdrop-blur-md"
+              className="z-50 min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-[4px] border border-border bg-white p-1 shadow-xl animate-scale-in text-sm text-foreground"
               position="popper"
               sideOffset={4}
             >
@@ -212,11 +212,11 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
                     key={String(opt.value)}
                     value={String(opt.value)}
                     disabled={opt.disabled}
-                    className="relative flex w-full select-none items-center justify-between rounded-[3px] px-2.5 py-1.5 text-sm font-medium outline-none cursor-pointer data-[highlighted]:bg-[#242424] data-[highlighted]:text-foreground data-[state=checked]:bg-emerald-500/15 data-[state=checked]:text-emerald-400 data-[state=checked]:font-bold data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed transition-colors"
+                    className="relative flex w-full select-none items-center justify-between rounded-[3px] px-2.5 py-1.5 text-sm font-medium outline-none cursor-pointer data-[highlighted]:bg-slate-100 data-[highlighted]:text-foreground data-[state=checked]:bg-emerald-50 data-[state=checked]:text-emerald-700 data-[state=checked]:font-bold data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed transition-colors"
                   >
                     <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
                     <SelectPrimitive.ItemIndicator>
-                      <Check className="h-3 w-3 text-emerald-400 shrink-0 ml-1.5" />
+                      <Check className="h-3 w-3 text-emerald-600 shrink-0 ml-1.5" />
                     </SelectPrimitive.ItemIndicator>
                   </SelectPrimitive.Item>
                 ))}
@@ -342,8 +342,8 @@ export const VFDatePicker = React.forwardRef<HTMLDivElement, VFDatePickerProps>(
           disabled={disabled}
           onClick={() => !disabled && setIsOpen(!isOpen)}
           className={cn(
-            "flex h-8 w-full items-center justify-between rounded-md border border-border/60 bg-muted/40 px-2.5 py-1 text-xs text-foreground font-medium outline-none transition-colors duration-150 cursor-pointer hover:border-border hover:bg-muted/70",
-            isOpen && "border-border/90 bg-muted/60",
+            "flex h-8 w-full items-center justify-between rounded-[4px] border border-border bg-white px-2.5 py-1 text-xs text-foreground font-medium outline-none transition-colors duration-150 cursor-pointer hover:border-slate-300 hover:bg-slate-50",
+            isOpen && "border-primary bg-white",
             error && "border-destructive",
             disabled && "opacity-50 cursor-not-allowed",
             className
@@ -358,9 +358,9 @@ export const VFDatePicker = React.forwardRef<HTMLDivElement, VFDatePickerProps>(
           <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground shrink-0 transition-transform duration-150 ml-1.5", isOpen && "rotate-180 text-foreground")} />
         </button>
 
-        {/* Custom Dark Calendar Popover Container with GAP (top-[calc(100%+6px)]) */}
+        {/* Custom Light Calendar Popover Container with GAP (top-[calc(100%+6px)]) */}
         {isOpen && (
-          <div className="absolute top-[calc(100%+6px)] left-0 z-50 w-64 rounded-md border border-border/80 bg-[#0e1017] p-3 shadow-xl shadow-black/80 backdrop-blur-lg animate-scale-in">
+          <div className="absolute top-[calc(100%+6px)] left-0 z-50 w-64 rounded-[4px] border border-border bg-white p-3 shadow-xl animate-scale-in">
             {/* Month / Year Header Navigator */}
             <div className="flex items-center justify-between mb-2.5">
               <button

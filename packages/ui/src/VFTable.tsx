@@ -26,7 +26,7 @@ export function VFTable({ className, containerClassName, maxHeight, style, ...pr
 }
 
 export function VFTableHead({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-card/95 border-b border-border sticky top-0 z-10 backdrop-blur-md shadow-2xs", className)} {...props} />;
+  return <thead className={cn("bg-slate-50/95 border-b border-border sticky top-0 z-10 backdrop-blur-md", className)} {...props} />;
 }
 
 export function VFTableBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
@@ -37,7 +37,7 @@ export function VFTableRow({ className, ...props }: React.HTMLAttributes<HTMLTab
   return (
     <tr
       className={cn(
-        "hover:bg-muted/30 transition-colors focus-within:bg-muted/30 outline-none",
+        "hover:bg-slate-50/90 transition-colors focus-within:bg-slate-50/90 outline-none",
         className
       )}
       {...props}
@@ -81,7 +81,7 @@ export function VFTableHeaderCell({
     <th
       style={mergedStyle}
       className={cn(
-        "px-2.5 sm:px-3 py-2 sm:py-2.5 font-bold text-[11px] sm:text-xs text-muted-foreground uppercase tracking-wider select-none whitespace-nowrap bg-card/95 backdrop-blur-md",
+        "px-2.5 sm:px-3 py-2 sm:py-2.5 font-bold text-[11px] sm:text-xs text-slate-600 uppercase tracking-wider select-none whitespace-nowrap bg-slate-50/95 backdrop-blur-md",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",

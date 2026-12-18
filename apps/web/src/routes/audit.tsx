@@ -187,7 +187,7 @@ function AuditLogPage() {
             <VFButton
               size="sm"
               variant="outline"
-              className="h-8 px-2.5 text-xs font-bold rounded-[4px] bg-[#141414] hover:bg-[#1f1f1f] border-border text-foreground"
+              className="h-8 px-2.5 text-xs font-bold rounded-[4px] bg-white hover:bg-slate-100 border-border text-foreground"
               leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
             >
               {isHindi ? 'सेटिंग्स' : 'Settings'}
@@ -195,8 +195,8 @@ function AuditLogPage() {
           </Link>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#141414] border border-border/80 text-xs font-mono font-bold text-foreground">
-              <Terminal className="h-3.5 w-3.5 text-emerald-400" />
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-white border border-border/80 text-xs font-mono font-bold text-foreground">
+              <Terminal className="h-3.5 w-3.5 text-emerald-700" />
               <span>{isHindi ? 'ऑडिट लॉग रजिस्टर' : 'Audit Logs & Activity Trail'}</span>
             </div>
             <VFBadge variant="success" className="text-[10px] font-mono font-bold">
@@ -212,7 +212,7 @@ function AuditLogPage() {
               size="sm"
               variant="outline"
               className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-400" />}
+              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-700" />}
             >
               {isHindi ? 'सुरक्षा व अनुमतियां ↗' : 'Security & Roles ↗'}
             </VFButton>
@@ -231,7 +231,7 @@ function AuditLogPage() {
       </VFPageToolbar>
 
       {/* 2. Interactive Global Search & VFSelect Dropdown Filters Bar */}
-      <div className="p-2.5 rounded-[4px] bg-[#141414] border border-border/80 flex flex-wrap items-center justify-between gap-2.5 shrink-0 shadow-xs">
+      <div className="p-2.5 rounded-[4px] bg-white border border-border/80 flex flex-wrap items-center justify-between gap-2.5 shrink-0 shadow-xs">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
           {/* Global VFInput Search */}
           <div className="flex-1 min-w-[220px]">
@@ -240,7 +240,7 @@ function AuditLogPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={isHindi ? "एक्टर, एक्शन, टारगेट, आईपी या इवेंट आईडी से खोजें..." : "Search logs by actor, action, target, IP, or event ID..."}
               leftIcon={<Search className="h-3.5 w-3.5" />}
-              className="bg-[#141414] border-border h-8 text-xs rounded-[4px]"
+              className="bg-white border-border h-8 text-xs rounded-[4px]"
             />
           </div>
 
@@ -249,7 +249,7 @@ function AuditLogPage() {
             value={selectedRoleFilter}
             onChange={(e) => setSelectedRoleFilter(String(e.target.value))}
             options={ROLE_OPTIONS}
-            className="w-40 shrink-0 bg-[#141414] border-border h-8 text-xs rounded-[4px]"
+            className="w-40 shrink-0 bg-white border-border h-8 text-xs rounded-[4px]"
           />
 
           {/* Global VFSelect Category Filter */}
@@ -257,7 +257,7 @@ function AuditLogPage() {
             value={selectedCategoryFilter}
             onChange={(e) => setSelectedCategoryFilter(String(e.target.value))}
             options={CATEGORY_OPTIONS}
-            className="w-40 shrink-0 bg-[#141414] border-border h-8 text-xs rounded-[4px]"
+            className="w-40 shrink-0 bg-white border-border h-8 text-xs rounded-[4px]"
           />
 
           {/* Global VFSelect Status Filter */}
@@ -265,7 +265,7 @@ function AuditLogPage() {
             value={selectedStatusFilter}
             onChange={(e) => setSelectedStatusFilter(String(e.target.value))}
             options={STATUS_OPTIONS}
-            className="w-36 shrink-0 bg-[#141414] border-border h-8 text-xs rounded-[4px]"
+            className="w-36 shrink-0 bg-white border-border h-8 text-xs rounded-[4px]"
           />
         </div>
 
@@ -283,9 +283,9 @@ function AuditLogPage() {
       </div>
 
       {/* 3. Global VFTable Live Audit Logs */}
-      <VFCard className="bg-[#0d0d0d] border-border/90" bodyClassName="p-0 overflow-x-auto no-scrollbar">
+      <VFCard className="bg-slate-50 border-border/90" bodyClassName="p-0 overflow-x-auto no-scrollbar">
         <VFTable className="rounded-none border-0 w-full">
-          <VFTableHead className="bg-[#1a1a1a]">
+          <VFTableHead className="bg-slate-100">
             <VFTableRow>
               <VFTableHeaderCell className="py-3 px-4 text-xs font-bold text-muted-foreground">{isHindi ? 'इवेंट आईडी' : 'Event ID'}</VFTableHeaderCell>
               <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'समय व तारीख' : 'Timestamp'}</VFTableHeaderCell>
@@ -306,13 +306,13 @@ function AuditLogPage() {
               </VFTableRow>
             ) : loadError ? (
               <VFTableRow>
-                <VFTableCell colSpan={8} className="text-center py-12 text-rose-400 font-semibold">
+                <VFTableCell colSpan={8} className="text-center py-12 text-rose-700 font-semibold">
                   {loadError}
                 </VFTableCell>
               </VFTableRow>
             ) : filteredLogs.length > 0 ? (
               filteredLogs.map((log) => (
-                <VFTableRow key={log.id} className="hover:bg-[#1a1a1a]/70">
+                <VFTableRow key={log.id} className="hover:bg-slate-100">
                   <VFTableCell className="py-3 px-4 font-mono font-bold text-primary text-xs">{log.id}</VFTableCell>
                   <VFTableCell className="py-3 px-3 text-muted-foreground whitespace-nowrap text-xs">{log.timestamp}</VFTableCell>
                   <VFTableCell className="py-3 px-3 font-bold text-foreground text-xs">{log.actor}</VFTableCell>

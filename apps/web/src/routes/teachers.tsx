@@ -927,14 +927,14 @@ function StaffPage() {
       cell: (r: StaffRecord) => (
         <span
           onClick={() => handleCopy(r.code, `table-${r.code}`)}
-          className="font-mono text-xs font-bold text-zinc-300 bg-[#161619] px-2.5 py-1 rounded-md border border-[#27272e] hover:border-zinc-500 cursor-pointer transition-colors inline-flex items-center gap-1"
+          className="font-mono text-xs font-bold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 hover:border-slate-400 cursor-pointer transition-colors inline-flex items-center gap-1"
           title="Click to copy Staff ID"
         >
           {r.code}
           {copiedKey === `table-${r.code}` ? (
-            <Check className="h-3 w-3 text-emerald-400" />
+            <Check className="h-3 w-3 text-emerald-700" />
           ) : (
-            <Copy className="h-3 w-3 text-zinc-500 opacity-50" />
+            <Copy className="h-3 w-3 text-slate-500 opacity-50" />
           )}
         </span>
       ),
@@ -946,7 +946,7 @@ function StaffPage() {
         <div className="flex items-center gap-2.5">
           <div
             onClick={(e) => openPhotoPreview(r, e)}
-            className="overflow-hidden rounded-[3px] border border-border/80 shadow-xs w-8 h-[40px] bg-[#161616] shrink-0 cursor-pointer group relative hover:border-foreground/40 transition-colors"
+            className="overflow-hidden rounded-[3px] border border-border/80 shadow-xs w-8 h-[40px] bg-white shrink-0 cursor-pointer group relative hover:border-foreground/40 transition-colors"
             title="Click to view full photo"
           >
             <img src={r.avatarUrl} alt={r.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
@@ -955,10 +955,10 @@ function StaffPage() {
             </div>
           </div>
           <div className="min-w-0 max-w-[160px] sm:max-w-[200px]">
-            <p className="font-bold text-white text-xs sm:text-sm leading-tight hover:text-zinc-200 cursor-pointer truncate" onClick={() => openStaffDrawer(r)} title={r.name}>
+            <p className="font-bold text-slate-900 text-xs sm:text-sm leading-tight hover:text-slate-900 cursor-pointer truncate" onClick={() => openStaffDrawer(r)} title={r.name}>
               {r.name}
             </p>
-            <p className="text-[11px] text-zinc-400 font-medium mt-0.5 truncate" title={r.designation}>{r.designation}</p>
+            <p className="text-[11px] text-slate-600 font-medium mt-0.5 truncate" title={r.designation}>{r.designation}</p>
           </div>
         </div>
       ),
@@ -966,16 +966,16 @@ function StaffPage() {
     {
       header: t('col.department'),
       accessorKey: 'department',
-      cell: (r: StaffRecord) => <span className="text-zinc-300 font-bold text-xs">{r.department}</span>,
+      cell: (r: StaffRecord) => <span className="text-slate-700 font-bold text-xs">{r.department}</span>,
     },
     {
       header: isHindi ? 'प्राइमरी सब्जेक्ट' : 'Primary Subject',
       accessorKey: 'subject',
       cell: (r: StaffRecord) => (
         <div>
-          <span className="font-bold text-white text-xs block">{r.subject}</span>
+          <span className="font-bold text-slate-900 text-xs block">{r.subject}</span>
           {r.secondarySubject && (
-            <span className="text-[11px] text-zinc-500 font-medium block truncate max-w-[150px]">
+            <span className="text-[11px] text-slate-500 font-medium block truncate max-w-[150px]">
               {r.secondarySubject}
             </span>
           )}
@@ -988,11 +988,11 @@ function StaffPage() {
       align: 'center',
       cell: (r: StaffRecord) => (
         r.classTeacherOf ? (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-xs font-semibold bg-[#161619] text-zinc-200 border border-[#27272e]">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-xs font-semibold bg-slate-50 text-slate-800 border border-slate-200">
             {r.classTeacherOf.grade}–{r.classTeacherOf.section} ({r.classTeacherOf.room})
           </span>
         ) : (
-          <span className="text-zinc-500 text-xs font-mono">{isHindi ? 'अनअसाइंड' : 'Unassigned'}</span>
+          <span className="text-slate-500 text-xs font-mono">{isHindi ? 'अनअसाइंड' : 'Unassigned'}</span>
         )
       ),
     },
@@ -1012,7 +1012,7 @@ function StaffPage() {
       accessorKey: 'attendance',
       align: 'center',
       cell: (r: StaffRecord) => (
-        <span className="font-mono font-bold text-emerald-400 text-xs bg-emerald-950/30 border border-emerald-800/40 px-2 py-0.5 rounded">
+        <span className="font-mono font-bold text-emerald-700 text-xs bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
           {r.attendance}
         </span>
       ),
@@ -1035,12 +1035,12 @@ function StaffPage() {
         <VFButton
           size="icon"
           variant="outline"
-          className="h-7 w-7 border-border hover:border-zinc-500 rounded-[4px]"
+          className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
           title={isHindi ? 'प्रोफाइल देखें' : 'View Profile'}
           aria-label={isHindi ? 'प्रोफाइल देखें' : 'View Profile'}
           onClick={() => openStaffDrawer(r)}
         >
-          <Eye className="h-3.5 w-3.5 text-zinc-400" />
+          <Eye className="h-3.5 w-3.5 text-slate-600" />
         </VFButton>
       ),
     },
@@ -1094,7 +1094,7 @@ function StaffPage() {
             <VFButton
               variant="outline"
               size="sm"
-              leftIcon={<Download className="h-3.5 w-3.5 text-zinc-400" />}
+              leftIcon={<Download className="h-3.5 w-3.5 text-slate-600" />}
               onClick={() => setIsExportModalOpen(true)}
             >
               {t('action.export')}
@@ -1129,10 +1129,10 @@ function StaffPage() {
             {isEditingStaff ? (
               <>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold text-white bg-[#161619] px-2.5 h-8 flex items-center rounded-md border border-[#27272e]">
+                  <span className="text-xs font-mono font-bold text-slate-900 bg-slate-50 px-2.5 h-8 flex items-center rounded-md border border-slate-200">
                     {staffFormData?.code || activeStaff?.code}
                   </span>
-                  <span className="text-xs font-medium text-zinc-400">
+                  <span className="text-xs font-medium text-slate-600">
                     Editing Faculty Profile
                   </span>
                 </div>
@@ -1156,22 +1156,22 @@ function StaffPage() {
             ) : (
               <>
                 {/* Stepper Navigation */}
-                <div className="flex items-center gap-1 bg-[#141417] h-8 px-1.5 rounded-md border border-[#27272e]">
+                <div className="flex items-center gap-1 bg-white h-8 px-1.5 rounded-md border border-slate-200">
                   <button
                     onClick={handlePrevStaff}
                     disabled={selectedStaffIndex === 0}
-                    className="h-6 w-6 flex items-center justify-center rounded text-zinc-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/5 cursor-pointer transition-colors"
+                    className="h-6 w-6 flex items-center justify-center rounded text-slate-600 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 cursor-pointer transition-colors"
                     title="Previous Faculty (Keyboard: ←)"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                   </button>
-                  <span className="text-xs font-mono font-bold px-2 text-zinc-300 select-none leading-none">
+                  <span className="text-xs font-mono font-bold px-2 text-slate-700 select-none leading-none">
                     {selectedStaffIndex !== null ? selectedStaffIndex + 1 : 1} of {staffList.length}
                   </span>
                   <button
                     onClick={handleNextStaff}
                     disabled={selectedStaffIndex === staffList.length - 1}
-                    className="h-6 w-6 flex items-center justify-center rounded text-zinc-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/5 cursor-pointer transition-colors"
+                    className="h-6 w-6 flex items-center justify-center rounded text-slate-600 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 cursor-pointer transition-colors"
                     title="Next Faculty (Keyboard: →)"
                   >
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -1206,7 +1206,7 @@ function StaffPage() {
         {activeStaff && (
           <div className="flex flex-col flex-1 min-h-0 overflow-hidden animate-fade-in">
             {/* Top 5 Full-Width Tabs */}
-            <div className="w-full bg-[#111113] border-b border-[#242428] shrink-0">
+            <div className="w-full bg-slate-50 border-b border-slate-200 shrink-0">
               <div className="grid grid-cols-5 w-full">
                 {[
                   { id: 'overview', label: 'Profile', icon: <UserCheck className="h-4 w-4" /> },
@@ -1223,8 +1223,8 @@ function StaffPage() {
                       className={cn(
                         'flex items-center justify-center gap-1.5 py-3 text-xs font-bold transition-all cursor-pointer outline-none select-none border-b-2',
                         isActive
-                          ? 'bg-[#18181c] text-white border-zinc-300'
-                          : 'text-zinc-400 hover:text-white hover:bg-white/5 border-transparent'
+                          ? 'bg-slate-100 text-slate-900 border-primary'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border-transparent'
                       )}
                     >
                       {tab.icon}
@@ -1239,7 +1239,7 @@ function StaffPage() {
             <div className="flex-1 min-h-0 overflow-y-auto">
               {/* TAB 1: PROFILE & BIO */}
               {drawerTab === 'overview' && (
-                <div className="animate-fade-in divide-y divide-[#1e1e24]">
+                <div className="animate-fade-in divide-y divide-slate-200">
                   {/* Photo + Personal Fields Strip */}
                   <div>
                     <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4 px-4 py-3">
@@ -1260,7 +1260,7 @@ function StaffPage() {
                             }
                           }}
                           className={cn(
-                            'relative overflow-hidden rounded-md border border-[#27272e] shadow-sm w-24 sm:w-28 bg-[#161619] flex items-center justify-center transition-all group cursor-pointer',
+                            'relative overflow-hidden rounded-md border border-slate-200 shadow-sm w-24 sm:w-28 bg-slate-50 flex items-center justify-center transition-all group cursor-pointer',
                             isEditingStaff ? 'hover:ring-2 hover:ring-zinc-400' : ''
                           )}
                           style={{ aspectRatio: '19.5 / 25' }}
@@ -1289,13 +1289,13 @@ function StaffPage() {
                           <button
                             type="button"
                             onClick={() => avatarFileInputRef.current?.click()}
-                            className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-zinc-200 text-black flex items-center justify-center shadow-md hover:scale-110 transition-transform cursor-pointer border-2 border-[#111113]"
+                            className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center shadow-md hover:scale-110 transition-transform cursor-pointer border-2 border-white"
                             title="Change Faculty Photo"
                           >
                             <Camera className="h-3 w-3" />
                           </button>
                         ) : (
-                          <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-[#111113] ring-2 ring-emerald-500/20" title="Active Faculty" />
+                          <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-slate-200 ring-2 ring-emerald-500/20" title="Active Faculty" />
                         )}
                       </div>
 
@@ -1308,7 +1308,7 @@ function StaffPage() {
                               : getStaffFieldValue(activeStaff, f.key);
                             return (
                               <div key={f.key} className={f.key === 'name' ? 'col-span-2 sm:col-span-2' : ''}>
-                                <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block mb-1">
+                                <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block mb-1">
                                   {f.label}
                                 </label>
                                 <input
@@ -1323,9 +1323,9 @@ function StaffPage() {
                                   className={cn(
                                     'w-full h-9 px-3 text-xs rounded-md outline-none transition-all',
                                     isEditingStaff
-                                      ? 'bg-[#141417] border border-zinc-500 text-white font-semibold shadow-xs'
-                                      : 'bg-[#141417] border border-[#24242a] text-zinc-300 font-semibold',
-                                    f.key === 'name' ? 'font-bold text-white' : '',
+                                      ? 'bg-white border border-slate-300 text-slate-900 font-semibold shadow-xs'
+                                      : 'bg-white border border-slate-200 text-slate-700 font-semibold',
+                                    f.key === 'name' ? 'font-bold text-slate-900' : '',
                                     f.key === 'code' || f.key === 'dob' || f.key === 'bloodGroup' || f.key === 'aadhaarNo' ? 'font-mono' : ''
                                   )}
                                 />
@@ -1340,7 +1340,7 @@ function StaffPage() {
                   <div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 px-4 py-3">
                       <div>
-                        <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block mb-1">Official Contact Phone Number</label>
+                        <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block mb-1">Official Contact Phone Number</label>
                         <div className="flex items-center gap-2">
                           <input
                             type="text"
@@ -1350,24 +1350,24 @@ function StaffPage() {
                             className={cn(
                               'flex-1 h-9 px-3 text-xs font-mono font-bold rounded-md outline-none transition-all',
                               isEditingStaff
-                                ? 'bg-[#141417] border border-zinc-500 text-white shadow-xs'
-                                : 'bg-[#141417] border border-[#24242a] text-zinc-300'
+                                ? 'bg-white border border-slate-300 text-slate-900 shadow-xs'
+                                : 'bg-white border border-slate-200 text-slate-700'
                             )}
                           />
                           {!isEditingStaff && (
                             <>
                               <button
                                 onClick={() => window.open(`https://wa.me/${activeStaff.phone.replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
-                                className="h-9 px-3 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                                className="h-9 px-3 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                               >
                                 <MessageSquare className="h-3.5 w-3.5" />
                                 <span>WhatsApp</span>
                               </button>
                               <button
                                 onClick={() => handleCopy(activeStaff.phone, 'phone')}
-                                className="h-9 px-2.5 rounded-md bg-[#161619] hover:bg-[#1a1a1f] border border-[#27272e] text-zinc-300 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                                className="h-9 px-2.5 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors shrink-0"
                               >
-                                {copiedKey === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-zinc-400" />}
+                                {copiedKey === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5 text-slate-600" />}
                                 <span>{copiedKey === 'phone' ? 'Copied' : 'Copy'}</span>
                               </button>
                             </>
@@ -1376,7 +1376,7 @@ function StaffPage() {
                       </div>
 
                       <div>
-                        <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block mb-1">Institutional Email Address</label>
+                        <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block mb-1">Institutional Email Address</label>
                         <div className="flex items-center gap-2">
                           <input
                             type="text"
@@ -1386,23 +1386,23 @@ function StaffPage() {
                             className={cn(
                               'flex-1 h-9 px-3 text-xs font-mono font-semibold rounded-md outline-none truncate transition-all',
                               isEditingStaff
-                                ? 'bg-[#141417] border border-zinc-500 text-white shadow-xs'
-                                : 'bg-[#141417] border border-[#24242a] text-zinc-300'
+                                ? 'bg-white border border-slate-300 text-slate-900 shadow-xs'
+                                : 'bg-white border border-slate-200 text-slate-700'
                             )}
                           />
                           {!isEditingStaff && (
                             <button
                               onClick={() => handleCopy(activeStaff.email, 'email')}
-                              className="h-9 px-2.5 rounded-md bg-[#161619] hover:bg-[#1a1a1f] border border-[#27272e] text-zinc-300 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                              className="h-9 px-2.5 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors shrink-0"
                             >
-                              {copiedKey === 'email' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-zinc-400" />}
+                              {copiedKey === 'email' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5 text-slate-600" />}
                             </button>
                           )}
                         </div>
                       </div>
 
                       <div className="sm:col-span-2">
-                        <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block mb-1">Residential Home Address</label>
+                        <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block mb-1">Residential Home Address</label>
                         <input
                           type="text"
                           readOnly={!isEditingStaff}
@@ -1411,8 +1411,8 @@ function StaffPage() {
                           className={cn(
                             'w-full h-9 px-3 text-xs font-semibold rounded-md outline-none truncate transition-all',
                             isEditingStaff
-                              ? 'bg-[#141417] border border-zinc-500 text-white font-semibold shadow-xs'
-                              : 'bg-[#141417] border border-[#24242a] text-zinc-300'
+                              ? 'bg-white border border-slate-300 text-slate-900 font-semibold shadow-xs'
+                              : 'bg-white border border-slate-200 text-slate-700'
                           )}
                         />
                       </div>
@@ -1423,39 +1423,39 @@ function StaffPage() {
                   <div>
                     <div className="px-4 py-3 space-y-3">
                       <div className="flex items-center justify-between">
-                        <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                          <BookOpen className="h-4 w-4 text-zinc-400" />
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                          <BookOpen className="h-4 w-4 text-slate-600" />
                           <span>Teaching Assignments & Class Mentorship</span>
                         </h4>
-                        <span className="text-[10px] font-mono text-zinc-300 font-bold bg-[#161619] px-2 py-0.5 rounded border border-[#27272e]">
+                        <span className="text-[10px] font-mono text-slate-700 font-bold bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
                           {activeStaff.assignedClasses.length} Active Classes
                         </span>
                       </div>
 
                       {/* Class Teacher Home Room Banner */}
                       {activeStaff.classTeacherOf ? (
-                        <div className="p-3 rounded-md bg-[#141417] border border-emerald-900/40 flex items-center justify-between gap-3 flex-wrap">
+                        <div className="p-3 rounded-md bg-white border border-emerald-200 flex items-center justify-between gap-3 flex-wrap">
                           <div className="flex items-center gap-2.5">
-                            <div className="h-8 w-8 rounded bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                            <div className="h-8 w-8 rounded bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-700">
                               <School className="h-4 w-4" />
                             </div>
                             <div>
-                              <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider block">Official Class Mentor</span>
-                              <p className="text-xs font-bold text-white">
+                              <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">Official Class Mentor</span>
+                              <p className="text-xs font-bold text-slate-900">
                                 {activeStaff.classTeacherOf.grade} – Section {activeStaff.classTeacherOf.section} ({activeStaff.classTeacherOf.room})
                               </p>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2 text-xs font-mono text-zinc-300">
-                            <span className="bg-[#111113] px-2 py-0.5 rounded border border-[#242428]">
+                          <div className="flex items-center gap-2 text-xs font-mono text-slate-700">
+                            <span className="bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
                               {activeStaff.classTeacherOf.studentCount} Students Enrolled
                             </span>
                           </div>
                         </div>
                       ) : (
-                        <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] text-xs text-zinc-400 flex items-center justify-between">
+                        <div className="p-3 rounded-md bg-white border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
                           <span>No homeroom class mentorship assigned currently.</span>
-                          <span className="text-[10px] font-mono text-zinc-500">Subject Specialist Only</span>
+                          <span className="text-[10px] font-mono text-slate-500">Subject Specialist Only</span>
                         </div>
                       )}
 
@@ -1464,17 +1464,17 @@ function StaffPage() {
                         {activeStaff.assignedClasses.map((cls, idx) => (
                           <div
                             key={idx}
-                            className="p-2.5 rounded-md bg-[#141417] border border-[#24242a] flex items-center justify-between gap-2"
+                            className="p-2.5 rounded-md bg-white border border-slate-200 flex items-center justify-between gap-2"
                           >
                             <div className="space-y-0.5">
-                              <span className="text-xs font-bold text-white">{cls.grade} – Sec {cls.section}</span>
-                              <p className="text-[11px] text-zinc-400 font-medium">{cls.subject}</p>
+                              <span className="text-xs font-bold text-slate-900">{cls.grade} – Sec {cls.section}</span>
+                              <p className="text-[11px] text-slate-600 font-medium">{cls.subject}</p>
                             </div>
                             <div className="text-right space-y-0.5">
-                              <span className="text-[10px] font-mono font-bold text-zinc-300 bg-[#161619] px-1.5 py-0.5 rounded border border-[#27272e] block">
+                              <span className="text-[10px] font-mono font-bold text-slate-700 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200 block">
                                 {cls.periodsPerWeek} P/Wk
                               </span>
-                              <span className="text-[10px] font-mono text-zinc-500 block">{cls.room}</span>
+                              <span className="text-[10px] font-mono text-slate-500 block">{cls.room}</span>
                             </div>
                           </div>
                         ))}
@@ -1486,31 +1486,31 @@ function StaffPage() {
 
               {/* TAB 2: ACADEMICS & TIMETABLE */}
               {drawerTab === 'academics' && (
-                <div className="animate-fade-in divide-y divide-[#1e1e24]">
+                <div className="animate-fade-in divide-y divide-slate-200">
                   {/* KPI Overview Strip */}
                   <div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 py-3">
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Weekly Load</span>
-                        <span className="text-xl font-black text-white mt-0.5 block font-mono">{activeStaff.weeklyPeriods} / {activeStaff.maxWeeklyPeriods}</span>
-                        <span className="text-[10px] text-emerald-400 mt-0.5 font-bold flex items-center gap-1">
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Weekly Load</span>
+                        <span className="text-xl font-black text-slate-900 mt-0.5 block font-mono">{activeStaff.weeklyPeriods} / {activeStaff.maxWeeklyPeriods}</span>
+                        <span className="text-[10px] text-emerald-700 mt-0.5 font-bold flex items-center gap-1">
                           <TrendingUp className="h-3 w-3" /> Optimal Quota
                         </span>
                       </div>
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Satisfaction Rating</span>
-                        <span className="text-xl font-black text-emerald-400 mt-0.5 block font-mono">{activeStaff.studentSatisfaction}</span>
-                        <span className="text-[10px] text-zinc-400 mt-0.5 block">Top 5% Faculty Standing</span>
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Satisfaction Rating</span>
+                        <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">{activeStaff.studentSatisfaction}</span>
+                        <span className="text-[10px] text-slate-600 mt-0.5 block">Top 5% Faculty Standing</span>
                       </div>
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Pass Rate</span>
-                        <span className="text-xl font-black text-white mt-0.5 block font-mono">{activeStaff.passPercentage}</span>
-                        <span className="text-[10px] text-zinc-400 mt-0.5 block">Board Class Batches</span>
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Pass Rate</span>
+                        <span className="text-xl font-black text-slate-900 mt-0.5 block font-mono">{activeStaff.passPercentage}</span>
+                        <span className="text-[10px] text-slate-600 mt-0.5 block">Board Class Batches</span>
                       </div>
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Faculty Attendance</span>
-                        <span className="text-xl font-black text-emerald-400 mt-0.5 block font-mono">{activeStaff.attendance}</span>
-                        <span className="text-[10px] text-emerald-400 mt-0.5 block font-medium">Full Session Presence</span>
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Faculty Attendance</span>
+                        <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">{activeStaff.attendance}</span>
+                        <span className="text-[10px] text-emerald-700 mt-0.5 block font-medium">Full Session Presence</span>
                       </div>
                     </div>
                   </div>
@@ -1520,21 +1520,21 @@ function StaffPage() {
                     <div className="px-4 py-3 space-y-2.5">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <div>
-                          <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                            <Calendar className="h-4 w-4 text-zinc-400" />
+                          <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                            <Calendar className="h-4 w-4 text-slate-600" />
                             <span>Weekly Teaching Timetable & Room Occupancy</span>
                           </h4>
-                          <span className="text-[11px] text-zinc-400">Institutional Lecture Allocation · Session {activeSession}</span>
+                          <span className="text-[11px] text-slate-600">Institutional Lecture Allocation · Session {activeSession}</span>
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                           Live Active Schedule
                         </span>
                       </div>
 
-                      <div className="border border-[#24242a] rounded-md overflow-hidden bg-[#111113] text-xs shadow-2xs">
+                      <div className="border border-slate-200 rounded-md overflow-hidden bg-slate-50 text-xs shadow-2xs">
                         <table className="w-full">
                           <thead>
-                            <tr className="bg-[#141417] text-zinc-400 font-bold text-[10px] uppercase tracking-wider border-b border-[#242428]">
+                            <tr className="bg-white text-slate-600 font-bold text-[10px] uppercase tracking-wider border-b border-slate-200">
                               <th className="py-2.5 px-3 text-left">Day</th>
                               <th className="py-2.5 px-3 text-left">Period Slot</th>
                               <th className="py-2.5 px-3 text-left">{t('col.class')}</th>
@@ -1542,15 +1542,15 @@ function StaffPage() {
                               <th className="py-2.5 px-3 text-right">Room / Lab</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#1e1e24] font-mono">
+                          <tbody className="divide-y divide-slate-200 font-mono">
                             {activeStaff.schedule.map((row, idx) => (
-                              <tr key={idx} className="hover:bg-white/[0.02] transition-colors">
-                                <td className="py-2.5 px-3 font-sans font-bold text-white text-xs">{row.day}</td>
-                                <td className="py-2.5 px-3 text-zinc-300 text-xs">{row.period}</td>
-                                <td className="py-2.5 px-3 font-sans font-bold text-white">{row.classSection}</td>
-                                <td className="py-2.5 px-3 font-sans text-zinc-300">{row.subject}</td>
+                              <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                                <td className="py-2.5 px-3 font-sans font-bold text-slate-900 text-xs">{row.day}</td>
+                                <td className="py-2.5 px-3 text-slate-700 text-xs">{row.period}</td>
+                                <td className="py-2.5 px-3 font-sans font-bold text-slate-900">{row.classSection}</td>
+                                <td className="py-2.5 px-3 font-sans text-slate-700">{row.subject}</td>
                                 <td className="py-2.5 px-3 text-right">
-                                  <span className="px-2 py-0.5 rounded bg-[#161619] text-zinc-300 border border-[#27272e] text-[10px] font-bold">
+                                  <span className="px-2 py-0.5 rounded bg-slate-50 text-slate-700 border border-slate-200 text-[10px] font-bold">
                                     {row.room}
                                   </span>
                                 </td>
@@ -1565,18 +1565,18 @@ function StaffPage() {
                   {/* Principal & Academic Council Review */}
                   <div>
                     <div className="px-4 py-3">
-                      <div className="p-3.5 rounded-[4px] bg-[#141417] border border-[#24242a] space-y-2">
+                      <div className="p-3.5 rounded-[4px] bg-white border border-slate-200 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-wide flex items-center gap-1.5">
-                            <Quote className="h-3 w-3 text-zinc-300" />
+                          <span className="text-[10px] uppercase font-bold text-slate-600 tracking-wide flex items-center gap-1.5">
+                            <Quote className="h-3 w-3 text-slate-700" />
                             <span>Principal & Departmental Peer Evaluation</span>
                           </span>
-                          <span className="text-[10px] text-zinc-400 font-medium">Verified for Session {activeSession}</span>
+                          <span className="text-[10px] text-slate-600 font-medium">Verified for Session {activeSession}</span>
                         </div>
-                        <p className="text-zinc-200 text-xs italic leading-relaxed">
+                        <p className="text-slate-800 text-xs italic leading-relaxed">
                           "{activeStaff.name} continues to exhibit exceptional academic mentorship, pedagogical clarity, and prompt curricular delivery with zero student grievances."
                         </p>
-                        <div className="pt-1 flex items-center justify-between text-[11px] text-zinc-400 border-t border-[#24242a] flex-wrap gap-2">
+                        <div className="pt-1 flex items-center justify-between text-[11px] text-slate-600 border-t border-slate-200 flex-wrap gap-2">
                           <span>Evaluator: <strong>Academic Directorate & Head of School</strong></span>
                           <span>Rating: <strong>Exemplary (Grade A1)</strong></span>
                         </div>
@@ -1588,31 +1588,31 @@ function StaffPage() {
 
               {/* TAB 3: ATTENDANCE & LEAVES (DEDICATED ATTENDANCE HUB) */}
               {drawerTab === 'attendance' && (
-                <div className="animate-fade-in divide-y divide-[#1e1e24]">
+                <div className="animate-fade-in divide-y divide-slate-200">
                   {/* Attendance KPI Strip */}
                   <div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 py-3">
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Monthly Presence</span>
-                        <span className="text-xl font-black text-emerald-400 mt-0.5 block font-mono">{activeStaff.attendance}</span>
-                        <span className="text-[10px] text-emerald-400 mt-0.5 font-medium">22 of 23 Days Present</span>
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Monthly Presence</span>
+                        <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">{activeStaff.attendance}</span>
+                        <span className="text-[10px] text-emerald-700 mt-0.5 font-medium">22 of 23 Days Present</span>
                       </div>
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">On-Time Punch Rate</span>
-                        <span className="text-xl font-black text-white mt-0.5 block font-mono">96.5%</span>
-                        <span className="text-[10px] text-zinc-400 mt-0.5 block">Biometric Gateway</span>
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">On-Time Punch Rate</span>
+                        <span className="text-xl font-black text-slate-900 mt-0.5 block font-mono">96.5%</span>
+                        <span className="text-[10px] text-slate-600 mt-0.5 block">Biometric Gateway</span>
                       </div>
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Leaves Availed</span>
-                        <span className="text-xl font-black text-white mt-0.5 block font-mono">2 Days</span>
-                        <span className="text-[10px] text-zinc-400 mt-0.5 block">1 Casual · 1 Medical</span>
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Leaves Availed</span>
+                        <span className="text-xl font-black text-slate-900 mt-0.5 block font-mono">2 Days</span>
+                        <span className="text-[10px] text-slate-600 mt-0.5 block">1 Casual · 1 Medical</span>
                       </div>
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Leave Balance</span>
-                        <span className="text-xl font-black text-emerald-400 mt-0.5 block font-mono">
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Leave Balance</span>
+                        <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">
                           {activeStaff.leaveBalance.casual + activeStaff.leaveBalance.medical + activeStaff.leaveBalance.earned} Days
                         </span>
-                        <span className="text-[10px] text-zinc-400 mt-0.5 block">Available Quota</span>
+                        <span className="text-[10px] text-slate-600 mt-0.5 block">Available Quota</span>
                       </div>
                     </div>
                   </div>
@@ -1621,19 +1621,19 @@ function StaffPage() {
                   <div>
                     <div className="px-4 py-3 space-y-2.5">
                       <div className="flex items-center justify-between flex-wrap gap-2">
-                        <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                          <Fingerprint className="h-4 w-4 text-zinc-400" />
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                          <Fingerprint className="h-4 w-4 text-slate-600" />
                           <span>Recent Biometric Gateway Check-In Log</span>
                         </h4>
-                        <span className="text-[10px] font-mono text-zinc-300 font-bold bg-[#161619] px-2 py-0.5 rounded border border-[#27272e]">
+                        <span className="text-[10px] font-mono text-slate-700 font-bold bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
                           Bio-Scanner Gate #1
                         </span>
                       </div>
 
-                      <div className="border border-[#24242a] rounded-md overflow-hidden bg-[#111113] text-xs">
+                      <div className="border border-slate-200 rounded-md overflow-hidden bg-slate-50 text-xs">
                         <table className="w-full">
                           <thead>
-                            <tr className="bg-[#141417] text-zinc-400 font-bold text-[10px] uppercase tracking-wider border-b border-[#242428]">
+                            <tr className="bg-white text-slate-600 font-bold text-[10px] uppercase tracking-wider border-b border-slate-200">
                               <th className="py-2.5 px-3 text-left">Date</th>
                               <th className="py-2.5 px-3 text-left">Day</th>
                               <th className="py-2.5 px-3 text-center">In Time</th>
@@ -1642,21 +1642,21 @@ function StaffPage() {
                               <th className="py-2.5 px-3 text-right">Status</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#1e1e24] font-mono">
+                          <tbody className="divide-y divide-slate-200 font-mono">
                             {activeStaff.attendanceLog.map((row, idx) => (
-                              <tr key={idx} className="hover:bg-white/[0.02] transition-colors">
-                                <td className="py-2.5 px-3 font-sans font-bold text-white text-xs">{row.date}</td>
-                                <td className="py-2.5 px-3 font-sans text-zinc-400 text-xs">{row.day}</td>
-                                <td className="py-2.5 px-3 text-center text-zinc-300">{row.inTime}</td>
-                                <td className="py-2.5 px-3 text-center text-zinc-300">{row.outTime}</td>
-                                <td className="py-2.5 px-3 text-center font-bold text-white">{row.totalHours}</td>
+                              <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                                <td className="py-2.5 px-3 font-sans font-bold text-slate-900 text-xs">{row.date}</td>
+                                <td className="py-2.5 px-3 font-sans text-slate-600 text-xs">{row.day}</td>
+                                <td className="py-2.5 px-3 text-center text-slate-700">{row.inTime}</td>
+                                <td className="py-2.5 px-3 text-center text-slate-700">{row.outTime}</td>
+                                <td className="py-2.5 px-3 text-center font-bold text-slate-900">{row.totalHours}</td>
                                 <td className="py-2.5 px-3 text-right">
                                   <span
                                     className={cn(
                                       'px-2 py-0.5 rounded text-[10px] font-bold',
-                                      row.status === 'Present' && 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
-                                      row.status === 'Late' && 'bg-amber-500/15 text-amber-400 border border-amber-500/30',
-                                      row.status === 'Leave' && 'bg-blue-500/15 text-blue-400 border border-blue-500/30'
+                                      row.status === 'Present' && 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30',
+                                      row.status === 'Late' && 'bg-amber-500/15 text-amber-700 border border-amber-500/30',
+                                      row.status === 'Leave' && 'bg-blue-500/15 text-blue-700 border border-blue-500/30'
                                     )}
                                   >
                                     {row.status}
@@ -1673,26 +1673,26 @@ function StaffPage() {
                   {/* Annual Leave Balances Card */}
                   <div>
                     <div className="px-4 py-3 space-y-2.5">
-                      <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                        <CalendarCheck2 className="h-4 w-4 text-zinc-400" />
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                        <CalendarCheck2 className="h-4 w-4 text-slate-600" />
                         <span>Annual Leave Ledger Breakdown</span>
                       </h4>
 
                       <div className="grid grid-cols-3 gap-2.5">
-                        <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] text-center space-y-1">
-                          <span className="text-[11px] font-bold text-zinc-400 block uppercase">Casual Leave (CL)</span>
-                          <span className="text-lg font-mono font-black text-white block">{activeStaff.leaveBalance.casual} Days</span>
-                          <span className="text-[10px] text-zinc-500 block">Available of 12</span>
+                        <div className="p-3 rounded-md bg-white border border-slate-200 text-center space-y-1">
+                          <span className="text-[11px] font-bold text-slate-600 block uppercase">Casual Leave (CL)</span>
+                          <span className="text-lg font-mono font-black text-slate-900 block">{activeStaff.leaveBalance.casual} Days</span>
+                          <span className="text-[10px] text-slate-500 block">Available of 12</span>
                         </div>
-                        <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] text-center space-y-1">
-                          <span className="text-[11px] font-bold text-zinc-400 block uppercase">Medical Leave (ML)</span>
-                          <span className="text-lg font-mono font-black text-white block">{activeStaff.leaveBalance.medical} Days</span>
-                          <span className="text-[10px] text-zinc-500 block">Available of 12</span>
+                        <div className="p-3 rounded-md bg-white border border-slate-200 text-center space-y-1">
+                          <span className="text-[11px] font-bold text-slate-600 block uppercase">Medical Leave (ML)</span>
+                          <span className="text-lg font-mono font-black text-slate-900 block">{activeStaff.leaveBalance.medical} Days</span>
+                          <span className="text-[10px] text-slate-500 block">Available of 12</span>
                         </div>
-                        <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] text-center space-y-1">
-                          <span className="text-[11px] font-bold text-zinc-400 block uppercase">Earned Leave (EL)</span>
-                          <span className="text-lg font-mono font-black text-white block">{activeStaff.leaveBalance.earned} Days</span>
-                          <span className="text-[10px] text-zinc-500 block">Accumulated of 18</span>
+                        <div className="p-3 rounded-md bg-white border border-slate-200 text-center space-y-1">
+                          <span className="text-[11px] font-bold text-slate-600 block uppercase">Earned Leave (EL)</span>
+                          <span className="text-lg font-mono font-black text-slate-900 block">{activeStaff.leaveBalance.earned} Days</span>
+                          <span className="text-[10px] text-slate-500 block">Accumulated of 18</span>
                         </div>
                       </div>
                     </div>
@@ -1702,38 +1702,38 @@ function StaffPage() {
 
               {/* TAB 4: CERTIFICATES & INTEGRATED ID CARD (BUILT-IN PREVIEW) */}
               {drawerTab === 'credentials' && (
-                <div className="animate-fade-in divide-y divide-[#1e1e24]">
+                <div className="animate-fade-in divide-y divide-slate-200">
                   {/* Top Row: Integrated ID Badge (Left) & Verification Registry (Right) */}
                   <div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 px-4 py-3">
                       {/* 1. Integrated Digital ID Card Preview */}
-                      <div className="p-3.5 rounded-[4px] bg-[#141417] border border-[#24242a] shadow-xs flex flex-col justify-between space-y-3">
-                        <div className="flex items-center justify-between border-b border-[#242428] pb-2">
-                          <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                            <QrCode className="h-4 w-4 text-zinc-400" />
+                      <div className="p-3.5 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-3">
+                        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                          <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                            <QrCode className="h-4 w-4 text-slate-600" />
                             <span>Faculty Smart ID Badge</span>
                           </h4>
-                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                             CR-80 (85×54mm)
                           </span>
                         </div>
 
                         {/* Compact ID Card Preview */}
-                        <div className="w-full bg-[#111114] rounded-md border-2 border-[#2a2a32] p-3 flex flex-col justify-between select-none relative overflow-hidden shadow-md" style={{ aspectRatio: '85 / 54' }}>
-                          <div className="flex items-center justify-between border-b border-[#242428] pb-1">
+                        <div className="w-full bg-white rounded-md border-2 border-slate-200 p-3 flex flex-col justify-between select-none relative overflow-hidden shadow-md" style={{ aspectRatio: '85 / 54' }}>
+                          <div className="flex items-center justify-between border-b border-slate-200 pb-1">
                             <div className="flex items-center gap-1.5">
-                              <div className="h-4 w-4 rounded-full bg-[#161619] text-white flex items-center justify-center text-[9px] font-black border border-[#2a2a32]">
+                              <div className="h-4 w-4 rounded-full bg-slate-50 text-slate-900 flex items-center justify-center text-[9px] font-black border border-slate-200">
                                 V
                               </div>
-                              <span className="font-bold text-[10px] text-white tracking-tight">VidyaFloww Academy</span>
+                              <span className="font-bold text-[10px] text-slate-900 tracking-tight">VidyaFloww Academy</span>
                             </div>
-                            <span className="text-[8px] font-mono font-bold px-1 rounded bg-[#161619] border border-[#242428] text-zinc-300">
+                            <span className="text-[8px] font-mono font-bold px-1 rounded bg-slate-50 border border-slate-200 text-slate-700">
                               FACULTY PASS
                             </span>
                           </div>
 
                           <div className="flex items-center gap-2.5 my-auto">
-                            <div className="w-11 h-[56px] rounded border border-[#2a2a32] bg-[#161619] overflow-hidden shrink-0 shadow-xs" style={{ aspectRatio: '19.5 / 25' }}>
+                            <div className="w-11 h-[56px] rounded border border-slate-200 bg-slate-50 overflow-hidden shrink-0 shadow-xs" style={{ aspectRatio: '19.5 / 25' }}>
                               <img
                                 src={activeStaff.avatarUrl}
                                 alt={activeStaff.name}
@@ -1742,27 +1742,27 @@ function StaffPage() {
                               />
                             </div>
                             <div className="flex-1 min-w-0 space-y-0.5 text-left">
-                              <h5 className="font-bold text-[11px] text-white truncate">{activeStaff.name}</h5>
-                              <p className="font-mono text-[9px] text-zinc-400 font-semibold">{activeStaff.code}</p>
-                              <p className="text-zinc-300 text-[9px] truncate">
+                              <h5 className="font-bold text-[11px] text-slate-900 truncate">{activeStaff.name}</h5>
+                              <p className="font-mono text-[9px] text-slate-600 font-semibold">{activeStaff.code}</p>
+                              <p className="text-slate-700 text-[9px] truncate">
                                 {activeStaff.designation} · {activeStaff.department}
                               </p>
-                              <div className="flex items-center gap-1.5 text-[8px] text-zinc-400 font-mono">
-                                <span>Blood: <strong className="text-white">{activeStaff.bloodGroup || 'O+'}</strong></span>
+                              <div className="flex items-center gap-1.5 text-[8px] text-slate-600 font-mono">
+                                <span>Blood: <strong className="text-slate-900">{activeStaff.bloodGroup || 'O+'}</strong></span>
                                 <span>•</span>
                                 <span>Exp: {activeStaff.experience}</span>
                               </div>
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-between border-t border-[#242428] pt-0.5">
+                          <div className="flex items-center justify-between border-t border-slate-200 pt-0.5">
                             <div className="flex items-center gap-0.5 h-2 opacity-60">
                               <div className="h-full w-0.5 bg-white" />
                               <div className="h-full w-1 bg-white" />
                               <div className="h-full w-0.5 bg-white" />
                               <div className="h-full w-1 bg-white" />
                             </div>
-                            <span className="text-[8px] font-mono text-emerald-400 font-bold">
+                            <span className="text-[8px] font-mono text-emerald-700 font-bold">
                               ACTIVE ENROLLMENT
                             </span>
                           </div>
@@ -1782,7 +1782,7 @@ function StaffPage() {
                             size="sm"
                             variant="outline"
                             className="flex-1 text-xs"
-                            leftIcon={<Download className="h-3.5 w-3.5 text-zinc-400" />}
+                            leftIcon={<Download className="h-3.5 w-3.5 text-slate-600" />}
                             onClick={() => {
                               addNotification({
                                 title: 'Downloading Smart ID Badge',
@@ -1797,42 +1797,42 @@ function StaffPage() {
                       </div>
 
                       {/* 2. Official Teacher Registry & Certifications */}
-                      <div className="p-3.5 rounded-[4px] bg-[#141417] border border-[#24242a] shadow-xs flex flex-col justify-between space-y-3">
-                        <div className="flex items-center justify-between border-b border-[#242428] pb-2">
-                          <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                            <ShieldCheck className="h-4 w-4 text-zinc-400" />
+                      <div className="p-3.5 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-3">
+                        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                          <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                            <ShieldCheck className="h-4 w-4 text-slate-600" />
                             <span>Institutional Verification & Credentials</span>
                           </h4>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                             Verified OK
                           </span>
                         </div>
 
                         <div className="space-y-2 text-xs">
-                          <div className="p-2.5 rounded-md bg-[#111113] border border-[#242428] flex items-center justify-between">
+                          <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between">
                             <div>
-                              <span className="text-[9px] text-zinc-400 uppercase font-bold block">TET / CTET Eligibility</span>
-                              <span className="font-mono text-xs font-bold text-white">{activeStaff.tetCertification || 'CTET Paper II Certified'}</span>
+                              <span className="text-[9px] text-slate-600 uppercase font-bold block">TET / CTET Eligibility</span>
+                              <span className="font-mono text-xs font-bold text-slate-900">{activeStaff.tetCertification || 'CTET Paper II Certified'}</span>
                             </div>
-                            <span className="h-6 px-2 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-bold text-emerald-400 flex items-center gap-1">
+                            <span className="h-6 px-2 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-bold text-emerald-700 flex items-center gap-1">
                               <Check className="h-3 w-3" /> Qualified
                             </span>
                           </div>
 
                           <div className="grid grid-cols-2 gap-2">
-                            <div className="p-2.5 rounded-md bg-[#111113] border border-[#242428]">
-                              <span className="text-[9px] text-zinc-400 uppercase font-bold block">PF / UAN No</span>
-                              <span className="font-mono text-xs font-bold text-white">{activeStaff.pfAccountNo}</span>
+                            <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
+                              <span className="text-[9px] text-slate-600 uppercase font-bold block">PF / UAN No</span>
+                              <span className="font-mono text-xs font-bold text-slate-900">{activeStaff.pfAccountNo}</span>
                             </div>
-                            <div className="p-2.5 rounded-md bg-[#111113] border border-[#242428]">
-                              <span className="text-[9px] text-zinc-400 uppercase font-bold block">Aadhaar Verified</span>
-                              <span className="font-mono text-xs font-bold text-white">{activeStaff.aadhaarNo}</span>
+                            <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
+                              <span className="text-[9px] text-slate-600 uppercase font-bold block">Aadhaar Verified</span>
+                              <span className="font-mono text-xs font-bold text-slate-900">{activeStaff.aadhaarNo}</span>
                             </div>
                           </div>
 
-                          <div className="p-2.5 rounded-md bg-[#111113] border border-[#242428]">
-                            <span className="text-[9px] text-zinc-400 uppercase font-bold block">Highest Qualification</span>
-                            <span className="text-[11px] font-semibold text-white truncate block mt-0.5">{activeStaff.qualification}</span>
+                          <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
+                            <span className="text-[9px] text-slate-600 uppercase font-bold block">Highest Qualification</span>
+                            <span className="text-[11px] font-semibold text-slate-900 truncate block mt-0.5">{activeStaff.qualification}</span>
                           </div>
                         </div>
 
@@ -1864,29 +1864,29 @@ function StaffPage() {
                   <div>
                     <div className="px-4 py-3 space-y-2.5">
                       <div className="flex items-center justify-between flex-wrap gap-2">
-                        <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                          <Award className="h-4 w-4 text-zinc-400" />
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                          <Award className="h-4 w-4 text-slate-600" />
                           <span>Institutional Faculty Certificates</span>
                         </h4>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
                           Digital Seal Ready
                         </span>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         {/* 1. Experience Certificate */}
-                        <div className="p-3 rounded-[4px] bg-[#141417] border border-[#24242a] shadow-xs flex flex-col justify-between space-y-2.5">
+                        <div className="p-3 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-2.5">
                           <div className="space-y-1">
                             <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5 text-white font-bold text-xs">
-                                <FileSpreadsheet className="h-4 w-4 text-zinc-300" />
+                              <div className="flex items-center gap-1.5 text-slate-900 font-bold text-xs">
+                                <FileSpreadsheet className="h-4 w-4 text-slate-700" />
                                 <span>Experience Certificate</span>
                               </div>
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                                 Official
                               </span>
                             </div>
-                            <p className="text-[11px] text-zinc-400 leading-relaxed">
+                            <p className="text-[11px] text-slate-600 leading-relaxed">
                               Certified statement of continuous service, tenure duration, and departmental responsibilities.
                             </p>
                           </div>
@@ -1902,18 +1902,18 @@ function StaffPage() {
                         </div>
 
                         {/* 2. Service Conduct Certificate */}
-                        <div className="p-3 rounded-[4px] bg-[#141417] border border-[#24242a] shadow-xs flex flex-col justify-between space-y-2.5">
+                        <div className="p-3 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-2.5">
                           <div className="space-y-1">
                             <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5 text-white font-bold text-xs">
-                                <Award className="h-4 w-4 text-emerald-400" />
+                              <div className="flex items-center gap-1.5 text-slate-900 font-bold text-xs">
+                                <Award className="h-4 w-4 text-emerald-700" />
                                 <span>Conduct Certificate</span>
                               </div>
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                                 Exemplary
                               </span>
                             </div>
-                            <p className="text-[11px] text-zinc-400 leading-relaxed">
+                            <p className="text-[11px] text-slate-600 leading-relaxed">
                               Certifies professional excellence, institutional integrity, and exemplary code of ethics.
                             </p>
                           </div>
@@ -1929,18 +1929,18 @@ function StaffPage() {
                         </div>
 
                         {/* 3. Bonafide Employment Letter */}
-                        <div className="p-3 rounded-[4px] bg-[#141417] border border-[#24242a] shadow-xs flex flex-col justify-between space-y-2.5">
+                        <div className="p-3 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-2.5">
                           <div className="space-y-1">
                             <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5 text-white font-bold text-xs">
-                                <FileCheck className="h-4 w-4 text-blue-400" />
+                              <div className="flex items-center gap-1.5 text-slate-900 font-bold text-xs">
+                                <FileCheck className="h-4 w-4 text-blue-700" />
                                 <span>Bonafide Employment</span>
                               </div>
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
                                 Instant
                               </span>
                             </div>
-                            <p className="text-[11px] text-zinc-400 leading-relaxed">
+                            <p className="text-[11px] text-slate-600 leading-relaxed">
                               Official proof of active employment for banking, loan clearance, visa, and passport verification.
                             </p>
                           </div>
@@ -1962,35 +1962,35 @@ function StaffPage() {
 
               {/* TAB 5: SALARY & PAYROLL (COMPREHENSIVE LEDGER & PAYSLIPS) */}
               {drawerTab === 'payroll' && (
-                <div className="animate-fade-in divide-y divide-[#1e1e24]">
+                <div className="animate-fade-in divide-y divide-slate-200">
                   {/* KPI Financial Metrics Strip */}
                   <div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 py-3">
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Monthly Gross Pay</span>
-                        <span className="text-xl font-black text-white mt-0.5 block font-mono">{activeStaff.grossPay}</span>
-                        <span className="text-[10px] text-zinc-400 mt-0.5 block">{activeStaff.salaryGrade}</span>
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Monthly Gross Pay</span>
+                        <span className="text-xl font-black text-slate-900 mt-0.5 block font-mono">{activeStaff.grossPay}</span>
+                        <span className="text-[10px] text-slate-600 mt-0.5 block">{activeStaff.salaryGrade}</span>
                       </div>
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Net In-Hand Salary</span>
-                        <span className="text-xl font-black text-emerald-400 mt-0.5 block font-mono">{activeStaff.netPay}</span>
-                        <span className="text-[10px] text-emerald-400 mt-0.5 font-bold flex items-center gap-1">
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Net In-Hand Salary</span>
+                        <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">{activeStaff.netPay}</span>
+                        <span className="text-[10px] text-emerald-700 mt-0.5 font-bold flex items-center gap-1">
                           <CheckCheck className="h-3 w-3" /> Direct Deposit Active
                         </span>
                       </div>
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Total Deductions</span>
-                        <span className="text-xl font-black text-white mt-0.5 block font-mono">
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Total Deductions</span>
+                        <span className="text-xl font-black text-slate-900 mt-0.5 block font-mono">
                           ₹ {Number(activeStaff.pfDeduction.replace(/[^0-9]/g, '')) + Number(activeStaff.taxDeduction.replace(/[^0-9]/g, ''))}
                         </span>
-                        <span className="text-[10px] text-zinc-400 mt-0.5 block">PF & TDS Income Tax</span>
+                        <span className="text-[10px] text-slate-600 mt-0.5 block">PF & TDS Income Tax</span>
                       </div>
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] flex flex-col justify-between">
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block">Leave Balance</span>
-                        <span className="text-xl font-black text-white mt-0.5 block font-mono">
+                      <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Leave Balance</span>
+                        <span className="text-xl font-black text-slate-900 mt-0.5 block font-mono">
                           {activeStaff.leaveBalance.casual + activeStaff.leaveBalance.medical + activeStaff.leaveBalance.earned} Days
                         </span>
-                        <span className="text-[10px] text-zinc-400 mt-0.5 block">Total Available</span>
+                        <span className="text-[10px] text-slate-600 mt-0.5 block">Total Available</span>
                       </div>
                     </div>
                   </div>
@@ -1999,88 +1999,88 @@ function StaffPage() {
                   <div>
                     <div className="px-4 py-3 space-y-3">
                       <div className="flex items-center justify-between">
-                        <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                          <Receipt className="h-4 w-4 text-zinc-400" />
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                          <Receipt className="h-4 w-4 text-slate-600" />
                           <span>Detailed Monthly Salary Component Breakdown</span>
                         </h4>
-                        <span className="text-[10px] font-mono text-zinc-300 font-bold bg-[#161619] px-2 py-0.5 rounded border border-[#27272e]">
+                        <span className="text-[10px] font-mono text-slate-700 font-bold bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
                           {activeStaff.salaryGrade}
                         </span>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {/* Earnings Column */}
-                        <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] space-y-2">
-                          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block border-b border-[#242428] pb-1">
+                        <div className="p-3 rounded-md bg-white border border-slate-200 space-y-2">
+                          <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block border-b border-slate-200 pb-1">
                             Earnings / Allowances (+)
                           </span>
                           <div className="space-y-1.5 text-xs">
                             <div className="flex items-center justify-between">
-                              <span className="text-zinc-400">Basic Pay</span>
-                              <span className="font-mono font-bold text-white">{activeStaff.basicPay}</span>
+                              <span className="text-slate-600">Basic Pay</span>
+                              <span className="font-mono font-bold text-slate-900">{activeStaff.basicPay}</span>
                             </div>
                             <div className="flex items-center justify-between">
-                              <span className="text-zinc-400">House Rent Allowance (HRA)</span>
-                              <span className="font-mono font-bold text-white">{activeStaff.hra}</span>
+                              <span className="text-slate-600">House Rent Allowance (HRA)</span>
+                              <span className="font-mono font-bold text-slate-900">{activeStaff.hra}</span>
                             </div>
                             <div className="flex items-center justify-between">
-                              <span className="text-zinc-400">Dearness Allowance (DA)</span>
-                              <span className="font-mono font-bold text-white">{activeStaff.da}</span>
+                              <span className="text-slate-600">Dearness Allowance (DA)</span>
+                              <span className="font-mono font-bold text-slate-900">{activeStaff.da}</span>
                             </div>
                             <div className="flex items-center justify-between">
-                              <span className="text-zinc-400">Special Academic Allowance</span>
-                              <span className="font-mono font-bold text-white">{activeStaff.specialAllowance}</span>
+                              <span className="text-slate-600">Special Academic Allowance</span>
+                              <span className="font-mono font-bold text-slate-900">{activeStaff.specialAllowance}</span>
                             </div>
-                            <div className="flex items-center justify-between pt-1.5 border-t border-[#242428] font-bold">
-                              <span className="text-white">Gross Total Earnings</span>
-                              <span className="font-mono text-white">{activeStaff.grossPay}</span>
+                            <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 font-bold">
+                              <span className="text-slate-900">Gross Total Earnings</span>
+                              <span className="font-mono text-slate-900">{activeStaff.grossPay}</span>
                             </div>
                           </div>
                         </div>
 
                         {/* Deductions Column */}
-                        <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] space-y-2">
-                          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide block border-b border-[#242428] pb-1">
+                        <div className="p-3 rounded-md bg-white border border-slate-200 space-y-2">
+                          <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wide block border-b border-slate-200 pb-1">
                             Statutory Deductions (-)
                           </span>
                           <div className="space-y-1.5 text-xs">
                             <div className="flex items-center justify-between">
-                              <span className="text-zinc-400">Provident Fund (PF / EPF)</span>
-                              <span className="font-mono font-bold text-zinc-300">{activeStaff.pfDeduction}</span>
+                              <span className="text-slate-600">Provident Fund (PF / EPF)</span>
+                              <span className="font-mono font-bold text-slate-700">{activeStaff.pfDeduction}</span>
                             </div>
                             <div className="flex items-center justify-between">
-                              <span className="text-zinc-400">TDS / Income Tax</span>
-                              <span className="font-mono font-bold text-zinc-300">{activeStaff.taxDeduction}</span>
+                              <span className="text-slate-600">TDS / Income Tax</span>
+                              <span className="font-mono font-bold text-slate-700">{activeStaff.taxDeduction}</span>
                             </div>
                             <div className="flex items-center justify-between">
-                              <span className="text-zinc-400">Institutional Group Medical Cover</span>
-                              <span className="font-mono font-bold text-emerald-400">Covered (Free)</span>
+                              <span className="text-slate-600">Institutional Group Medical Cover</span>
+                              <span className="font-mono font-bold text-emerald-700">Covered (Free)</span>
                             </div>
-                            <div className="flex items-center justify-between pt-1.5 border-t border-[#242428] font-bold">
-                              <span className="text-emerald-400">Net Take-Home Pay</span>
-                              <span className="font-mono text-emerald-400 text-sm">{activeStaff.netPay}</span>
+                            <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 font-bold">
+                              <span className="text-emerald-700">Net Take-Home Pay</span>
+                              <span className="font-mono text-emerald-700 text-sm">{activeStaff.netPay}</span>
                             </div>
                           </div>
                         </div>
                       </div>
 
                       {/* Bank Details Strip */}
-                      <div className="p-3 rounded-md bg-[#141417] border border-[#24242a] grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      <div className="p-3 rounded-md bg-white border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                         <div>
-                          <span className="text-[10px] text-zinc-400 font-bold uppercase block">Bank Name</span>
-                          <span className="font-semibold text-white truncate block">{activeStaff.bankName}</span>
+                          <span className="text-[10px] text-slate-600 font-bold uppercase block">Bank Name</span>
+                          <span className="font-semibold text-slate-900 truncate block">{activeStaff.bankName}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-zinc-400 font-bold uppercase block">A/C Number</span>
-                          <span className="font-mono font-bold text-white">{activeStaff.bankAccountNo}</span>
+                          <span className="text-[10px] text-slate-600 font-bold uppercase block">A/C Number</span>
+                          <span className="font-mono font-bold text-slate-900">{activeStaff.bankAccountNo}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-zinc-400 font-bold uppercase block">IFSC Code</span>
-                          <span className="font-mono text-white">{activeStaff.bankIfsc}</span>
+                          <span className="text-[10px] text-slate-600 font-bold uppercase block">IFSC Code</span>
+                          <span className="font-mono text-slate-900">{activeStaff.bankIfsc}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-zinc-400 font-bold uppercase block">PF / UAN No</span>
-                          <span className="font-mono text-white">{activeStaff.pfAccountNo}</span>
+                          <span className="text-[10px] text-slate-600 font-bold uppercase block">PF / UAN No</span>
+                          <span className="font-mono text-slate-900">{activeStaff.pfAccountNo}</span>
                         </div>
                       </div>
                     </div>
@@ -2089,15 +2089,15 @@ function StaffPage() {
                   {/* Payout History Table */}
                   <div>
                     <div className="px-4 py-3 space-y-2.5">
-                      <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                        <Clock className="h-4 w-4 text-zinc-400" />
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                        <Clock className="h-4 w-4 text-slate-600" />
                         <span>Recent Monthly Salary Disbursals</span>
                       </h4>
 
-                      <div className="border border-[#24242a] rounded-md overflow-hidden bg-[#111113] text-xs">
+                      <div className="border border-slate-200 rounded-md overflow-hidden bg-slate-50 text-xs">
                         <table className="w-full">
                           <thead>
-                            <tr className="bg-[#141417] text-zinc-400 font-bold text-[10px] uppercase tracking-wider border-b border-[#242428]">
+                            <tr className="bg-white text-slate-600 font-bold text-[10px] uppercase tracking-wider border-b border-slate-200">
                               <th className="py-2.5 px-3 text-left">Salary Cycle</th>
                               <th className="py-2.5 px-3 text-center">Gross Pay</th>
                               <th className="py-2.5 px-3 text-center">Deductions</th>
@@ -2106,22 +2106,22 @@ function StaffPage() {
                               <th className="py-2.5 px-3 text-right">Slip</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#1e1e24] font-mono">
+                          <tbody className="divide-y divide-slate-200 font-mono">
                             {activeStaff.payoutHistory.map((row, idx) => (
-                              <tr key={idx} className="hover:bg-white/[0.02] transition-colors">
-                                <td className="py-2.5 px-3 font-sans font-bold text-white text-xs">{row.month}</td>
-                                <td className="py-2.5 px-3 text-center text-zinc-300">{row.gross}</td>
-                                <td className="py-2.5 px-3 text-center text-zinc-400">{row.deductions}</td>
-                                <td className="py-2.5 px-3 text-center font-bold text-emerald-400">{row.net}</td>
+                              <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                                <td className="py-2.5 px-3 font-sans font-bold text-slate-900 text-xs">{row.month}</td>
+                                <td className="py-2.5 px-3 text-center text-slate-700">{row.gross}</td>
+                                <td className="py-2.5 px-3 text-center text-slate-600">{row.deductions}</td>
+                                <td className="py-2.5 px-3 text-center font-bold text-emerald-700">{row.net}</td>
                                 <td className="py-2.5 px-3 text-center">
-                                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
+                                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-[10px] font-bold">
                                     {row.status}
                                   </span>
                                 </td>
                                 <td className="py-2.5 px-3 text-right">
                                   <button
                                     onClick={() => alert(`Downloading Payslip PDF for ${row.month}`)}
-                                    className="text-zinc-400 hover:text-white font-sans text-xs underline cursor-pointer"
+                                    className="text-slate-600 hover:text-slate-900 font-sans text-xs underline cursor-pointer"
                                   >
                                     PDF Slip
                                   </button>
@@ -2176,8 +2176,8 @@ function StaffPage() {
         bodyClassName="p-0 flex flex-col overflow-hidden"
         footerActions={
           <div className="flex items-center justify-between w-full gap-3">
-            <span className="text-xs text-zinc-400 font-mono">
-              Auto ID: <strong className="text-white">{newStaffForm.code}</strong>
+            <span className="text-xs text-slate-600 font-mono">
+              Auto ID: <strong className="text-slate-900">{newStaffForm.code}</strong>
             </span>
             <div className="flex items-center gap-2">
               <VFButton
@@ -2200,23 +2200,23 @@ function StaffPage() {
       >
         <div className="flex flex-col flex-1 min-h-0 overflow-hidden animate-fade-in">
           {/* Header Bar */}
-          <div className="w-full bg-[#111113] border-b border-[#242428] p-4 flex items-center justify-between">
+          <div className="w-full bg-slate-50 border-b border-slate-200 p-4 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-md bg-[#161619] border border-[#27272e] flex items-center justify-center text-white">
+              <div className="h-8 w-8 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-900">
                 <Plus className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">Onboard New Faculty Member</h3>
-                <p className="text-xs text-zinc-400">Institutional Onboarding Dossier & Class Allocations</p>
+                <h3 className="text-sm font-bold text-slate-900">Onboard New Faculty Member</h3>
+                <p className="text-xs text-slate-600">Institutional Onboarding Dossier & Class Allocations</p>
               </div>
             </div>
-            <div className="flex items-center gap-1 bg-[#141417] p-1 rounded-md border border-[#24242a]">
+            <div className="flex items-center gap-1 bg-white p-1 rounded-md border border-slate-200">
               <button
                 type="button"
                 onClick={() => setAddStaffStep('personal')}
                 className={cn(
                   'px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer',
-                  addStaffStep === 'personal' ? 'bg-[#18181c] text-white border border-[#2e2e36]' : 'text-zinc-400 hover:text-white'
+                  addStaffStep === 'personal' ? 'bg-slate-100 text-slate-900 border border-slate-200' : 'text-slate-600 hover:text-slate-900'
                 )}
               >
                 1. Personal & Contact
@@ -2226,7 +2226,7 @@ function StaffPage() {
                 onClick={() => setAddStaffStep('academic')}
                 className={cn(
                   'px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer',
-                  addStaffStep === 'academic' ? 'bg-[#18181c] text-white border border-[#2e2e36]' : 'text-zinc-400 hover:text-white'
+                  addStaffStep === 'academic' ? 'bg-slate-100 text-slate-900 border border-slate-200' : 'text-slate-600 hover:text-slate-900'
                 )}
               >
                 2. Academic & Classes
@@ -2236,7 +2236,7 @@ function StaffPage() {
                 onClick={() => setAddStaffStep('payroll')}
                 className={cn(
                   'px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer',
-                  addStaffStep === 'payroll' ? 'bg-[#18181c] text-white border border-[#2e2e36]' : 'text-zinc-400 hover:text-white'
+                  addStaffStep === 'payroll' ? 'bg-slate-100 text-slate-900 border border-slate-200' : 'text-slate-600 hover:text-slate-900'
                 )}
               >
                 3. Salary & Bank
@@ -2248,8 +2248,8 @@ function StaffPage() {
           <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
             {addStaffStep === 'personal' && (
               <div className="space-y-4 animate-fade-in">
-                <div className="p-4 rounded-[4px] bg-[#111113] border border-[#242428] space-y-3">
-                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Demographic & Personal Identity
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2321,8 +2321,8 @@ function StaffPage() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-[4px] bg-[#111113] border border-[#242428] space-y-3">
-                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Contact Information
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2352,8 +2352,8 @@ function StaffPage() {
 
             {addStaffStep === 'academic' && (
               <div className="space-y-4 animate-fade-in">
-                <div className="p-4 rounded-[4px] bg-[#111113] border border-[#242428] space-y-3">
-                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Teaching Subject & Qualifications
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2395,8 +2395,8 @@ function StaffPage() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-[4px] bg-[#111113] border border-[#242428] space-y-3">
-                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Homeroom Mentorship & Assigned Classes
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2431,8 +2431,8 @@ function StaffPage() {
 
             {addStaffStep === 'payroll' && (
               <div className="space-y-4 animate-fade-in">
-                <div className="p-4 rounded-[4px] bg-[#111113] border border-[#242428] space-y-3">
-                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Compensation & Institutional Grade
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2454,8 +2454,8 @@ function StaffPage() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-[4px] bg-[#111113] border border-[#242428] space-y-3">
-                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Direct Bank Deposit & Provident Fund
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2492,27 +2492,27 @@ function StaffPage() {
           ═══════════════════════════════════════════════════════════════════════ */}
       {isPhotoModalOpen && previewPhotoData && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-md animate-fade-in"
           onClick={() => setIsPhotoModalOpen(false)}
         >
           <div
-            className="relative max-w-sm w-full bg-[#111113] border border-[#27272e] rounded-[4px] shadow-2xl overflow-hidden animate-scale-in"
+            className="relative max-w-sm w-full bg-slate-50 border border-slate-200 rounded-[4px] shadow-2xl overflow-hidden animate-scale-in"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-4 bg-[#161619] border-b border-[#242428] flex items-center justify-between">
+            <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-white">{previewPhotoData.name}</h3>
-                <p className="text-xs text-zinc-400">{previewPhotoData.designation} · {previewPhotoData.code}</p>
+                <h3 className="text-sm font-bold text-slate-900">{previewPhotoData.name}</h3>
+                <p className="text-xs text-slate-600">{previewPhotoData.designation} · {previewPhotoData.code}</p>
               </div>
               <button
                 onClick={() => setIsPhotoModalOpen(false)}
-                className="h-7 w-7 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                className="h-7 w-7 rounded-md hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center cursor-pointer transition-colors"
               >
                 ✕
               </button>
             </div>
-            <div className="p-5 flex flex-col items-center justify-center bg-[#0e0e11]">
-              <div className="w-48 h-60 rounded-md overflow-hidden border border-[#2a2a32] shadow-md">
+            <div className="p-5 flex flex-col items-center justify-center bg-slate-50">
+              <div className="w-48 h-60 rounded-md overflow-hidden border border-slate-200 shadow-md">
                 <img
                   src={previewPhotoData.avatarUrl}
                   alt={previewPhotoData.name}
@@ -2520,7 +2520,7 @@ function StaffPage() {
                 />
               </div>
             </div>
-            <div className="p-3.5 bg-[#141417] border-t border-[#242428] flex items-center justify-end gap-2">
+            <div className="p-3.5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
               <VFButton
                 size="sm"
                 variant="outline"
@@ -2584,13 +2584,13 @@ function StaffPage() {
               className={cn(
                 'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'bundle'
-                  ? 'bg-[#18181c] border-zinc-400 text-white shadow-xs'
-                  : 'bg-[#121214] border-[#27272e] text-zinc-400 hover:bg-[#161619]'
+                  ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
               )}
             >
-              <Archive className="h-5 w-5 mx-auto text-zinc-300" />
+              <Archive className="h-5 w-5 mx-auto text-slate-700" />
               <span className="text-xs font-bold block">Complete ZIP</span>
-              <span className="text-[10px] text-zinc-500 block">CSV + JSON</span>
+              <span className="text-[10px] text-slate-500 block">CSV + JSON</span>
             </button>
 
             <button
@@ -2599,13 +2599,13 @@ function StaffPage() {
               className={cn(
                 'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'csv'
-                  ? 'bg-[#18181c] border-zinc-400 text-white shadow-xs'
-                  : 'bg-[#121214] border-[#27272e] text-zinc-400 hover:bg-[#161619]'
+                  ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
               )}
             >
-              <FileSpreadsheet className="h-5 w-5 mx-auto text-zinc-300" />
+              <FileSpreadsheet className="h-5 w-5 mx-auto text-slate-700" />
               <span className="text-xs font-bold block">Excel / CSV</span>
-              <span className="text-[10px] text-zinc-500 block">Spreadsheet</span>
+              <span className="text-[10px] text-slate-500 block">Spreadsheet</span>
             </button>
 
             <button
@@ -2614,19 +2614,19 @@ function StaffPage() {
               className={cn(
                 'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'pdf'
-                  ? 'bg-[#18181c] border-zinc-400 text-white shadow-xs'
-                  : 'bg-[#121214] border-[#27272e] text-zinc-400 hover:bg-[#161619]'
+                  ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
               )}
             >
-              <Printer className="h-5 w-5 mx-auto text-zinc-300" />
+              <Printer className="h-5 w-5 mx-auto text-slate-700" />
               <span className="text-xs font-bold block">Printable PDF</span>
-              <span className="text-[10px] text-zinc-500 block">Document</span>
+              <span className="text-[10px] text-slate-500 block">Document</span>
             </button>
           </div>
 
           {isExporting && (
-            <div className="p-3 rounded-md bg-[#161619] border border-[#27272e] text-xs font-mono text-zinc-300 flex items-center gap-2">
-              <span className="animate-spin text-white">⟳</span>
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700 flex items-center gap-2">
+              <span className="animate-spin text-slate-900">⟳</span>
               <span>{exportProgressText || 'Processing...'}</span>
             </div>
           )}

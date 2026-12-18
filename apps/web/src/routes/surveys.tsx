@@ -150,17 +150,17 @@ function SurveysManagementPage() {
   return (
     <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
       {/* ── SINGLE UNIFIED HEADER (No Double Header, No Stat Cards) ── */}
-      <div className="p-3 rounded-[4px] bg-[#141414] border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 shadow-xs">
+      <div className="p-3 rounded-[4px] bg-white border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 shadow-xs">
         {/* Left: 2 Tabs */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 bg-[#1a1a1a] p-1 rounded-[4px] border border-border/70">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-[4px] border border-border/70">
             <button
               type="button"
               id="tab-active"
               onClick={() => setActiveTab('active')}
               className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
                 activeTab === 'active'
-                  ? 'bg-[#242424] text-foreground shadow-xs border border-border/80'
+                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -173,7 +173,7 @@ function SurveysManagementPage() {
               onClick={() => setActiveTab('results')}
               className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
                 activeTab === 'results'
-                  ? 'bg-[#242424] text-foreground shadow-xs border border-border/80'
+                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -208,7 +208,7 @@ function SurveysManagementPage() {
               return (
                 <div
                   key={s.id}
-                  className="p-4 rounded-[4px] border border-border/80 bg-card hover:border-zinc-700 transition-all flex flex-col justify-between"
+                  className="p-4 rounded-[4px] border border-border/80 bg-card hover:border-slate-300 transition-all flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -239,7 +239,7 @@ function SurveysManagementPage() {
                     </div>
 
                     {/* Key finding preview */}
-                    <div className="mt-3.5 p-2.5 bg-[#141414] border border-border/70 rounded-[3px] text-xs text-muted-foreground leading-relaxed">
+                    <div className="mt-3.5 p-2.5 bg-white border border-border/70 rounded-[3px] text-xs text-muted-foreground leading-relaxed">
                       <strong className="text-foreground">Key Finding:</strong> {s.keyFinding}
                     </div>
                   </div>
@@ -247,7 +247,7 @@ function SurveysManagementPage() {
                   <div className="mt-3.5 pt-3 border-t border-border/60 flex items-center justify-between">
                     <div className="flex items-center gap-2 text-xs font-bold">
                       <span className="text-muted-foreground">Satisfaction:</span>
-                      <span className="text-emerald-400 font-mono text-sm">{s.satisfactionScore}</span>
+                      <span className="text-emerald-700 font-mono text-sm">{s.satisfactionScore}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -260,7 +260,7 @@ function SurveysManagementPage() {
                             type: 'info',
                           });
                         }}
-                        className="h-7 px-2.5 rounded-[3px] bg-[#1c1c1c] hover:bg-[#252525] border border-border/80 text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="h-7 px-2.5 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
                         title="Copy Shareable Link"
                       >
                         <Copy className="h-3.5 w-3.5" />
@@ -269,7 +269,7 @@ function SurveysManagementPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedSurvey(s)}
-                        className="h-7 px-3 rounded-[3px] bg-[#1c1c1c] hover:bg-[#252525] border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="h-7 px-3 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <span>{isHindi ? 'इनसाइट्स' : 'Insights'}</span>
                       </button>
@@ -295,20 +295,20 @@ function SurveysManagementPage() {
                 Stakeholder Satisfaction
               </h5>
               <div className="space-y-2 text-xs text-muted-foreground">
-                <div className="flex justify-between"><span>Parents Satisfaction</span><span className="font-bold text-emerald-400 font-mono">92.4%</span></div>
-                <div className="flex justify-between"><span>Student Experience</span><span className="font-bold text-emerald-400 font-mono">88.6%</span></div>
-                <div className="flex justify-between"><span>Faculty Happiness</span><span className="font-bold text-emerald-400 font-mono">96.2%</span></div>
-                <div className="flex justify-between"><span>Safe Environment</span><span className="font-bold text-emerald-400 font-mono">97.8%</span></div>
+                <div className="flex justify-between"><span>Parents Satisfaction</span><span className="font-bold text-emerald-700 font-mono">92.4%</span></div>
+                <div className="flex justify-between"><span>Student Experience</span><span className="font-bold text-emerald-700 font-mono">88.6%</span></div>
+                <div className="flex justify-between"><span>Faculty Happiness</span><span className="font-bold text-emerald-700 font-mono">96.2%</span></div>
+                <div className="flex justify-between"><span>Safe Environment</span><span className="font-bold text-emerald-700 font-mono">97.8%</span></div>
               </div>
             </div>
 
             <div className="p-3.5 rounded-[4px] border border-border/80 bg-card space-y-2.5">
               <h5 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-indigo-400" />
+                <BarChart3 className="h-4 w-4 text-indigo-700" />
                 Net Promoter Score (NPS)
               </h5>
               <div className="space-y-1.5 text-xs">
-                <p className="text-indigo-400 font-mono font-bold text-xl">+74 NPS</p>
+                <p className="text-indigo-700 font-mono font-bold text-xl">+74 NPS</p>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Institutional benchmark: Top decile nationwide. 82% Promoters, 14% Passive, 4% Detractors.
                 </p>
@@ -317,7 +317,7 @@ function SurveysManagementPage() {
 
             <div className="p-3.5 rounded-[4px] border border-border/80 bg-card space-y-2.5">
               <h5 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-700" />
                 Recent Actions Implemented
               </h5>
               <div className="space-y-2 text-xs text-muted-foreground">
@@ -331,7 +331,7 @@ function SurveysManagementPage() {
 
           {/* Historical Completed Audits */}
           <div className="border border-border/80 rounded-[4px] overflow-hidden bg-card">
-            <div className="p-3.5 bg-[#141414] border-b border-border/80 flex items-center justify-between">
+            <div className="p-3.5 bg-white border-b border-border/80 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <BarChart3 className="h-4 w-4 text-primary" />
@@ -348,7 +348,7 @@ function SurveysManagementPage() {
             <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full">
               <table className="w-full min-w-full text-left border-collapse text-xs table-auto">
                 <thead>
-                  <tr className="border-b border-border/80 bg-[#141414] text-muted-foreground font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
+                  <tr className="border-b border-border/80 bg-white text-muted-foreground font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
                     <th className="py-2.5 px-3 text-center w-12">#</th>
                     <th className="py-2.5 px-3">{isHindi ? 'सर्वे टाइटल' : 'Survey Title'}</th>
                     <th className="py-2.5 px-3">{isHindi ? 'टारगेट ऑडियंस' : 'Audience'}</th>
@@ -360,13 +360,13 @@ function SurveysManagementPage() {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {archives.map((a) => (
-                    <tr key={a.id} className="hover:bg-[#1a1a1a] transition-colors whitespace-nowrap">
+                    <tr key={a.id} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
                       <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground text-center">{a.id}</td>
                       <td className="py-2.5 px-3 font-bold text-foreground text-xs sm:text-sm max-w-[220px] sm:max-w-[280px] truncate" title={a.title}>{a.title}</td>
                       <td className="py-2.5 px-3 text-xs text-muted-foreground font-medium">{a.audience}</td>
                       <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground">{a.completedDate}</td>
                       <td className="py-2.5 px-3 font-mono font-bold text-xs text-foreground text-center">{a.totalResponses}</td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-xs text-emerald-400 text-center">{a.finalRating}</td>
+                      <td className="py-2.5 px-3 font-mono font-bold text-xs text-emerald-700 text-center">{a.finalRating}</td>
                       <td className="py-2.5 px-3 text-center">
                         <button
                           type="button"
@@ -377,7 +377,7 @@ function SurveysManagementPage() {
                               type: 'info',
                             });
                           }}
-                          className="px-2.5 py-1 rounded-[3px] bg-[#1c1c1c] hover:bg-[#252525] border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer mx-auto"
+                          className="px-2.5 py-1 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer mx-auto"
                         >
                           <Download className="h-3.5 w-3.5" />
                           <span>PDF</span>
@@ -430,7 +430,7 @@ function SurveysManagementPage() {
               value={surveyTitle}
               onChange={(e) => setSurveyTitle(e.target.value)}
               placeholder="e.g. Mid-Term Student Sports Facilities Survey"
-              className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-[#161616] text-foreground text-xs focus:outline-none"
+              className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
             />
           </div>
 
@@ -442,7 +442,7 @@ function SurveysManagementPage() {
               <select
                 value={surveyAudience}
                 onChange={(e) => setSurveyAudience(e.target.value as any)}
-                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-[#161616] text-foreground text-xs focus:outline-none"
+                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
               >
                 <option value="Parents">Parents</option>
                 <option value="Students">Students</option>
@@ -459,7 +459,7 @@ function SurveysManagementPage() {
                 value={surveyTarget}
                 onChange={(e) => setSurveyTarget(e.target.value)}
                 placeholder="500"
-                className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-[#161616] text-foreground text-xs focus:outline-none"
+                className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
               />
             </div>
           </div>
@@ -473,7 +473,7 @@ function SurveysManagementPage() {
               value={surveyCategory}
               onChange={(e) => setSurveyCategory(e.target.value)}
               placeholder="e.g. Campus Facilities & Sports"
-              className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-[#161616] text-foreground text-xs focus:outline-none"
+              className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
             />
           </div>
         </form>
@@ -500,17 +500,17 @@ function SurveysManagementPage() {
         >
           <div className="space-y-3 py-1 text-xs">
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="p-3 bg-[#161616] border border-border/80 rounded-[3px]">
+              <div className="p-3 bg-white border border-border/80 rounded-[3px]">
                 <span className="text-xs text-muted-foreground uppercase font-bold">Responses</span>
                 <p className="font-mono text-base font-bold text-foreground mt-1">{selectedSurvey.responsesCount} Submissions</p>
               </div>
-              <div className="p-3 bg-[#161616] border border-border/80 rounded-[3px]">
+              <div className="p-3 bg-white border border-border/80 rounded-[3px]">
                 <span className="text-xs text-muted-foreground uppercase font-bold">Satisfaction Score</span>
-                <p className="font-mono text-base font-bold text-emerald-400 mt-1">{selectedSurvey.satisfactionScore}</p>
+                <p className="font-mono text-base font-bold text-emerald-700 mt-1">{selectedSurvey.satisfactionScore}</p>
               </div>
             </div>
 
-            <div className="p-3.5 bg-[#161616] border border-border/80 rounded-[3px] space-y-1.5">
+            <div className="p-3.5 bg-white border border-border/80 rounded-[3px] space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Key Stakeholder Finding:</span>
               <p className="text-xs text-foreground leading-relaxed">{selectedSurvey.keyFinding}</p>
             </div>
