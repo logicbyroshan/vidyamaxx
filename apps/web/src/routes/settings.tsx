@@ -76,15 +76,17 @@ function SchoolAdministrationPage() {
     affiliation: schoolProfile.affiliation,
     city: schoolProfile.city,
     customLogoUrl: schoolProfile.customLogoUrl || '',
-    establishedYear: '1994',
-    academicLevel: 'K-12 Senior Secondary',
-    principalName: 'Dr. Rajesh Sharma, Ph.D.',
+    establishedYear: schoolProfile.establishedYear || '1994',
+    academicLevel: schoolProfile.academicLevel || 'K-12 Senior Secondary',
+    principalName: schoolProfile.principalName || 'Principal',
   });
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   // Campus master data state
   const [campuses, setCampuses] = React.useState<CampusRecord[]>(INITIAL_CAMPUSES);
+  const [pendingDeleteCampusCode, setPendingDeleteCampusCode] = React.useState<string | null>(null);
+  const [brokenCoverIds, setBrokenCoverIds] = React.useState<Record<string, boolean>>({});
   const [isAddCampusModalOpen, setIsAddCampusModalOpen] = React.useState(false);
   const [editingCampus, setEditingCampus] = React.useState<CampusRecord | null>(null);
   const [newCampus, setNewCampus] = React.useState<Partial<CampusRecord>>({
@@ -109,6 +111,9 @@ function SchoolAdministrationPage() {
       affiliation: schoolProfile.affiliation,
       city: schoolProfile.city,
       customLogoUrl: schoolProfile.customLogoUrl || '',
+      establishedYear: schoolProfile.establishedYear || prev.establishedYear,
+      academicLevel: schoolProfile.academicLevel || prev.academicLevel,
+      principalName: schoolProfile.principalName || prev.principalName,
     }));
   }, [schoolProfile]);
 
@@ -163,10 +168,9 @@ function SchoolAdministrationPage() {
         name: formData.name.trim() || 'VidyaFloww International Academy',
         short_code: formData.shortCode.trim(),
         tagline: formData.tagline.trim(),
+        affiliation_number: formData.affiliation.trim(),
         city: formData.city.trim(),
-        established_year: formData.establishedYear,
-        academic_level: formData.academicLevel,
-        principal_name: formData.principalName,
+        principal_name: formData.principalName.trim(),
       });
       updateSchoolProfile({
         name: formData.name.trim() || 'VidyaFloww International Academy',
@@ -174,6 +178,7 @@ function SchoolAdministrationPage() {
         tagline: formData.tagline.trim(),
         affiliation: formData.affiliation.trim(),
         city: formData.city.trim(),
+        principalName: formData.principalName.trim(),
         customLogoUrl: formData.customLogoUrl,
         logoType: formData.customLogoUrl ? 'custom_image' : 'preset',
       });
@@ -207,15 +212,23 @@ function SchoolAdministrationPage() {
     setIsEditingBranding(false);
   };
 
-  const handleAddCampus = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newCampus.name || !newCampus.city) return;
+  const handleAddCampus = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!newCampus.name?.trim() || !newCampus.city?.trim()) {
+      addNotification({
+        title: isHindi ? 'आवश्यक फ़ील्ड खाली हैं' : 'Required Fields Missing',
+        description: isHindi ? 'कृपया ब्रांच का नाम और शहर दर्ज करें।' : 'Please enter both Campus Name and City / Location.',
+        type: 'warning',
+      });
+      return;
+    }
 
     try {
       if (editingCampus?.id) {
         await apiClient.patch(`/schools/branches/${editingCampus.id}/`, {
-          name: newCampus.name,
-          city: newCampus.city,
+          code: newCampus.code?.trim() || editingCampus.code,
+          name: newCampus.name.trim(),
+          city: newCampus.city.trim(),
           board: newCampus.board,
           principal_name: newCampus.principal,
           cover_url: newCampus.coverUrl,
@@ -272,6 +285,7 @@ function SchoolAdministrationPage() {
     try {
       await apiClient.delete(`/schools/branches/${target.id}/`);
       setCampuses((prev) => prev.filter((c) => c.id !== target.id));
+      setPendingDeleteCampusCode(null);
       addNotification({
         title: isHindi ? 'ब्रांच डिलीट हुई' : 'Branch Removed',
         description: `Campus branch [${code}] deleted.`,
@@ -623,6 +637,11 @@ function SchoolAdministrationPage() {
         className="bg-slate-50 border-border/90"
         bodyClassName="p-4"
       >
+        {campuses.length === 0 ? (
+          <div className="p-8 rounded-[4px] border border-dashed border-border bg-white text-center text-xs text-muted-foreground">
+            {isHindi ? 'कोई कैंपस ब्रांच कॉन्फ़िगर नहीं है।' : 'No campus branches configured yet. Click "Add Campus Branch" to register one.'}
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {campuses.map((branch) => (
             <div
@@ -630,12 +649,19 @@ function SchoolAdministrationPage() {
               className="rounded-[4px] bg-white border border-border/80 overflow-hidden flex flex-col justify-between hover:border-border transition-colors group shadow-xs"
             >
               {/* Branch Cover Header with Top Actions */}
-              <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
-                <img
-                  src={branch.coverUrl}
-                  alt={branch.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-80"
-                />
+              <div className="relative h-48 w-full bg-slate-200 overflow-hidden">
+                {branch.coverUrl && !brokenCoverIds[branch.code] ? (
+                  <img
+                    src={branch.coverUrl}
+                    alt={branch.name}
+                    onError={() => setBrokenCoverIds((prev) => ({ ...prev, [branch.code]: true }))}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-80"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-200 to-slate-300 text-slate-500">
+                    <Building2 className="h-10 w-10 opacity-50" />
+                  </div>
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
                 <div className="absolute top-2 left-2 flex items-center gap-1.5">
                   <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] bg-black/70 text-white border border-white/10 backdrop-blur-xs">
@@ -665,14 +691,33 @@ function SchoolAdministrationPage() {
                     <span>{isHindi ? 'एडिट करें' : 'Edit'}</span>
                   </button>
                   {branch.status !== 'Active Primary' && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteCampus(branch.code)}
-                      className="p-1 rounded-[3px] bg-black/75 hover:bg-rose-600/90 text-white/80 hover:text-white border border-white/20 backdrop-blur-xs transition-colors cursor-pointer shadow-xs"
-                      title={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    pendingDeleteCampusCode === branch.code ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCampus(branch.code)}
+                          className="px-2 py-1 rounded-[3px] text-[10px] font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer shadow-xs"
+                        >
+                          {isHindi ? 'पुष्टि' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteCampusCode(null)}
+                          className="px-1.5 py-1 rounded-[3px] text-[10px] font-bold bg-black/80 hover:bg-black text-white cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setPendingDeleteCampusCode(branch.code)}
+                        className="p-1 rounded-[3px] bg-black/75 hover:bg-rose-600/90 text-white/80 hover:text-white border border-white/20 backdrop-blur-xs transition-colors cursor-pointer shadow-xs"
+                        title={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )
                   )}
                 </div>
               </div>
@@ -689,21 +734,22 @@ function SchoolAdministrationPage() {
                 <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-200">
                   <div className="p-2 rounded-[3px] bg-slate-100 border border-slate-200">
                     <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                      {isHindi ? 'स्टूडेंट्स' : 'Students'}
+                      {isHindi ? 'बोर्ड' : 'Board'}
                     </span>
-                    <span className="font-mono font-extrabold text-foreground">{branch.students}</span>
+                    <span className="font-mono font-extrabold text-foreground truncate block">{branch.board || 'CBSE'}</span>
                   </div>
                   <div className="p-2 rounded-[3px] bg-slate-100 border border-slate-200">
                     <span className="text-[10px] text-muted-foreground uppercase font-bold block">
                       {isHindi ? 'प्रिंसिपल' : 'Principal'}
                     </span>
-                    <span className="font-bold text-foreground truncate block">{branch.principal}</span>
+                    <span className="font-bold text-foreground truncate block">{branch.principal || '—'}</span>
                   </div>
                 </div>
               </div>
             </div>
           ))}
         </div>
+        )}
       </VFCard>
 
 
@@ -728,7 +774,7 @@ function SchoolAdministrationPage() {
             <VFButton
               size="sm"
               className="rounded-[4px]"
-              onClick={handleAddCampus}
+              onClick={() => handleAddCampus()}
             >
               {editingCampus ? 'Save Changes' : 'Register Branch'}
             </VFButton>

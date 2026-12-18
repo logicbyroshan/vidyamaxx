@@ -451,7 +451,7 @@ function ProfessionalAuthPage() {
                       className="w-full p-3.5 rounded-[5px] bg-white/80 hover:bg-white border border-slate-200/90 hover:border-primary/60 flex items-center gap-3.5 text-left transition-all cursor-pointer group shadow-xs"
                     >
                       <div className="h-9 w-9 rounded-[4px] bg-orange-50 border border-orange-200 text-primary flex items-center justify-center shrink-0">
-                        <KeyRound className="h-4.5 w-4.5" />
+                        <KeyRound className="h-[18px] w-[18px]" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-slate-900 group-hover:text-primary transition-colors">
@@ -474,7 +474,7 @@ function ProfessionalAuthPage() {
                       className="w-full p-3.5 rounded-[5px] bg-white/80 hover:bg-white border border-slate-200/90 hover:border-primary/60 flex items-center gap-3.5 text-left transition-all cursor-pointer group shadow-xs"
                     >
                       <div className="h-9 w-9 rounded-[4px] bg-orange-50 border border-orange-200 text-primary flex items-center justify-center shrink-0">
-                        <UserCheck className="h-4.5 w-4.5" />
+                        <UserCheck className="h-[18px] w-[18px]" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-slate-900 group-hover:text-primary transition-colors">
@@ -619,7 +619,7 @@ function ProfessionalAuthPage() {
                                 next?.focus();
                               }
                             }}
-                            className="w-12 h-13 rounded-[4px] bg-white/85 focus:bg-white border border-slate-300 text-center text-xl font-mono font-black text-slate-900 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-12 h-[52px] rounded-[4px] bg-white/85 focus:bg-white border border-slate-300 text-center text-xl font-mono font-black text-slate-900 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                           />
                         ))}
                       </div>
@@ -906,7 +906,7 @@ function ProfessionalAuthPage() {
                                 next?.focus();
                               }
                             }}
-                            className="w-12 h-13 rounded-[4px] bg-white/85 focus:bg-white border border-slate-300 text-center text-xl font-mono font-black text-slate-900 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-12 h-[52px] rounded-[4px] bg-white/85 focus:bg-white border border-slate-300 text-center text-xl font-mono font-black text-slate-900 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                           />
                         ))}
                       </div>
@@ -961,7 +961,7 @@ function ProfessionalAuthPage() {
                       <div className="p-4 rounded-[4px] bg-white/85 border border-slate-200 space-y-3 shadow-xs">
                         <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
                           <div className="h-9 w-9 rounded-[4px] bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
-                            <UserCheck className="h-4.5 w-4.5" />
+                            <UserCheck className="h-[18px] w-[18px]" />
                           </div>
                           <div>
                             <p className="text-sm font-bold text-slate-900">{recoveredUsername.name}</p>

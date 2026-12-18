@@ -57,12 +57,14 @@ function LicenseManagementPage() {
   const [isPayEarlyModalOpen, setIsPayEarlyModalOpen] = React.useState(false);
   const [isProcessingPayment, setIsProcessingPayment] = React.useState(false);
 
-  const [cardholderName, setCardholderName] = React.useState('VidyaFloww International Academy');
+  const [cardholderName, setCardholderName] = React.useState(schoolProfile.name || 'VidyaFloww International Academy');
   const [cardNumber, setCardNumber] = React.useState('•••• •••• •••• 4242');
   const [expiryDate, setExpiryDate] = React.useState('08/29');
   const [subscriptionData, setSubscriptionData] = React.useState<{
     license_key_prefix?: string;
+    plan_name?: string;
     status?: string;
+    current_period_end?: string;
     payment_method_brand?: string;
     payment_method_last4?: string;
     invoices?: Array<{
@@ -96,91 +98,146 @@ function LicenseManagementPage() {
     loadSubscription();
   }, [loadSubscription]);
 
-  const invoicesList: InvoiceRecord[] = React.useMemo(() => {
+  const invoicesList: Array<Omit<InvoiceRecord, 'status'> & { status: 'Paid' | 'Processing' | 'Scheduled' | 'Failed' }> = React.useMemo(() => {
     const rows = subscriptionData?.invoices ?? [];
-    return rows.map((inv) => ({
-      id: inv.id,
-      invoiceNo: inv.invoice_number,
-      date: inv.billing_date,
-      description: inv.description,
-      amount: `₹ ${Number(inv.amount_inr || 0).toLocaleString('en-IN')}`,
-      method: inv.payment_method_label,
-      status: (['Paid', 'Pending', 'Overdue'].includes(inv.status) ? inv.status : 'Paid') as InvoiceRecord['status'],
-    }));
+    return rows.map((inv) => {
+      const raw = String(inv.status || '').toUpperCase();
+      const normalizedStatus: 'Paid' | 'Processing' | 'Scheduled' | 'Failed' =
+        raw === 'FAILED'
+          ? 'Failed'
+          : raw === 'PROCESSING'
+          ? 'Processing'
+          : raw === 'SCHEDULED' || raw === 'PENDING'
+          ? 'Scheduled'
+          : 'Paid';
+      return {
+        id: inv.id,
+        invoiceNo: inv.invoice_number,
+        date: inv.billing_date,
+        description: inv.description,
+        amount: `₹ ${Number(inv.amount_inr || 0).toLocaleString('en-IN')}`,
+        method: inv.payment_method_label,
+        status: normalizedStatus,
+      };
+    });
   }, [subscriptionData]);
 
-  const licenseKey = subscriptionData?.license_key_prefix
-    ? `${subscriptionData.license_key_prefix}-VERIFIED`
-    : 'VFL-LICENSE-UNAVAILABLE';
+  const hasLicenseKey = Boolean(subscriptionData?.license_key_prefix);
+  const licenseKey = hasLicenseKey
+    ? `${subscriptionData!.license_key_prefix}-VERIFIED`
+    : '';
+  const paymentBrand = (subscriptionData?.payment_method_brand || 'VISA').toUpperCase();
+  const paymentLast4 = subscriptionData?.payment_method_last4 || '4242';
+  const validUntilDate = subscriptionData?.current_period_end
+    ? new Date(subscriptionData.current_period_end)
+    : null;
+  const validUntilLabel =
+    validUntilDate && !Number.isNaN(validUntilDate.getTime())
+      ? validUntilDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+      : 'March 31, 2027';
+  const remainingDays =
+    validUntilDate && !Number.isNaN(validUntilDate.getTime())
+      ? Math.max(0, Math.ceil((validUntilDate.getTime() - Date.now()) / 86400000))
+      : null;
 
-  const handleCopyKey = () => {
-    navigator.clipboard.writeText(licenseKey);
-    setCopied(true);
-    addNotification({
-      title: 'License Key Copied',
-      description: 'Master enterprise key copied to clipboard.',
-      type: 'success',
-    });
-    setTimeout(() => setCopied(false), 2500);
+  const handleCopyKey = async () => {
+    if (!hasLicenseKey) return;
+    try {
+      await navigator.clipboard.writeText(licenseKey);
+      setCopied(true);
+      addNotification({
+        title: 'License Key Copied',
+        description: 'Master enterprise key copied to clipboard.',
+        type: 'success',
+      });
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      addNotification({
+        title: 'Copy Failed',
+        description: 'Clipboard permission denied by browser.',
+        type: 'warning',
+      });
+    }
   };
 
   const handleDownloadInvoice = (invoiceNo: string) => {
     const target = invoicesList.find((i) => i.invoiceNo === invoiceNo);
-    const content = [
-      `VIDYAFLOWW TAX INVOICE: ${invoiceNo}`,
-      `Institution: ${schoolProfile.name}`,
-      `Date: ${target?.date ?? ''}`,
-      `Description: ${target?.description ?? ''}`,
-      `Amount: ${target?.amount ?? ''}`,
-      `Method: ${target?.method ?? ''}`,
-      `Status: ${target?.status ?? ''}`,
-    ].join('\n');
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${invoiceNo}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#0f172a;max-width:680px;margin:auto}h1{font-size:20px;margin:0 0 8px}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #cbd5e1;padding:10px;text-align:left;font-size:13px}th{background:#f8fafc}</style></head><body><h1>VidyaFloww Tax Invoice — ${invoiceNo}</h1><p>${schoolProfile.name}</p><table><tr><th>Billing Date</th><td>${target?.date ?? '—'}</td></tr><tr><th>Description</th><td>${target?.description ?? '—'}</td></tr><tr><th>Amount</th><td><strong>${target?.amount ?? '—'}</strong></td></tr><tr><th>Payment Method</th><td>${target?.method ?? '—'}</td></tr><tr><th>Status</th><td>${target?.status ?? '—'}</td></tr></table></body></html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${invoiceNo}.txt`;
+    a.download = `${invoiceNo}.html`;
     a.click();
     URL.revokeObjectURL(url);
     addNotification({
       title: 'Invoice Downloaded',
-      description: `Invoice ${invoiceNo} exported successfully.`,
+      description: `Printable invoice ${invoiceNo}.html exported successfully.`,
       type: 'success',
     });
   };
 
-  const handleSavePaymentMethod = async () => {
+  const handleDownloadAllInvoices = () => {
+    if (invoicesList.length === 0) return;
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = [
+      ['Invoice #', 'Date', 'Description', 'Amount', 'Method', 'Status'].map(esc).join(','),
+      ...invoicesList.map((inv) =>
+        [inv.invoiceNo, inv.date, inv.description, inv.amount, inv.method, inv.status].map(esc).join(',')
+      ),
+    ].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `VidyaFloww_Invoices_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addNotification({
+      title: 'Invoices Exported',
+      description: `Downloaded ${invoicesList.length} invoice records as CSV.`,
+      type: 'success',
+    });
+  };
+
+  const handleSavePaymentMethod = async (silent = false): Promise<boolean> => {
     const digits = cardNumber.replace(/\D/g, '');
     const last4 = digits.slice(-4);
     if (last4.length !== 4) {
       addNotification({ title: 'Invalid Card', description: 'Please enter a valid 4+ digit card number.', type: 'error' });
-      return;
+      return false;
     }
+    const detectedBrand = digits.startsWith('5') ? 'MASTERCARD' : digits.startsWith('3') ? 'AMEX' : 'VISA';
     try {
       await apiClient.post('/platform/subscription/payment-method/', {
-        brand: 'VISA',
+        brand: detectedBrand,
         last4,
       });
       await loadSubscription();
       setIsUpdateCardModalOpen(false);
-      addNotification({
-        title: 'Payment Method Updated',
-        description: `Corporate card ending in ${last4} saved to subscription billing.`,
-        type: 'success',
-      });
+      if (!silent) {
+        addNotification({
+          title: 'Payment Method Updated',
+          description: `Corporate ${detectedBrand} card ending in ${last4} saved to subscription billing.`,
+          type: 'success',
+        });
+      }
+      return true;
     } catch (err) {
       addNotification({
         title: 'Update Failed',
         description: err instanceof Error ? err.message : 'Unable to update payment method.',
         type: 'error',
       });
+      return false;
     }
   };
 
   const handleProcessEarlyPayment = async () => {
     setIsProcessingPayment(true);
     try {
-      await handleSavePaymentMethod();
+      const ok = await handleSavePaymentMethod(true);
+      if (!ok) return;
       setIsPayEarlyModalOpen(false);
       addNotification({
         title: isHindi ? 'रिन्यूअल अनुरोध दर्ज' : 'Renewal Request Logged',
@@ -212,7 +269,9 @@ function LicenseManagementPage() {
                   {schoolProfile.name}
                 </h2>
                 <VFBadge variant="success" className="text-[10px] font-bold font-mono py-0.5 rounded-[3px]">
-                  Enterprise Active
+                  {subscriptionData?.plan_name
+                    ? `${subscriptionData.plan_name} · ${subscriptionData.status || 'Active'}`
+                    : 'Enterprise Active'}
                 </VFBadge>
               </div>
               <p className="text-xs text-muted-foreground font-medium mt-0.5">
@@ -226,10 +285,12 @@ function LicenseManagementPage() {
               <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
                 {isHindi ? 'वैधता:' : 'Valid Until:'}
               </span>
-              <span className="font-mono font-bold text-foreground">March 31, 2027</span>
-              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-[2px] bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                225 Days
-              </span>
+              <span className="font-mono font-bold text-foreground">{validUntilLabel}</span>
+              {remainingDays !== null && (
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-[2px] bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
+                  {remainingDays} Days
+                </span>
+              )}
             </div>
 
             {/* Early Payment / Renewal Button */}
@@ -262,7 +323,9 @@ function LicenseManagementPage() {
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               {isHindi ? 'डिफ़ॉल्ट पेमेंट कार्ड' : 'Default Payment'}
             </span>
-            <span className="text-xs sm:text-sm font-extrabold text-foreground font-mono">Visa •••• 4242</span>
+            <span className="text-xs sm:text-sm font-extrabold text-foreground font-mono">
+              {paymentBrand} •••• {paymentLast4}
+            </span>
           </div>
           <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
@@ -299,7 +362,11 @@ function LicenseManagementPage() {
                 Enterprise Key Serial
               </span>
               <span className="text-xs sm:text-sm font-mono font-extrabold text-foreground tracking-wider">
-                {showKey ? licenseKey : 'VFL-••••-••••-CBSE-••••-DELHI'}
+                {!hasLicenseKey
+                  ? 'Not Provisioned'
+                  : showKey
+                  ? licenseKey
+                  : `${subscriptionData!.license_key_prefix!.slice(0, 4)}-••••-••••-••••`}
               </span>
             </div>
 
@@ -307,6 +374,7 @@ function LicenseManagementPage() {
               <VFButton
                 size="sm"
                 variant="outline"
+                disabled={!hasLicenseKey}
                 onClick={() => setShowKey(!showKey)}
                 className="h-8 px-2.5 text-xs font-bold rounded-[4px]"
                 leftIcon={showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -316,6 +384,7 @@ function LicenseManagementPage() {
               <VFButton
                 size="sm"
                 variant={copied ? "success" : "outline"}
+                disabled={!hasLicenseKey}
                 onClick={handleCopyKey}
                 className={cn(
                   "h-8 px-3 text-xs font-bold rounded-[4px]",
@@ -344,7 +413,7 @@ function LicenseManagementPage() {
           <div className="p-3 rounded-[4px] bg-white border border-border flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="h-8 w-11 rounded-[4px] bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-[10px] font-black text-slate-900 font-mono shrink-0 shadow-xs">
-                VISA
+                {paymentBrand.slice(0, 4)}
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -389,17 +458,12 @@ function LicenseManagementPage() {
           <VFButton
             size="sm"
             variant="outline"
+            disabled={invoicesList.length === 0}
             className="h-8 px-3 text-xs font-bold rounded-[4px]"
             leftIcon={<Download className="h-3.5 w-3.5" />}
-            onClick={() => {
-              addNotification({
-                title: 'Archive Export Started',
-                description: 'All past invoices compiled into ZIP package.',
-                type: 'success',
-              });
-            }}
+            onClick={handleDownloadAllInvoices}
           >
-            {isHindi ? 'सभी डाउनलोड करें' : 'Download All Invoices'}
+            {isHindi ? 'सभी डाउनलोड करें' : 'Export Invoices (CSV)'}
           </VFButton>
         }
         className="bg-slate-50 border-border/90"
@@ -419,7 +483,14 @@ function LicenseManagementPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60 text-foreground font-medium">
-              {invoicesList.map((inv) => (
+              {invoicesList.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-xs text-muted-foreground">
+                    {isHindi ? 'अभी कोई टैक्स इनवॉइस उपलब्ध नहीं है।' : 'No tax invoices recorded for this subscription yet.'}
+                  </td>
+                </tr>
+              ) : (
+                invoicesList.map((inv) => (
                 <tr key={inv.id} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
                   <td className="py-2.5 px-3 font-mono font-bold text-foreground">{inv.invoiceNo}</td>
                   <td className="py-2.5 px-3 font-mono text-muted-foreground">{inv.date}</td>
@@ -427,8 +498,19 @@ function LicenseManagementPage() {
                   <td className="py-2.5 px-3 font-mono font-extrabold text-foreground">{inv.amount}</td>
                   <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground">{inv.method}</td>
                   <td className="py-2.5 px-3 text-center">
-                    <VFBadge variant="success" className="font-mono text-[10px] font-bold rounded-[3px] py-0.5 gap-1">
-                      <Check className="h-3 w-3" /> {inv.status}
+                    <VFBadge
+                      variant={
+                        inv.status === 'Paid'
+                          ? 'success'
+                          : inv.status === 'Failed'
+                          ? 'danger'
+                          : inv.status === 'Processing'
+                          ? 'warning'
+                          : 'outline'
+                      }
+                      className="font-mono text-[10px] font-bold rounded-[3px] py-0.5 gap-1"
+                    >
+                      {inv.status === 'Paid' && <Check className="h-3 w-3" />} {inv.status}
                     </VFBadge>
                   </td>
                   <td className="py-2.5 px-3 text-center">
@@ -439,11 +521,12 @@ function LicenseManagementPage() {
                       className="h-7 px-2.5 text-xs font-bold rounded-[4px] text-primary border-primary/40 hover:bg-primary/10 mx-auto"
                       leftIcon={<Download className="h-3 w-3" />}
                     >
-                      PDF
+                      Invoice
                     </VFButton>
                   </td>
                 </tr>
-              ))}
+              ))
+              )}
             </tbody>
           </table>
         </div>
@@ -530,7 +613,7 @@ function LicenseManagementPage() {
             <VFButton
               size="sm"
               className="rounded-[4px]"
-              onClick={handleSavePaymentMethod}
+              onClick={() => handleSavePaymentMethod(false)}
             >
               Save Payment Method
             </VFButton>

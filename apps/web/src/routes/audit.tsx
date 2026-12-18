@@ -37,9 +37,10 @@ interface AuditLogEntry {
   timestamp: string;
   actor: string;
   role: string;
+  rawId: string;
   action: string;
   target: string;
-  category: 'Auth' | 'Students' | 'Exams' | 'Finance' | 'Settings' | 'Gate';
+  category: 'Auth' | 'Students' | 'Exams' | 'Finance' | 'Settings' | 'Gate' | 'Permissions' | 'Storage';
   ip: string;
   status: 'Success' | 'Warning' | 'Blocked';
 }
@@ -61,6 +62,8 @@ const CATEGORY_OPTIONS = [
   { label: 'Exams & Grades', value: 'Exams' },
   { label: 'Finance & Fees', value: 'Finance' },
   { label: 'Settings & Branding', value: 'Settings' },
+  { label: 'Permissions & RBAC', value: 'Permissions' },
+  { label: 'Storage & Files', value: 'Storage' },
   { label: 'Gate Biometrics', value: 'Gate' },
 ];
 
@@ -79,51 +82,69 @@ function AuditLogPage() {
 
   // Filters State
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [debouncedSearch, setDebouncedSearch] = React.useState('');
   const [selectedRoleFilter, setSelectedRoleFilter] = React.useState<string>('All');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = React.useState<string>('All');
   const [selectedStatusFilter, setSelectedStatusFilter] = React.useState<string>('All');
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // Live server audit log state (zero simulated/fake events)
   const [liveStreamLogs, setLiveStreamLogs] = React.useState<AuditLogEntry[]>([]);
   const [isLoadingLogs, setIsLoadingLogs] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  const fetchSeqRef = React.useRef(0);
 
   const fetchAuditEvents = React.useCallback(async () => {
     if (!getAuthToken()) {
       setIsLoadingLogs(false);
       return;
     }
+    const seq = ++fetchSeqRef.current;
     setIsLoadingLogs(true);
     setLoadError(null);
     try {
       const params: Record<string, string> = {};
       if (selectedCategoryFilter !== 'All') params.category = selectedCategoryFilter;
       if (selectedStatusFilter !== 'All') params.status = selectedStatusFilter;
-      if (searchQuery.trim()) params.search = searchQuery.trim();
+      if (debouncedSearch) params.search = debouncedSearch;
       const res = await apiClient.get('/audit/events/', { params });
+      if (seq !== fetchSeqRef.current) return;
       const rows = res.data?.results ?? res.data?.data ?? [];
-      const mapped: AuditLogEntry[] = (Array.isArray(rows) ? rows : []).map((r: Record<string, unknown>) => ({
-        id: String(r.id ?? '').slice(0, 8).toUpperCase(),
-        timestamp: r.created_at ? new Date(String(r.created_at)).toLocaleString('en-IN') : '—',
-        actor: String(r.actor_name || 'System'),
-        role: String(r.actor_role_label || 'Staff'),
-        action: String(r.action || 'EVENT'),
-        target: `${r.target_type || 'Resource'} ${r.target_id || ''}`.trim(),
-        category: (['Auth', 'Students', 'Exams', 'Finance', 'Settings', 'Gate'].includes(String(r.category))
-          ? String(r.category)
-          : 'Settings') as AuditLogEntry['category'],
-        ip: String(r.ip_address || '127.0.0.1'),
-        status: (['Success', 'Warning', 'Blocked'].includes(String(r.status))
-          ? String(r.status)
-          : 'Success') as AuditLogEntry['status'],
-      }));
+      const validCategories = ['Auth', 'Students', 'Exams', 'Finance', 'Settings', 'Gate', 'Permissions', 'Storage'];
+      const mapped: AuditLogEntry[] = (Array.isArray(rows) ? rows : []).map((r: Record<string, unknown>, idx: number) => {
+        const rawId = String(r.id ?? `row-${idx}`);
+        return {
+          rawId,
+          id: rawId.slice(0, 8).toUpperCase(),
+          timestamp: r.created_at ? new Date(String(r.created_at)).toLocaleString('en-IN') : '—',
+          actor: String(r.actor_name || 'System'),
+          role: String(r.actor_role_label || 'Staff'),
+          action: String(r.action || 'EVENT'),
+          target: `${r.target_type || 'Resource'} ${r.target_id || ''}`.trim(),
+          category: (validCategories.includes(String(r.category))
+            ? String(r.category)
+            : 'Settings') as AuditLogEntry['category'],
+          ip: r.ip_address ? String(r.ip_address) : '—',
+          status: (['Success', 'Warning', 'Blocked'].includes(String(r.status))
+            ? String(r.status)
+            : 'Success') as AuditLogEntry['status'],
+        };
+      });
       setLiveStreamLogs(mapped);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Unable to load audit events.');
+      if (seq === fetchSeqRef.current) {
+        setLoadError(err instanceof Error ? err.message : 'Unable to load audit events.');
+      }
     } finally {
-      setIsLoadingLogs(false);
+      if (seq === fetchSeqRef.current) {
+        setIsLoadingLogs(false);
+      }
     }
-  }, [selectedCategoryFilter, selectedStatusFilter, searchQuery]);
+  }, [selectedCategoryFilter, selectedStatusFilter, debouncedSearch]);
 
   React.useEffect(() => {
     fetchAuditEvents();
@@ -199,14 +220,25 @@ function AuditLogPage() {
               <Terminal className="h-3.5 w-3.5 text-emerald-700" />
               <span>{isHindi ? 'ऑडिट लॉग रजिस्टर' : 'Audit Logs & Activity Trail'}</span>
             </div>
-            <VFBadge variant="success" className="text-[10px] font-mono font-bold">
-              Live Stream Active
+            <VFBadge variant="outline" className="text-[10px] font-mono font-bold">
+              {filteredLogs.length} Events
             </VFBadge>
           </div>
         </div>
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <VFButton
+            size="sm"
+            variant="outline"
+            onClick={fetchAuditEvents}
+            disabled={isLoadingLogs}
+            className="h-8 px-3 text-xs font-bold rounded-[4px]"
+            leftIcon={<RotateCcw className={isLoadingLogs ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />}
+          >
+            {isHindi ? 'रिफ्रेश' : 'Refresh'}
+          </VFButton>
+
           <Link to="/security">
             <VFButton
               size="sm"
@@ -221,6 +253,7 @@ function AuditLogPage() {
           <VFButton
             size="sm"
             variant="outline"
+            disabled={isLoadingLogs || filteredLogs.length === 0}
             onClick={handleExportAuditLogs}
             className="h-8 px-3.5 text-xs font-bold rounded-[4px]"
             leftIcon={<Download className="h-3.5 w-3.5" />}
@@ -292,6 +325,7 @@ function AuditLogPage() {
               <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'उपयोगकर्ता' : 'Actor Details'}</VFTableHeaderCell>
               <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'रोल' : 'Role Tier'}</VFTableHeaderCell>
               <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'कार्रवाई' : 'Action Performed'}</VFTableHeaderCell>
+              <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'श्रेणी' : 'Category'}</VFTableHeaderCell>
               <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'टारगेट मॉड्यूल' : 'Target Scope'}</VFTableHeaderCell>
               <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground font-mono">{isHindi ? 'क्लाइंट आईपी' : 'Client IP'}</VFTableHeaderCell>
               <VFTableHeaderCell className="py-3 px-4 text-xs font-bold text-muted-foreground text-right">{t('col.status')}</VFTableHeaderCell>
@@ -300,19 +334,19 @@ function AuditLogPage() {
           <VFTableBody>
             {isLoadingLogs ? (
               <VFTableRow>
-                <VFTableCell colSpan={8} className="text-center py-12 text-muted-foreground font-semibold">
+                <VFTableCell colSpan={9} className="text-center py-12 text-muted-foreground font-semibold">
                   {isHindi ? 'ऑडिट इवेंट्स लोड हो रहे हैं...' : 'Loading live audit events...'}
                 </VFTableCell>
               </VFTableRow>
             ) : loadError ? (
               <VFTableRow>
-                <VFTableCell colSpan={8} className="text-center py-12 text-rose-700 font-semibold">
+                <VFTableCell colSpan={9} className="text-center py-12 text-rose-700 font-semibold">
                   {loadError}
                 </VFTableCell>
               </VFTableRow>
             ) : filteredLogs.length > 0 ? (
               filteredLogs.map((log) => (
-                <VFTableRow key={log.id} className="hover:bg-slate-100">
+                <VFTableRow key={log.rawId} className="hover:bg-slate-100">
                   <VFTableCell className="py-3 px-4 font-mono font-bold text-primary text-xs">{log.id}</VFTableCell>
                   <VFTableCell className="py-3 px-3 text-muted-foreground whitespace-nowrap text-xs">{log.timestamp}</VFTableCell>
                   <VFTableCell className="py-3 px-3 font-bold text-foreground text-xs">{log.actor}</VFTableCell>
@@ -322,6 +356,11 @@ function AuditLogPage() {
                     </VFBadge>
                   </VFTableCell>
                   <VFTableCell className="py-3 px-3 font-semibold text-foreground text-xs">{log.action}</VFTableCell>
+                  <VFTableCell className="py-3 px-3">
+                    <VFBadge variant="outline" className="text-[10px] font-mono">
+                      {log.category}
+                    </VFBadge>
+                  </VFTableCell>
                   <VFTableCell className="py-3 px-3 text-muted-foreground text-xs">{log.target}</VFTableCell>
                   <VFTableCell className="py-3 px-3 font-mono text-[11px] text-foreground">{log.ip}</VFTableCell>
                   <VFTableCell className="py-3 px-4 text-right">
@@ -329,14 +368,18 @@ function AuditLogPage() {
                       variant={log.status === 'Success' ? 'success' : log.status === 'Blocked' ? 'danger' : 'warning'}
                       className="text-[10px] font-bold"
                     >
-                      {log.status === 'Success' ? (isHindi ? 'सफल' : 'Success') : log.status === 'Blocked' ? (isHindi ? 'ब्लॉक' : 'Blocked') : log.status}
+                      {log.status === 'Success'
+                        ? (isHindi ? 'सफल' : 'Success')
+                        : log.status === 'Blocked'
+                        ? (isHindi ? 'ब्लॉक' : 'Blocked')
+                        : (isHindi ? 'चेतावनी' : 'Warning')}
                     </VFBadge>
                   </VFTableCell>
                 </VFTableRow>
               ))
             ) : (
               <VFTableRow>
-                <VFTableCell colSpan={8} className="text-center py-12 text-muted-foreground font-semibold">
+                <VFTableCell colSpan={9} className="text-center py-12 text-muted-foreground font-semibold">
                   {isHindi ? 'वर्तमान फ़िल्टर से मेल खाता कोई सुरक्षा ऑडिट इवेंट नहीं मिला।' : 'No security audit events matching current filter criteria.'}
                 </VFTableCell>
               </VFTableRow>

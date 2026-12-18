@@ -150,11 +150,11 @@ const DAY_THEMES: Record<string, { label: string; text: string; bg: string; bord
   },
   Sunday: {
     label: 'Sunday',
-    text: 'text-lime-400',
+    text: 'text-lime-700',
     bg: 'bg-lime-500/10',
     border: 'border-lime-500/30',
-    bar: 'bg-lime-400',
-    badgeBg: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
+    bar: 'bg-lime-600',
+    badgeBg: 'bg-lime-500/15 text-lime-700 border-lime-500/30',
   },
 };
 
@@ -268,7 +268,7 @@ const INITIAL_ROOM_LOAD: RoomLoad[] = [
 ];
 
 function TimetablePage() {
-  const { addNotification } = useGlobalStore();
+  const { addNotification, activeSession } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.timetable') + ' \u2013 VidyaFloww'; }, [t]);
@@ -460,7 +460,8 @@ function TimetablePage() {
 
   const handleCreateProxy = async () => {
     if (!newAbsentTeacher || !newProxyTeacher) return;
-    const periodNum = parseInt(String(newProxyPeriod).replace(/\D/g, ''), 10) || 1;
+    const periodMatch = String(newProxyPeriod).match(/Period\s+(\d+)/i);
+    const periodNum = periodMatch ? parseInt(periodMatch[1], 10) : 1;
     const todayIso = new Date().toISOString().slice(0, 10);
     try {
       await apiClient.post(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS, {
@@ -470,6 +471,7 @@ function TimetablePage() {
         subject_name: newProxySubject,
         absent_teacher_name: newAbsentTeacher,
         substitute_teacher_name: newProxyTeacher,
+        room_label: newProxyRoom,
         reason: newProxyReason,
       });
       await loadTimetable();
@@ -515,7 +517,7 @@ function TimetablePage() {
 
         const csvContent =
           `"Academic Timetable Matrix - ${selectedClass.replace(/"/g, '""')}"\n` +
-          `"Class Teacher: ${classTeacher.replace(/"/g, '""')}","Academic Year: 2026-2027","Institution: VidyaFloww"\n\n` +
+          `"Class Teacher: ${classTeacher.replace(/"/g, '""')}","Academic Year: ${activeSession}","Institution: VidyaFloww"\n\n` +
           [headers.map((h) => escapeCsvCell(h)).join(','), ...rows.map((r) => r.map((cell) => escapeCsvCell(cell)).join(','))].join('\n');
 
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -559,7 +561,7 @@ function TimetablePage() {
               <body>
                 <div class="header">
                   <div class="school-name">VidyaFloww Academic Timetable</div>
-                  <div class="sub">Official Weekly Class Timetable · Session 2026–2027</div>
+                  <div class="sub">Official Weekly Class Timetable · Session ${escapeHtml(activeSession)}</div>
                 </div>
                 <div class="meta-row">
                   <div><strong>Class Section:</strong> ${escapeHtml(selectedClass)}</div>
@@ -630,15 +632,15 @@ function TimetablePage() {
           });
         });
         const csvContent =
-          `"Academic Timetable Matrix - ${selectedClass}"\n` +
-          `"Class Teacher: ${classTeacher}","Academic Year: 2026-2027"\n\n` +
-          [headers.join(','), ...rows.map((r) => r.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(','))].join('\n');
+          `"Academic Timetable Matrix - ${selectedClass.replace(/"/g, '""')}"\n` +
+          `"Class Teacher: ${classTeacher.replace(/"/g, '""')}","Academic Year: ${activeSession}"\n\n` +
+          [headers.map((h) => escapeCsvCell(h)).join(','), ...rows.map((r) => r.map((cell) => escapeCsvCell(cell)).join(','))].join('\n');
         zip.file(`Timetable_${selectedClass.replace(/\s+/g, '_')}_Matrix.csv`, csvContent);
 
         // 2. Schedule JSON
         zip.file(`Class_Schedule_${selectedClass.replace(/\s+/g, '_')}.json`, JSON.stringify({
           institution: 'VidyaFloww International Academy',
-          academicSession: '2026-2027',
+          academicSession: activeSession,
           classSection: selectedClass,
           classTeacher,
           workingDays: activeDays,
@@ -704,7 +706,9 @@ function TimetablePage() {
               <School className="h-4 w-4 text-slate-600 shrink-0" />
               <span className="font-medium text-slate-600">{t('teachers.classTeacher')}:</span>
               <span className="font-bold text-slate-900">{classTeacher}</span>
-              <span className="text-slate-600 font-mono">(Room 101)</span>
+              <span className="text-slate-600 font-mono">
+                ({scheduleData.Monday?.[0]?.room || 'Homeroom'})
+              </span>
             </div>
           </div>
 
@@ -732,7 +736,7 @@ function TimetablePage() {
               onClick={() => setIsWorkloadDrawerOpen(true)}
             >
               {t('nav.teachers')}
-              <span className="ml-1 px-1.5 py-0.2 text-[10px] font-mono font-bold bg-slate-100 text-slate-700 rounded">
+              <span className="ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 text-slate-700 rounded">
                 {substitutionsList.length}
               </span>
             </VFButton>
@@ -761,7 +765,7 @@ function TimetablePage() {
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-slate-900 text-xs font-black uppercase tracking-wider truncate">{p.name}</span>
-                  <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200 shrink-0">
+                  <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
                     {p.duration}
                   </span>
                 </div>
@@ -1386,7 +1390,12 @@ function TimetablePage() {
               )}
 
               <div className="space-y-2.5">
-                {substitutionsList.map((sub) => (
+                {substitutionsList.length === 0 ? (
+                  <div className="p-6 rounded-[4px] bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                    No proxy substitutions scheduled today.
+                  </div>
+                ) : (
+                  substitutionsList.map((sub) => (
                   <div
                     key={sub.id}
                     className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -1454,7 +1463,8 @@ function TimetablePage() {
                       </button>
                     </div>
                   </div>
-                ))}
+                ))
+                )}
               </div>
             </div>
           )}
@@ -1527,7 +1537,7 @@ function TimetablePage() {
                   </p>
                 </div>
                 <span className="text-xs font-mono text-slate-600 px-2 py-0.5 rounded bg-slate-100 border border-slate-200">
-                  6 Facilities Monitored
+                  {roomList.length} Facilities Monitored
                 </span>
               </div>
 

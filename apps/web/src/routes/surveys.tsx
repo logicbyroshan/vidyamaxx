@@ -113,26 +113,86 @@ function SurveysManagementPage() {
   const [surveyAudience, setSurveyAudience] = React.useState<'Parents' | 'Students' | 'Faculty' | 'All Community'>('Parents');
   const [surveyCategory, setSurveyCategory] = React.useState('Academic & Student Welfare');
   const [surveyTarget, setSurveyTarget] = React.useState('500');
+  const [isSubmittingSurvey, setIsSubmittingSurvey] = React.useState(false);
 
-  const handleCreateSurvey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!surveyTitle.trim()) return;
+  const activeSurveys = React.useMemo(
+    () => surveys.filter((s) => s.status === 'Active'),
+    [surveys]
+  );
 
-    const code = `SURV-${Math.floor(100 + Math.random() * 900)}`;
+  const archivedRows = React.useMemo(() => {
+    const completedLive: HistoricalSurvey[] = surveys
+      .filter((s) => s.status === 'Completed')
+      .map((s) => ({
+        id: s.id,
+        title: s.title,
+        audience: s.targetAudience,
+        completedDate: s.endDate,
+        totalResponses: s.responsesCount,
+        finalRating: s.satisfactionScore,
+        reportUrl: '#',
+      }));
+    return completedLive.length > 0 ? completedLive : archives;
+  }, [surveys, archives]);
+
+  const handleDownloadArchiveSummary = (a: HistoricalSurvey) => {
+    const headers = ['Survey ID', 'Title', 'Audience', 'Completed Date', 'Total Responses', 'Final Rating'];
+    const escapeCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = [
+      headers.map(escapeCell).join(','),
+      [a.id, a.title, a.audience, a.completedDate, a.totalResponses, a.finalRating].map(escapeCell).join(','),
+    ].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${a.id.replace(/[^a-zA-Z0-9_-]/g, '_')}_Summary.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    addNotification({
+      title: isHindi ? 'रिपोर्ट डाउनलोड हुई' : 'Report Downloaded',
+      description: `${a.title} summary exported as CSV.`,
+      type: 'success',
+    });
+  };
+
+  const handleCreateSurvey = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!surveyTitle.trim()) {
+      addNotification({
+        title: isHindi ? 'टाइटल आवश्यक है' : 'Title Required',
+        description: isHindi ? 'कृपया सर्वे का टाइटल दर्ज करें।' : 'Please enter a title for the survey campaign.',
+        type: 'warning',
+      });
+      return;
+    }
+    if (isSubmittingSurvey) return;
+    setIsSubmittingSurvey(true);
+
+    const code = `SURV-${Date.now().toString().slice(-4)}`;
+    const parsedTarget = Math.max(1, parseInt(surveyTarget, 10) || 500);
+    const defaultCloseDate = new Date(Date.now() + 30 * 86400000).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
     try {
       await apiClient.post(API_ENDPOINTS.ENGAGEMENT.SURVEYS, {
         survey_code: code,
         title: surveyTitle.trim(),
         target_audience: surveyAudience,
         category: surveyCategory,
-        total_target: parseInt(surveyTarget, 10) || 500,
+        total_target: parsedTarget,
         status: 'Active',
-        end_date_label: '30 Sep 2026',
+        end_date_label: defaultCloseDate,
         key_finding: 'Survey initialized. Accepting community responses.',
       });
       await loadSurveys();
       setIsNewSurveyModalOpen(false);
       setSurveyTitle('');
+      setSurveyTarget('500');
       addNotification({
         title: isHindi ? 'न्यू सर्वे पब्लिश हुआ' : 'Survey Published',
         description: `Survey "${surveyTitle.trim()}" persisted and active for ${surveyAudience}.`,
@@ -144,6 +204,8 @@ function SurveysManagementPage() {
         description: err instanceof Error ? err.message : 'Unable to create survey campaign.',
         type: 'error',
       });
+    } finally {
+      setIsSubmittingSurvey(false);
     }
   };
 
@@ -160,7 +222,7 @@ function SurveysManagementPage() {
               onClick={() => setActiveTab('active')}
               className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
                 activeTab === 'active'
-                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
+                  ? 'bg-white text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -173,7 +235,7 @@ function SurveysManagementPage() {
               onClick={() => setActiveTab('results')}
               className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
                 activeTab === 'results'
-                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
+                  ? 'bg-white text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -191,7 +253,7 @@ function SurveysManagementPage() {
             className="h-8 px-3.5 text-xs font-bold shadow-xs rounded-[4px]"
             leftIcon={<Plus className="h-3.5 w-3.5" />}
           >
-            {isHindi ? '+ न्यू सर्वे क्रिएट करें' : '+ Create Survey'}
+            {isHindi ? 'न्यू सर्वे क्रिएट करें' : 'Create Survey'}
           </VFButton>
         </div>
       </div>
@@ -201,9 +263,29 @@ function SurveysManagementPage() {
           ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'active' && (
         <div className="flex-1 min-h-0 flex flex-col space-y-4">
+          {activeSurveys.length === 0 ? (
+            <div className="p-10 rounded-[4px] border border-dashed border-border bg-white text-center space-y-2.5">
+              <p className="text-sm font-bold text-foreground">
+                {isHindi ? 'कोई एक्टिव सर्वे नहीं है' : 'No Active Surveys Running'}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {isHindi
+                  ? 'पेरेंट्स, स्टूडेंट्स या फैकल्टी से फीडबैक लेने के लिए नया सर्वे बनाएं।'
+                  : 'Launch a new institutional survey to gather feedback from parents, students, or faculty.'}
+              </p>
+              <VFButton
+                size="sm"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                onClick={() => setIsNewSurveyModalOpen(true)}
+                className="rounded-[4px]"
+              >
+                {isHindi ? 'न्यू सर्वे क्रिएट करें' : 'Create Survey'}
+              </VFButton>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {surveys.map((s) => {
-              const progressPct = Math.round((s.responsesCount / s.totalTarget) * 100);
+            {activeSurveys.map((s) => {
+              const progressPct = s.totalTarget > 0 ? Math.round((s.responsesCount / s.totalTarget) * 100) : 0;
 
               return (
                 <div
@@ -252,15 +334,23 @@ function SurveysManagementPage() {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(getSubsystemUrl(SUBSYSTEMS.PORTAL, `/survey/${s.id.toLowerCase()}`));
-                          addNotification({
-                            title: isHindi ? 'सर्वे लिंक कॉपी हुआ' : 'Survey Link Copied',
-                            description: 'Shareable poll URL copied to clipboard.',
-                            type: 'info',
-                          });
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(getSubsystemUrl(SUBSYSTEMS.PORTAL, `/survey/${s.id.toLowerCase()}`));
+                            addNotification({
+                              title: isHindi ? 'सर्वे लिंक कॉपी हुआ' : 'Survey Link Copied',
+                              description: 'Shareable poll URL copied to clipboard.',
+                              type: 'info',
+                            });
+                          } catch {
+                            addNotification({
+                              title: 'Clipboard Unavailable',
+                              description: 'Could not copy link automatically. Please check browser permissions.',
+                              type: 'warning',
+                            });
+                          }
                         }}
-                        className="h-7 px-2.5 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="h-7 px-2.5 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
                         title="Copy Shareable Link"
                       >
                         <Copy className="h-3.5 w-3.5" />
@@ -269,7 +359,7 @@ function SurveysManagementPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedSurvey(s)}
-                        className="h-7 px-3 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="h-7 px-3 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <span>{isHindi ? 'इनसाइट्स' : 'Insights'}</span>
                       </button>
@@ -279,6 +369,7 @@ function SurveysManagementPage() {
               );
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -342,7 +433,7 @@ function SurveysManagementPage() {
                 </p>
               </div>
               <VFBadge variant="outline" className="font-mono text-xs px-2.5 py-1 rounded-[3px]">
-                3 Archived Audits
+                {archivedRows.length} Archived Audits
               </VFBadge>
             </div>
             <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full">
@@ -359,7 +450,7 @@ function SurveysManagementPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {archives.map((a) => (
+                  {archivedRows.map((a) => (
                     <tr key={a.id} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
                       <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground text-center">{a.id}</td>
                       <td className="py-2.5 px-3 font-bold text-foreground text-xs sm:text-sm max-w-[220px] sm:max-w-[280px] truncate" title={a.title}>{a.title}</td>
@@ -370,17 +461,11 @@ function SurveysManagementPage() {
                       <td className="py-2.5 px-3 text-center">
                         <button
                           type="button"
-                          onClick={() => {
-                            addNotification({
-                              title: isHindi ? 'रिपोर्ट डाउनलोड' : 'Downloading Report',
-                              description: `${a.title} summary PDF report.`,
-                              type: 'info',
-                            });
-                          }}
-                          className="px-2.5 py-1 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer mx-auto"
+                          onClick={() => handleDownloadArchiveSummary(a)}
+                          className="px-2.5 py-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer mx-auto"
                         >
                           <Download className="h-3.5 w-3.5" />
-                          <span>PDF</span>
+                          <span>CSV</span>
                         </button>
                       </td>
                     </tr>
@@ -411,10 +496,13 @@ function SurveysManagementPage() {
             </VFButton>
             <VFButton
               size="sm"
-              onClick={handleCreateSurvey}
+              disabled={!surveyTitle.trim() || isSubmittingSurvey}
+              onClick={() => handleCreateSurvey()}
               className="rounded-[3px]"
             >
-              {isHindi ? 'सर्वे पब्लिश करें' : 'Publish Survey'}
+              {isSubmittingSurvey
+                ? (isHindi ? 'पब्लिश हो रहा है...' : 'Publishing...')
+                : (isHindi ? 'सर्वे पब्लिश करें' : 'Publish Survey')}
             </VFButton>
           </div>
         }
@@ -456,6 +544,7 @@ function SurveysManagementPage() {
               </label>
               <input
                 type="number"
+                min={1}
                 value={surveyTarget}
                 onChange={(e) => setSurveyTarget(e.target.value)}
                 placeholder="500"

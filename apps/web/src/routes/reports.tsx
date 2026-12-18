@@ -346,6 +346,15 @@ function ReportsPage() {
     document.title = t('page.reports') + ' – VidyaFloww';
   }, [t]);
 
+  const normalizeDomain = (raw: string): DomainType => {
+    const k = String(raw || '').toLowerCase();
+    if (k === 'staff') return 'faculty';
+    if (k === 'finance') return 'fees';
+    if (k === 'academics') return 'examinations';
+    if (k in DOMAINS) return k as DomainType;
+    return 'students';
+  };
+
   // Catalog Table State
   const [reports, setReports] = React.useState<ReportCatalogItem[]>(INITIAL_CATALOG);
   const [categoryFilter, setCategoryFilter] = React.useState<string>('All');
@@ -357,7 +366,7 @@ function ReportsPage() {
       const rows = extractApiList<{
         id: string;
         report_code: string;
-        domain: DomainType;
+        domain: string;
         title: string;
         export_format: string;
         row_count: number;
@@ -368,11 +377,11 @@ function ReportsPage() {
           id: r.id,
           code: r.report_code,
           name: r.title,
-          domain: r.domain || 'students',
+          domain: normalizeDomain(r.domain),
           format: (r.export_format || 'csv').toUpperCase(),
           frequency: 'On-Demand Export',
           lastGenerated: r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : 'Synced',
-          size: `${Math.max(4, r.row_count || 1)}.0 KB`,
+          size: `${r.row_count ?? 0} rows`,
           status: 'Compiled',
         }))
       );
@@ -396,11 +405,20 @@ function ReportsPage() {
     DOMAINS.students.columns.map((c) => c.key)
   );
 
-  // When domain changes, reset columns
+  // When domain changes, reset columns and grade filter
   React.useEffect(() => {
-    const domainDef = DOMAINS[selectedDomain];
+    const domainDef = DOMAINS[selectedDomain] ?? DOMAINS.students;
     setSelectedColumnKeys(domainDef.columns.map((c) => c.key));
+    setSelectedGrade('All');
   }, [selectedDomain]);
+
+  const previewRows = React.useMemo(() => {
+    const base = [...(SAMPLE_DATA[selectedDomain] ?? [])];
+    if (selectedGrade === 'All' || selectedDomain === 'faculty') return base;
+    return base.filter((r) =>
+      String(r.grade || r.roleOrGrade || '').toLowerCase().includes(selectedGrade.toLowerCase())
+    );
+  }, [selectedDomain, selectedGrade]);
 
   // Open drawer preconfigured for a given domain
   const handleOpenDrawerWithDomain = (domain: DomainType) => {
@@ -491,7 +509,7 @@ function ReportsPage() {
     }
 
     // Persist generated report metadata to Django backend (/api/v1/analytics/reports/)
-    const reportCode = `EXP-${selectedDomain.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+    const reportCode = `EXP-${selectedDomain.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-4)}`;
     const reportTitle = `${domainDef.labelEn} (${selectedFormat.toUpperCase()})`;
     apiClient
       .post(API_ENDPOINTS.ANALYTICS.REPORTS, {
@@ -502,7 +520,13 @@ function ReportsPage() {
         row_count: rows.length,
       })
       .then(() => loadReports())
-      .catch(() => {});
+      .catch(() => {
+        addNotification({
+          title: 'Catalog Sync Notice',
+          description: 'File downloaded locally, but report history could not be saved to server.',
+          type: 'warning',
+        });
+      });
 
     setIsDrawerOpen(false);
     addNotification({
@@ -512,15 +536,44 @@ function ReportsPage() {
     });
   };
 
-  // Instant 1-click export from table row
+  // Instant 1-click export from table row (respects item.format)
   const handleInstantRowExport = (item: ReportCatalogItem) => {
-    const domainDef = DOMAINS[item.domain];
-    const rows = SAMPLE_DATA[item.domain];
+    const domainDef = DOMAINS[item.domain] ?? DOMAINS.students;
+    const rows = SAMPLE_DATA[item.domain] ?? [];
     const activeColumns = domainDef.columns;
-    const csvContent = generateCSV(activeColumns, rows);
-    const filename = `${domainDef.defaultFilename}.csv`;
+    const fmt = (item.format || 'CSV').toLowerCase();
+    let filename = `${domainDef.defaultFilename}.csv`;
 
-    downloadBlob(csvContent, filename, 'text/csv');
+    if (fmt === 'json') {
+      filename = `${domainDef.defaultFilename}.json`;
+      const jsonData = JSON.stringify(
+        {
+          institution: schoolProfile.name || 'VidyaFloww International Academy',
+          session: activeSession,
+          domain: domainDef.labelEn,
+          exportedAt: new Date().toISOString(),
+          totalRecords: rows.length,
+          records: rows,
+        },
+        null,
+        2
+      );
+      downloadBlob(jsonData, filename, 'application/json');
+    } else if (fmt === 'html') {
+      filename = `${domainDef.defaultFilename}.html`;
+      const htmlData = generatePrintableHTML(domainDef.labelEn, activeColumns, rows, {
+        session: activeSession,
+        date: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+        domain: domainDef.labelEn,
+        institutionName: schoolProfile.name,
+        affiliation: schoolProfile.affiliation,
+      });
+      downloadBlob(htmlData, filename, 'text/html');
+    } else {
+      const csvContent = generateCSV(activeColumns, rows);
+      downloadBlob(csvContent, filename, 'text/csv');
+    }
+
     addNotification({
       title: isHindi ? 'फाइल डाउनलोड शुरू' : 'Export File Downloaded',
       description: `Successfully compiled and downloaded "${filename}".`,
@@ -548,7 +601,7 @@ function ReportsPage() {
       header: isHindi ? 'रिपोर्ट शीर्षक व डोमेन' : 'Report Title & Domain',
       accessorKey: 'name',
       cell: (r: ReportCatalogItem) => {
-        const domainDef = DOMAINS[r.domain];
+        const domainDef = DOMAINS[r.domain] ?? DOMAINS.students;
         return (
           <div className="space-y-0.5">
             <p className="font-extrabold text-foreground text-sm leading-tight flex items-center gap-1.5">
@@ -585,7 +638,7 @@ function ReportsPage() {
       ),
     },
     {
-      header: isHindi ? 'फाइल साइज' : 'File Size',
+      header: isHindi ? 'रिकॉर्ड्स' : 'Records',
       accessorKey: 'size',
       cell: (r: ReportCatalogItem) => (
         <span className="text-xs font-mono font-bold text-emerald-700">{r.size}</span>
@@ -594,6 +647,7 @@ function ReportsPage() {
     {
       header: t('col.action'),
       accessorKey: 'action',
+      sortable: false,
       headerClassName: 'w-20 text-center',
       className: 'w-20 text-center',
       align: 'center',
@@ -602,7 +656,7 @@ function ReportsPage() {
           <VFButton
             size="icon"
             variant="outline"
-            className="h-7 w-7 rounded-[4px] bg-slate-100 hover:bg-slate-100 border-border text-foreground shadow-xs shrink-0"
+            className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-100 border-border text-foreground shadow-xs shrink-0"
             title={isHindi ? 'डाउनलोड' : 'Download Report'}
             aria-label={isHindi ? 'डाउनलोड' : 'Download Report'}
             onClick={() => handleInstantRowExport(r)}
@@ -612,7 +666,7 @@ function ReportsPage() {
           <VFButton
             size="icon"
             variant="outline"
-            className="h-7 w-7 rounded-[4px] bg-slate-100 hover:bg-slate-100 border-border text-slate-600 hover:text-foreground shadow-xs transition-colors shrink-0 cursor-pointer"
+            className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-100 border-border text-slate-600 hover:text-foreground shadow-xs transition-colors shrink-0 cursor-pointer"
             onClick={() => handleOpenDrawerWithDomain(r.domain)}
             title={isHindi ? "कस्टम पैरामीटर कॉन्फ़िगर करें" : "Configure custom criteria"}
             aria-label={isHindi ? "कस्टम पैरामीटर कॉन्फ़िगर करें" : "Configure custom criteria"}
@@ -685,7 +739,7 @@ function ReportsPage() {
                 File: <span className="text-foreground font-semibold">{DOMAINS[selectedDomain].defaultFilename}.{selectedFormat}</span>
               </span>
               <span className="text-[10px] text-muted-foreground">
-                {SAMPLE_DATA[selectedDomain].length} records · {selectedColumnKeys.length} columns included
+                {previewRows.length} records · {selectedColumnKeys.length} columns included
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -703,7 +757,7 @@ function ReportsPage() {
                 leftIcon={<Download className="h-3.5 w-3.5" />}
                 onClick={handleExecuteExport}
               >
-                {isHindi ? 'डाउनलोड करें ⬇' : 'Download Report ⬇'}
+                {isHindi ? 'डाउनलोड करें' : 'Download Report'}
               </VFButton>
             </div>
           </div>
@@ -735,7 +789,7 @@ function ReportsPage() {
                       {isSelected && <CheckCircle2 className="h-3.5 w-3.5 text-foreground" />}
                     </div>
                     <div>
-                      <p className="font-bold text-xs text-foreground truncate">{dom.labelEn}</p>
+                      <p className="font-bold text-xs text-foreground truncate">{isHindi ? dom.labelHi : dom.labelEn}</p>
                       <p className="text-[10px] text-muted-foreground line-clamp-1">{dom.description}</p>
                     </div>
                   </button>
@@ -838,8 +892,8 @@ function ReportsPage() {
                     onClick={() => handleToggleColumn(col.key)}
                     className={`px-2.5 py-1 rounded-[3px] text-xs font-semibold flex items-center gap-1.5 border transition-all cursor-pointer ${
                       isChecked
-                        ? 'bg-slate-100 border-slate-300 text-foreground shadow-2xs'
-                        : 'bg-white border-border/70 text-muted-foreground hover:text-foreground'
+                        ? 'bg-white border-primary/50 text-foreground shadow-xs'
+                        : 'bg-slate-50 border-border/60 text-muted-foreground hover:text-foreground hover:bg-white'
                     }`}
                   >
                     <span

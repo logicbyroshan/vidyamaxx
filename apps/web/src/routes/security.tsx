@@ -55,10 +55,16 @@ function SecurityManagementPage() {
   // Security Policies State
   const [twoFactorEnforced, setTwoFactorEnforced] = React.useState(true);
   const [sessionTimeout, setSessionTimeout] = React.useState(30);
-  const [whitelistSubnet, setWhitelistSubnet] = React.useState('103.21.244.0/24');
+  const [whitelistSubnet, setWhitelistSubnet] = React.useState('');
+  const [savedPolicySnapshot, setSavedPolicySnapshot] = React.useState({
+    twoFactorEnforced: true,
+    sessionTimeout: 30,
+    whitelistSubnet: '',
+  });
   const [isEditingPolicies, setIsEditingPolicies] = React.useState(false);
+  const [pendingRevokeId, setPendingRevokeId] = React.useState<string | null>(null);
   const [liveResponsibilities, setLiveResponsibilities] = React.useState<
-    Array<{ id: string; work_division: string; actions: string[]; staff_name?: string; notes?: string }>
+    Array<{ id: string; work_division: string; actions: string[]; staff_name?: string; notes?: string; is_active?: boolean }>
   >([]);
 
   const loadSecurityData = React.useCallback(async () => {
@@ -70,16 +76,24 @@ function SecurityManagementPage() {
     if (polRes.status === 'fulfilled') {
       const p = polRes.value.data?.policy;
       if (p) {
-        setTwoFactorEnforced(Boolean(p.two_factor_enforced));
-        setSessionTimeout(Number(p.session_timeout_minutes) || 30);
-        if (Array.isArray(p.ip_whitelist_cidrs) && p.ip_whitelist_cidrs.length > 0) {
-          setWhitelistSubnet(p.ip_whitelist_cidrs.join(', '));
-        }
+        const nextTwoFactor = Boolean(p.two_factor_enforced);
+        const nextTimeout = Number(p.session_timeout_minutes) || 30;
+        const nextSubnet = Array.isArray(p.ip_whitelist_cidrs) ? p.ip_whitelist_cidrs.join(', ') : '';
+        setTwoFactorEnforced(nextTwoFactor);
+        setSessionTimeout(nextTimeout);
+        setWhitelistSubnet(nextSubnet);
+        setSavedPolicySnapshot({
+          twoFactorEnforced: nextTwoFactor,
+          sessionTimeout: nextTimeout,
+          whitelistSubnet: nextSubnet,
+        });
       }
     }
     if (respRes.status === 'fulfilled') {
       const rows = respRes.value.data?.results ?? [];
-      if (Array.isArray(rows)) setLiveResponsibilities(rows);
+      if (Array.isArray(rows)) {
+        setLiveResponsibilities(rows.filter((r: { is_active?: boolean }) => r.is_active !== false));
+      }
     }
   }, []);
 
@@ -91,6 +105,7 @@ function SecurityManagementPage() {
     try {
       await apiClient.delete(`/permissions/responsibilities/${id}/`);
       setLiveResponsibilities((prev) => prev.filter((r) => r.id !== id));
+      setPendingRevokeId(null);
       addNotification({ title: 'Responsibility Revoked', description: 'Scoped staff responsibility revoked & audited.', type: 'warning' });
     } catch (err) {
       addNotification({ title: 'Revoke Failed', description: err instanceof Error ? err.message : 'Unable to revoke.', type: 'error' });
@@ -131,6 +146,7 @@ function SecurityManagementPage() {
           .map((s) => s.trim())
           .filter(Boolean),
       });
+      setSavedPolicySnapshot({ twoFactorEnforced, sessionTimeout, whitelistSubnet });
       setIsEditingPolicies(false);
       addNotification({
         title: 'Security Policies Saved',
@@ -316,20 +332,37 @@ function SecurityManagementPage() {
         }
         description="Enforce two-factor authentication, customize session auto-timeout, and configure IP CIDR whitelist."
         actions={
-          <VFButton
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              if (isEditingPolicies) {
-                handleSavePolicies();
-              } else {
-                setIsEditingPolicies(true);
-              }
-            }}
-            className="h-8 px-3 text-xs rounded-[4px]"
-          >
-            {isEditingPolicies ? 'Save Parameters' : 'Edit Security Parameters'}
-          </VFButton>
+          <div className="flex items-center gap-2">
+            {isEditingPolicies && (
+              <VFButton
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setTwoFactorEnforced(savedPolicySnapshot.twoFactorEnforced);
+                  setSessionTimeout(savedPolicySnapshot.sessionTimeout);
+                  setWhitelistSubnet(savedPolicySnapshot.whitelistSubnet);
+                  setIsEditingPolicies(false);
+                }}
+                className="h-8 px-3 text-xs rounded-[4px]"
+              >
+                {t('action.cancel')}
+              </VFButton>
+            )}
+            <VFButton
+              size="sm"
+              variant={isEditingPolicies ? 'primary' : 'outline'}
+              onClick={() => {
+                if (isEditingPolicies) {
+                  handleSavePolicies();
+                } else {
+                  setIsEditingPolicies(true);
+                }
+              }}
+              className="h-8 px-3 text-xs rounded-[4px]"
+            >
+              {isEditingPolicies ? 'Save Parameters' : 'Edit Security Parameters'}
+            </VFButton>
+          </div>
         }
         className="bg-slate-50 border-border/90"
         bodyClassName="p-4"
@@ -339,7 +372,9 @@ function SecurityManagementPage() {
           <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">Two-Factor Authentication (2FA)</label>
-              <VFBadge variant="success" className="text-[10px] font-bold">Active</VFBadge>
+              <VFBadge variant={twoFactorEnforced ? 'success' : 'outline'} className="text-[10px] font-bold">
+                {twoFactorEnforced ? 'Active' : 'Disabled'}
+              </VFBadge>
             </div>
             <p className="text-[11px] text-muted-foreground">
               Mandatory for Super Administrators, Department Heads, and Bursar Accounts on new device logins.
@@ -377,7 +412,7 @@ function SecurityManagementPage() {
                   step="5"
                   value={sessionTimeout}
                   onChange={(e) => setSessionTimeout(Number(e.target.value))}
-                  className="w-full h-1.5 bg-white rounded-[2px] appearance-none cursor-pointer accent-primary"
+                  className="w-full h-1.5 bg-slate-200 rounded-[2px] appearance-none cursor-pointer accent-primary"
                 />
                 <div className="flex justify-between text-[10px] text-muted-foreground font-mono mt-1">
                   <span>5m</span>
@@ -393,7 +428,9 @@ function SecurityManagementPage() {
           <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">Campus IP Whitelist Subnet</label>
-              <VFBadge variant="outline" className="text-[10px] font-mono">Restricted</VFBadge>
+              <VFBadge variant={whitelistSubnet.trim() ? 'warning' : 'outline'} className="text-[10px] font-mono">
+                {whitelistSubnet.trim() ? 'Restricted' : 'Unrestricted'}
+              </VFBadge>
             </div>
             <p className="text-[11px] text-muted-foreground">
               Restricts financial fee disbursement and master grade publishing to registered institutional static IPs.
@@ -403,11 +440,12 @@ function SecurityManagementPage() {
                 type="text"
                 value={whitelistSubnet}
                 onChange={(e) => setWhitelistSubnet(e.target.value)}
+                placeholder="e.g. 103.21.244.0/24 (leave blank for any IP)"
                 className="w-full px-3 py-1.5 text-xs border border-border rounded-[4px] bg-white text-foreground font-mono"
               />
             ) : (
-              <code className="px-2.5 py-1 rounded-[3px] bg-white border border-border/60 text-foreground font-mono text-xs block">
-                {whitelistSubnet}
+              <code className="px-2.5 py-1 rounded-[3px] bg-slate-50 border border-border/60 text-foreground font-mono text-xs block">
+                {whitelistSubnet.trim() || 'Unrestricted (Any IP)'}
               </code>
             )}
           </div>
@@ -435,14 +473,35 @@ function SecurityManagementPage() {
                     Actions: {resp.actions.join(', ')}{resp.notes ? ` · ${resp.notes}` : ''}
                   </p>
                 </div>
-                <VFButton
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleRevokeResponsibility(resp.id)}
-                  className="h-7 px-2.5 text-[11px] text-rose-700 border-rose-500/30 hover:bg-rose-500/10 rounded-[4px] shrink-0"
-                >
-                  Revoke
-                </VFButton>
+                {pendingRevokeId === resp.id ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleRevokeResponsibility(resp.id)}
+                      className="h-7 px-2.5 text-[11px] bg-rose-600 text-white border-rose-600 hover:bg-rose-700 rounded-[4px]"
+                    >
+                      Confirm Revoke
+                    </VFButton>
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setPendingRevokeId(null)}
+                      className="h-7 px-2 text-[11px] rounded-[4px]"
+                    >
+                      Cancel
+                    </VFButton>
+                  </div>
+                ) : (
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setPendingRevokeId(resp.id)}
+                    className="h-7 px-2.5 text-[11px] text-rose-700 border-rose-500/30 hover:bg-rose-500/10 rounded-[4px] shrink-0"
+                  >
+                    Revoke
+                  </VFButton>
+                )}
               </div>
             ))}
           </div>
