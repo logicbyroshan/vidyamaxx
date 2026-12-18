@@ -109,9 +109,9 @@ export function Sidebar() {
     }
   };
 
-  // Unified fixed expanded width ensuring both English and Devanagari Hindi labels fit comfortably
-  const expandedWidth = 240;
-  const collapsedWidth = 68;
+  // Slimmed sidebar widths; 61px collapsed = 60px interior + 1px border-r for exact integer left/right symmetry
+  const expandedWidth = 212;
+  const collapsedWidth = 61;
 
   return (
     <aside
@@ -120,8 +120,8 @@ export function Sidebar() {
         width: sidebarExpanded ? `${expandedWidth}px` : `${collapsedWidth}px`,
       }}
     >
-      {/* ── HEADER ── 64px height; 18px left padding keeps 32px logo dead-center at 68px collapsed width */}
-      <div className="flex h-[64px] items-center justify-start px-[18px] border-b border-border bg-white relative shrink-0 overflow-hidden">
+      {/* ── HEADER ── 64px height; px-3.5 (14px) + 32px logo + 14px = 60px interior */}
+      <div className="flex h-[64px] items-center justify-start px-3.5 border-b border-border bg-white relative shrink-0 overflow-hidden">
         {/* Logo: strictly centered at x = 34px in both states (zero horizontal jump) */}
         <div className="h-8 w-8 min-w-[32px] shrink-0 flex items-center justify-center overflow-hidden">
           <img src="/logo.png" alt="VidyaFlow Logo" className="h-8 w-8 object-contain" />
@@ -143,13 +143,13 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* ── NAV LIST ── consistent px-3.5 (14px) + px-[10px] + 1px border keeps 18px icons centered at x = 34px */}
-      <div className="flex-1 overflow-y-auto no-scrollbar py-3 px-3.5">
+      {/* ── NAV LIST ── px-3 (12px) left & right + 36px (h-9) square item = 60px interior */}
+      <div className="flex-1 overflow-y-auto no-scrollbar py-3 px-3">
         {NAVIGATION_GROUPS.map((group, groupIdx) => (
           <div key={groupIdx}>
             {/* Divider between navigation groups */}
             {groupIdx > 0 && (
-              <div className="h-[1px] bg-border my-2.5 -mx-3.5" />
+              <div className="h-[1px] bg-border my-2.5 -mx-3" />
             )}
 
             <div className="flex flex-col gap-1.5">
@@ -167,13 +167,13 @@ export function Sidebar() {
                     to={item.route}
                     title={!sidebarExpanded ? label : undefined}
                     className={cn(
-                      'flex items-center w-full h-10 px-[10px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
+                      'flex items-center w-full h-9 px-2 justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
                       isActive
                         ? 'bg-orange-50 border-orange-200 text-orange-700 font-bold shadow-xs'
                         : 'border-transparent text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
                     )}
                   >
-                    {/* Icon: always visible, fixed 18px, never shifts horizontally */}
+                    {/* Icon: always visible, fixed 18px, 21px from left & right in collapsed mode */}
                     <Icon
                       className={cn(
                         'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
@@ -187,7 +187,7 @@ export function Sidebar() {
                       className={cn(
                         'text-sm leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
                         sidebarExpanded
-                          ? 'ml-2.5 opacity-100 max-w-[165px] translate-x-0'
+                          ? 'ml-2.5 opacity-100 max-w-[140px] translate-x-0'
                           : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
                       )}
                     >
@@ -201,10 +201,10 @@ export function Sidebar() {
         ))}
       </div>
 
-      {/* ── BOTTOM USER PROFILE CARD ── px-3.5 (14px) + px-1 (4px) keeps 32px avatar centered at x = 34px */}
-      <div className="border-t border-border bg-white shrink-0 py-3 px-3.5">
+      {/* ── BOTTOM USER PROFILE CARD ── px-3 (12px) + px-[2px] keeps 32px avatar centered at 14px left & right */}
+      <div className="border-t border-border bg-white shrink-0 py-3 px-3">
         <div
-          className="flex items-center h-10 w-full px-1 justify-start overflow-hidden rounded-[4px] cursor-pointer hover:bg-slate-100/80 transition-colors duration-200"
+          className="flex items-center h-9 w-full px-[2px] justify-start overflow-hidden rounded-[4px] cursor-pointer hover:bg-slate-100/80 transition-colors duration-200"
           onClick={() => {
             if (!sidebarExpanded) setIsLogoutModalOpen(true);
           }}
