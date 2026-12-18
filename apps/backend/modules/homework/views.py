@@ -118,7 +118,10 @@ class HomeworkSubmissionListCreateView(APIView):
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
         hw = get_object_or_404(HomeworkAssignment, id=pk, school=request.school)
-        adm_no = str(request.data.get("admission_number", "")).strip()
+        serializer = HomeworkSubmissionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        adm_no = d["admission_number"].strip()
         sub, _ = HomeworkSubmission.objects.update_or_create(
             school=request.school,
             assignment=hw,
@@ -127,11 +130,13 @@ class HomeworkSubmissionListCreateView(APIView):
                 "branch": getattr(request, "branch", None),
                 "created_by_id": membership.user_id,
                 "updated_by_id": membership.user_id,
-                "student_name": request.data.get("student_name", adm_no),
-                "status": request.data.get("status", HomeworkSubmission.Status.GRADED),
-                "marks_obtained": request.data.get("marks_obtained"),
-                "grade_label": request.data.get("grade_label", "A"),
-                "teacher_feedback": request.data.get("teacher_feedback", ""),
+                "student": d.get("student"),
+                "student_name": d.get("student_name") or adm_no,
+                "status": d.get("status", HomeworkSubmission.Status.GRADED),
+                "marks_obtained": d.get("marks_obtained"),
+                "grade_label": d.get("grade_label", "A"),
+                "teacher_feedback": d.get("teacher_feedback", ""),
+                "attachment_url": d.get("attachment_url", ""),
             },
         )
         payload = HomeworkSubmissionSerializer(sub).data

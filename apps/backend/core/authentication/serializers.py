@@ -1,4 +1,4 @@
-﻿from rest_framework import serializers
+from rest_framework import serializers
 from common.validators import normalize_indian_phone
 from core.users.models import UserType
 
@@ -17,10 +17,15 @@ class RegisterSerializer(serializers.Serializer):
     school_code = serializers.CharField(max_length=24)
     password = serializers.CharField(min_length=8, write_only=True)
     user_type = serializers.ChoiceField(
-        choices=[UserType.STAFF, UserType.STUDENT, UserType.PARENT, UserType.SCHOOL_ADMIN],
+        choices=[UserType.STAFF, UserType.STUDENT, UserType.PARENT],
         default=UserType.STAFF,
     )
     agreed_to_terms = serializers.BooleanField()
+
+    def validate(self, attrs):
+        if not attrs.get("email") and not attrs.get("phone"):
+            raise serializers.ValidationError("Either email or phone number is required.")
+        return attrs
 
     def validate_agreed_to_terms(self, value):
         if not value:

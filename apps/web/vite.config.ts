@@ -6,8 +6,8 @@ import { TanStackRouterVite } from '@tanstack/router-vite-plugin';
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
+    TanStackRouterVite({ autoCodeSplitting: true }),
     react(),
-    TanStackRouterVite(),
   ],
   resolve: {
     alias: {
@@ -36,16 +36,33 @@ export default defineConfig({
     },
   },
   build: {
-    sourcemap: true,
+    sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
-          'router-vendor': ['@tanstack/react-router'],
-          'query-vendor': ['@tanstack/react-query'],
-          'motion-vendor': ['framer-motion'],
-          'icons-vendor': ['lucide-react'],
-          'utils-vendor': ['jszip', 'zustand'],
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('react-dom') || id.includes('/react/') || id.includes('\\react\\') || id.includes('@radix-ui')) {
+            return 'react-vendor';
+          }
+          if (id.includes('@tanstack/react-router') || id.includes('@tanstack/router-core')) {
+            return 'router-vendor';
+          }
+          if (id.includes('@tanstack/react-query')) {
+            return 'query-vendor';
+          }
+          if (id.includes('@tanstack/react-table')) {
+            return 'table-vendor';
+          }
+          if (id.includes('framer-motion') || id.includes('motion-')) {
+            return 'motion-vendor';
+          }
+          if (id.includes('lucide-react')) {
+            return 'icons-vendor';
+          }
+          if (id.includes('jszip') || id.includes('zustand') || id.includes('dompurify')) {
+            return 'utils-vendor';
+          }
+          return undefined;
         },
       },
     },

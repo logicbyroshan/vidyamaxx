@@ -2,6 +2,7 @@ import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { SUBSYSTEMS, getSubsystemUrl, API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { escapeHtml } from '@vidyafloww/utils';
 import JSZip from 'jszip';
 import {
   VFPageContainer,
@@ -1402,7 +1403,7 @@ function StudentsPage() {
    <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
   </Style>
  </Styles>
- <Worksheet ss:Name="Students Roster ${activeSession}">
+ <Worksheet ss:Name="${escapeHtml(`Students Roster ${activeSession}`)}">
   <Table ss:DefaultRowHeight="24">
    <Column ss:Width="160"/>
    <Column ss:Width="120"/>
@@ -1420,8 +1421,8 @@ function StudentsPage() {
    <Column ss:Width="220"/>
    <Row ss:Height="28">
     <Cell ss:StyleID="Header"><Data ss:Type="String">Photo Filename (19.5x25)</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">{t('col.admNo')}</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">{t('col.studentName')}</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">${escapeHtml(t('col.admNo'))}</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">${escapeHtml(t('col.studentName'))}</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Class</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Section</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Roll No</Data></Cell>
@@ -1429,7 +1430,7 @@ function StudentsPage() {
     <Cell ss:StyleID="Header"><Data ss:Type="String">Guardian Name</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Guardian Phone</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Student Email</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">{t('tabs.attendance')}</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">${escapeHtml(t('nav.attendance'))}</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">GPA</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Blood Group</Data></Cell>
     <Cell ss:StyleID="Header"><Data ss:Type="String">Residential Address</Data></Cell>
@@ -1439,20 +1440,20 @@ function StudentsPage() {
       const photoName = getFormattedPhotoName(s);
       xml += `
    <Row>
-    <Cell ss:StyleID="Mono"><Data ss:Type="String">${photoName}</Data></Cell>
-    <Cell ss:StyleID="Mono"><Data ss:Type="String">${s.admNo}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.name}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.class}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.section || 'A'}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.roll || '-'}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.house || 'Unassigned'}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.guardian || ''}</Data></Cell>
-    <Cell ss:StyleID="Mono"><Data ss:Type="String">${s.phone || ''}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.email || ''}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.attendance || 'N/A'}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.gpa || 'N/A'}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.bloodGroup || 'O+'}</Data></Cell>
-    <Cell ss:StyleID="Data"><Data ss:Type="String">${s.address || ''}</Data></Cell>
+    <Cell ss:StyleID="Mono"><Data ss:Type="String">${escapeHtml(photoName)}</Data></Cell>
+    <Cell ss:StyleID="Mono"><Data ss:Type="String">${escapeHtml(s.admNo)}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.name)}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.class)}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.section || 'A')}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.roll || '-')}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.house || 'Unassigned')}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.guardian || '')}</Data></Cell>
+    <Cell ss:StyleID="Mono"><Data ss:Type="String">${escapeHtml(s.phone || '')}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.email || '')}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.attendance || 'N/A')}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.gpa || 'N/A')}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.bloodGroup || 'O+')}</Data></Cell>
+    <Cell ss:StyleID="Data"><Data ss:Type="String">${escapeHtml(s.address || '')}</Data></Cell>
    </Row>`;
     });
 
@@ -1949,7 +1950,7 @@ function StudentsPage() {
                           {!isEditingStudent && (
                             <>
                               <button
-                                onClick={() => window.open(`https://wa.me/${activeStudent.phone.replace(/[^0-9]/g, '')}`, '_blank')}
+                                onClick={() => window.open(`https://wa.me/${activeStudent.phone.replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
                                 className="h-9 px-3 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                               >
                                 <MessageSquare className="h-3.5 w-3.5" />
@@ -2497,7 +2498,7 @@ function StudentsPage() {
                             size="sm"
                             className="h-8 px-3 text-xs font-bold rounded-md bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs flex items-center gap-1.5"
                             onClick={() => {
-                              window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`), '_blank');
+                              window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`), '_blank', 'noopener,noreferrer');
                             }}
                           >
                             <span>Open in Fees Module</span>
@@ -2861,7 +2862,7 @@ function StudentsPage() {
                             size="sm"
                             className="h-8 px-3 text-xs font-bold rounded-md bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs flex items-center gap-1.5"
                             onClick={() => {
-                              window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}&name=${encodeURIComponent(activeStudent.name)}${activeScholarship ? '' : '&apply=true'}`), '_blank');
+                              window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}&name=${encodeURIComponent(activeStudent.name)}${activeScholarship ? '' : '&apply=true'}`), '_blank', 'noopener,noreferrer');
                             }}
                           >
                             <span>{activeScholarship ? 'Open in Scholarships' : 'Apply in Scholarships'}</span>
@@ -2933,7 +2934,7 @@ function StudentsPage() {
                               className="flex-1 text-xs font-bold rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
                               leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
                               onClick={() => {
-                                window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`), '_blank');
+                                window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`), '_blank', 'noopener,noreferrer');
                               }}
                             >
                               Manage in Scholarships Module
@@ -2995,7 +2996,7 @@ function StudentsPage() {
                                           size="sm"
                                           className="h-6 px-2.5 text-[10px] font-bold rounded-md bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1"
                                           onClick={() => {
-                                            window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}&scheme=${encodeURIComponent(scheme.id)}&apply=true`), '_blank');
+                                            window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}&scheme=${encodeURIComponent(scheme.id)}&apply=true`), '_blank', 'noopener,noreferrer');
                                           }}
                                         >
                                           <span>Apply</span>

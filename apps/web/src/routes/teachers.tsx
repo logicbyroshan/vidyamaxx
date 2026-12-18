@@ -589,26 +589,50 @@ function StaffPage() {
         weekly_periods_load?: number;
         max_weekly_periods?: number;
         employment_status?: string;
-        base_salary_inr?: string;
+        base_salary_inr?: string | null;
+        bank_account_masked?: string;
       }>(res);
       setStaffList(
         rows.map((r) => ({
-          ...INITIAL_STAFF[0],
           id: r.id,
           code: r.employee_code,
           name: r.full_name,
-          avatarUrl: r.avatar_url || INITIAL_STAFF[0].avatarUrl,
+          avatarUrl: r.avatar_url || '',
           designation: r.designation_title || 'Faculty',
           department: r.department_name || 'Academics',
           subject: r.primary_subject || 'General',
           secondarySubject: r.secondary_subject || undefined,
+          assignedClasses: [],
           phone: r.phone || '',
           email: r.email || '',
+          address: '',
+          dob: '',
+          bloodGroup: '',
           qualification: r.qualification || '',
           experience: `${r.experience_years || 0} Years`,
+          salaryGrade: '',
+          basicPay: r.base_salary_inr ? `₹${r.base_salary_inr}` : '—',
+          grossPay: r.base_salary_inr ? `₹${r.base_salary_inr}` : '—',
+          hra: '—',
+          da: '—',
+          specialAllowance: '—',
+          pfDeduction: '—',
+          taxDeduction: '—',
+          netPay: r.base_salary_inr ? `₹${r.base_salary_inr}` : '—',
+          bankName: '',
+          bankAccountNo: r.bank_account_masked || '',
+          bankIfsc: '',
+          attendance: '100%',
           weeklyPeriods: r.weekly_periods_load || 0,
           maxWeeklyPeriods: r.max_weekly_periods || 28,
+          studentSatisfaction: '—',
+          passPercentage: '—',
           status: (r.employment_status as StaffRecord['status']) || 'Active',
+          joinDate: r.joining_date || '',
+          leaveBalance: { casual: 0, medical: 0, earned: 0 },
+          schedule: [],
+          payoutHistory: [],
+          attendanceLog: [],
         }))
       );
     } catch {
@@ -1333,7 +1357,7 @@ function StaffPage() {
                           {!isEditingStaff && (
                             <>
                               <button
-                                onClick={() => window.open(`https://wa.me/${activeStaff.phone.replace(/[^0-9]/g, '')}`, '_blank')}
+                                onClick={() => window.open(`https://wa.me/${activeStaff.phone.replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
                                 className="h-9 px-3 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                               >
                                 <MessageSquare className="h-3.5 w-3.5" />

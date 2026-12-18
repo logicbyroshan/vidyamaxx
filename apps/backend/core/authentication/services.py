@@ -66,7 +66,6 @@ def _find_user_by_identifier(identifier: str) -> Optional[User]:
         return User.objects.filter(Q(email__iexact=raw) | Q(phone=raw)).first()
 
 
-@transaction.atomic
 def login_user(*, identifier: str, password: str, device_info: Optional[dict] = None, ip_address: Optional[str] = None, user_agent: str = "") -> Dict[str, Any]:
     user = _find_user_by_identifier(identifier)
     if not user or not user.check_password(password):
@@ -103,33 +102,34 @@ def login_user(*, identifier: str, password: str, device_info: Optional[dict] = 
     tokens = _build_token_pair(user, primary_membership, session_id)
     dev_info = device_info or {}
 
-    DeviceSession.objects.create(
-        id=session_id,
-        user=user,
-        refresh_jti=tokens["refresh_jti"],
-        device_id=str(dev_info.get("deviceId", ""))[:120],
-        platform=str(dev_info.get("platform", "web"))[:80],
-        ip_address=ip_address,
-        user_agent=user_agent[:255],
-        expires_at=timezone.now() + timedelta(days=7),
-    )
+    with transaction.atomic():
+        DeviceSession.objects.create(
+            id=session_id,
+            user=user,
+            refresh_jti=tokens["refresh_jti"],
+            device_id=str(dev_info.get("deviceId", ""))[:120],
+            platform=str(dev_info.get("platform", "web"))[:80],
+            ip_address=ip_address,
+            user_agent=user_agent[:255],
+            expires_at=timezone.now() + timedelta(days=7),
+        )
 
-    user.last_login = timezone.now()
-    user.save(update_fields=["last_login"])
+        user.last_login = timezone.now()
+        user.save(update_fields=["last_login"])
 
-    record_audit_event(
-        school_id=primary_membership.school_id if primary_membership else None,
-        tenant_id=primary_membership.tenant_id if primary_membership else None,
-        actor_user_id=user.id,
-        actor_name=user.full_name,
-        actor_role_label=primary_membership.user_type if primary_membership else "USER",
-        category="Auth",
-        action="LOGIN_SUCCESS",
-        target_type="User",
-        target_id=str(user.id),
-        ip_address=ip_address,
-        status="Success",
-    )
+        record_audit_event(
+            school_id=primary_membership.school_id if primary_membership else None,
+            tenant_id=primary_membership.tenant_id if primary_membership else None,
+            actor_user_id=user.id,
+            actor_name=user.full_name,
+            actor_role_label=primary_membership.user_type if primary_membership else "USER",
+            category="Auth",
+            action="LOGIN_SUCCESS",
+            target_type="User",
+            target_id=str(user.id),
+            ip_address=ip_address,
+            status="Success",
+        )
 
     return {
         "access_token": tokens["access"],
@@ -273,7 +273,7 @@ def verify_otp(*, identifier: str, otp_code: str, purpose: str) -> str:
 
     cache.delete(key)
     signer = signing.TimestampSigner(salt=ACTION_TOKEN_SALT)
-    return signer.sign_object({"identifier": identifier.lower(), "purpose": purpose})
+    return signer.sign_object({"identifier": identifier.lower(), "purpose": purpose, "jti": uuid.uuid4().hex})
 
 
 def validate_action_token(*, action_token: str, expected_purpose: str) -> str:
@@ -291,6 +291,13 @@ def validate_action_token(*, action_token: str, expected_purpose: str) -> str:
         raise VidyaFlowError(
             message="Action token purpose mismatch.",
             code="ACTION_TOKEN_MISMATCH",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    jti = payload.get("jti")
+    if jti and not cache.add(f"vf:action_used:{jti}", True, timeout=300):
+        raise VidyaFlowError(
+            message="Verification action token has already been consumed.",
+            code="ACTION_TOKEN_REUSED",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     return payload["identifier"]
@@ -348,6 +355,22 @@ def register_account(*, full_name: str, email: Optional[str], phone: Optional[st
             status_code=status.HTTP_409_CONFLICT,
         )
 
+    if phone and User.objects.filter(phone=phone).exists():
+        raise VidyaFlowError(
+            message="An account with this phone number already exists.",
+            code="DUPLICATE_PHONE",
+            errors={"phone": ["Phone number already registered."]},
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+    primary_identifier = email or phone
+    if not primary_identifier:
+        raise VidyaFlowError(
+            message="Either email or phone number is required.",
+            code="VALIDATION_ERROR",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
     user = User.objects.create_user(
         email=email,
         phone=phone,
@@ -362,5 +385,5 @@ def register_account(*, full_name: str, email: Optional[str], phone: Optional[st
         user_type=user_type,
         is_active=True,
     )
-    otp_meta = issue_otp(identifier=email or phone, purpose="registration")
+    otp_meta = issue_otp(identifier=primary_identifier, purpose="registration")
     return {"user": user, "school": school, "otp": otp_meta}

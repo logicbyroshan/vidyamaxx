@@ -5,7 +5,12 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.permissions import (
+    HasWorkDivisionAccess,
+    IsInstitutionalStaffOrAdmin,
+    evaluate_staff_responsibility,
+    resolve_user_tenant_context,
+)
 from core.permissions.models import WorkDivision
 from .models import StaffDossierFieldConfig, StaffProfile
 from .services import create_staff_member
@@ -56,11 +61,11 @@ class StaffListCreateView(APIView):
     serializer_class = StaffProfileSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     @extend_schema(operation_id="v1_staff_list")
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         qs = StaffProfile.objects.for_school(request.school.id)
         dept = request.query_params.get("department")
         if dept:
@@ -73,6 +78,15 @@ class StaffListCreateView(APIView):
                 | Q(primary_subject__icontains=search)
             )
         payload = StaffProfileSerializer(qs, many=True).data
+        can_view_payroll = evaluate_staff_responsibility(
+            membership, work_division=WorkDivision.STAFF_HR, action="view"
+        ) or evaluate_staff_responsibility(
+            membership, work_division=WorkDivision.FEES_FINANCE, action="view"
+        )
+        if not can_view_payroll:
+            for item in payload:
+                item["base_salary_inr"] = None
+                item["bank_account_masked"] = ""
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
@@ -124,7 +138,7 @@ class StaffDossierFieldListCreateView(APIView):
     serializer_class = StaffDossierFieldSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     @extend_schema(operation_id="v1_staff_dossier_fields_list")
     def get(self, request):

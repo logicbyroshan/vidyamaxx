@@ -6,7 +6,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from modules.academics.models import GradeClass, Section
@@ -108,7 +108,7 @@ def _compute_daily_attendance_pct(school_id):
 class DashboardCommandSummaryView(APIView):
     """Backs the Executive Command Center (`/` -> `apps/web/src/routes/index.tsx`) with live DB queries."""
 
-    permission_classes = [IsAuthenticatedTenantMember]
+    permission_classes = [IsInstitutionalStaffOrAdmin]
     serializer_class = GeneratedReportSerializer
 
     def get(self, request):
@@ -124,7 +124,7 @@ class DashboardCommandSummaryView(APIView):
         active_staff = staff_qs.filter(employment_status=StaffProfile.EmploymentStatus.ACTIVE).count()
         open_grievances = GrievanceTicket.objects.for_school(school.id).filter(status="Open").count()
         pending_admissions = AdmissionApplication.objects.for_school(school.id).filter(
-            stage__in=["pending", "review", "interview", "approved"]
+            stage__in=["pending", "review", "under_review", "interview", "interview_scheduled", "approved"]
         ).count()
 
         att_pct, latest_att_date = _compute_daily_attendance_pct(school.id)
@@ -192,14 +192,14 @@ class DashboardCommandSummaryView(APIView):
 class InstitutionalStatisticsView(APIView):
     """Backs `/statistics` (`apps/web/src/routes/statistics.tsx`) with live DB aggregations."""
 
-    permission_classes = [IsAuthenticatedTenantMember]
+    permission_classes = [IsInstitutionalStaffOrAdmin]
     serializer_class = GeneratedReportSerializer
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
         school = request.school
 
-        students_qs = Student.objects.for_school(school.id).select_related("current_grade_class")
+        students_qs = Student.objects.for_school(school.id)
         total_students = students_qs.count()
         total_staff = StaffProfile.objects.for_school(school.id).count()
         ratio_val = round(total_students / total_staff, 1) if total_staff > 0 else 0
@@ -207,18 +207,23 @@ class InstitutionalStatisticsView(APIView):
 
         att_pct, _ = _compute_daily_attendance_pct(school.id)
 
-        # Board / exam pass rate from StudentExamMark
-        marks_qs = StudentExamMark.objects.for_school(school.id)
-        total_marks = marks_qs.count()
-        if total_marks > 0:
-            passed = sum(
-                1
-                for m in marks_qs.only("total_marks", "max_total_marks")
-                if m.max_total_marks and (float(m.total_marks) / float(m.max_total_marks)) >= 0.33
-            )
-            pass_rate_pct = round((passed / total_marks) * 100.0, 1)
-        else:
-            pass_rate_pct = 0.0
+        # Single-pass computation over StudentExamMark values
+        marks_rows = list(StudentExamMark.objects.for_school(school.id).values_list("total_marks", "max_total_marks"))
+        total_marks = len(marks_rows)
+        passed = 0
+        distinction_cnt = 0
+        topper_cnt = 0
+        for tot, max_tot in marks_rows:
+            if max_tot:
+                ratio = float(tot) / float(max_tot)
+                if ratio >= 0.33:
+                    passed += 1
+                if ratio >= 0.75:
+                    distinction_cnt += 1
+                if ratio >= 0.90:
+                    topper_cnt += 1
+        pass_rate_pct = round((passed / total_marks) * 100.0, 1) if total_marks > 0 else 0.0
+        distinction_pct = round((distinction_cnt / total_marks) * 100.0, 1) if total_marks > 0 else 0.0
 
         # Real wing breakdown grouped by GradeClass.stage
         stage_meta = [
@@ -309,7 +314,7 @@ class InstitutionalStatisticsView(APIView):
         # Admissions funnel counts
         adm_qs = AdmissionApplication.objects.for_school(school.id)
         adm_total = adm_qs.count()
-        adm_screened = adm_qs.filter(stage__in=["screened", "interview"]).count()
+        adm_screened = adm_qs.filter(stage__in=["screened", "under_review", "interview", "interview_scheduled"]).count()
         adm_approved = adm_qs.filter(stage="approved").count()
         adm_enrolled = adm_qs.filter(stage="enrolled").count()
         adm_conv_pct = round(((adm_approved + adm_enrolled) / adm_total) * 100.0, 1) if adm_total > 0 else 0.0
@@ -322,19 +327,6 @@ class InstitutionalStatisticsView(APIView):
         female_cnt = students_qs.filter(gender__iexact="Female").count()
         male_pct = round((male_cnt / total_students) * 100.0, 0) if total_students > 0 else 0
         female_pct = round((female_cnt / total_students) * 100.0, 0) if total_students > 0 else 0
-
-        # Exam distinctions & toppers
-        distinction_cnt = sum(
-            1
-            for m in marks_qs.only("total_marks", "max_total_marks")
-            if m.max_total_marks and (float(m.total_marks) / float(m.max_total_marks)) >= 0.75
-        )
-        topper_cnt = sum(
-            1
-            for m in marks_qs.only("total_marks", "max_total_marks")
-            if m.max_total_marks and (float(m.total_marks) / float(m.max_total_marks)) >= 0.90
-        )
-        distinction_pct = round((distinction_cnt / total_marks) * 100.0, 1) if total_marks > 0 else 0.0
 
         # Academics syllabus average
         avg_syllabus = LessonPlan.objects.for_school(school.id).aggregate(avg=Avg("completion_pct"))["avg"] or 0.0
@@ -398,7 +390,7 @@ class ReportsListCreateView(APIView):
     serializer_class = GeneratedReportSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -411,17 +403,18 @@ class ReportsListCreateView(APIView):
         data = dict(request.data)
         domain = str(data.get("domain", "students")).lower()
 
-        # Compute real row_count from the live database for the selected domain if not explicitly provided
-        domain_counts = {
-            "students": Student.objects.for_school(request.school.id).count(),
-            "staff": StaffProfile.objects.for_school(request.school.id).count(),
-            "attendance": StudentAttendanceRecord.objects.for_school(request.school.id).count(),
-            "finance": StudentFeeInvoice.objects.for_school(request.school.id).count(),
-            "academics": GradeClass.objects.for_school(request.school.id).count(),
-            "compliance": StatutoryComplianceFiling.objects.for_school(request.school.id).count(),
-        }
+        # Compute real row_count only when omitted by caller
         if not data.get("row_count"):
-            data["row_count"] = domain_counts.get(domain, 0)
+            domain_querysets = {
+                "students": Student.objects.for_school(request.school.id),
+                "staff": StaffProfile.objects.for_school(request.school.id),
+                "attendance": StudentAttendanceRecord.objects.for_school(request.school.id),
+                "finance": StudentFeeInvoice.objects.for_school(request.school.id),
+                "academics": GradeClass.objects.for_school(request.school.id),
+                "compliance": StatutoryComplianceFiling.objects.for_school(request.school.id),
+            }
+            qs = domain_querysets.get(domain)
+            data["row_count"] = qs.count() if qs is not None else 0
 
         serializer = GeneratedReportSerializer(data=data)
         serializer.is_valid(raise_exception=True)
@@ -442,7 +435,7 @@ class ComplianceFilingListCreateView(APIView):
     serializer_class = StatutoryComplianceSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -469,7 +462,7 @@ class CrossPlatformAIAssistView(APIView):
     Queries real tenant telemetry from PostgreSQL/SQLite to synthesize grounded operational answers.
     """
 
-    permission_classes = [IsAuthenticatedTenantMember]
+    permission_classes = [IsInstitutionalStaffOrAdmin]
     serializer_class = AIAssistRequestSerializer
 
     def post(self, request):
@@ -631,22 +624,34 @@ class PortalOverviewView(APIView):
                 q_filter |= Q(guardian_email__iexact=user.email) | Q(guardian_links__guardian__email__iexact=user.email)
             students_qs = students_qs.filter(q_filter).distinct() if q_filter else students_qs.none()
         elif membership.user_type == UserType.STUDENT:
-            q_filter = Q()
+            q_filter = Q(user=user)
             if user.email:
                 q_filter |= Q(guardian_email__iexact=user.email)
-            if user.full_name:
-                q_filter |= Q(full_name__iexact=user.full_name)
-            students_qs = students_qs.filter(q_filter).distinct() if q_filter else students_qs.none()
+            students_qs = students_qs.filter(q_filter).distinct()
 
         students_list = list(students_qs[:20])
         adm_numbers = [s.admission_number for s in students_list]
         class_labels = list({s.class_section_label for s in students_list if s.class_section_label})
 
+        # Prefetch related attendance, invoices, and marks in 3 bulk queries (eliminating N+1 loop)
+        att_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
+        inv_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
+        marks_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
+        if adm_numbers:
+            for a in StudentAttendanceRecord.objects.for_school(school.id).filter(admission_number__in=adm_numbers):
+                if len(att_by_adm[a.admission_number]) < 15:
+                    att_by_adm[a.admission_number].append(a)
+            for inv in StudentFeeInvoice.objects.for_school(school.id).filter(admission_number__in=adm_numbers):
+                inv_by_adm[inv.admission_number].append(inv)
+            for m in StudentExamMark.objects.for_school(school.id).filter(admission_number__in=adm_numbers):
+                if len(marks_by_adm[m.admission_number]) < 15:
+                    marks_by_adm[m.admission_number].append(m)
+
         children_payload = []
         for s in students_list:
-            att_qs = StudentAttendanceRecord.objects.for_school(school.id).filter(admission_number=s.admission_number)[:15]
-            inv_qs = StudentFeeInvoice.objects.for_school(school.id).filter(admission_number=s.admission_number)
-            marks_qs = StudentExamMark.objects.for_school(school.id).filter(admission_number=s.admission_number)[:15]
+            att_qs = att_by_adm.get(s.admission_number, [])
+            inv_qs = inv_by_adm.get(s.admission_number, [])
+            marks_qs = marks_by_adm.get(s.admission_number, [])
             children_payload.append(
                 {
                     "id": str(s.id),

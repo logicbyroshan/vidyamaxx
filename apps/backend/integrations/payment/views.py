@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from common.exceptions import ForbiddenActionError, VidyaFlowError
 from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
-from core.users.models import Membership
+from core.users.models import Membership, UserType
 from modules.finance.models import StudentFeeInvoice
 from modules.finance.services import collect_fee_payment
 from .services import create_payment_order, verify_razorpay_signature
@@ -79,7 +79,17 @@ class PaymentGatewayWebhookView(APIView):
         invoice = get_object_or_404(StudentFeeInvoice, id=d["invoice_id"])
         system_actor = (
             Membership.objects.select_related("user")
-            .filter(school_id=invoice.school_id, is_active=True)
+            .filter(
+                school_id=invoice.school_id,
+                is_active=True,
+                user_type__in=[
+                    UserType.SCHOOL_ADMIN,
+                    UserType.SCHOOL_EXECUTIVE,
+                    UserType.SUPER_ADMIN,
+                    UserType.STAFF,
+                ],
+            )
+            .order_by("created_at")
             .first()
         )
         if not system_actor:
