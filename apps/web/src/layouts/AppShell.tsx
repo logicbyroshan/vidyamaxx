@@ -19,9 +19,9 @@ import {
   registerAuthFailureHandler,
   setAuthToken,
 } from '@vidyafloww/api';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, canAccessRoute, getUserTierLabel, getUserTypeLabel } from '@vidyafloww/constants';
 import { VFPage } from '@vidyafloww/ui';
-import { Monitor, Smartphone, Laptop, ArrowRight, RefreshCw } from 'lucide-react';
+import { Monitor, Smartphone, Laptop, ArrowRight, RefreshCw, ShieldAlert } from 'lucide-react';
 
 function SmallScreenBlocker() {
   return (
@@ -124,6 +124,9 @@ export function AppShell() {
   const navigate = useNavigate();
   const {
     authStatus,
+    currentUser,
+    activeMembership,
+    responsibilities,
     setAuthStatus,
     setAuthSession,
     clearAuthSession,
@@ -381,6 +384,9 @@ export function AppShell() {
     );
   }
 
+  const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
+  const hasRouteAccess = canAccessRoute(location.pathname, activeUserType, responsibilities);
+
   return (
     <div className="w-full bg-background min-h-screen">
       <div className="max-w-[2000px] mx-auto min-w-[1000px] h-screen overflow-hidden flex flex-row bg-background">
@@ -391,18 +397,39 @@ export function AppShell() {
               onSearchClick={() => setIsCommandPaletteOpen(true)}
             />
             <main ref={mainRef} className="flex-1 overflow-y-auto no-scrollbar min-w-0 bg-background relative flex flex-col overflow-x-hidden">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={location.pathname}
-                  initial={{ opacity: 0, x: 40 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -40 }}
-                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                  className="w-full flex-1 flex flex-col min-h-full"
-                >
-                  <Outlet />
-                </motion.div>
-              </AnimatePresence>
+              {!hasRouteAccess ? (
+                <div className="flex-1 flex items-center justify-center p-6">
+                  <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-6 text-center space-y-3 shadow-xs">
+                    <div className="h-11 w-11 mx-auto rounded-[4px] bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center">
+                      <ShieldAlert className="h-5 w-5" />
+                    </div>
+                    <h2 className="text-lg font-black text-foreground">Access Restricted</h2>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Your role (<strong>{getUserTypeLabel(activeUserType)}</strong> · {getUserTierLabel(activeUserType)}) does not have access to <code className="font-mono text-foreground">{location.pathname}</code>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => navigate({ to: '/' })}
+                      className="h-9 px-4 rounded-[4px] bg-primary hover:bg-primary/90 text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Back to Dashboard
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={location.pathname}
+                    initial={{ opacity: 0, x: 40 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -40 }}
+                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                    className="w-full flex-1 flex flex-col min-h-full"
+                  >
+                    <Outlet />
+                  </motion.div>
+                </AnimatePresence>
+              )}
             </main>
           </div>
           <CommandPalette

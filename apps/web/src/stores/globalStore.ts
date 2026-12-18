@@ -295,7 +295,12 @@ export const useGlobalStore = create<GlobalState>()(
         const { activeMembership, responsibilities } = get();
         if (!activeMembership) return false;
         const ut = activeMembership.user_type;
-        if (['SUPER_ADMIN', 'SUPER_EXECUTIVE', 'SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE'].includes(ut)) {
+        if (['SUPER_ADMIN', 'SUPER_EXECUTIVE', 'SCHOOL_ADMIN'].includes(ut)) {
+          return true;
+        }
+        if (ut === 'SCHOOL_EXECUTIVE') {
+          if (division === 'security_audit') return false;
+          if (division === 'school_administration' && action !== 'view') return false;
           return true;
         }
         if (ut === 'STAFF') {

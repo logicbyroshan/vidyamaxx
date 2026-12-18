@@ -64,9 +64,13 @@ def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
 
 
 def _serialize_membership(m: Membership) -> dict:
+    from core.users.models import USER_TYPE_TIER_MAP
+
     return {
         "id": str(m.id),
         "user_type": m.user_type,
+        "user_type_label": m.get_user_type_display(),
+        "tier": USER_TYPE_TIER_MAP.get(m.user_type, "staff"),
         "tenant_id": str(m.tenant_id),
         "tenant_name": m.tenant.name,
         "school_id": str(m.school_id) if m.school_id else None,

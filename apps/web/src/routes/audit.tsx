@@ -26,6 +26,7 @@ import {
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
+import { ROLE_LABELS, ROLES, getUserTypeLabel } from '@vidyafloww/constants';
 import { escapeCsvCell, formatAuditAction, formatAuditTarget } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/audit')({
@@ -47,12 +48,13 @@ interface AuditLogEntry {
 
 const ROLE_OPTIONS = [
   { label: 'All Roles', value: 'All' },
-  { label: 'Super Admin', value: 'SUPER_ADMIN' },
-  { label: 'School Principal / Admin', value: 'SCHOOL_ADMIN' },
-  { label: 'School Executive', value: 'SCHOOL_EXECUTIVE' },
-  { label: 'Faculty / Staff', value: 'STAFF' },
-  { label: 'Parent Portal', value: 'PARENT' },
-  { label: 'Student Portal', value: 'STUDENT' },
+  { label: ROLE_LABELS[ROLES.SUPER_ADMIN], value: ROLES.SUPER_ADMIN },
+  { label: ROLE_LABELS[ROLES.SUPER_EXECUTIVE], value: ROLES.SUPER_EXECUTIVE },
+  { label: ROLE_LABELS[ROLES.SCHOOL_ADMIN], value: ROLES.SCHOOL_ADMIN },
+  { label: ROLE_LABELS[ROLES.SCHOOL_EXECUTIVE], value: ROLES.SCHOOL_EXECUTIVE },
+  { label: ROLE_LABELS[ROLES.STAFF], value: ROLES.STAFF },
+  { label: ROLE_LABELS[ROLES.PARENT], value: ROLES.PARENT },
+  { label: ROLE_LABELS[ROLES.STUDENT], value: ROLES.STUDENT },
 ];
 
 const CATEGORY_OPTIONS = [
@@ -122,7 +124,7 @@ function AuditLogPage() {
           id: rawId.slice(0, 8).toUpperCase(),
           timestamp: r.created_at ? new Date(String(r.created_at)).toLocaleString('en-IN') : '—',
           actor: String(r.actor_name || 'System'),
-          role: String(r.actor_role_label || 'Staff'),
+          role: getUserTypeLabel(String(r.actor_role_label || 'STAFF')),
           action: formatAuditAction(String(r.action || 'EVENT')),
           target: formatAuditTarget(String(r.target_type || 'Resource'), r.target_id ? String(r.target_id) : undefined),
           category: (validCategories.includes(String(r.category))

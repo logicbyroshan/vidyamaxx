@@ -7,6 +7,13 @@ import {
   getTenantHeaders,
   clearSessionTokens,
 } from '@vidyafloww/api';
+import {
+  ROLES,
+  USER_TIERS,
+  canAccessRoute,
+  getUserTier,
+  getUserTypeLabel,
+} from '@vidyafloww/constants';
 import { useGlobalStore } from '../stores/globalStore';
 
 describe('@vidyafloww/api shared helpers', () => {
@@ -81,5 +88,68 @@ describe('useGlobalStore RBAC & auth state', () => {
     });
     expect(useGlobalStore.getState().hasDivisionAccess('transport')).toBe(true);
     expect(useGlobalStore.getState().hasDivisionAccess('counselling_support')).toBe(false);
+  });
+
+  it('maps all 4 tiers, 7 user types, exact labels, and separate module access', () => {
+    expect(getUserTypeLabel(ROLES.SUPER_ADMIN)).toBe('Super Admin');
+    expect(getUserTypeLabel(ROLES.SUPER_EXECUTIVE)).toBe('Super Executive');
+    expect(getUserTypeLabel(ROLES.SCHOOL_ADMIN)).toBe('Principal');
+    expect(getUserTypeLabel(ROLES.SCHOOL_EXECUTIVE)).toBe('Executive');
+    expect(getUserTypeLabel(ROLES.STAFF)).toBe('Teacher');
+    expect(getUserTypeLabel(ROLES.STUDENT)).toBe('Student');
+    expect(getUserTypeLabel(ROLES.PARENT)).toBe('Parent');
+
+    expect(getUserTier(ROLES.SUPER_ADMIN)).toBe(USER_TIERS.PLATFORM);
+    expect(getUserTier(ROLES.SUPER_EXECUTIVE)).toBe(USER_TIERS.PLATFORM);
+    expect(getUserTier(ROLES.SCHOOL_ADMIN)).toBe(USER_TIERS.SCHOOL);
+    expect(getUserTier(ROLES.SCHOOL_EXECUTIVE)).toBe(USER_TIERS.SCHOOL);
+    expect(getUserTier(ROLES.STAFF)).toBe(USER_TIERS.STAFF);
+    expect(getUserTier(ROLES.STUDENT)).toBe(USER_TIERS.END_USER);
+    expect(getUserTier(ROLES.PARENT)).toBe(USER_TIERS.END_USER);
+
+    // Principal has governance routes; Executive does not
+    expect(canAccessRoute('/security', ROLES.SCHOOL_ADMIN)).toBe(true);
+    expect(canAccessRoute('/license', ROLES.SCHOOL_ADMIN)).toBe(true);
+    expect(canAccessRoute('/security', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/audit', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/license', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/settings', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/students', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+
+    // Teacher (STAFF) base vs scoped responsibility grant
+    expect(canAccessRoute('/teaching', ROLES.STAFF)).toBe(true);
+    expect(canAccessRoute('/reports', ROLES.STAFF)).toBe(false);
+    expect(
+      canAccessRoute('/reports', ROLES.STAFF, [{ work_division: 'reports_analytics', actions: ['view'] }])
+    ).toBe(true);
+
+    // End-User tier isolation
+    expect(canAccessRoute('/homework', ROLES.STUDENT)).toBe(true);
+    expect(canAccessRoute('/teachers', ROLES.STUDENT)).toBe(false);
+    expect(canAccessRoute('/settings', ROLES.STUDENT)).toBe(false);
+    expect(canAccessRoute('/reports', ROLES.PARENT)).toBe(true);
+    expect(canAccessRoute('/students', ROLES.PARENT)).toBe(false);
+    expect(canAccessRoute('/audit', ROLES.PARENT)).toBe(false);
+
+    // SCHOOL_EXECUTIVE division guard in store
+    useGlobalStore.getState().setAuthSession({
+      user: { id: 'u3', full_name: 'Exec', email: 'e@vf.in', phone: null, is_verified: true },
+      activeMembership: {
+        id: 'm3',
+        user_type: ROLES.SCHOOL_EXECUTIVE,
+        tenant_id: 't1',
+        tenant_name: 'VidyaFloww Trust',
+        school_id: 's1',
+        school_name: 'DPS',
+        school_code: 'DPS-01',
+        default_branch_id: 'b1',
+      },
+      memberships: [],
+      responsibilities: [],
+    });
+    expect(useGlobalStore.getState().hasDivisionAccess('students')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('security_audit')).toBe(false);
+    expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'view')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(false);
   });
 });

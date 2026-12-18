@@ -4,18 +4,16 @@
 
 import type { Auditable, ISODateTime, UUID } from '../common';
 
+export type UserTier = 'platform' | 'school' | 'staff' | 'end_user';
+
 export type UserRole =
-  | 'super_admin'
-  | 'org_admin'
-  | 'principal'
-  | 'academic_coordinator'
-  | 'teacher'
-  | 'accountant'
-  | 'librarian'
-  | 'transport_manager'
-  | 'student'
-  | 'parent'
-  | 'staff';
+  | 'SUPER_ADMIN'
+  | 'SUPER_EXECUTIVE'
+  | 'SCHOOL_ADMIN'
+  | 'SCHOOL_EXECUTIVE'
+  | 'STAFF'
+  | 'STUDENT'
+  | 'PARENT';
 
 export interface User extends Auditable {
   email: string;
