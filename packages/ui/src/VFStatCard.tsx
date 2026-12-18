@@ -72,16 +72,15 @@ export function VFStatCard({
   title,
   value,
   icon,
-  description,
-  trend,
-  trendLabel,
+  description: _description,
+  trend: _trend,
+  trendLabel: _trendLabel,
   isLoading = false,
   accentColor = 'none',
   showTopBar = false,
   className,
   ...props
 }: VFStatCardProps) {
-  const displayLabel = trendLabel || description;
   const accent = accentColor !== 'none' && accentColor ? (ACCENT_STYLES[accentColor] || ACCENT_STYLES.primary) : null;
   const glowColor = (accentColor && ACCENT_GLOW_COLORS[accentColor]) || 'rgba(15, 23, 42, 0.015)';
 
@@ -107,8 +106,8 @@ export function VFStatCard({
         <div className={cn("absolute top-0 left-0 right-0 h-[3.5px] z-1", accent.topBar)} />
       )}
       
-      {/* Top / Main Section: Left has Title & Value, Right has Large Icon Badge */}
-      <div className={cn("relative z-1 flex items-center justify-between gap-3 min-w-0", displayLabel ? "mb-2.5" : "my-auto")}>
+      {/* Main Section: Left has Title & Value, Right has Icon Badge */}
+      <div className="relative z-1 flex items-center justify-between gap-3 min-w-0 my-auto">
         <div className="flex flex-col gap-0.5 min-w-0 flex-1">
           {title && (
             <span className="text-xs font-bold text-muted-foreground tracking-normal truncate" title={title}>
@@ -135,40 +134,6 @@ export function VFStatCard({
           </div>
         )}
       </div>
-
-      {/* Bottom Section: Trend Badge & Subtitle */}
-      {!isLoading && displayLabel && (
-        <div className="relative z-1 flex items-center gap-2 flex-wrap min-w-0 text-xs mt-auto">
-          {trend && (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 font-bold rounded px-2 py-0.5 text-xs truncate max-w-full",
-                trend === 'up' && "bg-success/15 text-success border border-success/30",
-                trend === 'down' && "bg-destructive/15 text-destructive border border-destructive/30",
-                trend === 'neutral' && "bg-muted text-muted-foreground border border-border"
-              )}
-            >
-              {trend === 'up' && (
-                <svg className="h-3.5 w-3.5 stroke-[2.5] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
-                </svg>
-              )}
-              {trend === 'down' && (
-                <svg className="h-3.5 w-3.5 stroke-[2.5] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                </svg>
-              )}
-              <span className="truncate">{trendLabel || displayLabel}</span>
-            </span>
-          )}
-          {!trend && (
-            <span className="text-xs font-semibold text-muted-foreground truncate">{displayLabel}</span>
-          )}
-          {trend && description && trendLabel && description !== trendLabel && (
-            <span className="text-xs text-muted-foreground truncate font-medium">{description}</span>
-          )}
-        </div>
-      )}
     </div>
   );
 }
