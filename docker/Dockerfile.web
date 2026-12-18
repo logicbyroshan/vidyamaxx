@@ -14,7 +14,7 @@ WORKDIR /app
 # ─── Dependencies Stage ───────────────────────────────────────────────────────
 FROM base AS deps
 
-COPY package.json pnpm-workspace.yaml turbo.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
 COPY packages/ packages/
 COPY apps/web/package.json apps/web/
 

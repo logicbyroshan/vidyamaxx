@@ -76,6 +76,8 @@ services:
       - redis
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.development
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.development
 
   # ─── Celery Beat ────────────────────────────────────────────────────────────
   celery-beat:
@@ -93,6 +95,8 @@ services:
     depends_on:
       - backend
       - redis
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.development
 
   # ─── Web (Frontend) ─────────────────────────────────────────────────────────
   web:
@@ -103,8 +107,8 @@ services:
     container_name: vidyafloww-web
     restart: unless-stopped
     volumes:
-      - ./apps/web:/app
-      - /app/node_modules
+      - ./apps/web:/app/apps/web
+      - /app/apps/web/node_modules
     ports:
       - "3000:3000"
     env_file:

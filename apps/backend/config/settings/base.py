@@ -50,15 +50,9 @@ LOCAL_APPS = [
     "platform_services.notifications",
     "platform_services.storage",
     "platform_services.audit",
-    "platform_services.activity",
-    "platform_services.imports",
-    "platform_services.exports",
     "platform_services.reports",
-    "platform_services.search",
     "platform_services.settings",
-    "platform_services.workflows",
     "platform_services.forms",
-    "platform_services.dashboard",
     # Modules
     "modules.admissions",
     "modules.students",
@@ -83,21 +77,12 @@ LOCAL_APPS = [
     "modules.accounting",
     "modules.certificates",
     "modules.welfare",
-    # AI
-    "ai.providers",
-    "ai.assistants",
-    "ai.prompts",
-    "ai.ocr",
-    "ai.predictions",
     # Integrations
     "integrations.payment",
     "integrations.sms",
     "integrations.email",
     "integrations.whatsapp",
     "integrations.biometric",
-    "integrations.gps",
-    "integrations.google",
-    "integrations.microsoft",
     "integrations.webhook",
 ]
 
@@ -209,7 +194,7 @@ LOCALE_PATHS = [BASE_DIR / "locale"]
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_DIRS = [BASE_DIR / "static"]
+STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").exists() else []
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"

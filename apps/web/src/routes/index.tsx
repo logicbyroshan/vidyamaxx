@@ -34,6 +34,7 @@ import {
   Info,
   RefreshCw,
   Clock,
+  Vote,
 } from 'lucide-react';
 import {
   useGlobalStore,
@@ -275,6 +276,16 @@ const FIXED_SHORTCUTS: ShortcutAction[] = [
     accent: 'rose',
   },
   {
+    id: 'surveys',
+    label: 'Surveys',
+    hindiLabel: 'सर्वेक्षण',
+    desc: 'Feedback & Polls',
+    hindiDesc: 'फीडबैक व कम्युनिटी पोल',
+    route: '/surveys',
+    icon: Vote,
+    accent: 'indigo',
+  },
+  {
     id: 'reports',
     label: 'Reports',
     hindiLabel: 'रिपोर्ट्स',
@@ -310,6 +321,7 @@ function formatRelativeTime(timestampMs: number, isHindi: boolean): string {
 export function DashboardPage() {
   const {
     dashboardKpiOrder,
+    dashboardShortcuts,
     notifications,
     markNotificationRead,
     schoolProfile,
@@ -502,6 +514,16 @@ export function DashboardPage() {
     () => notifications.filter((n) => !n.read).length,
     [notifications]
   );
+
+  const visibleShortcuts = React.useMemo(() => {
+    if (!dashboardShortcuts || dashboardShortcuts.length === 0) {
+      return FIXED_SHORTCUTS;
+    }
+    const ordered = dashboardShortcuts
+      .map((id) => FIXED_SHORTCUTS.find((s) => s.id === id))
+      .filter((s): s is ShortcutAction => Boolean(s));
+    return ordered.length > 0 ? ordered : FIXED_SHORTCUTS;
+  }, [dashboardShortcuts]);
 
   // Render individual KPI Card
   const renderKpiCard = (kpiId: string) => {
@@ -730,7 +752,7 @@ export function DashboardPage() {
             }
           >
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5">
-              {FIXED_SHORTCUTS.map((action) => {
+              {visibleShortcuts.map((action) => {
                 const Icon = action.icon;
                 const style = SHORTCUT_ACCENT_STYLES[action.accent];
                 return (

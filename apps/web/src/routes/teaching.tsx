@@ -57,36 +57,6 @@ const INITIAL_CLASSES: ClassWorkload[] = [
   { code: 'CLS-09A', grade: 'Class 9', section: 'A', subject: 'Mathematics', room: 'Room 105', students: 40, avgAttendance: '96.0%', weeklyPeriods: 5, status: 'Active' },
 ];
 
-const INITIAL_PLANS: LessonPlanItem[] = [
-  {
-    id: 'LP-101',
-    title: 'Electromagnetic Induction & Faraday’s Laws',
-    subject: 'Physics',
-    grade: 'Class 10',
-    duration: '45 mins',
-    date: 'Today, 10:00 AM',
-    objectives: [
-      'Understand magnetic flux variation and induced electromotive force.',
-      'Demonstrate Lenz’s law with coil and bar magnet simulation.',
-      'Solve 2 numerical problems on induced EMF formula.',
-    ],
-    outline: '00-10m: Concept recap & coil demonstration\n10-25m: Faraday equation & magnetic flux derivation\n25-35m: Student peer calculation in pairs\n35-45m: Rapid exit quiz & homework assignment (Ch. 6 Q1-4)',
-  },
-  {
-    id: 'LP-102',
-    title: 'Quadratic Equations: Factorization & Discriminant',
-    subject: 'Mathematics',
-    grade: 'Class 9',
-    duration: '45 mins',
-    date: 'Tomorrow, 09:15 AM',
-    objectives: [
-      'Identify roots through split-the-middle-term method.',
-      'Interpret real vs imaginary roots using discriminant D = b² - 4ac.',
-    ],
-    outline: '00-08m: Homework review & quadratic standard form\n08-22m: Step-by-step factorization examples on board\n22-35m: Guided worksheet exercise with 5 polynomial problems\n35-45m: Doubt clearing & assignment submission prompt',
-  },
-];
-
 const DAILY_SCHEDULE = [
   { period: 'Period 1', time: '08:30 - 09:15', class: 'Class 10 - A', subject: 'Physics', room: 'Lab 204', type: 'Lecture' },
   { period: 'Period 2', time: '09:15 - 10:00', class: 'Class 9 - B', subject: 'Mathematics', room: 'Room 108', type: 'Problem Solving' },
@@ -143,7 +113,6 @@ function TeachingPage() {
   React.useEffect(() => {
     loadPlans();
   }, [loadPlans]);
-  void INITIAL_PLANS;
   const [activePlan, setActivePlan] = React.useState<LessonPlanItem | null>(null);
   const [isNewPlanModalOpen, setIsNewPlanModalOpen] = React.useState(false);
 

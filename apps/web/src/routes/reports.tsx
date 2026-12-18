@@ -336,7 +336,7 @@ const INITIAL_CATALOG: ReportCatalogItem[] = [
 ];
 
 function ReportsPage() {
-  const { addNotification, activeSession } = useGlobalStore();
+  const { addNotification, activeSession, schoolProfile } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
 
@@ -382,12 +382,11 @@ function ReportsPage() {
   React.useEffect(() => {
     loadReports();
   }, [loadReports]);
-  void INITIAL_CATALOG;
 
   // Side Drawer State
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
   const [selectedDomain, setSelectedDomain] = React.useState<DomainType>('students');
-  const [selectedSession, setSelectedSession] = React.useState(activeSession || '2026–2027');
+  const [selectedSession, setSelectedSession] = React.useState(activeSession || '2026-2027');
   const [selectedGrade, setSelectedGrade] = React.useState('All');
   const [selectedTimeframe, setSelectedTimeframe] = React.useState('Academic Year 2026-27');
   const [selectedFormat, setSelectedFormat] = React.useState<ExportFormat>('csv');
@@ -454,8 +453,8 @@ function ReportsPage() {
     } else if (selectedFormat === 'json') {
       const jsonData = JSON.stringify(
         {
-          institution: 'VidyaFloww International Academy',
-          affiliation: 'CBSE Affiliation #1630982',
+          institution: schoolProfile.name || 'VidyaFloww International Academy',
+          affiliation: schoolProfile.affiliation || 'CBSE Affiliated',
           exportedAt: new Date().toISOString(),
           session: selectedSession,
           domain: domainDef.labelEn,
@@ -751,9 +750,9 @@ function ReportsPage() {
                   value={selectedSession}
                   onChange={(e) => setSelectedSession(String(e.target.value))}
                   options={[
-                    { label: '2026–2027 (Active)', value: '2026–2027' },
-                    { label: '2025–2026', value: '2025–2026' },
-                    { label: '2024–2025 (Archive)', value: '2024–2025' },
+                    { label: '2026-2027 (Active)', value: '2026-2027' },
+                    { label: '2025-2026', value: '2025-2026' },
+                    { label: '2024-2025 (Archive)', value: '2024-2025' },
                   ]}
                   className="bg-[#181818] border-border h-9 text-xs rounded-[4px] w-full"
                 />

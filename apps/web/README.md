@@ -1,41 +1,43 @@
 # @vidyafloww/web
 
-React 19 web application for **VidyaFloww — Enterprise School Management Platform**.
+React 19 + TypeScript web command portal for **VidyaFloww — Enterprise School Management Platform**.
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-- **React 19** + **TypeScript 5.6**
-- **Vite 5** — Build tool and dev server
-- **TanStack Router** — Type-safe client-side routing
-- **Zustand** — Client state management with `localStorage` persistence
-- **Tailwind CSS** — Design system styling with bespoke dark palette
-- **Lucide React** — Institutional iconography
+- **React 19** + **TypeScript 5.6+**
+- **Vite 5.4** — Build tool and dev server (`localhost:3000`, proxies `/api` and `/ws` to `:8000`)
+- **TanStack Router** — Type-safe file-based routing (`src/routes/`)
+- **TanStack Query 5** + **Zustand 5** — Server state and persistent UI preferences
+- **Tailwind CSS 3.4** + **`@vidyafloww/ui`** — Dark-mode geometric design system
 
-## 🏛️ Active V1 Routes
+## Active Routes (`src/routes/`)
 
-- `/` — **Dashboard** (Executive Telemetry, Student Attendance Radar, Hardware Sync)
-- `/students` — **Students** (Enrolled Roster, 360° Profiles, Demographics)
-- `/admissions` — **Admissions** (4-Stage Pipeline, OCR Verification, Merit Scoring)
-- `/attendance` — **Attendance** (Daily Roll Call, One-Click Mark All Present, Absence Alerts)
-- `/academics` — **Academics** (Session Master, Subject Catalog, Section Allocations)
-- `/timetable` — **Timetable** (Period Grid Matrix, Auto-Substitutions, Bell Timings)
-- `/staff` — **Teachers** (Faculty Master Directory, Workload Meters)
-- `/homework` — **Homework** (Assignment Register, Grading Feedback Queue)
-- `/examinations` — **Examinations** (Exam Schedules, Marks Entry, Gradebooks)
-- `/fees` — **Fees & Payments** (Collection Master, Defaulter Alerts)
-- `/notices` — **Notices** (Official Circular Board, Broadcast Publisher)
-- `/reports` — **Reports** (CBSE/RTE Compliance Audits, Excel/PDF Exports)
-- `/settings` — **Settings** (School Identity & Custom Logo Studio, Campuses, RBAC)
+- `/` & `/dashboard` — Executive KPI slider, configurable quick actions, live notifications & audit feed
+- `/students` — Student directory, 360° profiles, custom dossier fields, certificate modals
+- `/academics` — Classes, sections, subjects, curriculum milestones
+- `/timetable` — Weekly period schedule grid, substitutions, faculty & room load
+- `/attendance` — Daily roll call, biometric records, leave approvals
+- `/teachers` — Faculty directory, workload, class allocations
+- `/teaching` — Lesson planner, AI-assisted lesson generation, daily schedule
+- `/homework` — Rich-text assignment composer and submission review
+- `/operations` — 8-tab campus operations & welfare hub (Inventory, Assets, Visitors, Events, Activities, Health, Counselling, Documents)
+- `/complaints` — Grievance redressal queue and SLA tracking
+- `/surveys` — Institutional polls and satisfaction analytics
+- `/statistics` — Institutional BI telemetry across departments
+- `/reports` — Report builder and CSV/JSON/HTML export suite
+- `/settings` — School branding, logo, and campus management
+- `/security` — Role matrix, perimeter policies, scoped staff responsibilities
+- `/audit` — System audit log viewer and CSV export
+- `/license` — Subscription status, billing method, and invoices
+- `/shortcuts` — Dashboard quick action configurator
+- `/login` — Authentication, registration, OTP, and recovery flows
 
-## 💻 Development
+## Development
 
 ```bash
-# From the monorepo root
 pnpm --filter @vidyafloww/web dev
-
-# Type check
 pnpm --filter @vidyafloww/web type-check
-
-# Production build
+pnpm --filter @vidyafloww/web lint
+pnpm --filter @vidyafloww/web test
 pnpm --filter @vidyafloww/web build
 ```

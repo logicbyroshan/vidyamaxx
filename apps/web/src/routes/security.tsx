@@ -96,8 +96,6 @@ function SecurityManagementPage() {
       addNotification({ title: 'Revoke Failed', description: err instanceof Error ? err.message : 'Unable to revoke.', type: 'error' });
     }
   };
-  void liveResponsibilities;
-  void handleRevokeResponsibility;
 
   const handleTogglePermission = (moduleIndex: number, roleKey: keyof Omit<RolePermission, 'module'>) => {
     setPermissions((prev) => {
@@ -414,6 +412,41 @@ function SecurityManagementPage() {
             )}
           </div>
         </div>
+      </VFCard>
+
+      {/* 5. Active Scoped Staff Responsibilities (Live RBAC Assignments) */}
+      <VFCard
+        title="Scoped Staff Responsibilities"
+        description="Live division-level access grants persisted in backend RBAC."
+        className="bg-[#0d0d0d] border-border/90"
+        bodyClassName="p-4"
+      >
+        {liveResponsibilities.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No scoped staff responsibility assignments found.</p>
+        ) : (
+          <div className="divide-y divide-border/60 border border-border/70 rounded-[4px] bg-[#141414]">
+            {liveResponsibilities.map((resp) => (
+              <div key={resp.id} className="p-3 flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0">
+                  <p className="font-bold text-foreground truncate">
+                    {resp.staff_name || 'Staff Member'} · <span className="text-primary font-mono">{resp.work_division}</span>
+                  </p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    Actions: {resp.actions.join(', ')}{resp.notes ? ` · ${resp.notes}` : ''}
+                  </p>
+                </div>
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleRevokeResponsibility(resp.id)}
+                  className="h-7 px-2.5 text-[11px] text-rose-400 border-rose-500/30 hover:bg-rose-500/10 rounded-[4px] shrink-0"
+                >
+                  Revoke
+                </VFButton>
+              </div>
+            ))}
+          </div>
+        )}
       </VFCard>
     </VFPageContainer>
   );

@@ -279,6 +279,17 @@ function TimetablePage() {
   const [periodConfig, setPeriodConfig] = React.useState<PeriodTiming[]>(DEFAULT_PERIOD_CONFIG);
   const [scheduleData, setScheduleData] = React.useState<Record<string, PeriodSlot[]>>(INITIAL_SCHEDULE_DATA);
 
+  // Configuration Drawers State
+  const [isConfigurePeriodsOpen, setIsConfigurePeriodsOpen] = React.useState<boolean>(false);
+  const [isConfigureTimetableOpen, setIsConfigureTimetableOpen] = React.useState<boolean>(false);
+
+  // Faculty Workload & Substitutions Drawer State
+  const [isWorkloadDrawerOpen, setIsWorkloadDrawerOpen] = React.useState<boolean>(false);
+  const [workloadDrawerTab, setWorkloadDrawerTab] = React.useState<'substitutions' | 'faculty' | 'rooms'>('substitutions');
+  const [substitutionsList, setSubstitutionsList] = React.useState<ProxySubstitution[]>(INITIAL_SUBSTITUTIONS);
+  const [facultyList] = React.useState<FacultyLoad[]>(INITIAL_FACULTY_LOAD);
+  const [roomList] = React.useState<RoomLoad[]>(INITIAL_ROOM_LOAD);
+
   // Sync timetable entries & proxy substitutions from Django backend (/api/v1/timetable/)
   const loadTimetable = React.useCallback(async () => {
     try {
@@ -349,17 +360,6 @@ function TimetablePage() {
   React.useEffect(() => {
     loadTimetable();
   }, [loadTimetable]);
-
-  // Configuration Drawers State
-  const [isConfigurePeriodsOpen, setIsConfigurePeriodsOpen] = React.useState<boolean>(false);
-  const [isConfigureTimetableOpen, setIsConfigureTimetableOpen] = React.useState<boolean>(false);
-
-  // Faculty Workload & Substitutions Drawer State
-  const [isWorkloadDrawerOpen, setIsWorkloadDrawerOpen] = React.useState<boolean>(false);
-  const [workloadDrawerTab, setWorkloadDrawerTab] = React.useState<'substitutions' | 'faculty' | 'rooms'>('substitutions');
-  const [substitutionsList, setSubstitutionsList] = React.useState<ProxySubstitution[]>(INITIAL_SUBSTITUTIONS);
-  const [facultyList] = React.useState<FacultyLoad[]>(INITIAL_FACULTY_LOAD);
-  const [roomList] = React.useState<RoomLoad[]>(INITIAL_ROOM_LOAD);
 
   // Export Suite State
   const [isExportModalOpen, setIsExportModalOpen] = React.useState<boolean>(false);
