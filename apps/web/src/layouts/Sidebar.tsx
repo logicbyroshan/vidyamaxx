@@ -82,9 +82,9 @@ export function Sidebar() {
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
-  // Slimmed sidebar widths; 61px collapsed = 60px interior + 1px border-r for exact integer left/right symmetry
-  const expandedWidth = 212;
-  const collapsedWidth = 61;
+  // Compact sidebar widths; 57px collapsed = 56px interior + 1px border-r for exact integer left/right symmetry
+  const expandedWidth = 192;
+  const collapsedWidth = 57;
 
   return (
     <aside
@@ -93,9 +93,9 @@ export function Sidebar() {
         width: sidebarExpanded ? `${expandedWidth}px` : `${collapsedWidth}px`,
       }}
     >
-      {/* ── HEADER ── 64px height; px-3.5 (14px) + 32px logo + 14px = 60px interior */}
-      <div className="flex h-[64px] items-center justify-start px-3.5 border-b border-border bg-white relative shrink-0 overflow-hidden">
-        {/* Logo: strictly centered at x = 34px in both states (zero horizontal jump) */}
+      {/* ── HEADER ── 64px height; px-3 (12px) + 32px logo + 12px = 56px interior */}
+      <div className="flex h-[64px] items-center justify-start px-3 border-b border-border bg-white relative shrink-0 overflow-hidden">
+        {/* Logo: strictly centered at x = 28px in both states (zero horizontal jump) */}
         <div className="h-8 w-8 min-w-[32px] shrink-0 flex items-center justify-center overflow-hidden">
           <img src="/logo.png" alt="VidyaFlow Logo" className="h-8 w-8 object-contain" />
         </div>
@@ -106,7 +106,7 @@ export function Sidebar() {
           className={cn(
             'flex flex-col min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
             sidebarExpanded
-              ? 'ml-3 opacity-100 max-w-[150px] translate-x-0'
+              ? 'ml-2.5 opacity-100 max-w-[130px] translate-x-0'
               : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
           )}
         >
@@ -116,16 +116,16 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* ── NAV LIST ── px-3 (12px) left & right + 36px (h-9) square item = 60px interior */}
-      <div className="flex-1 overflow-y-auto no-scrollbar py-3 px-3">
+      {/* ── NAV LIST ── px-2.5 (10px) left & right + 36px (h-9) square item = 56px interior */}
+      <div className="flex-1 overflow-y-auto no-scrollbar py-2.5 px-2.5">
         {NAVIGATION_GROUPS.map((group, groupIdx) => (
           <div key={groupIdx}>
             {/* Divider between navigation groups */}
             {groupIdx > 0 && (
-              <div className="h-[1px] bg-border my-2.5 -mx-3" />
+              <div className="h-[1px] bg-border my-2 -mx-2.5" />
             )}
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1">
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const label = t(item.labelKey);
@@ -146,7 +146,7 @@ export function Sidebar() {
                         : 'border-transparent text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
                     )}
                   >
-                    {/* Icon: always visible, fixed 18px, 21px from left & right in collapsed mode */}
+                    {/* Icon: always visible, fixed 18px, 19px from left & right in collapsed mode */}
                     <Icon
                       className={cn(
                         'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
@@ -158,9 +158,9 @@ export function Sidebar() {
                     <span
                       aria-hidden={!sidebarExpanded}
                       className={cn(
-                        'text-sm leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                        'text-[13px] leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
                         sidebarExpanded
-                          ? 'ml-2.5 opacity-100 max-w-[140px] translate-x-0'
+                          ? 'ml-2 opacity-100 max-w-[126px] translate-x-0'
                           : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
                       )}
                     >
@@ -174,8 +174,8 @@ export function Sidebar() {
         ))}
       </div>
 
-      {/* ── BOTTOM USER PROFILE CARD ── px-3 (12px) + px-[2px] keeps 32px avatar centered at 14px left & right */}
-      <div className="border-t border-border bg-white shrink-0 py-3 px-3">
+      {/* ── BOTTOM USER PROFILE CARD ── px-2.5 (10px) + px-[2px] keeps 32px avatar centered at 12px left & right */}
+      <div className="border-t border-border bg-white shrink-0 py-2.5 px-2.5">
         <Link
           to="/settings"
           className="flex items-center h-9 w-full px-[2px] justify-start overflow-hidden rounded-[4px] cursor-pointer hover:bg-slate-100/80 transition-colors duration-200"
@@ -192,7 +192,7 @@ export function Sidebar() {
             className={cn(
               'flex flex-col min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
               sidebarExpanded
-                ? 'ml-2.5 opacity-100 flex-1 max-w-[140px] translate-x-0'
+                ? 'ml-2 opacity-100 flex-1 max-w-[126px] translate-x-0'
                 : 'ml-0 opacity-0 flex-none max-w-0 -translate-x-1 pointer-events-none'
             )}
           >

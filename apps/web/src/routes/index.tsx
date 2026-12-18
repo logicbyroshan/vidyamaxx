@@ -6,6 +6,7 @@ import {
   VFStatCard,
   VFCard,
   VFButton,
+  VFDialog,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -28,12 +29,9 @@ import {
   Award,
   Building2,
   Bell,
-  Activity,
   CheckCircle2,
   AlertCircle,
   Info,
-  RefreshCw,
-  Clock,
   Vote,
 } from 'lucide-react';
 import {
@@ -43,7 +41,6 @@ import {
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
-import { formatAuditAction, formatAuditTarget } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/')({
   component: DashboardPage,
@@ -171,18 +168,6 @@ export interface ShortcutAction {
   route: string;
   icon: LucideIcon;
   accent: ShortcutAccent;
-}
-
-interface AuditLogItem {
-  id: string;
-  created_at: string;
-  actor_name: string;
-  actor_role_label: string;
-  category: string;
-  action: string;
-  target_type: string;
-  target_id: string;
-  status: string;
 }
 
 const FIXED_SHORTCUTS: ShortcutAction[] = [
@@ -355,12 +340,14 @@ export function DashboardPage() {
     dashboardShortcuts,
     notifications,
     markNotificationRead,
+    markAllNotificationsRead,
     schoolProfile,
     activeSession,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
   const navigate = useNavigate();
   const isHindi = lang === 'hi';
+  const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
 
   React.useEffect(() => {
     document.title = t('page.dashboard') + ' \u2013 VidyaFloww';
@@ -429,9 +416,6 @@ export function DashboardPage() {
     }>;
   } | null>(null);
 
-  // Live system & audit logs from Django backend (/api/v1/audit/events/)
-  const [auditLogs, setAuditLogs] = React.useState<AuditLogItem[]>([]);
-  const [isRefreshingFeed, setIsRefreshingFeed] = React.useState(false);
   const [dashboardError, setDashboardError] = React.useState(false);
 
   const fetchDashboardKpis = React.useCallback(async () => {
@@ -447,27 +431,9 @@ export function DashboardPage() {
     }
   }, [activeSession]);
 
-  const fetchRightPanelFeed = React.useCallback(async () => {
-    setIsRefreshingFeed(true);
-    try {
-      const [auditRes] = await Promise.allSettled([
-        apiClient.get(API_ENDPOINTS.AUDIT.EVENTS),
-        fetchDashboardKpis(),
-      ]);
-      if (auditRes.status === 'fulfilled') {
-        const raw = auditRes.value.data?.results ?? auditRes.value.data?.data ?? auditRes.value.data ?? [];
-        if (Array.isArray(raw)) {
-          setAuditLogs(raw.slice(0, 25));
-        }
-      }
-    } finally {
-      setIsRefreshingFeed(false);
-    }
-  }, [fetchDashboardKpis]);
-
   React.useEffect(() => {
-    fetchRightPanelFeed();
-  }, [fetchRightPanelFeed]);
+    fetchDashboardKpis();
+  }, [fetchDashboardKpis]);
 
   // Live attendance exceptions mapped from backend response
   const studentExceptions = React.useMemo(() => {
@@ -480,54 +446,11 @@ export function DashboardPage() {
     }));
   }, [dashboardData]);
 
-  // Unified chronological feed (Notifications + Latest System Logs) for default 25% panel mode
-  const combinedFeed = React.useMemo(() => {
-    type UnifiedEntry =
-      | {
-          kind: 'notification';
-          id: string;
-          title: string;
-          subtitle?: string;
-          notifType: 'success' | 'error' | 'warning' | 'info';
-          read: boolean;
-          timestamp: number;
-          actionUrl?: string;
-        }
-      | {
-          kind: 'log';
-          id: string;
-          title: string;
-          subtitle: string;
-          category: string;
-          status: string;
-          timestamp: number;
-        };
-
-    const notifEntries: UnifiedEntry[] = notifications.map((n) => ({
-      kind: 'notification',
-      id: `notif-${n.id}`,
-      title: n.title,
-      subtitle: n.description,
-      notifType: n.type,
-      read: n.read,
-      timestamp: n.createdAt || Date.now(),
-      actionUrl: n.actionUrl,
-    }));
-
-    const logEntries: UnifiedEntry[] = auditLogs.map((l) => ({
-      kind: 'log',
-      id: `log-${l.id}`,
-      title: formatAuditAction(l.action || 'System Event'),
-      subtitle: `${l.actor_name || 'System'}${l.target_type ? ` · ${formatAuditTarget(l.target_type)}` : ''}`,
-      category: l.category || 'AUDIT',
-      status: l.status || 'SUCCESS',
-      timestamp: l.created_at ? new Date(l.created_at).getTime() : Date.now(),
-    }));
-
-    return [...notifEntries, ...logEntries]
-      .sort((a, b) => b.timestamp - a.timestamp)
-      .slice(0, 30);
-  }, [notifications, auditLogs]);
+  // Pure notifications feed sorted newest first
+  const sortedNotifications = React.useMemo(
+    () => [...notifications].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)),
+    [notifications]
+  );
 
   const unreadNotifCount = React.useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -625,7 +548,7 @@ export function DashboardPage() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer>
       {/* ── UNIFIED HERO / KPI STATS SLIDER (Welcome Banner glides into KPI Stat Cards) ── */}
       <div
         className="w-full space-y-1.5"
@@ -714,7 +637,7 @@ export function DashboardPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 32 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4 min-h-[112px] items-stretch"
+                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 min-h-[112px] items-stretch"
               >
                 {currentKpis.map((kpiId) => renderKpiCard(kpiId))}
               </motion.div>
@@ -751,15 +674,15 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* ── MAIN CONTENT: QUICK ACTIONS (75%) + FIXED 25% NOTIFICATIONS & LATEST LOGS PANEL ── */}
-      <div className="flex flex-col lg:flex-row gap-3 sm:gap-3.5 lg:gap-4 items-stretch">
+      {/* ── MAIN CONTENT: QUICK ACTIONS (75%) + FIXED 25% NOTIFICATIONS PANEL ── */}
+      <div className="flex flex-col lg:flex-row gap-2.5 sm:gap-3 items-stretch">
         {/* LEFT: Quick Actions Hub — 75% width */}
         <div className="w-full lg:w-[75%] flex-[3] min-w-0">
           <VFCard
             title={isHindi ? 'क्विक एक्शंस हब (Quick Actions)' : 'Quick Management Actions'}
-            headerClassName="py-2.5 px-3 sm:px-3.5"
+            headerClassName="py-2 px-3"
             className="border-border/80 bg-card shadow-xs rounded-[4px]"
-            bodyClassName="p-3 sm:p-3.5"
+            bodyClassName="p-2"
             actions={
               <Link to="/shortcuts">
                 <VFButton
@@ -774,7 +697,7 @@ export function DashboardPage() {
               </Link>
             }
           >
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
               {visibleShortcuts.map((action) => {
                 const Icon = action.icon;
                 const style = SHORTCUT_ACCENT_STYLES[action.accent];
@@ -783,7 +706,7 @@ export function DashboardPage() {
                     key={action.id}
                     to={action.route}
                     className={cn(
-                      'aspect-square relative overflow-hidden p-2 sm:p-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50/90 transition-all duration-200 flex flex-col items-center justify-between text-center group/shortcut shadow-xs hover:shadow-md cursor-pointer',
+                      'aspect-square relative overflow-hidden p-2 rounded-[4px] border border-border bg-white hover:bg-slate-50/90 transition-all duration-200 flex flex-col items-center justify-between text-center group/shortcut shadow-xs hover:shadow-md cursor-pointer',
                       style.cardHover
                     )}
                   >
@@ -797,11 +720,11 @@ export function DashboardPage() {
                     <div className="relative z-1 flex-1 flex items-center justify-center w-full my-auto">
                       <div
                         className={cn(
-                          'w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5',
+                          'w-11 h-11 sm:w-12 sm:h-12 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5',
                           style.plate
                         )}
                       >
-                        <Icon className={cn('w-6 h-6 sm:w-[26px] sm:h-[26px] transition-colors shrink-0', style.icon)} strokeWidth={2} />
+                        <Icon className={cn('w-5 h-5 sm:w-6 sm:h-6 transition-colors shrink-0', style.icon)} strokeWidth={2} />
                       </div>
                     </div>
 
@@ -820,14 +743,14 @@ export function DashboardPage() {
           </VFCard>
         </div>
 
-        {/* RIGHT: Permanent Fixed 25% Notifications & Latest Logs Panel (All User Types) */}
+        {/* RIGHT: Permanent Fixed 25% Notifications Panel */}
         <div className="w-full lg:w-[25%] flex-[1] min-w-0 relative">
           <div className="lg:absolute lg:inset-0 flex flex-col">
             <VFCard
               title={
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="truncate">
-                    {isHindi ? 'नोटिफिकेशन व लॉग्स' : 'Notifications & Logs'}
+                    {isHindi ? 'नोटिफिकेशन्स' : 'Notifications'}
                   </span>
                   {unreadNotifCount > 0 && (
                     <span className="px-1.5 py-0.5 rounded-[3px] bg-primary/15 border border-primary/30 text-primary text-[10px] font-bold font-mono leading-none shrink-0">
@@ -836,147 +759,147 @@ export function DashboardPage() {
                   )}
                 </div>
               }
-              headerClassName="py-2.5 px-3"
+              headerClassName="py-2 px-3"
               className="rounded-[4px] border-border/80 bg-card shadow-xs flex flex-col flex-1 h-full min-h-0 max-h-[500px] lg:max-h-none"
-              bodyClassName="p-2.5 flex flex-col flex-1 min-h-0 overflow-hidden"
+              bodyClassName="p-2 flex flex-col flex-1 min-h-0 overflow-hidden"
               actions={
                 <button
                   type="button"
-                  onClick={fetchRightPanelFeed}
-                  className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer"
-                  title={isHindi ? 'रिफ्रेश करें' : 'Refresh notifications & logs'}
-                  aria-label="Refresh notifications and logs"
+                  onClick={() => setIsAllNotifsOpen(true)}
+                  className="h-7 px-2.5 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-[11px] font-bold text-primary hover:text-orange-700 flex items-center justify-center transition-colors cursor-pointer shadow-xs"
                 >
-                  <RefreshCw className={cn('h-3.5 w-3.5', isRefreshingFeed && 'animate-spin text-primary')} />
+                  {isHindi ? 'सभी देखें' : 'View All'}
                 </button>
               }
             >
-              {/* Scrollable Unified Notifications & Latest Logs Feed */}
+              {/* Scrollable Pure Notifications List */}
               <div
-                className="space-y-2 overflow-y-auto flex-1 min-h-0 lg:h-0 max-h-[380px] lg:max-h-none pr-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                className="space-y-1.5 overflow-y-auto flex-1 min-h-0 lg:h-0 max-h-[380px] lg:max-h-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
-                {combinedFeed.length === 0 ? (
+                {sortedNotifications.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full py-10 text-center text-xs text-muted-foreground px-2">
-                    <Bell className="h-6 w-6 text-primary/60 mb-2" />
+                    <Bell className="h-5 w-5 text-primary/60 mb-1.5" />
                     <p className="font-bold text-foreground">
-                      {isHindi ? 'कोई नया अपडेट नहीं' : 'All Caught Up'}
-                    </p>
-                    <p className="text-[11px] mt-0.5">
-                      {isHindi
-                        ? 'नोटिफिकेशन और सिस्टम लॉग्स यहाँ लाइव दिखेंगे।'
-                        : 'New notifications and latest activity logs will appear here.'}
+                      {isHindi ? 'कोई नया नोटिफिकेशन नहीं' : 'All Caught Up'}
                     </p>
                   </div>
                 ) : (
-                  combinedFeed.map((item) =>
-                    item.kind === 'notification' ? (
-                      <div
-                        key={item.id}
-                        onClick={() => {
-                          const rawId = item.id.replace(/^notif-/, '');
-                          if (!item.read) markNotificationRead(rawId);
-                          if (item.actionUrl) {
-                            navigate({ to: item.actionUrl as '/' });
-                          }
-                        }}
-                        className={cn(
-                          'p-2.5 rounded-[4px] border transition-all cursor-pointer space-y-1',
-                          !item.read
-                            ? 'bg-orange-50/70 border-orange-200 hover:border-orange-300'
-                            : 'bg-slate-50/70 border-border hover:bg-slate-100/70'
-                        )}
-                      >
-                        <div className="flex items-start gap-2">
-                          <div className="mt-0.5">{renderNotifIcon(item.notifType)}</div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-1.5">
-                              <p className="text-xs font-bold text-foreground truncate">
-                                {item.title}
-                              </p>
-                              {!item.read && (
-                                <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
-                              )}
-                            </div>
-                            {item.subtitle && (
-                              <p className="text-[11px] text-muted-foreground line-clamp-2 leading-snug mt-0.5">
-                                {item.subtitle}
-                              </p>
-                            )}
-                            <div className="flex items-center gap-1.5 mt-1 text-[10px] text-slate-500">
-                              <span
-                                className={cn(
-                                  'px-1 py-0.5 rounded font-bold uppercase tracking-wider text-[9px]',
-                                  item.notifType === 'success'
-                                    ? 'bg-emerald-100 text-emerald-700'
-                                    : item.notifType === 'error'
-                                    ? 'bg-rose-100 text-rose-700'
-                                    : item.notifType === 'warning'
-                                    ? 'bg-amber-100 text-amber-700'
-                                    : 'bg-sky-100 text-sky-700'
-                                )}
-                              >
-                                {item.notifType === 'success'
-                                  ? isHindi ? 'सफल' : 'Success'
-                                  : item.notifType === 'error'
-                                  ? isHindi ? 'अलर्ट' : 'Alert'
-                                  : item.notifType === 'warning'
-                                  ? isHindi ? 'सूचना' : 'Notice'
-                                  : isHindi ? 'जानकारी' : 'Info'}
-                              </span>
-                              <span>•</span>
-                              <Clock className="h-2.5 w-2.5 shrink-0" />
-                              <span>{formatRelativeTime(item.timestamp, isHindi)}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div
-                        key={item.id}
-                        className="p-2.5 rounded-[4px] border border-border bg-slate-50/70 hover:bg-slate-100/70 transition-all space-y-1"
-                      >
-                        <div className="flex items-start gap-2">
-                          <Activity className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-bold text-foreground truncate">
-                              {item.title}
-                            </p>
-                            <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                              {item.subtitle}
-                            </p>
-                            <div className="flex items-center gap-1.5 mt-1 text-[10px] text-slate-500">
-                              <span className="px-1 py-0.5 rounded bg-slate-200/80 text-slate-700 font-mono uppercase text-[9px] truncate max-w-[90px]">
-                                {item.category}
-                              </span>
-                              <span>•</span>
-                              <Clock className="h-2.5 w-2.5 shrink-0" />
-                              <span>{formatRelativeTime(item.timestamp, isHindi)}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  )
+                  sortedNotifications.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        if (!item.read) markNotificationRead(item.id);
+                        if (item.actionUrl) {
+                          navigate({ to: item.actionUrl as '/' });
+                        }
+                      }}
+                      className={cn(
+                        'px-2.5 py-2 rounded-[4px] border transition-colors cursor-pointer flex items-center gap-2',
+                        !item.read
+                          ? 'bg-orange-50/70 border-orange-200 hover:border-orange-300'
+                          : 'bg-slate-50/70 border-border hover:bg-slate-100/70'
+                      )}
+                    >
+                      {renderNotifIcon(item.type)}
+                      <p className="text-xs font-semibold text-foreground truncate flex-1 min-w-0">
+                        {item.title}
+                      </p>
+                      <span className="text-[10px] text-slate-500 whitespace-nowrap shrink-0">
+                        {formatRelativeTime(item.createdAt || Date.now(), isHindi)}
+                      </span>
+                      {!item.read && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
+                      )}
+                    </div>
+                  ))
                 )}
-              </div>
-
-              {/* Compact Footer Link */}
-              <div className="pt-2 mt-2 border-t border-border/60 flex items-center justify-between text-[11px]">
-                <span className="text-muted-foreground font-mono text-[10px]">
-                  {combinedFeed.length} {isHindi ? 'इवेंट्स' : 'items'}
-                </span>
-                <Link
-                  to="/audit"
-                  className="text-primary hover:text-orange-700 font-bold transition-colors"
-                >
-                  {isHindi ? 'सभी देखें →' : 'View All →'}
-                </Link>
               </div>
             </VFCard>
           </div>
         </div>
       </div>
+
+      {/* View All Notifications Modal */}
+      <VFDialog
+        isOpen={isAllNotifsOpen}
+        onClose={() => setIsAllNotifsOpen(false)}
+        title={isHindi ? 'सभी नोटिफिकेशन्स' : 'All Notifications'}
+        className="max-w-lg"
+        footerActions={
+          <div className="flex items-center justify-between w-full">
+            <span className="text-xs text-muted-foreground font-medium">
+              {unreadNotifCount > 0
+                ? isHindi
+                  ? `${unreadNotifCount} अपठित`
+                  : `${unreadNotifCount} unread`
+                : isHindi
+                ? 'सभी पढ़े गए'
+                : 'All read'}
+            </span>
+            <div className="flex items-center gap-2">
+              {unreadNotifCount > 0 && (
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  className="rounded-[4px]"
+                  onClick={markAllNotificationsRead}
+                >
+                  {isHindi ? 'सभी पढ़ा हुआ चिह्नित करें' : 'Mark all read'}
+                </VFButton>
+              )}
+              <VFButton
+                size="sm"
+                className="rounded-[4px]"
+                onClick={() => setIsAllNotifsOpen(false)}
+              >
+                {isHindi ? 'बंद करें' : 'Close'}
+              </VFButton>
+            </div>
+          </div>
+        }
+      >
+        <div className="space-y-1.5 max-h-[380px] overflow-y-auto no-scrollbar">
+          {sortedNotifications.length === 0 ? (
+            <div className="py-10 text-center text-xs text-muted-foreground">
+              <Bell className="h-6 w-6 text-primary/60 mx-auto mb-2" />
+              <p className="font-bold text-foreground">
+                {isHindi ? 'कोई नोटिफिकेशन नहीं' : 'No notifications yet'}
+              </p>
+            </div>
+          ) : (
+            sortedNotifications.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => {
+                  if (!item.read) markNotificationRead(item.id);
+                  if (item.actionUrl) {
+                    setIsAllNotifsOpen(false);
+                    navigate({ to: item.actionUrl as '/' });
+                  }
+                }}
+                className={cn(
+                  'px-3 py-2 rounded-[4px] border transition-colors cursor-pointer flex items-center gap-2.5',
+                  !item.read
+                    ? 'bg-orange-50/70 border-orange-200 hover:border-orange-300'
+                    : 'bg-slate-50/70 border-border hover:bg-slate-100/70'
+                )}
+              >
+                {renderNotifIcon(item.type)}
+                <p className="text-xs font-semibold text-foreground truncate flex-1 min-w-0">
+                  {item.title}
+                </p>
+                <span className="text-[10px] text-slate-500 whitespace-nowrap shrink-0">
+                  {formatRelativeTime(item.createdAt || Date.now(), isHindi)}
+                </span>
+                {!item.read && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </VFDialog>
     </VFPageContainer>
   );
 }

@@ -14,7 +14,7 @@ export function VFPage({ className, ...props }: React.HTMLAttributes<HTMLDivElem
 export function VFPageContainer({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("w-full max-w-[2000px] min-w-0 mx-auto flex-1 flex flex-col p-3 sm:p-3.5 lg:p-4 bg-background animate-fade-in space-y-3 sm:space-y-3.5 lg:space-y-4", className)}
+      className={cn("w-full max-w-[2000px] min-w-0 mx-auto flex-1 flex flex-col p-2.5 sm:p-3 bg-background animate-fade-in space-y-2.5 sm:space-y-3", className)}
       {...props}
     />
   );
@@ -25,7 +25,7 @@ export function VFPageToolbar({ className, ...props }: React.HTMLAttributes<HTML
   return (
     <div
       className={cn(
-        "p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 shadow-xs",
+        "p-2.5 sm:p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0 shadow-xs",
         className
       )}
       {...props}

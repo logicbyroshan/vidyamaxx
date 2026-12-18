@@ -231,9 +231,9 @@ function ShortcutsConfigPage() {
   }, [sortedAllShortcuts, searchQuery]);
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer>
       {/* Top Header & Navigation Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-[4px] border border-border/80 bg-white shadow-xs shrink-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-[4px] border border-border/80 bg-white shadow-xs shrink-0">
         <div className="flex items-center gap-3">
           <Link to="/">
             <VFButton
@@ -296,7 +296,7 @@ function ShortcutsConfigPage() {
       )}
 
       {/* Main Full-Width Split Layout: Left Pool (All with Active sorted on top) + Right Dashboard Grid (12 Slots) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
         
         {/* LEFT COLUMN: All Shortcuts Pool (Active on Top with Remove, Inactive below with Add) (6 Cols) */}
         <div className="lg:col-span-6 flex flex-col min-h-0">
@@ -447,18 +447,18 @@ function ShortcutsConfigPage() {
                 : 'Live preview of your 12-slot launchpad. Use the arrow controls or remove buttons to adjust.'
             }
             className="h-full flex flex-col min-h-0 bg-slate-50 border-border/90"
-            bodyClassName="p-3.5 flex flex-col flex-1 min-h-0 space-y-3 overflow-hidden"
+            bodyClassName="p-2 flex flex-col flex-1 min-h-0 space-y-2 overflow-hidden"
           >
             {/* 12-Slot Dashboard Grid Preview (4 cols on large screens, 3 cols on medium) */}
             <div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                 {/* Active items */}
                 {activeShortcutObjects.map((action, idx) => {
                   const Icon = action.icon;
                   return (
                     <div
                       key={action.id}
-                      className="p-3 rounded-[4px] border border-border/80 bg-white hover:bg-slate-100 hover:border-slate-300 transition-all flex flex-col items-center justify-between text-center group shadow-xs select-none min-h-[108px] relative overflow-hidden"
+                      className="p-2 rounded-[4px] border border-border/80 bg-white hover:bg-slate-100 hover:border-slate-300 transition-all flex flex-col items-center justify-between text-center group shadow-xs select-none min-h-[104px] relative overflow-hidden"
                     >
                       {/* Top bar with sequence number & reorder controls */}
                       <div className="w-full flex items-center justify-between text-[10px] text-muted-foreground mb-1">
