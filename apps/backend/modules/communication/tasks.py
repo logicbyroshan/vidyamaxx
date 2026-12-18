@@ -25,20 +25,25 @@ def dispatch_circular_notifications_task(self, circular_id: str) -> dict:
         Membership.objects.select_related("user")
         .filter(school_id=circular.school_id, is_active=True)
     )
-    created_count = 0
+    notifications_to_create: list[InAppNotification] = []
     emails: list[str] = []
     for m in memberships:
-        InAppNotification.objects.create(
-            school_id=circular.school_id,
-            recipient_user_id=m.user_id,
-            title=f"Circular {circular.circular_number}: {circular.title}",
-            description=circular.message_body[:240],
-            notification_type="info",
-            action_url="/communication",
+        notifications_to_create.append(
+            InAppNotification(
+                school_id=circular.school_id,
+                recipient_user_id=m.user_id,
+                title=f"Circular {circular.circular_number}: {circular.title}",
+                description=circular.message_body[:240],
+                notification_type="info",
+                action_url="/communication",
+            )
         )
-        created_count += 1
         if m.user.email:
             emails.append(m.user.email)
+
+    if notifications_to_create:
+        InAppNotification.objects.bulk_create(notifications_to_create)
+    created_count = len(notifications_to_create)
 
     email_result = None
     if emails and "email" in (circular.channel or "").lower():

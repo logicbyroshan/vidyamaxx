@@ -1,4 +1,4 @@
-﻿from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema
 from rest_framework import serializers as drf_serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -88,8 +88,10 @@ class SubscriptionPaymentMethodView(APIView):
         sub = CustomerSubscription.objects.filter(tenant_id=membership.tenant_id).order_by("-created_at").first()
         if not sub:
             raise VidyaFlowError(message="Subscription not found.", code="SUBSCRIPTION_NOT_FOUND", status_code=404)
-        brand = str(request.data.get("brand", "VISA"))
-        last4 = str(request.data.get("last4", ""))
+        serializer = PaymentMethodUpdateInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        brand = serializer.validated_data["brand"]
+        last4 = serializer.validated_data["last4"]
         if len(last4) < 4 or not last4[-4:].isdigit():
             raise VidyaFlowError(message="Valid last 4 digits required.", code="VALIDATION_ERROR")
         updated = update_subscription_payment_method(
@@ -109,9 +111,11 @@ class SubscriptionCancelView(APIView):
         sub = CustomerSubscription.objects.filter(tenant_id=membership.tenant_id).order_by("-created_at").first()
         if not sub:
             raise VidyaFlowError(message="Subscription not found.", code="SUBSCRIPTION_NOT_FOUND", status_code=404)
+        serializer = SubscriptionCancelInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         updated = cancel_customer_subscription(
             subscription=sub,
             actor_membership=membership,
-            reason=str(request.data.get("reason", "")),
+            reason=serializer.validated_data.get("reason", ""),
         )
         return Response({"success": True, "subscription": SubscriptionSerializer(updated).data})

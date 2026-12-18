@@ -7,8 +7,10 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.exceptions import VidyaFlowError
-from common.permissions import IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.exceptions import ForbiddenActionError, VidyaFlowError
+from common.permissions import IsAuthenticatedTenantMember, evaluate_staff_responsibility, resolve_user_tenant_context
+from core.permissions.models import WorkDivision
+from core.users.models import UserType
 from .models import StoredFile
 from .services import get_secure_download_info, store_uploaded_file
 
@@ -47,6 +49,10 @@ class FileUploadView(APIView):
 
         category = request.data.get("category", StoredFile.Category.DOCUMENT)
         visibility = request.data.get("visibility", StoredFile.Visibility.SCHOOL)
+        if category not in StoredFile.Category.values:
+            raise VidyaFlowError(message="Invalid file category.", code="VALIDATION_ERROR")
+        if visibility not in StoredFile.Visibility.values:
+            raise VidyaFlowError(message="Invalid file visibility.", code="VALIDATION_ERROR")
         try:
             stored = store_uploaded_file(
                 uploaded_file=uploaded,
@@ -67,8 +73,20 @@ class FileDownloadView(APIView):
     serializer_class = StoredFileSerializer
 
     def get(self, request, pk):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         stored = get_object_or_404(StoredFile, id=pk, school=request.school)
+        if stored.visibility == StoredFile.Visibility.PRIVATE and stored.uploaded_by_id != membership.user_id:
+            is_admin = membership.user_type in (
+                UserType.SUPER_ADMIN,
+                UserType.SUPER_EXECUTIVE,
+                UserType.SCHOOL_ADMIN,
+                UserType.SCHOOL_EXECUTIVE,
+            )
+            has_audit = membership.user_type == UserType.STAFF and evaluate_staff_responsibility(
+                membership, work_division=WorkDivision.SECURITY_AUDIT, action="view"
+            )
+            if not (is_admin or has_audit):
+                raise ForbiddenActionError(message="You do not have access to this private file.")
         if not default_storage.exists(stored.storage_key):
             raise VidyaFlowError(message="Stored file object not found on disk.", code="FILE_NOT_FOUND", status_code=404)
         fh = default_storage.open(stored.storage_key, "rb")

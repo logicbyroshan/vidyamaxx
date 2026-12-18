@@ -4,7 +4,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.permissions import HasWorkDivisionAccess, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from modules.academics.models import Section
 from .models import AdmissionApplication, AdmissionEnquiry
@@ -81,7 +81,7 @@ class AdmissionEnquiryListCreateView(APIView):
     serializer_class = AdmissionEnquirySerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -104,7 +104,7 @@ class AdmissionApplicationListCreateView(APIView):
     serializer_class = AdmissionApplicationSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)

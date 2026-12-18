@@ -141,6 +141,7 @@ export function AppShell() {
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = React.useState(false);
   const mainRef = React.useRef<HTMLElement | null>(null);
+  const hasHydratedTenantRef = React.useRef(false);
   const [viewportWidth, setViewportWidth] = React.useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1200
   );
@@ -158,14 +159,20 @@ export function AppShell() {
     return () => registerAuthFailureHandler(null);
   }, [clearAuthSession, navigate]);
 
-  // Bootstrap real session, school profile, branches, sessions & notifications on app load
+  // Bootstrap real session, school profile, branches, sessions & notifications on app load & login
   React.useEffect(() => {
-    if (isFullScreenPage) return;
-    if (authStatus === 'authenticated' && getAuthToken()) return;
+    if (isFullScreenPage) {
+      hasHydratedTenantRef.current = false;
+      return;
+    }
+    const alreadyHasToken = authStatus === 'authenticated' && Boolean(getAuthToken());
+    if (alreadyHasToken && hasHydratedTenantRef.current) return;
 
     let cancelled = false;
     async function bootstrapSession() {
-      setAuthStatus('checking');
+      if (!alreadyHasToken) {
+        setAuthStatus('checking');
+      }
       try {
         // Attempt silent refresh from HttpOnly cookie if in-memory token was cleared by page reload
         if (!getAuthToken()) {
@@ -220,7 +227,7 @@ export function AppShell() {
               establishedYear: sc.established_year,
               academicLevel: sc.academic_level,
               principalName: sc.principal_name,
-              customLogoUrl: sc.logo_url || '',
+              customLogoUrl: sc.custom_logo_url || sc.logo_url || '',
             });
           }
         }
@@ -257,6 +264,7 @@ export function AppShell() {
             setNotificationsFromServer(mapped);
           }
         }
+        hasHydratedTenantRef.current = true;
       } catch {
         if (!cancelled) {
           clearAuthSession();

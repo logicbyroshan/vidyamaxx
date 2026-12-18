@@ -636,13 +636,24 @@ function AttendancePage() {
                 };
               }
               return {
-                ...INITIAL_ROSTER[0],
                 id: r.id,
                 admNo: r.admission_number,
                 name: r.student_name,
                 rollNo: r.roll_number || '1',
+                class: selectedClass,
+                phone: '',
+                guardianName: '',
                 status: statusMap[r.status] || 'Present',
                 punchTime: r.check_in_time || '08:00 AM',
+                stats: {
+                  presentDays: 0,
+                  absentDays: 0,
+                  lateDays: 0,
+                  leaveDays: 0,
+                  attendanceRate: 100,
+                },
+                leaves: [],
+                monthlyHeatmap: [],
               };
             });
             return merged;
@@ -1272,7 +1283,8 @@ function AttendancePage() {
                         `https://wa.me/${activeStudent.phone.replace(/[^0-9]/g, '')}?text=Dear%20Parent,%20regarding%20${encodeURIComponent(
                           activeStudent.name
                         )}'s%20absence%20today%20at%20VidyaFloww%20Academy.%20Please%20submit%20a%20leave%20slip.`,
-                        '_blank'
+                        '_blank',
+                        'noopener,noreferrer'
                       )
                     }
                     className="h-9 px-3 rounded-[4px] bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"

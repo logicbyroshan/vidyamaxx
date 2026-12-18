@@ -26,13 +26,22 @@ def mark_bulk_student_attendance(
     If an existing record's status changes, appends an immutable `AttendanceCorrectionLog`.
     """
     saved_records: list[StudentAttendanceRecord] = []
+    adm_nos = [str(item["admission_number"]).strip() for item in entries]
+    existing_by_adm = {
+        r.admission_number: r
+        for r in StudentAttendanceRecord.objects.filter(
+            school=school, admission_number__in=adm_nos, attendance_date=attendance_date
+        )
+    }
+    students_by_adm = {
+        s.admission_number: s
+        for s in Student.objects.filter(school=school, admission_number__in=adm_nos)
+    }
 
     for item in entries:
         adm_no = str(item["admission_number"]).strip()
         new_status = str(item.get("status", StudentAttendanceRecord.Status.PRESENT)).lower()
-        existing = StudentAttendanceRecord.objects.filter(
-            school=school, admission_number=adm_no, attendance_date=attendance_date
-        ).first()
+        existing = existing_by_adm.get(adm_no)
 
         if existing:
             if existing.is_locked:
@@ -58,7 +67,7 @@ def mark_bulk_student_attendance(
             existing.save(update_fields=["status", "check_in_time", "remarks", "updated_by_id", "updated_at"])
             saved_records.append(existing)
         else:
-            student_obj = Student.objects.filter(school=school, admission_number=adm_no).first()
+            student_obj = students_by_adm.get(adm_no)
             rec = StudentAttendanceRecord.objects.create(
                 school=school,
                 branch=branch,
@@ -73,6 +82,7 @@ def mark_bulk_student_attendance(
                 check_in_time=item.get("check_in_time", "07:50 AM"),
                 remarks=item.get("remarks", ""),
             )
+            existing_by_adm[adm_no] = rec
             saved_records.append(rec)
 
     record_audit_event(

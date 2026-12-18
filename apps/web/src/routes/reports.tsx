@@ -28,6 +28,7 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { escapeCsvCell, escapeHtml } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/reports')({
   component: ReportsPage,
@@ -231,9 +232,8 @@ function downloadBlob(content: string, filename: string, mimeType: string) {
 }
 
 function generateCSV(headers: { key: string; label: string }[], rows: Record<string, any>[]): string {
-  const escapeCell = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-  const headerLine = headers.map((h) => escapeCell(h.label)).join(',');
-  const rowLines = rows.map((r) => headers.map((h) => escapeCell(r[h.key])).join(','));
+  const headerLine = headers.map((h) => escapeCsvCell(h.label)).join(',');
+  const rowLines = rows.map((r) => headers.map((h) => escapeCsvCell(r[h.key])).join(','));
   return [headerLine, ...rowLines].join('\r\n');
 }
 
@@ -241,23 +241,25 @@ function generatePrintableHTML(
   title: string,
   headers: { key: string; label: string }[],
   rows: Record<string, any>[],
-  metadata: { session: string; date: string; domain: string }
+  metadata: { session: string; date: string; domain: string; institutionName?: string; affiliation?: string }
 ): string {
-  const tableHeaders = headers.map((h) => `<th style="padding:10px; border:1px solid #ddd; background:#f4f4f4; text-align:left; font-size:12px; font-weight:bold;">${h.label}</th>`).join('');
+  const tableHeaders = headers.map((h) => `<th style="padding:10px; border:1px solid #ddd; background:#f4f4f4; text-align:left; font-size:12px; font-weight:bold;">${escapeHtml(h.label)}</th>`).join('');
   const tableRows = rows
     .map(
       (r, idx) =>
         `<tr style="background:${idx % 2 === 0 ? '#fff' : '#fafafa'};">` +
-        headers.map((h) => `<td style="padding:8px 10px; border:1px solid #ddd; font-size:12px;">${r[h.key] ?? '—'}</td>`).join('') +
+        headers.map((h) => `<td style="padding:8px 10px; border:1px solid #ddd; font-size:12px;">${escapeHtml(r[h.key] ?? '—')}</td>`).join('') +
         `</tr>`
     )
     .join('');
+  const schoolName = metadata.institutionName || 'VidyaFloww Academy';
+  const affiliation = metadata.affiliation || 'Institutional Audit Registry';
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>${title} – VidyaFloww Institutional Audit</title>
+  <title>${escapeHtml(title)} – ${escapeHtml(schoolName)}</title>
   <style>
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; color: #111; }
     .header { border-bottom: 2px solid #2563eb; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; }
@@ -273,14 +275,14 @@ function generatePrintableHTML(
 <body>
   <div class="header">
     <div>
-      <h1 class="school-title">VidyaFloww International Academy</h1>
-      <p class="affiliation">Affiliation: CBSE #1630982 | Est. 1994 | ISO 27001 Certified</p>
-      <h2 style="font-size:16px; margin-top:12px; color:#2563eb;">${title}</h2>
+      <h1 class="school-title">${escapeHtml(schoolName)}</h1>
+      <p class="affiliation">${escapeHtml(affiliation)}</p>
+      <h2 style="font-size:16px; margin-top:12px; color:#2563eb;">${escapeHtml(title)}</h2>
     </div>
     <div class="meta" style="text-align:right;">
-      <div><strong>Academic Session:</strong> ${metadata.session}</div>
-      <div><strong>Generated Date:</strong> ${metadata.date}</div>
-      <div><strong>Scope:</strong> ${metadata.domain}</div>
+      <div><strong>Academic Session:</strong> ${escapeHtml(metadata.session)}</div>
+      <div><strong>Generated Date:</strong> ${escapeHtml(metadata.date)}</div>
+      <div><strong>Scope:</strong> ${escapeHtml(metadata.domain)}</div>
       <div><strong>Total Records:</strong> ${rows.length} rows compiled</div>
     </div>
   </div>
@@ -477,7 +479,13 @@ function ReportsPage() {
         domainDef.labelEn,
         activeColumns,
         rows,
-        { session: selectedSession, date: nowStr, domain: `${domainDef.labelEn} (${selectedGrade})` }
+        {
+          session: selectedSession,
+          date: nowStr,
+          domain: `${domainDef.labelEn} (${selectedGrade})`,
+          institutionName: schoolProfile.name,
+          affiliation: schoolProfile.affiliation,
+        }
       );
       downloadBlob(htmlData, `${filenameBase}.html`, 'text/html');
     }

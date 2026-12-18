@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.permissions import HasWorkDivisionAccess, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from modules.academics.models import AcademicSession, GradeClass, Section
 from .models import Student, StudentDossierFieldConfig, StudentLifecycleEvent
@@ -29,7 +29,7 @@ class StudentListCreateView(APIView):
     serializer_class = StudentSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     @extend_schema(operation_id="v1_students_list")
     def get(self, request):
@@ -205,7 +205,7 @@ class StudentDossierFieldListCreateView(APIView):
     serializer_class = StudentDossierFieldSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     @extend_schema(operation_id="v1_students_dossier_fields_list")
     def get(self, request):

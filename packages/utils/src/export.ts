@@ -3,6 +3,27 @@
  */
 
 /**
+ * Escape HTML special characters for safe interpolation inside print/HTML templates.
+ */
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Format and quote a CSV cell while neutralizing spreadsheet formula injection (=, +, -, @, tab, CR).
+ */
+export function escapeCsvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw.trimStart()) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/**
  * Trigger client-side CSV download from tabular object array
  */
 export function downloadCSV<T extends Record<string, any>>(
@@ -22,15 +43,11 @@ export function downloadCSV<T extends Record<string, any>>(
   const csvRows: string[] = [];
 
   // Header row
-  csvRows.push(actualHeaders.map((h) => `"${String(h.label).replace(/"/g, '""')}"`).join(','));
+  csvRows.push(actualHeaders.map((h) => escapeCsvCell(h.label)).join(','));
 
   // Data rows
   for (const row of data) {
-    const values = actualHeaders.map((h) => {
-      const val = row[h.key];
-      const str = val === null || val === undefined ? '' : String(val);
-      return `"${str.replace(/"/g, '""')}"`;
-    });
+    const values = actualHeaders.map((h) => escapeCsvCell(row[h.key]));
     csvRows.push(values.join(','));
   }
 

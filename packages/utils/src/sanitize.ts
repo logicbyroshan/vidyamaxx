@@ -16,14 +16,15 @@ export function sanitizeHtml(dirtyHtml: string): string {
   if (typeof window !== 'undefined') {
     return DOMPurify.sanitize(dirtyHtml, {
       USE_PROFILES: { html: true },
-      ALLOWED_ATTR: ['class', 'id', 'href', 'target', 'rel', 'title', 'alt', 'src', 'style'],
+      ALLOWED_ATTR: ['class', 'id', 'href', 'target', 'rel', 'title', 'alt', 'src'],
+      FORBID_TAGS: ['style', 'iframe', 'object', 'embed', 'form'],
     });
   }
 
   // Fallback if rendered outside browser context
   return dirtyHtml
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/on\w+="[^"]*"/gi, '')
-    .replace(/on\w+='[^']*'/gi, '')
-    .replace(/javascript:[^"']*/gi, '');
+    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(?:javascript|vbscript|data\s*:\s*text\/html)\s*:[^"'\s>]*/gi, '');
 }

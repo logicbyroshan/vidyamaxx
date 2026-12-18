@@ -40,6 +40,13 @@ def ingest_biometric_punch(
         ).first()
         return existing, False
 
+    existing = StudentAttendanceRecord.objects.filter(
+        school=school, admission_number=admission_number, attendance_date=punch_date
+    ).first()
+    if existing and existing.is_locked:
+        cache.set(dedup_key, True, timeout=24 * 60 * 60)
+        return existing, False
+
     student = Student.objects.filter(school=school, admission_number=admission_number).first()
     status_val = StudentAttendanceRecord.Status.LATE if is_late else StudentAttendanceRecord.Status.PRESENT
 

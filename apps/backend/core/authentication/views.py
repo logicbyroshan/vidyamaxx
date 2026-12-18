@@ -3,9 +3,9 @@ VidyaFloww Authentication API Views
 """
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
-from rest_framework import serializers as drf_serializers, status
+from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from common.exceptions import VidyaFlowError
 from common.permissions import resolve_user_tenant_context
 from common.utils import get_client_ip
+from common.validators import normalize_indian_phone
 from core.accounts.models import User
 from core.permissions.models import StaffResponsibilityAssignment
 from core.users.models import Membership, UserType
@@ -164,8 +165,13 @@ class OTPVerifyView(APIView):
         serializer.is_valid(raise_exception=True)
         action_token = verify_otp(**serializer.validated_data)
         if serializer.validated_data["purpose"] == "registration":
-            ident = serializer.validated_data["identifier"]
-            User.objects.filter(email__iexact=ident).update(is_verified=True)
+            ident = serializer.validated_data["identifier"].strip()
+            q = Q(email__iexact=ident) | Q(phone=ident)
+            try:
+                q |= Q(phone=normalize_indian_phone(ident))
+            except Exception:
+                pass
+            User.objects.filter(q).update(is_verified=True)
         return Response(
             {"success": True, "verified": True, "action_token": action_token},
             status=status.HTTP_200_OK,
@@ -200,7 +206,17 @@ class UsernameLookupView(APIView):
         serializer = UsernameLookupSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
-        validate_action_token(action_token=d["action_token"], expected_purpose="username_lookup")
+        verified_ident = validate_action_token(action_token=d["action_token"], expected_purpose="username_lookup")
+        try:
+            verified_phone = normalize_indian_phone(verified_ident)
+        except Exception:
+            verified_phone = verified_ident
+        if verified_phone != d["phone"]:
+            raise VidyaFlowError(
+                message="Verification token does not match the requested phone number.",
+                code="ACTION_TOKEN_MISMATCH",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
         user = User.objects.filter(phone=d["phone"], date_of_birth=d["date_of_birth"]).first()
         if not user:
             raise VidyaFlowError(
@@ -225,6 +241,7 @@ class UsernameLookupView(APIView):
 
 class RefreshTokenView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [AuthAnonThrottle]
     serializer_class = RefreshTokenSerializer
 
     def post(self, request):
@@ -330,14 +347,10 @@ class MeView(APIView):
                 code="MEMBERSHIP_NOT_FOUND",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
+        serializer = MePreferencesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         prefs = dict(membership.preferences_json or {})
-        incoming = request.data.get("preferences")
-        if not isinstance(incoming, dict):
-            raise VidyaFlowError(
-                message="`preferences` must be a JSON object.",
-                code="VALIDATION_ERROR",
-            )
-        prefs.update(incoming)
+        prefs.update(serializer.validated_data["preferences"])
         membership.preferences_json = prefs
         membership.save(update_fields=["preferences_json", "updated_at"])
         return Response({"success": True, "preferences": membership.preferences_json})

@@ -1,4 +1,4 @@
-﻿"""
+"""
 VidyaFloww Multi-Tenant Resolution & Scoped Responsibility Permission Evaluators
 """
 
@@ -192,6 +192,22 @@ class IsAuthenticatedTenantMember(BasePermission):
             return False
         membership = resolve_user_tenant_context(request, require_school=True)
         return membership is not None
+
+
+class IsInstitutionalStaffOrAdmin(BasePermission):
+    """Blocks end-user STUDENT and PARENT accounts from reading institutional/staff/PII endpoints."""
+
+    message = "Student and parent accounts cannot access institutional directory or financial endpoints."
+
+    def has_permission(self, request, view):
+        from core.users.models import UserType
+
+        if not request.user or not request.user.is_authenticated:
+            return False
+        membership = resolve_user_tenant_context(request, require_school=True)
+        if not membership:
+            return False
+        return membership.user_type not in {UserType.STUDENT, UserType.PARENT}
 
 
 class IsAuthenticatedPlatformUser(BasePermission):

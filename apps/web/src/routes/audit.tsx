@@ -26,6 +26,7 @@ import {
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
+import { escapeCsvCell } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/audit')({
   component: AuditLogPage,
@@ -45,11 +46,12 @@ interface AuditLogEntry {
 
 const ROLE_OPTIONS = [
   { label: 'All Roles', value: 'All' },
-  { label: 'Super Administrator', value: 'Super Administrator' },
-  { label: 'School Principal', value: 'School Principal' },
-  { label: 'Front Office / Registrar', value: 'Front Office / Registrar' },
-  { label: 'Accountant / Bursar', value: 'Accountant / Bursar' },
-  { label: 'Parent & Student Portal', value: 'Parent & Student Portal' },
+  { label: 'Super Admin', value: 'SUPER_ADMIN' },
+  { label: 'School Principal / Admin', value: 'SCHOOL_ADMIN' },
+  { label: 'School Executive', value: 'SCHOOL_EXECUTIVE' },
+  { label: 'Faculty / Staff', value: 'STAFF' },
+  { label: 'Parent Portal', value: 'PARENT' },
+  { label: 'Student Portal', value: 'STUDENT' },
 ];
 
 const CATEGORY_OPTIONS = [
@@ -129,10 +131,9 @@ function AuditLogPage() {
 
   const handleExportAuditLogs = () => {
     const headers = ['Event ID', 'Timestamp', 'Actor', 'Role', 'Action', 'Target', 'Category', 'IP', 'Status'];
-    const escapeCsv = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
     const rows = filteredLogs.map((log) =>
       [log.id, log.timestamp, log.actor, log.role, log.action, log.target, log.category, log.ip, log.status]
-        .map(escapeCsv)
+        .map(escapeCsvCell)
         .join(',')
     );
     const csv = [headers.join(','), ...rows].join('\n');

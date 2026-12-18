@@ -4,6 +4,7 @@ Phase 11 — Security, Cross-Tenant IDOR & 7-Role RBAC Regression Suite
 
 from datetime import date
 from decimal import Decimal
+from django.test import override_settings
 import pytest
 from rest_framework.test import APIClient
 
@@ -211,3 +212,70 @@ class TestPhase11SecurityIDORAndRBAC:
         resp = client.get("/api/v1/analytics/statistics/")
         assert resp.status_code == 200
         assert resp.data["board_pass_rate"] == "50.0%"
+
+    def test_public_registration_rejects_school_admin_escalation(self):
+        client = APIClient()
+        resp = client.post(
+            "/api/v1/auth/register/",
+            {
+                "full_name": "Attacker Admin",
+                "email": "attacker-admin@alpha.edu.in",
+                "password": "Password@123",
+                "user_type": "SCHOOL_ADMIN",
+            },
+            format="json",
+        )
+        assert resp.status_code == 400
+        assert not User.objects.filter(email="attacker-admin@alpha.edu.in").exists()
+
+    @override_settings(DEBUG=True)
+    def test_username_lookup_rejects_mismatched_action_token(self):
+        (_, s1, _), _ = self._setup_two_tenants()
+        target_parent = User.objects.create_user(
+            email="victim-parent@alpha.edu.in",
+            phone="+919999000088",
+            date_of_birth=date(1988, 5, 14),
+            password="Password@123",
+            full_name="Victim Parent",
+        )
+        Membership.objects.create(user=target_parent, tenant=s1.tenant, school=s1, user_type=UserType.PARENT)
+
+        client = APIClient()
+        otp_req = client.post(
+            "/api/v1/auth/otp/request/",
+            {"identifier": "+919999000099", "purpose": "username_lookup"},
+            format="json",
+        )
+        assert otp_req.status_code == 200
+        dev_otp = otp_req.data["dev_otp"]
+
+        otp_ver = client.post(
+            "/api/v1/auth/otp/verify/",
+            {"identifier": "+919999000099", "otp_code": dev_otp, "purpose": "username_lookup"},
+            format="json",
+        )
+        assert otp_ver.status_code == 200
+        action_token = otp_ver.data["action_token"]
+
+        lookup_resp = client.post(
+            "/api/v1/auth/username/lookup/",
+            {"phone": "+919999000088", "date_of_birth": "1988-05-14", "action_token": action_token},
+            format="json",
+        )
+        assert lookup_resp.status_code == 403
+
+    def test_student_and_parent_blocked_from_institutional_and_pii_endpoints(self):
+        (t1, s1, _admin1), _ = self._setup_two_tenants()
+        parent_user = User.objects.create_user(email="parent2@alpha.edu.in", password="Password@123", full_name="Parent Two")
+        Membership.objects.create(user=parent_user, tenant=t1, school=s1, user_type=UserType.PARENT)
+        student_user = User.objects.create_user(email="student2@alpha.edu.in", password="Password@123", full_name="Student Two")
+        Membership.objects.create(user=student_user, tenant=t1, school=s1, user_type=UserType.STUDENT)
+
+        for u in (parent_user, student_user):
+            cu = _auth_client(u, s1)
+            assert cu.get("/api/v1/students/").status_code == 403
+            assert cu.get("/api/v1/staff/").status_code == 403
+            assert cu.get("/api/v1/finance/invoices/").status_code == 403
+            assert cu.get("/api/v1/engagement/health/visits/").status_code == 403
+            assert cu.get("/api/v1/analytics/dashboard/").status_code == 403
+            assert cu.get("/api/v1/analytics/statistics/").status_code == 403

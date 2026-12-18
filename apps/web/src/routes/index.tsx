@@ -318,6 +318,36 @@ function formatRelativeTime(timestampMs: number, isHindi: boolean): string {
   return isHindi ? `${diffDays} दि. पहले` : `${diffDays}d ago`;
 }
 
+const LiveClock = React.memo(function LiveClock({ isHindi }: { isHindi: boolean }) {
+  const [currentDateTime, setCurrentDateTime] = React.useState(() => new Date());
+  React.useEffect(() => {
+    const timer = setInterval(() => setCurrentDateTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const locale = isHindi ? 'hi-IN' : 'en-US';
+  const dayName = currentDateTime.toLocaleDateString(locale, { weekday: 'long' });
+  const dateFormatted = currentDateTime.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
+  const timeFormatted = currentDateTime.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  });
+
+  return (
+    <div className="flex flex-col md:items-end justify-center shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-white/20">
+      <div className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight tabular-nums leading-none">
+        {timeFormatted}
+      </div>
+      <div className="text-xs sm:text-[13px] font-semibold text-orange-100 mt-1.5 flex items-center gap-1.5">
+        <Calendar className="h-3.5 w-3.5 text-orange-200 shrink-0" />
+        <span>{dayName}, {dateFormatted}</span>
+      </div>
+    </div>
+  );
+});
+
 export function DashboardPage() {
   const {
     dashboardKpiOrder,
@@ -345,26 +375,6 @@ export function DashboardPage() {
     }, 3500);
     return () => clearTimeout(timer);
   }, [activeTopSlide, isSliderHovered]);
-
-  // Live Academic Date & Time Clock
-  const [currentDateTime, setCurrentDateTime] = React.useState(() => new Date());
-  React.useEffect(() => {
-    const timer = setInterval(() => setCurrentDateTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const { dateFormatted, timeFormatted, dayName } = React.useMemo(() => {
-    const locale = isHindi ? 'hi-IN' : 'en-US';
-    const day = currentDateTime.toLocaleDateString(locale, { weekday: 'long' });
-    const date = currentDateTime.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
-    const time = currentDateTime.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true,
-    });
-    return { dayName: day, dateFormatted: date, timeFormatted: time };
-  }, [currentDateTime, isHindi]);
 
   const renderSchoolLogo = (preset?: string) => {
     switch (preset) {
@@ -662,15 +672,7 @@ export function DashboardPage() {
                   </div>
 
                   {/* Right: Academic Date & Live Time */}
-                  <div className="flex flex-col md:items-end justify-center shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-white/20">
-                    <div className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight tabular-nums leading-none">
-                      {timeFormatted}
-                    </div>
-                    <div className="text-xs sm:text-[13px] font-semibold text-orange-100 mt-1.5 flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-orange-200 shrink-0" />
-                      <span>{dayName}, {dateFormatted}</span>
-                    </div>
-                  </div>
+                  <LiveClock isHindi={isHindi} />
                 </div>
 
                 {/* Subtle bottom auto-slide progress indicator */}

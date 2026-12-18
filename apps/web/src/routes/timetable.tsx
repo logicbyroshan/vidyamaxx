@@ -34,6 +34,7 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { escapeCsvCell, escapeHtml } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/timetable')({
   component: TimetablePage,
@@ -332,10 +333,13 @@ function TimetablePage() {
         const subRows = extractApiList<{
           id: string;
           absent_teacher_name: string;
-          proxy_teacher_name: string;
-          period_label: string;
+          substitute_teacher_name?: string;
+          proxy_teacher_name?: string;
+          period_number?: number;
+          period_label?: string;
+          substitution_date?: string;
           subject_name: string;
-          room_label: string;
+          room_label?: string;
           reason: string;
           status: string;
         }>(subRes.value);
@@ -343,10 +347,10 @@ function TimetablePage() {
           subRows.map((s) => ({
             id: s.id,
             absentTeacher: s.absent_teacher_name,
-            proxyTeacher: s.proxy_teacher_name,
-            period: s.period_label,
+            proxyTeacher: s.substitute_teacher_name || s.proxy_teacher_name || 'Unassigned',
+            period: s.period_label || (s.period_number ? `Period ${s.period_number}` : 'Period 1'),
             subject: s.subject_name,
-            room: s.room_label,
+            room: s.room_label || 'Assigned Room',
             reason: s.reason,
             status: (s.status as ProxySubstitution['status']) || 'Assigned',
           }))
@@ -456,14 +460,16 @@ function TimetablePage() {
 
   const handleCreateProxy = async () => {
     if (!newAbsentTeacher || !newProxyTeacher) return;
+    const periodNum = parseInt(String(newProxyPeriod).replace(/\D/g, ''), 10) || 1;
+    const todayIso = new Date().toISOString().slice(0, 10);
     try {
       await apiClient.post(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS, {
+        substitution_date: todayIso,
         class_section_label: selectedClass.replace('Class ', ''),
-        absent_teacher_name: newAbsentTeacher,
-        proxy_teacher_name: newProxyTeacher,
-        period_label: newProxyPeriod,
+        period_number: periodNum,
         subject_name: newProxySubject,
-        room_label: newProxyRoom,
+        absent_teacher_name: newAbsentTeacher,
+        substitute_teacher_name: newProxyTeacher,
         reason: newProxyReason,
       });
       await loadTimetable();
@@ -508,9 +514,9 @@ function TimetablePage() {
         });
 
         const csvContent =
-          `"Academic Timetable Matrix - ${selectedClass}"\n` +
-          `"Class Teacher: ${classTeacher}","Academic Year: 2026-2027","Institution: VidyaFloww International Academy"\n\n` +
-          [headers.join(','), ...rows.map((r) => r.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(','))].join('\n');
+          `"Academic Timetable Matrix - ${selectedClass.replace(/"/g, '""')}"\n` +
+          `"Class Teacher: ${classTeacher.replace(/"/g, '""')}","Academic Year: 2026-2027","Institution: VidyaFloww"\n\n` +
+          [headers.map((h) => escapeCsvCell(h)).join(','), ...rows.map((r) => r.map((cell) => escapeCsvCell(cell)).join(','))].join('\n');
 
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -527,13 +533,13 @@ function TimetablePage() {
         });
       } else if (exportFormat === 'pdf') {
         setExportProgressText('Compiling printable schedule view...');
-        const printWindow = window.open('', '_blank');
+        const printWindow = window.open('', '_blank', 'noopener,noreferrer');
         if (printWindow) {
           printWindow.document.write(`
             <!DOCTYPE html>
             <html>
               <head>
-                <title>Timetable - ${selectedClass}</title>
+                <title>Timetable - ${escapeHtml(selectedClass)}</title>
                 <style>
                   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #111; }
                   .header { border-bottom: 2px solid #333; padding-bottom: 12px; margin-bottom: 18px; }
@@ -552,30 +558,30 @@ function TimetablePage() {
               </head>
               <body>
                 <div class="header">
-                  <div class="school-name">VidyaFloww International Academy</div>
-                  <div class="sub">Official Academic Weekly Class Timetable · Session 2026–2027</div>
+                  <div class="school-name">VidyaFloww Academic Timetable</div>
+                  <div class="sub">Official Weekly Class Timetable · Session 2026–2027</div>
                 </div>
                 <div class="meta-row">
-                  <div><strong>Class Section:</strong> ${selectedClass}</div>
-                  <div><strong>Class Mentor:</strong> ${classTeacher} (Room 101)</div>
-                  <div><strong>Generated On:</strong> ${new Date().toLocaleDateString('en-GB')}</div>
+                  <div><strong>Class Section:</strong> ${escapeHtml(selectedClass)}</div>
+                  <div><strong>Class Mentor:</strong> ${escapeHtml(classTeacher)}</div>
+                  <div><strong>Generated On:</strong> ${escapeHtml(new Date().toLocaleDateString('en-GB'))}</div>
                 </div>
                 <table>
                   <thead>
                     <tr>
                       <th style="width: 100px;">Day</th>
-                      ${classPeriods.map((p) => `<th>${p.name}<br/><span style="font-weight: normal; font-size: 9px;">${p.start} - ${p.end}</span></th>`).join('')}
+                      ${classPeriods.map((p) => `<th>${escapeHtml(p.name)}<br/><span style="font-weight: normal; font-size: 9px;">${escapeHtml(p.start)} - ${escapeHtml(p.end)}</span></th>`).join('')}
                     </tr>
                   </thead>
                   <tbody>
                     ${activeDays.map((day) => `
                       <tr>
-                        <td style="font-weight: 800; background: #fafafa;">${day.toUpperCase()}</td>
+                        <td style="font-weight: 800; background: #fafafa;">${escapeHtml(day.toUpperCase())}</td>
                         ${(scheduleData[day] || []).slice(0, classPeriods.length).map((slot) => `
                           <td>
-                            <div class="subject">${slot.subject}</div>
-                            <div class="teacher">${slot.teacher}</div>
-                            <div class="room">${slot.room} ${slot.isLab ? '(Lab)' : ''}</div>
+                            <div class="subject">${escapeHtml(slot.subject)}</div>
+                            <div class="teacher">${escapeHtml(slot.teacher)}</div>
+                            <div class="room">${escapeHtml(slot.room)} ${slot.isLab ? '(Lab)' : ''}</div>
                           </td>
                         `).join('')}
                       </tr>

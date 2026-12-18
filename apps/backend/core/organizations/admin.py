@@ -1,14 +1,11 @@
-﻿"""
+"""
 VidyaFloww Production Admin Registrations & Immutable Ledger Guards
 """
 
 from django.contrib import admin
-from core.accounts.models import User
 from core.campuses.models import Branch
 from core.organizations.models import CustomerSubscription, CustomerTenant, PlatformInvoice, School, SubscriptionPlan
-from core.permissions.models import ResponsibilityAssignmentHistory, SecurityPolicy, StaffResponsibilityAssignment
-from core.sessions.models import DeviceSession
-from core.users.models import Membership
+from core.permissions.models import StaffResponsibilityAssignment
 from modules.academics.models import AcademicMilestone, AcademicSession, ClassSubjectMapping, GradeClass, Section, Subject
 from modules.admissions.models import AdmissionApplication, AdmissionEnquiry
 from modules.attendance.models import AttendanceCorrectionLog, LeaveApplication, StudentAttendanceRecord
@@ -20,7 +17,6 @@ from modules.hr.models import StaffProfile
 from modules.lms.models import LessonPlan
 from modules.students.models import Guardian, Student, StudentEnrollment
 from modules.timetable.models import ProxySubstitution, TimetableEntry
-from platform_services.audit.models import AuditEvent
 from platform_services.forms.models import SurveyCampaign
 from platform_services.reports.models import GeneratedReportRecord, StatutoryComplianceFiling
 
@@ -67,8 +63,8 @@ class MembershipAdmin(admin.ModelAdmin):
 
 
 class StaffResponsibilityAssignmentAdmin(admin.ModelAdmin):
-    list_display = ("membership", "work_division", "submodule", "is_active", "valid_until")
-    list_filter = ("work_division", "is_active")
+    list_display = ("membership", "work_division", "submodule_code", "revoked_at", "valid_until")
+    list_filter = ("work_division",)
 
 
 class StudentAdmin(admin.ModelAdmin):
@@ -93,6 +89,8 @@ class StudentFeeInvoiceAdmin(admin.ModelAdmin):
 
 _safe_register(CustomerTenant, CustomerTenantAdmin)
 _safe_register(School, SchoolAdmin)
+_safe_register(Branch, BranchAdmin)
+_safe_register(StaffResponsibilityAssignment, StaffResponsibilityAssignmentAdmin)
 _safe_register(Student, StudentAdmin)
 _safe_register(StudentEnrollment, StudentEnrollmentAdmin)
 _safe_register(StaffProfile, StaffProfileAdmin)

@@ -35,6 +35,7 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { sanitizeHtml } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/homework')({
   component: HomeworkPage,
@@ -234,11 +235,12 @@ function HomeworkPage() {
 
     const code = `HW-2026-${String(homeworkList.length + 1).padStart(2, '0')}`;
     const title = textContent.slice(0, 60) + (textContent.length > 60 ? '…' : '');
+    const safeHtmlContent = sanitizeHtml(htmlContent);
     try {
       await apiClient.post(API_ENDPOINTS.HOMEWORK.ASSIGNMENTS, {
         assignment_code: code,
         title,
-        description: htmlContent,
+        description: safeHtmlContent,
         class_section_label: assignClass,
         subject_name: assignSubject,
         teacher_name: 'Faculty',

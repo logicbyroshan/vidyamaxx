@@ -4,7 +4,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from modules.communication.models import CircularBroadcast
 from modules.medical.models import InfirmaryVisitLog
@@ -103,7 +103,7 @@ class InfirmaryVisitListCreateView(APIView):
     serializer_class = InfirmaryVisitSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -236,7 +236,7 @@ class GrievanceTicketListCreateView(APIView):
     serializer_class = GrievanceTicketSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)

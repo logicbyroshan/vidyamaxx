@@ -641,7 +641,7 @@ function ProfessionalAuthPage() {
                           try {
                             const res = await apiClient.post('/auth/otp/verify/', {
                               identifier: fpIdentifier.trim(),
-                              otp: code,
+                              otp_code: code,
                               purpose: 'password_reset',
                             });
                             setFpActionToken(res.data?.action_token || '');
@@ -833,8 +833,7 @@ function ProfessionalAuthPage() {
                         <div className="relative">
                           <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <input
-                            type="text"
-                            placeholder="14 May 2011"
+                            type="date"
                             value={fuDob}
                             onChange={(e) => setFuDob(e.target.value)}
                             className="w-full h-11 pl-10 pr-4 rounded-md bg-[#141414] border border-[#282828] text-sm text-foreground focus:border-primary focus:ring-1 focus:ring-primary/40 outline-none"
@@ -929,7 +928,7 @@ function ProfessionalAuthPage() {
                           try {
                             const verifyRes = await apiClient.post('/auth/otp/verify/', {
                               identifier: fuPhone.trim(),
-                              otp: code,
+                              otp_code: code,
                               purpose: 'username_lookup',
                             });
                             const lookupRes = await apiClient.post('/auth/username/lookup/', {
