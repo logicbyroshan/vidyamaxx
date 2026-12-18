@@ -41,79 +41,6 @@ interface GrievanceTicket {
   expectedSLA: string;
 }
 
-const INITIAL_GRIEVANCES: GrievanceTicket[] = [
-  {
-    id: 'TKT-2026-089',
-    complainantType: 'Parent',
-    complainantName: 'Sunil Verma (Priya’s Father)',
-    category: 'Transport',
-    subject: 'Bus Route 2 morning arrival delayed by 15 mins near Preet Vihar',
-    description: 'Bus Route 2 arrived at 07:35 AM instead of scheduled 07:20 AM due to roadblock.',
-    priority: 'High',
-    lodgedDate: 'Today, 08:45 AM',
-    assignedOfficer: 'Transport Head (Surender Rawat)',
-    status: 'In Progress',
-    resolutionNotes: 'Driver contacted; alternate diversion route via Vikas Marg mapped.',
-    expectedSLA: 'Today, 04:00 PM',
-  },
-  {
-    id: 'TKT-2026-088',
-    complainantType: 'Student',
-    complainantName: 'Rahul Sharma (Class 10-A)',
-    category: 'Hostel',
-    subject: 'Room A-101 AC thermostat requires servicing',
-    description: 'Air conditioning cooling reduced in afternoon hours.',
-    priority: 'Medium',
-    lodgedDate: 'Yesterday, 04:30 PM',
-    assignedOfficer: 'Hostel Warden (R. K. Saxena)',
-    status: 'In Progress',
-    resolutionNotes: 'HVAC technician scheduled for maintenance today at 03:00 PM.',
-    expectedSLA: 'Tomorrow, 12:00 PM',
-  },
-  {
-    id: 'TKT-2026-085',
-    complainantType: 'Parent',
-    complainantName: 'Meenakshi Iyer (Aditya’s Mother)',
-    category: 'Fees & Accounts',
-    subject: 'Online fee receipt duplicate generated for Term 2 tuition',
-    description: 'Bank deduction occurred once but portal shows unverified status.',
-    priority: 'Urgent',
-    lodgedDate: '05 Sep 2026',
-    assignedOfficer: 'Chief Accounts Officer',
-    status: 'Resolved',
-    resolutionNotes: 'Bank gateway reference reconciled. Official receipt #VF-9021 issued.',
-    expectedSLA: 'Resolved on time',
-  },
-  {
-    id: 'TKT-2026-082',
-    complainantType: 'Faculty',
-    complainantName: 'Dr. Sarah Connor (Physics)',
-    category: 'Academics',
-    subject: 'Lab 204 Ray Optics light source replacement needed',
-    description: '3 sodium vapor discharge lamps flickering during class experiments.',
-    priority: 'Medium',
-    lodgedDate: '02 Sep 2026',
-    assignedOfficer: 'Academic Dean & Store Manager',
-    status: 'Resolved',
-    resolutionNotes: 'New optical replacement lamps fitted and certified.',
-    expectedSLA: 'Resolved on time',
-  },
-  {
-    id: 'TKT-2026-079',
-    complainantType: 'Student',
-    complainantName: 'Sneha Patel (Class 11-Sci)',
-    category: 'Facilities',
-    subject: 'Library Quiet Zone seating addition request',
-    description: 'Peak evening hours require 6 additional study carrels near Reference Section.',
-    priority: 'Low',
-    lodgedDate: '29 Aug 2026',
-    assignedOfficer: 'Head Librarian',
-    status: 'Resolved',
-    resolutionNotes: '8 ergonomic study cubicles installed in Wing B.',
-    expectedSLA: 'Resolved on time',
-  },
-];
-
 function ComplaintsManagementPage() {
   const { t, lang } = useTranslation();
   const { addNotification } = useGlobalStore();
@@ -175,7 +102,6 @@ function ComplaintsManagementPage() {
   React.useEffect(() => {
     loadGrievances();
   }, [loadGrievances]);
-  void INITIAL_GRIEVANCES;
   const [statusFilter, setStatusFilter] = React.useState<'All' | 'Open' | 'In Progress' | 'Resolved'>('All');
   const [categoryFilter, setCategoryFilter] = React.useState<string>('All');
   const [searchGrievance, setSearchGrievance] = React.useState('');

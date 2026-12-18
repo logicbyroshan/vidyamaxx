@@ -651,7 +651,7 @@ function StudentsPage() {
 
   // Enrolled active students dataset (Session-aware with rich dossier details)
   const allStudentsBySession: Record<string, any[]> = {
-    '2026–2027': [
+    '2026-2027': [
       {
         admNo: 'ADM-2026-001',
         name: 'Aditya Verma',
@@ -957,7 +957,7 @@ function StudentsPage() {
         ],
       },
     ],
-    '2025–2026': [
+    '2025-2026': [
       {
         admNo: 'ADM-2025-012',
         name: 'Rohan Sen',
@@ -1034,7 +1034,7 @@ function StudentsPage() {
         session: '2025–2026',
       },
     ],
-    '2024–2025': [
+    '2024-2025': [
       {
         admNo: 'ADM-2024-009',
         name: 'Meera Iyer',
@@ -1090,7 +1090,7 @@ function StudentsPage() {
 
   // Enrolled students state by Academic Session
   const [enrolledStudentsMap, setEnrolledStudentsMap] = React.useState<Record<string, any[]>>(allStudentsBySession);
-  const currentEnrolledList = enrolledStudentsMap[activeSession] || enrolledStudentsMap['2026–2027'] || [];
+  const currentEnrolledList = enrolledStudentsMap[activeSession] || enrolledStudentsMap['2026-2027'] || [];
 
   // Sync Student 360 directory from Django backend (/api/v1/students/)
   const loadStudents = React.useCallback(async () => {
@@ -2597,7 +2597,11 @@ function StudentsPage() {
                               size="sm"
                               className="h-7 px-3 text-xs font-bold rounded-md"
                               onClick={() => {
-                                window.location.href = `/fees?student=${encodeURIComponent(activeStudent.admNo)}`;
+                                window.open(
+                                  getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`),
+                                  '_blank',
+                                  'noopener,noreferrer'
+                                );
                               }}
                             >
                               {isFullyPaid ? 'View In Fees' : 'Collect Fee ↗'}
@@ -2782,7 +2786,11 @@ function StudentsPage() {
                           className="flex-1 text-xs font-bold rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
                           leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
                           onClick={() => {
-                            window.location.href = `/fees?student=${encodeURIComponent(activeStudent.admNo)}`;
+                            window.open(
+                              getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`),
+                              '_blank',
+                              'noopener,noreferrer'
+                            );
                           }}
                         >
                           Manage in Fees Module

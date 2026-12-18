@@ -127,14 +127,26 @@ function AuditLogPage() {
     fetchAuditEvents();
   }, [fetchAuditEvents]);
 
-  // Keep reference to void unused state lint warnings if any
-  void isLoadingLogs;
-  void loadError;
-
   const handleExportAuditLogs = () => {
+    const headers = ['Event ID', 'Timestamp', 'Actor', 'Role', 'Action', 'Target', 'Category', 'IP', 'Status'];
+    const escapeCsv = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
+    const rows = filteredLogs.map((log) =>
+      [log.id, log.timestamp, log.actor, log.role, log.action, log.target, log.category, log.ip, log.status]
+        .map(escapeCsv)
+        .join(',')
+    );
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `vidyafloww-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+
     addNotification({
       title: 'Audit Log Exported',
-      description: 'Exported tamper-proof ISO/IEC 27001 audit report as CSV.',
+      description: `Exported ${filteredLogs.length} audit event(s) as CSV.`,
       type: 'success',
     });
   };
@@ -285,7 +297,19 @@ function AuditLogPage() {
             </VFTableRow>
           </VFTableHead>
           <VFTableBody>
-            {filteredLogs.length > 0 ? (
+            {isLoadingLogs ? (
+              <VFTableRow>
+                <VFTableCell colSpan={8} className="text-center py-12 text-muted-foreground font-semibold">
+                  {isHindi ? 'ऑडिट इवेंट्स लोड हो रहे हैं...' : 'Loading live audit events...'}
+                </VFTableCell>
+              </VFTableRow>
+            ) : loadError ? (
+              <VFTableRow>
+                <VFTableCell colSpan={8} className="text-center py-12 text-rose-400 font-semibold">
+                  {loadError}
+                </VFTableCell>
+              </VFTableRow>
+            ) : filteredLogs.length > 0 ? (
               filteredLogs.map((log) => (
                 <VFTableRow key={log.id} className="hover:bg-[#1a1a1a]/70">
                   <VFTableCell className="py-3 px-4 font-mono font-bold text-primary text-xs">{log.id}</VFTableCell>

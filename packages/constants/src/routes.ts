@@ -1,17 +1,13 @@
 /**
  * @vidyafloww/constants — Application Routes
  *
- * Centralized route definitions for web and mobile navigation.
- *
- * TODO: Expand as screens are built. Keep in sync with TanStack Router route tree.
+ * Centralized route definitions matching active TanStack Router routes in apps/web.
  */
 
 export const ROUTES = {
   // Auth
   LOGIN: '/login',
   LOGOUT: '/login',
-  FORGOT_PASSWORD: '/forgot-password',
-  RESET_PASSWORD: '/reset-password',
 
   // Dashboard
   HOME: '/',
@@ -20,7 +16,6 @@ export const ROUTES = {
   // Core Management
   STUDENTS: '/students',
   STUDENT_DETAIL: (id: string) => `/students?student=${id}`,
-  ADMISSIONS: '/admissions',
   ATTENDANCE: '/attendance',
   TIMETABLE: '/timetable',
   TEACHERS: '/teachers',
@@ -30,16 +25,10 @@ export const ROUTES = {
   ACADEMICS: '/academics',
   TEACHING: '/teaching',
   HOMEWORK: '/homework',
-  EXAMINATIONS: '/examinations',
 
-  // Finance & Welfare
-  FINANCE: '/fees',
-  FEES: '/fees',
-  SCHOLARSHIPS: '/scholarships',
-
-  // Operations & Admin
+  // Operations & Governance
+  OPERATIONS: '/operations',
   STATISTICS: '/statistics',
-  NOTICES: '/notices',
   COMPLAINTS: '/complaints',
   SURVEYS: '/surveys',
   REPORTS: '/reports',
@@ -48,18 +37,6 @@ export const ROUTES = {
   SECURITY: '/security',
   AUDIT: '/audit',
   SHORTCUTS: '/shortcuts',
-
-  // Subsystems & Extensions
-  HR_MANAGE: '/hr-manage',
-  E_CLASS: '/e-class',
-  E_LIBRARY: '/elibrary',
-  TRANSPORT: '/transport',
-  HOSTEL: '/hostel',
-  DESIGN_LAB: '/design-lab',
-  LMS: '/lms',
-  LEARNING: '/learning',
-  RESOURCES: '/resources',
-  PORTAL: '/portal',
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];

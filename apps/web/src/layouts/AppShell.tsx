@@ -106,6 +106,7 @@ const ROUTE_PAGE_NAMES: Record<string, string> = {
   '/teachers': 'Teachers',
   '/teaching': 'Teaching Workspace',
   '/homework': 'Homework',
+  '/operations': 'Campus Operations',
   '/statistics': 'Statistics',
   '/complaints': 'Complaints & Helpdesk',
   '/surveys': 'Surveys',
@@ -116,8 +117,6 @@ const ROUTE_PAGE_NAMES: Record<string, string> = {
   '/shortcuts': 'Quick Shortcuts',
   '/license': 'License Details',
   '/login': 'Login',
-  '/signup': 'Sign Up',
-  '/forgot-password': 'Forgot Password',
 };
 
 export function AppShell() {
@@ -146,10 +145,7 @@ export function AppShell() {
     typeof window !== 'undefined' ? window.innerWidth : 1200
   );
 
-  const isFullScreenPage =
-    location.pathname === '/login' ||
-    location.pathname === '/signup' ||
-    location.pathname === '/forgot-password';
+  const isFullScreenPage = location.pathname === '/login';
 
   // Register global 401 failure handler
   React.useEffect(() => {
@@ -336,7 +332,15 @@ export function AppShell() {
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.shiftKey && e.key.toLowerCase() === 'k') {
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+
+      if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        if (isEditable) return;
         e.preventDefault();
         toggleAIDrawer();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, SUBSYSTEMS, getSubsystemUrl } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFPageContainer,
@@ -46,57 +46,6 @@ interface HistoricalSurvey {
   finalRating: string;
   reportUrl: string;
 }
-
-const INITIAL_SURVEYS: InstitutionalSurvey[] = [
-  {
-    id: 'SURV-101',
-    title: 'Annual Parent Satisfaction & Academic Pacing Survey 2026',
-    targetAudience: 'Parents',
-    category: 'Academic & Institutional Excellence',
-    responsesCount: 482,
-    totalTarget: 600,
-    satisfactionScore: '92.4%',
-    status: 'Active',
-    endDate: '15 Sep 2026',
-    keyFinding: 'Strong appreciation for STEM labs and bi-monthly parent-teacher feedback transparency.',
-  },
-  {
-    id: 'SURV-102',
-    title: 'Student Cafeteria & Hostel Mess Nutrition Quality Poll',
-    targetAudience: 'Students',
-    category: 'Campus Dining & Hygiene',
-    responsesCount: 310,
-    totalTarget: 350,
-    satisfactionScore: '88.6%',
-    status: 'Active',
-    endDate: '12 Sep 2026',
-    keyFinding: '89% approve lunch menu; students requested more seasonal fruits during evening high tea.',
-  },
-  {
-    id: 'SURV-103',
-    title: 'Faculty Smart Board & Digital Learning Tools Usability Audit',
-    targetAudience: 'Faculty',
-    category: 'EdTech & Teaching Infrastructure',
-    responsesCount: 48,
-    totalTarget: 50,
-    satisfactionScore: '96.2%',
-    status: 'Active',
-    endDate: '18 Sep 2026',
-    keyFinding: 'High adoption of interactive whiteboard simulation; request for more math formula widgets.',
-  },
-  {
-    id: 'SURV-104',
-    title: 'Campus Safe Environment & Anti-Bullying Wellbeing Check',
-    targetAudience: 'All Community',
-    category: 'Student Welfare & Mental Health',
-    responsesCount: 586,
-    totalTarget: 620,
-    satisfactionScore: '97.8%',
-    status: 'Active',
-    endDate: '20 Sep 2026',
-    keyFinding: 'Overwhelming positive response on student emotional counselor accessibility.',
-  },
-];
 
 const ARCHIVED_SURVEYS: HistoricalSurvey[] = [
   { id: 'SURV-098', title: 'Term 1 Exam Readiness & Revision Feedback', audience: 'Students (Gr 9-12)', completedDate: '15 Jul 2026', totalResponses: 412, finalRating: '4.6 / 5.0', reportUrl: '#' },
@@ -155,7 +104,6 @@ function SurveysManagementPage() {
   React.useEffect(() => {
     loadSurveys();
   }, [loadSurveys]);
-  void INITIAL_SURVEYS;
   const [archives] = React.useState<HistoricalSurvey[]>(ARCHIVED_SURVEYS);
   const [selectedSurvey, setSelectedSurvey] = React.useState<InstitutionalSurvey | null>(null);
   const [isNewSurveyModalOpen, setIsNewSurveyModalOpen] = React.useState(false);
@@ -305,7 +253,7 @@ function SurveysManagementPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          navigator.clipboard?.writeText(`https://portal.vidyafloww.org/survey/${s.id.toLowerCase()}`);
+                          navigator.clipboard?.writeText(getSubsystemUrl(SUBSYSTEMS.PORTAL, `/survey/${s.id.toLowerCase()}`));
                           addNotification({
                             title: isHindi ? 'सर्वे लिंक कॉपी हुआ' : 'Survey Link Copied',
                             description: 'Shareable poll URL copied to clipboard.',

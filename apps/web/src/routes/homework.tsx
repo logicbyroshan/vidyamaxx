@@ -75,15 +75,6 @@ const SUBJECTS = [
   'Computer Science', 'Accountancy', 'Biology', 'Hindi', 'Social Science',
 ];
 
-const INITIAL_HOMEWORK: HomeworkRecord[] = [
-  { id: '1', code: 'HW-2026-01', title: 'Quadratic Equations — Problem Set', subject: 'Mathematics', class: 'Class 10-A', dueDate: '2026-09-08', instructions: '', submitted: 38, totalStudents: 42, status: 'Published', createdAt: '07 Sep' },
-  { id: '2', code: 'HW-2026-02', title: 'Electromagnetism Numericals', subject: 'Physics', class: 'Class 10-A', dueDate: '2026-09-10', instructions: '', submitted: 24, totalStudents: 42, status: 'Published', createdAt: '07 Sep' },
-  { id: '3', code: 'HW-2026-03', title: 'Chemical Reactions & Stoichiometry', subject: 'Chemistry', class: 'Class 10-B', dueDate: '2026-09-14', instructions: '', submitted: 12, totalStudents: 40, status: 'Published', createdAt: '06 Sep' },
-  { id: '4', code: 'HW-2026-04', title: 'Shakespearean Soliloquies Essay', subject: 'English Core', class: 'Class 9-A', dueDate: '2026-09-18', instructions: '', submitted: 35, totalStudents: 38, status: 'Published', createdAt: '05 Sep' },
-  { id: '5', code: 'HW-2026-05', title: 'Python Recursion & Binary Search Trees', subject: 'Computer Science', class: 'Class 11-Sci', dueDate: '2026-09-20', instructions: '', submitted: 28, totalStudents: 35, status: 'Published', createdAt: '05 Sep' },
-  { id: '6', code: 'HW-2026-06', title: 'Company Balance Sheet Ledger', subject: 'Accountancy', class: 'Class 12-Com', dueDate: '2026-09-22', instructions: '', submitted: 19, totalStudents: 34, status: 'Draft', createdAt: '04 Sep' },
-];
-
 // Per-class mock submissions so detail feels real
 const SUBMISSIONS_BY_CLASS: Record<string, StudentSubmission[]> = {
   'Class 10-A': [
@@ -184,7 +175,6 @@ function HomeworkPage() {
   React.useEffect(() => {
     loadHomework();
   }, [loadHomework]);
-  void INITIAL_HOMEWORK;
   const [reviewSearch, setReviewSearch] = React.useState<string>('');
   const [reviewStatusFilter, setReviewStatusFilter] = React.useState<string>('All');
   // When set, shows the submission detail view for that homework

@@ -16,8 +16,8 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
 
 django_asgi_app = get_asgi_application()
 
-# TODO: Import WebSocket URL patterns from platform.notifications when implemented
-# from platform.notifications import routing as notifications_routing
+# TODO: Import WebSocket URL patterns from platform_services.notifications when implemented
+# from platform_services.notifications import routing as notifications_routing
 
 application = ProtocolTypeRouter(
     {
