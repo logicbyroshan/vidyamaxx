@@ -38,7 +38,7 @@ export function VFDialog({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15, ease: 'easeOut' }}
-                className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4 md:p-6"
+                className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 md:p-6"
               />
             </DialogPrimitive.Overlay>
 
@@ -199,7 +199,7 @@ export function VFDrawer({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
-                className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex justify-end"
+                className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex justify-end"
               />
             </DialogPrimitive.Overlay>
 

@@ -156,15 +156,15 @@ function SecurityManagementPage() {
             <VFButton
               size="sm"
               variant="outline"
-              className="h-8 px-2.5 text-xs font-bold rounded-[4px] bg-[#141414] hover:bg-[#1f1f1f] border-border text-foreground"
+              className="h-8 px-2.5 text-xs font-bold rounded-[4px] bg-white hover:bg-slate-100 border-border text-foreground"
               leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
             >
               {isHindi ? 'सेटिंग्स' : 'Settings'}
             </VFButton>
           </Link>
 
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#141414] border border-border/80 text-xs font-mono font-bold text-foreground">
-            <Shield className="h-3.5 w-3.5 text-rose-400" />
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-white border border-border/80 text-xs font-mono font-bold text-foreground">
+            <Shield className="h-3.5 w-3.5 text-rose-700" />
             <span>{isHindi ? 'सिक्योरिटी & रोल्स' : 'Security & Roles'}</span>
           </div>
         </div>
@@ -193,12 +193,12 @@ function SecurityManagementPage() {
           </div>
         }
         description={isHindi ? 'मॉड्यूल एक्सेस टॉगल करने के लिए किसी भी सेल पर क्लिक करें। टीचर परमिशन्स सीधे स्कूल प्रिंसिपल द्वारा मैनेज की जाती हैं।' : 'Click any cell to toggle module capabilities. Faculty permissions are managed directly by the School Principal.'}
-        className="bg-[#0d0d0d] border-border/90"
+        className="bg-slate-50 border-border/90"
         bodyClassName="p-0 overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full"
       >
         <table className="w-full min-w-full text-xs text-left border-collapse table-auto">
           <thead>
-            <tr className="border-b border-border/80 bg-[#141414] text-muted-foreground font-extrabold uppercase tracking-wider text-[10px] whitespace-nowrap">
+            <tr className="border-b border-border/80 bg-white text-muted-foreground font-extrabold uppercase tracking-wider text-[10px] whitespace-nowrap">
               <th className="py-2.5 px-3">{isHindi ? 'ERP मॉड्यूल्स' : 'Core Portal Module'}</th>
               <th className="py-2.5 px-3 text-center">
                 {isHindi ? 'सुपर एडमिन' : 'Super Admin'}
@@ -210,21 +210,21 @@ function SecurityManagementPage() {
               </th>
               <th className="py-2.5 px-3 text-center">
                 {isHindi ? 'फ्रंट ऑफिस' : 'Front Office'}
-                <span className="block text-[9px] text-amber-400/80 font-normal lowercase">{isHindi ? '(एडमिशन & रिकॉर्ड्स)' : '(intake & records)'}</span>
+                <span className="block text-[9px] text-amber-600 font-normal lowercase">{isHindi ? '(एडमिशन & रिकॉर्ड्स)' : '(intake & records)'}</span>
               </th>
               <th className="py-2.5 px-3 text-center">
                 {isHindi ? 'अकाउंटेंट' : 'Accountant'}
-                <span className="block text-[9px] text-purple-400/80 font-normal lowercase">{isHindi ? '(फाइनेंस & फीस)' : '(finance & fees)'}</span>
+                <span className="block text-[9px] text-purple-600 font-normal lowercase">{isHindi ? '(फाइनेंस & फीस)' : '(finance & fees)'}</span>
               </th>
               <th className="py-2.5 px-3 text-center">
                 {isHindi ? 'पैरेंट & स्टूडेंट' : 'Parent & Student'}
-                <span className="block text-[9px] text-blue-400/80 font-normal lowercase">{isHindi ? '(पोर्टल एक्सेस)' : '(self-service)'}</span>
+                <span className="block text-[9px] text-blue-600 font-normal lowercase">{isHindi ? '(पोर्टल एक्सेस)' : '(self-service)'}</span>
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
             {permissions.map((row, idx) => (
-              <tr key={idx} className="hover:bg-[#141414]/60 transition-colors whitespace-nowrap">
+              <tr key={idx} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
                 <td className="py-2.5 px-3 font-bold text-foreground">{row.module}</td>
                 
                 {/* Super Admin */}
@@ -232,7 +232,7 @@ function SecurityManagementPage() {
                   <button
                     type="button"
                     disabled
-                    className="h-5 w-5 rounded-[3px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 inline-flex items-center justify-center cursor-not-allowed mx-auto"
+                    className="h-5 w-5 rounded-[3px] bg-emerald-500/20 text-emerald-700 border border-emerald-500/40 inline-flex items-center justify-center cursor-not-allowed mx-auto"
                     title="Super Admin has immutable full root privileges"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -247,7 +247,7 @@ function SecurityManagementPage() {
                     className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors mx-auto ${
                       row.principal
                         ? 'bg-primary/20 text-primary border-primary/40'
-                        : 'bg-[#141414] text-muted-foreground/40 border-border/60 hover:border-border'
+                        : 'bg-white text-muted-foreground/40 border-border/60 hover:border-border'
                     }`}
                   >
                     {row.principal && <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -261,8 +261,8 @@ function SecurityManagementPage() {
                     onClick={() => handleTogglePermission(idx, 'frontOffice')}
                     className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors mx-auto ${
                       row.frontOffice
-                        ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
-                        : 'bg-[#141414] text-muted-foreground/40 border-border/60 hover:border-border'
+                        ? 'bg-amber-500/20 text-amber-700 border-amber-500/40'
+                        : 'bg-white text-muted-foreground/40 border-border/60 hover:border-border'
                     }`}
                   >
                     {row.frontOffice && <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -276,8 +276,8 @@ function SecurityManagementPage() {
                     onClick={() => handleTogglePermission(idx, 'accountant')}
                     className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors mx-auto ${
                       row.accountant
-                        ? 'bg-purple-500/20 text-purple-400 border-purple-500/40'
-                        : 'bg-[#141414] text-muted-foreground/40 border-border/60 hover:border-border'
+                        ? 'bg-purple-500/20 text-purple-700 border-purple-500/40'
+                        : 'bg-white text-muted-foreground/40 border-border/60 hover:border-border'
                     }`}
                   >
                     {row.accountant && <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -291,8 +291,8 @@ function SecurityManagementPage() {
                     onClick={() => handleTogglePermission(idx, 'parent')}
                     className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors mx-auto ${
                       row.parent
-                        ? 'bg-blue-500/20 text-blue-400 border-blue-500/40'
-                        : 'bg-[#141414] text-muted-foreground/40 border-border/60 hover:border-border'
+                        ? 'bg-blue-500/20 text-blue-700 border-blue-500/40'
+                        : 'bg-white text-muted-foreground/40 border-border/60 hover:border-border'
                     }`}
                   >
                     {row.parent && <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -308,7 +308,7 @@ function SecurityManagementPage() {
       <VFCard
         title={
           <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded-[4px] bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/30">
+            <div className="h-6 w-6 rounded-[4px] bg-blue-500/15 text-blue-700 flex items-center justify-center shrink-0 border border-blue-500/30">
               <Sliders className="h-3.5 w-3.5" />
             </div>
             <span>Network Perimeter & Session Governance</span>
@@ -331,12 +331,12 @@ function SecurityManagementPage() {
             {isEditingPolicies ? 'Save Parameters' : 'Edit Security Parameters'}
           </VFButton>
         }
-        className="bg-[#0d0d0d] border-border/90"
+        className="bg-slate-50 border-border/90"
         bodyClassName="p-4"
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* 2FA Policy */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-2.5">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">Two-Factor Authentication (2FA)</label>
               <VFBadge variant="success" className="text-[10px] font-bold">Active</VFBadge>
@@ -351,7 +351,7 @@ function SecurityManagementPage() {
                     type="checkbox"
                     checked={twoFactorEnforced}
                     onChange={(e) => setTwoFactorEnforced(e.target.checked)}
-                    className="rounded-[2px] border-border bg-[#141414] text-primary"
+                    className="rounded-[2px] border-border bg-white text-primary"
                   />
                   Enforce 2FA globally
                 </label>
@@ -360,7 +360,7 @@ function SecurityManagementPage() {
           </div>
 
           {/* Inactivity Auto-Logout */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-2.5">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">Inactivity Session Timeout</label>
               <span className="font-mono font-bold text-primary text-xs">{sessionTimeout} Minutes</span>
@@ -377,7 +377,7 @@ function SecurityManagementPage() {
                   step="5"
                   value={sessionTimeout}
                   onChange={(e) => setSessionTimeout(Number(e.target.value))}
-                  className="w-full h-1.5 bg-[#141414] rounded-[2px] appearance-none cursor-pointer accent-primary"
+                  className="w-full h-1.5 bg-white rounded-[2px] appearance-none cursor-pointer accent-primary"
                 />
                 <div className="flex justify-between text-[10px] text-muted-foreground font-mono mt-1">
                   <span>5m</span>
@@ -390,7 +390,7 @@ function SecurityManagementPage() {
           </div>
 
           {/* IP Whitelisting Subnet */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-2.5">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">Campus IP Whitelist Subnet</label>
               <VFBadge variant="outline" className="text-[10px] font-mono">Restricted</VFBadge>
@@ -403,10 +403,10 @@ function SecurityManagementPage() {
                 type="text"
                 value={whitelistSubnet}
                 onChange={(e) => setWhitelistSubnet(e.target.value)}
-                className="w-full px-3 py-1.5 text-xs border border-border rounded-[4px] bg-[#141414] text-foreground font-mono"
+                className="w-full px-3 py-1.5 text-xs border border-border rounded-[4px] bg-white text-foreground font-mono"
               />
             ) : (
-              <code className="px-2.5 py-1 rounded-[3px] bg-[#141414] border border-border/60 text-foreground font-mono text-xs block">
+              <code className="px-2.5 py-1 rounded-[3px] bg-white border border-border/60 text-foreground font-mono text-xs block">
                 {whitelistSubnet}
               </code>
             )}
@@ -418,13 +418,13 @@ function SecurityManagementPage() {
       <VFCard
         title="Scoped Staff Responsibilities"
         description="Live division-level access grants persisted in backend RBAC."
-        className="bg-[#0d0d0d] border-border/90"
+        className="bg-slate-50 border-border/90"
         bodyClassName="p-4"
       >
         {liveResponsibilities.length === 0 ? (
           <p className="text-xs text-muted-foreground">No scoped staff responsibility assignments found.</p>
         ) : (
-          <div className="divide-y divide-border/60 border border-border/70 rounded-[4px] bg-[#141414]">
+          <div className="divide-y divide-border/60 border border-border/70 rounded-[4px] bg-white">
             {liveResponsibilities.map((resp) => (
               <div key={resp.id} className="p-3 flex items-center justify-between gap-3 text-xs">
                 <div className="min-w-0">
@@ -439,7 +439,7 @@ function SecurityManagementPage() {
                   size="sm"
                   variant="outline"
                   onClick={() => handleRevokeResponsibility(resp.id)}
-                  className="h-7 px-2.5 text-[11px] text-rose-400 border-rose-500/30 hover:bg-rose-500/10 rounded-[4px] shrink-0"
+                  className="h-7 px-2.5 text-[11px] text-rose-700 border-rose-500/30 hover:bg-rose-500/10 rounded-[4px] shrink-0"
                 >
                   Revoke
                 </VFButton>

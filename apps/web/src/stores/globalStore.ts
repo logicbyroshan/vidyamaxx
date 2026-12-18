@@ -2,8 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { clearSessionTokens, setTenantHeaders } from '@vidyafloww/api';
 
-// Theme is permanently dark — no light/system mode
-export type Theme = 'dark';
+// Theme is permanently light — crisp white architectural surfaces
+export type Theme = 'light';
 
 export type Language = 'en' | 'hi';
 
@@ -119,7 +119,7 @@ export const DEFAULT_DASHBOARD_KPIS = [
 export type DashboardRightWidget = 'all' | 'notifications' | 'logs' | 'attendance';
 
 interface GlobalState {
-  // Theme (always dark)
+  // Theme (always light)
   theme: Theme;
 
   // Auth & Tenant Context
@@ -202,8 +202,8 @@ interface GlobalState {
 export const useGlobalStore = create<GlobalState>()(
   persist(
     (set, get) => ({
-      // Always dark
-      theme: 'dark',
+      // Always light
+      theme: 'light',
 
       // Auth & Tenant Context
       authStatus: 'idle',
@@ -420,8 +420,8 @@ export const useGlobalStore = create<GlobalState>()(
   )
 );
 
-// Force dark mode on every load — no toggle needed
+// Force light mode on every load — crisp white theme
 export const initTheme = () => {
-  document.documentElement.classList.remove('light', 'system');
-  document.documentElement.classList.add('dark');
+  document.documentElement.classList.remove('dark', 'system');
+  document.documentElement.classList.add('light');
 };

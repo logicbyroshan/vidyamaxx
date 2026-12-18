@@ -198,12 +198,12 @@ function LicenseManagementPage() {
     <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
       {/* 1. Subscription Status & Early Payment Hero Banner */}
       <VFCard
-        className="bg-[#0d0d0d] border-border/90"
+        className="bg-slate-50 border-border/90"
         bodyClassName="p-3.5 sm:p-4 space-y-3 sm:space-y-3.5"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="h-10 w-10 rounded-[4px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-[4px] bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 flex items-center justify-center shrink-0">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
@@ -222,12 +222,12 @@ function LicenseManagementPage() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-            <div className="h-8 px-3 rounded-[4px] bg-[#141414] border border-border flex items-center gap-2 text-xs">
+            <div className="h-8 px-3 rounded-[4px] bg-white border border-border flex items-center gap-2 text-xs">
               <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
                 {isHindi ? 'वैधता:' : 'Valid Until:'}
               </span>
               <span className="font-mono font-bold text-foreground">March 31, 2027</span>
-              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-[2px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-[2px] bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                 225 Days
               </span>
             </div>
@@ -246,29 +246,29 @@ function LicenseManagementPage() {
 
         {/* Quick Subscription Metrics Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 border-t border-border/70 text-xs">
-          <div className="p-2.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-0.5">
+          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               {isHindi ? 'वार्षिक प्लान दर' : 'Annual Rate'}
             </span>
             <span className="text-xs sm:text-sm font-extrabold text-foreground font-mono">₹ 2,40,000</span>
           </div>
-          <div className="p-2.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-0.5">
+          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               {isHindi ? 'स्टूडेंट एनरोलमेंट कैपेसिटी' : 'Student Capacity'}
             </span>
             <span className="text-xs sm:text-sm font-extrabold text-foreground font-mono">1,248 / 2,500</span>
           </div>
-          <div className="p-2.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-0.5">
+          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               {isHindi ? 'डिफ़ॉल्ट पेमेंट कार्ड' : 'Default Payment'}
             </span>
             <span className="text-xs sm:text-sm font-extrabold text-foreground font-mono">Visa •••• 4242</span>
           </div>
-          <div className="p-2.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-0.5">
+          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               {isHindi ? 'ऑटो-डेबिट स्थिति' : 'Auto-Debit'}
             </span>
-            <span className="text-xs sm:text-sm font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
+            <span className="text-xs sm:text-sm font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
               <Check className="h-3 w-3" /> Enabled
             </span>
           </div>
@@ -290,10 +290,10 @@ function LicenseManagementPage() {
               ? 'संस्थागत प्रमाणीकरण व क्लस्टर सत्यापन के लिए उपयोग की जाने वाली क्रिप्टोग्राफिक की'
               : 'Institutional cryptographic key for cluster sync and offline node validation'
           }
-          className="bg-[#0d0d0d] border-border/90"
+          className="bg-slate-50 border-border/90"
           bodyClassName="p-3 sm:p-3.5 space-y-3"
         >
-          <div className="p-3 rounded-[4px] bg-[#141414] border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
                 Enterprise Key Serial
@@ -338,12 +338,12 @@ function LicenseManagementPage() {
             </div>
           }
           description={isHindi ? 'सक्रिय कॉर्पोरेट कार्ड और बिलिंग संपर्क' : 'Active corporate payment method and billing details'}
-          className="bg-[#0d0d0d] border-border/90"
+          className="bg-slate-50 border-border/90"
           bodyClassName="p-3 sm:p-3.5 space-y-3"
         >
-          <div className="p-3 rounded-[4px] bg-[#141414] border border-border flex items-center justify-between gap-3">
+          <div className="p-3 rounded-[4px] bg-white border border-border flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="h-8 w-11 rounded-[4px] bg-[#1f1f1f] border border-[#2e2e2e] flex flex-col items-center justify-center text-[10px] font-black text-white font-mono shrink-0 shadow-xs">
+              <div className="h-8 w-11 rounded-[4px] bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-[10px] font-black text-slate-900 font-mono shrink-0 shadow-xs">
                 VISA
               </div>
               <div>
@@ -402,13 +402,13 @@ function LicenseManagementPage() {
             {isHindi ? 'सभी डाउनलोड करें' : 'Download All Invoices'}
           </VFButton>
         }
-        className="bg-[#0d0d0d] border-border/90"
+        className="bg-slate-50 border-border/90"
         bodyClassName="p-0 overflow-hidden"
       >
         <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full">
           <table className="w-full min-w-full text-left text-xs border-collapse table-auto">
             <thead>
-              <tr className="border-b border-border bg-[#121212] text-muted-foreground font-bold uppercase tracking-wider text-[10px] whitespace-nowrap">
+              <tr className="border-b border-border bg-slate-50 text-muted-foreground font-bold uppercase tracking-wider text-[10px] whitespace-nowrap">
                 <th className="py-2.5 px-3">{isHindi ? 'इनवॉइस #' : 'Invoice #'}</th>
                 <th className="py-2.5 px-3">{t('col.date')}</th>
                 <th className="py-2.5 px-3">{t('col.description')}</th>
@@ -420,7 +420,7 @@ function LicenseManagementPage() {
             </thead>
             <tbody className="divide-y divide-border/60 text-foreground font-medium">
               {invoicesList.map((inv) => (
-                <tr key={inv.id} className="hover:bg-[#141414] transition-colors whitespace-nowrap">
+                <tr key={inv.id} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
                   <td className="py-2.5 px-3 font-mono font-bold text-foreground">{inv.invoiceNo}</td>
                   <td className="py-2.5 px-3 font-mono text-muted-foreground">{inv.date}</td>
                   <td className="py-2.5 px-3 text-foreground font-semibold max-w-[220px] sm:max-w-[280px] truncate" title={inv.description}>{inv.description}</td>
@@ -484,7 +484,7 @@ function LicenseManagementPage() {
         }
       >
         <div className="space-y-3.5 py-2 text-xs">
-          <div className="p-3 rounded-[4px] bg-[#141414] border border-[#242424] space-y-2">
+          <div className="p-3 rounded-[4px] bg-white border border-slate-200 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground font-medium">Subscription Term:</span>
               <span className="font-extrabold text-foreground">April 2027 – March 2028</span>
@@ -493,17 +493,17 @@ function LicenseManagementPage() {
               <span className="text-muted-foreground font-medium">Tier / License:</span>
               <span className="font-bold text-foreground">Annual Enterprise (K-12)</span>
             </div>
-            <div className="flex items-center justify-between border-t border-[#202020] pt-2">
+            <div className="flex items-center justify-between border-t border-slate-200 pt-2">
               <span className="text-muted-foreground font-medium">Payment Charged To:</span>
               <span className="font-mono font-bold text-foreground">{cardNumber}</span>
             </div>
-            <div className="flex items-center justify-between border-t border-[#202020] pt-2 text-sm font-black">
+            <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-sm font-black">
               <span className="text-foreground">Total Payable Amount:</span>
-              <span className="text-emerald-400 font-mono">₹ 2,40,000</span>
+              <span className="text-emerald-700 font-mono">₹ 2,40,000</span>
             </div>
           </div>
 
-          <div className="p-2.5 rounded-[4px] bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2 text-[11px] text-emerald-400">
+          <div className="p-2.5 rounded-[4px] bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2 text-[11px] text-emerald-700">
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>Early renewal extends license coverage uninterrupted without price fluctuations.</span>
           </div>
@@ -568,8 +568,8 @@ function LicenseManagementPage() {
               className="rounded-[4px]"
             />
           </div>
-          <div className="p-2.5 rounded-[4px] bg-[#141414] border border-[#242424] flex items-center gap-2 text-xs text-muted-foreground">
-            <Lock className="h-4 w-4 text-emerald-400 shrink-0" />
+          <div className="p-2.5 rounded-[4px] bg-white border border-slate-200 flex items-center gap-2 text-xs text-muted-foreground">
+            <Lock className="h-4 w-4 text-emerald-700 shrink-0" />
             <span>PCI-DSS Level 1 Encrypted Vault. Instant card verification.</span>
           </div>
         </div>

@@ -1487,9 +1487,9 @@ function AcademicsPage() {
       className: 'w-36 text-center',
       cell: (r: ClassSubject) => (
         <div className="text-xs font-mono">
-          <span className="font-bold text-emerald-400">{r.theoryMarks} Th</span>
+          <span className="font-bold text-emerald-700">{r.theoryMarks} Th</span>
           <span className="text-muted-foreground mx-1">/</span>
-          <span className="font-bold text-sky-400">{r.internalMarks} Int</span>
+          <span className="font-bold text-sky-700">{r.internalMarks} Int</span>
         </div>
       ),
     },
@@ -1498,7 +1498,7 @@ function AcademicsPage() {
       accessorKey: 'teacherInCharge',
       cell: (r: ClassSubject) => (
         <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-[4px] bg-[#202020] border border-border flex items-center justify-center text-foreground text-[10px] font-bold shrink-0">
+          <div className="h-6 w-6 rounded-[4px] bg-slate-100 border border-border flex items-center justify-center text-foreground text-[10px] font-bold shrink-0">
             {r.teacherInCharge.replace('Dr. ', '').replace('Mrs. ', '').replace('Mr. ', '').replace('Ms. ', '').substring(0, 2)}
           </div>
           <span className="text-foreground text-xs font-semibold">{r.teacherInCharge}</span>
@@ -1516,10 +1516,10 @@ function AcademicsPage() {
             target="_blank"
             rel="noopener noreferrer"
             title={`${bookTitle} – ${isHindi ? 'ई-लाइब्रेरी में ओपन करें' : 'Open in E-Library'}`}
-            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-[4px] bg-[#181818] hover:bg-[#222222] border border-border/70 hover:border-teal-500/60 text-xs font-semibold text-foreground transition-all cursor-pointer group max-w-sm text-left shadow-2xs"
+            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-[4px] bg-slate-100 hover:bg-slate-100 border border-border/70 hover:border-teal-500/60 text-xs font-semibold text-foreground transition-all cursor-pointer group max-w-sm text-left shadow-2xs"
           >
             <span className="truncate max-w-[220px]">{bookTitle}</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-[3px] bg-teal-500/15 text-teal-400 border border-teal-500/30 font-bold shrink-0">
+            <span className="text-[10px] px-1.5 py-0.5 rounded-[3px] bg-teal-500/15 text-teal-700 border border-teal-500/30 font-bold shrink-0">
               {isHindi ? 'ई-लाइब्रेरी ↗' : 'E-Library ↗'}
             </span>
           </a>
@@ -1536,7 +1536,7 @@ function AcademicsPage() {
           <button
             type="button"
             onClick={() => handleOpenEditSubject(r)}
-            className="p-1.5 rounded-[3px] bg-[#1c1c1c] hover:bg-[#282828] border border-border/80 hover:border-zinc-500 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+            className="p-1.5 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 hover:border-slate-400 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
             title={isHindi ? 'सब्जेक्ट डिटेल्स एडिट करें' : 'Edit Subject'}
           >
             <Edit2 className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
@@ -1544,10 +1544,10 @@ function AcademicsPage() {
           <button
             type="button"
             onClick={() => handleDeleteSubject(r.code, r.name)}
-            className="p-1.5 rounded-[3px] bg-[#1c1c1c] hover:bg-rose-950/40 border border-border/80 hover:border-rose-500/60 text-muted-foreground hover:text-rose-400 transition-all cursor-pointer"
+            className="p-1.5 rounded-[3px] bg-slate-100 hover:bg-rose-50 border border-border/80 hover:border-rose-300 text-muted-foreground hover:text-rose-700 transition-all cursor-pointer"
             title={isHindi ? 'सब्जेक्ट डिलीट करें' : 'Delete Subject'}
           >
-            <Trash2 className="h-3.5 w-3.5 text-rose-400" />
+            <Trash2 className="h-3.5 w-3.5 text-rose-700" />
           </button>
         </div>
       ),
@@ -1559,7 +1559,7 @@ function AcademicsPage() {
       {/* ──────────────────────────────────────────────────────────────────────────
           SINGLE UNIFIED HEADER TOOLBAR
           ────────────────────────────────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-20 p-2.5 sm:p-3 rounded-[4px] bg-[#141414]/95 backdrop-blur-md border border-border/80 flex items-center justify-between gap-3 shrink-0 shadow-xs">
+      <div className="sticky top-0 z-20 p-2.5 sm:p-3 rounded-[4px] bg-white/95 backdrop-blur-md border border-border/80 flex items-center justify-between gap-3 shrink-0 shadow-xs">
         {/* Left: Class Selector + View Switcher */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Class Selector Dropdown */}
@@ -1573,13 +1573,13 @@ function AcademicsPage() {
           <div className="h-5 w-[1px] bg-border/80 hidden sm:block" />
 
           {/* View Tab Switchers */}
-          <div className="flex items-center gap-1 bg-[#161616] p-0.5 h-9 rounded-[4px] border border-border">
+          <div className="flex items-center gap-1 bg-white p-0.5 h-9 rounded-[4px] border border-border">
             <button
               type="button"
               onClick={() => setActiveView('subjects')}
               className={`h-full px-3 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeView === 'subjects'
-                  ? 'bg-[#242424] text-foreground shadow-xs border border-border/60'
+                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/60'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -1591,7 +1591,7 @@ function AcademicsPage() {
               onClick={() => setActiveView('overview')}
               className={`h-full px-3 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeView === 'overview'
-                  ? 'bg-[#242424] text-foreground shadow-xs border border-border/60'
+                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/60'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -1607,7 +1607,7 @@ function AcademicsPage() {
             <VFButton
               variant="outline"
               onClick={handleExport}
-              className="h-9 px-3.5 text-xs font-bold bg-[#1a1a1a] hover:bg-[#222222] border-border text-foreground rounded-[4px]"
+              className="h-9 px-3.5 text-xs font-bold bg-slate-100 hover:bg-slate-100 border-border text-foreground rounded-[4px]"
               leftIcon={<Download className="h-3.5 w-3.5" />}
             >
               {isHindi ? 'एक्सपोर्ट' : 'Export'}
@@ -1646,12 +1646,12 @@ function AcademicsPage() {
           <VFCard
             title={`${currentClassProfile.className} ${isHindi ? 'सेक्शन्स' : 'Sections'}`}
             description={isHindi ? 'पीरियड्स अलॉटमेंट & मेंटर्स' : 'Period allocations & mentors'}
-            className="bg-[#141414] border-border/80 md:col-span-2 rounded-[4px]"
+            className="bg-white border-border/80 md:col-span-2 rounded-[4px]"
             actions={
               <button
                 type="button"
                 onClick={handleOpenClassDetailsDrawer}
-                className="px-2.5 py-1 rounded-[3px] bg-[#1c1c1c] hover:bg-[#262626] border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <UserCheck className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>{isHindi ? 'एडिट करें' : 'Edit Class'}</span>
@@ -1664,7 +1664,7 @@ function AcademicsPage() {
                 return (
                   <div
                     key={idx}
-                    className="p-3 sm:p-3.5 rounded-[4px] bg-[#181818] border border-border/80 space-y-3"
+                    className="p-3 sm:p-3.5 rounded-[4px] bg-slate-100 border border-border/80 space-y-3"
                   >
                     {/* Section Header (Duplicate Update Button Removed!) */}
                     <div className="flex flex-wrap justify-between items-center gap-2 pb-2 border-b border-border/60">
@@ -1673,7 +1673,7 @@ function AcademicsPage() {
                         <VFBadge variant="outline" className="text-[10px] font-mono rounded-[3px]">
                           {currentClassProfile.room}
                         </VFBadge>
-                        <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-[3px] border border-emerald-500/25">
+                        <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-[3px] border border-emerald-500/25">
                           {Math.floor(currentClassProfile.totalStudents / currentClassProfile.sections.length)} / 40 {isHindi ? 'स्टूडेंट्स' : 'Students'}
                         </span>
                       </div>
@@ -1698,7 +1698,7 @@ function AcademicsPage() {
                           return (
                             <div
                               key={sub.code}
-                              className="p-2 rounded-[3px] bg-[#141414] border border-border/60 flex items-center justify-between gap-2 group hover:border-zinc-500 transition-colors"
+                              className="p-2 rounded-[3px] bg-white border border-border/60 flex items-center justify-between gap-2 group hover:border-slate-400 transition-colors"
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-1 mb-1">
@@ -1712,7 +1712,7 @@ function AcademicsPage() {
                                 <div className="flex items-center gap-2">
                                   <div className="flex-1 h-1.5 rounded-[2px] bg-muted/60 overflow-hidden">
                                     <div
-                                      className="h-full bg-zinc-400 dark:bg-zinc-500 rounded-[2px] transition-all"
+                                      className="h-full bg-primary rounded-[2px] transition-all"
                                       style={{ width: `${Math.min(percentage * 3, 100)}%` }}
                                     />
                                   </div>
@@ -1730,7 +1730,7 @@ function AcademicsPage() {
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditSubject(sub)}
-                                className="p-1 rounded-[3px] bg-[#202020] hover:bg-[#2b2b2b] border border-border/60 text-muted-foreground hover:text-foreground opacity-70 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                                className="p-1 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/60 text-muted-foreground hover:text-foreground opacity-70 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
                                 title={isHindi ? 'एडिट करें' : 'Edit Subject'}
                               >
                                 <Edit2 className="h-3 w-3 text-muted-foreground hover:text-foreground" />
@@ -1750,7 +1750,7 @@ function AcademicsPage() {
           <VFCard
             title={isHindi ? 'माइलस्टोन्स' : 'Milestones'}
             description={isHindi ? 'सेशन रोडमैप' : 'Session roadmap'}
-            className="bg-[#141414] border-border/80 rounded-[4px]"
+            className="bg-white border-border/80 rounded-[4px]"
             actions={
               <VFButton
                 size="sm"
@@ -1764,7 +1764,7 @@ function AcademicsPage() {
           >
             <div className="space-y-3 text-xs pt-1">
               {milestones.length === 0 ? (
-                <div className="p-4 rounded-[4px] bg-[#1a1a1a] border border-border/60 text-center space-y-2">
+                <div className="p-4 rounded-[4px] bg-slate-100 border border-border/60 text-center space-y-2">
                   <p className="text-muted-foreground">{isHindi ? 'कोई एकेडमिक माइलस्टोन कॉन्फ़िगर नहीं है।' : 'No academic milestones configured.'}</p>
                   <VFButton size="sm" onClick={handleOpenAddMilestone} className="text-xs rounded-[3px]">
                     {isHindi ? 'पहला माइलस्टोन क्रिएट करें' : 'Create First Milestone'}
@@ -1774,7 +1774,7 @@ function AcademicsPage() {
                 milestones.map((ms) => (
                   <div
                     key={ms.id}
-                    className="p-3 rounded-[4px] bg-[#1a1a1a] border border-border/70 space-y-2 relative group hover:border-zinc-500 transition-colors"
+                    className="p-3 rounded-[4px] bg-slate-100 border border-border/70 space-y-2 relative group hover:border-slate-400 transition-colors"
                   >
                     {/* Top Row: Title & Badges */}
                     <div className="flex justify-between items-start gap-2">
@@ -1842,7 +1842,7 @@ function AcademicsPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenEditMilestone(ms)}
-                        className="p-1 rounded-[3px] bg-[#222] hover:bg-[#2c2c2c] border border-border/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                        className="p-1 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                         title={isHindi ? 'माइलस्टोन एडिट करें' : 'Edit Milestone'}
                       >
                         <Edit2 className="h-3 w-3 text-muted-foreground hover:text-foreground" />
@@ -1850,10 +1850,10 @@ function AcademicsPage() {
                       <button
                         type="button"
                         onClick={() => handleDeleteMilestone(ms.id, ms.title)}
-                        className="p-1 rounded-[3px] bg-[#222] hover:bg-rose-950/50 border border-border/60 text-muted-foreground hover:text-rose-400 transition-colors cursor-pointer"
+                        className="p-1 rounded-[3px] bg-slate-100 hover:bg-rose-50 border border-border/60 text-muted-foreground hover:text-rose-700 transition-colors cursor-pointer"
                         title={isHindi ? 'माइलस्टोन डिलीट करें' : 'Delete Milestone'}
                       >
-                        <Trash2 className="h-3 w-3 text-rose-400" />
+                        <Trash2 className="h-3 w-3 text-rose-700" />
                       </button>
                     </div>
                   </div>
@@ -1880,12 +1880,12 @@ function AcademicsPage() {
             ? 'सब्जेक्ट और पीरियड डिटेल्स।'
             : 'Subject details & periods.'
         }
-        className="max-w-xl bg-[#0d0d0d] border-l border-border/90"
+        className="max-w-xl bg-slate-50 border-l border-border/90"
         bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
         headerActions={
           <button
             onClick={() => setIsSubjectDrawerOpen(false)}
-            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-[#1f1f1f] transition-colors cursor-pointer"
+            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
             title="Close Drawer"
           >
             <X className="h-4 w-4" />
@@ -1916,7 +1916,7 @@ function AcademicsPage() {
       >
         <form onSubmit={handleSaveSubject} className="space-y-3.5">
           {/* Section 1: Subject Identity & Workload */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-3">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-3">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? 'सब्जेक्ट डिटेल्स' : 'Subject Details'}
             </h4>
@@ -1928,7 +1928,7 @@ function AcademicsPage() {
                 placeholder="e.g. Mathematics Standard, Science"
                 value={subjectForm.name}
                 onChange={(e) => setSubjectForm({ ...subjectForm, name: e.target.value })}
-                className="bg-[#181818] border-border h-9 text-xs rounded-[4px]"
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
               />
             </div>
 
@@ -1940,7 +1940,7 @@ function AcademicsPage() {
                   placeholder={`SUB-${selectedClassId.replace('Class ', '')}-MTH`}
                   value={subjectForm.code}
                   onChange={(e) => setSubjectForm({ ...subjectForm, code: e.target.value })}
-                  className="bg-[#181818] border-border font-mono h-9 text-xs rounded-[4px]"
+                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                 />
               </div>
               <div className="space-y-1">
@@ -1951,7 +1951,7 @@ function AcademicsPage() {
                   max="12"
                   value={String(subjectForm.weeklyPeriods)}
                   onChange={(e) => setSubjectForm({ ...subjectForm, weeklyPeriods: Number(e.target.value) })}
-                  className="bg-[#181818] border-border font-mono h-9 text-xs rounded-[4px]"
+                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                 />
               </div>
             </div>
@@ -1971,7 +1971,7 @@ function AcademicsPage() {
                     { label: 'Elective', value: 'Elective' },
                     { label: 'Humanities Core', value: 'Humanities Core' },
                   ]}
-                  className="bg-[#181818] border-border h-9 text-xs rounded-[4px] w-full"
+                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
                 />
               </div>
               <div className="space-y-1">
@@ -1980,14 +1980,14 @@ function AcademicsPage() {
                   placeholder="e.g. Dr. Rajesh Sharma"
                   value={subjectForm.teacherInCharge}
                   onChange={(e) => setSubjectForm({ ...subjectForm, teacherInCharge: e.target.value })}
-                  className="bg-[#181818] border-border h-9 text-xs rounded-[4px]"
+                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
                 />
               </div>
             </div>
           </div>
 
           {/* Section 2: Grading Structure & Chapters */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-3">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-3">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? 'मार्क्स & चैप्टर्स' : 'Marks & Chapters'}
             </h4>
@@ -1999,7 +1999,7 @@ function AcademicsPage() {
                   type="number"
                   value={String(subjectForm.theoryMarks)}
                   onChange={(e) => setSubjectForm({ ...subjectForm, theoryMarks: Number(e.target.value) })}
-                  className="bg-[#181818] border-border font-mono h-9 text-xs rounded-[4px]"
+                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                 />
               </div>
               <div className="space-y-1">
@@ -2008,7 +2008,7 @@ function AcademicsPage() {
                   type="number"
                   value={String(subjectForm.internalMarks)}
                   onChange={(e) => setSubjectForm({ ...subjectForm, internalMarks: Number(e.target.value) })}
-                  className="bg-[#181818] border-border font-mono h-9 text-xs rounded-[4px]"
+                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                 />
               </div>
               <div className="space-y-1">
@@ -2017,12 +2017,12 @@ function AcademicsPage() {
                   type="number"
                   value={String(subjectForm.syllabusChapters)}
                   onChange={(e) => setSubjectForm({ ...subjectForm, syllabusChapters: Number(e.target.value) })}
-                  className="bg-[#181818] border-border font-mono h-9 text-xs rounded-[4px]"
+                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                 />
               </div>
             </div>
 
-            <div className="p-2.5 rounded-[4px] bg-[#181818] border border-border/70 flex items-center justify-between text-xs">
+            <div className="p-2.5 rounded-[4px] bg-slate-100 border border-border/70 flex items-center justify-between text-xs">
               <span className="text-muted-foreground flex items-center gap-1.5">
                 <Book className="h-3.5 w-3.5 text-foreground/70" />
                 {isHindi ? 'टेक्स्टबुक्स:' : 'Textbooks:'}
@@ -2048,12 +2048,12 @@ function AcademicsPage() {
         onClose={() => setIsClassDetailsDrawerOpen(false)}
         title={isHindi ? `${currentClassProfile.className} – डिटेल्स` : `Edit Class: ${currentClassProfile.className}`}
         description={isHindi ? 'क्लास मेंटर, रूम और कैपेसिटी।' : 'Class mentor, room and capacity.'}
-        className="max-w-lg bg-[#0d0d0d] border-l border-border/90"
+        className="max-w-lg bg-slate-50 border-l border-border/90"
         bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
         headerActions={
           <button
             onClick={() => setIsClassDetailsDrawerOpen(false)}
-            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-[#1f1f1f] transition-colors cursor-pointer"
+            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
             title="Close Drawer"
           >
             <X className="h-4 w-4" />
@@ -2083,7 +2083,7 @@ function AcademicsPage() {
         }
       >
         <form onSubmit={handleSaveClassDetails} className="space-y-3.5">
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-3">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-3">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? 'मेंटर & रूम' : 'Mentor & Room'}
             </h4>
@@ -2095,7 +2095,7 @@ function AcademicsPage() {
                 placeholder="e.g. Dr. Rajesh Sharma"
                 value={classDetailsForm.classMentor}
                 onChange={(e) => setClassDetailsForm({ ...classDetailsForm, classMentor: e.target.value })}
-                className="bg-[#181818] border-border h-9 text-xs rounded-[4px]"
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
               />
             </div>
 
@@ -2106,12 +2106,12 @@ function AcademicsPage() {
                 placeholder="e.g. Room 201"
                 value={classDetailsForm.room}
                 onChange={(e) => setClassDetailsForm({ ...classDetailsForm, room: e.target.value })}
-                className="bg-[#181818] border-border font-mono h-9 text-xs rounded-[4px]"
+                className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
               />
             </div>
           </div>
 
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-3">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-3">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? 'कैपेसिटी & स्टेज' : 'Capacity & Stage'}
             </h4>
@@ -2123,7 +2123,7 @@ function AcademicsPage() {
                   type="number"
                   value={String(classDetailsForm.totalStudents)}
                   onChange={(e) => setClassDetailsForm({ ...classDetailsForm, totalStudents: Number(e.target.value) })}
-                  className="bg-[#181818] border-border font-mono h-9 text-xs rounded-[4px]"
+                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                 />
               </div>
 
@@ -2132,7 +2132,7 @@ function AcademicsPage() {
                 <VFInput
                   value={classDetailsForm.stage}
                   onChange={(e) => setClassDetailsForm({ ...classDetailsForm, stage: e.target.value })}
-                  className="bg-[#181818] border-border h-9 text-xs rounded-[4px]"
+                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
                 />
               </div>
             </div>
@@ -2156,12 +2156,12 @@ function AcademicsPage() {
             ? 'असेसमेंट & टाइमलाइन।'
             : 'Evaluation and timeline.'
         }
-        className="max-w-xl bg-[#0d0d0d] border-l border-border/90"
+        className="max-w-xl bg-slate-50 border-l border-border/90"
         bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
         headerActions={
           <button
             onClick={() => setIsMilestoneDrawerOpen(false)}
-            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-[#1f1f1f] transition-colors cursor-pointer"
+            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
             title="Close Drawer"
           >
             <X className="h-4 w-4" />
@@ -2192,7 +2192,7 @@ function AcademicsPage() {
       >
         <form onSubmit={handleSaveMilestone} className="space-y-3.5">
           {/* Card 1: Milestone Identity */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-3">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-3">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? 'माइलस्टोन डिटेल्स' : 'Milestone'}
             </h4>
@@ -2204,7 +2204,7 @@ function AcademicsPage() {
                 placeholder="e.g. Term 1 Mid-Year Evaluation"
                 value={milestoneForm.title}
                 onChange={(e) => setMilestoneForm({ ...milestoneForm, title: e.target.value })}
-                className="bg-[#181818] border-border h-9 text-xs rounded-[4px]"
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
               />
             </div>
 
@@ -2222,7 +2222,7 @@ function AcademicsPage() {
                     { label: 'Pre-Board Examination', value: 'Pre-Board' },
                     { label: 'Final CBSE Board', value: 'Final Board' },
                   ]}
-                  className="bg-[#181818] border-border h-9 text-xs rounded-[4px] w-full"
+                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
                 />
               </div>
               <div className="space-y-1">
@@ -2237,14 +2237,14 @@ function AcademicsPage() {
                     { label: 'Final CBSE Board', value: 'Final CBSE Board' },
                     { label: 'Internal Assessment & Practical', value: 'Internal Assessment & Practical' },
                   ]}
-                  className="bg-[#181818] border-border h-9 text-xs rounded-[4px] w-full"
+                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
                 />
               </div>
             </div>
           </div>
 
           {/* Card 2: Timeline & Coverage */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-3">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-3">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? 'टाइमलाइन & टारगेट' : 'Timeline & Target'}
             </h4>
@@ -2257,7 +2257,7 @@ function AcademicsPage() {
                   required
                   value={milestoneForm.startDate}
                   onChange={(e) => setMilestoneForm({ ...milestoneForm, startDate: e.target.value })}
-                  className="bg-[#181818] border-border font-mono h-9 text-xs rounded-[4px]"
+                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                 />
               </div>
               <div className="space-y-1">
@@ -2267,7 +2267,7 @@ function AcademicsPage() {
                   required
                   value={milestoneForm.endDate}
                   onChange={(e) => setMilestoneForm({ ...milestoneForm, endDate: e.target.value })}
-                  className="bg-[#181818] border-border font-mono h-9 text-xs rounded-[4px]"
+                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                 />
               </div>
             </div>
@@ -2282,7 +2282,7 @@ function AcademicsPage() {
                     max="100"
                     value={String(milestoneForm.targetSyllabusCoverage)}
                     onChange={(e) => setMilestoneForm({ ...milestoneForm, targetSyllabusCoverage: Number(e.target.value) })}
-                    className="bg-[#181818] border-border font-mono h-9 text-xs rounded-[4px]"
+                    className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                   />
                   <span className="font-mono font-bold text-xs text-foreground">%</span>
                 </div>
@@ -2299,14 +2299,14 @@ function AcademicsPage() {
                     { label: 'Scheduled', value: 'Scheduled' },
                     { label: 'Completed', value: 'Completed' },
                   ]}
-                  className="bg-[#181818] border-border h-9 text-xs rounded-[4px] w-full"
+                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
                 />
               </div>
             </div>
           </div>
 
           {/* Card 3: Scope Notes */}
-          <div className="p-3.5 rounded-[4px] bg-[#141414] border border-border/80 space-y-2">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? 'गाइडलाइंस' : 'Guidelines'}
             </h4>
@@ -2315,7 +2315,7 @@ function AcademicsPage() {
               placeholder="e.g. 50% prescribed syllabus coverage."
               value={milestoneForm.notes}
               onChange={(e) => setMilestoneForm({ ...milestoneForm, notes: e.target.value })}
-              className="bg-[#181818] border-border text-xs rounded-[4px]"
+              className="bg-slate-100 border-border text-xs rounded-[4px]"
             />
           </div>
         </form>

@@ -188,13 +188,13 @@ function ShortcutsConfigPage() {
   return (
     <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
       {/* Top Header & Navigation Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-[4px] border border-border/80 bg-[#141414] shadow-xs shrink-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-[4px] border border-border/80 bg-white shadow-xs shrink-0">
         <div className="flex items-center gap-3">
           <Link to="/">
             <VFButton
               size="sm"
               variant="outline"
-              className="h-9 px-3 bg-[#141414] hover:bg-[#1f1f1f] text-foreground border-border cursor-pointer shadow-xs"
+              className="h-9 px-3 bg-white hover:bg-slate-100 text-foreground border-border cursor-pointer shadow-xs"
               leftIcon={<ArrowLeft className="h-4 w-4" />}
             >
               {t('nav.dashboard')}
@@ -238,12 +238,12 @@ function ShortcutsConfigPage() {
 
       {/* Save Notification Banner */}
       {saveToast && (
-        <div className="p-3 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center justify-between animate-in fade-in slide-in-from-top-2 duration-200 shrink-0">
+        <div className="p-3 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 text-xs font-bold flex items-center justify-between animate-in fade-in slide-in-from-top-2 duration-200 shrink-0">
           <div className="flex items-center gap-2">
             <Check className="h-4 w-4 shrink-0" />
             <span>{isHindi ? 'डैशबोर्ड क्विक एक्शन शॉर्टकट्स सफलतापूर्वक अपडेट हुए!' : 'Dashboard quick action shortcuts updated successfully! Changes are live on your home workspace.'}</span>
           </div>
-          <Link to="/" className="underline text-emerald-300 hover:text-white font-black">
+          <Link to="/" className="underline text-emerald-700 hover:text-slate-900 font-black">
             {isHindi ? 'डैशबोर्ड पर जाएं →' : 'Go to Dashboard →'}
           </Link>
         </div>
@@ -260,7 +260,7 @@ function ShortcutsConfigPage() {
                 <span className="text-sm font-extrabold text-foreground">
                   {isHindi ? 'अवेलेबल एक्शंस पूल' : 'Available Actions Pool'}
                 </span>
-                <VFBadge variant="outline" className="text-[11px] font-mono font-bold bg-[#161616]">
+                <VFBadge variant="outline" className="text-[11px] font-mono font-bold bg-white">
                   {filteredSortedShortcuts.length} {isHindi ? 'मॉड्यूल्स' : 'Modules'}
                 </VFBadge>
               </div>
@@ -270,7 +270,7 @@ function ShortcutsConfigPage() {
                 ? 'एक्टिव शॉर्टकट्स टॉप पर दिखते हैं। कस्टमाइज़ करने के लिए ऐड या रिमूव पर क्लिक करें।'
                 : 'Active shortcuts appear at the top. Click Add or Remove to customize your launchpad.'
             }
-            className="h-full flex flex-col min-h-0 bg-[#0d0d0d] border-border/90"
+            className="h-full flex flex-col min-h-0 bg-slate-50 border-border/90"
             bodyClassName="p-3.5 flex flex-col flex-1 min-h-0 space-y-3 overflow-hidden"
           >
             {/* Full Width Search Bar */}
@@ -281,7 +281,7 @@ function ShortcutsConfigPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={isHindi ? "एक्शन मॉड्यूल्स सर्च करें..." : "Search action modules by title or keyword..."}
-                className="w-full pl-8 pr-3 h-9 rounded-[4px] bg-[#141414] border border-border text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-zinc-400 transition-colors"
+                className="w-full pl-8 pr-3 h-9 rounded-[4px] bg-white border border-border text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary transition-colors"
               />
             </div>
 
@@ -298,18 +298,18 @@ function ShortcutsConfigPage() {
                     className={cn(
                       "p-2.5 rounded-[4px] border transition-all flex items-center justify-between gap-3 shadow-xs",
                       isActive
-                        ? "bg-[#141414] border-[#2c2c2c] hover:border-[#3a3a3a]"
-                        : "bg-[#0f0f0f] border-border/60 hover:border-border opacity-75 hover:opacity-100"
+                        ? "bg-white border-slate-200 hover:border-slate-300"
+                        : "bg-slate-50 border-border/60 hover:border-border opacity-75 hover:opacity-100"
                     )}
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       {/* Status indicator or Position Tag */}
                       {isActive ? (
-                        <span className="h-6 w-6 rounded bg-[#202020] border border-[#303030] text-[11px] font-mono font-black text-primary flex items-center justify-center shrink-0 shadow-2xs">
+                        <span className="h-6 w-6 rounded bg-slate-100 border border-slate-300 text-[11px] font-mono font-black text-primary flex items-center justify-center shrink-0 shadow-2xs">
                           {activeIndex + 1}
                         </span>
                       ) : (
-                        <span className="h-6 w-6 rounded bg-[#181818] border border-border text-[10px] font-mono text-muted-foreground flex items-center justify-center shrink-0">
+                        <span className="h-6 w-6 rounded bg-slate-100 border border-border text-[10px] font-mono text-muted-foreground flex items-center justify-center shrink-0">
                           +
                         </span>
                       )}
@@ -318,8 +318,8 @@ function ShortcutsConfigPage() {
                       <div className={cn(
                         "h-8 w-8 rounded-[4px] flex items-center justify-center shrink-0 shadow-xs border transition-colors",
                         isActive
-                          ? "bg-orange-500/15 border-orange-500/30 text-orange-400"
-                          : "bg-[#161616] border-border text-muted-foreground"
+                          ? "bg-orange-500/15 border-orange-500/30 text-orange-700"
+                          : "bg-white border-border text-muted-foreground"
                       )}>
                         <Icon className="h-4 w-4" />
                       </div>
@@ -330,7 +330,7 @@ function ShortcutsConfigPage() {
                           <p className={cn("text-xs font-bold truncate", isActive ? "text-foreground" : "text-muted-foreground")}>
                             {isHindi ? action.labelHi : action.label}
                           </p>
-                          <span className="text-[9px] font-mono text-muted-foreground uppercase px-1.5 py-0.2 rounded bg-[#1c1c1c] border border-border/70">
+                          <span className="text-[9px] font-mono text-muted-foreground uppercase px-1.5 py-0.2 rounded bg-slate-100 border border-border/70">
                             {action.category}
                           </span>
                         </div>
@@ -343,7 +343,7 @@ function ShortcutsConfigPage() {
                       {isActive ? (
                         <button
                           onClick={() => handleRemove(action.id)}
-                          className="h-7 px-2.5 text-[11px] font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-md border border-rose-500/30 transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
+                          className="h-7 px-2.5 text-[11px] font-bold text-rose-700 hover:text-rose-700 hover:bg-rose-500/10 rounded-md border border-rose-500/30 transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
                           title={isHindi ? "शॉर्टकट रिमूव करें" : "Remove from quick actions"}
                         >
                           <Trash2 className="h-3 w-3" /> {isHindi ? 'रिमूव करें' : 'Remove'}
@@ -389,7 +389,7 @@ function ShortcutsConfigPage() {
                 ? 'आपके 12-स्लॉट लॉन्चपैड का लाइव प्रीव्यू। रीऑर्डर करने के लिए एरो कंट्रोल्स यूज़ करें।'
                 : 'Live preview of your 12-slot launchpad. Use the arrow controls or remove buttons to adjust.'
             }
-            className="h-full flex flex-col min-h-0 bg-[#0d0d0d] border-border/90"
+            className="h-full flex flex-col min-h-0 bg-slate-50 border-border/90"
             bodyClassName="p-3.5 flex flex-col flex-1 min-h-0 space-y-3 overflow-hidden"
           >
             {/* 12-Slot Dashboard Grid Preview (4 cols on large screens, 3 cols on medium) */}
@@ -401,11 +401,11 @@ function ShortcutsConfigPage() {
                   return (
                     <div
                       key={action.id}
-                      className="p-3 rounded-[4px] border border-border/80 bg-[#141414] hover:bg-[#1a1a1a] hover:border-zinc-700 transition-all flex flex-col items-center justify-between text-center group shadow-xs select-none min-h-[108px] relative overflow-hidden"
+                      className="p-3 rounded-[4px] border border-border/80 bg-white hover:bg-slate-100 hover:border-slate-300 transition-all flex flex-col items-center justify-between text-center group shadow-xs select-none min-h-[108px] relative overflow-hidden"
                     >
                       {/* Top bar with sequence number & reorder controls */}
                       <div className="w-full flex items-center justify-between text-[10px] text-muted-foreground mb-1">
-                        <span className="font-mono font-black text-primary px-1.5 py-0.2 rounded bg-[#1c1c1c] border border-[#2a2a2a]">
+                        <span className="font-mono font-black text-primary px-1.5 py-0.2 rounded bg-slate-100 border border-slate-200">
                           #{idx + 1}
                         </span>
                         <div className="flex items-center gap-0.5 opacity-80 group-hover:opacity-100 transition-opacity">
@@ -414,7 +414,7 @@ function ShortcutsConfigPage() {
                             onClick={() => handleMove(idx, 'up')}
                             disabled={idx === 0}
                             className={cn(
-                              "p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-[#242424] cursor-pointer",
+                              "p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-slate-100 cursor-pointer",
                               idx === 0 && "opacity-20 cursor-not-allowed"
                             )}
                             title={isHindi ? "ऊपर मूव करें" : "Move left/up"}
@@ -426,7 +426,7 @@ function ShortcutsConfigPage() {
                             onClick={() => handleMove(idx, 'down')}
                             disabled={idx === selectedIds.length - 1}
                             className={cn(
-                              "p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-[#242424] cursor-pointer",
+                              "p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-slate-100 cursor-pointer",
                               idx === selectedIds.length - 1 && "opacity-20 cursor-not-allowed"
                             )}
                             title={isHindi ? "नीचे मूव करें" : "Move right/down"}
@@ -437,12 +437,12 @@ function ShortcutsConfigPage() {
                       </div>
 
                       {/* Icon container (matching dashboard orange glassmorphic styling) */}
-                      <div className="h-9 w-9 rounded-[4px] flex items-center justify-center border border-orange-500/25 bg-gradient-to-b from-orange-500/15 via-orange-500/10 to-orange-600/5 text-orange-400 mb-1 group-hover:scale-105 group-hover:bg-orange-500/20 group-hover:border-orange-500/50 group-hover:text-orange-300 transition-all shrink-0 shadow-xs">
+                      <div className="h-9 w-9 rounded-[4px] flex items-center justify-center border border-orange-500/25 bg-gradient-to-b from-orange-500/15 via-orange-500/10 to-orange-600/5 text-orange-700 mb-1 group-hover:scale-105 group-hover:bg-orange-500/20 group-hover:border-orange-500/50 group-hover:text-orange-700 transition-all shrink-0 shadow-xs">
                         <Icon className="h-4.5 w-4.5" />
                       </div>
 
                       {/* Label */}
-                      <p className="text-xs font-bold text-foreground group-hover:text-white transition-colors leading-snug w-full text-center truncate px-1">
+                      <p className="text-xs font-bold text-foreground group-hover:text-slate-900 transition-colors leading-snug w-full text-center truncate px-1">
                         {isHindi ? action.labelHi : action.label}
                       </p>
 
@@ -450,7 +450,7 @@ function ShortcutsConfigPage() {
                       <button
                         type="button"
                         onClick={() => handleRemove(action.id)}
-                        className="mt-1 text-[10px] font-semibold text-muted-foreground hover:text-rose-400 transition-colors cursor-pointer"
+                        className="mt-1 text-[10px] font-semibold text-muted-foreground hover:text-rose-700 transition-colors cursor-pointer"
                         title={isHindi ? "रिमूव करें" : "Remove shortcut"}
                       >
                         {isHindi ? 'रिमूव करें' : 'Remove'}
@@ -465,7 +465,7 @@ function ShortcutsConfigPage() {
                   return (
                     <div
                       key={`empty-${emptyIdx}`}
-                      className="p-3 rounded-[4px] border border-dashed border-border/60 bg-[#0e0e0e]/50 flex flex-col items-center justify-center text-center select-none min-h-[108px] text-muted-foreground/60 space-y-1"
+                      className="p-3 rounded-[4px] border border-dashed border-border bg-slate-50 flex flex-col items-center justify-center text-center select-none min-h-[108px] text-muted-foreground space-y-1"
                     >
                       <div className="h-8 w-8 rounded-[4px] border border-dashed border-border/60 flex items-center justify-center text-xs font-mono font-bold">
                         {slotNum}

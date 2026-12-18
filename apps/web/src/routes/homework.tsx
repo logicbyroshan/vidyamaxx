@@ -272,11 +272,11 @@ function HomeworkPage() {
     <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
 
       {/* ── SINGLE UNIFIED HEADER ──────────────────────────── */}
-      <div className="p-2.5 rounded-[4px] bg-[#141414] border border-border/80 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0 shadow-xs">
+      <div className="p-2.5 rounded-[4px] bg-white border border-border/80 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0 shadow-xs">
 
         {/* Left: Tab switcher */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 bg-[#1a1a1a] p-0.5 rounded-[4px] border border-border/70 text-xs">
+          <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
             <button
               type="button"
               id="tab-assign"
@@ -284,7 +284,7 @@ function HomeworkPage() {
               className={cn(
                 'px-3 py-1.5 font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1.5',
                 activeTab === 'assign'
-                  ? 'bg-[#2a2a2a] text-foreground shadow-xs border border-border/70'
+                  ? 'bg-slate-200 text-foreground shadow-xs border border-border/70'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -298,7 +298,7 @@ function HomeworkPage() {
               className={cn(
                 'px-3 py-1.5 font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1.5',
                 activeTab === 'review'
-                  ? 'bg-[#2a2a2a] text-foreground shadow-xs border border-border/70'
+                  ? 'bg-slate-200 text-foreground shadow-xs border border-border/70'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -318,7 +318,7 @@ function HomeworkPage() {
                     id="assign-class"
                     value={assignClass}
                     onChange={(e) => setAssignClass(e.target.value)}
-                    className="h-8 pl-2.5 pr-7 text-xs bg-[#1a1a1a] border border-border rounded-[4px] text-foreground font-bold focus:outline-none focus:border-zinc-500 appearance-none cursor-pointer"
+                    className="h-8 pl-2.5 pr-7 text-xs bg-slate-100 border border-border rounded-[4px] text-foreground font-bold focus:outline-none focus:border-primary appearance-none cursor-pointer"
                   >
                     {CLASSES.map((c) => (
                       <option key={c.value} value={c.value}>{c.label}</option>
@@ -359,7 +359,7 @@ function HomeworkPage() {
                   id="assign-subject"
                   value={assignSubject}
                   onChange={(e) => setAssignSubject(e.target.value)}
-                  className="h-8 pl-2.5 pr-7 text-xs bg-[#1a1a1a] border border-border rounded-[4px] text-foreground font-bold focus:outline-none focus:border-zinc-500 appearance-none cursor-pointer"
+                  className="h-8 pl-2.5 pr-7 text-xs bg-slate-100 border border-border rounded-[4px] text-foreground font-bold focus:outline-none focus:border-primary appearance-none cursor-pointer"
                 >
                   {SUBJECTS.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
@@ -377,7 +377,7 @@ function HomeworkPage() {
                 id="assign-due"
                 value={assignDue}
                 onChange={(e) => setAssignDue(e.target.value)}
-                className="h-8 px-2.5 text-xs bg-[#1a1a1a] border border-border rounded-[4px] text-foreground font-mono focus:outline-none focus:border-zinc-500 cursor-pointer"
+                className="h-8 px-2.5 text-xs bg-slate-100 border border-border rounded-[4px] text-foreground font-mono focus:outline-none focus:border-primary cursor-pointer"
               />
             </div>
 
@@ -386,14 +386,14 @@ function HomeworkPage() {
             {/* Publish Status Badges */}
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold text-muted-foreground">Publish:</span>
-              <div className="flex items-center gap-0.5 bg-[#1a1a1a] p-0.5 rounded-[4px] border border-border/70 text-xs">
+              <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
                 <button
                   type="button"
                   onClick={() => setAssignStatus('Published')}
                   className={cn(
                     'px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer text-xs',
                     assignStatus === 'Published'
-                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shadow-xs'
+                      ? 'bg-emerald-500/20 text-emerald-700 border border-emerald-500/40 shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -405,7 +405,7 @@ function HomeworkPage() {
                   className={cn(
                     'px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer text-xs',
                     assignStatus === 'Draft'
-                      ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40 shadow-xs'
+                      ? 'bg-amber-500/20 text-amber-700 border border-amber-500/40 shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -426,14 +426,14 @@ function HomeworkPage() {
                 placeholder="Search homework..."
                 value={reviewSearch}
                 onChange={(e) => setReviewSearch(e.target.value)}
-                className="h-8 pl-8 pr-3 text-xs bg-[#1a1a1a] border border-border rounded-[4px] text-foreground placeholder:text-muted-foreground w-40 focus:outline-none focus:border-zinc-500"
+                className="h-8 pl-8 pr-3 text-xs bg-slate-100 border border-border rounded-[4px] text-foreground placeholder:text-muted-foreground w-40 focus:outline-none focus:border-primary"
               />
             </div>
             <div className="relative">
               <select
                 value={reviewStatusFilter}
                 onChange={(e) => setReviewStatusFilter(e.target.value)}
-                className="h-8 pl-2.5 pr-7 text-xs bg-[#1a1a1a] border border-border rounded-[4px] text-foreground font-semibold focus:outline-none focus:border-zinc-500 appearance-none cursor-pointer"
+                className="h-8 pl-2.5 pr-7 text-xs bg-slate-100 border border-border rounded-[4px] text-foreground font-semibold focus:outline-none focus:border-primary appearance-none cursor-pointer"
               >
                 <option value="All">All Status</option>
                 <option value="Published">Published</option>
@@ -479,9 +479,9 @@ function HomeworkPage() {
       {activeTab === 'assign' && (
         <div className="flex-1 min-h-0 flex flex-col">
           {/* Rich Text Editor */}
-          <VFCard className="bg-[#141414] border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 flex flex-col">
+          <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 flex flex-col">
             {/* Toolbar */}
-            <div className="flex items-center gap-0.5 px-3 py-2 border-b border-border/70 bg-[#1a1a1a] shrink-0">
+            <div className="flex items-center gap-0.5 px-3 py-2 border-b border-border/70 bg-slate-100 shrink-0">
               <span className="text-[10px] font-semibold text-muted-foreground mr-2 hidden sm:inline">Format</span>
 
               {[
@@ -493,7 +493,7 @@ function HomeworkPage() {
                   type="button"
                   title={btn.title}
                   onMouseDown={(e) => { e.preventDefault(); execFormat(btn.cmd); }}
-                  className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-[#2a2a2a] transition-colors cursor-pointer"
+                  className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   {btn.icon}
                 </button>
@@ -501,13 +501,13 @@ function HomeworkPage() {
 
               <div className="w-[1px] h-4 bg-border/70 mx-1" />
 
-              <button type="button" title="Bullet list" onMouseDown={(e) => { e.preventDefault(); execFormat('insertUnorderedList'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-[#2a2a2a] transition-colors cursor-pointer">
+              <button type="button" title="Bullet list" onMouseDown={(e) => { e.preventDefault(); execFormat('insertUnorderedList'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer">
                 <List className="h-3.5 w-3.5" />
               </button>
-              <button type="button" title="Numbered list" onMouseDown={(e) => { e.preventDefault(); execFormat('insertOrderedList'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-[#2a2a2a] transition-colors cursor-pointer">
+              <button type="button" title="Numbered list" onMouseDown={(e) => { e.preventDefault(); execFormat('insertOrderedList'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer">
                 <FileText className="h-3.5 w-3.5" />
               </button>
-              <button type="button" title="Quote" onMouseDown={(e) => { e.preventDefault(); execFormat('formatBlock', 'blockquote'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-[#2a2a2a] transition-colors cursor-pointer">
+              <button type="button" title="Quote" onMouseDown={(e) => { e.preventDefault(); execFormat('formatBlock', 'blockquote'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer">
                 <Quote className="h-3.5 w-3.5" />
               </button>
 
@@ -519,7 +519,7 @@ function HomeworkPage() {
                   type="button"
                   title={`Heading ${h.slice(1)}`}
                   onMouseDown={(e) => { e.preventDefault(); execFormat('formatBlock', h.toLowerCase()); }}
-                  className="px-1.5 py-1 text-[10px] font-black rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-[#2a2a2a] transition-colors cursor-pointer"
+                  className="px-1.5 py-1 text-[10px] font-black rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   {h}
                 </button>
@@ -528,7 +528,7 @@ function HomeworkPage() {
               <div className="w-[1px] h-4 bg-border/70 mx-1" />
 
               {/* File-picker attach (for manual pick) */}
-              <label title="Attach photo" className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-[#2a2a2a] transition-colors cursor-pointer flex items-center gap-1">
+              <label title="Attach photo" className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer flex items-center gap-1">
                 <Image className="h-3.5 w-3.5" />
                 <span className="text-[10px] font-semibold hidden sm:inline">Photo</span>
                 <input
@@ -554,7 +554,7 @@ function HomeworkPage() {
                 <button
                   type="button"
                   onClick={() => { if (editorRef.current) editorRef.current.innerHTML = ''; }}
-                  className="text-[10px] font-semibold text-muted-foreground hover:text-rose-400 transition-colors cursor-pointer px-1.5"
+                  className="text-[10px] font-semibold text-muted-foreground hover:text-rose-700 transition-colors cursor-pointer px-1.5"
                 >
                   Clear
                 </button>
@@ -582,17 +582,17 @@ function HomeworkPage() {
               className={cn(
                 'flex-1 min-h-0 overflow-y-auto p-4 text-sm text-foreground leading-relaxed focus:outline-none',
                 '[&:empty]:before:content-[attr(data-placeholder)] [&:empty]:before:text-muted-foreground [&:empty]:before:pointer-events-none',
-                '[&_blockquote]:border-l-2 [&_blockquote]:border-zinc-500 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_blockquote]:italic',
+                '[&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_blockquote]:italic',
                 '[&_h1]:text-lg [&_h1]:font-black [&_h1]:text-foreground [&_h1]:mb-1',
                 '[&_h2]:text-base [&_h2]:font-bold [&_h2]:text-foreground [&_h2]:mb-1',
-                '[&_h3]:text-sm [&_h3]:font-bold [&_h3]:text-zinc-300 [&_h3]:mb-1',
+                '[&_h3]:text-sm [&_h3]:font-bold [&_h3]:text-slate-700 [&_h3]:mb-1',
                 '[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-0.5',
                 '[&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-0.5',
                 '[&_img]:max-w-full [&_img]:max-h-80 [&_img]:object-contain [&_img]:rounded-[4px] [&_img]:border [&_img]:border-border/70 [&_img]:mt-2 [&_img]:block'
               )}
             />
 
-            <div className="px-4 py-2 border-t border-border/40 shrink-0 flex items-center gap-2 text-[10px] text-muted-foreground bg-[#111]">
+            <div className="px-4 py-2 border-t border-border/40 shrink-0 flex items-center gap-2 text-[10px] text-muted-foreground bg-slate-50">
               <span>💡</span>
               <span>Paste a photo of the blackboard directly (Ctrl+V) — it will embed inline. Use Bold for question numbers.</span>
             </div>
@@ -604,9 +604,9 @@ function HomeworkPage() {
           TAB 2 — REVIEW: All classes homework table
           ══════════════════════════════════════════ */}
       {activeTab === 'review' && !detailHW && (
-        <VFCard className="bg-[#141414] border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 flex flex-col overflow-hidden">
+        <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 flex flex-col overflow-hidden">
           <VFTable className="w-full text-xs border-0 rounded-none" containerClassName="border-0 rounded-none flex-1 min-h-0">
-            <VFTableHead className="bg-[#1a1a1a] sticky top-0 z-10">
+            <VFTableHead className="bg-slate-100 sticky top-0 z-10">
               <VFTableRow>
                 <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-28 text-center" align="center">Code</VFTableHeaderCell>
                 <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground">Homework</VFTableHeaderCell>
@@ -628,9 +628,9 @@ function HomeworkPage() {
                 filteredHomework.map((hw) => {
                   const pct = Math.round((hw.submitted / hw.totalStudents) * 100);
                   return (
-                    <VFTableRow key={hw.id} className="hover:bg-[#1a1a1a]/60 transition-colors">
+                    <VFTableRow key={hw.id} className="hover:bg-slate-100 transition-colors">
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
-                        <span className="font-mono font-bold text-[10px] text-zinc-400 bg-zinc-800 px-1.5 py-0.5 rounded-[2px] border border-border/50">
+                        <span className="font-mono font-bold text-[10px] text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-[2px] border border-border/50">
                           {hw.code}
                         </span>
                       </VFTableCell>
@@ -647,7 +647,7 @@ function HomeworkPage() {
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
                         <div className="font-mono text-xs font-bold">
                           <span className="text-foreground">{hw.submitted}/{hw.totalStudents}</span>{' '}
-                          <span className={pct >= 80 ? 'text-emerald-400' : pct >= 50 ? 'text-amber-400' : 'text-rose-400'}>
+                          <span className={pct >= 80 ? 'text-emerald-700' : pct >= 50 ? 'text-amber-700' : 'text-rose-700'}>
                             ({pct}%)
                           </span>
                         </div>
@@ -664,7 +664,7 @@ function HomeworkPage() {
                         <VFButton
                           size="icon"
                           variant="outline"
-                          className="h-7 w-7 border-border hover:border-zinc-500 rounded-[4px] mx-auto"
+                          className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px] mx-auto"
                           title={isHindi ? 'असाइनमेंट देखें' : 'View Homework Details'}
                           aria-label={isHindi ? 'असाइनमेंट देखें' : 'View Homework Details'}
                           onClick={() => setDetailHW(hw)}
@@ -697,35 +697,35 @@ function HomeworkPage() {
               const pct = Math.round(((submitted + late) / total) * 100);
               return (
                 <>
-                  <div className="flex-1 min-w-[180px] p-3 rounded-[4px] bg-[#141414] border border-border/80 flex items-center justify-between">
+                  <div className="flex-1 min-w-[180px] p-3 rounded-[4px] bg-white border border-border/80 flex items-center justify-between">
                     <div>
                       <p className="text-[10px] text-muted-foreground font-semibold">Total Students</p>
                       <p className="text-xl font-black text-foreground font-mono">{total}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-[10px] text-muted-foreground font-semibold">Turn-in Rate</p>
-                      <p className={cn('text-xl font-black font-mono', pct >= 80 ? 'text-emerald-400' : pct >= 50 ? 'text-amber-400' : 'text-rose-400')}>{pct}%</p>
+                      <p className={cn('text-xl font-black font-mono', pct >= 80 ? 'text-emerald-700' : pct >= 50 ? 'text-amber-700' : 'text-rose-700')}>{pct}%</p>
                     </div>
                   </div>
                   <div className="p-3 rounded-[4px] bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    <CheckCircle2 className="h-4 w-4 text-emerald-700" />
                     <div>
                       <p className="text-[10px] text-muted-foreground">Submitted</p>
-                      <p className="text-base font-black text-emerald-400 font-mono">{submitted}</p>
+                      <p className="text-base font-black text-emerald-700 font-mono">{submitted}</p>
                     </div>
                   </div>
                   <div className="p-3 rounded-[4px] bg-amber-500/10 border border-amber-500/30 flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-amber-400" />
+                    <Clock className="h-4 w-4 text-amber-700" />
                     <div>
                       <p className="text-[10px] text-muted-foreground">Late</p>
-                      <p className="text-base font-black text-amber-400 font-mono">{late}</p>
+                      <p className="text-base font-black text-amber-700 font-mono">{late}</p>
                     </div>
                   </div>
                   <div className="p-3 rounded-[4px] bg-rose-500/10 border border-rose-500/30 flex items-center gap-2">
-                    <AlertCircle className="h-4 w-4 text-rose-400" />
+                    <AlertCircle className="h-4 w-4 text-rose-700" />
                     <div>
                       <p className="text-[10px] text-muted-foreground">Pending</p>
-                      <p className="text-base font-black text-rose-400 font-mono">{pending}</p>
+                      <p className="text-base font-black text-rose-700 font-mono">{pending}</p>
                     </div>
                   </div>
                 </>
@@ -734,9 +734,9 @@ function HomeworkPage() {
           </div>
 
           {/* Student table */}
-          <VFCard className="bg-[#141414] border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 overflow-auto">
+          <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 overflow-auto">
             <VFTable className="w-full text-xs border-0 rounded-none" containerClassName="border-0 rounded-none flex-1 min-h-0">
-              <VFTableHead className="bg-[#1a1a1a] sticky top-0 z-10">
+              <VFTableHead className="bg-slate-100 sticky top-0 z-10">
                 <VFTableRow>
                   <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-16 text-center" align="center">Roll</VFTableHeaderCell>
                   <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground">Student</VFTableHeaderCell>
@@ -754,19 +754,19 @@ function HomeworkPage() {
                   </VFTableRow>
                 ) : (
                   detailSubmissions.map((s) => (
-                    <VFTableRow key={s.roll} className="hover:bg-[#1a1a1a]/60 whitespace-nowrap">
+                    <VFTableRow key={s.roll} className="hover:bg-slate-100 whitespace-nowrap">
                       <VFTableCell className="py-2.5 px-3 font-mono font-bold text-muted-foreground text-xs text-center" align="center">{s.roll}</VFTableCell>
                       <VFTableCell className="py-2.5 px-3 font-bold text-foreground text-xs max-w-[180px] truncate" title={s.name}>{s.name}</VFTableCell>
                       <VFTableCell className="py-2.5 px-3 text-xs font-mono text-muted-foreground">
                         {s.status === 'Pending'
-                          ? <span className="text-rose-400 flex items-center gap-1"><AlertCircle className="h-3 w-3" /> Not submitted</span>
-                          : <span className="flex items-center gap-1"><Clock className="h-3 w-3 text-zinc-500" /> {s.submittedAt}</span>
+                          ? <span className="text-rose-700 flex items-center gap-1"><AlertCircle className="h-3 w-3" /> Not submitted</span>
+                          : <span className="flex items-center gap-1"><Clock className="h-3 w-3 text-slate-500" /> {s.submittedAt}</span>
                         }
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3 text-xs max-w-[180px] truncate" title={s.file}>
                         {s.file === '—'
                           ? <span className="text-muted-foreground">—</span>
-                          : <span className="flex items-center gap-1 text-blue-400 font-mono cursor-pointer hover:underline truncate"><FileText className="h-3 w-3 shrink-0" /> <span className="truncate">{s.file}</span></span>
+                          : <span className="flex items-center gap-1 text-blue-700 font-mono cursor-pointer hover:underline truncate"><FileText className="h-3 w-3 shrink-0" /> <span className="truncate">{s.file}</span></span>
                         }
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-4 text-center" align="center">

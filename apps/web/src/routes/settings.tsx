@@ -293,7 +293,7 @@ function SchoolAdministrationPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
           <div>
             <div className="flex items-center gap-2">
-              <Lock className="h-4 w-4 text-rose-400" />
+              <Lock className="h-4 w-4 text-rose-700" />
               <h2 className="text-sm font-extrabold text-foreground uppercase tracking-wide">
                 {isHindi ? 'रोल-बेस्ड एक्सेस कंट्रोल (RBAC) & गवर्नेंस' : 'Role-Based Access Control (RBAC) & Governance'}
               </h2>
@@ -314,7 +314,7 @@ function SchoolAdministrationPage() {
                 size="sm"
                 variant="outline"
                 className="h-8 px-3 text-xs font-bold rounded-[4px]"
-                leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-400" />}
+                leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-700" />}
               >
                 {isHindi ? 'लाइव ऑडिट लॉग्स ↗' : 'Audit Logs ↗'}
               </VFButton>
@@ -324,7 +324,7 @@ function SchoolAdministrationPage() {
                 size="sm"
                 variant="outline"
                 className="h-8 px-3 text-xs font-bold rounded-[4px]"
-                leftIcon={<Shield className="h-3.5 w-3.5 text-rose-400" />}
+                leftIcon={<Shield className="h-3.5 w-3.5 text-rose-700" />}
               >
                 {isHindi ? 'सिक्योरिटी & रोल्स ↗' : 'Security & Roles ↗'}
               </VFButton>
@@ -336,7 +336,7 @@ function SchoolAdministrationPage() {
           <VFStatCard
             title={isHindi ? 'सुपर एडमिन' : 'Super Administrator'}
             value="2 Accounts"
-            icon={<Shield className="h-5 w-5 text-rose-400" />}
+            icon={<Shield className="h-5 w-5 text-rose-700" />}
             trend="up"
             trendLabel="Full Root"
             description={isHindi ? 'रूट डेटाबेस, लाइसेंस और API क्रेडेंशियल्स' : 'Root database, license keys & API'}
@@ -356,7 +356,7 @@ function SchoolAdministrationPage() {
           <VFStatCard
             title={isHindi ? 'फ्रंट ऑफिस / रजिस्ट्रार' : 'Front Office / Registrar'}
             value="6 Accounts"
-            icon={<Users className="h-5 w-5 text-amber-400" />}
+            icon={<Users className="h-5 w-5 text-amber-700" />}
             trend="neutral"
             trendLabel="Operations"
             description={isHindi ? 'एडमिशन रजिस्ट्रेशन, रसीदें और TC डॉक्यूमेंट्स' : 'Admissions, receipts & TC generation'}
@@ -366,7 +366,7 @@ function SchoolAdministrationPage() {
           <VFStatCard
             title={isHindi ? 'अकाउंटेंट / कोषाध्यक्ष' : 'Accountant / Bursar'}
             value="3 Accounts"
-            icon={<CreditCard className="h-5 w-5 text-emerald-400" />}
+            icon={<CreditCard className="h-5 w-5 text-emerald-700" />}
             trend="up"
             trendLabel="Finance"
             description={isHindi ? 'फीस रजिस्टर, रिफंड्स और बैंक रिकॉन्सिलेशन' : 'Fee registers & bank reconciliations'}
@@ -376,7 +376,7 @@ function SchoolAdministrationPage() {
           <VFStatCard
             title={isHindi ? 'पैरेंट & स्टूडेंट पोर्टल' : 'Parent & Student Portal'}
             value="2,450+"
-            icon={<GraduationCap className="h-5 w-5 text-purple-400" />}
+            icon={<GraduationCap className="h-5 w-5 text-purple-700" />}
             trend="up"
             trendLabel="Self-Service"
             description={isHindi ? 'स्टूडेंट प्रोफाइल्स, टाइमटेबल और ऑनलाइन फीस' : 'Dossiers, timetable & online fees'}
@@ -407,7 +407,7 @@ function SchoolAdministrationPage() {
                 size="sm"
                 variant="outline"
                 onClick={handleCancelBrandingEdit}
-                className="h-8 px-3 text-xs bg-[#141414] hover:bg-[#222222] border-border text-foreground rounded-[4px]"
+                className="h-8 px-3 text-xs bg-white hover:bg-slate-100 border-border text-foreground rounded-[4px]"
                 leftIcon={<X className="h-3.5 w-3.5" />}
               >
                 {t('action.cancel')}
@@ -428,14 +428,14 @@ function SchoolAdministrationPage() {
               size="sm"
               variant="outline"
               onClick={() => setIsEditingBranding(true)}
-              className="h-8 px-3 text-xs font-bold bg-[#141414] hover:bg-[#222222] border-border text-foreground rounded-[4px]"
+              className="h-8 px-3 text-xs font-bold bg-white hover:bg-slate-100 border-border text-foreground rounded-[4px]"
               leftIcon={<Edit2 className="h-3.5 w-3.5 text-primary" />}
             >
               {isHindi ? 'प्रोफाइल एडिट करें' : 'Edit Profile'}
             </VFButton>
           )
         }
-        className="bg-[#0d0d0d] border-border/90"
+        className="bg-slate-50 border-border/90"
         bodyClassName="p-4"
       >
         <form onSubmit={handleSaveBranding} className="space-y-4">
@@ -453,8 +453,8 @@ function SchoolAdministrationPage() {
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
                   isEditingBranding
-                    ? 'border-border bg-[#1a1a1a] text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-[#171717] text-foreground cursor-not-allowed opacity-90'
+                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
+                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
                 }`}
               />
             </div>
@@ -471,8 +471,8 @@ function SchoolAdministrationPage() {
                 onChange={(e) => setFormData({ ...formData, affiliation: e.target.value })}
                 className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
                   isEditingBranding
-                    ? 'border-border bg-[#1a1a1a] text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-[#171717] text-foreground cursor-not-allowed opacity-90'
+                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
+                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
                 }`}
               />
             </div>
@@ -489,8 +489,8 @@ function SchoolAdministrationPage() {
                 onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                 className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
                   isEditingBranding
-                    ? 'border-border bg-[#1a1a1a] text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-[#171717] text-foreground cursor-not-allowed opacity-90'
+                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
+                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
                 }`}
               />
             </div>
@@ -507,8 +507,8 @@ function SchoolAdministrationPage() {
                 onChange={(e) => setFormData({ ...formData, principalName: e.target.value })}
                 className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
                   isEditingBranding
-                    ? 'border-border bg-[#1a1a1a] text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-[#171717] text-foreground cursor-not-allowed opacity-90'
+                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
+                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
                 }`}
               />
             </div>
@@ -525,8 +525,8 @@ function SchoolAdministrationPage() {
                 onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
                 className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
                   isEditingBranding
-                    ? 'border-border bg-[#1a1a1a] text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-[#171717] text-foreground cursor-not-allowed opacity-90'
+                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
+                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
                 }`}
               />
             </div>
@@ -543,8 +543,8 @@ function SchoolAdministrationPage() {
                 onChange={(e) => setFormData({ ...formData, shortCode: e.target.value })}
                 className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
                   isEditingBranding
-                    ? 'border-border bg-[#1a1a1a] text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-[#171717] text-foreground cursor-not-allowed opacity-90'
+                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
+                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
                 }`}
               />
             </div>
@@ -552,7 +552,7 @@ function SchoolAdministrationPage() {
 
           {/* School Logo Section */}
           {isEditingBranding && (
-            <div className="pt-2 border-t border-[#202020] flex items-center gap-3">
+            <div className="pt-2 border-t border-slate-200 flex items-center gap-3">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -571,7 +571,7 @@ function SchoolAdministrationPage() {
                 Upload Logo Image
               </VFButton>
               {formData.customLogoUrl && (
-                <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
+                <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1">
                   <Check className="h-3 w-3" /> Logo uploaded
                 </span>
               )}
@@ -584,9 +584,9 @@ function SchoolAdministrationPage() {
       <VFCard
         title={
           <div className="flex items-center gap-2">
-            <Building className="h-4 w-4 text-blue-400" />
+            <Building className="h-4 w-4 text-blue-700" />
             <span>{isHindi ? 'कैंपस ब्रांचेस' : 'Campus Branches'}</span>
-            <VFBadge variant="outline" className="text-xs font-mono font-bold bg-[#1a1a1a] text-foreground">
+            <VFBadge variant="outline" className="text-xs font-mono font-bold bg-slate-100 text-foreground">
               {campuses.length} {isHindi ? 'लोकेशन्स' : 'Locations'}
             </VFBadge>
           </div>
@@ -620,17 +620,17 @@ function SchoolAdministrationPage() {
             {isHindi ? 'न्यू कैंपस ब्रांच ऐड करें' : 'Add Campus Branch'}
           </VFButton>
         }
-        className="bg-[#0d0d0d] border-border/90"
+        className="bg-slate-50 border-border/90"
         bodyClassName="p-4"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {campuses.map((branch) => (
             <div
               key={branch.code}
-              className="rounded-[4px] bg-[#141414] border border-border/80 overflow-hidden flex flex-col justify-between hover:border-border transition-colors group shadow-xs"
+              className="rounded-[4px] bg-white border border-border/80 overflow-hidden flex flex-col justify-between hover:border-border transition-colors group shadow-xs"
             >
               {/* Branch Cover Header with Top Actions */}
-              <div className="relative h-48 w-full bg-[#1c1c1c] overflow-hidden">
+              <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
                 <img
                   src={branch.coverUrl}
                   alt={branch.name}
@@ -686,14 +686,14 @@ function SchoolAdministrationPage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-[#202020]">
-                  <div className="p-2 rounded-[3px] bg-[#181818] border border-[#242424]">
+                <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-200">
+                  <div className="p-2 rounded-[3px] bg-slate-100 border border-slate-200">
                     <span className="text-[10px] text-muted-foreground uppercase font-bold block">
                       {isHindi ? 'स्टूडेंट्स' : 'Students'}
                     </span>
                     <span className="font-mono font-extrabold text-foreground">{branch.students}</span>
                   </div>
-                  <div className="p-2 rounded-[3px] bg-[#181818] border border-[#242424]">
+                  <div className="p-2 rounded-[3px] bg-slate-100 border border-slate-200">
                     <span className="text-[10px] text-muted-foreground uppercase font-bold block">
                       {isHindi ? 'प्रिंसिपल' : 'Principal'}
                     </span>

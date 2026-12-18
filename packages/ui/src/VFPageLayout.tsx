@@ -25,7 +25,7 @@ export function VFPageToolbar({ className, ...props }: React.HTMLAttributes<HTML
   return (
     <div
       className={cn(
-        "p-3 rounded-[4px] bg-[#141414] border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 shadow-xs",
+        "p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 shadow-xs",
         className
       )}
       {...props}

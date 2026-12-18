@@ -1046,7 +1046,7 @@ function AttendancePage() {
             )}
             title="Mark On Leave"
           >
-            <FileText className={cn('h-3.5 w-3.5', r.status === 'Leave' ? 'text-white stroke-[2.5]' : 'text-indigo-400/70')} />
+            <FileText className={cn('h-3.5 w-3.5', r.status === 'Leave' ? 'text-white stroke-[2.5]' : 'text-indigo-600')} />
             <span>{t('status.exempted')}</span>
           </button>
         </div>
@@ -1063,7 +1063,7 @@ function AttendancePage() {
         <VFButton
           size="icon"
           variant="outline"
-          className="h-7 w-7 border-border hover:border-zinc-500 rounded-[4px]"
+          className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
           title={isHindi ? 'अटेंडेंस देखें' : t('attendance.title')}
           aria-label={isHindi ? 'अटेंडेंस देखें' : t('attendance.title')}
           onClick={() => openStudentDrawer(r)}
@@ -1131,14 +1131,14 @@ function AttendancePage() {
                 { label: 'Class 11 - Science', value: 'Class 11-Sci' },
                 { label: 'Class 12 - Commerce', value: 'Class 12-Com' },
               ]}
-              className="w-48 text-xs bg-[#181818] border-border rounded-[4px]"
+              className="w-48 text-xs bg-slate-100 border-border rounded-[4px]"
             />
             <VFButton
               size="sm"
               variant="outline"
               className="rounded-[4px]"
               onClick={handleMarkAllPresent}
-              leftIcon={<CheckSquare className="h-3.5 w-3.5 text-emerald-400" />}
+              leftIcon={<CheckSquare className="h-3.5 w-3.5 text-emerald-700" />}
             >
               {t('attendance.markAll')}
             </VFButton>
@@ -1287,7 +1287,7 @@ function AttendancePage() {
                         'noopener,noreferrer'
                       )
                     }
-                    className="h-9 px-3 rounded-[4px] bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                    className="h-9 px-3 rounded-[4px] bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
                     title="Send WhatsApp Absence Alert to Parent"
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
@@ -1317,7 +1317,7 @@ function AttendancePage() {
                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
                   Attendance Rate
                 </span>
-                <span className="text-xl font-black text-emerald-400 mt-1 block">
+                <span className="text-xl font-black text-emerald-700 mt-1 block">
                   {activeStudent.stats.attendanceRate}%
                 </span>
                 <span className="text-[10px] text-muted-foreground mt-0.5 block font-medium">
@@ -1331,7 +1331,7 @@ function AttendancePage() {
                 <span
                   className={cn(
                     'text-xl font-black mt-1 block',
-                    activeStudent.stats.absentDays > 3 ? 'text-rose-400' : 'text-foreground'
+                    activeStudent.stats.absentDays > 3 ? 'text-rose-700' : 'text-foreground'
                   )}
                 >
                   {activeStudent.stats.absentDays} Days
@@ -1342,7 +1342,7 @@ function AttendancePage() {
                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
                   Late Arrivals
                 </span>
-                <span className="text-xl font-black text-amber-400 mt-1 block">
+                <span className="text-xl font-black text-amber-700 mt-1 block">
                   {activeStudent.stats.lateDays} Times
                 </span>
                 <span className="text-[10px] text-muted-foreground mt-0.5 block font-medium">After 08:15 AM</span>
@@ -1354,7 +1354,7 @@ function AttendancePage() {
                 <span className="text-xl font-black text-foreground mt-1 block">
                   {activeStudent.stats.leaveDays} Days
                 </span>
-                <span className="text-[10px] text-emerald-400 mt-0.5 block font-semibold">Medical & Casual</span>
+                <span className="text-[10px] text-emerald-700 mt-0.5 block font-semibold">Medical & Casual</span>
               </div>
             </div>
 
@@ -1395,19 +1395,19 @@ function AttendancePage() {
                     <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mr-1">
                       Legend:
                     </span>
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 font-bold text-[11px]">
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 font-bold text-[11px]">
                       <span className="h-2 w-2 rounded-xs bg-emerald-500" />
                       <span>Present</span>
                     </div>
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/25 text-rose-400 font-bold text-[11px]">
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/25 text-rose-700 font-bold text-[11px]">
                       <span className="h-2 w-2 rounded-xs bg-rose-500" />
                       <span>Absent</span>
                     </div>
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-400 font-bold text-[11px]">
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-700 font-bold text-[11px]">
                       <span className="h-2 w-2 rounded-xs bg-amber-500" />
                       <span>Late</span>
                     </div>
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 font-bold text-[11px]">
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/25 text-indigo-700 font-bold text-[11px]">
                       <span className="h-2 w-2 rounded-xs bg-indigo-500" />
                       <span>Leave</span>
                     </div>
@@ -1442,13 +1442,13 @@ function AttendancePage() {
                           <span
                             className={cn(
                               inspectedDay.status === 'Present'
-                                ? 'text-emerald-400 font-extrabold'
+                                ? 'text-emerald-700 font-extrabold'
                                 : inspectedDay.status === 'Absent'
-                                ? 'text-rose-400 font-extrabold'
+                                ? 'text-rose-700 font-extrabold'
                                 : inspectedDay.status === 'Late'
-                                ? 'text-amber-400 font-extrabold'
+                                ? 'text-amber-700 font-extrabold'
                                 : inspectedDay.status === 'Leave'
-                                ? 'text-indigo-300 font-extrabold'
+                                ? 'text-indigo-700 font-extrabold'
                                 : 'text-muted-foreground'
                             )}
                           >
@@ -1494,10 +1494,10 @@ function AttendancePage() {
                           className={cn(
                             'text-xs font-mono font-bold px-2 py-0.5 rounded-md border select-none',
                             month.rate >= 90
-                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                              ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'
                               : month.rate >= 75
-                              ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                              : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                              ? 'bg-amber-500/15 text-amber-700 border-amber-500/30'
+                              : 'bg-rose-500/15 text-rose-700 border-rose-500/30'
                           )}
                         >
                           {month.rate}%
@@ -1513,7 +1513,7 @@ function AttendancePage() {
                               key={idx}
                               className={cn(
                                 'text-[10px] font-bold uppercase py-0.5',
-                                idx === 6 ? 'text-rose-400/80' : idx === 5 ? 'text-amber-400/80' : 'text-muted-foreground'
+                                idx === 6 ? 'text-rose-600' : idx === 5 ? 'text-amber-600' : 'text-muted-foreground'
                               )}
                             >
                               {dayHeader}
@@ -1562,19 +1562,19 @@ function AttendancePage() {
 
                       {/* Full-Width Month Footer with Clean Stats Bar */}
                       <div className="px-4 py-2.5 bg-muted/20 border-t border-border flex items-center justify-between text-[11px] font-mono">
-                        <div className="flex items-center gap-1.5 text-emerald-400 font-bold">
+                        <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
                           <span className="h-1.5 w-1.5 rounded-xs bg-emerald-500" />
                           <span>{month.presentDays}P</span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-rose-400 font-bold">
+                        <div className="flex items-center gap-1.5 text-rose-700 font-bold">
                           <span className="h-1.5 w-1.5 rounded-xs bg-rose-500" />
                           <span>{month.absentDays}A</span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-amber-400 font-bold">
+                        <div className="flex items-center gap-1.5 text-amber-700 font-bold">
                           <span className="h-1.5 w-1.5 rounded-xs bg-amber-500" />
                           <span>{month.lateDays}L</span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-indigo-300 font-bold">
+                        <div className="flex items-center gap-1.5 text-indigo-700 font-bold">
                           <span className="h-1.5 w-1.5 rounded-xs bg-indigo-500" />
                           <span>{month.leaveDays}Lv</span>
                         </div>
@@ -1766,7 +1766,7 @@ function AttendancePage() {
                               {leave.approvedBy && (
                                 <>
                                   <span>•</span>
-                                  <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                                  <span className="text-emerald-700 font-semibold flex items-center gap-1">
                                     <CheckCircle2 className="h-3 w-3" />
                                     {leave.approvedBy}
                                   </span>
@@ -1782,21 +1782,21 @@ function AttendancePage() {
                             <>
                               <button
                                 onClick={() => handleApproveLeaveInDrawer(leave.id)}
-                                className="h-8 px-3.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                                className="h-8 px-3.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-700 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
                               >
                                 <Check className="h-3.5 w-3.5" />
                                 <span>Approve Application</span>
                               </button>
                               <button
                                 onClick={() => handleRejectLeaveInDrawer(leave.id)}
-                                className="h-8 px-3 rounded-md bg-muted hover:bg-rose-500/20 text-muted-foreground hover:text-rose-400 border border-border hover:border-rose-500/40 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
+                                className="h-8 px-3 rounded-md bg-muted hover:bg-rose-500/20 text-muted-foreground hover:text-rose-700 border border-border hover:border-rose-500/40 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
                               >
                                 <X className="h-3.5 w-3.5" />
                                 <span>{t('action.reject')}</span>
                               </button>
                             </>
                           ) : (
-                            <VFBadge variant="outline" className="text-xs text-emerald-400 border-emerald-500/30 px-3 py-1">
+                            <VFBadge variant="outline" className="text-xs text-emerald-700 border-emerald-500/30 px-3 py-1">
                               Officially Sanctioned
                             </VFBadge>
                           )}
@@ -1816,7 +1816,7 @@ function AttendancePage() {
           ═══════════════════════════════════════════════════════════════════════ */}
       {previewingProof && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md animate-fade-in"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/45 backdrop-blur-md animate-fade-in"
           onClick={() => setPreviewingProof(null)}
         >
           <div

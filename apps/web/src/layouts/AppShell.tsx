@@ -362,7 +362,7 @@ export function AppShell() {
 
   if (isFullScreenPage) {
     return (
-      <div className="w-full min-h-screen bg-black text-foreground overflow-hidden">
+      <div className="w-full min-h-screen bg-background text-foreground overflow-hidden">
         <Outlet />
       </div>
     );
@@ -374,7 +374,7 @@ export function AppShell() {
 
   if (authStatus === 'checking' || authStatus === 'idle') {
     return (
-      <div className="min-h-screen w-full bg-black flex flex-col items-center justify-center gap-3 text-muted-foreground">
+      <div className="min-h-screen w-full bg-background flex flex-col items-center justify-center gap-3 text-muted-foreground">
         <RefreshCw className="h-6 w-6 animate-spin text-primary" />
         <p className="text-xs font-mono uppercase tracking-widest">Verifying VidyaFloww Session...</p>
       </div>
@@ -382,9 +382,9 @@ export function AppShell() {
   }
 
   return (
-    <div className="w-full bg-black min-h-screen">
-      <div className="max-w-[2000px] mx-auto min-w-[1000px] h-screen overflow-hidden flex flex-row bg-black">
-        <VFPage className="flex-row h-screen overflow-hidden w-full bg-black">
+    <div className="w-full bg-background min-h-screen">
+      <div className="max-w-[2000px] mx-auto min-w-[1000px] h-screen overflow-hidden flex flex-row bg-background">
+        <VFPage className="flex-row h-screen overflow-hidden w-full bg-background">
           <Sidebar />
           <div className="flex-1 flex flex-col h-full overflow-hidden relative transition-all duration-300 ease-in-out min-w-0 bg-background">
             <Header

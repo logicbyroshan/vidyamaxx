@@ -185,14 +185,14 @@ function ComplaintsManagementPage() {
       <VFPageToolbar className="flex-wrap items-center justify-between gap-2.5">
         {/* Left: Tabs & Inline Dropdown Filters */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <div className="flex items-center gap-1 bg-[#1a1a1a] p-1 rounded-[4px] border border-border/70">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-[4px] border border-border/70">
             <button
               type="button"
               id="tab-registry"
               onClick={() => setActiveTab('registry')}
               className={`px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'registry'
-                  ? 'bg-[#242424] text-foreground shadow-xs border border-border/80'
+                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -205,7 +205,7 @@ function ComplaintsManagementPage() {
               onClick={() => setActiveTab('queue')}
               className={`px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'queue'
-                  ? 'bg-[#242424] text-foreground shadow-xs border border-border/80'
+                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -217,7 +217,7 @@ function ComplaintsManagementPage() {
           {/* Inline Dropdown Filters (Moved into top bar) */}
           {activeTab === 'registry' && (
             <div className="flex items-center gap-2 animate-in fade-in duration-150">
-              <div className="flex items-center gap-1.5 bg-[#181818] px-2.5 py-1.5 rounded-[3px] border border-border/70">
+              <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-[3px] border border-border/70">
                 <span className="text-xs text-muted-foreground font-semibold">{isHindi ? 'स्थिति:' : 'Status:'}</span>
                 <select
                   value={statusFilter}
@@ -231,7 +231,7 @@ function ComplaintsManagementPage() {
                 </select>
               </div>
 
-              <div className="flex items-center gap-1.5 bg-[#181818] px-2.5 py-1.5 rounded-[3px] border border-border/70">
+              <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-[3px] border border-border/70">
                 <span className="text-xs text-muted-foreground font-semibold">{isHindi ? 'विभाग:' : 'Dept:'}</span>
                 <select
                   value={categoryFilter}
@@ -262,7 +262,7 @@ function ComplaintsManagementPage() {
                     value={searchGrievance}
                     onChange={(e) => setSearchGrievance(e.target.value)}
                     placeholder={isHindi ? 'खोजें...' : 'Search ticket or name...'}
-                    className="w-44 sm:w-56 h-8 px-2.5 pl-7 pr-7 border border-border rounded-[3px] bg-[#181818] text-foreground text-xs focus:outline-none focus:border-zinc-500"
+                    className="w-44 sm:w-56 h-8 px-2.5 pl-7 pr-7 border border-border rounded-[3px] bg-slate-100 text-foreground text-xs focus:outline-none focus:border-primary"
                   />
                   <Search className="h-3.5 w-3.5 absolute left-2 text-muted-foreground pointer-events-none" />
                   <button
@@ -282,7 +282,7 @@ function ComplaintsManagementPage() {
                   size="icon"
                   variant="outline"
                   onClick={() => setIsSearchOpen(true)}
-                  className="h-8 w-8 rounded-[4px] text-muted-foreground hover:text-foreground hover:border-zinc-700"
+                  className="h-8 w-8 rounded-[4px] text-muted-foreground hover:text-foreground hover:border-slate-300"
                   title={isHindi ? 'शिकायत खोजें' : 'Search Grievances'}
                 >
                   <Search className="h-3.5 w-3.5" />
@@ -313,7 +313,7 @@ function ComplaintsManagementPage() {
             <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full">
               <table className="w-full min-w-full text-left border-collapse text-xs table-auto">
                 <thead>
-                  <tr className="border-b border-border/80 bg-[#141414] text-muted-foreground font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
+                  <tr className="border-b border-border/80 bg-white text-muted-foreground font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
                     <th className="py-2.5 px-3">{isHindi ? 'टिकट आईडी' : 'Ticket ID'}</th>
                     <th className="py-2.5 px-3">{isHindi ? 'शिकायतकर्ता' : 'Complainant'}</th>
                     <th className="py-2.5 px-3">{isHindi ? 'विभाग' : 'Category'}</th>
@@ -335,7 +335,7 @@ function ComplaintsManagementPage() {
                         g.id.toLowerCase().includes(searchGrievance.toLowerCase())
                     )
                     .map((item) => (
-                      <tr key={item.id} className="hover:bg-[#1a1a1a] transition-colors whitespace-nowrap">
+                      <tr key={item.id} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
                         <td className="py-2.5 px-3 font-mono font-bold text-xs text-primary">{item.id}</td>
                         <td className="py-2.5 px-3">
                           <div className="text-xs sm:text-sm font-bold text-foreground max-w-[170px] truncate" title={item.complainantName}>{item.complainantName}</div>
@@ -369,7 +369,7 @@ function ComplaintsManagementPage() {
                           <button
                             type="button"
                             onClick={() => setViewingTicket(item)}
-                            className="px-2.5 py-1 rounded-[3px] bg-[#1c1c1c] hover:bg-[#252525] border border-border/80 text-xs font-bold text-foreground transition-colors cursor-pointer mx-auto"
+                            className="px-2.5 py-1 rounded-[3px] bg-slate-100 hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground transition-colors cursor-pointer mx-auto"
                           >
                             {isHindi ? 'डिटेल्स' : 'Details'}
                           </button>
@@ -389,10 +389,10 @@ function ComplaintsManagementPage() {
       {activeTab === 'queue' && (
         <div className="flex-1 min-h-0 flex flex-col space-y-4">
           <div className="border border-border/80 rounded-[4px] overflow-hidden bg-card">
-            <div className="p-3.5 bg-[#141414] border-b border-border/80 flex items-center justify-between">
+            <div className="p-3.5 bg-white border-b border-border/80 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-amber-400" />
+                  <Clock className="h-4 w-4 text-amber-700" />
                   {isHindi ? 'तत्काल कार्रवाई योग्य लंबित शिकायतें' : 'Pending & Actionable Grievance Queue'}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1">
@@ -408,7 +408,7 @@ function ComplaintsManagementPage() {
               {grievances
                 .filter((g) => g.status !== 'Resolved')
                 .map((item) => (
-                  <div key={item.id} className="p-3.5 rounded-[3px] border border-border/80 bg-[#161616] flex flex-col justify-between">
+                  <div key={item.id} className="p-3.5 rounded-[3px] border border-border/80 bg-white flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <span className="font-mono font-bold text-xs text-primary">{item.id}</span>
@@ -428,7 +428,7 @@ function ComplaintsManagementPage() {
                     </div>
 
                     <div className="flex items-center justify-between border-t border-border/60 pt-2.5 mt-3">
-                      <span className="text-xs font-mono text-amber-400 flex items-center gap-1.5 font-medium">
+                      <span className="text-xs font-mono text-amber-700 flex items-center gap-1.5 font-medium">
                         <Clock className="h-3.5 w-3.5" />
                         SLA: {item.expectedSLA}
                       </span>
@@ -464,24 +464,24 @@ function ComplaintsManagementPage() {
 
             <div className="p-3.5 rounded-[4px] border border-border/80 bg-card space-y-2.5">
               <h5 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Clock className="h-4 w-4 text-emerald-400" />
+                <Clock className="h-4 w-4 text-emerald-700" />
                 Avg Resolution Speed
               </h5>
               <div className="space-y-2 text-xs text-muted-foreground">
-                <div className="flex justify-between"><span>IT & Accounts</span><span className="font-bold text-emerald-400 font-mono">0.8 Days</span></div>
-                <div className="flex justify-between"><span>Transport</span><span className="font-bold text-emerald-400 font-mono">1.2 Days</span></div>
-                <div className="flex justify-between"><span>Hostel</span><span className="font-bold text-emerald-400 font-mono">1.5 Days</span></div>
-                <div className="flex justify-between"><span>Academics</span><span className="font-bold text-emerald-400 font-mono">2.1 Days</span></div>
+                <div className="flex justify-between"><span>IT & Accounts</span><span className="font-bold text-emerald-700 font-mono">0.8 Days</span></div>
+                <div className="flex justify-between"><span>Transport</span><span className="font-bold text-emerald-700 font-mono">1.2 Days</span></div>
+                <div className="flex justify-between"><span>Hostel</span><span className="font-bold text-emerald-700 font-mono">1.5 Days</span></div>
+                <div className="flex justify-between"><span>Academics</span><span className="font-bold text-emerald-700 font-mono">2.1 Days</span></div>
               </div>
             </div>
 
             <div className="p-3.5 rounded-[4px] border border-border/80 bg-card space-y-2.5">
               <h5 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-700" />
                 SLA Compliance Rate
               </h5>
               <div className="space-y-1.5 text-xs">
-                <p className="text-emerald-400 font-mono font-bold text-base">96.8% Compliant</p>
+                <p className="text-emerald-700 font-mono font-bold text-base">96.8% Compliant</p>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   36 of 42 tickets resolved inside institutional 48-hour SLA limits. Zero overdue cases.
                 </p>
@@ -527,7 +527,7 @@ function ComplaintsManagementPage() {
               <select
                 value={complainantType}
                 onChange={(e) => setComplainantType(e.target.value as any)}
-                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-[#161616] text-foreground text-xs focus:outline-none"
+                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
               >
                 <option value="Parent">Parent</option>
                 <option value="Student">Student</option>
@@ -545,7 +545,7 @@ function ComplaintsManagementPage() {
                 value={complainantName}
                 onChange={(e) => setComplainantName(e.target.value)}
                 placeholder="e.g. Ramesh Saxena"
-                className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-[#161616] text-foreground text-xs focus:outline-none"
+                className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
               />
             </div>
           </div>
@@ -558,7 +558,7 @@ function ComplaintsManagementPage() {
               <select
                 value={ticketCategory}
                 onChange={(e) => setTicketCategory(e.target.value as any)}
-                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-[#161616] text-foreground text-xs focus:outline-none"
+                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
               >
                 <option value="Transport">Transport</option>
                 <option value="Academics">Academics</option>
@@ -574,7 +574,7 @@ function ComplaintsManagementPage() {
               <select
                 value={ticketPriority}
                 onChange={(e) => setTicketPriority(e.target.value as any)}
-                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-[#161616] text-foreground text-xs focus:outline-none"
+                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
               >
                 <option value="Urgent">Urgent (24h)</option>
                 <option value="High">High (48h)</option>
@@ -594,7 +594,7 @@ function ComplaintsManagementPage() {
               value={ticketSubject}
               onChange={(e) => setTicketSubject(e.target.value)}
               placeholder="e.g. Bus stop morning delay inquiry"
-              className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-[#161616] text-foreground text-xs focus:outline-none"
+              className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
             />
           </div>
 
@@ -607,7 +607,7 @@ function ComplaintsManagementPage() {
               value={ticketDesc}
               onChange={(e) => setTicketDesc(e.target.value)}
               placeholder="Provide specific dates, timings, bus numbers, or room numbers..."
-              className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-[#161616] text-foreground text-xs focus:outline-none"
+              className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
             />
           </div>
         </form>
@@ -656,7 +656,7 @@ function ComplaintsManagementPage() {
           }
         >
           <div className="space-y-3 py-1 text-xs">
-            <div className="p-3 rounded-[3px] bg-[#161616] border border-border/80 space-y-2">
+            <div className="p-3 rounded-[3px] bg-white border border-border/80 space-y-2">
               <p className="font-semibold text-foreground text-xs">{viewingTicket.description}</p>
               <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground pt-2.5 border-t border-border/60">
                 <div>
@@ -665,13 +665,13 @@ function ComplaintsManagementPage() {
                 </div>
                 <div>
                   <span className="block text-xs uppercase font-bold text-muted-foreground">Target SLA:</span>
-                  <span className="text-amber-400 font-mono font-bold">{viewingTicket.expectedSLA}</span>
+                  <span className="text-amber-700 font-mono font-bold">{viewingTicket.expectedSLA}</span>
                 </div>
               </div>
             </div>
 
             {viewingTicket.resolutionNotes && (
-              <div className="p-3 rounded-[3px] bg-emerald-950/20 border border-emerald-500/30 text-emerald-400 space-y-1">
+              <div className="p-3 rounded-[3px] bg-emerald-50 border border-emerald-200 text-emerald-700 space-y-1">
                 <span className="font-bold uppercase tracking-wider text-xs block">Official Redressal Notes:</span>
                 <p className="text-xs">{viewingTicket.resolutionNotes}</p>
               </div>

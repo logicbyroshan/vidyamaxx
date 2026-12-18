@@ -15,57 +15,57 @@ export interface VFStatCardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const ACCENT_STYLES: Record<string, { card: string; topBar: string; icon: string }> = {
   blue: {
-    card: "bg-gradient-to-br from-blue-500/10 via-card to-card border-blue-500/30 hover:border-blue-400/60 shadow-xs",
-    topBar: "bg-gradient-to-r from-blue-500 via-sky-400 to-transparent",
-    icon: "bg-blue-500/15 text-blue-400 border border-blue-500/30 shadow-xs",
+    card: "bg-gradient-to-br from-blue-50/90 via-white to-white border-blue-200/90 hover:border-blue-300 shadow-xs",
+    topBar: "bg-gradient-to-r from-blue-600 via-sky-500 to-transparent",
+    icon: "bg-blue-50 text-blue-600 border border-blue-200 shadow-xs",
   },
   emerald: {
-    card: "bg-gradient-to-br from-emerald-500/10 via-card to-card border-emerald-500/30 hover:border-emerald-400/60 shadow-xs",
-    topBar: "bg-gradient-to-r from-emerald-500 via-teal-400 to-transparent",
-    icon: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-xs",
+    card: "bg-gradient-to-br from-emerald-50/90 via-white to-white border-emerald-200/90 hover:border-emerald-300 shadow-xs",
+    topBar: "bg-gradient-to-r from-emerald-600 via-teal-500 to-transparent",
+    icon: "bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-xs",
   },
   amber: {
-    card: "bg-gradient-to-br from-amber-500/10 via-card to-card border-amber-500/30 hover:border-amber-400/60 shadow-xs",
-    topBar: "bg-gradient-to-r from-amber-500 via-orange-400 to-transparent",
-    icon: "bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-xs",
+    card: "bg-gradient-to-br from-amber-50/90 via-white to-white border-amber-200/90 hover:border-amber-300 shadow-xs",
+    topBar: "bg-gradient-to-r from-amber-500 via-orange-500 to-transparent",
+    icon: "bg-amber-50 text-amber-600 border border-amber-200 shadow-xs",
   },
   purple: {
-    card: "bg-gradient-to-br from-purple-500/10 via-card to-card border-purple-500/30 hover:border-purple-400/60 shadow-xs",
-    topBar: "bg-gradient-to-r from-purple-500 via-pink-400 to-transparent",
-    icon: "bg-purple-500/15 text-purple-400 border border-purple-500/30 shadow-xs",
+    card: "bg-gradient-to-br from-purple-50/90 via-white to-white border-purple-200/90 hover:border-purple-300 shadow-xs",
+    topBar: "bg-gradient-to-r from-purple-600 via-pink-500 to-transparent",
+    icon: "bg-purple-50 text-purple-600 border border-purple-200 shadow-xs",
   },
   rose: {
-    card: "bg-gradient-to-br from-rose-500/10 via-card to-card border-rose-500/30 hover:border-rose-400/60 shadow-xs",
-    topBar: "bg-gradient-to-r from-rose-500 via-red-400 to-transparent",
-    icon: "bg-rose-500/15 text-rose-400 border border-rose-500/30 shadow-xs",
+    card: "bg-gradient-to-br from-rose-50/90 via-white to-white border-rose-200/90 hover:border-rose-300 shadow-xs",
+    topBar: "bg-gradient-to-r from-rose-600 via-red-500 to-transparent",
+    icon: "bg-rose-50 text-rose-600 border border-rose-200 shadow-xs",
   },
   cyan: {
-    card: "bg-gradient-to-br from-cyan-500/10 via-card to-card border-cyan-500/30 hover:border-cyan-400/60 shadow-xs",
-    topBar: "bg-gradient-to-r from-cyan-500 via-blue-400 to-transparent",
-    icon: "bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 shadow-xs",
+    card: "bg-gradient-to-br from-cyan-50/90 via-white to-white border-cyan-200/90 hover:border-cyan-300 shadow-xs",
+    topBar: "bg-gradient-to-r from-cyan-600 via-blue-500 to-transparent",
+    icon: "bg-cyan-50 text-cyan-600 border border-cyan-200 shadow-xs",
   },
   indigo: {
-    card: "bg-gradient-to-br from-indigo-500/10 via-card to-card border-indigo-500/30 hover:border-indigo-400/60 shadow-xs",
-    topBar: "bg-gradient-to-r from-indigo-500 via-purple-400 to-transparent",
-    icon: "bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 shadow-xs",
+    card: "bg-gradient-to-br from-indigo-50/90 via-white to-white border-indigo-200/90 hover:border-indigo-300 shadow-xs",
+    topBar: "bg-gradient-to-r from-indigo-600 via-purple-500 to-transparent",
+    icon: "bg-indigo-50 text-indigo-600 border border-indigo-200 shadow-xs",
   },
   primary: {
-    card: "bg-gradient-to-br from-white/[0.03] via-card to-card border-border hover:border-zinc-700 shadow-xs",
-    topBar: "bg-gradient-to-r from-zinc-500 via-zinc-600 to-transparent",
-    icon: "bg-muted text-foreground border border-border shadow-xs",
+    card: "bg-gradient-to-br from-orange-50/70 via-white to-white border-orange-200/80 hover:border-orange-300 shadow-xs",
+    topBar: "bg-gradient-to-r from-orange-500 via-amber-400 to-transparent",
+    icon: "bg-orange-50 text-orange-600 border border-orange-200 shadow-xs",
   },
 };
 
 const ACCENT_GLOW_COLORS: Record<string, string> = {
-  blue: 'rgba(59, 130, 246, 0.04)',
-  emerald: 'rgba(16, 185, 129, 0.04)',
-  amber: 'rgba(245, 158, 11, 0.04)',
-  purple: 'rgba(168, 85, 247, 0.04)',
-  rose: 'rgba(244, 63, 94, 0.04)',
-  cyan: 'rgba(6, 182, 212, 0.04)',
-  indigo: 'rgba(99, 102, 241, 0.04)',
-  primary: 'rgba(255, 255, 255, 0.025)',
-  none: 'rgba(255, 255, 255, 0.02)',
+  blue: 'rgba(59, 130, 246, 0.06)',
+  emerald: 'rgba(16, 185, 129, 0.06)',
+  amber: 'rgba(245, 158, 11, 0.06)',
+  purple: 'rgba(168, 85, 247, 0.06)',
+  rose: 'rgba(244, 63, 94, 0.06)',
+  cyan: 'rgba(6, 182, 212, 0.06)',
+  indigo: 'rgba(99, 102, 241, 0.06)',
+  primary: 'rgba(234, 88, 12, 0.05)',
+  none: 'rgba(15, 23, 42, 0.015)',
 };
 
 export function VFStatCard({
@@ -83,13 +83,13 @@ export function VFStatCard({
 }: VFStatCardProps) {
   const displayLabel = trendLabel || description;
   const accent = accentColor !== 'none' && accentColor ? (ACCENT_STYLES[accentColor] || ACCENT_STYLES.primary) : null;
-  const glowColor = (accentColor && ACCENT_GLOW_COLORS[accentColor]) || 'rgba(255, 255, 255, 0.02)';
+  const glowColor = (accentColor && ACCENT_GLOW_COLORS[accentColor]) || 'rgba(15, 23, 42, 0.015)';
 
   return (
     <div
       className={cn(
         "rounded-[4px] border bg-card p-3 sm:p-3.5 text-card-foreground flex flex-col justify-center relative overflow-hidden transition-all duration-200 group min-w-0 shadow-xs",
-        accent ? accent.card : "border-border hover:border-zinc-700",
+        accent ? accent.card : "border-border hover:border-slate-300",
         className
       )}
       {...props}

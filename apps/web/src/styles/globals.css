@@ -15,57 +15,29 @@
     --ui-line-height: 1.5;
     --ui-letter-spacing: 0.01em;
 
-    --background: 0 0% 100%;
-    --foreground: 0 0% 12%;
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 12%;
+    --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 12%;
-    --primary: 24 85% 48%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 21 90% 48%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 187 92% 43%;
+    --secondary: 192 91% 36%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 0 0% 96%;
-    --muted-foreground: 0 0% 45%;
-    --accent: 0 0% 96%;
-    --accent-foreground: 0 0% 12%;
-    --border: 0 0% 90%;
-    --input: 0 0% 90%;
-    --ring: 24 85% 48%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 42%;
+    --accent: 210 40% 95%;
+    --accent-foreground: 222 47% 11%;
+    --border: 214 32% 89%;
+    --input: 214 32% 88%;
+    --ring: 21 90% 48%;
     --radius: 0.25rem;
-    --success: 142 71% 45%;
+    --success: 142 72% 33%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 10%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
-    --info: 217 91% 60%;
-    --info-foreground: 0 0% 100%;
-  }
-
-  .dark {
-    --background: 0 0% 3.5%;
-    --foreground: 0 0% 95%;
-    --card: 0 0% 7.5%;
-    --card-foreground: 0 0% 95%;
-    --popover: 0 0% 9%;
-    --popover-foreground: 0 0% 95%;
-    --primary: 24 85% 48%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 187 92% 43%;
-    --secondary-foreground: 0 0% 100%;
-    --muted: 0 0% 11.5%;
-    --muted-foreground: 0 0% 62%;
-    --accent: 0 0% 13%;
-    --accent-foreground: 0 0% 98%;
-    --border: 0 0% 16%;
-    --input: 0 0% 16%;
-    --ring: 24 85% 48%;
-    --success: 142 76% 36%;
-    --success-foreground: 0 0% 100%;
-    --warning: 38 92% 45%;
+    --warning: 32 95% 44%;
     --warning-foreground: 0 0% 100%;
-    --destructive: 0 84% 50%;
+    --destructive: 0 78% 50%;
     --destructive-foreground: 0 0% 100%;
     --info: 217 91% 50%;
     --info-foreground: 0 0% 100%;
@@ -167,34 +139,33 @@
     background: transparent !important;
   }
 
-  /* Dark Theme Chrome/Edge Autofill Fix (prevents jarring bright white boxes) */
+  /* Light Theme Chrome/Edge Autofill Fix */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,
   input:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 1000px #141418 inset !important;
-    -webkit-text-fill-color: #f4f4f5 !important;
-    caret-color: #f4f4f5 !important;
+    -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+    -webkit-text-fill-color: #0f172a !important;
+    caret-color: #0f172a !important;
     transition: background-color 9999s ease-in-out 0s;
   }
 
-  /* Translucent Glass Input Autofill Override */
+  /* Translucent Glass Input Autofill Override (Light Glass Card) */
   input.glass-input:-webkit-autofill,
   input.glass-input:-webkit-autofill:hover,
   input.glass-input:-webkit-autofill:focus,
   input.glass-input:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 1000px rgba(0, 0, 0, 0.01) inset !important;
-    -webkit-text-fill-color: #ffffff !important;
-    caret-color: #ffffff !important;
+    -webkit-box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.72) inset !important;
+    -webkit-text-fill-color: #0f172a !important;
+    caret-color: #0f172a !important;
     transition: background-color 999999s ease-in-out 0s;
   }
 
-  /* Dark Calendar & Time Picker Indicator Icons */
+  /* Light Calendar & Time Picker Indicator Icons */
   input[type="date"]::-webkit-calendar-picker-indicator,
   input[type="time"]::-webkit-calendar-picker-indicator {
-    filter: invert(0.8) sepia(0.5) saturate(2) hue-rotate(180deg);
     cursor: pointer;
-    opacity: 0.8;
+    opacity: 0.7;
     transition: opacity 0.15s ease;
   }
   input[type="date"]::-webkit-calendar-picker-indicator:hover,

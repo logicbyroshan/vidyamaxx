@@ -132,7 +132,7 @@ function StatisticsPage() {
             trend="up"
             trendLabel={`Session ${activeSession}`}
             accentColor="blue"
-            className="group-hover:border-zinc-700 transition-colors"
+            className="group-hover:border-slate-300 transition-colors"
           />
         </Link>
         <Link to="/teachers" className="block group focus:outline-hidden">
@@ -143,7 +143,7 @@ function StatisticsPage() {
             trend="neutral"
             trendLabel="Live Staff Ratio"
             accentColor="cyan"
-            className="group-hover:border-zinc-700 transition-colors"
+            className="group-hover:border-slate-300 transition-colors"
           />
         </Link>
         <Link to="/attendance" className="block group focus:outline-hidden">
@@ -154,7 +154,7 @@ function StatisticsPage() {
             trend="up"
             trendLabel="Live Attendance Feed"
             accentColor="emerald"
-            className="group-hover:border-zinc-700 transition-colors"
+            className="group-hover:border-slate-300 transition-colors"
           />
         </Link>
         <a href={getSubsystemUrl(SUBSYSTEMS.EXAMINATIONS)} target="_blank" rel="noopener noreferrer" className="block group focus:outline-hidden">
@@ -165,7 +165,7 @@ function StatisticsPage() {
             trend="up"
             trendLabel="From Exam Marks Ledger"
             accentColor="primary"
-            className="group-hover:border-zinc-700 transition-colors"
+            className="group-hover:border-slate-300 transition-colors"
           />
         </a>
       </div>
@@ -177,7 +177,7 @@ function StatisticsPage() {
           <VFCard
             title={
               <div className="flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-emerald-400" />
+                <TrendingUp className="h-4 w-4 text-emerald-700" />
                 <span className="font-bold text-foreground">{isHindi ? 'अटेंडेंस & एडमिशन ट्रेंड्स' : 'Attendance & Intake Trajectory'}</span>
               </div>
             }
@@ -197,12 +197,12 @@ function StatisticsPage() {
                 </a>
               </div>
             }
-            className="bg-[#0d0d0d] border-border/90 h-full flex flex-col"
+            className="bg-slate-50 border-border/90 h-full flex flex-col"
             bodyClassName="p-3.5 flex-1 flex flex-col justify-between space-y-3"
           >
             {/* Visual Track */}
             <div className="space-y-2 pt-1 flex-1 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs pb-1 border-b border-[#202020]">
+              <div className="flex items-center justify-between text-xs pb-1 border-b border-slate-200">
                 <div className="flex items-center gap-4">
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <span className="h-2.5 w-2.5 rounded-[2px] bg-primary" />
@@ -223,7 +223,7 @@ function StatisticsPage() {
                   const attHeight = Math.max(18, Math.round(Math.min(100, m.attendance)));
                   return (
                     <div key={idx} className="flex flex-col items-center justify-end h-full gap-1.5 group/bar">
-                      <div className="w-full flex items-end justify-center gap-1.5 flex-1 min-h-[150px] bg-[#141414] rounded-[3px] p-1.5 border border-border/60">
+                      <div className="w-full flex items-end justify-center gap-1.5 flex-1 min-h-[150px] bg-white rounded-[3px] p-1.5 border border-border/60">
                         {/* Intake Bar */}
                         <div
                           style={{ height: `${intakeHeight}%` }}
@@ -249,22 +249,22 @@ function StatisticsPage() {
             </div>
 
             {/* Quick Metrics Footer */}
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#202020] text-xs">
-              <div className="p-2 rounded-[3px] bg-[#141414] border border-[#242424] text-center">
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-xs">
+              <div className="p-2 rounded-[3px] bg-white border border-slate-200 text-center">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold block">Peak Intake</span>
                 <span className="font-mono font-extrabold text-primary text-xs sm:text-sm">
                   {Math.max(0, ...monthlyTrends.map((m) => m.intake))} Pupils
                 </span>
               </div>
-              <div className="p-2 rounded-[3px] bg-[#141414] border border-[#242424] text-center">
+              <div className="p-2 rounded-[3px] bg-white border border-slate-200 text-center">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold block">Avg Attendance</span>
-                <span className="font-mono font-extrabold text-emerald-400 text-xs sm:text-sm">
+                <span className="font-mono font-extrabold text-emerald-700 text-xs sm:text-sm">
                   {stats?.daily_attendance_avg ?? '—'}
                 </span>
               </div>
-              <div className="p-2 rounded-[3px] bg-[#141414] border border-[#242424] text-center">
+              <div className="p-2 rounded-[3px] bg-white border border-slate-200 text-center">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold block">Biometric Sync</span>
-                <span className="font-mono font-extrabold text-blue-400 text-xs sm:text-sm">Realtime</span>
+                <span className="font-mono font-extrabold text-blue-700 text-xs sm:text-sm">Realtime</span>
               </div>
             </div>
           </VFCard>
@@ -275,7 +275,7 @@ function StatisticsPage() {
           <VFCard
             title={
               <div className="flex items-center gap-2">
-                <Layers className="h-4 w-4 text-blue-400" />
+                <Layers className="h-4 w-4 text-blue-700" />
                 <span className="font-bold text-foreground">{isHindi ? 'विंग स्टूडेंट एनरोलमेंट' : 'Enrollment by Academic Wing'}</span>
               </div>
             }
@@ -287,7 +287,7 @@ function StatisticsPage() {
                 </VFButton>
               </Link>
             }
-            className="bg-[#0d0d0d] border-border/90 h-full flex flex-col"
+            className="bg-slate-50 border-border/90 h-full flex flex-col"
             bodyClassName="p-3.5 flex-1 flex flex-col justify-between space-y-3"
           >
             {/* Segmented Stack */}
@@ -298,7 +298,7 @@ function StatisticsPage() {
                   {stats ? `${stats.total_students.toLocaleString('en-IN')} Pupils` : '—'}
                 </span>
               </div>
-              <div className="h-3 w-full bg-[#161616] rounded-[3px] overflow-hidden flex gap-0.5 p-0.5 border border-[#282828]">
+              <div className="h-3 w-full bg-slate-100 rounded-[3px] overflow-hidden flex gap-0.5 p-0.5 border border-slate-200">
                 {wingBreakdown.map((w, idx) => (
                   <div
                     key={idx}
@@ -315,7 +315,7 @@ function StatisticsPage() {
               {wingBreakdown.map((item, idx) => (
                 <div
                   key={idx}
-                  className="p-2 px-2.5 rounded-[3px] border border-border/70 bg-[#141414] flex items-center justify-between gap-2 hover:border-border transition-colors"
+                  className="p-2 px-2.5 rounded-[3px] border border-border/70 bg-white flex items-center justify-between gap-2 hover:border-border transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="h-2.5 w-2.5 rounded-[2px] shrink-0" style={{ backgroundColor: item.color }} />
@@ -330,7 +330,7 @@ function StatisticsPage() {
               ))}
             </div>
 
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-[#242424] flex items-center justify-between text-xs">
+            <div className="p-2 rounded-[3px] bg-white border border-slate-200 flex items-center justify-between text-xs">
               <span className="text-muted-foreground font-medium">Class Section Ratio:</span>
               <span className="font-mono font-bold text-foreground">
                 {stats?.students_summary ? `${stats.students_summary.avg_per_section} Pupils / Section` : '—'}
@@ -346,7 +346,7 @@ function StatisticsPage() {
         <VFCard
           title={
             <div className="flex items-center gap-2">
-              <UserCheck className="h-4 w-4 text-emerald-400" />
+              <UserCheck className="h-4 w-4 text-emerald-700" />
               <span className="font-bold text-foreground">{isHindi ? 'अटेंडेंस रजिस्टर' : 'Attendance Register'}</span>
             </div>
           }
@@ -358,31 +358,31 @@ function StatisticsPage() {
               </VFButton>
             </Link>
           }
-          className="bg-[#0d0d0d] border-border/90 hover:border-emerald-500/40 transition-colors"
+          className="bg-slate-50 border-border/90 hover:border-emerald-500/40 transition-colors"
           bodyClassName="p-3.5 space-y-3"
         >
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'उपस्थिति' : 'Present'}</span>
-              <span className="font-mono font-extrabold text-emerald-400 text-sm">{stats?.daily_attendance_avg ?? '—'}</span>
+              <span className="font-mono font-extrabold text-emerald-700 text-sm">{stats?.daily_attendance_avg ?? '—'}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">
                 {stats?.attendance_summary ? `${stats.attendance_summary.present_count} pupils` : '—'}
               </span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'विलंबित' : 'Late'}</span>
-              <span className="font-mono font-extrabold text-amber-400 text-sm">{stats?.attendance_summary?.late_count ?? 0}</span>
+              <span className="font-mono font-extrabold text-amber-700 text-sm">{stats?.attendance_summary?.late_count ?? 0}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">Latest Day</span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'अनुपस्थित' : 'Absent'}</span>
-              <span className="font-mono font-extrabold text-rose-400 text-sm">{stats?.attendance_summary?.absent_count ?? 0}</span>
+              <span className="font-mono font-extrabold text-rose-700 text-sm">{stats?.attendance_summary?.absent_count ?? 0}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">Exceptions</span>
             </div>
           </div>
           <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
             <span>Active Staff: <strong className="text-foreground font-mono">{stats?.total_staff ?? 0}</strong></span>
-            <span className="text-emerald-400 font-semibold font-mono">{stats?.attendance_summary?.latest_date ?? 'Live Sync'}</span>
+            <span className="text-emerald-700 font-semibold font-mono">{stats?.attendance_summary?.latest_date ?? 'Live Sync'}</span>
           </div>
         </VFCard>
 
@@ -402,23 +402,23 @@ function StatisticsPage() {
               </VFButton>
             </a>
           }
-          className="bg-[#0d0d0d] border-border/90 hover:border-zinc-700 transition-colors"
+          className="bg-slate-50 border-border/90 hover:border-slate-300 transition-colors"
           bodyClassName="p-3.5 space-y-3"
         >
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'आवेदन' : 'Intake'}</span>
               <span className="font-mono font-extrabold text-primary text-sm">{stats?.admissions_summary?.total_applications ?? 0}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">{activeSession}</span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'स्क्रीनिंग' : 'Screened'}</span>
-              <span className="font-mono font-extrabold text-amber-400 text-sm">{stats?.admissions_summary?.screened ?? 0}</span>
+              <span className="font-mono font-extrabold text-amber-700 text-sm">{stats?.admissions_summary?.screened ?? 0}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">In review</span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'स्वीकृत' : 'Admitted'}</span>
-              <span className="font-mono font-extrabold text-emerald-400 text-sm">
+              <span className="font-mono font-extrabold text-emerald-700 text-sm">
                 {(stats?.admissions_summary?.approved ?? 0) + (stats?.admissions_summary?.enrolled ?? 0)}
               </span>
               <span className="text-[10px] text-muted-foreground block font-mono">Approved/Enrolled</span>
@@ -434,7 +434,7 @@ function StatisticsPage() {
         <VFCard
           title={
             <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-blue-400" />
+              <Users className="h-4 w-4 text-blue-700" />
               <span className="font-bold text-foreground">{isHindi ? 'स्टूडेंट डायरेक्टरी' : 'Students Directory'}</span>
             </div>
           }
@@ -446,21 +446,21 @@ function StatisticsPage() {
               </VFButton>
             </Link>
           }
-          className="bg-[#0d0d0d] border-border/90 hover:border-blue-500/40 transition-colors"
+          className="bg-slate-50 border-border/90 hover:border-blue-500/40 transition-colors"
           bodyClassName="p-3.5 space-y-3"
         >
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'कुल छात्र' : 'Enrolled'}</span>
-              <span className="font-mono font-extrabold text-blue-400 text-sm">{stats?.total_students ?? 0}</span>
+              <span className="font-mono font-extrabold text-blue-700 text-sm">{stats?.total_students ?? 0}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">Active</span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'विंग्स' : 'Wings'}</span>
               <span className="font-mono font-extrabold text-foreground text-sm">{stats?.students_summary?.wings_count ?? 0}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">Academic Wings</span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'औसत अनुपात' : 'Avg Section'}</span>
               <span className="font-mono font-extrabold text-foreground text-sm">{stats?.students_summary?.avg_per_section ?? 0}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">Pupils/sec</span>
@@ -473,7 +473,7 @@ function StatisticsPage() {
                 {stats?.students_summary ? `${stats.students_summary.male_pct}% M / ${stats.students_summary.female_pct}% F` : '—'}
               </strong>
             </span>
-            <span className="text-blue-400 font-semibold font-mono">Live Registry</span>
+            <span className="text-blue-700 font-semibold font-mono">Live Registry</span>
           </div>
         </VFCard>
 
@@ -481,7 +481,7 @@ function StatisticsPage() {
         <VFCard
           title={
             <div className="flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-emerald-400" />
+              <CreditCard className="h-4 w-4 text-emerald-700" />
               <span className="font-bold text-foreground">{isHindi ? 'फीस लेजर & कलेक्शन' : 'Fee Ledgers & Finance'}</span>
             </div>
           }
@@ -493,20 +493,20 @@ function StatisticsPage() {
               </VFButton>
             </a>
           }
-          className="bg-[#0d0d0d] border-border/90 hover:border-emerald-500/40 transition-colors"
+          className="bg-slate-50 border-border/90 hover:border-emerald-500/40 transition-colors"
           bodyClassName="p-3.5 space-y-3"
         >
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'कलेक्शन' : 'Realized'}</span>
-              <span className="font-mono font-extrabold text-emerald-400 text-sm">
+              <span className="font-mono font-extrabold text-emerald-700 text-sm">
                 {formatInrCompact(stats?.finance_summary?.total_paid_inr)}
               </span>
               <span className="text-[10px] text-muted-foreground block font-mono">
                 {stats?.finance_summary?.realization_pct ?? 0}%
               </span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'टारगेट' : 'Assessed'}</span>
               <span className="font-mono font-extrabold text-foreground text-sm">
                 {formatInrCompact(stats?.finance_summary?.total_gross_inr)}
@@ -515,9 +515,9 @@ function StatisticsPage() {
                 {stats?.finance_summary?.invoices_count ?? 0} Invoices
               </span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'बकाया' : 'Due'}</span>
-              <span className="font-mono font-extrabold text-amber-400 text-sm">
+              <span className="font-mono font-extrabold text-amber-700 text-sm">
                 {formatInrCompact(stats?.finance_summary?.total_due_inr)}
               </span>
               <span className="text-[10px] text-muted-foreground block font-mono">Outstanding</span>
@@ -525,7 +525,7 @@ function StatisticsPage() {
           </div>
           <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
             <span>Realization Rate: <strong className="text-foreground font-mono">{stats?.finance_summary?.realization_pct ?? 0}%</strong></span>
-            <span className="text-emerald-400 font-semibold font-mono">Immutable Ledger</span>
+            <span className="text-emerald-700 font-semibold font-mono">Immutable Ledger</span>
           </div>
         </VFCard>
 
@@ -533,7 +533,7 @@ function StatisticsPage() {
         <VFCard
           title={
             <div className="flex items-center gap-2">
-              <Award className="h-4 w-4 text-amber-400" />
+              <Award className="h-4 w-4 text-amber-700" />
               <span className="font-bold text-foreground">{isHindi ? 'बोर्ड रिजल्ट्स & एग्जाम्स' : 'Examinations & Standings'}</span>
             </div>
           }
@@ -545,33 +545,33 @@ function StatisticsPage() {
               </VFButton>
             </a>
           }
-          className="bg-[#0d0d0d] border-border/90 hover:border-amber-500/40 transition-colors"
+          className="bg-slate-50 border-border/90 hover:border-amber-500/40 transition-colors"
           bodyClassName="p-3.5 space-y-3"
         >
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'पास दर' : 'Pass Rate'}</span>
-              <span className="font-mono font-extrabold text-amber-400 text-sm">{stats?.board_pass_rate ?? '—'}</span>
+              <span className="font-mono font-extrabold text-amber-700 text-sm">{stats?.board_pass_rate ?? '—'}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">
                 {stats?.exam_summary?.total_marks_logged ?? 0} entries
               </span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'डिस्टिंक्शन' : 'Honors'}</span>
               <span className="font-mono font-extrabold text-foreground text-sm">{stats?.exam_summary?.distinction_pct ?? 0}%</span>
               <span className="text-[10px] text-muted-foreground block font-mono">
                 {stats?.exam_summary?.distinction_count ?? 0} scores &ge;75%
               </span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'रैंकर्स' : 'Top 90%+'}</span>
-              <span className="font-mono font-extrabold text-emerald-400 text-sm">{stats?.exam_summary?.topper_count ?? 0}</span>
+              <span className="font-mono font-extrabold text-emerald-700 text-sm">{stats?.exam_summary?.topper_count ?? 0}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">A1 Distinction</span>
             </div>
           </div>
           <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
             <span>Marks Evaluated: <strong className="text-foreground font-mono">{stats?.exam_summary?.total_marks_logged ?? 0}</strong></span>
-            <span className="text-amber-400 font-semibold font-mono">Live Exam Ledger</span>
+            <span className="text-amber-700 font-semibold font-mono">Live Exam Ledger</span>
           </div>
         </VFCard>
 
@@ -579,7 +579,7 @@ function StatisticsPage() {
         <VFCard
           title={
             <div className="flex items-center gap-2">
-              <School className="h-4 w-4 text-cyan-400" />
+              <School className="h-4 w-4 text-cyan-700" />
               <span className="font-bold text-foreground">{isHindi ? 'एकेडमिक ऑपरेशन्स' : 'Academics & Operations'}</span>
             </div>
           }
@@ -591,23 +591,23 @@ function StatisticsPage() {
               </VFButton>
             </Link>
           }
-          className="bg-[#0d0d0d] border-border/90 hover:border-cyan-500/40 transition-colors"
+          className="bg-slate-50 border-border/90 hover:border-cyan-500/40 transition-colors"
           bodyClassName="p-3.5 space-y-3"
         >
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'सेक्शन्स' : 'Classes'}</span>
-              <span className="font-mono font-extrabold text-cyan-400 text-sm">{stats?.academics_summary?.classes_count ?? 0}</span>
+              <span className="font-mono font-extrabold text-cyan-700 text-sm">{stats?.academics_summary?.classes_count ?? 0}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">
                 {stats?.academics_summary?.sections_count ?? 0} Sections
               </span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'पेसिंग' : 'Syllabus'}</span>
-              <span className="font-mono font-extrabold text-emerald-400 text-sm">{stats?.academics_summary?.syllabus_avg_pct ?? 0}%</span>
+              <span className="font-mono font-extrabold text-emerald-700 text-sm">{stats?.academics_summary?.syllabus_avg_pct ?? 0}%</span>
               <span className="text-[10px] text-muted-foreground block font-mono">Lesson Plans</span>
             </div>
-            <div className="p-2 rounded-[3px] bg-[#141414] border border-border/60">
+            <div className="p-2 rounded-[3px] bg-white border border-border/60">
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">{isHindi ? 'फैकल्टी' : 'Faculty'}</span>
               <span className="font-mono font-extrabold text-foreground text-sm">{stats?.total_staff ?? 0}</span>
               <span className="text-[10px] text-muted-foreground block font-mono">{stats?.teacher_student_ratio ?? '—'}</span>
@@ -615,7 +615,7 @@ function StatisticsPage() {
           </div>
           <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
             <span>Curriculum Status: <strong className="text-foreground font-mono">Active Session</strong></span>
-            <span className="text-cyan-400 font-semibold font-mono">Live ORM Sync</span>
+            <span className="text-cyan-700 font-semibold font-mono">Live ORM Sync</span>
           </div>
         </VFCard>
       </div>

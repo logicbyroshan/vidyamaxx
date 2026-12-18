@@ -1649,7 +1649,7 @@ function StudentsPage() {
         <VFButton
           size="icon"
           variant="outline"
-          className="h-7 w-7 border-border hover:border-zinc-500 rounded-[4px]"
+          className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
           title={t('action.view') + ' ' + t('col.profile')}
           aria-label={t('action.view') + ' ' + t('col.profile')}
           onClick={() => openStudentDrawer(r)}
@@ -1951,7 +1951,7 @@ function StudentsPage() {
                             <>
                               <button
                                 onClick={() => window.open(`https://wa.me/${activeStudent.phone.replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
-                                className="h-9 px-3 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                                className="h-9 px-3 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                               >
                                 <MessageSquare className="h-3.5 w-3.5" />
                                 <span>WhatsApp</span>
@@ -1960,7 +1960,7 @@ function StudentsPage() {
                                 onClick={() => handleCopy(activeStudent.phone, 'phone')}
                                 className="h-9 px-2.5 rounded-md bg-muted hover:bg-muted/80 border border-border text-foreground text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors shrink-0"
                               >
-                                {copiedText === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
+                                {copiedText === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
                                 <span>{copiedText === 'phone' ? 'Copied' : 'Copy'}</span>
                               </button>
                             </>
@@ -1987,7 +1987,7 @@ function StudentsPage() {
                               onClick={() => handleCopy(activeStudent.email, 'email')}
                               className="h-9 px-2 rounded-md bg-muted hover:bg-muted/80 border border-border text-foreground text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors shrink-0"
                             >
-                              {copiedText === 'email' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
+                              {copiedText === 'email' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
                             </button>
                           )}
                         </div>
@@ -2053,7 +2053,7 @@ function StudentsPage() {
                             "w-full h-9 px-3 text-xs font-bold rounded-md outline-none transition-all",
                             isEditingStudent
                               ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground shadow-2xs"
-                              : "bg-muted/30 border border-border/70 text-emerald-400"
+                              : "bg-muted/30 border border-border/70 text-emerald-700"
                           )}
                         />
                       </div>
@@ -2086,13 +2086,13 @@ function StudentsPage() {
                         <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
                           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Aggregate Score</span>
                           <span className="text-xl font-black text-foreground mt-0.5 block font-mono">477 / 500</span>
-                          <span className="text-[10px] text-emerald-400 mt-0.5 font-bold flex items-center gap-1">
+                          <span className="text-[10px] text-emerald-700 mt-0.5 font-bold flex items-center gap-1">
                             <TrendingUp className="h-3 w-3" /> 95.4% (Grade A1)
                           </span>
                         </div>
                         <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
                           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Class Rank</span>
-                          <span className="text-xl font-black text-emerald-400 mt-0.5 block font-mono">#2 of 40</span>
+                          <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">#2 of 40</span>
                           <span className="text-[10px] text-muted-foreground mt-0.5 block">Top 5% Cohort</span>
                         </div>
                         <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
@@ -2102,8 +2102,8 @@ function StudentsPage() {
                         </div>
                         <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
                           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Exam Attendance</span>
-                          <span className="text-xl font-black text-emerald-400 mt-0.5 block font-mono">100%</span>
-                          <span className="text-[10px] text-emerald-400 mt-0.5 block font-medium">5 / 5 Subjects</span>
+                          <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">100%</span>
+                          <span className="text-[10px] text-emerald-700 mt-0.5 block font-medium">5 / 5 Subjects</span>
                         </div>
                       </div>
                     </div>
@@ -2119,7 +2119,7 @@ function StudentsPage() {
                             </h4>
                             <span className="text-[11px] text-muted-foreground">CBSE Standard Curriculum · Session {activeSession}</span>
                           </div>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                             Published & Verified
                           </span>
                         </div>
@@ -2153,11 +2153,11 @@ function StudentsPage() {
                                   <td className="py-2.5 px-3 text-center font-bold text-foreground text-sm">{row.score}</td>
                                   <td className="py-2.5 px-3 text-center text-muted-foreground text-xs">{row.pct}</td>
                                   <td className="py-2.5 px-3 text-center">
-                                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
+                                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-[10px] font-bold">
                                       {row.grade}
                                     </span>
                                   </td>
-                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-400 text-xs">
+                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700 text-xs">
                                     Passed
                                   </td>
                                 </tr>
@@ -2229,7 +2229,7 @@ function StudentsPage() {
                               <QrCode className="h-4 w-4 text-muted-foreground" />
                               <span>Student ID Badge</span>
                             </h4>
-                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                               CR-80 (85×54mm)
                             </span>
                           </div>
@@ -2278,7 +2278,7 @@ function StudentsPage() {
                                 <div className="h-full w-0.5 bg-foreground" />
                                 <div className="h-full w-1 bg-foreground" />
                               </div>
-                              <span className="text-[8px] font-mono text-emerald-400 font-bold">
+                              <span className="text-[8px] font-mono text-emerald-700 font-bold">
                                 {activeStudent.idCardStatus || 'ACTIVE'}
                               </span>
                             </div>
@@ -2313,7 +2313,7 @@ function StudentsPage() {
                               <Send className="h-4 w-4 text-muted-foreground" />
                               <span>CBSE Board Examination Registry</span>
                             </h4>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                               LOC Forwarded
                             </span>
                           </div>
@@ -2328,7 +2328,7 @@ function StudentsPage() {
                                 onClick={() => handleCopy(activeStudent.examRollNo || 'CBSE-2026-994812', 'rollNo')}
                                 className="h-7 px-2 rounded bg-muted hover:bg-muted/80 border border-border text-[11px] font-medium text-foreground flex items-center gap-1 cursor-pointer transition-colors"
                               >
-                                {copiedText === 'rollNo' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3 text-muted-foreground" />}
+                                {copiedText === 'rollNo' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3 text-muted-foreground" />}
                                 <span>{copiedText === 'rollNo' ? 'Copied' : 'Copy'}</span>
                               </button>
                             </div>
@@ -2382,7 +2382,7 @@ function StudentsPage() {
                             <Award className="h-4 w-4 text-muted-foreground" />
                             <span>Institutional Certificates Hub</span>
                           </h4>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
                             Digital Seal & Verified
                           </span>
                         </div>
@@ -2396,7 +2396,7 @@ function StudentsPage() {
                                   <FileSpreadsheet className="h-4 w-4 text-primary" />
                                   <span>Transfer Certificate</span>
                                 </div>
-                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                                   Clearance OK
                                 </span>
                               </div>
@@ -2420,10 +2420,10 @@ function StudentsPage() {
                             <div className="space-y-1">
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-1.5 text-foreground font-bold text-xs">
-                                  <Award className="h-4 w-4 text-emerald-400" />
+                                  <Award className="h-4 w-4 text-emerald-700" />
                                   <span>Character Certificate</span>
                                 </div>
-                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                                   Exemplary
                                 </span>
                               </div>
@@ -2447,10 +2447,10 @@ function StudentsPage() {
                             <div className="space-y-1">
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-1.5 text-foreground font-bold text-xs">
-                                  <FileCheck className="h-4 w-4 text-blue-400" />
+                                  <FileCheck className="h-4 w-4 text-blue-700" />
                                   <span>Bonafide Certificate</span>
                                 </div>
-                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
                                   Instant
                                 </span>
                               </div>
@@ -2510,7 +2510,7 @@ function StudentsPage() {
                       {/* 2. Key Financial KPI Metrics Strip */}
                       <div className="p-4">
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                          <div className="p-3 rounded-md bg-[#161616] border border-border/80 flex flex-col justify-between shadow-2xs">
+                          <div className="p-3 rounded-md bg-white border border-border/80 flex flex-col justify-between shadow-2xs">
                             <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Gross Assessed Fee</span>
                             <span className="text-xl font-black text-foreground mt-0.5 block font-mono">
                               ₹{feeData.grossFee.toLocaleString('en-IN')}
@@ -2518,38 +2518,38 @@ function StudentsPage() {
                             <span className="text-[10px] text-muted-foreground mt-0.5 block">Standard Fee AY {activeSession}</span>
                           </div>
 
-                          <div className="p-3 rounded-md bg-[#161616] border border-border/80 flex flex-col justify-between shadow-2xs">
+                          <div className="p-3 rounded-md bg-white border border-border/80 flex flex-col justify-between shadow-2xs">
                             <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Scholarship Relief</span>
-                            <span className="text-xl font-black text-emerald-400 mt-0.5 block font-mono">
+                            <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">
                               {feeData.scholarshipRelief > 0 ? `- ₹${feeData.scholarshipRelief.toLocaleString('en-IN')}` : '₹ 0.00'}
                             </span>
-                            <span className="text-[10px] text-emerald-400 mt-0.5 font-semibold block">
+                            <span className="text-[10px] text-emerald-700 mt-0.5 font-semibold block">
                               {feeData.scholarshipRelief > 0 ? 'Sanctioned Grant Waiver' : 'No Concession Applied'}
                             </span>
                           </div>
 
-                          <div className="p-3 rounded-md bg-[#161616] border border-border/80 flex flex-col justify-between shadow-2xs">
+                          <div className="p-3 rounded-md bg-white border border-border/80 flex flex-col justify-between shadow-2xs">
                             <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Realized / Paid</span>
-                            <span className="text-xl font-black text-emerald-400 mt-0.5 block font-mono">
+                            <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">
                               ₹{feeData.paidAmount.toLocaleString('en-IN')}
                             </span>
-                            <span className="text-[10px] text-emerald-400 mt-0.5 font-bold flex items-center gap-1">
+                            <span className="text-[10px] text-emerald-700 mt-0.5 font-bold flex items-center gap-1">
                               <CheckCheck className="h-3 w-3" />
                               {Math.round((feeData.paidAmount / feeData.netAssessedFee) * 100)}% Realized
                             </span>
                           </div>
 
-                          <div className="p-3 rounded-md bg-[#161616] border border-border/80 flex flex-col justify-between shadow-2xs">
+                          <div className="p-3 rounded-md bg-white border border-border/80 flex flex-col justify-between shadow-2xs">
                             <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Outstanding Due</span>
                             <span className={cn(
                               "text-xl font-black mt-0.5 block font-mono",
-                              isFullyPaid ? "text-foreground" : "text-amber-400"
+                              isFullyPaid ? "text-foreground" : "text-amber-700"
                             )}>
                               ₹{feeData.dueAmount.toLocaleString('en-IN')}
                             </span>
                             <span className={cn(
                               "text-[10px] mt-0.5 font-bold",
-                              isFullyPaid ? "text-emerald-400" : "text-amber-400"
+                              isFullyPaid ? "text-emerald-700" : "text-amber-700"
                             )}>
                               {isFullyPaid ? 'Zero Dues Pending' : `${feeData.status} Balance`}
                             </span>
@@ -2559,7 +2559,7 @@ function StudentsPage() {
 
                       {/* 3. Payment Plan & Due Cycle Summary Card */}
                       <div className="px-4 py-3">
-                        <div className="p-3.5 rounded-md bg-[#141414] border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                        <div className="p-3.5 rounded-md bg-white border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-extrabold text-foreground text-xs uppercase tracking-wider">Payment Schedule:</span>
@@ -2567,13 +2567,13 @@ function StudentsPage() {
                                 {feeData.paymentPlan}
                               </VFBadge>
                               {feeData.paymentPlan === 'Monthly Installments' && (
-                                <span className="text-[11px] font-mono text-zinc-400">
+                                <span className="text-[11px] font-mono text-slate-600">
                                   (Due on {feeData.installmentDueDay}th of each month · ₹{feeData.monthlyFee.toLocaleString('en-IN')}/mo)
                                 </span>
                               )}
                             </div>
                             <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                              <Calendar className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                              <Calendar className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                               <span>Next Billing Due Date: <strong className="text-foreground">{feeData.nextDueDate}</strong></span>
                             </p>
                           </div>
@@ -2584,7 +2584,7 @@ function StudentsPage() {
                                 size="sm"
                                 variant="outline"
                                 className="h-7 text-xs font-bold rounded-md"
-                                leftIcon={<Send className="h-3 w-3 text-amber-400" />}
+                                leftIcon={<Send className="h-3 w-3 text-amber-700" />}
                                 onClick={() => addNotification({
                                   title: 'Payment Reminder Dispatched',
                                   description: `SMS & WhatsApp fee reminder sent to guardian of ${activeStudent.name}.`,
@@ -2618,7 +2618,7 @@ function StudentsPage() {
                             <Clock className="h-4 w-4 text-primary" />
                             <span>12-Month Installment Cycle Track (AY {activeSession})</span>
                           </h4>
-                          <span className="text-[10px] font-mono font-bold text-emerald-400">
+                          <span className="text-[10px] font-mono font-bold text-emerald-700">
                             {feeData.monthsPaidCount} of {feeData.totalMonthsCount} Months Paid
                           </span>
                         </div>
@@ -2630,16 +2630,16 @@ function StudentsPage() {
                               className={cn(
                                 "p-2 rounded-md border text-center transition-all flex flex-col justify-between",
                                 inst.isPaid
-                                  ? "bg-emerald-950/20 border-emerald-500/40 text-emerald-300"
+                                  ? "bg-emerald-50 border-emerald-200 text-emerald-700"
                                   : idx === feeData.monthsPaidCount
-                                  ? "bg-amber-950/25 border-amber-500/50 text-amber-300"
-                                  : "bg-[#141414] border-border/60 text-zinc-500 opacity-70"
+                                  ? "bg-amber-50 border-amber-200 text-amber-700"
+                                  : "bg-white border-border/60 text-slate-500 opacity-70"
                               )}
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <span className="font-bold text-[11px] truncate">{inst.month.split(' ')[0]}</span>
                                 {inst.isPaid ? (
-                                  <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+                                  <Check className="h-3 w-3 text-emerald-700 shrink-0" />
                                 ) : idx === feeData.monthsPaidCount ? (
                                   <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0 animate-pulse" />
                                 ) : null}
@@ -2680,14 +2680,14 @@ function StudentsPage() {
                                 <td className="py-2.5 px-3 font-sans font-semibold text-foreground">Base Academic Tuition Fee</td>
                                 <td className="py-2.5 px-3 font-sans text-muted-foreground text-[11px]">{feeData.paymentPlan}</td>
                                 <td className="py-2.5 px-3 text-right font-bold text-foreground">₹{feeData.baseTuition.toLocaleString('en-IN')}</td>
-                                <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-400">Assessed</td>
+                                <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700">Assessed</td>
                               </tr>
                               {feeData.labTechFee > 0 && (
                                 <tr className="hover:bg-muted/20 transition-colors">
                                   <td className="py-2.5 px-3 font-sans font-semibold text-foreground">Science & Computing Labs</td>
                                   <td className="py-2.5 px-3 font-sans text-muted-foreground text-[11px]">Annual</td>
                                   <td className="py-2.5 px-3 text-right font-bold text-foreground">₹{feeData.labTechFee.toLocaleString('en-IN')}</td>
-                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-400">Assessed</td>
+                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700">Assessed</td>
                                 </tr>
                               )}
                               {feeData.transportFee > 0 && (
@@ -2695,7 +2695,7 @@ function StudentsPage() {
                                   <td className="py-2.5 px-3 font-sans font-semibold text-foreground">Transport Commute (Bus Route)</td>
                                   <td className="py-2.5 px-3 font-sans text-muted-foreground text-[11px]">Quarterly Cycle</td>
                                   <td className="py-2.5 px-3 text-right font-bold text-foreground">₹{feeData.transportFee.toLocaleString('en-IN')}</td>
-                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-400">Assessed</td>
+                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700">Assessed</td>
                                 </tr>
                               )}
                               {feeData.libraryFee > 0 && (
@@ -2703,15 +2703,15 @@ function StudentsPage() {
                                   <td className="py-2.5 px-3 font-sans font-semibold text-foreground">Digital Library & Portals</td>
                                   <td className="py-2.5 px-3 font-sans text-muted-foreground text-[11px]">Annual</td>
                                   <td className="py-2.5 px-3 text-right font-bold text-foreground">₹{feeData.libraryFee.toLocaleString('en-IN')}</td>
-                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-400">Assessed</td>
+                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700">Assessed</td>
                                 </tr>
                               )}
                               {feeData.scholarshipRelief > 0 && (
-                                <tr className="bg-emerald-950/20 text-emerald-300 font-semibold">
+                                <tr className="bg-emerald-50 text-emerald-700 font-semibold">
                                   <td className="py-2.5 px-3 font-sans">Less: Active Scholarship / Fee Concession</td>
                                   <td className="py-2.5 px-3 font-sans text-[11px]">Annual Deduction</td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-emerald-400">- ₹{feeData.scholarshipRelief.toLocaleString('en-IN')}</td>
-                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-400">Waiver Applied</td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-emerald-700">- ₹{feeData.scholarshipRelief.toLocaleString('en-IN')}</td>
+                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700">Waiver Applied</td>
                                 </tr>
                               )}
                               <tr className="bg-muted/30 font-bold border-t border-border/80">
@@ -2745,7 +2745,7 @@ function StudentsPage() {
                           {feeData.recentReceipts.map((tx, idx) => (
                             <div
                               key={idx}
-                              className="p-3 rounded-[4px] bg-card border border-border/80 shadow-2xs flex items-center justify-between gap-3 flex-wrap text-xs hover:border-zinc-600 transition-colors"
+                              className="p-3 rounded-[4px] bg-card border border-border/80 shadow-2xs flex items-center justify-between gap-3 flex-wrap text-xs hover:border-slate-300 transition-colors"
                             >
                               <div className="min-w-0">
                                 <span className="font-bold text-foreground block">{tx.period}</span>
@@ -2758,7 +2758,7 @@ function StudentsPage() {
                                 </div>
                               </div>
                               <div className="flex items-center gap-3">
-                                <span className="font-mono font-black text-emerald-400 text-sm">
+                                <span className="font-mono font-black text-emerald-700 text-sm">
                                   ₹{tx.amount.toLocaleString('en-IN')}
                                 </span>
                                 <VFButton
@@ -2838,7 +2838,7 @@ function StudentsPage() {
                         <div className="flex items-center gap-2">
                           <div className={cn(
                             "h-8 w-8 rounded-md flex items-center justify-center border shrink-0",
-                            activeScholarship ? "bg-amber-500/15 text-amber-400 border-amber-500/30" : "bg-muted/40 text-muted-foreground border-border"
+                            activeScholarship ? "bg-amber-500/15 text-amber-700 border-amber-500/30" : "bg-muted/40 text-muted-foreground border-border"
                           )}>
                             <Award className="h-4 w-4" />
                           </div>
@@ -2854,7 +2854,7 @@ function StudentsPage() {
                               Active Fee Concession
                             </VFBadge>
                           ) : (
-                            <VFBadge variant="outline" className="text-xs font-bold rounded-md text-zinc-400 border-zinc-700 bg-[#161616]">
+                            <VFBadge variant="outline" className="text-xs font-bold rounded-md text-slate-600 border-slate-200 bg-white">
                               No Active Scholarship
                             </VFBadge>
                           )}
@@ -2883,7 +2883,7 @@ function StudentsPage() {
                                 </h4>
                               </div>
                               <div className="text-right">
-                                <span className="text-base font-black text-emerald-400 font-mono block">{activeScholarship.waiverPercentage}% Tuition Waiver</span>
+                                <span className="text-base font-black text-emerald-700 font-mono block">{activeScholarship.waiverPercentage}% Tuition Waiver</span>
                                 <span className="text-[10px] text-muted-foreground font-semibold">₹{activeScholarship.waiverAmount.toLocaleString('en-IN')} / AY Saved</span>
                               </div>
                             </div>
@@ -2920,7 +2920,7 @@ function StudentsPage() {
                             </div>
                             <div className="p-3 rounded-md bg-muted/30 border border-border/70">
                               <span className="text-[10px] font-bold text-muted-foreground uppercase block">Scholarship Relief</span>
-                              <span className="text-lg font-black text-emerald-400 font-mono mt-0.5 block">- ₹{activeScholarship.waiverAmount.toLocaleString('en-IN')}</span>
+                              <span className="text-lg font-black text-emerald-700 font-mono mt-0.5 block">- ₹{activeScholarship.waiverAmount.toLocaleString('en-IN')}</span>
                             </div>
                             <div className="p-3 rounded-md bg-muted/30 border border-border/70">
                               <span className="text-[10px] font-bold text-muted-foreground uppercase block">Net Due by Guardian</span>
@@ -2977,11 +2977,11 @@ function StudentsPage() {
                               return (
                                 <div
                                   key={scheme.id}
-                                  className="p-2.5 rounded-md bg-[#161616] border border-border/70 flex items-center justify-between gap-3 transition-colors hover:border-zinc-700"
+                                  className="p-2.5 rounded-md bg-white border border-border/70 flex items-center justify-between gap-3 transition-colors hover:border-slate-300"
                                 >
                                   <div className="min-w-0 flex items-center gap-2">
                                     <span className="font-bold text-foreground truncate text-xs">{scheme.name}</span>
-                                    <span className="text-[11px] font-mono font-semibold text-emerald-400 shrink-0">
+                                    <span className="text-[11px] font-mono font-semibold text-emerald-700 shrink-0">
                                       {scheme.benefit.split('(')[1] ? `(${scheme.benefit.split('(')[1]}` : `(${scheme.benefit})`}
                                     </span>
                                   </div>
@@ -3099,7 +3099,7 @@ function StudentsPage() {
                 </div>
                 <div>
                   <span className="text-[10px] text-muted-foreground uppercase block font-bold">Issue Serial No</span>
-                  <span className="font-mono font-bold text-emerald-400 text-xs">
+                  <span className="font-mono font-bold text-emerald-700 text-xs">
                     {certificateType.toUpperCase()}-{activeSession.substring(0, 4)}-00492
                   </span>
                 </div>
@@ -3234,7 +3234,7 @@ function StudentsPage() {
                   <div className="h-full w-1 bg-foreground" />
                 </div>
                 <span>*{idCardStudent.admNo}*</span>
-                <span className="text-emerald-400 font-bold">{idCardStudent.idCardStatus || 'Active'}</span>
+                <span className="text-emerald-700 font-bold">{idCardStudent.idCardStatus || 'Active'}</span>
               </div>
             </div>
           </div>
@@ -3284,7 +3284,7 @@ function StudentsPage() {
         <div className="space-y-5 pt-1">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-[4px] bg-muted/40 border border-border/80 text-xs">
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-md bg-blue-500/15 text-blue-400 flex items-center justify-center font-black shrink-0 border border-blue-500/30">
+              <div className="h-8 w-8 rounded-md bg-blue-500/15 text-blue-700 flex items-center justify-center font-black shrink-0 border border-blue-500/30">
                 <GraduationCap className="h-4 w-4" />
               </div>
               <div className="min-w-0">
@@ -3294,7 +3294,7 @@ function StudentsPage() {
             </div>
 
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-md bg-emerald-500/15 text-emerald-400 flex items-center justify-center font-black shrink-0 border border-emerald-500/30">
+              <div className="h-8 w-8 rounded-md bg-emerald-500/15 text-emerald-700 flex items-center justify-center font-black shrink-0 border border-emerald-500/30">
                 <Users className="h-4 w-4" />
               </div>
               <div className="min-w-0">
@@ -3304,7 +3304,7 @@ function StudentsPage() {
             </div>
 
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-md bg-purple-500/15 text-purple-400 flex items-center justify-center font-black shrink-0 border border-purple-500/30">
+              <div className="h-8 w-8 rounded-md bg-purple-500/15 text-purple-700 flex items-center justify-center font-black shrink-0 border border-purple-500/30">
                 <ImageIcon className="h-4 w-4" />
               </div>
               <div className="min-w-0">
@@ -3330,7 +3330,7 @@ function StudentsPage() {
                   "p-4 rounded-[4px] border-2 cursor-pointer transition-all duration-200 flex flex-col justify-between relative overflow-hidden group shadow-xs",
                   exportFormat === 'bundle'
                     ? "bg-blue-500/10 border-blue-500/80 shadow-md ring-1 ring-blue-500/40"
-                    : "bg-[#1a1a24] border-border/80 hover:border-border hover:bg-[#20202d]"
+                    : "bg-slate-100 border-border/80 hover:border-border hover:bg-slate-100"
                 )}
               >
                 <div>
@@ -3338,13 +3338,13 @@ function StudentsPage() {
                     <div className={cn(
                       "h-10 w-10 rounded-md flex items-center justify-center border transition-all",
                       exportFormat === 'bundle'
-                        ? "bg-blue-500/20 text-blue-400 border-blue-500/40"
+                        ? "bg-blue-500/20 text-blue-700 border-blue-500/40"
                         : "bg-muted text-muted-foreground border-border"
                     )}>
                       <Archive className="h-5 w-5" />
                     </div>
                     {exportFormat === 'bundle' ? (
-                      <CheckCircle2 className="h-5 w-5 text-blue-400 animate-in zoom-in-50" />
+                      <CheckCircle2 className="h-5 w-5 text-blue-700 animate-in zoom-in-50" />
                     ) : (
                       <VFBadge variant="outline" className="text-[10px]">Popular</VFBadge>
                     )}
@@ -3357,10 +3357,10 @@ function StudentsPage() {
 
                 <div className="mt-4 pt-3 border-t border-border/60 space-y-1">
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="text-blue-400 font-bold">✓</span> Full demographic columns
+                    <span className="text-blue-700 font-bold">✓</span> Full demographic columns
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="text-blue-400 font-bold">✓</span> {currentEnrolledList.length} Photos packaged in ZIP
+                    <span className="text-blue-700 font-bold">✓</span> {currentEnrolledList.length} Photos packaged in ZIP
                   </div>
                 </div>
               </div>
@@ -3371,7 +3371,7 @@ function StudentsPage() {
                   "p-4 rounded-[4px] border-2 cursor-pointer transition-all duration-200 flex flex-col justify-between relative overflow-hidden group shadow-xs",
                   exportFormat === 'xlsx'
                     ? "bg-emerald-500/10 border-emerald-500/80 shadow-md ring-1 ring-emerald-500/40"
-                    : "bg-[#1a1a24] border-border/80 hover:border-border hover:bg-[#20202d]"
+                    : "bg-slate-100 border-border/80 hover:border-border hover:bg-slate-100"
                 )}
               >
                 <div>
@@ -3379,13 +3379,13 @@ function StudentsPage() {
                     <div className={cn(
                       "h-10 w-10 rounded-md flex items-center justify-center border transition-all",
                       exportFormat === 'xlsx'
-                        ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40"
+                        ? "bg-emerald-500/20 text-emerald-700 border-emerald-500/40"
                         : "bg-muted text-muted-foreground border-border"
                     )}>
                       <FileSpreadsheet className="h-5 w-5" />
                     </div>
                     {exportFormat === 'xlsx' ? (
-                      <CheckCircle2 className="h-5 w-5 text-emerald-400 animate-in zoom-in-50" />
+                      <CheckCircle2 className="h-5 w-5 text-emerald-700 animate-in zoom-in-50" />
                     ) : (
                       <VFBadge variant="outline" className="text-[10px]">Fast</VFBadge>
                     )}
@@ -3398,10 +3398,10 @@ function StudentsPage() {
 
                 <div className="mt-4 pt-3 border-t border-border/60 space-y-1">
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="text-emerald-400 font-bold">✓</span> Clean Excel workbook
+                    <span className="text-emerald-700 font-bold">✓</span> Clean Excel workbook
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="text-emerald-400 font-bold">✓</span> Photo URLs & filenames linked
+                    <span className="text-emerald-700 font-bold">✓</span> Photo URLs & filenames linked
                   </div>
                 </div>
               </div>
@@ -3412,7 +3412,7 @@ function StudentsPage() {
                   "p-4 rounded-[4px] border-2 cursor-pointer transition-all duration-200 flex flex-col justify-between relative overflow-hidden group shadow-xs",
                   exportFormat === 'zip'
                     ? "bg-purple-500/10 border-purple-500/80 shadow-md ring-1 ring-purple-500/40"
-                    : "bg-[#1a1a24] border-border/80 hover:border-border hover:bg-[#20202d]"
+                    : "bg-slate-100 border-border/80 hover:border-border hover:bg-slate-100"
                 )}
               >
                 <div>
@@ -3420,13 +3420,13 @@ function StudentsPage() {
                     <div className={cn(
                       "h-10 w-10 rounded-md flex items-center justify-center border transition-all",
                       exportFormat === 'zip'
-                        ? "bg-purple-500/20 text-purple-400 border-purple-500/40"
+                        ? "bg-purple-500/20 text-purple-700 border-purple-500/40"
                         : "bg-muted text-muted-foreground border-border"
                     )}>
                       <Download className="h-5 w-5" />
                     </div>
                     {exportFormat === 'zip' ? (
-                      <CheckCircle2 className="h-5 w-5 text-purple-400 animate-in zoom-in-50" />
+                      <CheckCircle2 className="h-5 w-5 text-purple-700 animate-in zoom-in-50" />
                     ) : (
                       <VFBadge variant="outline" className="text-[10px]">Media Only</VFBadge>
                     )}
@@ -3439,10 +3439,10 @@ function StudentsPage() {
 
                 <div className="mt-4 pt-3 border-t border-border/60 space-y-1">
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="text-purple-400 font-bold">✓</span> Standardized 19.5:25 aspect
+                    <span className="text-purple-700 font-bold">✓</span> Standardized 19.5:25 aspect
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="text-purple-400 font-bold">✓</span> {currentEnrolledList.length} Images in archive
+                    <span className="text-purple-700 font-bold">✓</span> {currentEnrolledList.length} Images in archive
                   </div>
                 </div>
               </div>
@@ -3450,7 +3450,7 @@ function StudentsPage() {
           </div>
 
           {(exportFormat === 'zip' || exportFormat === 'bundle') && (
-            <div className="p-4 rounded-[4px] bg-[#1a1a24] border border-border/90 space-y-3.5 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="p-4 rounded-[4px] bg-slate-100 border border-border/90 space-y-3.5 animate-in fade-in slide-in-from-top-2 duration-200">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                   <span className="h-5 w-5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-[10px] font-black">2</span>
@@ -3553,7 +3553,7 @@ function StudentsPage() {
               </div>
 
               {namingPattern === 'custom' && (
-                <div className="flex items-center gap-3 p-2.5 rounded-md bg-[#131317] border border-border">
+                <div className="flex items-center gap-3 p-2.5 rounded-md bg-slate-50 border border-border">
                   <span className="text-xs font-bold text-foreground">Unique Column Identifier:</span>
                   <VFSelect
                     value={customColumnKey}
@@ -3565,12 +3565,12 @@ function StudentsPage() {
                       { value: 'scholarStatus', label: 'Scholarship / RTE Status' },
                     ]}
                     size="sm"
-                    className="w-56 bg-[#1a1a24] border-border text-xs font-bold text-foreground rounded-md"
+                    className="w-56 bg-slate-100 border-border text-xs font-bold text-foreground rounded-md"
                   />
                 </div>
               )}
 
-              <div className="p-3 rounded-md bg-[#131317] border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div className="p-3 rounded-md bg-slate-50 border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="font-bold text-muted-foreground">Generated Output Sample:</span>
@@ -3630,7 +3630,7 @@ function StudentsPage() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleAddCustomField();
                   }}
-                  className="w-full h-9 px-3 text-xs text-foreground bg-card border border-border rounded-[4px] outline-none focus:border-zinc-400"
+                  className="w-full h-9 px-3 text-xs text-foreground bg-card border border-border rounded-[4px] outline-none focus:border-primary"
                 />
               </div>
               <div>
@@ -3707,7 +3707,7 @@ function StudentsPage() {
                       {field.isCustom && (
                         <button
                           onClick={() => handleDeleteCustomField(field.key)}
-                          className="text-muted-foreground hover:text-red-400 p-1 rounded hover:bg-muted/60 transition-colors cursor-pointer"
+                          className="text-muted-foreground hover:text-red-700 p-1 rounded hover:bg-muted/60 transition-colors cursor-pointer"
                           title="Delete Custom Field"
                         >
                           <Trash2 className="h-3.5 w-3.5" />

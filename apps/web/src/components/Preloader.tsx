@@ -22,7 +22,7 @@ export function Preloader({ onDone }: { onDone: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black transition-opacity duration-500 select-none"
+      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white transition-opacity duration-500 select-none"
       style={{ opacity: phase === 'out' ? 0 : 1, pointerEvents: phase === 'out' ? 'none' : 'all' }}
     >
       {/* Soft minimal radial glow */}
@@ -49,19 +49,19 @@ export function Preloader({ onDone }: { onDone: () => void }) {
           <img
             src="/logo.png"
             alt="VidyaFlow Logo"
-            className="h-16 w-16 object-contain drop-shadow-[0_0_20px_rgba(234,88,12,0.35)]"
+            className="h-16 w-16 object-contain drop-shadow-[0_6px_20px_rgba(234,88,12,0.2)]"
           />
         </div>
 
         {/* Brand name */}
         <div className="text-center">
-          <h1 className="text-3xl font-black tracking-tight text-white">
+          <h1 className="text-3xl font-black tracking-tight text-slate-900">
             Vidya<span className="text-primary">Flow</span>
           </h1>
         </div>
 
         {/* Minimal Progress Line */}
-        <div className="w-44 h-1 bg-[#181818] rounded-full overflow-hidden mt-1 border border-[#242424]">
+        <div className="w-44 h-1 bg-slate-100 rounded-full overflow-hidden mt-1 border border-slate-200">
           <div
             className="h-full bg-primary rounded-full transition-all duration-[1600ms] ease-out shadow-xs"
             style={{ width: phase === 'in' ? '0%' : phase === 'hold' ? '85%' : '100%' }}
@@ -69,7 +69,7 @@ export function Preloader({ onDone }: { onDone: () => void }) {
         </div>
 
         {/* Status text */}
-        <p className="text-[11px] font-mono text-zinc-400">
+        <p className="text-[11px] font-mono text-slate-500">
           {phase === 'in' ? 'Initializing system...' : phase === 'hold' ? 'Loading campus modules...' : 'Ready'}
         </p>
       </div>
