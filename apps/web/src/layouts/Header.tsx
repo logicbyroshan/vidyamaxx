@@ -67,12 +67,14 @@ export function Header({ onSearchClick }: HeaderProps) {
         {/* Sidebar Toggle — same square box as Search/Notification buttons */}
         <button
           onClick={toggleSidebar}
-          className="text-slate-600 hover:text-slate-900 rounded-[4px] bg-white hover:bg-slate-50 border border-border transition-colors outline-none cursor-pointer h-9 w-9 aspect-square flex items-center justify-center shadow-xs shrink-0"
+          aria-expanded={sidebarExpanded}
+          aria-label={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
+          className="text-slate-600 hover:text-slate-900 rounded-[4px] bg-white hover:bg-slate-50 border border-border transition-all duration-200 active:scale-95 outline-none cursor-pointer h-9 w-9 aspect-square flex items-center justify-center shadow-xs shrink-0"
           title={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
         >
           {sidebarExpanded
-            ? <PanelLeftClose className="h-4 w-4" />
-            : <PanelLeftOpen className="h-4 w-4" />}
+            ? <PanelLeftClose className="h-4 w-4 transition-transform duration-200" />
+            : <PanelLeftOpen className="h-4 w-4 transition-transform duration-200" />}
         </button>
 
         <div className="relative" ref={sessionMenuRef}>
