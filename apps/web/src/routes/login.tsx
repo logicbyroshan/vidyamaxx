@@ -188,16 +188,6 @@ function ProfessionalAuthPage() {
     }
   };
 
-  // Google SSO Handler — requires configured OAuth provider credentials (never fakes login)
-  const handleGoogleSSO = async () => {
-    showToast(
-      'error',
-      isHindi
-        ? 'Google Workspace SSO के लिए संस्थागत OAuth Client ID कॉन्फ़िगर होना आवश्यक है। कृपया अपने स्कूल ईमेल/पासवर्ड से साइन इन करें।'
-        : 'Google Workspace SSO requires an institutional OAuth Client ID in environment configuration. Please sign in with your institutional email/phone and password.'
-    );
-  };
-
   return (
     <div className="h-screen w-screen overflow-hidden bg-[#060607] text-foreground flex flex-col justify-between relative font-sans select-none">
       {/* Floating Auth Toast Notifications */}
@@ -208,22 +198,24 @@ function ProfessionalAuthPage() {
           className: 'font-sans border-0 bg-transparent p-0 shadow-none',
         }}
       />
-      {/* Background Ambient Glow & Subtle Grid */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_-15%,rgba(234,88,12,0.16),transparent_68%)] pointer-events-none" />
-      <div className="absolute -bottom-32 -right-32 w-80 h-80 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+      {/* Dusk Campus Background Image + Darkening Gradient Overlay */}
       <div
-        className="absolute inset-0 opacity-[0.03] pointer-events-none"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
-          backgroundSize: '42px 42px',
-        }}
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-[1.02] pointer-events-none"
+        style={{ backgroundImage: "url('/login-bg.jpg')" }}
+        aria-hidden="true"
       />
+      <div
+        className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/62 to-black/88 pointer-events-none"
+        aria-hidden="true"
+      />
+      {/* Subtle Ambient Warm Highlight */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_-15%,rgba(234,88,12,0.14),transparent_68%)] pointer-events-none" />
+      <div className="absolute -bottom-32 -right-32 w-80 h-80 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* ═══════════════════════════════════════════════════════════════════════
           MINIMAL TOP NAVBAR: LOGO ON LEFT · WORKING LANGUAGE TOGGLE ON RIGHT
           ═══════════════════════════════════════════════════════════════════════ */}
-      <header className="relative z-20 h-14 shrink-0 flex items-center justify-between px-5 sm:px-8 border-b border-[#1b1b1e] bg-black/50 backdrop-blur-md">
+      <header className="relative z-20 h-14 shrink-0 flex items-center justify-between px-5 sm:px-8 border-b border-white/10 bg-black/55 backdrop-blur-md">
         <div className="flex items-center gap-2.5">
           <img
             src="/logo.png"
@@ -251,7 +243,7 @@ function ProfessionalAuthPage() {
           ═══════════════════════════════════════════════════════════════════════ */}
       <main className="relative z-10 flex-1 min-h-0 flex items-center justify-center px-4 py-3 overflow-y-auto no-scrollbar">
         <div className="w-full max-w-[440px]">
-          <div className="relative rounded-[6px] bg-[#0e0e11]/95 backdrop-blur-md border border-[#232329] shadow-[0_24px_64px_rgba(0,0,0,0.75)] px-6 py-4 sm:px-7 sm:py-5 overflow-hidden">
+          <div className="relative rounded-[6px] bg-[#0b0b0f]/88 backdrop-blur-xl border border-white/10 shadow-[0_24px_64px_rgba(0,0,0,0.85)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden">
             {/* Subtle top accent highlight */}
             <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-primary/80 to-transparent pointer-events-none" />
 
@@ -268,10 +260,13 @@ function ProfessionalAuthPage() {
                   transition={{ duration: 0.16 }}
                   className="space-y-3.5"
                 >
-                  <div className="text-center">
+                  <div className="text-center space-y-1">
                     <h1 className="text-[21px] font-black text-foreground tracking-tight leading-tight">
                       {isHindi ? 'विद्याफ़्लो में साइन इन करें' : 'Sign In to VidyaFlow'}
                     </h1>
+                    <p className="text-[11px] font-medium text-zinc-400">
+                      {isHindi ? 'इंस्टीट्यूशनल कैंपस कमांड पोर्टल' : 'Institutional Campus Command Portal'}
+                    </p>
                   </div>
 
                   {/* Form */}
@@ -335,7 +330,7 @@ function ProfessionalAuthPage() {
                       <span>{isHindi ? 'इस डिवाइस को याद रखें' : 'Remember this trusted device'}</span>
                     </label>
 
-                    {/* Side-by-Side Primary Sign In + Google Button (Single Row) */}
+                    {/* Side-by-Side Primary Sign In + Forgot Access Button */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                       <button
                         type="submit"
@@ -358,53 +353,18 @@ function ProfessionalAuthPage() {
 
                       <button
                         type="button"
-                        onClick={handleGoogleSSO}
+                        onClick={() => {
+                          toast.dismiss('auth-feedback');
+                          setAuthMode('forgot-choice');
+                        }}
                         disabled={isLoading}
-                        className="h-10 px-4 rounded-[4px] bg-[#16161b] hover:bg-[#1e1e25] border border-[#2b2b33] hover:border-zinc-600 text-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                        className="h-10 px-4 rounded-[4px] bg-[#15151b]/90 hover:bg-[#1e1e26] border border-[#2c2c36] hover:border-primary/50 text-zinc-200 hover:text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer"
                       >
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          className="shrink-0"
-                          style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
-                        >
-                          <path
-                            fill="#4285F4"
-                            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.03 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
-                          />
-                          <path
-                            fill="#EA4335"
-                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-                          />
-                        </svg>
-                        <span>{isHindi ? 'Google से जुड़ें' : 'Google SSO'}</span>
+                        <KeyRound className="h-3.5 w-3.5 text-primary shrink-0" />
+                        <span>{isHindi ? 'पासवर्ड / आईडी भूल गए' : 'Forgot Password?'}</span>
                       </button>
                     </div>
                   </form>
-
-                  {/* Single Unified Recovery Link */}
-                  <div className="flex items-center justify-center pt-3 border-t border-[#1f1f24]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        toast.dismiss('auth-feedback');
-                        setAuthMode('forgot-choice');
-                      }}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-primary transition-colors cursor-pointer leading-none"
-                    >
-                      <HelpCircle className="h-3.5 w-3.5 text-primary/80" />
-                      <span>{isHindi ? 'यूज़र आईडी या पासवर्ड भूल गए?' : 'Forgot User ID or Password?'}</span>
-                    </button>
-                  </div>
                 </motion.div>
               )}
 
@@ -1021,7 +981,7 @@ function ProfessionalAuthPage() {
           ═══════════════════════════════════════════════════════════════════════ */}
       <footer className="relative z-10 shrink-0 w-full max-w-5xl mx-auto px-4 pb-4 pt-1 select-none space-y-1.5">
         <div className="text-center">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 font-mono">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 font-mono">
             {isHindi ? 'भारत भर के 150+ लीडिंग एजुकेशनल इंस्टीट्यूट्स द्वारा ट्रस्टेड' : 'Trusted by 150+ Leading Educational Campuses Across India'}
           </span>
         </div>
@@ -1034,9 +994,6 @@ function ProfessionalAuthPage() {
             WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)',
           }}
         >
-          <div className="absolute left-0 top-0 bottom-0 w-14 bg-gradient-to-r from-[#060607] to-transparent z-10 pointer-events-none" />
-          <div className="absolute right-0 top-0 bottom-0 w-14 bg-gradient-to-l from-[#060607] to-transparent z-10 pointer-events-none" />
-
           <div className="animate-marquee flex gap-2.5 items-center group-hover:[animation-play-state:paused] pr-2.5">
             {[
               ...TRUSTED_INSTITUTIONS,
@@ -1048,7 +1005,7 @@ function ProfessionalAuthPage() {
               return (
                 <div
                   key={i}
-                  className="flex items-center gap-2 px-3 py-1 rounded-[4px] bg-[#101014] border border-[#202026] text-xs font-semibold text-zinc-300 hover:border-zinc-700 hover:text-foreground transition-colors whitespace-nowrap shrink-0"
+                  className="flex items-center gap-2 px-3 py-1 rounded-[4px] bg-[#101014]/85 backdrop-blur-sm border border-white/10 text-xs font-semibold text-zinc-200 hover:border-primary/40 hover:text-foreground transition-colors whitespace-nowrap shrink-0"
                 >
                   <div className="h-4 w-4 rounded-[3px] bg-primary/15 text-primary flex items-center justify-center shrink-0">
                     <Icon className="h-2.5 w-2.5" />
