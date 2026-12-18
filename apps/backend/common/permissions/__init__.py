@@ -143,12 +143,11 @@ def evaluate_staff_responsibility(
     if membership.user_type in {
         UserType.SUPER_ADMIN,
         UserType.SUPER_EXECUTIVE,
-        UserType.SCHOOL_ADMIN,
     }:
         return True
 
-    if membership.user_type == UserType.SCHOOL_EXECUTIVE:
-        # Executive has operational school access; Principal/Platform exclusively govern security, audit & school edits
+    if membership.user_type in {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+        # Principal & Executive run school operations; Platform Tier exclusively governs security, audit & school edits
         if work_division == "security_audit":
             return False
         if work_division == "school_administration" and action != "view":

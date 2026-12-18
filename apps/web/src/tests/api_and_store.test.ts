@@ -69,6 +69,9 @@ describe('useGlobalStore RBAC & auth state', () => {
     });
     expect(useGlobalStore.getState().hasDivisionAccess('fees_finance')).toBe(true);
     expect(useGlobalStore.getState().hasDivisionAccess('counselling_support')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('security_audit')).toBe(false);
+    expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'view')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(false);
 
     // Switch to scoped STAFF with only transport responsibility
     store.setAuthSession({
@@ -107,14 +110,30 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(getUserTier(ROLES.STUDENT)).toBe(USER_TIERS.END_USER);
     expect(getUserTier(ROLES.PARENT)).toBe(USER_TIERS.END_USER);
 
-    // Principal has governance routes; Executive does not
-    expect(canAccessRoute('/security', ROLES.SCHOOL_ADMIN)).toBe(true);
-    expect(canAccessRoute('/license', ROLES.SCHOOL_ADMIN)).toBe(true);
+    // Platform Tier owns license, settings, security, audit; Principal & Executive do not
+    expect(canAccessRoute('/license', ROLES.SUPER_ADMIN)).toBe(true);
+    expect(canAccessRoute('/settings', ROLES.SUPER_ADMIN)).toBe(true);
+    expect(canAccessRoute('/security', ROLES.SUPER_ADMIN)).toBe(true);
+    expect(canAccessRoute('/audit', ROLES.SUPER_ADMIN)).toBe(true);
+    expect(canAccessRoute('/license', ROLES.SUPER_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/homework', ROLES.SUPER_ADMIN)).toBe(false);
+
+    // School Tier (Principal & Executive) has ZERO platform governance modules
+    expect(canAccessRoute('/license', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/settings', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/security', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/audit', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/students', ROLES.SCHOOL_ADMIN)).toBe(true);
+    expect(canAccessRoute('/teaching', ROLES.SCHOOL_ADMIN)).toBe(true);
+    expect(canAccessRoute('/reports', ROLES.SCHOOL_ADMIN)).toBe(true);
+
     expect(canAccessRoute('/security', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/audit', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/license', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/settings', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/students', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     // Teacher (STAFF) base vs scoped responsibility grant
     expect(canAccessRoute('/teaching', ROLES.STAFF)).toBe(true);
