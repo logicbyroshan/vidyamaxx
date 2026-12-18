@@ -420,13 +420,13 @@ function HomeworkPage() {
         {activeTab === 'review' && !detailHW && (
           <div className="flex items-center gap-2 shrink-0">
             <div className="relative">
-              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 z-10 text-slate-500 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search homework..."
                 value={reviewSearch}
                 onChange={(e) => setReviewSearch(e.target.value)}
-                className="h-8 pl-8 pr-3 text-xs bg-slate-100 border border-border rounded-[4px] text-foreground placeholder:text-muted-foreground w-40 focus:outline-none focus:border-primary"
+                className="h-8 pl-8 pr-3 text-xs bg-white border border-border rounded-[4px] text-foreground placeholder:text-slate-400 w-40 focus:outline-none focus:border-primary"
               />
             </div>
             <div className="relative">

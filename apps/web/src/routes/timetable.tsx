@@ -816,7 +816,7 @@ function TimetablePage() {
 
                         {/* Middle Row: Teacher */}
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
-                          <BookOpen className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />
+                          <BookOpen className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                           <span className="truncate group-hover:text-foreground font-semibold">
                             {slot.teacher}
                           </span>

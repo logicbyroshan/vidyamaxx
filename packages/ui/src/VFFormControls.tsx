@@ -44,7 +44,7 @@ export const VFInput = React.forwardRef<HTMLInputElement, VFInputProps>(
         {label && <VFFormLabel htmlFor={inputId} required={required}>{label}</VFFormLabel>}
         <div className="relative flex items-center w-full">
           {leftIcon && (
-            <div className="absolute left-3 flex items-center pointer-events-none text-muted-foreground">
+            <div className="absolute left-3 z-10 flex items-center pointer-events-none text-slate-600">
               {leftIcon}
             </div>
           )}
@@ -62,7 +62,7 @@ export const VFInput = React.forwardRef<HTMLInputElement, VFInputProps>(
             {...props}
           />
           {rightIcon && (
-            <div className="absolute right-3 flex items-center pointer-events-none text-muted-foreground">
+            <div className="absolute right-3 z-10 flex items-center pointer-events-none text-slate-600">
               {rightIcon}
             </div>
           )}

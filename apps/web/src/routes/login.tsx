@@ -208,7 +208,7 @@ function ProfessionalAuthPage() {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-slate-100 text-slate-900 flex flex-col justify-between relative font-sans select-none">
+    <div className="h-screen w-screen overflow-hidden bg-[#060607] text-slate-900 flex flex-col justify-between relative font-sans select-none">
       {/* Floating Auth Toast Notifications */}
       <Toaster
         position="top-right"
@@ -217,21 +217,21 @@ function ProfessionalAuthPage() {
           className: 'font-sans border-0 bg-transparent p-0 shadow-none',
         }}
       />
-      {/* Campus Background Image + Soft Bright Frosted Tint */}
+      {/* Dusk Campus Background Image + Dark Vignette Overlay */}
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-[1.02] pointer-events-none"
         style={{ backgroundImage: "url('/login-bg.jpg')" }}
         aria-hidden="true"
       />
       <div
-        className="absolute inset-0 bg-gradient-to-b from-white/35 via-white/18 to-white/45 pointer-events-none"
+        className="absolute inset-0 bg-gradient-to-b from-black/62 via-black/48 to-black/76 pointer-events-none"
         aria-hidden="true"
       />
 
       {/* ═══════════════════════════════════════════════════════════════════════
           MINIMAL TOP NAVBAR: LOGO ON LEFT · WORKING LANGUAGE TOGGLE ON RIGHT
           ═══════════════════════════════════════════════════════════════════════ */}
-      <header className="relative z-20 h-14 shrink-0 flex items-center justify-between px-5 sm:px-8 border-b border-white/60 bg-white/70 backdrop-blur-md shadow-xs">
+      <header className="relative z-20 h-14 shrink-0 flex items-center justify-between px-5 sm:px-8 border-b border-slate-200/80 bg-white/90 backdrop-blur-md shadow-xs">
         <div className="flex items-center gap-2.5">
           <img
             src="/logo.png"
@@ -246,16 +246,16 @@ function ProfessionalAuthPage() {
         <button
           type="button"
           onClick={() => setLanguage(isHindi ? 'en' : 'hi')}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-[4px] bg-white/85 hover:bg-white border border-slate-200/90 hover:border-primary/50 text-xs font-bold text-slate-800 shadow-xs transition-all cursor-pointer"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-[4px] bg-white hover:bg-slate-50 border border-slate-200 hover:border-primary/60 text-xs font-bold text-slate-800 shadow-xs transition-all cursor-pointer"
           title={isHindi ? 'Switch to English' : 'हिन्दी में बदलें'}
         >
-          <Languages className="h-3.5 w-3.5 text-primary" />
+          <Languages className="h-3.5 w-3.5 text-orange-600" />
           <span>{isHindi ? 'English' : 'हिन्दी'}</span>
         </button>
       </header>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          CENTER AUTH CARD: LIGHT TRANSLUCENT 3D FROSTED GLASS
+          CENTER AUTH CARD: LIGHT TRANSLUCENT 3D FROSTED GLASS OVER DARK CAMPUS
           ═══════════════════════════════════════════════════════════════════════ */}
       <main
         className="relative z-10 flex-1 min-h-0 flex items-center justify-center px-4 py-3 overflow-y-auto no-scrollbar"
@@ -272,10 +272,10 @@ function ProfessionalAuthPage() {
             rotateX: tiltRotateX,
             rotateY: tiltRotateY,
             transformStyle: 'preserve-3d',
-            WebkitBackdropFilter: 'blur(22px) saturate(180%)',
-            backdropFilter: 'blur(22px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+            backdropFilter: 'blur(24px) saturate(180%)',
           }}
-          className="w-full max-w-[440px] relative rounded-[6px] bg-white/62 border border-white/80 shadow-[0_28px_70px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(15,23,42,0.06)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
+          className="w-full max-w-[440px] relative rounded-[6px] bg-white/82 border border-white/90 shadow-[0_32px_80px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,1),inset_0_-1px_0_rgba(15,23,42,0.08)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
         >
           {/* Subtle Top Crisp White Specular Glass Rim */}
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
@@ -310,7 +310,7 @@ function ProfessionalAuthPage() {
                         {isHindi ? 'ईमेल या यूज़र आईडी' : 'Institutional Email or User ID'}
                       </label>
                       <div className="relative">
-                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-slate-500 pointer-events-none" />
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-slate-700 pointer-events-none" />
                         <input
                           id="identifier"
                           type="text"
@@ -319,7 +319,7 @@ function ProfessionalAuthPage() {
                           placeholder={isHindi ? 'principal@vidyafloww.edu.in या ADM-2026' : 'principal@vidyafloww.edu.in or ADM-2026'}
                           value={loginIdentifier}
                           onChange={(e) => setLoginIdentifier(e.target.value)}
-                          className="glass-input w-full h-11 pl-10 pr-3.5 rounded-[4px] bg-white/75 hover:bg-white/90 focus:bg-white backdrop-blur-md border border-slate-300/85 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] outline-none transition-all select-text"
+                          className="glass-input w-full h-11 pl-10 pr-3.5 rounded-[4px] bg-white/85 hover:bg-white/95 focus:bg-white backdrop-blur-md border border-slate-300/90 text-sm font-semibold text-slate-900 placeholder:text-slate-500 focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] outline-none transition-all select-text"
                         />
                       </div>
                     </div>
@@ -330,7 +330,7 @@ function ProfessionalAuthPage() {
                         {isHindi ? 'पासवर्ड' : 'Password'}
                       </label>
                       <div className="relative">
-                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-slate-500 pointer-events-none" />
+                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-slate-700 pointer-events-none" />
                         <input
                           id="password"
                           type={showPassword ? 'text' : 'password'}
@@ -339,12 +339,12 @@ function ProfessionalAuthPage() {
                           placeholder="••••••••"
                           value={loginPassword}
                           onChange={(e) => setLoginPassword(e.target.value)}
-                          className="glass-input w-full h-11 pl-10 pr-10 rounded-[4px] bg-white/75 hover:bg-white/90 focus:bg-white backdrop-blur-md border border-slate-300/85 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] outline-none transition-all select-text"
+                          className="glass-input w-full h-11 pl-10 pr-10 rounded-[4px] bg-white/85 hover:bg-white/95 focus:bg-white backdrop-blur-md border border-slate-300/90 text-sm font-semibold text-slate-900 placeholder:text-slate-500 focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] outline-none transition-all select-text"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 z-10 text-slate-500 hover:text-slate-900 cursor-pointer p-1 transition-colors"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 z-10 text-slate-700 hover:text-slate-950 cursor-pointer p-1 transition-colors"
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
                         >
                           {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -397,7 +397,7 @@ function ProfessionalAuthPage() {
                         whileTap={{ scale: 0.985 }}
                         className="h-[42px] px-3 rounded-[4px] bg-white/80 hover:bg-white backdrop-blur-md border border-slate-300/90 hover:border-primary/60 text-slate-800 hover:text-slate-950 font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
                       >
-                        <KeyRound className="h-3.5 w-3.5 text-primary shrink-0" />
+                        <KeyRound className="h-3.5 w-3.5 text-orange-600 shrink-0" />
                         <span>{isHindi ? 'पासवर्ड भूल गए?' : 'Forgot Password?'}</span>
                       </motion.button>
                     </div>
@@ -461,7 +461,7 @@ function ProfessionalAuthPage() {
                           {isHindi ? 'OTP के ज़रिए नया पासवर्ड सेट करें' : 'Reset your account password using OTP'}
                         </p>
                       </div>
-                      <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-primary shrink-0 transition-colors" />
+                      <ArrowRight className="h-4 w-4 text-slate-600 group-hover:text-primary shrink-0 transition-colors" />
                     </button>
 
                     <button
@@ -484,7 +484,7 @@ function ProfessionalAuthPage() {
                           {isHindi ? 'रजिस्टर्ड मोबाइल और जन्मतिथि से अपनी आईडी पाएं' : 'Find your institutional ID with phone & date of birth'}
                         </p>
                       </div>
-                      <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-primary shrink-0 transition-colors" />
+                      <ArrowRight className="h-4 w-4 text-slate-600 group-hover:text-primary shrink-0 transition-colors" />
                     </button>
                   </div>
                 </motion.div>
@@ -509,7 +509,7 @@ function ProfessionalAuthPage() {
                         toast.dismiss('auth-feedback');
                         setAuthMode('forgot-choice');
                       }}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-950 cursor-pointer"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       <span>{isHindi ? 'रिकवरी विकल्प पर वापस' : 'Back'}</span>
@@ -539,7 +539,7 @@ function ProfessionalAuthPage() {
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-foreground">{isHindi ? 'रजिस्टर्ड ईमेल या मोबाइल' : 'Registered Email or Phone'}</label>
                         <div className="relative">
-                          <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-slate-700 pointer-events-none" />
                           <input
                             type="text"
                             required
@@ -663,7 +663,7 @@ function ProfessionalAuthPage() {
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-foreground">{isHindi ? 'न्यू पासवर्ड' : 'New Password'}</label>
                         <div className="relative">
-                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-slate-700 pointer-events-none" />
                           <input
                             type="password"
                             required
@@ -678,7 +678,7 @@ function ProfessionalAuthPage() {
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-foreground">{isHindi ? 'कन्फर्म न्यू पासवर्ड' : 'Confirm New Password'}</label>
                         <div className="relative">
-                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-slate-700 pointer-events-none" />
                           <input
                             type="password"
                             required
@@ -785,7 +785,7 @@ function ProfessionalAuthPage() {
                         toast.dismiss('auth-feedback');
                         setAuthMode('forgot-choice');
                       }}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-950 cursor-pointer"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       <span>{isHindi ? 'रिकवरी विकल्प पर वापस' : 'Back'}</span>
@@ -813,7 +813,7 @@ function ProfessionalAuthPage() {
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-foreground">{isHindi ? 'रजिस्टर्ड मोबाइल नंबर' : 'Registered Mobile Number'}</label>
                         <div className="relative">
-                          <Smartphone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Smartphone className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-slate-700 pointer-events-none" />
                           <input
                             type="tel"
                             required
@@ -828,7 +828,7 @@ function ProfessionalAuthPage() {
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-foreground">{isHindi ? 'डेट ऑफ बर्थ' : 'Date of Birth'}</label>
                         <div className="relative">
-                          <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-slate-700 pointer-events-none" />
                           <input
                             type="date"
                             value={fuDob}
@@ -1036,9 +1036,9 @@ function ProfessionalAuthPage() {
               return (
                 <div
                   key={i}
-                  className="flex items-center gap-2 px-3 py-1 rounded-[4px] bg-white/80 backdrop-blur-md border border-white/85 text-xs font-semibold text-slate-800 hover:bg-white hover:border-primary/40 transition-colors whitespace-nowrap shrink-0 shadow-xs"
+                  className="flex items-center gap-2 px-3 py-1 rounded-[4px] bg-white/90 backdrop-blur-md border border-white text-xs font-semibold text-slate-800 hover:bg-white hover:border-primary/50 transition-colors whitespace-nowrap shrink-0 shadow-sm"
                 >
-                  <div className="h-4 w-4 rounded-[3px] bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                  <div className="h-4 w-4 rounded-[3px] bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
                     <Icon className="h-2.5 w-2.5" />
                   </div>
                   <span className="font-bold text-[11px]">{inst.name}</span>
