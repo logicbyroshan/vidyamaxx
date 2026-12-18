@@ -224,7 +224,7 @@ function ProfessionalAuthPage() {
         aria-hidden="true"
       />
       <div
-        className="absolute inset-0 bg-gradient-to-b from-black/62 via-black/48 to-black/76 pointer-events-none"
+        className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-black/75 pointer-events-none"
         aria-hidden="true"
       />
 
@@ -275,7 +275,7 @@ function ProfessionalAuthPage() {
             WebkitBackdropFilter: 'blur(24px) saturate(180%)',
             backdropFilter: 'blur(24px) saturate(180%)',
           }}
-          className="w-full max-w-[440px] relative rounded-[6px] bg-white/82 border border-white/90 shadow-[0_32px_80px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,1),inset_0_-1px_0_rgba(15,23,42,0.08)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
+          className="w-full max-w-[440px] relative rounded-[6px] bg-white/85 border border-white/90 shadow-[0_32px_80px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,1),inset_0_-1px_0_rgba(15,23,42,0.08)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
         >
           {/* Subtle Top Crisp White Specular Glass Rim */}
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
@@ -353,7 +353,7 @@ function ProfessionalAuthPage() {
                     </div>
 
                     {/* Remember me */}
-                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pt-0.5">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer pt-0.5">
                       <input
                         type="checkbox"
                         checked={rememberMe}
