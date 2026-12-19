@@ -41,6 +41,7 @@ import {
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS, canAccessRoute } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
+import { FamilyDashboard } from '../pages/FamilyDashboard';
 
 export const Route = createFileRoute('/')({
   component: DashboardPage,
@@ -335,6 +336,11 @@ const LiveClock = React.memo(function LiveClock({ isHindi }: { isHindi: boolean 
 });
 
 export function DashboardPage() {
+  const role = useGlobalStore(s => s.activeMembership?.user_type ?? s.currentUser?.user_type);
+  return role === 'PARENT' || role === 'STUDENT' ? <FamilyDashboard /> : <SchoolDashboard />;
+}
+
+function SchoolDashboard() {
   const {
     dashboardKpiOrder,
     dashboardShortcuts,

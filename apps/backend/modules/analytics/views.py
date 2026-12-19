@@ -17,6 +17,7 @@ from modules.discipline.models import GrievanceTicket
 from modules.events.models import SchoolCalendarEvent
 from modules.examinations.models import StudentExamMark
 from modules.finance.models import StudentFeeInvoice
+from rest_framework.exceptions import PermissionDenied
 from modules.homework.models import HomeworkAssignment
 from modules.hr.models import StaffProfile
 from modules.lms.models import LessonPlan
@@ -604,7 +605,7 @@ class PortalOverviewView(APIView):
     """
     Read-optimized Parent & Student Portal endpoint (`/api/v1/portal/overview/`).
     Strictly scoped to linked children (PARENT) or self (STUDENT).
-    Admin/Staff users receive school-wide preview scoped to their active tenant.
+    Admin users receive school-wide preview scoped to their active tenant.
     """
 
     permission_classes = [IsAuthenticatedTenantMember]
@@ -617,17 +618,15 @@ class PortalOverviewView(APIView):
 
         students_qs = Student.objects.for_school(school.id)
         if membership.user_type == UserType.PARENT:
-            q_filter = Q()
-            if user.phone:
-                q_filter |= Q(guardian_phone=user.phone) | Q(guardian_links__guardian__phone=user.phone)
-            if user.email:
-                q_filter |= Q(guardian_email__iexact=user.email) | Q(guardian_links__guardian__email__iexact=user.email)
-            students_qs = students_qs.filter(q_filter).distinct() if q_filter else students_qs.none()
+            students_qs = students_qs.filter(
+                guardian_links__school=school,
+                guardian_links__guardian__school=school,
+                guardian_links__guardian__user=user,
+            ).distinct()
         elif membership.user_type == UserType.STUDENT:
-            q_filter = Q(user=user)
-            if user.email:
-                q_filter |= Q(guardian_email__iexact=user.email)
-            students_qs = students_qs.filter(q_filter).distinct()
+            students_qs = students_qs.filter(user=user)
+        elif membership.user_type == UserType.STAFF:
+            raise PermissionDenied("Staff cannot preview family records.")
 
         students_list = list(students_qs[:20])
         adm_numbers = [s.admission_number for s in students_list]
@@ -696,11 +695,17 @@ class PortalOverviewView(APIView):
             )
 
         hw_qs = HomeworkAssignment.objects.for_school(school.id)
-        if class_labels and membership.user_type in (UserType.PARENT, UserType.STUDENT):
-            hw_q = Q()
-            for lbl in class_labels:
-                hw_q |= Q(class_section_label__icontains=lbl)
-            hw_qs = hw_qs.filter(hw_q)
+        circular_qs = CircularBroadcast.objects.for_school(school.id)
+        if membership.user_type in (UserType.PARENT, UserType.STUDENT):
+            hw_qs = hw_qs.filter(class_section_label__in=class_labels).exclude(
+                status=HomeworkAssignment.Status.DRAFT
+            )
+            audiences = ["All", "Everyone", "All Parents & Students"]
+            if membership.user_type == UserType.PARENT:
+                audiences.extend(["Parents", "All Parents", "All Parents & Faculty"])
+            else:
+                audiences.extend(["Students", "All Students"])
+            circular_qs = circular_qs.filter(status="Published", audience__in=audiences)
         homework_payload = [
             {
                 "id": str(h.id),
@@ -723,7 +728,7 @@ class PortalOverviewView(APIView):
                 "message_body": c.message_body,
                 "created_at": c.created_at.isoformat(),
             }
-            for c in CircularBroadcast.objects.for_school(school.id)[:15]
+            for c in circular_qs[:15]
         ]
         events = [
             {

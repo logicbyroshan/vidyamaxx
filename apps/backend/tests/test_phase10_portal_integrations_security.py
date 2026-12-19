@@ -19,7 +19,7 @@ from core.organizations.models import CustomerTenant, School
 from core.users.models import Membership, UserType
 from modules.finance.models import StudentFeeInvoice
 from modules.library.models import LibraryBookSummary
-from modules.students.models import Student
+from modules.students.models import Guardian, Student, StudentGuardianLink
 from integrations.sms.services import send_dlt_sms
 from integrations.whatsapp.services import send_whatsapp_template
 from integrations.webhook.services import dispatch_signed_webhook
@@ -39,11 +39,11 @@ def test_portal_parent_isolation_and_operations_detail_crud():
     branch_main = Branch.objects.create(school=school, code="BR-01", name="Main", city="Delhi", is_primary=True)
     branch_sub = Branch.objects.create(school=school, code="BR-02", name="East", city="Noida", is_primary=False)
 
-    Membership.objects.create(user=admin, tenant=tenant, school=school, user_type=UserType.SCHOOL_ADMIN)
+    admin_membership = Membership.objects.create(user=admin, tenant=tenant, school=school, user_type=UserType.SCHOOL_ADMIN)
     Membership.objects.create(user=parent_a, tenant=tenant, school=school, user_type=UserType.PARENT)
     Membership.objects.create(user=parent_b, tenant=tenant, school=school, user_type=UserType.PARENT)
 
-    Student.objects.create(
+    child = Student.objects.create(
         school=school,
         branch=branch_main,
         admission_number="ADM-P10-A",
@@ -67,6 +67,12 @@ def test_portal_parent_isolation_and_operations_detail_crud():
     # Parent A sees ONLY Child A (strict IDOR / guardian isolation)
     c_parent = APIClient()
     c_parent.force_authenticate(user=parent_a)
+    # Matching a phone number alone must not grant access.
+    assert c_parent.get("/api/v1/portal/overview/", **headers).data["children_count"] == 0
+    guardian = Guardian.objects.create(
+        school=school, user=parent_a, full_name=parent_a.full_name, phone=parent_a.phone
+    )
+    StudentGuardianLink.objects.create(school=school, student=child, guardian=guardian)
     portal_res = c_parent.get("/api/v1/portal/overview/", **headers)
     assert portal_res.status_code == 200
     assert portal_res.data["children_count"] == 1
@@ -89,6 +95,11 @@ def test_portal_parent_isolation_and_operations_detail_crud():
 
     del_book_res = c_admin.delete(f"/api/v1/operations/library/books/{book.id}/", **headers)
     assert del_book_res.status_code == 200
+
+    # School administrators cannot change branches. Exercise deletion as platform owner.
+    assert c_admin.delete(f"/api/v1/schools/branches/{branch_sub.id}/", **headers).status_code == 403
+    admin_membership.user_type = UserType.SUPER_ADMIN
+    admin_membership.save(update_fields=["user_type"])
 
     # Primary branch deletion is blocked (400), secondary branch deletion succeeds (200)
     del_prim = c_admin.delete(f"/api/v1/schools/branches/{branch_main.id}/", **headers)
