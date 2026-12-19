@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import ForbiddenActionError
-from common.permissions import HasWorkDivisionAccess, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
+from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from modules.accounting.models import ChartOfAccount
 from .models import FeeReceipt, FeeStructure, FeeTransaction, ScholarshipGrant, StudentFeeInvoice
@@ -127,8 +127,7 @@ class StudentFeeInvoiceListCreateView(APIView):
     work_division = WorkDivision.FEES_FINANCE
     serializer_class = StudentFeeInvoiceSerializer
 
-    def get_permissions(self):
-        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+    permission_classes = [HasWorkDivisionAccess]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -224,8 +223,7 @@ class ScholarshipGrantListCreateView(APIView):
     work_division = WorkDivision.FEES_FINANCE
     serializer_class = ScholarshipGrantSerializer
 
-    def get_permissions(self):
-        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+    permission_classes = [HasWorkDivisionAccess]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -253,8 +251,7 @@ class ChartOfAccountListCreateView(APIView):
     work_division = WorkDivision.FEES_FINANCE
     serializer_class = ChartOfAccountSerializer
 
-    def get_permissions(self):
-        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+    permission_classes = [HasWorkDivisionAccess]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)

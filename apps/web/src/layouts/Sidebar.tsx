@@ -2,6 +2,15 @@ import { Link, useLocation } from '@tanstack/react-router';
 import { cn, VFAvatar } from '@vidyafloww/ui';
 import {
   BarChart3,
+  UserPlus,
+  Wallet,
+  ClipboardCheck,
+  Megaphone,
+  Library,
+  Bus,
+  Bed,
+  Award,
+  Plug,
   BookMarked,
   BookOpenCheck,
   Calendar,
@@ -57,6 +66,20 @@ const NAVIGATION_GROUPS: NavGroup[] = [
       { id: 'academics', labelKey: 'nav.academics', route: '/academics', icon: School },
       { id: 'teaching', labelKey: 'nav.teaching', route: '/teaching', icon: BookOpenCheck },
       { id: 'homework', labelKey: 'nav.homework', route: '/homework', icon: BookMarked },
+    ],
+  },
+  {
+    id: 'school-modules',
+    items: [
+      { id: 'admissions', labelKey: 'nav.admissions', route: '/admissions', icon: UserPlus },
+      { id: 'finance', labelKey: 'nav.finance', route: '/finance', icon: Wallet },
+      { id: 'examinations', labelKey: 'nav.examinations', route: '/examinations', icon: ClipboardCheck },
+      { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone },
+      { id: 'library', labelKey: 'nav.library', route: '/library', icon: Library },
+      { id: 'transport', labelKey: 'nav.transport', route: '/transport', icon: Bus },
+      { id: 'hostel', labelKey: 'nav.hostel', route: '/hostel', icon: Bed },
+      { id: 'certificates', labelKey: 'nav.certificates', route: '/certificates', icon: Award },
+      { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
     ],
   },
   {
@@ -142,7 +165,7 @@ export function Sidebar() {
                 return (
                   <Link
                     key={item.id}
-                    to={item.route}
+                    to={item.route === '/' ? '/dashboard' : item.route}
                     title={!sidebarExpanded ? label : undefined}
                     className={cn(
                       'flex items-center w-full h-9 px-2 justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',

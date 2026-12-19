@@ -44,6 +44,11 @@ export const translations = {
   'nav.management':       { en: 'Management',        hi: 'मैनेजमेंट' },
   'nav.hrManage':         { en: 'HR Manage',         hi: 'स्टाफ एचआर' },
   'nav.designLab':        { en: 'Design Lab',        hi: 'डिजाइन लैब' },
+  'nav.finance': { en: 'Finance', hi: 'वित्त' },
+  'nav.communication': { en: 'Communication', hi: 'संचार' },
+  'nav.library': { en: 'Library', hi: 'पुस्तकालय' },
+  'nav.certificates': { en: 'Certificates', hi: 'प्रमाणपत्र' },
+  'nav.integrations': { en: 'Integrations', hi: 'एकीकरण' },
   'nav.operations':       { en: 'Operations Hub',    hi: 'कैंपस ऑपरेशन्स' },
 
   // ─── COMMON ACTIONS ───────────────────────────────────────────────────────

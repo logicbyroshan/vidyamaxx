@@ -4,7 +4,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from modules.certificates.models import CertificateTemplate, IssuedCertificate
 from modules.documents.models import ComplianceDocumentRecord
@@ -148,13 +148,12 @@ def _make_list_create_view(model_cls, serializer_cls, division):
         work_division = division
         serializer_class = serializer_cls
 
-        def get_permissions(self):
-            return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        permission_classes = [HasWorkDivisionAccess]
 
         @extend_schema(operation_id=f"v1_operations_{slug}_list")
         def get(self, request):
             resolve_user_tenant_context(request, require_school=True)
-            qs = model_cls.objects.for_school(request.school.id)
+            qs = model_cls.objects.for_school(request.school.id).for_branch(getattr(request.branch, 'id', None))
             payload = serializer_cls(qs, many=True).data
             return Response({"success": True, "data": payload, "results": payload})
 
@@ -181,20 +180,25 @@ def _make_detail_view(model_cls, serializer_cls, division):
         work_division = division
         serializer_class = serializer_cls
 
-        def get_permissions(self):
-            return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        permission_classes = [HasWorkDivisionAccess]
 
         @extend_schema(operation_id=f"v1_operations_{slug}_retrieve")
         def get(self, request, pk):
             resolve_user_tenant_context(request, require_school=True)
-            obj = get_object_or_404(model_cls, id=pk, school=request.school)
+            obj = get_object_or_404(
+                model_cls.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None)),
+                id=pk,
+            )
             payload = serializer_cls(obj).data
             return Response({"success": True, "data": payload})
 
         @extend_schema(operation_id=f"v1_operations_{slug}_partial_update")
         def patch(self, request, pk):
             membership = resolve_user_tenant_context(request, require_school=True)
-            obj = get_object_or_404(model_cls, id=pk, school=request.school)
+            obj = get_object_or_404(
+                model_cls.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None)),
+                id=pk,
+            )
             serializer = serializer_cls(obj, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
             obj = serializer.save(updated_by_id=membership.user_id)
@@ -204,7 +208,10 @@ def _make_detail_view(model_cls, serializer_cls, division):
         @extend_schema(operation_id=f"v1_operations_{slug}_destroy")
         def delete(self, request, pk):
             resolve_user_tenant_context(request, require_school=True)
-            obj = get_object_or_404(model_cls, id=pk, school=request.school)
+            obj = get_object_or_404(
+                model_cls.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None)),
+                id=pk,
+            )
             obj.delete()
             return Response({"success": True, "deleted": True, "id": str(pk)}, status=status.HTTP_200_OK)
 

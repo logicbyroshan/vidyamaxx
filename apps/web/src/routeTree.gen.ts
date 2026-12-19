@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TransportRouteImport } from './routes/transport'
 import { Route as TimetableRouteImport } from './routes/timetable'
 import { Route as TeachingRouteImport } from './routes/teaching'
 import { Route as TeachersRouteImport } from './routes/teachers'
@@ -22,14 +23,27 @@ import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LicenseRouteImport } from './routes/license'
+import { Route as LibraryRouteImport } from './routes/library'
+import { Route as IntegrationsRouteImport } from './routes/integrations'
+import { Route as HostelRouteImport } from './routes/hostel'
 import { Route as HomeworkRouteImport } from './routes/homework'
+import { Route as FinanceRouteImport } from './routes/finance'
+import { Route as ExaminationsRouteImport } from './routes/examinations'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ComplaintsRouteImport } from './routes/complaints'
+import { Route as CommunicationRouteImport } from './routes/communication'
+import { Route as CertificatesRouteImport } from './routes/certificates'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as AttendanceRouteImport } from './routes/attendance'
+import { Route as AdmissionsRouteImport } from './routes/admissions'
 import { Route as AcademicsRouteImport } from './routes/academics'
 import { Route as IndexRouteImport } from './routes/index'
 
+const TransportRoute = TransportRouteImport.update({
+  id: '/transport',
+  path: '/transport',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TimetableRoute = TimetableRouteImport.update({
   id: '/timetable',
   path: '/timetable',
@@ -95,9 +109,34 @@ const LicenseRoute = LicenseRouteImport.update({
   path: '/license',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LibraryRoute = LibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IntegrationsRoute = IntegrationsRouteImport.update({
+  id: '/integrations',
+  path: '/integrations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HostelRoute = HostelRouteImport.update({
+  id: '/hostel',
+  path: '/hostel',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HomeworkRoute = HomeworkRouteImport.update({
   id: '/homework',
   path: '/homework',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FinanceRoute = FinanceRouteImport.update({
+  id: '/finance',
+  path: '/finance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExaminationsRoute = ExaminationsRouteImport.update({
+  id: '/examinations',
+  path: '/examinations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -110,6 +149,16 @@ const ComplaintsRoute = ComplaintsRouteImport.update({
   path: '/complaints',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CommunicationRoute = CommunicationRouteImport.update({
+  id: '/communication',
+  path: '/communication',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CertificatesRoute = CertificatesRouteImport.update({
+  id: '/certificates',
+  path: '/certificates',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuditRoute = AuditRouteImport.update({
   id: '/audit',
   path: '/audit',
@@ -118,6 +167,11 @@ const AuditRoute = AuditRouteImport.update({
 const AttendanceRoute = AttendanceRouteImport.update({
   id: '/attendance',
   path: '/attendance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdmissionsRoute = AdmissionsRouteImport.update({
+  id: '/admissions',
+  path: '/admissions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AcademicsRoute = AcademicsRouteImport.update({
@@ -134,11 +188,19 @@ const IndexRoute = IndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
+  '/admissions': typeof AdmissionsRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
+  '/certificates': typeof CertificatesRoute
+  '/communication': typeof CommunicationRoute
   '/complaints': typeof ComplaintsRoute
   '/dashboard': typeof DashboardRoute
+  '/examinations': typeof ExaminationsRoute
+  '/finance': typeof FinanceRoute
   '/homework': typeof HomeworkRoute
+  '/hostel': typeof HostelRoute
+  '/integrations': typeof IntegrationsRoute
+  '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/operations': typeof OperationsRoute
@@ -152,15 +214,24 @@ export interface FileRoutesByFullPath {
   '/teachers': typeof TeachersRoute
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
+  '/transport': typeof TransportRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
+  '/admissions': typeof AdmissionsRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
+  '/certificates': typeof CertificatesRoute
+  '/communication': typeof CommunicationRoute
   '/complaints': typeof ComplaintsRoute
   '/dashboard': typeof DashboardRoute
+  '/examinations': typeof ExaminationsRoute
+  '/finance': typeof FinanceRoute
   '/homework': typeof HomeworkRoute
+  '/hostel': typeof HostelRoute
+  '/integrations': typeof IntegrationsRoute
+  '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/operations': typeof OperationsRoute
@@ -174,16 +245,25 @@ export interface FileRoutesByTo {
   '/teachers': typeof TeachersRoute
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
+  '/transport': typeof TransportRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
+  '/admissions': typeof AdmissionsRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
+  '/certificates': typeof CertificatesRoute
+  '/communication': typeof CommunicationRoute
   '/complaints': typeof ComplaintsRoute
   '/dashboard': typeof DashboardRoute
+  '/examinations': typeof ExaminationsRoute
+  '/finance': typeof FinanceRoute
   '/homework': typeof HomeworkRoute
+  '/hostel': typeof HostelRoute
+  '/integrations': typeof IntegrationsRoute
+  '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/operations': typeof OperationsRoute
@@ -197,17 +277,26 @@ export interface FileRoutesById {
   '/teachers': typeof TeachersRoute
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
+  '/transport': typeof TransportRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/academics'
+    | '/admissions'
     | '/attendance'
     | '/audit'
+    | '/certificates'
+    | '/communication'
     | '/complaints'
     | '/dashboard'
+    | '/examinations'
+    | '/finance'
     | '/homework'
+    | '/hostel'
+    | '/integrations'
+    | '/library'
     | '/license'
     | '/login'
     | '/operations'
@@ -221,15 +310,24 @@ export interface FileRouteTypes {
     | '/teachers'
     | '/teaching'
     | '/timetable'
+    | '/transport'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/academics'
+    | '/admissions'
     | '/attendance'
     | '/audit'
+    | '/certificates'
+    | '/communication'
     | '/complaints'
     | '/dashboard'
+    | '/examinations'
+    | '/finance'
     | '/homework'
+    | '/hostel'
+    | '/integrations'
+    | '/library'
     | '/license'
     | '/login'
     | '/operations'
@@ -243,15 +341,24 @@ export interface FileRouteTypes {
     | '/teachers'
     | '/teaching'
     | '/timetable'
+    | '/transport'
   id:
     | '__root__'
     | '/'
     | '/academics'
+    | '/admissions'
     | '/attendance'
     | '/audit'
+    | '/certificates'
+    | '/communication'
     | '/complaints'
     | '/dashboard'
+    | '/examinations'
+    | '/finance'
     | '/homework'
+    | '/hostel'
+    | '/integrations'
+    | '/library'
     | '/license'
     | '/login'
     | '/operations'
@@ -265,16 +372,25 @@ export interface FileRouteTypes {
     | '/teachers'
     | '/teaching'
     | '/timetable'
+    | '/transport'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcademicsRoute: typeof AcademicsRoute
+  AdmissionsRoute: typeof AdmissionsRoute
   AttendanceRoute: typeof AttendanceRoute
   AuditRoute: typeof AuditRoute
+  CertificatesRoute: typeof CertificatesRoute
+  CommunicationRoute: typeof CommunicationRoute
   ComplaintsRoute: typeof ComplaintsRoute
   DashboardRoute: typeof DashboardRoute
+  ExaminationsRoute: typeof ExaminationsRoute
+  FinanceRoute: typeof FinanceRoute
   HomeworkRoute: typeof HomeworkRoute
+  HostelRoute: typeof HostelRoute
+  IntegrationsRoute: typeof IntegrationsRoute
+  LibraryRoute: typeof LibraryRoute
   LicenseRoute: typeof LicenseRoute
   LoginRoute: typeof LoginRoute
   OperationsRoute: typeof OperationsRoute
@@ -288,10 +404,18 @@ export interface RootRouteChildren {
   TeachersRoute: typeof TeachersRoute
   TeachingRoute: typeof TeachingRoute
   TimetableRoute: typeof TimetableRoute
+  TransportRoute: typeof TransportRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/transport': {
+      id: '/transport'
+      path: '/transport'
+      fullPath: '/transport'
+      preLoaderRoute: typeof TransportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/timetable': {
       id: '/timetable'
       path: '/timetable'
@@ -383,11 +507,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LicenseRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/library': {
+      id: '/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/integrations': {
+      id: '/integrations'
+      path: '/integrations'
+      fullPath: '/integrations'
+      preLoaderRoute: typeof IntegrationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hostel': {
+      id: '/hostel'
+      path: '/hostel'
+      fullPath: '/hostel'
+      preLoaderRoute: typeof HostelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/homework': {
       id: '/homework'
       path: '/homework'
       fullPath: '/homework'
       preLoaderRoute: typeof HomeworkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/finance': {
+      id: '/finance'
+      path: '/finance'
+      fullPath: '/finance'
+      preLoaderRoute: typeof FinanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/examinations': {
+      id: '/examinations'
+      path: '/examinations'
+      fullPath: '/examinations'
+      preLoaderRoute: typeof ExaminationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -404,6 +563,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComplaintsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/communication': {
+      id: '/communication'
+      path: '/communication'
+      fullPath: '/communication'
+      preLoaderRoute: typeof CommunicationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/certificates': {
+      id: '/certificates'
+      path: '/certificates'
+      fullPath: '/certificates'
+      preLoaderRoute: typeof CertificatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/audit': {
       id: '/audit'
       path: '/audit'
@@ -416,6 +589,13 @@ declare module '@tanstack/react-router' {
       path: '/attendance'
       fullPath: '/attendance'
       preLoaderRoute: typeof AttendanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admissions': {
+      id: '/admissions'
+      path: '/admissions'
+      fullPath: '/admissions'
+      preLoaderRoute: typeof AdmissionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/academics': {
@@ -438,11 +618,19 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcademicsRoute: AcademicsRoute,
+  AdmissionsRoute: AdmissionsRoute,
   AttendanceRoute: AttendanceRoute,
   AuditRoute: AuditRoute,
+  CertificatesRoute: CertificatesRoute,
+  CommunicationRoute: CommunicationRoute,
   ComplaintsRoute: ComplaintsRoute,
   DashboardRoute: DashboardRoute,
+  ExaminationsRoute: ExaminationsRoute,
+  FinanceRoute: FinanceRoute,
   HomeworkRoute: HomeworkRoute,
+  HostelRoute: HostelRoute,
+  IntegrationsRoute: IntegrationsRoute,
+  LibraryRoute: LibraryRoute,
   LicenseRoute: LicenseRoute,
   LoginRoute: LoginRoute,
   OperationsRoute: OperationsRoute,
@@ -456,6 +644,7 @@ const rootRouteChildren: RootRouteChildren = {
   TeachersRoute: TeachersRoute,
   TeachingRoute: TeachingRoute,
   TimetableRoute: TimetableRoute,
+  TransportRoute: TransportRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

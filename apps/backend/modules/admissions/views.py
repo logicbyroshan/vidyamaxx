@@ -4,7 +4,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
+from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from modules.academics.models import Section
 from .models import AdmissionApplication, AdmissionEnquiry
@@ -62,7 +62,7 @@ class AdmissionApplicationSerializer(serializers.ModelSerializer):
             "decided_at",
             "created_at",
         ]
-        read_only_fields = ["id", "enrolled_student", "decided_at", "created_at"]
+        read_only_fields = ["id", "stage", "enrolled_student", "decided_at", "created_at"]
 
 
 class ApproveApplicationSerializer(serializers.Serializer):
@@ -80,8 +80,7 @@ class AdmissionEnquiryListCreateView(APIView):
     work_division = WorkDivision.ADMISSIONS
     serializer_class = AdmissionEnquirySerializer
 
-    def get_permissions(self):
-        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+    permission_classes = [HasWorkDivisionAccess]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -103,8 +102,7 @@ class AdmissionApplicationListCreateView(APIView):
     work_division = WorkDivision.ADMISSIONS
     serializer_class = AdmissionApplicationSerializer
 
-    def get_permissions(self):
-        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+    permission_classes = [HasWorkDivisionAccess]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -128,6 +126,9 @@ class AdmissionApplicationListCreateView(APIView):
         if "applied_class_id" in data and "applied_class" not in data:
             data["applied_class"] = data["applied_class_id"]
         serializer = AdmissionApplicationSerializer(data=data)
+        for field in ("academic_session", "applied_class"):
+            relation = serializer.fields[field]
+            relation.queryset = relation.queryset.filter(school=request.school)
         serializer.is_valid(raise_exception=True)
         app_obj = serializer.save(school=request.school, created_by_id=membership.user_id)
         payload = AdmissionApplicationSerializer(app_obj).data
