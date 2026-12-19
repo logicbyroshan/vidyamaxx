@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import ConflictError
-from common.permissions import HasWorkDivisionAccess, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
+from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from platform_services.audit.services import record_audit_event
 from .models import ExaminationCycle, StudentExamMark
@@ -68,8 +68,7 @@ class ExaminationCycleListCreateView(APIView):
     work_division = WorkDivision.EXAMINATIONS
     serializer_class = ExaminationCycleSerializer
 
-    def get_permissions(self):
-        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+    permission_classes = [HasWorkDivisionAccess]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -127,8 +126,7 @@ class StudentExamMarkListCreateView(APIView):
     work_division = WorkDivision.EXAMINATIONS
     serializer_class = StudentExamMarkSerializer
 
-    def get_permissions(self):
-        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+    permission_classes = [HasWorkDivisionAccess]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)

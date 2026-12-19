@@ -169,8 +169,7 @@ class CircularBroadcastListCreateView(APIView):
     work_division = WorkDivision.COMMUNICATION
     serializer_class = CircularBroadcastSerializer
 
-    def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+    permission_classes = [HasWorkDivisionAccess]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)

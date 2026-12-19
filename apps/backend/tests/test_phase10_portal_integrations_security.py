@@ -67,6 +67,12 @@ def test_portal_parent_isolation_and_operations_detail_crud():
     # Parent A sees ONLY Child A (strict IDOR / guardian isolation)
     c_parent = APIClient()
     c_parent.force_authenticate(user=parent_a)
+    for endpoint in (
+        "admissions/applications", "finance/invoices", "examinations/marks",
+        "engagement/circulars", "operations/hostel/allocations",
+        "operations/certificates/issued", "operations/transport/routes", "operations/library/books",
+    ):
+        assert c_parent.get(f"/api/v1/{endpoint}/", **headers).status_code == 403
     # Matching a phone number alone must not grant access.
     assert c_parent.get("/api/v1/portal/overview/", **headers).data["children_count"] == 0
     guardian = Guardian.objects.create(

@@ -366,7 +366,7 @@ export function AppShell() {
 
   const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
   const destination = isFullScreenPage || authStatus === 'authenticated'
-    ? portalRedirect(import.meta.env.VITE_API_URL, window.location.origin, isFullScreenPage, activeUserType)
+    ? portalRedirect(import.meta.env.VITE_API_URL, window.location.origin, isFullScreenPage, activeUserType, location.pathname)
     : null;
   React.useEffect(() => {
     if (destination) window.location.replace(destination);
