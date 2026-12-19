@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './Sidebar';
+import { portalRedirect } from './portalRouting';
 import { Header } from './Header';
 import { CommandPalette } from './CommandPalette';
 import { ToastContainer } from './ToastContainer';
@@ -363,6 +364,15 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleAIDrawer]);
 
+  const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
+  const destination = isFullScreenPage || authStatus === 'authenticated'
+    ? portalRedirect(import.meta.env.VITE_API_URL, window.location.origin, isFullScreenPage, activeUserType)
+    : null;
+  React.useEffect(() => {
+    if (destination) window.location.replace(destination);
+  }, [destination]);
+  if (destination) return null;
+
   if (isFullScreenPage) {
     return (
       <div className="w-full min-h-screen bg-background text-foreground overflow-hidden">
@@ -384,7 +394,6 @@ export function AppShell() {
     );
   }
 
-  const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
   const hasRouteAccess = canAccessRoute(location.pathname, activeUserType, responsibilities);
 
   return (

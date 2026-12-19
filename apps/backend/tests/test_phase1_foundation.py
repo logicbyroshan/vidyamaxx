@@ -258,6 +258,13 @@ def test_scoped_staff_responsibility_and_expiry_and_history(api_client, saas_eco
     assert evaluate_staff_responsibility(
         m_staff, work_division=WorkDivision.ATTENDANCE, action="create", grade_class_id=str(c6), section_id=str(sa)
     )
+    # Omitting one or both restrictions cannot expand access.
+    assert not evaluate_staff_responsibility(
+        m_staff, work_division=WorkDivision.ATTENDANCE, action="create"
+    )
+    assert not evaluate_staff_responsibility(
+        m_staff, work_division=WorkDivision.ATTENDANCE, action="create", grade_class_id=str(c6)
+    )
     # Different class or section must be denied
     assert not evaluate_staff_responsibility(
         m_staff, work_division=WorkDivision.ATTENDANCE, action="create", grade_class_id=str(c7), section_id=str(sa)

@@ -51,7 +51,8 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
                 school = School.objects.select_related("tenant").filter(id=requested_school_id).first()
                 if school:
                     request.school = school
-                    request.membership = platform_membership
+                    membership = platform_membership
+                    request.membership = membership
             if not getattr(request, "membership", None):
                 record_audit_event(
                     school_id=requested_school_id,
@@ -103,8 +104,13 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
                 message="Invalid branch specified for the selected school.",
                 code="INVALID_BRANCH_SCOPE",
             )
-    elif getattr(request, "membership", None) and request.membership.default_branch_id:
-        branch = request.membership.default_branch
+    elif school and membership and membership.default_branch_id:
+        branch = membership.default_branch
+        if branch.school_id != school.id or branch.status != Branch.Status.ACTIVE:
+            raise TenantAccessDeniedError(
+                message="Invalid default branch for the selected school.",
+                code="INVALID_BRANCH_SCOPE",
+            )
 
     request.branch = branch
     set_request_context(
@@ -160,12 +166,10 @@ def evaluate_staff_responsibility(
     now = timezone.now()
     assignments = StaffResponsibilityAssignment.objects.filter(
         membership=membership,
+        school_id=membership.school_id,
         work_division=work_division,
         revoked_at__isnull=True,
         valid_from__lte=now,
-    ).filter(
-        # null valid_until or valid_until > now
-        **{}
     )
 
     for a in assignments:
@@ -175,15 +179,15 @@ def evaluate_staff_responsibility(
             continue
         if action not in (a.actions or []) and "manage" not in (a.actions or []):
             continue
-        if branch_id and a.branch_ids and str(branch_id) not in [str(x) for x in a.branch_ids]:
-            continue
-        if grade_class_id and a.grade_class_ids and str(grade_class_id) not in [str(x) for x in a.grade_class_ids]:
-            continue
-        if section_id and a.section_ids and str(section_id) not in [str(x) for x in a.section_ids]:
-            continue
-        if subject_id and a.subject_ids and str(subject_id) not in [str(x) for x in a.subject_ids]:
-            continue
-        if student_id and a.student_ids and str(student_id) not in [str(x) for x in a.student_ids]:
+        # A restricted assignment cannot authorize an unscoped request.
+        scopes = (
+            (branch_id, a.branch_ids),
+            (grade_class_id, a.grade_class_ids),
+            (section_id, a.section_ids),
+            (subject_id, a.subject_ids),
+            (student_id, a.student_ids),
+        )
+        if any(allowed and (value is None or str(value) not in map(str, allowed)) for value, allowed in scopes):
             continue
         return True
 
