@@ -193,6 +193,7 @@ class StudentLifecycleEvent(TenantScopedModel):
         TRANSFERRED = "TRANSFERRED", "Transferred"
         WITHDRAWN = "WITHDRAWN", "Withdrawn"
         READMITTED = "READMITTED", "Re-Admitted"
+        GRADUATED = "GRADUATED", "Graduated"
 
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="lifecycle_events")
     event_type = models.CharField(max_length=25, choices=EventType.choices)
@@ -205,6 +206,21 @@ class StudentLifecycleEvent(TenantScopedModel):
     class Meta:
         db_table = "students_lifecycle_event"
         ordering = ["-created_at"]
+
+
+class AlumniRecord(TenantScopedModel):
+    class Outcome(models.TextChoices):
+        UNKNOWN = "unknown", "Unknown"
+        SEEKING = "seeking", "Seeking work"
+        STUDYING = "studying", "Further studies"
+        PLACED = "placed", "Employed"
+
+    student = models.OneToOneField(Student, on_delete=models.PROTECT, related_name="alumni_record")
+    graduated_on = models.DateField()
+    final_class = models.CharField(max_length=100, blank=True)
+    outcome = models.CharField(max_length=16, choices=Outcome.choices, default=Outcome.UNKNOWN)
+    organization = models.CharField(max_length=150, blank=True)
+    position = models.CharField(max_length=120, blank=True)
 
 
 class StudentDossierFieldConfig(TenantScopedModel):

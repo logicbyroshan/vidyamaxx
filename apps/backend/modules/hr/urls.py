@@ -1,8 +1,47 @@
 from django.urls import path
-from .views import StaffDetailView, StaffDossierFieldListCreateView, StaffListCreateView
+from .views import (
+    PayrollRunAddPayslipView,
+    PayrollRunDetailView,
+    PayrollRunFinalizeView,
+    PayrollRunListCreateView,
+    PayslipDetailView,
+    PayslipLineItemCreateView,
+    PayslipLineItemDeleteView,
+    StaffDetailView,
+    StaffDossierFieldListCreateView,
+    StaffListCreateView,
+)
 
 urlpatterns = [
     path("", StaffListCreateView.as_view(), name="staff-list-create"),
     path("<uuid:pk>/", StaffDetailView.as_view(), name="staff-detail"),
     path("dossier-fields/", StaffDossierFieldListCreateView.as_view(), name="staff-dossier-fields"),
+    # ─── Payroll Ledger (School Admin Only) ─────────────────────────────────
+    path("payroll/runs/", PayrollRunListCreateView.as_view(), name="payroll-run-list-create"),
+    path("payroll/runs/<uuid:run_id>/", PayrollRunDetailView.as_view(), name="payroll-run-detail"),
+    path(
+        "payroll/runs/<uuid:run_id>/payslips/",
+        PayrollRunAddPayslipView.as_view(),
+        name="payroll-run-add-payslip",
+    ),
+    path(
+        "payroll/runs/<uuid:run_id>/finalize/",
+        PayrollRunFinalizeView.as_view(),
+        name="payroll-run-finalize",
+    ),
+    path(
+        "payroll/payslips/<uuid:payslip_id>/",
+        PayslipDetailView.as_view(),
+        name="payroll-payslip-detail",
+    ),
+    path(
+        "payroll/payslips/<uuid:payslip_id>/line-items/",
+        PayslipLineItemCreateView.as_view(),
+        name="payroll-line-item-create",
+    ),
+    path(
+        "payroll/payslips/<uuid:payslip_id>/line-items/<uuid:item_id>/",
+        PayslipLineItemDeleteView.as_view(),
+        name="payroll-line-item-delete",
+    ),
 ]

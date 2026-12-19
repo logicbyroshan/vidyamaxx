@@ -1,19 +1,419 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@vidyafloww/api';
+import {
+  VFBadge,
+  VFButton,
+  VFCard,
+  VFPageContainer,
+  VFTable,
+  VFTableBody,
+  VFTableHead,
+  VFTableRow,
+  VFTabs,
+} from '@vidyafloww/ui';
+import { BookOpen, Plus, RefreshCw, Repeat } from 'lucide-react';
 import CampusRegister from './CampusRegister';
+import { useGlobalStore } from '../stores/globalStore';
+import { useTranslation } from '../hooks/useTranslation';
+
+interface BookRecord {
+  id: string;
+  isbn_or_code: string;
+  title: string;
+  author: string;
+  category: string;
+  total_copies: number;
+  available_copies: number;
+}
+
+interface LoanRecord {
+  id: string;
+  book: string;
+  title: string;
+  admission_number: string;
+  student_name: string;
+  due_date: string;
+  returned_at: string | null;
+  issued_on: string;
+}
+
+type LoanFilter = 'all' | 'active' | 'overdue' | 'returned';
+
+function localIsoDate(offsetDays = 0): string {
+  const date = new Date(Date.now() + offsetDays * 86_400_000);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
+}
+
+function isOverdue(loan: LoanRecord, today: string): boolean {
+  return !loan.returned_at && loan.due_date.slice(0, 10) < today;
+}
 
 export default function Library() {
+  const { lang } = useTranslation();
+  const hi = lang === 'hi';
+
   return (
-    <CampusRegister
-      title={['Library catalogue', 'पुस्तकालय सूची']}
-      path="library/books"
-      limit={['available_copies', 'total_copies']}
-      fields={[
-        ['isbn_or_code', 'ISBN / code', 'आईएसबीएन / कोड', 50],
-        ['title', 'Title', 'शीर्षक', 200],
-        ['author', 'Author', 'लेखक', 150],
-        ['category', 'Category', 'श्रेणी', 80],
-        ['total_copies', 'Total copies', 'कुल प्रतियाँ', 5, 'number'],
-        ['available_copies', 'Available', 'उपलब्ध', 5, 'number'],
+    <VFTabs
+      variant="top-bar"
+      defaultTabId="catalogue"
+      items={[
+        {
+          id: 'catalogue',
+          label: hi ? 'पुस्तकालय सूची' : 'Library catalogue',
+          icon: <BookOpen size={15} />,
+          content: (
+            <CampusRegister
+              title={['Library catalogue', 'पुस्तकालय सूची']}
+              path="library/books"
+              limit={['available_copies', 'total_copies']}
+              fields={[
+                ['isbn_or_code', 'ISBN / code', 'आईएसबीएन / कोड', 50],
+                ['title', 'Title', 'शीर्षक', 200],
+                ['author', 'Author', 'लेखक', 150],
+                ['category', 'Category', 'श्रेणी', 80],
+                ['total_copies', 'Total copies', 'कुल प्रतियाँ', 5, 'number'],
+                ['available_copies', 'Available', 'उपलब्ध', 5, 'number'],
+              ]}
+            />
+          ),
+        },
+        {
+          id: 'circulation',
+          label: hi ? 'निर्गमन एवं वापसी' : 'Circulation',
+          icon: <Repeat size={15} />,
+          content: <CirculationView />,
+        },
       ]}
     />
+  );
+}
+
+function CirculationView() {
+  const membership = useGlobalStore((s) => s.activeMembership);
+  const branch = useGlobalStore((s) => s.activeBranchId);
+
+  if (!membership?.school_id) return null;
+
+  const tenantKey = [membership.id, membership.school_id, branch].join('/');
+  return <CirculationContent key={tenantKey} membershipId={membership.id} schoolId={membership.school_id} branchId={branch} />;
+}
+
+function CirculationContent({
+  membershipId,
+  schoolId,
+  branchId,
+}: {
+  membershipId: string;
+  schoolId: string;
+  branchId: string | null;
+}) {
+  const { lang } = useTranslation();
+  const hi = lang === 'hi';
+  const cache = useQueryClient();
+
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<LoanFilter>('all');
+  const [showIssueForm, setShowIssueForm] = useState(false);
+  const [bookId, setBookId] = useState('');
+  const [admissionNumber, setAdmissionNumber] = useState('');
+  const [dueDate, setDueDate] = useState(() => localIsoDate(14));
+
+  const booksScope = [membershipId, schoolId, branchId, 'library/books'].join('/');
+  const booksQueryKey = ['campus-register', booksScope];
+  const loansQueryKey = ['library-loans', membershipId, schoolId, branchId];
+
+  const loans = useQuery({
+    queryKey: loansQueryKey,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<{ results: LoanRecord[] }>('/api/v1/operations/library/loans/', { signal })).data.results,
+  });
+
+  const books = useQuery({
+    queryKey: booksQueryKey,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<{ results: BookRecord[] }>('/api/v1/operations/library/books/', { signal })).data.results,
+  });
+
+  const issueLoan = useMutation({
+    mutationFn: async () => {
+      await apiClient.post('/api/v1/operations/library/loans/', {
+        book: bookId,
+        admission_number: admissionNumber.trim(),
+        due_date: dueDate,
+      });
+    },
+    onSuccess: async () => {
+      setShowIssueForm(false);
+      setBookId('');
+      setAdmissionNumber('');
+      setDueDate(localIsoDate(14));
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: loansQueryKey }),
+        cache.invalidateQueries({ queryKey: ['campus-register'] }),
+      ]);
+    },
+  });
+
+  const returnLoan = useMutation({
+    mutationFn: async (loanId: string) => {
+      await apiClient.post(`/api/v1/operations/library/loans/${loanId}/return/`, {});
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: loansQueryKey }),
+        cache.invalidateQueries({ queryKey: ['campus-register'] }),
+      ]);
+    },
+  });
+
+  const today = localIsoDate(0);
+  const allLoans = loans.data ?? [];
+  const overdueCount = allLoans.filter((loan) => isOverdue(loan, today)).length;
+  const activeCount = allLoans.filter((loan) => !loan.returned_at).length;
+  const returnedCount = allLoans.filter((loan) => Boolean(loan.returned_at)).length;
+
+  const query = search.trim().toLowerCase();
+  const visibleLoans = allLoans.filter((loan) => {
+    const overdue = isOverdue(loan, today);
+    if (filter === 'active' && loan.returned_at) return false;
+    if (filter === 'overdue' && !overdue) return false;
+    if (filter === 'returned' && !loan.returned_at) return false;
+    if (!query) return true;
+    return [loan.title, loan.admission_number, loan.student_name, loan.issued_on, loan.due_date].some((val) =>
+      String(val ?? '')
+        .toLowerCase()
+        .includes(query),
+    );
+  });
+
+  const availableBooks = books.data ?? [];
+  const inputClass =
+    'w-full rounded-[4px] border border-border bg-background px-3 py-2 text-sm font-normal focus:outline-primary';
+
+  const openIssueForm = () => {
+    issueLoan.reset();
+    setShowIssueForm(true);
+  };
+
+  const closeIssueForm = () => {
+    issueLoan.reset();
+    setShowIssueForm(false);
+  };
+
+  const filterButtons: { id: LoanFilter; label: string; count: number }[] = [
+    { id: 'all', label: hi ? 'सभी' : 'All', count: allLoans.length },
+    { id: 'active', label: hi ? 'जारी' : 'Active', count: activeCount },
+    { id: 'overdue', label: hi ? 'अतिदेय' : 'Overdue', count: overdueCount },
+    { id: 'returned', label: hi ? 'वापस' : 'Returned', count: returnedCount },
+  ];
+
+  return (
+    <VFPageContainer className="space-y-4">
+      <header className="flex items-center gap-3">
+        <h1 className="mr-auto text-2xl font-bold">{hi ? 'पुस्तक निर्गमन एवं वापसी' : 'Library circulation'}</h1>
+        <VFButton
+          variant="outline"
+          size="sm"
+          disabled={loans.isFetching}
+          onClick={() => void loans.refetch()}
+          leftIcon={<RefreshCw size={14} />}
+        >
+          {hi ? 'रीफ़्रेश करें' : 'Refresh'}
+        </VFButton>
+        <VFButton
+          size="sm"
+          leftIcon={<Plus size={14} />}
+          disabled={showIssueForm || books.isLoading}
+          onClick={openIssueForm}
+        >
+          {hi ? 'पुस्तक जारी करें' : 'Issue book'}
+        </VFButton>
+      </header>
+
+      {showIssueForm && (
+        <VFCard title={hi ? 'पुस्तक जारी करें' : 'Issue book'}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!issueLoan.isPending && bookId && admissionNumber.trim() && dueDate) {
+                issueLoan.mutate();
+              }
+            }}
+          >
+            <fieldset disabled={issueLoan.isPending} className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <label className="grid gap-1 text-sm font-semibold">
+                {hi ? 'पुस्तक' : 'Book'}
+                <select
+                  className={inputClass}
+                  required
+                  value={bookId}
+                  onChange={(e) => setBookId(e.target.value)}
+                >
+                  <option value="">{hi ? 'पुस्तक चुनें' : 'Select a book'}</option>
+                  {availableBooks.map((book) => {
+                    const available = Number(book.available_copies);
+                    return (
+                      <option key={book.id} value={book.id} disabled={available <= 0}>
+                        {book.title} ({book.isbn_or_code}) — {available}/{book.total_copies}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+
+              <label className="grid gap-1 text-sm font-semibold">
+                {hi ? 'प्रवेश संख्या' : 'Admission number'}
+                <input
+                  className={inputClass}
+                  required
+                  type="text"
+                  pattern=".*\S.*"
+                  maxLength={64}
+                  placeholder={hi ? 'जैसे ADM-2026-001' : 'e.g. ADM-2026-001'}
+                  value={admissionNumber}
+                  onChange={(e) => setAdmissionNumber(e.target.value)}
+                />
+              </label>
+
+              <label className="grid gap-1 text-sm font-semibold">
+                {hi ? 'देय तिथि' : 'Due date'}
+                <input
+                  className={inputClass}
+                  required
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                />
+              </label>
+
+              <div className="col-span-full flex items-center justify-end gap-2">
+                {issueLoan.isError && (
+                  <span role="alert" className="mr-auto text-sm text-destructive">
+                    {hi
+                      ? 'पुस्तक जारी नहीं हो सकी। प्रवेश संख्या, उपलब्ध प्रतियाँ और अनुमति जाँचें।'
+                      : 'Unable to issue book. Check admission number, availability, and permissions.'}
+                  </span>
+                )}
+                <VFButton type="button" variant="outline" onClick={closeIssueForm}>
+                  {hi ? 'रद्द करें' : 'Cancel'}
+                </VFButton>
+                <VFButton type="submit" disabled={issueLoan.isPending || !bookId}>
+                  {hi ? 'जारी करें' : 'Issue'}
+                </VFButton>
+              </div>
+            </fieldset>
+          </form>
+        </VFCard>
+      )}
+
+      <VFCard>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <input
+            type="search"
+            className={inputClass + ' max-w-sm'}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label={hi ? 'निर्गमन खोजें' : 'Search loans'}
+            placeholder={hi ? 'पुस्तक, छात्र या प्रवेश संख्या खोजें' : 'Search book, student, or admission no.'}
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {filterButtons.map((btn) => (
+              <VFButton
+                key={btn.id}
+                size="sm"
+                variant={filter === btn.id ? 'primary' : 'outline'}
+                onClick={() => setFilter(btn.id)}
+              >
+                {btn.label} ({btn.count})
+              </VFButton>
+            ))}
+          </div>
+        </div>
+
+        {returnLoan.isError && (
+          <p role="alert" className="mb-3 text-sm text-destructive">
+            {hi ? 'पुस्तक वापसी दर्ज नहीं हो सकी।' : 'Unable to mark book as returned.'}
+          </p>
+        )}
+
+        {loans.isError ? (
+          <p role="alert">{hi ? 'निर्गमन डेटा लोड नहीं हुआ।' : 'Unable to load loans.'}</p>
+        ) : loans.isLoading ? (
+          <p>{hi ? 'लोड हो रहा है…' : 'Loading…'}</p>
+        ) : !visibleLoans.length ? (
+          <p>{hi ? 'कोई निर्गमन प्रविष्टि नहीं मिली।' : 'No loan records found.'}</p>
+        ) : (
+          <VFTable>
+            <VFTableHead>
+              <tr>
+                <th className="p-3">{hi ? 'पुस्तक' : 'Book'}</th>
+                <th className="p-3">{hi ? 'प्रवेश संख्या' : 'Admission no.'}</th>
+                <th className="p-3">{hi ? 'छात्र' : 'Student'}</th>
+                <th className="p-3">{hi ? 'जारी तिथि' : 'Issued on'}</th>
+                <th className="p-3">{hi ? 'देय तिथि' : 'Due date'}</th>
+                <th className="p-3">{hi ? 'स्थिति' : 'Status'}</th>
+                <th className="p-3 text-right">{hi ? 'कार्रवाई' : 'Action'}</th>
+              </tr>
+            </VFTableHead>
+            <VFTableBody>
+              {visibleLoans.map((loan) => {
+                const overdue = isOverdue(loan, today);
+                const returned = Boolean(loan.returned_at);
+                const returningThis = returnLoan.isPending && returnLoan.variables === loan.id;
+
+                return (
+                  <VFTableRow key={loan.id} className={overdue ? 'bg-rose-50/40' : undefined}>
+                    <td className="p-3 font-medium">{loan.title}</td>
+                    <td className="p-3">{loan.admission_number}</td>
+                    <td className="p-3">{loan.student_name}</td>
+                    <td className="p-3">{loan.issued_on?.slice(0, 10)}</td>
+                    <td className="p-3">{loan.due_date?.slice(0, 10)}</td>
+                    <td className="p-3">
+                      {returned ? (
+                        <VFBadge variant="success">
+                          {hi ? 'वापस' : 'Returned'}
+                        </VFBadge>
+                      ) : overdue ? (
+                        <VFBadge variant="danger">
+                          {hi ? 'अतिदेय' : 'Overdue'}
+                        </VFBadge>
+                      ) : (
+                        <VFBadge variant="info">
+                          {hi ? 'जारी' : 'Issued'}
+                        </VFBadge>
+                      )}
+                    </td>
+                    <td className="p-2 text-right">
+                      {!returned && (
+                        <VFButton
+                          size="sm"
+                          variant="outline"
+                          disabled={returnLoan.isPending}
+                          onClick={() => returnLoan.mutate(loan.id)}
+                        >
+                          {returningThis
+                            ? hi
+                              ? 'दर्ज हो रहा है…'
+                              : 'Returning…'
+                            : hi
+                              ? 'वापस करें'
+                              : 'Return'}
+                        </VFButton>
+                      )}
+                    </td>
+                  </VFTableRow>
+                );
+              })}
+            </VFTableBody>
+          </VFTable>
+        )}
+      </VFCard>
+    </VFPageContainer>
   );
 }

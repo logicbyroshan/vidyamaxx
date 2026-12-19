@@ -13,6 +13,7 @@ import { Route as TransportRouteImport } from './routes/transport'
 import { Route as TimetableRouteImport } from './routes/timetable'
 import { Route as TeachingRouteImport } from './routes/teaching'
 import { Route as TeachersRouteImport } from './routes/teachers'
+import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as SurveysRouteImport } from './routes/surveys'
 import { Route as StudentsRouteImport } from './routes/students'
 import { Route as StatisticsRouteImport } from './routes/statistics'
@@ -20,10 +21,12 @@ import { Route as ShortcutsRouteImport } from './routes/shortcuts'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as PayrollRouteImport } from './routes/payroll'
 import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LicenseRouteImport } from './routes/license'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as LeaveRouteImport } from './routes/leave'
 import { Route as IntegrationsRouteImport } from './routes/integrations'
 import { Route as HostelRouteImport } from './routes/hostel'
 import { Route as HomeworkRouteImport } from './routes/homework'
@@ -35,6 +38,7 @@ import { Route as CommunicationRouteImport } from './routes/communication'
 import { Route as CertificatesRouteImport } from './routes/certificates'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as AttendanceRouteImport } from './routes/attendance'
+import { Route as AlumniRouteImport } from './routes/alumni'
 import { Route as AdmissionsRouteImport } from './routes/admissions'
 import { Route as AcademicsRouteImport } from './routes/academics'
 import { Route as IndexRouteImport } from './routes/index'
@@ -57,6 +61,11 @@ const TeachingRoute = TeachingRouteImport.update({
 const TeachersRoute = TeachersRouteImport.update({
   id: '/teachers',
   path: '/teachers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TasksRoute = TasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SurveysRoute = SurveysRouteImport.update({
@@ -94,6 +103,11 @@ const ReportsRoute = ReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PayrollRoute = PayrollRouteImport.update({
+  id: '/payroll',
+  path: '/payroll',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OperationsRoute = OperationsRouteImport.update({
   id: '/operations',
   path: '/operations',
@@ -112,6 +126,11 @@ const LicenseRoute = LicenseRouteImport.update({
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaveRoute = LeaveRouteImport.update({
+  id: '/leave',
+  path: '/leave',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IntegrationsRoute = IntegrationsRouteImport.update({
@@ -169,6 +188,11 @@ const AttendanceRoute = AttendanceRouteImport.update({
   path: '/attendance',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AlumniRoute = AlumniRouteImport.update({
+  id: '/alumni',
+  path: '/alumni',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdmissionsRoute = AdmissionsRouteImport.update({
   id: '/admissions',
   path: '/admissions',
@@ -189,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
   '/admissions': typeof AdmissionsRoute
+  '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
   '/certificates': typeof CertificatesRoute
@@ -200,10 +225,12 @@ export interface FileRoutesByFullPath {
   '/homework': typeof HomeworkRoute
   '/hostel': typeof HostelRoute
   '/integrations': typeof IntegrationsRoute
+  '/leave': typeof LeaveRoute
   '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/operations': typeof OperationsRoute
+  '/payroll': typeof PayrollRoute
   '/reports': typeof ReportsRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
@@ -211,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/statistics': typeof StatisticsRoute
   '/students': typeof StudentsRoute
   '/surveys': typeof SurveysRoute
+  '/tasks': typeof TasksRoute
   '/teachers': typeof TeachersRoute
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
@@ -220,6 +248,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
   '/admissions': typeof AdmissionsRoute
+  '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
   '/certificates': typeof CertificatesRoute
@@ -231,10 +260,12 @@ export interface FileRoutesByTo {
   '/homework': typeof HomeworkRoute
   '/hostel': typeof HostelRoute
   '/integrations': typeof IntegrationsRoute
+  '/leave': typeof LeaveRoute
   '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/operations': typeof OperationsRoute
+  '/payroll': typeof PayrollRoute
   '/reports': typeof ReportsRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
@@ -242,6 +273,7 @@ export interface FileRoutesByTo {
   '/statistics': typeof StatisticsRoute
   '/students': typeof StudentsRoute
   '/surveys': typeof SurveysRoute
+  '/tasks': typeof TasksRoute
   '/teachers': typeof TeachersRoute
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
@@ -252,6 +284,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
   '/admissions': typeof AdmissionsRoute
+  '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
   '/certificates': typeof CertificatesRoute
@@ -263,10 +296,12 @@ export interface FileRoutesById {
   '/homework': typeof HomeworkRoute
   '/hostel': typeof HostelRoute
   '/integrations': typeof IntegrationsRoute
+  '/leave': typeof LeaveRoute
   '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/operations': typeof OperationsRoute
+  '/payroll': typeof PayrollRoute
   '/reports': typeof ReportsRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
@@ -274,6 +309,7 @@ export interface FileRoutesById {
   '/statistics': typeof StatisticsRoute
   '/students': typeof StudentsRoute
   '/surveys': typeof SurveysRoute
+  '/tasks': typeof TasksRoute
   '/teachers': typeof TeachersRoute
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
@@ -285,6 +321,7 @@ export interface FileRouteTypes {
     | '/'
     | '/academics'
     | '/admissions'
+    | '/alumni'
     | '/attendance'
     | '/audit'
     | '/certificates'
@@ -296,10 +333,12 @@ export interface FileRouteTypes {
     | '/homework'
     | '/hostel'
     | '/integrations'
+    | '/leave'
     | '/library'
     | '/license'
     | '/login'
     | '/operations'
+    | '/payroll'
     | '/reports'
     | '/security'
     | '/settings'
@@ -307,6 +346,7 @@ export interface FileRouteTypes {
     | '/statistics'
     | '/students'
     | '/surveys'
+    | '/tasks'
     | '/teachers'
     | '/teaching'
     | '/timetable'
@@ -316,6 +356,7 @@ export interface FileRouteTypes {
     | '/'
     | '/academics'
     | '/admissions'
+    | '/alumni'
     | '/attendance'
     | '/audit'
     | '/certificates'
@@ -327,10 +368,12 @@ export interface FileRouteTypes {
     | '/homework'
     | '/hostel'
     | '/integrations'
+    | '/leave'
     | '/library'
     | '/license'
     | '/login'
     | '/operations'
+    | '/payroll'
     | '/reports'
     | '/security'
     | '/settings'
@@ -338,6 +381,7 @@ export interface FileRouteTypes {
     | '/statistics'
     | '/students'
     | '/surveys'
+    | '/tasks'
     | '/teachers'
     | '/teaching'
     | '/timetable'
@@ -347,6 +391,7 @@ export interface FileRouteTypes {
     | '/'
     | '/academics'
     | '/admissions'
+    | '/alumni'
     | '/attendance'
     | '/audit'
     | '/certificates'
@@ -358,10 +403,12 @@ export interface FileRouteTypes {
     | '/homework'
     | '/hostel'
     | '/integrations'
+    | '/leave'
     | '/library'
     | '/license'
     | '/login'
     | '/operations'
+    | '/payroll'
     | '/reports'
     | '/security'
     | '/settings'
@@ -369,6 +416,7 @@ export interface FileRouteTypes {
     | '/statistics'
     | '/students'
     | '/surveys'
+    | '/tasks'
     | '/teachers'
     | '/teaching'
     | '/timetable'
@@ -379,6 +427,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcademicsRoute: typeof AcademicsRoute
   AdmissionsRoute: typeof AdmissionsRoute
+  AlumniRoute: typeof AlumniRoute
   AttendanceRoute: typeof AttendanceRoute
   AuditRoute: typeof AuditRoute
   CertificatesRoute: typeof CertificatesRoute
@@ -390,10 +439,12 @@ export interface RootRouteChildren {
   HomeworkRoute: typeof HomeworkRoute
   HostelRoute: typeof HostelRoute
   IntegrationsRoute: typeof IntegrationsRoute
+  LeaveRoute: typeof LeaveRoute
   LibraryRoute: typeof LibraryRoute
   LicenseRoute: typeof LicenseRoute
   LoginRoute: typeof LoginRoute
   OperationsRoute: typeof OperationsRoute
+  PayrollRoute: typeof PayrollRoute
   ReportsRoute: typeof ReportsRoute
   SecurityRoute: typeof SecurityRoute
   SettingsRoute: typeof SettingsRoute
@@ -401,6 +452,7 @@ export interface RootRouteChildren {
   StatisticsRoute: typeof StatisticsRoute
   StudentsRoute: typeof StudentsRoute
   SurveysRoute: typeof SurveysRoute
+  TasksRoute: typeof TasksRoute
   TeachersRoute: typeof TeachersRoute
   TeachingRoute: typeof TeachingRoute
   TimetableRoute: typeof TimetableRoute
@@ -435,6 +487,13 @@ declare module '@tanstack/react-router' {
       path: '/teachers'
       fullPath: '/teachers'
       preLoaderRoute: typeof TeachersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tasks': {
+      id: '/tasks'
+      path: '/tasks'
+      fullPath: '/tasks'
+      preLoaderRoute: typeof TasksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/surveys': {
@@ -486,6 +545,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/payroll': {
+      id: '/payroll'
+      path: '/payroll'
+      fullPath: '/payroll'
+      preLoaderRoute: typeof PayrollRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/operations': {
       id: '/operations'
       path: '/operations'
@@ -512,6 +578,13 @@ declare module '@tanstack/react-router' {
       path: '/library'
       fullPath: '/library'
       preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leave': {
+      id: '/leave'
+      path: '/leave'
+      fullPath: '/leave'
+      preLoaderRoute: typeof LeaveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/integrations': {
@@ -591,6 +664,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AttendanceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/alumni': {
+      id: '/alumni'
+      path: '/alumni'
+      fullPath: '/alumni'
+      preLoaderRoute: typeof AlumniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admissions': {
       id: '/admissions'
       path: '/admissions'
@@ -619,6 +699,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcademicsRoute: AcademicsRoute,
   AdmissionsRoute: AdmissionsRoute,
+  AlumniRoute: AlumniRoute,
   AttendanceRoute: AttendanceRoute,
   AuditRoute: AuditRoute,
   CertificatesRoute: CertificatesRoute,
@@ -630,10 +711,12 @@ const rootRouteChildren: RootRouteChildren = {
   HomeworkRoute: HomeworkRoute,
   HostelRoute: HostelRoute,
   IntegrationsRoute: IntegrationsRoute,
+  LeaveRoute: LeaveRoute,
   LibraryRoute: LibraryRoute,
   LicenseRoute: LicenseRoute,
   LoginRoute: LoginRoute,
   OperationsRoute: OperationsRoute,
+  PayrollRoute: PayrollRoute,
   ReportsRoute: ReportsRoute,
   SecurityRoute: SecurityRoute,
   SettingsRoute: SettingsRoute,
@@ -641,6 +724,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatisticsRoute: StatisticsRoute,
   StudentsRoute: StudentsRoute,
   SurveysRoute: SurveysRoute,
+  TasksRoute: TasksRoute,
   TeachersRoute: TeachersRoute,
   TeachingRoute: TeachingRoute,
   TimetableRoute: TimetableRoute,

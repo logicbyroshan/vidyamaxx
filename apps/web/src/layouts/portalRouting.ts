@@ -2,6 +2,10 @@ import { normalizeUserType, ROLE_TIERS, type UserTier } from '@vidyafloww/consta
 
 const main = 'https://vidyafloww.com';
 export const moduleHosts = new Map([
+  ['/alumni', 'https://alumni.vidyafloww.com'],
+  ['/leave', 'https://leave.vidyafloww.com'],
+  ['/tasks', 'https://tasks.vidyafloww.com'],
+  ['/payroll', 'https://payroll.vidyafloww.com'],
   ['/admissions', 'https://admissions.vidyafloww.com'],
   ['/finance', 'https://pay.vidyafloww.com'],
   ['/examinations', 'https://exams.vidyafloww.com'],

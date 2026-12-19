@@ -1,4 +1,6 @@
-from django.urls import path
+from django.urls import include, path
+from modules.library.views import LoansView, ReturnView
+from .personal_tasks import TaskDetail, TaskList
 from .views import (
     CertificateTemplateDetailView,
     CertificateTemplateListCreateView,
@@ -25,6 +27,13 @@ from .views import (
 )
 
 urlpatterns = [
+    path("leave/", include("modules.welfare.urls")),
+    path("tasks/", TaskList.as_view()),
+    path("tasks/<uuid:pk>/", TaskDetail.as_view()),
+    path("hostel/", include("modules.hostel.urls")),
+    path("transport/", include("modules.transport.urls")),
+    path("library/loans/", LoansView.as_view()),
+    path("library/loans/<uuid:pk>/return/", ReturnView.as_view()),
     path("certificates/templates/", CertificateTemplateListCreateView.as_view(), name="ops-cert-templates"),
     path("certificates/templates/<uuid:pk>/", CertificateTemplateDetailView.as_view(), name="ops-cert-template-detail"),
     path("certificates/issued/", IssuedCertificateListCreateView.as_view(), name="ops-cert-issued"),

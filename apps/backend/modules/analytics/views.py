@@ -646,6 +646,11 @@ class PortalOverviewView(APIView):
                 if len(marks_by_adm[m.admission_number]) < 15:
                     marks_by_adm[m.admission_number].append(m)
 
+        from .campus import family_campus_records
+
+        campus = family_campus_records(school, students_list) if membership.user_type in (
+            UserType.PARENT, UserType.STUDENT
+        ) else {}
         children_payload = []
         for s in students_list:
             att_qs = att_by_adm.get(s.admission_number, [])
@@ -653,6 +658,7 @@ class PortalOverviewView(APIView):
             marks_qs = marks_by_adm.get(s.admission_number, [])
             children_payload.append(
                 {
+                    **campus.get(s.pk, {}),
                     "id": str(s.id),
                     "admission_number": s.admission_number,
                     "full_name": s.full_name,

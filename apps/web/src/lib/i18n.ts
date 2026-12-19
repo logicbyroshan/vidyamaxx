@@ -49,6 +49,10 @@ export const translations = {
   'nav.library': { en: 'Library', hi: 'पुस्तकालय' },
   'nav.certificates': { en: 'Certificates', hi: 'प्रमाणपत्र' },
   'nav.integrations': { en: 'Integrations', hi: 'एकीकरण' },
+  'nav.payroll': { en: 'Payroll', hi: 'वेतन प्रबंधन' },
+  'nav.tasks': { en: 'My tasks', hi: 'मेरे कार्य' },
+  'nav.leave': { en: 'Staff leave', hi: 'कर्मचारी अवकाश' },
+  'nav.alumni': { en: 'Alumni', hi: 'पूर्व छात्र' },
   'nav.operations':       { en: 'Operations Hub',    hi: 'कैंपस ऑपरेशन्स' },
 
   // ─── COMMON ACTIONS ───────────────────────────────────────────────────────

@@ -18,3 +18,12 @@ class TransportRouteRecord(TenantScopedModel):
     class Meta:
         db_table = "transport_route_record"
         ordering = ["route_code"]
+
+
+class TransportPass(TenantScopedModel):
+    route = models.ForeignKey(TransportRouteRecord, related_name="passes", on_delete=models.PROTECT)
+    student = models.OneToOneField("students.Student", on_delete=models.PROTECT)
+    stop = models.CharField(max_length=120)
+
+    class Meta:
+        ordering = ["route__route_code", "student__admission_number"]

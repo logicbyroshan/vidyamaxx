@@ -13,6 +13,9 @@ interface Overview {
     class_section: string;
     attendance_pct: string;
     gpa: string;
+    library_loans?: { title: string; due_date: string }[];
+    transport?: { route: string; stop: string } | null;
+    hostel?: { block: string; room: string } | null;
     recent_attendance: { date: string; status: string }[];
     invoices: { invoice_number: string; due_amount_inr: string }[];
     exam_marks: { subject_name: string; obtained_marks: string; max_marks: string }[];
@@ -135,6 +138,17 @@ export function FamilyDashboard() {
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
+            {panel(
+              hi ? 'पुस्तकें और वापसी तिथि' : 'Books on loan and due dates',
+              (child.library_loans ?? []).map((loan) => [loan.title, date(loan.due_date)]),
+            )}
+            {panel(
+              hi ? 'परिवहन और छात्रावास' : 'Transport and hostel',
+              [
+                ...(child.transport ? [[child.transport.route, child.transport.stop] as [string, string]] : []),
+                ...(child.hostel ? [[child.hostel.block, child.hostel.room] as [string, string]] : []),
+              ],
+            )}
             {panel(
               hi ? 'गृहकार्य' : 'Homework',
               data.homework
