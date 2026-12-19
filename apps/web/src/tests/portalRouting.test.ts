@@ -13,7 +13,8 @@ it.each([...moduleHosts])('limits %s to authorized workspaces', (path, host) => 
   expect(portalRedirect(api, host, false, 'PARENT', path)).toBe('https://portal.vidyafloww.com/');
   expect(portalRedirect(api, host, true)).toBe(main + '/login');
   expect(canAccessRoute(path, 'SCHOOL_ADMIN')).toBe(true);
-  for (const role of ['PARENT', 'STUDENT', 'STAFF', 'SUPER_ADMIN']) {
+  expect(canAccessRoute(path, 'STAFF')).toBe(['/leave', '/tasks'].includes(path));
+  for (const role of ['PARENT', 'STUDENT', 'SUPER_ADMIN']) {
     expect(canAccessRoute(path, role)).toBe(false);
   }
 });

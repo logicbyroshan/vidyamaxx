@@ -1,4 +1,5 @@
 from django.urls import path
+from .alumni import AlumniDirectory, AlumniPlacement
 from .views import (
     StudentDetailView,
     StudentDossierFieldListCreateView,
@@ -9,6 +10,8 @@ from .views import (
 )
 
 urlpatterns = [
+    path("alumni/", AlumniDirectory.as_view(), name="alumni-directory"),
+    path("alumni/<uuid:pk>/", AlumniPlacement.as_view(), name="alumni-placement"),
     path("", StudentListCreateView.as_view(), name="student-list-create"),
     path("dossier-fields/", StudentDossierFieldListCreateView.as_view(), name="student-dossier-fields"),
     path("<uuid:pk>/", StudentDetailView.as_view(), name="student-detail"),

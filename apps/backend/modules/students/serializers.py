@@ -44,6 +44,11 @@ class StudentLifecycleEventSerializer(serializers.ModelSerializer):
 
 
 class StudentSerializer(serializers.ModelSerializer):
+    def validate_status(self, value):
+        if value == Student.Status.GRADUATED and getattr(self.instance, "status", None) != value:
+            raise serializers.ValidationError("Use the alumni graduation workflow.")
+        return value
+
     class Meta:
         model = Student
         fields = [

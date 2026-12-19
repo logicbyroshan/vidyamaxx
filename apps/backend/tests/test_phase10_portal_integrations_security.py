@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import json
 from datetime import date
+from django.utils import timezone
 from decimal import Decimal
 import pytest
 from rest_framework.test import APIClient
@@ -101,6 +102,35 @@ def test_portal_parent_isolation_and_operations_detail_crud():
 
     del_book_res = c_admin.delete(f"/api/v1/operations/library/books/{book.id}/", **headers)
     assert del_book_res.status_code == 200
+
+    loans = "/api/v1/operations/library/loans/"
+    copy = LibraryBookSummary.objects.create(
+        school=school, isbn_or_code="LOAN", title="Test volume", total_copies=1, available_copies=1
+    )
+    checkout = {
+        "book": str(copy.pk), "admission_number": child.admission_number,
+        "due_date": timezone.localdate().isoformat(),
+    }
+    assert c_parent.get(loans, **headers).status_code == 403
+    assert c_parent.post(loans, checkout, format="json", **headers).status_code == 403
+    issued = c_admin.post(loans, checkout, format="json", **headers)
+    assert issued.status_code == 201
+    overview = c_parent.get("/api/v1/portal/overview/", **headers).data
+    assert overview["children"][0]["library_loans"][0]["title"] == copy.title
+    assert c_admin.get(loans, **headers).data["results"][0]["student_name"] == child.full_name
+    assert c_admin.post(loans, checkout, format="json", **headers).status_code == 400
+    copy.refresh_from_db()
+    assert copy.available_copies == 0
+    detail = f"/api/v1/operations/library/books/{copy.pk}/"
+    assert c_admin.patch(detail, {"available_copies": 1}, format="json", **headers).status_code == 400
+    assert c_admin.delete(detail, **headers).status_code == 400
+    checkin = f"{loans}{issued.data['data']['id']}/return/"
+    assert c_admin.post(checkin, **headers).status_code == 200
+    overview = c_parent.get("/api/v1/portal/overview/", **headers).data
+    assert overview["children"][0]["library_loans"] == []
+    assert c_admin.post(checkin, **headers).status_code == 400
+    copy.refresh_from_db()
+    assert copy.available_copies == 1
 
     # School administrators cannot change branches. Exercise deletion as platform owner.
     assert c_admin.delete(f"/api/v1/schools/branches/{branch_sub.id}/", **headers).status_code == 403

@@ -106,3 +106,107 @@ class StaffDossierFieldConfig(TenantScopedModel):
         constraints = [
             models.UniqueConstraint(fields=["school", "field_key"], name="uq_staff_dossier_school_key")
         ]
+
+
+class PayrollRun(TenantScopedModel):
+    """
+    Monthly payroll ledger run scoped to a school and branch.
+    Tracks draft -> finalized lifecycle only; never initiates bank or money transfers.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        FINALIZED = "FINALIZED", "Finalized"
+
+    period_year = models.PositiveSmallIntegerField(db_index=True)
+    period_month = models.PositiveSmallIntegerField(db_index=True)
+    period_label = models.CharField(max_length=40)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    notes = models.TextField(blank=True, default="")
+    total_staff_count = models.PositiveIntegerField(default=0)
+    total_gross_inr = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    total_deductions_inr = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    total_net_pay_inr = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    finalized_at = models.DateTimeField(null=True, blank=True)
+    finalized_by_id = models.UUIDField(null=True, blank=True)
+    finalized_by_name = models.CharField(max_length=150, blank=True, default="")
+
+    class Meta:
+        db_table = "hr_payroll_run"
+        ordering = ["-period_year", "-period_month", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "branch", "period_year", "period_month"],
+                condition=models.Q(branch__isnull=False),
+                name="uq_payroll_run_school_branch_period",
+            ),
+            models.UniqueConstraint(
+                fields=["school", "period_year", "period_month"],
+                condition=models.Q(branch__isnull=True),
+                name="uq_payroll_run_school_null_branch_period",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Payroll {self.period_label} [{self.status}]"
+
+
+class Payslip(TenantScopedModel):
+    """
+    Individual staff payslip within a PayrollRun.
+    Captures employee snapshot and ledger totals; becomes immutable once finalized.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        FINALIZED = "FINALIZED", "Finalized"
+
+    payroll_run = models.ForeignKey(PayrollRun, on_delete=models.CASCADE, related_name="payslips")
+    staff = models.ForeignKey(StaffProfile, on_delete=models.PROTECT, related_name="payslips")
+    payslip_number = models.CharField(max_length=64, db_index=True)
+    employee_code = models.CharField(max_length=40)
+    staff_name = models.CharField(max_length=150)
+    designation_title = models.CharField(max_length=120, blank=True, default="")
+    department_name = models.CharField(max_length=120, blank=True, default="")
+    bank_account_masked = models.CharField(max_length=40, blank=True, default="")
+    base_salary_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    total_earnings_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    total_deductions_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    net_pay_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    remarks = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    finalized_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "hr_payslip"
+        ordering = ["employee_code", "staff_name"]
+        constraints = [
+            models.UniqueConstraint(fields=["payroll_run", "staff"], name="uq_payslip_run_staff"),
+            models.UniqueConstraint(fields=["school", "payslip_number"], name="uq_payslip_school_number"),
+        ]
+
+    def __str__(self):
+        return f"{self.payslip_number} ({self.staff_name})"
+
+
+class PayslipLineItem(TenantScopedModel):
+    """
+    Manual earning or deduction line item attached to a draft Payslip.
+    """
+
+    class ItemType(models.TextChoices):
+        EARNING = "EARNING", "Earning"
+        DEDUCTION = "DEDUCTION", "Deduction"
+
+    payslip = models.ForeignKey(Payslip, on_delete=models.CASCADE, related_name="line_items")
+    item_type = models.CharField(max_length=20, choices=ItemType.choices, db_index=True)
+    label = models.CharField(max_length=120)
+    amount_inr = models.DecimalField(max_digits=12, decimal_places=2)
+    notes = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        db_table = "hr_payslip_line_item"
+        ordering = ["item_type", "created_at"]
+
+    def __str__(self):
+        return f"{self.item_type}: {self.label} ({self.amount_inr})"

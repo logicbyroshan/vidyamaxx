@@ -119,13 +119,11 @@ class AttendanceBulkMarkView(APIView):
 class LeaveApplicationListCreateView(APIView):
     work_division = WorkDivision.ATTENDANCE
     serializer_class = LeaveApplicationSerializer
-
-    def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+    permission_classes = [HasWorkDivisionAccess]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = LeaveApplication.objects.for_school(request.school.id)
+        qs = LeaveApplication.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None))
         payload = LeaveApplicationSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
@@ -153,7 +151,10 @@ class LeaveApplicationDecideView(APIView):
 
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        leave_app = get_object_or_404(LeaveApplication, id=pk, school=request.school)
+        leave_app = get_object_or_404(
+            LeaveApplication.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None)),
+            id=pk,
+        )
         serializer = LeaveDecisionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         updated = decide_leave_application(

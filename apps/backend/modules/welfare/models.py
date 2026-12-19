@@ -26,3 +26,24 @@ class CounsellingRecord(TenantScopedModel):
     class Meta:
         db_table = "welfare_counselling_record"
         ordering = ["-session_date", "-created_at"]
+
+
+class StaffLeave(TenantScopedModel):
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        APPROVED = "approved"
+        REJECTED = "rejected"
+
+    employee = models.ForeignKey("core_users.Membership", on_delete=models.PROTECT)
+    start = models.DateField()
+    end = models.DateField()
+    reason = models.CharField(max_length=500)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    remarks = models.CharField(max_length=255, blank=True)
+    decided_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(end__gte=models.F("start")), name="valid_staff_leave_range")
+        ]

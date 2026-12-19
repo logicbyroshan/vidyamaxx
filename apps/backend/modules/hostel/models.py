@@ -17,3 +17,34 @@ class HostelAllocationRecord(TenantScopedModel):
     class Meta:
         db_table = "hostel_allocation_record"
         ordering = ["hostel_block", "room_number"]
+
+
+class HostelBed(TenantScopedModel):
+    block = models.CharField(max_length=80)
+    room = models.CharField(max_length=30)
+    label = models.CharField(max_length=30)
+
+    class Meta:
+        ordering = ["block", "room", "label"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "branch", "block", "room", "label"], name="unique_branch_bed"
+            ),
+            models.UniqueConstraint(
+                fields=["school", "block", "room", "label"],
+                condition=models.Q(branch__isnull=True), name="unique_school_bed",
+            ),
+        ]
+
+
+class HostelStay(TenantScopedModel):
+    bed = models.ForeignKey(HostelBed, on_delete=models.PROTECT, related_name="stays")
+    student = models.ForeignKey("students.Student", on_delete=models.PROTECT)
+    released_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=[field], condition=models.Q(released_at__isnull=True),
+                                    name=f"unique_active_hostel_{field}")
+            for field in ("bed", "student")
+        ]

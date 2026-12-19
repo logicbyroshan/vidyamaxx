@@ -1,4 +1,6 @@
 from django.shortcuts import get_object_or_404
+from django.db import transaction
+from django.db.models.deletion import ProtectedError
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -58,6 +60,16 @@ class ComplianceDocumentSerializer(serializers.ModelSerializer):
 
 
 class LibraryBookSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        total = attrs.get("total_copies", getattr(self.instance, "total_copies", 10))
+        if self.instance is None:
+            attrs.setdefault("available_copies", total)
+        available = attrs.get("available_copies", getattr(self.instance, "available_copies", 0))
+        on_loan = self.instance.loans.filter(returned_at=None).count() if self.instance else 0
+        if available + on_loan > total:
+            raise serializers.ValidationError("Available and borrowed copies exceed total stock.")
+        return attrs
+
     class Meta:
         model = LibraryBookSummary
         fields = ["id", "isbn_or_code", "title", "author", "category", "total_copies", "available_copies"]
@@ -65,6 +77,15 @@ class LibraryBookSerializer(serializers.ModelSerializer):
 
 
 class TransportRouteSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        if self.instance is None:
+            attrs.setdefault("assigned_students_count", 0)
+        reserved = attrs.get("assigned_students_count", getattr(self.instance, "assigned_students_count", 0))
+        capacity = attrs.get("capacity", getattr(self.instance, "capacity", 40))
+        if reserved + (self.instance.passes.count() if self.instance else 0) > capacity:
+            raise serializers.ValidationError("Reserved seats and transport passes exceed capacity.")
+        return attrs
+
     class Meta:
         model = TransportRouteRecord
         fields = [
@@ -193,10 +214,11 @@ def _make_detail_view(model_cls, serializer_cls, division):
             return Response({"success": True, "data": payload})
 
         @extend_schema(operation_id=f"v1_operations_{slug}_partial_update")
+        @transaction.atomic
         def patch(self, request, pk):
             membership = resolve_user_tenant_context(request, require_school=True)
             obj = get_object_or_404(
-                model_cls.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None)),
+                model_cls.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None)).select_for_update(),
                 id=pk,
             )
             serializer = serializer_cls(obj, data=request.data, partial=True)
@@ -212,7 +234,10 @@ def _make_detail_view(model_cls, serializer_cls, division):
                 model_cls.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None)),
                 id=pk,
             )
-            obj.delete()
+            try:
+                obj.delete()
+            except ProtectedError:
+                raise serializers.ValidationError("Related records prevent deletion.") from None
             return Response({"success": True, "deleted": True, "id": str(pk)}, status=status.HTTP_200_OK)
 
     return GenericTenantDetailView
