@@ -4,18 +4,18 @@ Refunds & Signed Webhook Views
 """
 
 from decimal import Decimal
+import uuid
 from django.conf import settings
-from django.shortcuts import get_object_or_404
+from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.exceptions import ForbiddenActionError
+from common.exceptions import ForbiddenActionError, VidyaFlowError
 from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
-from modules.finance.models import StudentFeeInvoice
 from modules.finance.views import FeeReceiptSerializer, StudentFeeInvoiceSerializer
 
 from .models import PaymentGatewayOrder
@@ -34,20 +34,25 @@ from .serializers import (
     PaymentRefundRecordSerializer,
     PaymentWebhookInputSerializer,
     SimulateOrderOutcomeSerializer,
+    VerifyRazorpayCheckoutSerializer,
 )
 from .services import (
-    create_payment_order,
+    create_razorpay_test_order,
     create_sandbox_payment_order,
     process_sandbox_refund,
+    process_signed_webhook_failure,
+    process_signed_webhook_refund,
     process_signed_webhook_settlement,
+    razorpay_test_mode_enabled,
     reconcile_payment_order,
     simulate_sandbox_order_outcome,
+    verify_and_settle_razorpay_test_checkout,
     verify_razorpay_signature,
 )
 
 
 def sandbox_enabled():
-    return getattr(settings, "PAYMENT_SANDBOX_ENABLED", False)
+    return bool(getattr(settings, "PAYMENT_SANDBOX_ENABLED", False))
 
 
 def require_sandbox():
@@ -99,6 +104,7 @@ class PaymentOrderListCreateView(APIView):
             {
                 "success": True,
                 "sandbox_mode": sandbox_enabled(),
+                "razorpay_test_mode": razorpay_test_mode_enabled(),
                 "data": orders_data,
                 "results": orders_data,
                 "orders": orders_data,
@@ -114,21 +120,49 @@ class PaymentOrderListCreateView(APIView):
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
 
-        if not sandbox_enabled():
-            invoice = get_object_or_404(
-                StudentFeeInvoice, pk=d["invoice_id"], school=request.school, branch=request.branch
-            )
-            order, is_live = create_payment_order(
-                invoice_number=invoice.invoice_number,
-                amount_inr=d["amount_inr"],
+        idem_key = d.get("idempotency_key") or request.META.get("HTTP_IDEMPOTENCY_KEY", "")
+        requested_sandbox = d.get("sandbox")
+        use_razorpay_test = (requested_sandbox is False) or (
+            requested_sandbox is None
+            and razorpay_test_mode_enabled()
+            and not sandbox_enabled()
+        )
+
+        if use_razorpay_test:
+            order, key_id, created = create_razorpay_test_order(
+                school=request.school,
+                branch=getattr(request, "branch", None),
+                actor_membership=membership,
+                invoice_id=d["invoice_id"],
+                amount_inr=Decimal(str(d["amount_inr"])),
                 provider=d["provider"],
+                currency=d.get("currency", "INR"),
+                idempotency_key=idem_key,
             )
+            order_data = PaymentGatewayOrderSerializer(order).data
             return Response(
-                {"success": True, "live_gateway": is_live, "order": order},
-                status=status.HTTP_201_CREATED,
+                {
+                    "success": True,
+                    "live_gateway": True,
+                    "sandbox_mode": False,
+                    "razorpay_test_mode": True,
+                    "mode": "razorpay_test",
+                    "idempotent_replay": not created,
+                    "key_id": key_id,
+                    "order_id": str(order.id),
+                    "provider_order_id": order.provider_order_id,
+                    "amount_paise": order_data["amount_paise"],
+                    "currency": order.currency,
+                    "order": {
+                        **order_data,
+                        "mode": "razorpay_test",
+                        "key_id": key_id,
+                    },
+                    "data": order_data,
+                },
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
             )
 
-        idem_key = d.get("idempotency_key") or request.META.get("HTTP_IDEMPOTENCY_KEY", "")
         order, created = create_sandbox_payment_order(
             school=request.school,
             branch=getattr(request, "branch", None),
@@ -196,6 +230,47 @@ class PaymentOrderSimulateView(APIView):
             "invoice": StudentFeeInvoiceSerializer(order.invoice).data,
         }
         return Response(payload, status=status.HTTP_200_OK)
+
+
+class PaymentRazorpayVerifyCheckoutView(APIView):
+    """
+    Verifies Razorpay Test Checkout HMAC-SHA256 signature and atomically
+    settles the PaymentGatewayOrder into a FeeReceipt.
+    """
+
+    work_division = WorkDivision.FEES_FINANCE
+    permission_classes = [HasWorkDivisionAccess]
+    serializer_class = VerifyRazorpayCheckoutSerializer
+
+    @extend_schema(operation_id="v1_integrations_payment_verify_checkout")
+    def post(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        serializer = VerifyRazorpayCheckoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+
+        order, receipt, idempotent_replay = verify_and_settle_razorpay_test_checkout(
+            school=request.school,
+            branch=getattr(request, "branch", None),
+            actor_membership=membership,
+            order_id=pk,
+            razorpay_order_id=d["razorpay_order_id"],
+            razorpay_payment_id=d["razorpay_payment_id"],
+            razorpay_signature=d["razorpay_signature"],
+        )
+        order_data = PaymentGatewayOrderSerializer(order).data
+        return Response(
+            {
+                "success": True,
+                "mode": "razorpay_test",
+                "idempotent_replay": idempotent_replay,
+                "order": order_data,
+                "data": order_data,
+                "receipt": FeeReceiptSerializer(receipt).data if receipt else None,
+                "invoice": StudentFeeInvoiceSerializer(order.invoice).data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class PaymentOrderReconcileView(APIView):
@@ -363,6 +438,9 @@ class PaymentGatewayWebhookView(APIView):
                 message="Invalid or missing payment gateway HMAC signature.",
                 code="INVALID_WEBHOOK_SIGNATURE",
             )
+        if isinstance(request.data, dict) and "event" in request.data and "payload" in request.data:
+            return self._handle_razorpay_envelope(request)
+
         serializer = PaymentWebhookInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
@@ -389,4 +467,152 @@ class PaymentGatewayWebhookView(APIView):
         return Response(
             response_data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    def _handle_razorpay_envelope(self, request):
+        event_type = str(request.data.get("event") or "").strip()
+        payload = request.data.get("payload") or {}
+        raw_event_id = (
+            request.META.get("HTTP_X_RAZORPAY_EVENT_ID")
+            or request.data.get("event_id")
+            or ""
+        ).strip()
+
+        if event_type == "payment.captured":
+            entity = (payload.get("payment") or {}).get("entity") or {}
+            payment_id = str(entity.get("id") or "").strip()
+            provider_order_id = str(entity.get("order_id") or "").strip()
+            amount_paise = entity.get("amount")
+            if not payment_id or amount_paise is None:
+                raise VidyaFlowError(
+                    message="Razorpay payment.captured payload missing payment id or amount.",
+                    code="INVALID_WEBHOOK_PAYLOAD",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+
+            amount_inr = (Decimal(str(amount_paise)) / Decimal("100")).quantize(Decimal("0.01"))
+            notes = entity.get("notes") if isinstance(entity.get("notes"), dict) else {}
+            invoice_id = notes.get("invoice_id")
+            if not invoice_id and provider_order_id:
+                invoice_id = (
+                    PaymentGatewayOrder.objects.filter(provider_order_id=provider_order_id)
+                    .values_list("invoice_id", flat=True)
+                    .first()
+                )
+            if not invoice_id:
+                raise Http404("Invoice not found for Razorpay payment.captured webhook.")
+
+            try:
+                parsed_invoice_id = uuid.UUID(str(invoice_id))
+            except ValueError as exc:
+                raise VidyaFlowError(
+                    message="Invalid invoice_id in Razorpay webhook notes.",
+                    code="INVALID_WEBHOOK_PAYLOAD",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                ) from exc
+
+            method = str(entity.get("method") or "").strip()
+            payment_mode = f"Razorpay ({method.upper()})" if method else "Razorpay Online"
+            event_id = raw_event_id or f"payment.captured:{payment_id}"
+
+            receipt, created, matched_order = process_signed_webhook_settlement(
+                invoice_id=parsed_invoice_id,
+                payment_id=payment_id,
+                amount_inr=amount_inr,
+                payment_mode=payment_mode,
+                event_id=event_id,
+                order_id=provider_order_id,
+            )
+            response_data = {
+                "success": True,
+                "event": event_type,
+                "receipt_id": str(receipt.id),
+                "receipt_number": receipt.receipt_number,
+                "idempotent_replay": not created,
+            }
+            if matched_order is not None:
+                response_data["order_id"] = str(matched_order.id)
+                response_data["provider_order_id"] = matched_order.provider_order_id
+                response_data["order_status"] = matched_order.status
+            return Response(
+                response_data,
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            )
+
+        if event_type == "payment.failed":
+            entity = (payload.get("payment") or {}).get("entity") or {}
+            payment_id = str(entity.get("id") or "").strip()
+            provider_order_id = str(entity.get("order_id") or "").strip()
+            if not provider_order_id:
+                raise VidyaFlowError(
+                    message="Razorpay payment.failed payload missing order_id.",
+                    code="INVALID_WEBHOOK_PAYLOAD",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+            failure_code = str(entity.get("error_code") or "GATEWAY_PAYMENT_FAILED")[:64]
+            failure_reason = str(
+                entity.get("error_description")
+                or entity.get("error_reason")
+                or "Payment failed at Razorpay gateway"
+            )[:255]
+            event_id = raw_event_id or f"payment.failed:{payment_id or provider_order_id}"
+            order, idempotent_replay = process_signed_webhook_failure(
+                provider_order_id=provider_order_id,
+                payment_id=payment_id,
+                failure_code=failure_code,
+                failure_reason=failure_reason,
+                event_id=event_id,
+            )
+            return Response(
+                {
+                    "success": True,
+                    "event": event_type,
+                    "order_id": str(order.id),
+                    "provider_order_id": order.provider_order_id,
+                    "order_status": order.status,
+                    "idempotent_replay": idempotent_replay,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        if event_type == "refund.processed":
+            entity = (payload.get("refund") or {}).get("entity") or {}
+            refund_id = str(entity.get("id") or "").strip()
+            payment_id = str(entity.get("payment_id") or "").strip()
+            amount_paise = entity.get("amount")
+            if not payment_id or amount_paise is None:
+                raise VidyaFlowError(
+                    message="Razorpay refund.processed payload missing payment_id or amount.",
+                    code="INVALID_WEBHOOK_PAYLOAD",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+            amount_inr = (Decimal(str(amount_paise)) / Decimal("100")).quantize(Decimal("0.01"))
+            notes = entity.get("notes") if isinstance(entity.get("notes"), dict) else {}
+            reason = str(notes.get("reason") or "Razorpay webhook refund processed")[:255]
+            event_id = raw_event_id or f"refund.processed:{refund_id or payment_id}"
+            refund, order, idempotent_replay = process_signed_webhook_refund(
+                payment_id=payment_id,
+                refund_id=refund_id,
+                amount_inr=amount_inr,
+                reason=reason,
+                event_id=event_id,
+            )
+            return Response(
+                {
+                    "success": True,
+                    "event": event_type,
+                    "refund_id": str(refund.id),
+                    "refund_reference": refund.refund_reference,
+                    "order_id": str(order.id),
+                    "provider_order_id": order.provider_order_id,
+                    "order_status": order.status,
+                    "idempotent_replay": idempotent_replay,
+                },
+                status=status.HTTP_200_OK if idempotent_replay else status.HTTP_201_CREATED,
+            )
+
+        raise VidyaFlowError(
+            message=f"Unsupported Razorpay webhook event '{event_type}'.",
+            code="UNSUPPORTED_WEBHOOK_EVENT",
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
