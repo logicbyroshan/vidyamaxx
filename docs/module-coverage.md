@@ -69,6 +69,13 @@ Web paths correspond to files under [routes](../apps/web/src/routes). Backend na
 
 ## Release evidence
 
+### Workspace acceptance
+
+- [ ] In the school portal, verify a principal with an active Platform Owner membership in the same tenant sees the governance modules while retaining the Principal label. Disable that owner membership and verify access is removed.
+- [ ] Open Module settings in the sidebar. Verify the catalog shows authorized modules and pin changes apply only to the current membership on this browser.
+- [ ] Switch the active branch and verify the principal summary refreshes. Verify staff cannot load the administrative summary.
+- [ ] Check the shared header and page scroll on desktop for platform, school, staff, student and parent accounts.
+
 The follow-up branch passed 85 backend and 70 web tests, including a synthetic school day and local payment and messaging simulations. Signed-in browser acceptance and live provider sandbox evidence are pending.
 
 Payment simulation is enabled in development and tests. Other settings use the existing provider order path and reject simulated settlement and refunds. This restriction was added during code review. Real provider checkout and reconciliation still require sandbox acceptance.

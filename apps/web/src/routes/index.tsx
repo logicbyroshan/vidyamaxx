@@ -337,7 +337,47 @@ const LiveClock = React.memo(function LiveClock({ isHindi }: { isHindi: boolean 
 
 export function DashboardPage() {
   const role = useGlobalStore(s => s.activeMembership?.user_type ?? s.currentUser?.user_type);
-  return role === 'PARENT' || role === 'STUDENT' ? <FamilyDashboard /> : <SchoolDashboard />;
+  const membership = useGlobalStore(s => s.activeMembership);
+  const branch = useGlobalStore(s => s.activeBranchId);
+  if (role === 'PARENT' || role === 'STUDENT') return <FamilyDashboard key={membership?.id} />;
+  if (role === 'STAFF' || !membership?.school_id) return <WorkspaceDashboard staff={role === 'STAFF'} />;
+  return <SchoolDashboard key={`${membership.id}:${branch ?? ''}`} />;
+}
+
+function WorkspaceDashboard({ staff }: { staff: boolean }) {
+  const { t, lang } = useTranslation();
+  const routes = staff
+    ? [
+        ['/timetable', 'nav.timetable'] as const,
+        ['/attendance', 'nav.attendance'] as const,
+        ['/teaching', 'nav.teaching'] as const,
+        ['/homework', 'nav.homework'] as const,
+        ['/tasks', 'nav.tasks'] as const,
+        ['/leave', 'nav.leave'] as const,
+      ]
+    : [
+        ['/license', 'nav.license'] as const,
+        ['/settings', 'nav.settings'] as const,
+        ['/security', 'nav.security'] as const,
+        ['/audit', 'nav.audit'] as const,
+      ];
+  const { currentUser, activeMembership, responsibilities } = useGlobalStore();
+  const role = activeMembership?.user_type ?? currentUser?.user_type;
+  return (
+    <VFPageContainer className="space-y-4">
+      <h1 className="text-xl font-bold">
+        {staff ? (lang === 'hi' ? 'स्टाफ डैशबोर्ड' : 'Staff dashboard') :
+          (lang === 'hi' ? 'प्लेटफ़ॉर्म डैशबोर्ड' : 'Platform dashboard')}
+      </h1>
+      <div className="grid grid-cols-3 gap-3">
+        {routes.filter(([path]) => canAccessRoute(path, role, responsibilities)).map(([path, label]) => (
+          <Link key={path} to={path} className="rounded-[4px] border border-border bg-card p-4 font-medium hover:bg-muted">
+            {t(label)}
+          </Link>
+        ))}
+      </div>
+    </VFPageContainer>
+  );
 }
 
 function SchoolDashboard() {

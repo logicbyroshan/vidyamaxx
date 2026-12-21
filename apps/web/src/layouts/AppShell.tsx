@@ -9,6 +9,7 @@ import { ToastContainer } from './ToastContainer';
 import { AIChatDrawer } from '../components/AIChatDrawer';
 import {
   useGlobalStore,
+  hasCombinedPlatformScope,
   initTheme,
   type AcademicSessionSummary,
   type BranchSummary,
@@ -394,7 +395,9 @@ export function AppShell() {
     );
   }
 
-  const hasRouteAccess = canAccessRoute(location.pathname, activeUserType, responsibilities);
+  const combinedPlatform = hasCombinedPlatformScope(activeMembership, useGlobalStore.getState().memberships);
+  const hasRouteAccess = canAccessRoute(location.pathname, activeUserType, responsibilities) ||
+    (combinedPlatform && ['/license', '/settings', '/security', '/audit'].includes(location.pathname));
 
   return (
     <div className="w-full bg-background min-h-screen">
@@ -405,7 +408,7 @@ export function AppShell() {
             <Header
               onSearchClick={() => setIsCommandPaletteOpen(true)}
             />
-            <main ref={mainRef} className="flex-1 overflow-y-auto no-scrollbar min-w-0 bg-background relative flex flex-col overflow-x-hidden">
+            <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto no-scrollbar min-w-0 bg-background relative flex flex-col overflow-x-hidden">
               {!hasRouteAccess ? (
                 <div className="flex-1 flex items-center justify-center p-6">
                   <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-6 text-center space-y-3 shadow-xs">
