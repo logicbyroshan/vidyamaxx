@@ -81,6 +81,9 @@ Payment simulation is enabled in development and tests. Other settings use the e
 
 ### School day acceptance checklist
 
+- [x] Seed a fresh migrated SQLite database and verify password sign-in and the authenticated profile endpoint for nine synthetic accounts spanning all seven role types. This uses Django's real authentication endpoints in process.
+- [ ] Complete the signed-in browser workflow for each role using the same isolated fixture. Successful API sign-in alone does not cover UI navigation or the school-day actions below.
+
 #### Provider setup for a test deployment
 
 * **Razorpay:** In the Razorpay Dashboard select **Test Mode → Account & Settings → API Keys**. Generate Test Mode keys and set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in the Django process environment. For webhook acceptance, configure a Test Mode webhook on an HTTPS test deployment at `/api/v1/integrations/payment/webhook/` and set its signing secret as `RAZORPAY_WEBHOOK_SECRET` in the same environment. Store values in the service secret configuration or inject them into the PowerShell process that launches Django. Keep credentials out of Git. [Razorpay integration guide](https://razorpay.com/docs/payments/payment-gateway/quick-integration/integration-steps?locale=en-IN)
