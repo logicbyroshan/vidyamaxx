@@ -6,7 +6,7 @@ The table records the baseline after PR 73. The following changes supersede the 
 
 | Area | Implemented | Remaining acceptance work |
 | --- | --- | --- |
-| Library | Issue, return, overdue filtering, renewals and queued holds against active students | Fines and barcode scanner support |
+| Library | Issue, return, overdue filtering, renewals, queued holds, overdue fines (assess, pay, waive with audit trail) and keyboard-wedge barcode/ISBN scanning (lookup, quick issue, quick return) | Run migrations and pytest/type-check verification; test physical USB/Bluetooth barcode readers and fine receipt exports |
 | Hostel | Bed inventory, vacancy, occupancy constraints, checkout and family room details | Reconcile legacy room records before allocating beds. Verify transfers and boarding fees |
 | Transport | Named student passes, stops, releases, capacity checks and family route details | Reconcile existing reservations. Live tracking, trip history and pickup notifications need provider testing |
 | Leave | Staff requests, overlapping date checks and principal decisions | Verify leave balances and attendance reconciliation |
@@ -14,7 +14,7 @@ The table records the baseline after PR 73. The following changes supersede the 
 | Alumni | Graduation, directory and placement outcomes | Consent, engagement, job postings and applications |
 | Tasks | Private staff tasks, due dates and completion | Delegation, scheduled notifications and moderated publishing |
 
-Deploy the seven Django migrations before serving these workflows. The new payroll, leave, alumni and tasks hosts require the shared web build, HTTPS, DNS and explicit API origin configuration. Verify authorized and denied accounts across schools and branches before production rollout.
+Deploy the Django migrations (including `library.0004_libraryfine`, `inventory.0003_inventory_lifecycle`, `examinations.0003_questionbankitem`, `accounting.0003_accountingperiod`, `payment.0001_initial`, and `platform_notifications.0002_notification_consent_and_deliveries`) before serving these workflows. The new payroll, leave, alumni and tasks hosts require the shared web build, HTTPS, DNS and explicit API origin configuration. Verify authorized and denied accounts across schools and branches before production rollout.
 
 ## Public references
 
@@ -33,32 +33,32 @@ Web paths correspond to files under [routes](../apps/web/src/routes). Backend na
 | --- | --- | --- | --- |
 | School network, owner and principal dashboards | F A E | Dashboard, statistics, analytics summary, school and branch APIs | Verify consolidated owner reports, delegated oversight and branch boundaries |
 | Accounts, permissions, teacher and family portals | F A E | Login, [role rules](../packages/constants/src/roles.ts), [family dashboard](../apps/web/src/pages/FamilyDashboard.tsx) | Verify activation, revocation, linked accounts and browser sessions across hosts |
-| Enquiries, registration and admissions | V F A E | /admissions, admissions approval and enrolment APIs | Track follow-ups, conversion and duplicate handling |
+| Enquiries, registration and admissions | V F A E | /admissions, branch-scoped enquiries, applications, approval, enrolment APIs, duplicate 409 conflict checks and atomic locking | Track follow-ups and conversion analytics; run pytest and browser acceptance |
 | Student profiles, history, remarks and documents | V F A E | /students, dossier fields, promotion, withdrawal, readmission | Verify custom remarks, file access and longitudinal history |
 | Certificates and ID cards | V F | /certificates, templates, issued records and batch printable cards at /id-cards | Add revocation and independent verification |
 | Departments, courses, classes and batches | V F A | /academics, sessions, grades, subjects | Add or verify department and year controls, cross-department faculty assignments and NEP versus traditional curricula |
 | Calendar, activities and timetable | V F A E | /timetable, substitutions, branch-scoped schedule generation and [events APIs](../apps/backend/modules/events/urls.py) | Publish calendars to families and enforce working days |
-| Attendance | V F A E | /attendance, bulk marking and records | Verify session, subject and hourly calculations, threshold alerts and period-level teacher and time history |
+| Attendance | V F A E | /attendance, branch-scoped bulk marking, student/parent read privacy, correction logs and live `attendance_pct` sync | Verify session, subject and hourly calculations, threshold alerts and period-level teacher and time history |
 | Teacher planning, lessons and digital resources | V E | /teaching, LMS plans, diary, materials and online class sessions | Verify experiential activities, learning outcomes, resource sharing and live class participation |
-| Homework and submissions | F A | /homework, assignments and submissions | Verify year targeting, notifications, submission feedback and grade transfer |
-| Assessment, gradebook and progress reports | V F A E | /examinations, cycles, locking, marks and family overview | Verify weighted continuous evaluation, semester trends, holistic cards and published results |
-| Online exams and question banks | V F E | Timed attempts, answer saving, server-side scoring and result release at /online-exams | Add a standalone question bank, outcome mapping and seating |
+| Homework and submissions | F A | /homework, branch-scoped assignments, student submission endpoint with anti-tampering guards, teacher grading and submission/evaluation counts | Verify year targeting, notifications, submission feedback and grade transfer |
+| Assessment, gradebook and progress reports | V F A E | /examinations, branch-scoped cycles, lock + publish audit flow, marks bounds validation and published-only family overview | Verify weighted continuous evaluation, semester trends, holistic cards and live browser checks |
+| Online exams and question banks | V F E | Timed attempts, answer saving, server-side scoring, result release, standalone question bank with difficulty/Bloom/outcome mapping and composer import at /online-exams | Add exam seating plans and verify migrations, pytest, and bilingual authoring/student checks |
 | Staff records, leave and payroll | V F A | /teachers, HR staff records, leave requests and decisions | Verify employee self-service, salary runs, deductions, payslips and payroll export |
 | Billing, immediate fees, advance payments and collections | V F A E | /finance, invoices, collection, reversals and scholarships | Verify fee schedules, prepayments, reconciliation, refunds and fee imports |
-| Accounting and finance connectors | V F | Chart of accounts, balanced journals, ledger, reversal and trial balance at /accounting | Add close periods, statements and Tally, QuickBooks and Paybooks interoperability |
-| Online payments | V F A E | Payment orders and webhook routes, /integrations | Verify provider sandbox checkout, failure recovery, reconciliation and refunds |
-| News, messages, notifications and parent alerts | V F A E | /communication, circulars, notifications and private family-school messaging at /messages | Verify reminders and SMS, email and WhatsApp delivery with consent and retries |
+| Accounting and finance connectors | V F | Chart of accounts, balanced journals, ledger, reversal, trial balance, close periods (`OPEN`/`CLOSED` with posting/reversal locks and audited reopen), and Income & Expenditure + Balance Sheet statements with CSV export at /accounting | Add Tally, QuickBooks and Paybooks interoperability and verify migrations, pytest, and bilingual multi-branch checks |
+| Online payments | V F A E | Local sandbox payment orders, failure/retry simulation, reconciliation, partial/full refunds with idempotency, signed webhook replay and branch isolation at `/integrations` | Run `payment.0001_initial` migration and pytest; record external provider sandbox evidence separately from local simulations |
+| News, messages, notifications and parent alerts | V F A E | /communication circulars + local simulated delivery/retry sandbox, hardened private family-school messaging and self-service channel consent at `/messages` | Run `platform_notifications.0002_notification_consent_and_deliveries` migration and pytest; record external SMS, email and WhatsApp provider sandbox evidence separately from local simulations |
 | Surveys, polls and forms | F E | /surveys, voting, enquiry workflows and a family form designer with validation and CSV response export at /forms | Add public contact forms and verify custom validation coverage |
 | Complaints, conduct and wellbeing | V F E | /complaints, grievance, infirmary and counselling APIs | Verify confidential incident histories, interventions, medical follow-up and authorized access |
 | Front desk and gate | V F | Operations visitor passes | Verify approvals, pickup authorization, check-out and gate device events |
-| Library | V F E | /library, book and copy register, circulation, renewals and holds | Add fines and barcode scanning |
+| Library | V F E | /library, book and copy register, circulation, renewals, holds, overdue fines ledger (/fines/) and barcode/ISBN scanning (/scan/) | Verify physical barcode scanner hardware, migrations, pytest, and multi-branch fine reconciliation |
 | Residential facilities | V F | /hostel, room allocation register | Verify capacity, bed assignment, transfers, vacancy and checkout |
 | Transport | V F E | /transport, route register | Verify stops, riders, capacity, live GPS, pickup alerts and trip history |
-| Assets, inventory and purchasing | V F E | /operations, stock and asset APIs, plus purchase orders, receiving and cancellation at /purchasing | Add issue, maintenance and disposal ledgers |
+| Assets, inventory and purchasing | V F E | /operations stock and asset APIs, plus purchase orders, receiving, cancellation, stock issue/return ledger, asset maintenance ledger and disposal/write-off ledger at /purchasing | Verify migrations, pytest, multi-branch store reconciliation and physical asset audit exports |
 | Alumni and placement | V F | No workflow found | Build consent-based alumni records, engagement, vacancies, applications and placement outcomes |
 | Reporting, audit and compliance | V F A E | /reports, /audit, /statistics, analytics filings | Verify custom reports, scoped department exports, accreditation evidence and audit retention |
 | Imports, exports and document management | F A | Compliance records and storage API | Verify custom mapping, batch migration, duplicate rejection, export permissions and versioned files |
-| Tasks, blogs, discussions and gallery | F E | No unified publishing or task workflow found | Verify assignment, reminders, moderation, media consent and publication controls |
+| Tasks, blogs, discussions and gallery | F E | Private staff tasks at /tasks and moderated role-only discussion board UI wired to `/api/v1/teaching/discussions/` in `/academics` and FamilyDashboard | Add blogs and consented media gallery; verify task delegation, scheduled reminders and bilingual discussion moderation checks |
 | Public website, branding and embedded applications | F E | Portal themes and web shell | Verify accessible responsive public pages, navigation, search indexing, media, performance and trusted embeds |
 | SSO and productivity integrations | F | Local authentication and LMS session records | Verify Google sign-in, Azure identity, Google Docs, Meet and BigBlueButton |
 | Attendance hardware | V | Biometric punch endpoint | Verify device provisioning, UHF and barcode readers, replay rejection and offline synchronization |
@@ -68,5 +68,51 @@ Web paths correspond to files under [routes](../apps/web/src/routes). Backend na
 | Operational safeguards | A E | /security, permission checks and test suites | Verify encryption configuration, availability monitoring, backup retention and a timed restore exercise |
 
 ## Release evidence
+
+The follow-up branch passed 85 backend and 70 web tests, including a synthetic school day and local payment and messaging simulations. Signed-in browser acceptance and live provider sandbox evidence are pending.
+
+Payment simulation is enabled in development and tests. Other settings use the existing provider order path and reject simulated settlement and refunds. This restriction was added during code review. Real provider checkout and reconciliation still require sandbox acceptance.
+
+| Status | Scope |
+| --- | --- |
+| Implemented, automated checks passed | Question bank, accounting periods and statements, library fines and barcode input, inventory lifecycle. The backend suite passed 65 tests before the follow-up workstreams. |
+| Implemented, pending Codex/CI run | Cross-role school-day synthetic acceptance (`test_school_day_acceptance.py`, `school_day_acceptance.test.ts`) + 6 verified workflow/privacy fixes; local payment sandbox simulation, reconciliation and refunds (`payment.0001_initial`, `test_payment_sandbox_reconciliation_refunds.py`); family messaging fixes + notification consent and local delivery retry simulation (`platform_notifications.0002_notification_consent_and_deliveries`, `test_family_messaging_consent_retries.py`). |
+| Remaining verification | Signed-in browser acceptance, real provider sandbox evidence, physical devices, live HTTPS hosts and backup recovery. |
+
+### School day acceptance checklist
+
+- [ ] Platform administrator creates or selects a synthetic school and confirms a second school's records are isolated.
+- [ ] School administrator enrols a synthetic student, links a parent, assigns a class and publishes the timetable.
+- [ ] School owner and principal verify their permitted branch views and approval actions independently.
+- [ ] Teacher opens the timetable, marks attendance, publishes homework and records assessment results for the assigned class.
+- [ ] Student sees the published schedule, submits homework and views released results.
+- [ ] Parent sees only linked student records and starts a conversation. School administrator replies. Verify the conversation stays private across families and branches.
+- [ ] Finance staff issues an invoice. Exercise sandbox payment success, failure, refund, and reconciliation. Verify the invoice balance and ledger after each action.
+- [ ] Verify notification consent, retry behavior, and delivery status in each configured messaging provider sandbox.
+- [ ] Repeat the critical paths through the actual HTTPS portal and module hosts before production sign-off.
+
+### In review on the release checklist branch
+
+| Workflow | Added in this branch | Acceptance still required |
+| --- | --- | --- |
+| Online exams | Reusable question bank and outcome fields | Verify the full author-to-student flow in a browser and add seating |
+| Teaching and family engagement | Discussion board and moderation controls | Verify access and publishing across staff, family and school roles. Blog and gallery work remains |
+| Accounting | Period closing, income and expenditure statement, and balance sheet | Reconcile against a sample ledger and validate external accounting connectors |
+| Library | Barcode input, fines and settlement controls | Test physical scanners and confirm school fine policies |
+| Purchasing and inventory | Stock issue and return, maintenance and disposal | Exercise the complete purchase-to-disposal flow with branch isolation |
+
+Use the capability map above as the full list of remaining acceptance items. Record a result for each item before declaring the ERP ready for a school pilot.
+
+| Check | Evidence to record |
+| --- | --- |
+| Local setup | Backend health, applied migrations, web build and login page |
+| Portal access | Sign in as platform administrator, school owner or administrator, principal, teacher, student and parent. Verify navigation, permitted actions and denials for each role |
+| School and branch separation | Exercise the same workflow with synthetic records in two schools and two branches. Verify that lists, detail views, writes and exports follow the active scope |
+| School day | Follow enquiries through enrolment, scheduling, attendance, homework, assessment, publication and the family view |
+| School operations | Exercise billing and collections, staff leave and payroll, library circulation, purchasing and inventory, hostel allocation, transport and front desk workflows |
+| UI acceptance | Run each new workflow in English and Hindi using the existing portal shell. Check loading, empty, validation and error states with keyboard navigation |
+| External services | Record sandbox evidence for payments, messaging and identity providers. Record device evidence for attendance readers and transport GPS |
+| Deployment | Verify HTTPS, DNS, migrations and cross-host sessions on the applicable platform, school, staff, family and module hosts |
+| Recovery | Restore a backup in a separate environment and record the recovery time and key record counts |
 
 For each remaining workflow, capture a successful save and reload, validation failure, denial for an unauthorized role, isolation across schools and branches, and the corresponding audit event where applicable. Exercise both interface languages. For integrations, record provider sandbox evidence separately from local simulations. Never attach private school records or credentials to this checklist.

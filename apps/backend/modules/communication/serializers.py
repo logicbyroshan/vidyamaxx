@@ -3,11 +3,23 @@ from .models import FamilyThread, ThreadMessage
 
 
 class Reply(serializers.Serializer):
-    body = serializers.CharField(max_length=3000)
+    body = serializers.CharField(max_length=3000, allow_blank=False, trim_whitespace=True)
+
+    def validate_body(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Message body cannot be empty or whitespace only.")
+        return cleaned
 
 
 class Start(Reply):
-    subject = serializers.CharField(max_length=160)
+    subject = serializers.CharField(max_length=160, allow_blank=False, trim_whitespace=True)
+
+    def validate_subject(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Subject cannot be empty or whitespace only.")
+        return cleaned
 
 
 class Summary(serializers.ModelSerializer):

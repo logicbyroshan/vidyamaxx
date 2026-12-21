@@ -4,6 +4,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.exceptions import ConflictError
 from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from modules.academics.models import Section
@@ -84,16 +85,30 @@ class AdmissionEnquiryListCreateView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = AdmissionEnquiry.objects.for_school(request.school.id)
-        return Response({"success": True, "results": AdmissionEnquirySerializer(qs, many=True).data})
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = AdmissionEnquiry.objects.for_school(request.school.id).for_branch(branch_id)
+        payload = AdmissionEnquirySerializer(qs, many=True).data
+        return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         serializer = AdmissionEnquirySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        enquiry = serializer.save(school=request.school, created_by_id=membership.user_id)
+        enquiry_no = serializer.validated_data["enquiry_number"].strip()
+        if AdmissionEnquiry.objects.filter(school=request.school, enquiry_number=enquiry_no).exists():
+            raise ConflictError(
+                message=f"Enquiry '{enquiry_no}' already exists in this school.",
+                code="DUPLICATE_ENQUIRY_NUMBER",
+                errors={"enquiry_number": ["This enquiry number already exists."]},
+            )
+        enquiry = serializer.save(
+            school=request.school,
+            branch=getattr(request, "branch", None),
+            created_by_id=membership.user_id,
+        )
+        payload = AdmissionEnquirySerializer(enquiry).data
         return Response(
-            {"success": True, "enquiry": AdmissionEnquirySerializer(enquiry).data},
+            {"success": True, "data": payload, "enquiry": payload},
             status=status.HTTP_201_CREATED,
         )
 
@@ -106,7 +121,8 @@ class AdmissionApplicationListCreateView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = AdmissionApplication.objects.for_school(request.school.id)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = AdmissionApplication.objects.for_school(request.school.id).for_branch(branch_id)
         stage = request.query_params.get("stage")
         if stage:
             qs = qs.filter(stage=stage)
@@ -122,15 +138,28 @@ class AdmissionApplicationListCreateView(APIView):
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
         data = dict(request.data)
         if "applied_class_id" in data and "applied_class" not in data:
             data["applied_class"] = data["applied_class_id"]
         serializer = AdmissionApplicationSerializer(data=data)
         for field in ("academic_session", "applied_class"):
             relation = serializer.fields[field]
-            relation.queryset = relation.queryset.filter(school=request.school)
+            relation.queryset = relation.queryset.for_school(request.school.id).for_branch(branch_id)
         serializer.is_valid(raise_exception=True)
-        app_obj = serializer.save(school=request.school, created_by_id=membership.user_id)
+        app_no = serializer.validated_data["application_number"].strip()
+        if AdmissionApplication.objects.filter(school=request.school, application_number=app_no).exists():
+            raise ConflictError(
+                message=f"Application '{app_no}' already exists in this school.",
+                code="DUPLICATE_APPLICATION_NUMBER",
+                errors={"application_number": ["This application number already exists."]},
+            )
+        app_obj = serializer.save(
+            school=request.school,
+            branch=branch,
+            created_by_id=membership.user_id,
+        )
         payload = AdmissionApplicationSerializer(app_obj).data
         return Response(
             {"success": True, "data": payload, "application": payload},
@@ -146,7 +175,11 @@ class AdmissionApproveView(APIView):
 
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        app_obj = get_object_or_404(AdmissionApplication, id=pk, school=request.school)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        app_obj = get_object_or_404(
+            AdmissionApplication.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
         serializer = ApproveApplicationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         approved = approve_admission_application(
@@ -166,12 +199,20 @@ class AdmissionEnrollView(APIView):
 
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        app_obj = get_object_or_404(AdmissionApplication, id=pk, school=request.school)
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
+        app_obj = get_object_or_404(
+            AdmissionApplication.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
         serializer = EnrollApplicationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
         sec = (
-            get_object_or_404(Section, id=d["section_id"], school=request.school)
+            get_object_or_404(
+                Section.objects.for_school(request.school.id).for_branch(branch_id),
+                id=d["section_id"],
+            )
             if d.get("section_id")
             else None
         )
@@ -182,6 +223,7 @@ class AdmissionEnrollView(APIView):
             section=sec,
             roll_number=d.get("roll_number", ""),
             house_name=d.get("house_name", "Ashoka"),
+            branch=branch,
         )
         app_payload = {
             **AdmissionApplicationSerializer(enrolled).data,

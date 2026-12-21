@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import ChartOfAccount, JournalEntry, JournalLine
+from .models import AccountingPeriod, ChartOfAccount, JournalEntry, JournalLine
 
 
 class ChartOfAccountCreateSerializer(serializers.Serializer):
@@ -165,3 +165,73 @@ class JournalEntryReverseSerializer(serializers.Serializer):
         if not cleaned:
             raise serializers.ValidationError("Reversal reason is required.")
         return cleaned
+
+
+class AccountingPeriodCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120)
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+
+    def validate_name(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Period name cannot be blank.")
+        return cleaned
+
+    def validate(self, attrs):
+        if attrs["end_date"] < attrs["start_date"]:
+            raise serializers.ValidationError(
+                {"end_date": "End date cannot be earlier than start date."}
+            )
+        return attrs
+
+
+class AccountingPeriodCloseSerializer(serializers.Serializer):
+    closing_notes = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
+
+    def validate_closing_notes(self, value: str) -> str:
+        return value.strip()
+
+
+class AccountingPeriodReopenSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=255)
+
+    def validate_reason(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Reopen reason is required.")
+        return cleaned
+
+
+class AccountingPeriodOutputSerializer(serializers.ModelSerializer):
+    closed_by_id = serializers.UUIDField(read_only=True)
+    closed_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AccountingPeriod
+        fields = [
+            "id",
+            "name",
+            "start_date",
+            "end_date",
+            "status",
+            "closed_at",
+            "closed_by_id",
+            "closed_by_name",
+            "closing_notes",
+            "reopened_at",
+            "reopen_reason",
+            "closing_total_debit_inr",
+            "closing_total_credit_inr",
+            "closing_net_surplus_inr",
+            "branch_id",
+            "created_at",
+            "updated_at",
+        ]
+
+    def get_closed_by_name(self, obj) -> str | None:
+        if obj.closed_by_id and obj.closed_by:
+            return obj.closed_by.full_name or obj.closed_by.email
+        return None

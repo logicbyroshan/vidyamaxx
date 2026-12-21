@@ -1,11 +1,30 @@
 from core.users.models import UserType
-from .models import FamilyThread
+from .models import FamilyThread, ThreadMessage
 
 
-def inbox(request):
+def inbox(request, *, with_related: bool = True):
+    school = getattr(request, "school", None)
+    membership = getattr(request, "membership", None)
+    if school is None or membership is None:
+        return FamilyThread.objects.none()
+
     threads = FamilyThread.objects.filter(
-        school=request.school, branch=request.branch, family__school=request.school,
-    ).select_related("family__user")
-    if request.membership.user_type == UserType.SCHOOL_ADMIN:
+        school=school,
+        branch=getattr(request, "branch", None),
+        family__school=school,
+    )
+    if with_related:
+        threads = threads.select_related("family__user")
+    if membership.user_type == UserType.SCHOOL_ADMIN:
         return threads
-    return threads.filter(family=request.membership)
+    return threads.filter(family=membership)
+
+
+def thread_messages(request, thread: FamilyThread):
+    school = getattr(request, "school", None)
+    if school is None:
+        return ThreadMessage.objects.none()
+    return thread.messages.filter(
+        school=school,
+        branch=getattr(request, "branch", None),
+    )

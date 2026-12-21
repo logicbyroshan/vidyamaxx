@@ -1,9 +1,36 @@
 import { useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer, VFTable } from '@vidyafloww/ui';
+import {
+  VFBadge,
+  VFButton,
+  VFCard,
+  VFEmptyState,
+  VFLoadingTable,
+  VFPageContainer,
+  VFStatCard,
+  VFTable,
+  VFTableBody,
+  VFTableHead,
+  VFTableRow,
+  VFTabs,
+} from '@vidyafloww/ui';
+import {
+  ArchiveX,
+  ClipboardList,
+  IndianRupee,
+  PackageCheck,
+  PackageOpen,
+  RefreshCw,
+  ShoppingCart,
+  Wrench,
+} from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { StockIssuesTab } from './inventory/StockIssuesTab';
+import { AssetMaintenanceTab } from './inventory/AssetMaintenanceTab';
+import { DisposalsTab } from './inventory/DisposalsTab';
+import { FIELD_CLASS, StockOption, formatInr } from './inventory/types';
 
 interface Order {
   id: string;
@@ -17,137 +44,406 @@ interface Order {
   receipts: { id: string; quantity: number; created_at: string }[];
 }
 
-interface Stock {
-  id: string;
-  item_name: string;
-  sku_code: string;
-  quantity_on_hand: number;
-  unit_label: string;
-}
-
 const url = '/api/v1/purchasing/';
-const field = 'h-9 border rounded-sm bg-background px-2 text-sm min-w-0 w-full';
 
 export default function Purchasing() {
-  const member = useGlobalStore(s => s.activeMembership);
-  const branch = useGlobalStore(s => s.activeBranchId);
-  const scope = [member?.school_id, member?.id, branch].join('/');
-  return member?.school_id ? <Register key={scope} scope={scope} /> : null;
+  const { lang } = useTranslation();
+  const hi = lang === 'hi';
+  const member = useGlobalStore((s) => s.activeMembership);
+  const branch = useGlobalStore((s) => s.activeBranchId);
+
+  if (!member?.school_id) return null;
+
+  const scope = [member.school_id, member.id, branch].join('/');
+  const isPrincipal = member.user_type === 'SCHOOL_ADMIN';
+
+  const tabs = [
+    ...(isPrincipal
+      ? [
+          {
+            id: 'purchase-orders',
+            label: hi ? 'खरीद आदेश' : 'Purchase Orders',
+            icon: <ShoppingCart size={15} />,
+            content: <PurchaseOrdersTab scope={scope} />,
+          },
+        ]
+      : []),
+    {
+      id: 'stock-issues',
+      label: hi ? 'स्टॉक निर्गमन' : 'Stock Issues',
+      icon: <PackageOpen size={15} />,
+      content: <StockIssuesTab scope={scope} />,
+    },
+    {
+      id: 'asset-maintenance',
+      label: hi ? 'संपत्ति रखरखाव' : 'Asset Maintenance',
+      icon: <Wrench size={15} />,
+      content: <AssetMaintenanceTab scope={scope} />,
+    },
+    {
+      id: 'disposals',
+      label: hi ? 'निपटान एवं राइट-ऑफ़' : 'Disposals & Write-Offs',
+      icon: <ArchiveX size={15} />,
+      content: <DisposalsTab scope={scope} />,
+    },
+  ];
+
+  return (
+    <VFTabs
+      key={scope}
+      variant="top-bar"
+      defaultTabId={isPrincipal ? 'purchase-orders' : 'stock-issues'}
+      items={tabs}
+    />
+  );
 }
 
-function Register({ scope }: { scope: string }) {
+function PurchaseOrdersTab({ scope }: { scope: string }) {
   const { lang } = useTranslation();
-  const t = (en: string, hi: string) => lang === 'hi' ? hi : en;
+  const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const locale = t('en-IN', 'hi-IN');
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+
   const orders = useQuery({
     queryKey: ['purchasing', scope],
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) =>
-      (await apiClient.get<{ results: Order[]; stock: Stock[] }>(url, { signal })).data,
+      (await apiClient.get<{ results: Order[]; stock: StockOption[] }>(url, { signal })).data,
   });
+
   const save = useMutation({
-    mutationFn: async ({ path, body }: { path: string; body: object; form?: HTMLFormElement }) =>
-      apiClient.post(url + path, body),
+    mutationFn: async ({
+      path,
+      body,
+    }: {
+      path: string;
+      body: object;
+      form?: HTMLFormElement;
+    }) => apiClient.post(url + path, body),
     onSuccess: (_, { form }) => form?.reset(),
-    onSettled: async () => { await orders.refetch(); },
+    onSettled: async () => {
+      await Promise.all([
+        orders.refetch(),
+        queryClient.invalidateQueries({ queryKey: ['inventory-issues', scope] }),
+        queryClient.invalidateQueries({ queryKey: ['inventory-disposals', scope] }),
+      ]);
+    },
   });
+
   const stock = orders.data?.stock ?? [];
+  const allOrders = orders.data?.results ?? [];
   const busy = save.isPending || orders.isFetching || orders.isError;
-  const rows = orders.data?.results.filter(row =>
-    [row.reference, row.supplier, stock.find(s => s.id === row.item)?.item_name]
-      .join(' ').toLowerCase().includes(search.trim().toLowerCase()),
-  ) ?? [];
+  const rows = allOrders.filter((row) =>
+    [row.reference, row.supplier, stock.find((s) => s.id === row.item)?.item_name]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
+
+  const openOrdersCount = allOrders.filter((o) => !o.cancelled && o.received < o.quantity).length;
+  const completedOrdersCount = allOrders.filter((o) => !o.cancelled && o.received >= o.quantity).length;
+  const totalCommittedValue = allOrders
+    .filter((o) => !o.cancelled)
+    .reduce((acc, o) => acc + o.quantity * Number(o.unit_price), 0);
+
   return (
     <VFPageContainer className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">{t('Purchase orders', 'खरीद आदेश')}</h1>
-        <VFButton variant="outline" disabled={orders.isFetching} onClick={() => orders.refetch()}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-foreground">
+            {t('Purchase orders', 'खरीद आदेश')}
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'Create supplier purchase orders, record partial or full stock deliveries, and cancel untouched orders.',
+              'आपूर्तिकर्ता खरीद आदेश बनाएँ, आंशिक या पूर्ण आपूर्ति दर्ज करें और अप्रयुक्त आदेश रद्द करें।',
+            )}
+          </p>
+        </div>
+        <VFButton
+          variant="outline"
+          size="sm"
+          disabled={orders.isFetching}
+          onClick={() => void orders.refetch()}
+          leftIcon={<RefreshCw size={14} />}
+        >
           {t('Refresh', 'रीफ़्रेश करें')}
         </VFButton>
       </div>
-      {orders.isLoading && <p>{t('Loading inventory…', 'स्टॉक लोड हो रहा है…')}</p>}
-      {orders.isError && <p role="alert">{t('Could not load orders.', 'आदेश लोड नहीं हुए।')}</p>}
-      {save.isError && <p role="alert" className="text-destructive">
-        {t('Check the unique reference and remaining quantity before retrying.', 'दोबारा प्रयास से पहले आदेश संख्या और शेष मात्रा जाँचें।')}
-      </p>}
-      {orders.isSuccess && !stock.length && <p>
-        {t('Add stock items in Operations for this branch first.', 'पहले संचालन में इस शाखा के लिए सामग्री जोड़ें।')}
-      </p>}
-      <VFCard className="p-4">
-        <form onSubmit={e => {
-          e.preventDefault();
-          const form = e.currentTarget;
-          save.mutate({ path: '', body: Object.fromEntries(new FormData(form)), form });
-        }}>
-          <fieldset disabled={busy || !stock.length} className="grid grid-cols-3 gap-3 text-sm">
-            <label>{t('Order reference', 'आदेश संख्या')}
-              <input className={field} name="reference" pattern="[A-Za-z0-9_\-\/]+" required maxLength={50} />
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <VFStatCard
+          title={t('Open Purchase Orders', 'सक्रिय खरीद आदेश')}
+          value={openOrdersCount}
+          accentColor="blue"
+          showTopBar
+          isLoading={orders.isLoading}
+          icon={<ClipboardList size={18} />}
+        />
+        <VFStatCard
+          title={t('Completed Deliveries', 'पूर्ण आपूर्तियाँ')}
+          value={completedOrdersCount}
+          accentColor="emerald"
+          showTopBar
+          isLoading={orders.isLoading}
+          icon={<PackageCheck size={18} />}
+        />
+        <VFStatCard
+          title={t('Active Order Value', 'सक्रिय आदेश मूल्य')}
+          value={formatInr(totalCommittedValue, locale)}
+          accentColor="primary"
+          showTopBar
+          isLoading={orders.isLoading}
+          icon={<IndianRupee size={18} />}
+        />
+      </div>
+
+      {orders.isError && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {t(
+            'Could not load purchase orders. Principal access is required for purchase order management.',
+            'खरीद आदेश लोड नहीं हुए। खरीद आदेश प्रबंधन के लिए प्रधानाचार्य अनुमति आवश्यक है।',
+          )}
+        </p>
+      )}
+
+      {save.isError && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {t(
+            'Check the unique reference and remaining quantity before retrying.',
+            'दोबारा प्रयास से पहले आदेश संख्या और शेष मात्रा जाँचें।',
+          )}
+        </p>
+      )}
+
+      {orders.isSuccess && !stock.length && (
+        <p className="text-sm text-muted-foreground">
+          {t(
+            'Add stock items in Operations for this branch first.',
+            'पहले संचालन में इस शाखा के लिए सामग्री जोड़ें।',
+          )}
+        </p>
+      )}
+
+      <VFCard title={t('Create Purchase Order', 'नया खरीद आदेश बनाएँ')}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            save.mutate({ path: '', body: Object.fromEntries(new FormData(form)), form });
+          }}
+        >
+          <fieldset
+            disabled={busy || !stock.length}
+            className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3"
+          >
+            <label className="grid gap-1 text-xs font-semibold">
+              <span>{t('Order reference', 'आदेश संख्या')}</span>
+              <input
+                className={FIELD_CLASS}
+                name="reference"
+                pattern="[A-Za-z0-9_\-\/]+"
+                required
+                maxLength={50}
+                placeholder="PO-2026-001"
+              />
             </label>
-            <label>{t('Supplier', 'आपूर्तिकर्ता')}
-              <input className={field} name="supplier" required maxLength={150} />
+            <label className="grid gap-1 text-xs font-semibold">
+              <span>{t('Supplier', 'आपूर्तिकर्ता')}</span>
+              <input className={FIELD_CLASS} name="supplier" required maxLength={150} />
             </label>
-            <label>{t('Item and current stock', 'सामग्री और वर्तमान स्टॉक')}
-              <select name="item" className={field} required defaultValue="">
-                <option disabled value="">{t('Select item', 'सामग्री चुनें')}</option>
-                {stock.map(s => <option key={s.id} value={s.id}>
-                  {s.sku_code} · {s.item_name} · {s.quantity_on_hand} {s.unit_label}
-                </option>)}
+            <label className="grid gap-1 text-xs font-semibold">
+              <span>{t('Item and current stock', 'सामग्री और वर्तमान स्टॉक')}</span>
+              <select name="item" className={FIELD_CLASS} required defaultValue="">
+                <option disabled value="">
+                  {t('Select item', 'सामग्री चुनें')}
+                </option>
+                {stock.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.sku_code} · {s.item_name} · {s.quantity_on_hand} {s.unit_label}
+                  </option>
+                ))}
               </select>
             </label>
-            <label>{t('Quantity', 'मात्रा')}
-              <input className={field} name="quantity" type="number" min={1} max={1000000} required />
+            <label className="grid gap-1 text-xs font-semibold">
+              <span>{t('Quantity', 'मात्रा')}</span>
+              <input
+                className={FIELD_CLASS}
+                name="quantity"
+                type="number"
+                min={1}
+                max={1000000}
+                required
+              />
             </label>
-            <label>{t('Price per unit (₹)', 'प्रति इकाई मूल्य (₹)')}
-              <input className={field} name="unit_price" type="number" min="0.01" step="0.01" required />
+            <label className="grid gap-1 text-xs font-semibold">
+              <span>{t('Price per unit (₹)', 'प्रति इकाई मूल्य (₹)')}</span>
+              <input
+                className={FIELD_CLASS}
+                name="unit_price"
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+              />
             </label>
-            <VFButton type="submit" className="self-end">{t('Create order', 'आदेश बनाएँ')}</VFButton>
+            <VFButton type="submit" className="self-end" isLoading={save.isPending}>
+              {t('Create order', 'आदेश बनाएँ')}
+            </VFButton>
           </fieldset>
         </form>
       </VFCard>
-      <input className={field} value={search} onChange={e => setSearch(e.target.value)}
-        placeholder={t('Search orders, suppliers or items', 'आदेश, आपूर्तिकर्ता या सामग्री खोजें')} />
+
       <VFCard>
-        <VFTable>
-          <thead><tr>{[t('Order', 'आदेश'), t('Item', 'सामग्री'), t('Value', 'मूल्य'),
-            t('Received', 'प्राप्त'), t('Delivery', 'आपूर्ति')].map(title =>
-              <th key={title} className="p-3 text-left">{title}</th>)}</tr></thead>
-          <tbody>{rows.map(row => {
-            const remaining = row.quantity - row.received;
-            const path = row.id + '/';
-            return <tr key={row.id} className="border-t text-sm">
-              <td className="p-3"><strong>{row.reference}</strong><br />{row.supplier}</td>
-              <td className="p-3">{stock.find(s => s.id === row.item)?.item_name}</td>
-              <td className="p-3">{(row.quantity * Number(row.unit_price)).toLocaleString(locale, {
-                style: 'currency', currency: 'INR',
-              })}</td>
-              <td className="p-3">
-                <details><summary className="cursor-pointer">{row.received} / {row.quantity}</summary>
-                  {row.receipts.map(r => <p key={r.id}>{new Date(r.created_at).toLocaleString(locale)} · +{r.quantity}</p>)}
-                </details>
-              </td>
-              <td className="p-3">{row.cancelled ? t('Cancelled', 'रद्द') : !remaining ? t('Complete', 'पूर्ण') :
-                <form className="flex items-center gap-2" onSubmit={e => {
-                  e.preventDefault();
-                  const form = e.currentTarget;
-                  const quantity = Number(new FormData(form).get('amount'));
-                  if (window.confirm(t('Add received units to stock?', 'प्राप्त मात्रा स्टॉक में जोड़ें?')))
-                    save.mutate({ path, form, body: { action: 'receive', expected_received: row.received, quantity } });
-                }}>
-                  <input name="amount" aria-label={t('Received quantity', 'प्राप्त मात्रा')} type="number"
-                    min={1} max={remaining} className={field + ' max-w-24'} required />
-                  <VFButton type="submit" disabled={busy} size="sm">{t('Receive', 'प्राप्त करें')}</VFButton>
-                  {!row.received && <VFButton variant="outline" type="button" size="sm" disabled={busy} onClick={() => {
-                    if (window.confirm(t('Cancel this order?', 'यह आदेश रद्द करें?')))
-                      save.mutate({ path, body: { action: 'cancel', expected_received: 0 } });
-                  }}>{t('Cancel', 'रद्द करें')}</VFButton>}
-                </form>}
-              </td>
-            </tr>;
-          })}</tbody>
-        </VFTable>
-        {!rows.length && orders.isSuccess && <p className="p-4">{t('No orders found.', 'कोई आदेश नहीं मिला।')}</p>}
+        <div className="mb-3">
+          <input
+            type="search"
+            className={`${FIELD_CLASS} max-w-md`}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label={t('Search orders', 'आदेश खोजें')}
+            placeholder={t(
+              'Search orders, suppliers or items',
+              'आदेश, आपूर्तिकर्ता या सामग्री खोजें',
+            )}
+          />
+        </div>
+
+        {orders.isLoading ? (
+          <VFLoadingTable rows={5} cols={5} />
+        ) : !rows.length && orders.isSuccess ? (
+          <VFEmptyState
+            icon={<ShoppingCart size={22} />}
+            title={t('No orders found.', 'कोई आदेश नहीं मिला।')}
+            description={t(
+              'Create a new purchase order above to replenish consumable inventory.',
+              'उपभोज्य स्टॉक की पूर्ति के लिए ऊपर नया खरीद आदेश बनाएँ।',
+            )}
+          />
+        ) : (
+          <VFTable>
+            <VFTableHead>
+              <tr>
+                {[
+                  t('Order', 'आदेश'),
+                  t('Item', 'सामग्री'),
+                  t('Value', 'मूल्य'),
+                  t('Received', 'प्राप्त'),
+                  t('Delivery', 'आपूर्ति'),
+                ].map((title) => (
+                  <th key={title} className="p-3 text-left">
+                    {title}
+                  </th>
+                ))}
+              </tr>
+            </VFTableHead>
+            <VFTableBody>
+              {rows.map((row) => {
+                const remaining = row.quantity - row.received;
+                const path = `${row.id}/`;
+                return (
+                  <VFTableRow key={row.id}>
+                    <td className="p-3">
+                      <strong className="font-mono">{row.reference}</strong>
+                      <div className="text-xs text-muted-foreground">{row.supplier}</div>
+                    </td>
+                    <td className="p-3">
+                      {stock.find((s) => s.id === row.item)?.item_name ?? '—'}
+                    </td>
+                    <td className="p-3 font-semibold">
+                      {formatInr(row.quantity * Number(row.unit_price), locale)}
+                    </td>
+                    <td className="p-3">
+                      <details>
+                        <summary className="cursor-pointer font-medium">
+                          {row.received} / {row.quantity}
+                        </summary>
+                        <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                          {row.receipts.map((r) => (
+                            <p key={r.id}>
+                              {new Date(r.created_at).toLocaleString(locale)} · +{r.quantity}
+                            </p>
+                          ))}
+                        </div>
+                      </details>
+                    </td>
+                    <td className="p-3">
+                      {row.cancelled ? (
+                        <VFBadge variant="danger">{t('Cancelled', 'रद्द')}</VFBadge>
+                      ) : !remaining ? (
+                        <VFBadge variant="success">{t('Complete', 'पूर्ण')}</VFBadge>
+                      ) : (
+                        <form
+                          className="flex items-center gap-2"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const form = e.currentTarget;
+                            const quantity = Number(new FormData(form).get('amount'));
+                            if (
+                              window.confirm(
+                                t(
+                                  'Add received units to stock?',
+                                  'प्राप्त मात्रा स्टॉक में जोड़ें?',
+                                ),
+                              )
+                            ) {
+                              save.mutate({
+                                path,
+                                form,
+                                body: {
+                                  action: 'receive',
+                                  expected_received: row.received,
+                                  quantity,
+                                },
+                              });
+                            }
+                          }}
+                        >
+                          <input
+                            name="amount"
+                            aria-label={t('Received quantity', 'प्राप्त मात्रा')}
+                            type="number"
+                            min={1}
+                            max={remaining}
+                            className={`${FIELD_CLASS} max-w-24`}
+                            required
+                          />
+                          <VFButton type="submit" disabled={busy} size="sm">
+                            {t('Receive', 'प्राप्त करें')}
+                          </VFButton>
+                          {!row.received && (
+                            <VFButton
+                              variant="outline"
+                              type="button"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    t('Cancel this order?', 'यह आदेश रद्द करें?'),
+                                  )
+                                ) {
+                                  save.mutate({
+                                    path,
+                                    body: { action: 'cancel', expected_received: 0 },
+                                  });
+                                }
+                              }}
+                            >
+                              {t('Cancel', 'रद्द करें')}
+                            </VFButton>
+                          )}
+                        </form>
+                      )}
+                    </td>
+                  </VFTableRow>
+                );
+              })}
+            </VFTableBody>
+          </VFTable>
+        )}
       </VFCard>
     </VFPageContainer>
   );

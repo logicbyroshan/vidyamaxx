@@ -15,7 +15,7 @@ from modules.attendance.models import StudentAttendanceRecord
 from modules.communication.models import CircularBroadcast
 from modules.discipline.models import GrievanceTicket
 from modules.events.models import SchoolCalendarEvent
-from modules.examinations.models import StudentExamMark
+from modules.examinations.models import ExaminationCycle, StudentExamMark
 from modules.finance.models import StudentFeeInvoice
 from rest_framework.exceptions import PermissionDenied
 from modules.homework.models import HomeworkAssignment
@@ -614,9 +614,10 @@ class PortalOverviewView(APIView):
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         school = request.school
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
         user = request.user
 
-        students_qs = Student.objects.for_school(school.id)
+        students_qs = Student.objects.for_school(school.id).for_branch(branch_id)
         if membership.user_type == UserType.PARENT:
             students_qs = students_qs.filter(
                 guardian_links__school=school,
@@ -632,17 +633,37 @@ class PortalOverviewView(APIView):
         adm_numbers = [s.admission_number for s in students_list]
         class_labels = list({s.class_section_label for s in students_list if s.class_section_label})
 
-        # Prefetch related attendance, invoices, and marks in 3 bulk queries (eliminating N+1 loop)
+        # Prefetch related attendance, invoices, and published marks in 3 bulk queries (eliminating N+1 loop)
         att_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
         inv_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
         marks_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
         if adm_numbers:
-            for a in StudentAttendanceRecord.objects.for_school(school.id).filter(admission_number__in=adm_numbers):
+            for a in (
+                StudentAttendanceRecord.objects.for_school(school.id)
+                .for_branch(branch_id)
+                .filter(admission_number__in=adm_numbers)
+            ):
                 if len(att_by_adm[a.admission_number]) < 15:
                     att_by_adm[a.admission_number].append(a)
-            for inv in StudentFeeInvoice.objects.for_school(school.id).filter(admission_number__in=adm_numbers):
+            for inv in (
+                StudentFeeInvoice.objects.for_school(school.id)
+                .for_branch(branch_id)
+                .filter(admission_number__in=adm_numbers)
+            ):
                 inv_by_adm[inv.admission_number].append(inv)
-            for m in StudentExamMark.objects.for_school(school.id).filter(admission_number__in=adm_numbers):
+            marks_qs = (
+                StudentExamMark.objects.for_school(school.id)
+                .for_branch(branch_id)
+                .select_related("examination")
+                .filter(admission_number__in=adm_numbers)
+                .order_by("-examination__start_date", "subject_name")
+            )
+            if membership.user_type in (UserType.PARENT, UserType.STUDENT):
+                marks_qs = marks_qs.filter(
+                    Q(examination__is_published=True)
+                    | Q(examination__status=ExaminationCycle.Status.PUBLISHED)
+                )
+            for m in marks_qs:
                 if len(marks_by_adm[m.admission_number]) < 15:
                     marks_by_adm[m.admission_number].append(m)
 
@@ -690,6 +711,8 @@ class PortalOverviewView(APIView):
                     ],
                     "exam_marks": [
                         {
+                            "examination_code": m.examination.code,
+                            "examination_name": m.examination.name,
                             "subject_name": m.subject_name,
                             "obtained_marks": str(m.total_marks),
                             "max_marks": str(m.max_total_marks),
@@ -700,12 +723,28 @@ class PortalOverviewView(APIView):
                 }
             )
 
-        hw_qs = HomeworkAssignment.objects.for_school(school.id)
-        circular_qs = CircularBroadcast.objects.for_school(school.id)
+        hw_qs = HomeworkAssignment.objects.for_school(school.id).for_branch(branch_id)
+        circular_qs = CircularBroadcast.objects.for_school(school.id).for_branch(branch_id)
         if membership.user_type in (UserType.PARENT, UserType.STUDENT):
-            hw_qs = hw_qs.filter(class_section_label__in=class_labels).exclude(
-                status=HomeworkAssignment.Status.DRAFT
-            )
+            if not class_labels:
+                hw_qs = hw_qs.none()
+            else:
+                class_variants: set[str] = set()
+                for lbl in class_labels:
+                    cleaned = lbl.strip()
+                    if not cleaned:
+                        continue
+                    class_variants.add(cleaned)
+                    if cleaned.lower().startswith("class "):
+                        stripped = cleaned[6:].strip()
+                        if stripped:
+                            class_variants.add(stripped)
+                    else:
+                        class_variants.add(f"Class {cleaned}")
+                cls_q = Q()
+                for variant in class_variants:
+                    cls_q |= Q(class_section_label__iexact=variant)
+                hw_qs = hw_qs.filter(cls_q).exclude(status=HomeworkAssignment.Status.DRAFT)
             audiences = ["All", "Everyone", "All Parents & Students"]
             if membership.user_type == UserType.PARENT:
                 audiences.extend(["Parents", "All Parents", "All Parents & Faculty"])
@@ -745,7 +784,7 @@ class PortalOverviewView(APIView):
                 "end_date": ev.end_date.isoformat() if ev.end_date else None,
                 "venue": ev.venue,
             }
-            for ev in SchoolCalendarEvent.objects.for_school(school.id)[:15]
+            for ev in SchoolCalendarEvent.objects.for_school(school.id).for_branch(branch_id)[:15]
         ]
 
         payload = {

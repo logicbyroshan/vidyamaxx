@@ -12,35 +12,13 @@ import {
   VFTableRow,
   VFTabs,
 } from '@vidyafloww/ui';
-import { BookOpen, ListOrdered, Plus, RefreshCw, Repeat, RotateCw } from 'lucide-react';
+import { BookOpen, IndianRupee, ListOrdered, Plus, RefreshCw, Repeat, RotateCw } from 'lucide-react';
 import CampusRegister from './CampusRegister';
+import { BarcodeScannerPanel } from './library/BarcodeScannerPanel';
+import { FinesView } from './library/FinesView';
+import { BookRecord, LibraryFineRecord, LoanRecord, formatInr, localIsoDate } from './library/types';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-
-interface BookRecord {
-  id: string;
-  isbn_or_code: string;
-  title: string;
-  author: string;
-  category: string;
-  total_copies: number;
-  available_copies: number;
-  active_holds_count?: number;
-}
-
-interface LoanRecord {
-  id: string;
-  book: string;
-  title: string;
-  isbn_or_code?: string;
-  admission_number: string;
-  student_name: string;
-  due_date: string;
-  returned_at: string | null;
-  issued_on: string;
-  renewals_count?: number;
-  last_renewed_at?: string | null;
-}
 
 type HoldStatus = 'waiting' | 'ready' | 'fulfilled' | 'cancelled';
 
@@ -64,12 +42,6 @@ type LoanFilter = 'all' | 'active' | 'overdue' | 'returned';
 type HoldFilter = 'all' | HoldStatus;
 
 const MAX_RENEWALS = 2;
-
-function localIsoDate(offsetDays = 0): string {
-  const date = new Date(Date.now() + offsetDays * 86_400_000);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
-}
 
 function isOverdue(loan: LoanRecord, today: string): boolean {
   return !loan.returned_at && loan.due_date.slice(0, 10) < today;
@@ -116,6 +88,12 @@ export default function Library() {
           icon: <ListOrdered size={15} />,
           content: <HoldsView />,
         },
+        {
+          id: 'fines',
+          label: hi ? 'जुर्माना' : 'Fines',
+          icon: <IndianRupee size={15} />,
+          content: <FinesView />,
+        },
       ]}
     />
   );
@@ -142,6 +120,7 @@ function CirculationContent({
 }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
+  const locale = hi ? 'hi-IN' : 'en-IN';
   const cache = useQueryClient();
 
   const [search, setSearch] = useState('');
@@ -151,11 +130,13 @@ function CirculationContent({
   const [bookId, setBookId] = useState('');
   const [admissionNumber, setAdmissionNumber] = useState('');
   const [dueDate, setDueDate] = useState(() => localIsoDate(14));
+  const [lastReturnedFine, setLastReturnedFine] = useState<LibraryFineRecord | null>(null);
 
   const booksScope = [membershipId, schoolId, branchId, 'library/books'].join('/');
   const booksQueryKey = ['campus-register', booksScope];
   const loansQueryKey = ['library-loans', membershipId, schoolId, branchId];
   const holdsQueryKey = ['library-holds', membershipId, schoolId, branchId];
+  const finesQueryKey = ['library-fines', membershipId, schoolId, branchId];
 
   const loans = useQuery({
     queryKey: loansQueryKey,
@@ -177,6 +158,7 @@ function CirculationContent({
     await Promise.all([
       cache.invalidateQueries({ queryKey: loansQueryKey }),
       cache.invalidateQueries({ queryKey: holdsQueryKey }),
+      cache.invalidateQueries({ queryKey: finesQueryKey }),
       cache.invalidateQueries({ queryKey: ['campus-register'] }),
     ]);
   };
@@ -201,9 +183,16 @@ function CirculationContent({
 
   const returnLoan = useMutation({
     mutationFn: async (loanId: string) => {
-      await apiClient.post(`/api/v1/operations/library/loans/${loanId}/return/`, {});
+      const res = await apiClient.post<{ data: LoanRecord; fine?: LibraryFineRecord | null }>(
+        `/api/v1/operations/library/loans/${loanId}/return/`,
+        {},
+      );
+      return res.data;
     },
-    onSuccess: invalidateAll,
+    onSuccess: async (payload) => {
+      setLastReturnedFine(payload.fine ?? null);
+      await invalidateAll();
+    },
   });
 
   const renewLoan = useMutation({
@@ -286,6 +275,24 @@ function CirculationContent({
           {hi ? 'पुस्तक जारी करें' : 'Issue book'}
         </VFButton>
       </header>
+
+      <BarcodeScannerPanel onCirculationChanged={invalidateAll} />
+
+      {lastReturnedFine && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+        >
+          <span>
+            {hi
+              ? `अतिदेय वापसी पर जुर्माना दर्ज किया गया: ${lastReturnedFine.student_name} (${lastReturnedFine.admission_number}) — ${lastReturnedFine.overdue_days} दिन, ${formatInr(lastReturnedFine.amount_inr, locale)}`
+              : `Overdue fine automatically assessed on return: ${lastReturnedFine.student_name} (${lastReturnedFine.admission_number}) — ${lastReturnedFine.overdue_days} day(s), ${formatInr(lastReturnedFine.amount_inr, locale)}`}
+          </span>
+          <VFButton size="sm" variant="outline" onClick={() => setLastReturnedFine(null)}>
+            {hi ? 'बंद करें' : 'Dismiss'}
+          </VFButton>
+        </div>
+      )}
 
       {showIssueForm && (
         <VFCard title={hi ? 'पुस्तक जारी करें' : 'Issue book'}>
@@ -444,7 +451,7 @@ function CirculationContent({
                 const renewingThis = renewLoan.isPending && renewLoan.variables === loan.id;
 
                 return (
-                  <VFTableRow key={loan.id} className={overdue ? 'bg-rose-50/40' : undefined}>
+                  <VFTableRow key={loan.id} className={overdue ? 'bg-destructive/10' : undefined}>
                     <td className="p-3 font-medium">
                       <div>{loan.title}</div>
                       {loan.isbn_or_code && (
@@ -463,13 +470,38 @@ function CirculationContent({
                       )}
                     </td>
                     <td className="p-3">
-                      {returned ? (
-                        <VFBadge variant="success">{hi ? 'वापस' : 'Returned'}</VFBadge>
-                      ) : overdue ? (
-                        <VFBadge variant="danger">{hi ? 'अतिदेय' : 'Overdue'}</VFBadge>
-                      ) : (
-                        <VFBadge variant="info">{hi ? 'जारी' : 'Issued'}</VFBadge>
-                      )}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {returned ? (
+                          <VFBadge variant="success">{hi ? 'वापस' : 'Returned'}</VFBadge>
+                        ) : overdue ? (
+                          <VFBadge variant="danger">{hi ? 'अतिदेय' : 'Overdue'}</VFBadge>
+                        ) : (
+                          <VFBadge variant="info">{hi ? 'जारी' : 'Issued'}</VFBadge>
+                        )}
+                        {loan.fine_id && loan.fine_amount_inr && (
+                          <VFBadge
+                            variant={
+                              loan.fine_status === 'paid'
+                                ? 'success'
+                                : loan.fine_status === 'waived'
+                                  ? 'warning'
+                                  : 'danger'
+                            }
+                          >
+                            {hi ? 'जुर्माना ' : 'Fine '}
+                            {formatInr(loan.fine_amount_inr, locale)}
+                            {loan.fine_status === 'paid'
+                              ? hi
+                                ? ' · भुगतान'
+                                : ' · Paid'
+                              : loan.fine_status === 'waived'
+                                ? hi
+                                  ? ' · माफ'
+                                  : ' · Waived'
+                                : ''}
+                          </VFBadge>
+                        )}
+                      </div>
                     </td>
                     <td className="p-2 text-right">
                       {!returned && (

@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type Dispatch,
+  type FormEvent,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
 import {
@@ -8,12 +17,14 @@ import {
   VFCardContent,
   VFCardHeader,
   VFCardTitle,
+  VFDrawer,
   VFEmptyState,
   VFInput,
   VFLoadingTable,
   VFPageContainer,
   VFPageHeader,
   VFSearchBar,
+  VFSelect,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -22,31 +33,82 @@ import {
   VFTableHeaderCell,
   VFTableRow,
   VFTabs,
+  VFTextarea,
 } from '@vidyafloww/ui';
 import {
+  Archive,
+  ArrowRight,
   Award,
+  BookOpen,
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Edit2,
   Eye,
   FilePlus2,
+  Layers,
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Save,
   Send,
+  Target,
   Trash2,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
 type ExamStatus = 'draft' | 'published' | 'released';
+type DifficultyLevel = 'easy' | 'medium' | 'hard';
+type BloomLevel = 'remember' | 'understand' | 'apply' | 'analyze' | 'evaluate' | 'create';
+type AuthorWorkspaceTab = 'exams' | 'question-bank';
 
 export interface AuthorQuestion {
   prompt: string;
   choices: string[];
   correct: number;
+}
+
+export interface QuestionBankItem {
+  id: string;
+  subject: string;
+  class_section: string;
+  topic: string;
+  learning_outcome: string;
+  difficulty: DifficultyLevel;
+  bloom_level: BloomLevel;
+  prompt: string;
+  choices: string[];
+  correct: number;
+  marks: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+interface QuestionBankResponse {
+  results?: QuestionBankItem[];
+  data?: QuestionBankItem[];
+  subjects?: string[];
+  class_sections?: string[];
+  difficulty_counts?: Partial<Record<DifficultyLevel, number>>;
+  mapped_outcomes_count?: number;
+}
+
+interface QuestionBankPayload {
+  subject: string;
+  class_section: string;
+  topic: string;
+  learning_outcome: string;
+  difficulty: DifficultyLevel;
+  bloom_level: BloomLevel;
+  prompt: string;
+  choices: string[];
+  correct: number;
+  marks: number;
 }
 
 export interface StudentQuestion {
@@ -90,6 +152,7 @@ type TranslateFn = (en: string, hi: string) => string;
 type StatusFilter = 'all' | ExamStatus;
 
 const ONLINE_EXAMS_URL = '/examinations/online/';
+const QUESTION_BANK_URL = '/examinations/question-bank/';
 const AUTHOR_ROLES = new Set([
   'STAFF',
   'SCHOOL_ADMIN',
@@ -97,6 +160,55 @@ const AUTHOR_ROLES = new Set([
   'SUPER_ADMIN',
   'SUPER_EXECUTIVE',
 ]);
+
+const DIFFICULTY_LEVELS: DifficultyLevel[] = ['easy', 'medium', 'hard'];
+const BLOOM_LEVELS: BloomLevel[] = [
+  'remember',
+  'understand',
+  'apply',
+  'analyze',
+  'evaluate',
+  'create',
+];
+
+function getDifficultyBadgeVariant(
+  difficulty: DifficultyLevel,
+): 'success' | 'warning' | 'danger' | 'default' {
+  if (difficulty === 'easy') return 'success';
+  if (difficulty === 'medium') return 'warning';
+  if (difficulty === 'hard') return 'danger';
+  return 'default';
+}
+
+function getDifficultyLabel(difficulty: DifficultyLevel, tr: TranslateFn): string {
+  if (difficulty === 'easy') return tr('Easy', 'सरल');
+  if (difficulty === 'medium') return tr('Medium', 'मध्यम');
+  if (difficulty === 'hard') return tr('Hard', 'कठिन');
+  return difficulty;
+}
+
+function getBloomLabel(level: BloomLevel, tr: TranslateFn): string {
+  switch (level) {
+    case 'remember':
+      return tr('Remember', 'स्मरण');
+    case 'understand':
+      return tr('Understand', 'समझ');
+    case 'apply':
+      return tr('Apply', 'अनुप्रयोग');
+    case 'analyze':
+      return tr('Analyze', 'विश्लेषण');
+    case 'evaluate':
+      return tr('Evaluate', 'मूल्यांकन');
+    case 'create':
+      return tr('Create', 'सृजन');
+    default:
+      return level;
+  }
+}
+
+function isBlankDefaultQuestion(q: AuthorQuestion): boolean {
+  return q.prompt.trim() === '' && q.choices.every((c) => c.trim() === '');
+}
 
 function formatApiError(error: unknown, tr: TranslateFn, fallback: string): string {
   if (error instanceof ApiError) {
@@ -215,12 +327,59 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   const isAuthor = AUTHOR_ROLES.has(role);
   const isStudent = role === 'STUDENT';
 
+  const [authorTab, setAuthorTab] = useState<AuthorWorkspaceTab>('exams');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [composerTitle, setComposerTitle] = useState('');
+  const [composerClassSection, setComposerClassSection] = useState('');
+  const [composerDuration, setComposerDuration] = useState('30');
+  const [composerQuestions, setComposerQuestions] = useState<AuthorQuestion[]>(() => [
+    createEmptyQuestion(),
+  ]);
   const [reviewExamId, setReviewExamId] = useState<string | null>(null);
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const resetComposer = useCallback(() => {
+    setComposerTitle('');
+    setComposerClassSection('');
+    setComposerDuration('30');
+    setComposerQuestions([createEmptyQuestion()]);
+  }, []);
+
+  const handleSendBankQuestionsToComposer = useCallback(
+    (selectedItems: QuestionBankItem[]) => {
+      if (selectedItems.length === 0) return;
+      const converted: AuthorQuestion[] = selectedItems.map((item) => ({
+        prompt: item.prompt,
+        choices: [...item.choices],
+        correct: item.correct,
+      }));
+      setComposerQuestions((prev) => {
+        if (prev.length === 1 && isBlankDefaultQuestion(prev[0])) {
+          return converted;
+        }
+        return [...prev, ...converted];
+      });
+      const distinctClasses = Array.from(
+        new Set(selectedItems.map((item) => item.class_section.trim()).filter(Boolean)),
+      );
+      if (distinctClasses.length === 1) {
+        setComposerClassSection((prev) => (prev.trim() ? prev : distinctClasses[0]));
+      }
+      setShowCreateForm(true);
+      setAuthorTab('exams');
+      setActionError(null);
+      toast.success(
+        tr(
+          `Added ${selectedItems.length} question(s) from Question Bank to Exam Composer.`,
+          `प्रश्न बैंक से ${selectedItems.length} प्रश्न परीक्षा निर्माता में जोड़े गए।`,
+        ),
+      );
+    },
+    [tr],
+  );
 
   const examsQuery = useQuery({
     queryKey: [ONLINE_EXAMS_URL, scopeKey],
@@ -260,6 +419,7 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
     onSuccess: async () => {
       setActionError(null);
       setShowCreateForm(false);
+      resetComposer();
       await examsQuery.refetch();
       toast.success(tr('Online exam created.', 'ऑनलाइन परीक्षा बनाई गई।'));
     },
@@ -350,28 +510,35 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
         }
         actions={
           <div className="flex items-center gap-2">
-            <VFButton
-              variant="outline"
-              size="sm"
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-              isLoading={examsQuery.isFetching}
-              onClick={() => {
-                void examsQuery.refetch();
-              }}
-            >
-              {tr('Refresh', 'रीफ्रेश')}
-            </VFButton>
+            {(!isAuthor || authorTab === 'exams') && (
+              <VFButton
+                variant="outline"
+                size="sm"
+                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                isLoading={examsQuery.isFetching}
+                onClick={() => {
+                  void examsQuery.refetch();
+                }}
+              >
+                {tr('Refresh', 'रीफ्रेश')}
+              </VFButton>
+            )}
             {isAuthor && (
               <VFButton
-                variant={showCreateForm ? 'outline' : 'primary'}
+                variant={showCreateForm && authorTab === 'exams' ? 'outline' : 'primary'}
                 size="sm"
                 leftIcon={<FilePlus2 className="h-3.5 w-3.5" />}
                 onClick={() => {
-                  setShowCreateForm((prev) => !prev);
+                  if (authorTab !== 'exams') {
+                    setAuthorTab('exams');
+                    setShowCreateForm(true);
+                  } else {
+                    setShowCreateForm((prev) => !prev);
+                  }
                   setActionError(null);
                 }}
               >
-                {showCreateForm
+                {showCreateForm && authorTab === 'exams'
                   ? tr('Close Builder', 'निर्माता बंद करें')
                   : tr('Create Exam', 'नई परीक्षा बनाएँ')}
               </VFButton>
@@ -380,7 +547,37 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
         }
       />
 
-      {/* KPI Strip */}
+      {isAuthor && (
+        <VFTabs
+          variant="underline"
+          activeTabId={authorTab}
+          onTabChange={(id) => setAuthorTab(id as AuthorWorkspaceTab)}
+          items={[
+            {
+              id: 'exams',
+              label: tr('Online Exams', 'ऑनलाइन परीक्षाएँ'),
+              icon: <ClipboardCheck className="h-4 w-4" />,
+              content: null,
+            },
+            {
+              id: 'question-bank',
+              label: tr('Question Bank', 'प्रश्न बैंक'),
+              icon: <BookOpen className="h-4 w-4" />,
+              content: null,
+            },
+          ]}
+        />
+      )}
+
+      {isAuthor && authorTab === 'question-bank' ? (
+        <QuestionBankPanel
+          scopeKey={scopeKey}
+          tr={tr}
+          onSendToComposer={handleSendBankQuestionsToComposer}
+        />
+      ) : (
+        <>
+          {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <VFStatCard
           title={tr('Total Exams', 'कुल परीक्षाएँ')}
@@ -458,6 +655,15 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
       {isAuthor && showCreateForm && (
         <CreateExamForm
           tr={tr}
+          title={composerTitle}
+          classSection={composerClassSection}
+          durationMinutes={composerDuration}
+          questions={composerQuestions}
+          onTitleChange={setComposerTitle}
+          onClassSectionChange={setComposerClassSection}
+          onDurationChange={setComposerDuration}
+          onQuestionsChange={setComposerQuestions}
+          onOpenQuestionBank={() => setAuthorTab('question-bank')}
           isSubmitting={createMutation.isPending}
           onSubmit={(payload) => createMutation.mutate(payload)}
           onCancel={() => setShowCreateForm(false)}
@@ -608,7 +814,7 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
                         ) : attempt ? (
                           attempt.submitted_at ? (
                             <div className="flex flex-col gap-0.5">
-                              <span className="text-xs font-medium text-emerald-700">
+                              <span className="text-xs font-medium text-primary">
                                 {tr('Submitted', 'जमा किया गया')}:{' '}
                                 {formatDateTime(attempt.submitted_at, lang)}
                               </span>
@@ -732,32 +938,48 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
           )}
         </VFCardContent>
       </VFCard>
+        </>
+      )}
     </VFPageContainer>
   );
 }
 
 function CreateExamForm({
   tr,
+  title,
+  classSection,
+  durationMinutes,
+  questions,
+  onTitleChange,
+  onClassSectionChange,
+  onDurationChange,
+  onQuestionsChange,
+  onOpenQuestionBank,
   isSubmitting,
   onSubmit,
   onCancel,
 }: {
   tr: TranslateFn;
+  title: string;
+  classSection: string;
+  durationMinutes: string;
+  questions: AuthorQuestion[];
+  onTitleChange: (val: string) => void;
+  onClassSectionChange: (val: string) => void;
+  onDurationChange: (val: string) => void;
+  onQuestionsChange: Dispatch<SetStateAction<AuthorQuestion[]>>;
+  onOpenQuestionBank: () => void;
   isSubmitting: boolean;
   onSubmit: (payload: CreateExamPayload) => void;
   onCancel: () => void;
 }) {
-  const [title, setTitle] = useState('');
-  const [classSection, setClassSection] = useState('');
-  const [durationMinutes, setDurationMinutes] = useState('30');
-  const [questions, setQuestions] = useState<AuthorQuestion[]>([createEmptyQuestion()]);
   const [formError, setFormError] = useState<string | null>(null);
 
   const updateQuestion = (qIdx: number, updater: (q: AuthorQuestion) => AuthorQuestion) => {
-    setQuestions((prev) => prev.map((q, idx) => (idx === qIdx ? updater(q) : q)));
+    onQuestionsChange((prev) => prev.map((q, idx) => (idx === qIdx ? updater(q) : q)));
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = (e: FormEvent) => {
     e.preventDefault();
     const trimmedTitle = title.trim();
     const trimmedClass = classSection.trim();
@@ -838,14 +1060,14 @@ function CreateExamForm({
               label={tr('Exam Title', 'परीक्षा शीर्षक')}
               required
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => onTitleChange(e.target.value)}
               placeholder={tr('e.g. Science Unit Test 1', 'जैसे: विज्ञान इकाई परीक्षा 1')}
             />
             <VFInput
               label={tr('Class / Section', 'कक्षा / वर्ग')}
               required
               value={classSection}
-              onChange={(e) => setClassSection(e.target.value)}
+              onChange={(e) => onClassSectionChange(e.target.value)}
               placeholder={tr('e.g. Class 10 - A', 'जैसे: कक्षा 10 - अ')}
             />
             <VFInput
@@ -854,24 +1076,35 @@ function CreateExamForm({
               type="number"
               min={1}
               value={durationMinutes}
-              onChange={(e) => setDurationMinutes(e.target.value)}
+              onChange={(e) => onDurationChange(e.target.value)}
             />
           </div>
 
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <h3 className="text-sm font-semibold text-foreground uppercase tracking-wider">
                 {tr('Questions', 'प्रश्न')} ({questions.length})
               </h3>
-              <VFButton
-                type="button"
-                variant="outline"
-                size="sm"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
-                onClick={() => setQuestions((prev) => [...prev, createEmptyQuestion()])}
-              >
-                {tr('Add Question', 'प्रश्न जोड़ें')}
-              </VFButton>
+              <div className="flex items-center gap-2">
+                <VFButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<BookOpen className="h-3.5 w-3.5" />}
+                  onClick={onOpenQuestionBank}
+                >
+                  {tr('Pick from Question Bank', 'प्रश्न बैंक से चुनें')}
+                </VFButton>
+                <VFButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={() => onQuestionsChange((prev) => [...prev, createEmptyQuestion()])}
+                >
+                  {tr('Add Question', 'प्रश्न जोड़ें')}
+                </VFButton>
+              </div>
             </div>
 
             {questions.map((q, qIdx) => (
@@ -890,7 +1123,7 @@ function CreateExamForm({
                       size="sm"
                       leftIcon={<Trash2 className="h-3.5 w-3.5 text-destructive" />}
                       onClick={() =>
-                        setQuestions((prev) => prev.filter((_, idx) => idx !== qIdx))
+                        onQuestionsChange((prev) => prev.filter((_, idx) => idx !== qIdx))
                       }
                     >
                       {tr('Remove', 'हटाएँ')}
@@ -1398,5 +1631,908 @@ function StudentExamTaker({
         </div>
       </VFCardContent>
     </VFCard>
+  );
+}
+
+function QuestionBankPanel({
+  scopeKey,
+  tr,
+  onSendToComposer,
+}: {
+  scopeKey: string;
+  tr: TranslateFn;
+  onSendToComposer: (items: QuestionBankItem[]) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const [subjectFilter, setSubjectFilter] = useState('all');
+  const [difficultyFilter, setDifficultyFilter] = useState<'all' | DifficultyLevel>('all');
+  const [bloomFilter, setBloomFilter] = useState<'all' | BloomLevel>('all');
+  const [outcomeFilter, setOutcomeFilter] = useState('');
+  const [includeArchived, setIncludeArchived] = useState(false);
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<QuestionBankItem | null>(null);
+  const [bankError, setBankError] = useState<string | null>(null);
+
+  const queryParams = useMemo(() => {
+    const params: Record<string, string> = {};
+    if (search.trim()) params.search = search.trim();
+    if (subjectFilter !== 'all') params.subject = subjectFilter;
+    if (difficultyFilter !== 'all') params.difficulty = difficultyFilter;
+    if (bloomFilter !== 'all') params.bloom_level = bloomFilter;
+    if (outcomeFilter.trim()) params.outcome = outcomeFilter.trim();
+    if (includeArchived) params.include_archived = 'true';
+    return params;
+  }, [search, subjectFilter, difficultyFilter, bloomFilter, outcomeFilter, includeArchived]);
+
+  const bankQuery = useQuery({
+    queryKey: [QUESTION_BANK_URL, scopeKey, queryParams],
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const res = await apiClient.get<QuestionBankResponse>(QUESTION_BANK_URL, {
+        params: queryParams,
+        signal,
+      });
+      return res.data;
+    },
+  });
+
+  const items = useMemo(() => {
+    const data = bankQuery.data;
+    if (!data) return [];
+    if (Array.isArray(data.results)) return data.results;
+    if (Array.isArray(data.data)) return data.data;
+    return [];
+  }, [bankQuery.data]);
+
+  const subjects = useMemo(() => bankQuery.data?.subjects ?? [], [bankQuery.data?.subjects]);
+
+  const difficultyCounts = useMemo(() => {
+    const raw = bankQuery.data?.difficulty_counts;
+    return {
+      easy: raw?.easy ?? items.filter((i) => i.difficulty === 'easy').length,
+      medium: raw?.medium ?? items.filter((i) => i.difficulty === 'medium').length,
+      hard: raw?.hard ?? items.filter((i) => i.difficulty === 'hard').length,
+    };
+  }, [bankQuery.data?.difficulty_counts, items]);
+
+  const mappedOutcomesCount = useMemo(
+    () =>
+      bankQuery.data?.mapped_outcomes_count ??
+      items.filter((i) => Boolean(i.learning_outcome?.trim())).length,
+    [bankQuery.data?.mapped_outcomes_count, items],
+  );
+
+  // Keep selectedIds pruned to items that still exist and are active
+  const activeVisibleItems = useMemo(() => items.filter((item) => item.is_active), [items]);
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedItems = useMemo(
+    () => activeVisibleItems.filter((item) => selectedIdSet.has(item.id)),
+    [activeVisibleItems, selectedIdSet],
+  );
+
+  const allActiveVisibleSelected =
+    activeVisibleItems.length > 0 &&
+    activeVisibleItems.every((item) => selectedIdSet.has(item.id));
+
+  const saveQuestionMutation = useMutation({
+    mutationFn: async ({ id, payload }: { id?: string; payload: QuestionBankPayload }) => {
+      if (id) {
+        const res = await apiClient.patch(`${QUESTION_BANK_URL}${id}/`, payload);
+        return res.data;
+      }
+      const res = await apiClient.post(QUESTION_BANK_URL, payload);
+      return res.data;
+    },
+    onSuccess: async (_data, vars) => {
+      setBankError(null);
+      setIsDrawerOpen(false);
+      setEditingItem(null);
+      await bankQuery.refetch();
+      toast.success(
+        vars.id
+          ? tr('Question updated in bank.', 'प्रश्न बैंक में प्रश्न अपडेट किया गया।')
+          : tr('Question added to bank.', 'प्रश्न बैंक में नया प्रश्न जोड़ा गया।'),
+      );
+    },
+    onError: (err) => {
+      setBankError(
+        formatApiError(err, tr, tr('Failed to save question.', 'प्रश्न सहेजने में विफल।')),
+      );
+    },
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: async ({ id, restore }: { id: string; restore?: boolean }) => {
+      if (restore) {
+        const res = await apiClient.patch(`${QUESTION_BANK_URL}${id}/`, { is_active: true });
+        return { data: res.data, id, restore: true };
+      }
+      const res = await apiClient.delete(`${QUESTION_BANK_URL}${id}/`);
+      return { data: res.data, id, restore: false };
+    },
+    onSuccess: async ({ id, restore }) => {
+      setBankError(null);
+      if (!restore) {
+        setSelectedIds((prev) => prev.filter((sid) => sid !== id));
+      }
+      await bankQuery.refetch();
+      toast.success(
+        restore
+          ? tr('Question restored to active bank.', 'प्रश्न सक्रिय बैंक में पुनर्स्थापित किया गया।')
+          : tr('Question archived.', 'प्रश्न संग्रहीत किया गया।'),
+      );
+    },
+    onError: (err) => {
+      setBankError(
+        formatApiError(
+          err,
+          tr,
+          tr('Could not update question archive state.', 'प्रश्न की स्थिति अपडेट नहीं हो सकी।'),
+        ),
+      );
+    },
+  });
+
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    subjectFilter !== 'all' ||
+    difficultyFilter !== 'all' ||
+    bloomFilter !== 'all' ||
+    Boolean(outcomeFilter.trim()) ||
+    includeArchived;
+
+  const clearFilters = () => {
+    setSearch('');
+    setSubjectFilter('all');
+    setDifficultyFilter('all');
+    setBloomFilter('all');
+    setOutcomeFilter('');
+    setIncludeArchived(false);
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const toggleSelectAllVisible = () => {
+    if (allActiveVisibleSelected) {
+      const visibleSet = new Set(activeVisibleItems.map((i) => i.id));
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const item of activeVisibleItems) {
+          next.add(item.id);
+        }
+        return Array.from(next);
+      });
+    }
+  };
+
+  const openCreateDrawer = () => {
+    setEditingItem(null);
+    setBankError(null);
+    setIsDrawerOpen(true);
+  };
+
+  const openEditDrawer = (item: QuestionBankItem) => {
+    setEditingItem(item);
+    setBankError(null);
+    setIsDrawerOpen(true);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* KPI Summary Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <VFStatCard
+          title={tr('Total Bank Questions', 'कुल बैंक प्रश्न')}
+          value={items.length}
+          icon={<BookOpen className="h-4 w-4" />}
+          accentColor="blue"
+          isLoading={bankQuery.isLoading}
+        />
+        <VFStatCard
+          title={tr('Easy / Medium / Hard', 'सरल / मध्यम / कठिन')}
+          value={`${difficultyCounts.easy} / ${difficultyCounts.medium} / ${difficultyCounts.hard}`}
+          icon={<Layers className="h-4 w-4" />}
+          accentColor="amber"
+          isLoading={bankQuery.isLoading}
+        />
+        <VFStatCard
+          title={tr('Mapped Learning Outcomes', 'मैप किए गए अधिगम प्रतिफल')}
+          value={mappedOutcomesCount}
+          icon={<Target className="h-4 w-4" />}
+          accentColor="emerald"
+          isLoading={bankQuery.isLoading}
+        />
+        <VFStatCard
+          title={tr('Subjects Covered', 'शामिल विषय')}
+          value={subjects.length}
+          icon={<ClipboardCheck className="h-4 w-4" />}
+          accentColor="cyan"
+          isLoading={bankQuery.isLoading}
+        />
+      </div>
+
+      {bankError && (
+        <div
+          role="alert"
+          className="rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {bankError}
+        </div>
+      )}
+
+      {bankQuery.isError && (
+        <div
+          role="alert"
+          className="rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {formatApiError(
+            bankQuery.error,
+            tr,
+            tr('Could not load question bank.', 'प्रश्न बैंक लोड नहीं हो सका।'),
+          )}
+        </div>
+      )}
+
+      {/* Bank Card: Filters + Assembly Toolbar + Table */}
+      <VFCard>
+        <VFCardHeader className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <VFCardTitle>{tr('Question Bank & Outcome Repository', 'प्रश्न बैंक एवं अधिगम प्रतिफल भंडार')}</VFCardTitle>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {tr(
+                'Filter reusable questions by subject, difficulty, Bloom taxonomy, or learning outcome and send them directly into an exam.',
+                'विषय, कठिनाई, ब्लूम स्तर या अधिगम प्रतिफल के आधार पर प्रश्न फ़िल्टर करें और सीधे परीक्षा निर्माता में भेजें।',
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <VFButton
+              variant="outline"
+              size="sm"
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              isLoading={bankQuery.isFetching}
+              onClick={() => {
+                void bankQuery.refetch();
+              }}
+            >
+              {tr('Refresh', 'रीफ्रेश')}
+            </VFButton>
+            <VFButton
+              variant="success"
+              size="sm"
+              rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+              disabled={selectedItems.length === 0}
+              onClick={() => {
+                onSendToComposer(selectedItems);
+                setSelectedIds([]);
+              }}
+            >
+              {tr('Send Selected to Exam Composer', 'चयनित प्रश्न परीक्षा निर्माता में भेजें')}
+              {selectedItems.length > 0 ? ` (${selectedItems.length})` : ''}
+            </VFButton>
+            <VFButton
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={openCreateDrawer}
+            >
+              {tr('New Question', 'नया प्रश्न')}
+            </VFButton>
+          </div>
+        </VFCardHeader>
+
+        <VFCardContent className="space-y-3">
+          {/* Filter Bar */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+            <div className="lg:col-span-2">
+              <VFSearchBar
+                value={search}
+                onChange={(val) => setSearch(val)}
+                onSearch={(val) => setSearch(val)}
+                placeholder={tr(
+                  'Search prompt, topic, or subject...',
+                  'प्रश्न, प्रकरण या विषय से खोजें...',
+                )}
+              />
+            </div>
+
+            <VFSelect
+              size="sm"
+              value={subjectFilter}
+              onChange={(e) => setSubjectFilter(String(e.target.value))}
+              options={[
+                { label: tr('All Subjects', 'सभी विषय'), value: 'all' },
+                ...subjects.map((subj) => ({ label: subj, value: subj })),
+              ]}
+            />
+
+            <VFSelect
+              size="sm"
+              value={difficultyFilter}
+              onChange={(e) => setDifficultyFilter(String(e.target.value) as 'all' | DifficultyLevel)}
+              options={[
+                { label: tr('All Difficulties', 'सभी कठिनाई स्तर'), value: 'all' },
+                ...DIFFICULTY_LEVELS.map((d) => ({
+                  label: getDifficultyLabel(d, tr),
+                  value: d,
+                })),
+              ]}
+            />
+
+            <VFSelect
+              size="sm"
+              value={bloomFilter}
+              onChange={(e) => setBloomFilter(String(e.target.value) as 'all' | BloomLevel)}
+              options={[
+                { label: tr('All Bloom Levels', 'सभी ब्लूम स्तर'), value: 'all' },
+                ...BLOOM_LEVELS.map((b) => ({
+                  label: getBloomLabel(b, tr),
+                  value: b,
+                })),
+              ]}
+            />
+
+            <VFInput
+              value={outcomeFilter}
+              onChange={(e) => setOutcomeFilter(e.target.value)}
+              placeholder={tr('Outcome code (e.g. LO-PHY)', 'प्रतिफल कोड (जैसे LO-PHY)')}
+              aria-label={tr('Filter by learning outcome', 'अधिगम प्रतिफल से फ़िल्टर करें')}
+              className="h-8 text-xs"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-border/60">
+            <div className="flex items-center gap-3 flex-wrap">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={includeArchived}
+                  onChange={(e) => setIncludeArchived(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded-[2px] accent-primary cursor-pointer"
+                />
+                <span>{tr('Show archived questions', 'संग्रहीत प्रश्न दिखाएँ')}</span>
+              </label>
+
+              {hasActiveFilters && (
+                <VFButton variant="ghost" size="sm" onClick={clearFilters}>
+                  {tr('Clear Filters', 'फ़िल्टर हटाएँ')}
+                </VFButton>
+              )}
+            </div>
+
+            {selectedItems.length > 0 && (
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-semibold text-primary">
+                  {selectedItems.length}{' '}
+                  {tr('selected for exam assembly', 'परीक्षा संयोजन के लिए चयनित')}
+                </span>
+                <VFButton variant="ghost" size="sm" onClick={() => setSelectedIds([])}>
+                  {tr('Clear Selection', 'चयन हटाएँ')}
+                </VFButton>
+              </div>
+            )}
+          </div>
+
+          {/* Question Bank Table */}
+          {bankQuery.isLoading ? (
+            <VFLoadingTable rows={5} cols={6} />
+          ) : items.length === 0 ? (
+            <VFEmptyState
+              title={tr('No questions in bank', 'प्रश्न बैंक में कोई प्रश्न नहीं')}
+              description={
+                hasActiveFilters
+                  ? tr(
+                      'No bank questions match your current filters. Try clearing one or more filters.',
+                      'आपके वर्तमान फ़िल्टर से कोई प्रश्न मेल नहीं खाता। कृपया फ़िल्टर बदलें।',
+                    )
+                  : tr(
+                      'Build a reusable repository of curriculum-mapped questions to assemble online exams faster.',
+                      'ऑनलाइन परीक्षाएँ तेज़ी से बनाने के लिए पाठ्यक्रम-आधारित प्रश्नों का भंडार बनाएँ।',
+                    )
+              }
+              primaryAction={
+                hasActiveFilters
+                  ? { label: tr('Clear Filters', 'फ़िल्टर हटाएँ'), onClick: clearFilters }
+                  : { label: tr('Add First Question', 'पहला प्रश्न जोड़ें'), onClick: openCreateDrawer }
+              }
+            />
+          ) : (
+            <VFTable>
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell className="w-10">
+                    <input
+                      type="checkbox"
+                      checked={allActiveVisibleSelected}
+                      disabled={activeVisibleItems.length === 0}
+                      onChange={toggleSelectAllVisible}
+                      aria-label={tr(
+                        'Select all active questions',
+                        'सभी सक्रिय प्रश्न चुनें',
+                      )}
+                      className="h-4 w-4 rounded-[2px] accent-primary cursor-pointer"
+                    />
+                  </VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Question & Learning Outcome', 'प्रश्न एवं अधिगम प्रतिफल')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Subject & Class', 'विषय एवं कक्षा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Difficulty & Bloom', 'कठिनाई एवं ब्लूम स्तर')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Marks & Key', 'अंक एवं उत्तर')}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="right">{tr('Actions', 'कार्य')}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {items.map((item) => {
+                  const isSelected = selectedIdSet.has(item.id);
+                  const isArchivingThis =
+                    archiveMutation.isPending && archiveMutation.variables?.id === item.id;
+                  const correctText = item.choices[item.correct] ?? '—';
+
+                  return (
+                    <VFTableRow
+                      key={item.id}
+                      className={!item.is_active ? 'opacity-65 bg-muted/30' : undefined}
+                    >
+                      <VFTableCell>
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          disabled={!item.is_active}
+                          onChange={() => toggleSelectOne(item.id)}
+                          aria-label={tr(
+                            `Select question: ${item.prompt.slice(0, 60)}`,
+                            `प्रश्न चुनें: ${item.prompt.slice(0, 60)}`,
+                          )}
+                          className="h-4 w-4 rounded-[2px] accent-primary cursor-pointer disabled:cursor-not-allowed"
+                        />
+                      </VFTableCell>
+                      <VFTableCell className="max-w-md">
+                        <div className="space-y-1">
+                          <p className="text-sm font-semibold text-foreground line-clamp-2">
+                            {item.prompt}
+                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {item.topic && (
+                              <span className="text-[11px] px-1.5 py-0.5 rounded-[3px] border border-border bg-muted/60 text-muted-foreground font-medium">
+                                {item.topic}
+                              </span>
+                            )}
+                            {item.learning_outcome && (
+                              <span className="text-[11px] px-1.5 py-0.5 rounded-[3px] border border-primary/30 bg-primary/10 text-primary font-semibold">
+                                {item.learning_outcome}
+                              </span>
+                            )}
+                            {!item.is_active && (
+                              <VFBadge variant="outline">
+                                {tr('Archived', 'संग्रहीत')}
+                              </VFBadge>
+                            )}
+                          </div>
+                        </div>
+                      </VFTableCell>
+                      <VFTableCell>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-xs font-bold text-foreground">{item.subject}</span>
+                          <span className="text-xs text-muted-foreground">{item.class_section}</span>
+                        </div>
+                      </VFTableCell>
+                      <VFTableCell>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <VFBadge variant={getDifficultyBadgeVariant(item.difficulty)}>
+                            {getDifficultyLabel(item.difficulty, tr)}
+                          </VFBadge>
+                          <VFBadge variant="info">
+                            {getBloomLabel(item.bloom_level, tr)}
+                          </VFBadge>
+                        </div>
+                      </VFTableCell>
+                      <VFTableCell>
+                        <div className="flex flex-col gap-0.5 text-xs">
+                          <span className="font-bold text-foreground">
+                            {item.marks} {tr('mark(s)', 'अंक')} · {item.choices.length}{' '}
+                            {tr('choices', 'विकल्प')}
+                          </span>
+                          <span
+                            className="text-muted-foreground truncate max-w-[180px]"
+                            title={correctText}
+                          >
+                            {tr('Key', 'उत्तर')}: {correctText}
+                          </span>
+                        </div>
+                      </VFTableCell>
+                      <VFTableCell align="right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            leftIcon={<Edit2 className="h-3.5 w-3.5" />}
+                            onClick={() => openEditDrawer(item)}
+                          >
+                            {tr('Edit', 'संपादित')}
+                          </VFButton>
+                          {item.is_active ? (
+                            <VFButton
+                              size="sm"
+                              variant="ghost"
+                              leftIcon={<Archive className="h-3.5 w-3.5 text-destructive" />}
+                              isLoading={isArchivingThis}
+                              onClick={() => archiveMutation.mutate({ id: item.id, restore: false })}
+                            >
+                              {tr('Archive', 'संग्रहीत')}
+                            </VFButton>
+                          ) : (
+                            <VFButton
+                              size="sm"
+                              variant="outline"
+                              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                              isLoading={isArchivingThis}
+                              onClick={() => archiveMutation.mutate({ id: item.id, restore: true })}
+                            >
+                              {tr('Restore', 'पुनर्स्थापित')}
+                            </VFButton>
+                          )}
+                        </div>
+                      </VFTableCell>
+                    </VFTableRow>
+                  );
+                })}
+              </VFTableBody>
+            </VFTable>
+          )}
+        </VFCardContent>
+      </VFCard>
+
+      {/* Create / Edit Question Bank Item Drawer */}
+      <QuestionBankFormDrawer
+        isOpen={isDrawerOpen}
+        editingItem={editingItem}
+        tr={tr}
+        isSubmitting={saveQuestionMutation.isPending}
+        serverError={bankError}
+        onClose={() => {
+          setIsDrawerOpen(false);
+          setEditingItem(null);
+          setBankError(null);
+        }}
+        onSubmit={(payload) =>
+          saveQuestionMutation.mutate({ id: editingItem?.id, payload })
+        }
+      />
+    </div>
+  );
+}
+
+function QuestionBankFormDrawer({
+  isOpen,
+  editingItem,
+  tr,
+  isSubmitting,
+  serverError,
+  onClose,
+  onSubmit,
+}: {
+  isOpen: boolean;
+  editingItem: QuestionBankItem | null;
+  tr: TranslateFn;
+  isSubmitting: boolean;
+  serverError: string | null;
+  onClose: () => void;
+  onSubmit: (payload: QuestionBankPayload) => void;
+}) {
+  const [subject, setSubject] = useState('');
+  const [classSection, setClassSection] = useState('');
+  const [topic, setTopic] = useState('');
+  const [learningOutcome, setLearningOutcome] = useState('');
+  const [difficulty, setDifficulty] = useState<DifficultyLevel>('medium');
+  const [bloomLevel, setBloomLevel] = useState<BloomLevel>('understand');
+  const [marks, setMarks] = useState('1');
+  const [prompt, setPrompt] = useState('');
+  const [choices, setChoices] = useState<string[]>(['', '', '', '']);
+  const [correct, setCorrect] = useState(0);
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (editingItem) {
+      setSubject(editingItem.subject);
+      setClassSection(editingItem.class_section);
+      setTopic(editingItem.topic ?? '');
+      setLearningOutcome(editingItem.learning_outcome ?? '');
+      setDifficulty(editingItem.difficulty);
+      setBloomLevel(editingItem.bloom_level);
+      setMarks(String(editingItem.marks));
+      setPrompt(editingItem.prompt);
+      setChoices(
+        editingItem.choices.length >= 2 ? [...editingItem.choices] : ['', '', '', ''],
+      );
+      setCorrect(editingItem.correct);
+    } else {
+      setSubject('');
+      setClassSection('');
+      setTopic('');
+      setLearningOutcome('');
+      setDifficulty('medium');
+      setBloomLevel('understand');
+      setMarks('1');
+      setPrompt('');
+      setChoices(['', '', '', '']);
+      setCorrect(0);
+    }
+    setValidationError(null);
+  }, [isOpen, editingItem]);
+
+  const handleSave = (e?: FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanedSubject = subject.trim();
+    const cleanedClass = classSection.trim();
+    const cleanedPrompt = prompt.trim();
+    const cleanedChoices = choices.map((c) => c.trim());
+    const parsedMarks = Number(marks);
+
+    if (!cleanedSubject) {
+      setValidationError(tr('Subject is required.', 'विषय आवश्यक है।'));
+      return;
+    }
+    if (!cleanedClass) {
+      setValidationError(tr('Class / Section is required.', 'कक्षा / वर्ग आवश्यक है।'));
+      return;
+    }
+    if (!cleanedPrompt) {
+      setValidationError(tr('Question prompt is required.', 'प्रश्न विवरण आवश्यक है।'));
+      return;
+    }
+    if (!Number.isInteger(parsedMarks) || parsedMarks < 1 || parsedMarks > 100) {
+      setValidationError(
+        tr('Marks must be a whole number between 1 and 100.', 'अंक 1 से 100 के बीच पूर्णांक होने चाहिए।'),
+      );
+      return;
+    }
+    if (cleanedChoices.length < 2 || cleanedChoices.length > 8) {
+      setValidationError(
+        tr('Provide between 2 and 8 choices.', '2 से 8 विकल्प प्रदान करें।'),
+      );
+      return;
+    }
+    if (cleanedChoices.some((c) => !c)) {
+      setValidationError(
+        tr('All answer choices must be non-empty.', 'सभी विकल्प गैर-रिक्त होने चाहिए।'),
+      );
+      return;
+    }
+    if (new Set(cleanedChoices).size !== cleanedChoices.length) {
+      setValidationError(
+        tr('Answer choices must be distinct.', 'सभी उत्तर विकल्प अलग-अलग होने चाहिए।'),
+      );
+      return;
+    }
+    if (correct < 0 || correct >= cleanedChoices.length) {
+      setValidationError(
+        tr('Select a valid correct choice.', 'कृपया एक मान्य सही उत्तर चुनें।'),
+      );
+      return;
+    }
+
+    setValidationError(null);
+    onSubmit({
+      subject: cleanedSubject,
+      class_section: cleanedClass,
+      topic: topic.trim(),
+      learning_outcome: learningOutcome.trim(),
+      difficulty,
+      bloom_level: bloomLevel,
+      prompt: cleanedPrompt,
+      choices: cleanedChoices,
+      correct,
+      marks: parsedMarks,
+    });
+  };
+
+  return (
+    <VFDrawer
+      isOpen={isOpen}
+      onClose={onClose}
+      title={
+        editingItem
+          ? tr('Edit Bank Question', 'बैंक प्रश्न संपादित करें')
+          : tr('Add Question to Bank', 'प्रश्न बैंक में प्रश्न जोड़ें')
+      }
+      description={tr(
+        'Map difficulty, Bloom level, and learning outcome for reusable assessments.',
+        'पुन: उपयोगी परीक्षाओं के लिए कठिनाई, ब्लूम स्तर और अधिगम प्रतिफल मैप करें।',
+      )}
+      className="max-w-xl"
+      bodyClassName="p-4 space-y-4"
+      headerActions={
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={tr('Close drawer', 'पैनल बंद करें')}
+          className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      }
+      footerActions={
+        <div className="flex items-center justify-end gap-2 w-full">
+          <VFButton type="button" variant="outline" size="sm" onClick={onClose}>
+            {tr('Cancel', 'रद्द करें')}
+          </VFButton>
+          <VFButton
+            type="button"
+            variant="primary"
+            size="sm"
+            isLoading={isSubmitting}
+            onClick={() => handleSave()}
+          >
+            {editingItem
+              ? tr('Save Changes', 'परिवर्तन सहेजें')
+              : tr('Add to Bank', 'बैंक में जोड़ें')}
+          </VFButton>
+        </div>
+      }
+    >
+      <form onSubmit={handleSave} className="space-y-3.5">
+        <VFTextarea
+          label={tr('Question Prompt', 'प्रश्न विवरण')}
+          required
+          rows={3}
+          maxLength={1200}
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder={tr('Write the multiple-choice question stem...', 'बहुविकल्पीय प्रश्न लिखें...')}
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <VFInput
+            label={tr('Subject', 'विषय')}
+            required
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder={tr('e.g. Physics', 'जैसे: भौतिक विज्ञान')}
+          />
+          <VFInput
+            label={tr('Class / Section', 'कक्षा / वर्ग')}
+            required
+            value={classSection}
+            onChange={(e) => setClassSection(e.target.value)}
+            placeholder={tr('e.g. 10-A', 'जैसे: 10-अ')}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <VFInput
+            label={tr('Topic / Chapter', 'प्रकरण / अध्याय')}
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            placeholder={tr('e.g. Current Electricity', 'जैसे: विद्युत धारा')}
+          />
+          <VFInput
+            label={tr('Learning Outcome Mapping', 'अधिगम प्रतिफल मैपिंग')}
+            value={learningOutcome}
+            onChange={(e) => setLearningOutcome(e.target.value)}
+            placeholder={tr(
+              "e.g. LO-PHY-10.2: Apply Ohm's Law",
+              'जैसे: LO-PHY-10.2: ओम के नियम का अनुप्रयोग',
+            )}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <VFSelect
+            label={tr('Difficulty', 'कठिनाई')}
+            value={difficulty}
+            onChange={(e) => setDifficulty(String(e.target.value) as DifficultyLevel)}
+            options={DIFFICULTY_LEVELS.map((d) => ({
+              label: getDifficultyLabel(d, tr),
+              value: d,
+            }))}
+          />
+          <VFSelect
+            label={tr('Bloom Level', 'ब्लूम स्तर')}
+            value={bloomLevel}
+            onChange={(e) => setBloomLevel(String(e.target.value) as BloomLevel)}
+            options={BLOOM_LEVELS.map((b) => ({
+              label: getBloomLabel(b, tr),
+              value: b,
+            }))}
+          />
+          <VFInput
+            label={tr('Marks', 'अंक')}
+            required
+            type="number"
+            min={1}
+            max={100}
+            value={marks}
+            onChange={(e) => setMarks(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-2 pt-1 border-t border-border">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-foreground uppercase tracking-wider">
+              {tr('Answer Choices (2–8, select correct)', 'उत्तर विकल्प (2–8, सही उत्तर चुनें)')}
+            </span>
+            <VFButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={choices.length >= 8}
+              onClick={() => setChoices((prev) => (prev.length < 8 ? [...prev, ''] : prev))}
+            >
+              + {tr('Add Choice', 'विकल्प जोड़ें')}
+            </VFButton>
+          </div>
+
+          <div className="space-y-2">
+            {choices.map((choice, cIdx) => (
+              <div key={cIdx} className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="qb-correct-choice"
+                  checked={correct === cIdx}
+                  onChange={() => setCorrect(cIdx)}
+                  aria-label={tr(
+                    `Mark choice ${cIdx + 1} as correct`,
+                    `विकल्प ${cIdx + 1} को सही चुनें`,
+                  )}
+                  className="h-4 w-4 accent-primary cursor-pointer shrink-0"
+                />
+                <input
+                  type="text"
+                  value={choice}
+                  maxLength={300}
+                  onChange={(e) =>
+                    setChoices((prev) =>
+                      prev.map((val, idx) => (idx === cIdx ? e.target.value : val)),
+                    )
+                  }
+                  placeholder={tr(`Choice ${cIdx + 1}`, `विकल्प ${cIdx + 1}`)}
+                  className="flex h-9 w-full rounded-[4px] border border-border bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:border-primary"
+                />
+                {choices.length > 2 && (
+                  <VFButton
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={tr('Remove choice', 'विकल्प हटाएँ')}
+                    onClick={() => {
+                      const nextChoices = choices.filter((_, idx) => idx !== cIdx);
+                      const nextCorrect =
+                        correct >= nextChoices.length
+                          ? 0
+                          : correct === cIdx
+                            ? 0
+                            : correct > cIdx
+                              ? correct - 1
+                              : correct;
+                      setChoices(nextChoices);
+                      setCorrect(nextCorrect);
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
+                  </VFButton>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {(validationError || serverError) && (
+          <div
+            role="alert"
+            className="rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive font-medium"
+          >
+            {validationError || serverError}
+          </div>
+        )}
+      </form>
+    </VFDrawer>
   );
 }

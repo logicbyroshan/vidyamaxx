@@ -16,7 +16,10 @@ import {
   VFTabs,
 } from '@vidyafloww/ui';
 import {
+  AlertTriangle,
+  BarChart3,
   BookOpen,
+  Calendar,
   CheckCircle2,
   FileSpreadsheet,
   Plus,
@@ -24,10 +27,15 @@ import {
   RotateCcw,
   Scale,
   Trash2,
-  AlertTriangle,
 } from 'lucide-react';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
+import { AccountingPeriodsTab } from './accounting/AccountingPeriodsTab';
+import { FinancialStatementsTab } from './accounting/FinancialStatementsTab';
+import {
+  type AccountingPeriod,
+  extractAccountingError,
+} from './accounting/types';
 
 type AccountType = 'ASSET' | 'LIABILITY' | 'INCOME' | 'EXPENSE' | 'EQUITY';
 
@@ -163,14 +171,7 @@ function formatInr(value: string | number): string {
 }
 
 function extractErrorMessage(err: unknown, fallback: string): string {
-  const data = (err as { response?: { data?: Record<string, unknown> } })?.response?.data;
-  if (!data || typeof data !== 'object') return fallback;
-  if (typeof data.detail === 'string' && data.detail.trim()) return data.detail;
-  for (const val of Object.values(data)) {
-    if (typeof val === 'string' && val.trim()) return val;
-    if (Array.isArray(val) && val.length > 0 && typeof val[0] === 'string') return val[0];
-  }
-  return fallback;
+  return extractAccountingError(err, fallback);
 }
 
 function accountTypeBadgeVariant(
@@ -274,6 +275,9 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
   // Trial Balance filter state
   const [tbAsOf, setTbAsOf] = useState('');
 
+  // Financial Statements selected period state
+  const [selectedStatementPeriodId, setSelectedStatementPeriodId] = useState('');
+
   // Banner feedback
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
@@ -341,6 +345,18 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
         })
       ).data;
     },
+  });
+
+  const periodsQuery = useQuery({
+    queryKey: ['accounting', scopeKey, 'periods'],
+    retry: false,
+    gcTime: 0,
+    queryFn: async ({ signal }) =>
+      (
+        await apiClient.get<{ results: AccountingPeriod[] }>(`${BASE_URL}periods/`, {
+          signal,
+        })
+      ).data.results,
   });
 
   const invalidateAll = () => {
@@ -460,6 +476,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
 
   const accounts = accountsQuery.data ?? [];
   const entries = entriesQuery.data ?? [];
+  const periods = periodsQuery.data ?? [];
 
   const draftTotals = useMemo(() => {
     let debit = 0;
@@ -1326,6 +1343,41 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
         </div>
       ),
     },
+    {
+      id: 'periods',
+      label: tr('Accounting Periods', 'लेखांकन अवधियाँ'),
+      icon: <Calendar className="h-4 w-4" />,
+      badge: periods.length,
+      content: (
+        <AccountingPeriodsTab
+          lang={lang}
+          periods={periods}
+          isLoading={periodsQuery.isLoading}
+          isError={periodsQuery.isError}
+          error={periodsQuery.error}
+          onRefresh={invalidateAll}
+          onFeedback={setFeedback}
+          onOpenStatements={(periodId) => {
+            setSelectedStatementPeriodId(periodId);
+            setActiveTab('statements');
+          }}
+        />
+      ),
+    },
+    {
+      id: 'statements',
+      label: tr('Financial Statements', 'वित्तीय विवरण'),
+      icon: <BarChart3 className="h-4 w-4" />,
+      content: (
+        <FinancialStatementsTab
+          scopeKey={scopeKey}
+          lang={lang}
+          periods={periods}
+          selectedPeriodId={selectedStatementPeriodId}
+          onSelectPeriodId={setSelectedStatementPeriodId}
+        />
+      ),
+    },
   ];
 
   return (
@@ -1337,8 +1389,8 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
           </h1>
           <p className="text-xs text-muted-foreground">
             {tr(
-              'Balanced journal entries, reversals, general ledger, and trial balance scoped to your active branch.',
-              'आपकी सक्रिय शाखा के लिए संतुलित जर्नल, प्रति-प्रविष्टि, खाता बही और तलपट।',
+              'Balanced journal entries, reversals, general ledger, trial balance, close periods, and financial statements scoped to your active branch.',
+              'आपकी सक्रिय शाखा के लिए संतुलित जर्नल, प्रति-प्रविष्टि, खाता बही, तलपट, समापन अवधियाँ और वित्तीय विवरण।',
             )}
           </p>
         </div>

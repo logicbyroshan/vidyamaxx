@@ -20,6 +20,7 @@ def approve_admission_application(
     actor_membership,
     remarks: str = "",
 ) -> AdmissionApplication:
+    application = AdmissionApplication.objects.select_for_update().get(pk=application.pk)
     if application.stage == AdmissionApplication.Stage.ENROLLED:
         raise ConflictError(message="Applicant is already enrolled as a student.")
 
@@ -56,12 +57,14 @@ def enroll_applicant_to_student(
     section: Section | None = None,
     roll_number: str = "",
     house_name: str = "Ashoka",
+    branch=None,
 ) -> AdmissionApplication:
     """
     Strictly enforces Master Prompt Section 10.1:
     An applicant cannot become an active Student unless the application is APPROVED
     and the authorized enrollment workflow is completed.
     """
+    application = AdmissionApplication.objects.select_for_update().get(pk=application.pk)
     if application.stage == AdmissionApplication.Stage.ENROLLED or application.enrolled_student_id:
         raise ConflictError(
             message="This application has already been enrolled into the student directory.",
@@ -75,9 +78,10 @@ def enroll_applicant_to_student(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
+    target_branch = application.branch or branch
     student = create_student_with_enrollment(
         school=application.school,
-        branch=application.branch,
+        branch=target_branch,
         actor_membership=actor_membership,
         academic_session=application.academic_session,
         grade_class=application.applied_class,
@@ -100,10 +104,14 @@ def enroll_applicant_to_student(
         },
     )
 
+    update_fields = ["stage", "enrolled_student", "updated_by_id", "updated_at"]
+    if application.branch_id is None and target_branch is not None:
+        application.branch = target_branch
+        update_fields.append("branch")
     application.stage = AdmissionApplication.Stage.ENROLLED
     application.enrolled_student = student
     application.updated_by_id = actor_membership.user_id
-    application.save(update_fields=["stage", "enrolled_student", "updated_by_id", "updated_at"])
+    application.save(update_fields=update_fields)
 
     record_audit_event(
         school_id=application.school_id,
