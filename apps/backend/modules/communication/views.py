@@ -1,0 +1,51 @@
+from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from common.permissions import IsAuthenticatedTenantMember
+from core.users.models import UserType
+from .selectors import inbox
+from .serializers import Message, Reply, Start, Summary
+from .services import send
+
+
+class InboxPermission(IsAuthenticatedTenantMember):
+    def has_permission(self, request, view):
+        return super().has_permission(request, view) and request.membership.user_type in (
+            UserType.PARENT, UserType.STUDENT, UserType.SCHOOL_ADMIN,
+        )
+
+
+class Inbox(APIView):
+    permission_classes = [InboxPermission]
+    serializer_class = Start
+
+    def get(self, request):
+        return Response({"results": Summary(inbox(request), many=True).data},
+                        headers={"Cache-Control": "private, no-store"})
+
+    def post(self, request):
+        if request.membership.user_type == UserType.SCHOOL_ADMIN:
+            raise PermissionDenied()
+        payload = Start(data=request.data)
+        payload.is_valid(raise_exception=True)
+        thread = send(request, **payload.validated_data)
+        return Response({"id": str(thread.pk)}, status=201)
+
+
+class Conversation(APIView):
+    permission_classes = [InboxPermission]
+    serializer_class = Reply
+
+    def get(self, request, pk):
+        thread = get_object_or_404(inbox(request), pk=pk)
+        rows = thread.messages.filter(school=request.school, branch=request.branch)
+        data = Message(rows, many=True, context={"thread": thread}).data
+        return Response({"results": data}, headers={"Cache-Control": "private, no-store"})
+
+    def post(self, request, pk):
+        payload = Reply(data=request.data)
+        payload.is_valid(raise_exception=True)
+        thread = send(request, pk=pk, **payload.validated_data)
+        return Response({"id": str(thread.pk)}, status=201)

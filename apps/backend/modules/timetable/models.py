@@ -91,8 +91,14 @@ class TimetableEntry(TenantScopedModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["school", "class_section_label", "day_of_week", "period_number"],
-                name="uq_tt_entry_class_day_period",
-            )
+                condition=models.Q(branch__isnull=True),
+                name="uq_tt_entry_class_day_period_global",
+            ),
+            models.UniqueConstraint(
+                fields=["school", "branch", "class_section_label", "day_of_week", "period_number"],
+                condition=models.Q(branch__isnull=False),
+                name="uq_tt_entry_class_day_period_branch",
+            ),
         ]
 
 

@@ -35,3 +35,28 @@ class FixedAssetRecord(TenantScopedModel):
     class Meta:
         db_table = "inventory_fixed_asset"
         ordering = ["asset_tag"]
+
+
+class PurchaseOrder(TenantScopedModel):
+    reference = models.CharField(max_length=50)
+    supplier = models.CharField(max_length=150)
+    item = models.ForeignKey(InventoryStockItem, on_delete=models.PROTECT)
+    quantity = models.PositiveIntegerField()
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    received = models.PositiveIntegerField(default=0)
+    cancelled = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["school", "reference"], name="unique_school_po"),
+            models.CheckConstraint(condition=models.Q(received__lte=models.F("quantity")), name="po_received_limit"),
+        ]
+
+
+class StockReceipt(TenantScopedModel):
+    order = models.ForeignKey(PurchaseOrder, related_name="receipts", on_delete=models.PROTECT)
+    quantity = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["-created_at"]

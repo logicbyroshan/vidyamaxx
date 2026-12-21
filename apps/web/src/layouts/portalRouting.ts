@@ -2,7 +2,14 @@ import { normalizeUserType, ROLE_TIERS, type UserTier } from '@vidyafloww/consta
 
 const main = 'https://vidyafloww.com';
 export const moduleHosts = new Map([
+  ['/online-exams', 'https://online-exams.vidyafloww.com'],
+  ['/forms', 'https://forms.vidyafloww.com'],
+  ['/messages', 'https://messages.vidyafloww.com'],
+  ['/purchasing', 'https://purchasing.vidyafloww.com'],
+  ['/accounting', 'https://accounting.vidyafloww.com'],
+  ['/scheduler', 'https://scheduler.vidyafloww.com'],
   ['/alumni', 'https://alumni.vidyafloww.com'],
+  ['/id-cards', 'https://id-cards.vidyafloww.com'],
   ['/leave', 'https://leave.vidyafloww.com'],
   ['/tasks', 'https://tasks.vidyafloww.com'],
   ['/payroll', 'https://payroll.vidyafloww.com'],
@@ -39,7 +46,10 @@ export function portalRedirect(
   if (!role) return main + '/login';
   const tier = ROLE_TIERS[role];
   const target = portals[tier];
-  if (tier === 'school' || tier === 'staff') {
+  const familyModule = (path: string) =>
+    path === '/forms' || path === '/messages' || (path === '/online-exams' && role === 'STUDENT');
+  if (tier === 'school' || tier === 'staff' ||
+      (tier === 'end_user' && familyModule(pathname === '/' ? modulePath ?? '' : pathname))) {
     if (modulePath && pathname === '/') return origin + modulePath;
     const host = moduleHosts.get(pathname);
     if (host) return host === origin ? null : host + pathname;

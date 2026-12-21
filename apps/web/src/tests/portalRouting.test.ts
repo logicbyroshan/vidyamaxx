@@ -10,13 +10,15 @@ it.each([...moduleHosts])('limits %s to authorized workspaces', (path, host) => 
   expect(portalRedirect(api, school, false, 'SCHOOL_ADMIN', path)).toBe(host + path);
   expect(portalRedirect(api, host, false, 'SCHOOL_ADMIN', path)).toBeNull();
   expect(portalRedirect(api, host, false, 'SCHOOL_ADMIN', '/students')).toBe(school + '/students');
-  expect(portalRedirect(api, host, false, 'PARENT', path)).toBe('https://portal.vidyafloww.com/');
+  expect(portalRedirect(api, host, false, 'PARENT', path)).toBe(
+    ['/forms', '/messages'].includes(path) ? null : 'https://portal.vidyafloww.com/',
+  );
   expect(portalRedirect(api, host, true)).toBe(main + '/login');
   expect(canAccessRoute(path, 'SCHOOL_ADMIN')).toBe(true);
   expect(canAccessRoute(path, 'STAFF')).toBe(['/leave', '/tasks'].includes(path));
-  for (const role of ['PARENT', 'STUDENT', 'SUPER_ADMIN']) {
-    expect(canAccessRoute(path, role)).toBe(false);
-  }
+  expect(canAccessRoute(path, 'STUDENT')).toBe(['/forms', '/messages', '/online-exams'].includes(path));
+  expect(canAccessRoute(path, 'PARENT')).toBe(['/forms', '/messages'].includes(path));
+  expect(canAccessRoute(path, 'SUPER_ADMIN')).toBe(false);
 });
 
 it.each([

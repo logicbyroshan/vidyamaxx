@@ -1,4 +1,5 @@
 from django.urls import path
+from .discussions import DiscussionBoard, Review
 from .views import (
     LearningResourceListCreateView,
     LessonPlanDetailView,
@@ -8,6 +9,8 @@ from .views import (
 )
 
 urlpatterns = [
+    path("discussions/", DiscussionBoard.as_view()),
+    path("discussions/<uuid:pk>/", Review.as_view()),
     path("lesson-plans/", LessonPlanListCreateView.as_view(), name="teaching-lesson-plans"),
     path("lesson-plans/<uuid:pk>/", LessonPlanDetailView.as_view(), name="teaching-lesson-plan-detail"),
     path("diary/", TeachingDiaryListCreateView.as_view(), name="teaching-diary"),

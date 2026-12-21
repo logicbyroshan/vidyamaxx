@@ -22,3 +22,21 @@ class SurveyCampaign(TenantScopedModel):
     class Meta:
         db_table = "forms_survey_campaign"
         ordering = ["-created_at"]
+
+
+class FamilyForm(TenantScopedModel):
+    title = models.CharField(max_length=180)
+    audience = models.CharField(max_length=10)
+    questions = models.JSONField()
+    closed = models.BooleanField(default=False)
+
+
+class Submission(TenantScopedModel):
+    form = models.ForeignKey(FamilyForm, on_delete=models.CASCADE, related_name="responses")
+    respondent = models.ForeignKey("core_users.Membership", on_delete=models.PROTECT)
+    answers = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["form", "respondent"], name="unique_family_submission")
+        ]

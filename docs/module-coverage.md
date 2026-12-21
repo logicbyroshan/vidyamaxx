@@ -6,7 +6,7 @@ The table records the baseline after PR 73. The following changes supersede the 
 
 | Area | Implemented | Remaining acceptance work |
 | --- | --- | --- |
-| Library | Issue and return against an active student, stock checks, overdue filtering and family due dates | Renewals, holds, fines and scanner support |
+| Library | Issue, return, overdue filtering, renewals and queued holds against active students | Fines and barcode scanner support |
 | Hostel | Bed inventory, vacancy, occupancy constraints, checkout and family room details | Reconcile legacy room records before allocating beds. Verify transfers and boarding fees |
 | Transport | Named student passes, stops, releases, capacity checks and family route details | Reconcile existing reservations. Live tracking, trip history and pickup notifications need provider testing |
 | Leave | Staff requests, overlapping date checks and principal decisions | Verify leave balances and attendance reconciliation |
@@ -35,26 +35,26 @@ Web paths correspond to files under [routes](../apps/web/src/routes). Backend na
 | Accounts, permissions, teacher and family portals | F A E | Login, [role rules](../packages/constants/src/roles.ts), [family dashboard](../apps/web/src/pages/FamilyDashboard.tsx) | Verify activation, revocation, linked accounts and browser sessions across hosts |
 | Enquiries, registration and admissions | V F A E | /admissions, admissions approval and enrolment APIs | Track follow-ups, conversion and duplicate handling |
 | Student profiles, history, remarks and documents | V F A E | /students, dossier fields, promotion, withdrawal, readmission | Verify custom remarks, file access and longitudinal history |
-| Certificates and ID cards | V F | /certificates, templates and issued records | Verify printable cards in batches, revocation and independent verification |
+| Certificates and ID cards | V F | /certificates, templates, issued records and batch printable cards at /id-cards | Add revocation and independent verification |
 | Departments, courses, classes and batches | V F A | /academics, sessions, grades, subjects | Add or verify department and year controls, cross-department faculty assignments and NEP versus traditional curricula |
-| Calendar, activities and timetable | V F A E | /timetable, substitutions and [events APIs](../apps/backend/modules/events/urls.py) | Publish calendars to families, enforce working days and generate conflict-free schedules |
+| Calendar, activities and timetable | V F A E | /timetable, substitutions, branch-scoped schedule generation and [events APIs](../apps/backend/modules/events/urls.py) | Publish calendars to families and enforce working days |
 | Attendance | V F A E | /attendance, bulk marking and records | Verify session, subject and hourly calculations, threshold alerts and period-level teacher and time history |
 | Teacher planning, lessons and digital resources | V E | /teaching, LMS plans, diary, materials and online class sessions | Verify experiential activities, learning outcomes, resource sharing and live class participation |
 | Homework and submissions | F A | /homework, assignments and submissions | Verify year targeting, notifications, submission feedback and grade transfer |
 | Assessment, gradebook and progress reports | V F A E | /examinations, cycles, locking, marks and family overview | Verify weighted continuous evaluation, semester trends, holistic cards and published results |
-| Online exams and question banks | V F E | Exam marks alone cover a different workflow | Build timed attempts, outcome mapping, scoring, seating and release controls |
+| Online exams and question banks | V F E | Timed attempts, answer saving, server-side scoring and result release at /online-exams | Add a standalone question bank, outcome mapping and seating |
 | Staff records, leave and payroll | V F A | /teachers, HR staff records, leave requests and decisions | Verify employee self-service, salary runs, deductions, payslips and payroll export |
 | Billing, immediate fees, advance payments and collections | V F A E | /finance, invoices, collection, reversals and scholarships | Verify fee schedules, prepayments, reconciliation, refunds and fee imports |
-| Accounting and finance connectors | V F | Chart of accounts API | Verify balanced journals, close periods, statements, Tally, QuickBooks and Paybooks interoperability |
+| Accounting and finance connectors | V F | Chart of accounts, balanced journals, ledger, reversal and trial balance at /accounting | Add close periods, statements and Tally, QuickBooks and Paybooks interoperability |
 | Online payments | V F A E | Payment orders and webhook routes, /integrations | Verify provider sandbox checkout, failure recovery, reconciliation and refunds |
-| News, messages, notifications and parent alerts | V F A E | /communication, circulars, notifications | Verify two-way messaging, reminders and SMS, email and WhatsApp delivery with consent and retries |
-| Surveys, polls and forms | F E | /surveys, voting and enquiry workflows | Verify form designer, custom validation, response exports and public contact forms |
+| News, messages, notifications and parent alerts | V F A E | /communication, circulars, notifications and private family-school messaging at /messages | Verify reminders and SMS, email and WhatsApp delivery with consent and retries |
+| Surveys, polls and forms | F E | /surveys, voting, enquiry workflows and a family form designer with validation and CSV response export at /forms | Add public contact forms and verify custom validation coverage |
 | Complaints, conduct and wellbeing | V F E | /complaints, grievance, infirmary and counselling APIs | Verify confidential incident histories, interventions, medical follow-up and authorized access |
 | Front desk and gate | V F | Operations visitor passes | Verify approvals, pickup authorization, check-out and gate device events |
-| Library | V F E | /library, book and copy register | Verify issue, return, overdue, renewal, holds, fines and barcode scanning |
+| Library | V F E | /library, book and copy register, circulation, renewals and holds | Add fines and barcode scanning |
 | Residential facilities | V F | /hostel, room allocation register | Verify capacity, bed assignment, transfers, vacancy and checkout |
 | Transport | V F E | /transport, route register | Verify stops, riders, capacity, live GPS, pickup alerts and trip history |
-| Assets, inventory and purchasing | V F E | /operations, stock and asset APIs | Verify purchasing, receiving, issue, maintenance and disposal ledgers |
+| Assets, inventory and purchasing | V F E | /operations, stock and asset APIs, plus purchase orders, receiving and cancellation at /purchasing | Add issue, maintenance and disposal ledgers |
 | Alumni and placement | V F | No workflow found | Build consent-based alumni records, engagement, vacancies, applications and placement outcomes |
 | Reporting, audit and compliance | V F A E | /reports, /audit, /statistics, analytics filings | Verify custom reports, scoped department exports, accreditation evidence and audit retention |
 | Imports, exports and document management | F A | Compliance records and storage API | Verify custom mapping, batch migration, duplicate rejection, export permissions and versioned files |
