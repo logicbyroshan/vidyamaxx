@@ -30,6 +30,43 @@ class ExamAttempt(TenantScopedModel):
         constraints = [models.UniqueConstraint(fields=["exam", "student"], name="one_online_attempt")]
 
 
+class QuestionBankItem(TenantScopedModel):
+    """Reusable examination question bank item with difficulty, Bloom's taxonomy, and outcome mapping."""
+
+    class Difficulty(models.TextChoices):
+        EASY = "easy", "Easy"
+        MEDIUM = "medium", "Medium"
+        HARD = "hard", "Hard"
+
+    class BloomLevel(models.TextChoices):
+        REMEMBER = "remember", "Remember"
+        UNDERSTAND = "understand", "Understand"
+        APPLY = "apply", "Apply"
+        ANALYZE = "analyze", "Analyze"
+        EVALUATE = "evaluate", "Evaluate"
+        CREATE = "create", "Create"
+
+    subject = models.CharField(max_length=120, db_index=True)
+    class_section = models.CharField(max_length=40, db_index=True)
+    topic = models.CharField(max_length=150, blank=True, default="")
+    learning_outcome = models.CharField(max_length=200, blank=True, default="")
+    difficulty = models.CharField(
+        max_length=16, choices=Difficulty.choices, default=Difficulty.MEDIUM
+    )
+    bloom_level = models.CharField(
+        max_length=20, choices=BloomLevel.choices, default=BloomLevel.UNDERSTAND
+    )
+    prompt = models.TextField(max_length=1200)
+    choices = models.JSONField()
+    correct = models.PositiveSmallIntegerField()
+    marks = models.PositiveSmallIntegerField(default=1)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "exams_question_bank_item"
+        ordering = ["-created_at"]
+
+
 class ExaminationCycle(TenantScopedModel):
     """School examination cycle (Unit Test, Mid-Term, Pre-Board, Final Board)."""
 

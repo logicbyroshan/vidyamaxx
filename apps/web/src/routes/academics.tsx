@@ -23,11 +23,13 @@ import {
   Calendar,
   X,
   UserCheck,
+  MessageSquare,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { SUBSYSTEMS, getSubsystemUrl, API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
 
 export const Route = createFileRoute('/academics')({
   component: AcademicsPage,
@@ -980,7 +982,7 @@ function AcademicsPage() {
 
   // Selected Class & Views
   const [selectedClassId, setSelectedClassId] = React.useState<string>('Class 10');
-  const [activeView, setActiveView] = React.useState<'subjects' | 'overview'>('subjects');
+  const [activeView, setActiveView] = React.useState<'subjects' | 'overview' | 'discussions'>('subjects');
   const [classesData, setClassesData] = React.useState<Record<string, ClassProfile>>(INITIAL_CLASSES);
 
   const classOptions = React.useMemo(() => [
@@ -1647,6 +1649,18 @@ function AcademicsPage() {
               <Grid className="h-3.5 w-3.5" />
               {isHindi ? 'क्लास ओवरव्यू' : 'Class Overview'}
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('discussions')}
+              className={`h-full px-3 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                activeView === 'discussions'
+                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/60'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              {isHindi ? 'चर्चा मंच' : 'Discussion Board'}
+            </button>
           </div>
         </div>
 
@@ -1911,6 +1925,13 @@ function AcademicsPage() {
             </div>
           </VFCard>
         </div>
+      )}
+
+      {/* ──────────────────────────────────────────────────────────────────────────
+          SUB-VIEW 3: SCHOOL DISCUSSION BOARD
+          ────────────────────────────────────────────────────────────────────────── */}
+      {activeView === 'discussions' && (
+        <DiscussionBoardPanel />
       )}
 
       {/* ──────────────────────────────────────────────────────────────────────────

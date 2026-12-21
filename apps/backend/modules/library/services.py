@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import F, Q
@@ -7,10 +8,13 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from modules.students.models import Student
-from .models import BookHold, BookLoan, LibraryBookSummary
+from platform_services.audit.models import AuditEvent
+from platform_services.audit.services import record_audit_event
+from .models import BookHold, BookLoan, LibraryBookSummary, LibraryFine
 
 MAX_LOAN_RENEWALS = 2
 DEFAULT_LOAN_DAYS = 14
+DEFAULT_DAILY_FINE_INR = Decimal("5.00")
 ACTIVE_HOLD_STATUSES = (BookHold.Status.WAITING, BookHold.Status.READY)
 
 
@@ -82,11 +86,74 @@ def issue_book(*, school, branch, actor, book, admission_number, due_date):
     )
 
 
+def _calculate_overdue_days(loan, as_of_date=None) -> int:
+    if loan.returned_at:
+        effective_date = timezone.localtime(loan.returned_at).date()
+    else:
+        effective_date = as_of_date or timezone.localdate()
+    return max((effective_date - loan.due_date).days, 0)
+
+
+def _upsert_fine_for_loan(
+    *,
+    loan,
+    actor,
+    daily_rate_inr=DEFAULT_DAILY_FINE_INR,
+    notes="",
+    fail_if_settled=False,
+):
+    overdue_days = _calculate_overdue_days(loan)
+    if overdue_days <= 0:
+        return None
+    rate = Decimal(daily_rate_inr)
+    if rate <= Decimal("0.00"):
+        raise ValidationError({"daily_rate_inr": "Daily fine rate must be greater than zero."})
+    amount = (Decimal(overdue_days) * rate).quantize(Decimal("0.01"))
+    cleaned_notes = (notes or "").strip()[:255]
+
+    existing = LibraryFine.objects.select_for_update().filter(loan=loan).first()
+    if existing:
+        if existing.status != LibraryFine.Status.UNPAID:
+            if fail_if_settled:
+                raise ValidationError("Fine for this loan has already been settled.")
+            return existing
+        existing.overdue_days = overdue_days
+        existing.daily_rate_inr = rate
+        existing.amount_inr = amount
+        if cleaned_notes:
+            existing.notes = cleaned_notes
+        existing.updated_by_id = actor
+        existing.save(
+            update_fields=[
+                "overdue_days",
+                "daily_rate_inr",
+                "amount_inr",
+                "notes",
+                "updated_by_id",
+                "updated_at",
+            ]
+        )
+        return existing
+
+    return LibraryFine.objects.create(
+        school=loan.school,
+        branch=loan.branch,
+        created_by_id=actor,
+        loan=loan,
+        student=loan.student,
+        overdue_days=overdue_days,
+        daily_rate_inr=rate,
+        amount_inr=amount,
+        status=LibraryFine.Status.UNPAID,
+        notes=cleaned_notes,
+    )
+
+
 @transaction.atomic
-def return_book(*, school, branch, actor, pk):
+def return_book(*, school, branch, actor, pk, daily_rate_inr=DEFAULT_DAILY_FINE_INR):
     branch_id = getattr(branch, "id", None)
     loans = BookLoan.objects.for_school(school.id).for_branch(branch_id)
-    loan = get_object_or_404(loans.select_for_update(), pk=pk)
+    loan = get_object_or_404(loans.select_related("student", "book").select_for_update(), pk=pk)
     if loan.returned_at:
         raise ValidationError("Already returned.")
     books = LibraryBookSummary.objects.for_school(school.id)
@@ -99,6 +166,12 @@ def return_book(*, school, branch, actor, pk):
     loan.returned_at = timezone.now()
     loan.updated_by_id = actor
     loan.save()
+    _upsert_fine_for_loan(
+        loan=loan,
+        actor=actor,
+        daily_rate_inr=daily_rate_inr,
+        fail_if_settled=False,
+    )
     _promote_next_hold(school_id=school.id, branch_id=branch_id, book=book, actor=actor)
     return loan
 
@@ -235,3 +308,265 @@ def search_books(*, school, branch, query=""):
     if term:
         qs = qs.filter(Q(title__icontains=term) | Q(isbn_or_code__icontains=term))
     return qs.order_by("title")
+
+
+@transaction.atomic
+def assess_fine(
+    *,
+    school,
+    branch,
+    actor,
+    loan_id,
+    daily_rate_inr=DEFAULT_DAILY_FINE_INR,
+    notes="",
+):
+    branch_id = getattr(branch, "id", None)
+    loans = BookLoan.objects.for_school(school.id).for_branch(branch_id)
+    loan = get_object_or_404(loans.select_related("student", "book").select_for_update(), pk=loan_id)
+    fine = _upsert_fine_for_loan(
+        loan=loan,
+        actor=actor,
+        daily_rate_inr=daily_rate_inr,
+        notes=notes,
+        fail_if_settled=True,
+    )
+    if fine is None:
+        raise ValidationError("Loan is not overdue; no fine can be assessed.")
+    return fine
+
+
+@transaction.atomic
+def pay_fine(
+    *,
+    school,
+    branch,
+    actor,
+    pk,
+    receipt_reference="",
+    notes="",
+    actor_name="System",
+    actor_role_label="",
+    ip_address=None,
+):
+    branch_id = getattr(branch, "id", None)
+    fines = LibraryFine.objects.for_school(school.id).for_branch(branch_id)
+    fine = get_object_or_404(fines.select_related("loan", "loan__book", "student").select_for_update(), pk=pk)
+    if fine.status != LibraryFine.Status.UNPAID:
+        raise ValidationError("Only unpaid fines can be collected.")
+
+    ref = (receipt_reference or "").strip()[:80] or f"LIB-{str(fine.id)[:8].upper()}"
+    cleaned_notes = (notes or "").strip()[:255]
+
+    fine.status = LibraryFine.Status.PAID
+    fine.paid_amount_inr = fine.amount_inr
+    fine.receipt_reference = ref
+    fine.settled_at = timezone.now()
+    if cleaned_notes:
+        fine.notes = cleaned_notes
+    fine.updated_by_id = actor
+    fine.save(
+        update_fields=[
+            "status",
+            "paid_amount_inr",
+            "receipt_reference",
+            "settled_at",
+            "notes",
+            "updated_by_id",
+            "updated_at",
+        ]
+    )
+
+    record_audit_event(
+        school_id=school.id,
+        tenant_id=getattr(school, "tenant_id", None),
+        actor_user_id=actor,
+        actor_name=actor_name or "System",
+        actor_role_label=actor_role_label,
+        category=AuditEvent.Category.FINANCE,
+        action="LIBRARY_FINE_PAID",
+        target_type="LibraryFine",
+        target_id=str(fine.id),
+        ip_address=ip_address,
+        status=AuditEvent.Status.SUCCESS,
+        metadata={
+            "loan_id": str(fine.loan_id),
+            "student_id": str(fine.student_id),
+            "amount_inr": str(fine.amount_inr),
+            "receipt_reference": fine.receipt_reference,
+        },
+    )
+    return fine
+
+
+@transaction.atomic
+def waive_fine(
+    *,
+    school,
+    branch,
+    actor,
+    pk,
+    waiver_reason,
+    notes="",
+    actor_name="System",
+    actor_role_label="",
+    ip_address=None,
+):
+    reason = (waiver_reason or "").strip()[:255]
+    if not reason:
+        raise ValidationError({"waiver_reason": "Waiver reason is required."})
+
+    branch_id = getattr(branch, "id", None)
+    fines = LibraryFine.objects.for_school(school.id).for_branch(branch_id)
+    fine = get_object_or_404(fines.select_related("loan", "loan__book", "student").select_for_update(), pk=pk)
+    if fine.status != LibraryFine.Status.UNPAID:
+        raise ValidationError("Only unpaid fines can be waived.")
+
+    cleaned_notes = (notes or "").strip()[:255]
+    fine.status = LibraryFine.Status.WAIVED
+    fine.paid_amount_inr = Decimal("0.00")
+    fine.waiver_reason = reason
+    fine.settled_at = timezone.now()
+    if cleaned_notes:
+        fine.notes = cleaned_notes
+    fine.updated_by_id = actor
+    fine.save(
+        update_fields=[
+            "status",
+            "paid_amount_inr",
+            "waiver_reason",
+            "settled_at",
+            "notes",
+            "updated_by_id",
+            "updated_at",
+        ]
+    )
+
+    record_audit_event(
+        school_id=school.id,
+        tenant_id=getattr(school, "tenant_id", None),
+        actor_user_id=actor,
+        actor_name=actor_name or "System",
+        actor_role_label=actor_role_label,
+        category=AuditEvent.Category.FINANCE,
+        action="LIBRARY_FINE_WAIVED",
+        target_type="LibraryFine",
+        target_id=str(fine.id),
+        ip_address=ip_address,
+        status=AuditEvent.Status.SUCCESS,
+        metadata={
+            "loan_id": str(fine.loan_id),
+            "student_id": str(fine.student_id),
+            "amount_inr": str(fine.amount_inr),
+            "waiver_reason": fine.waiver_reason,
+        },
+    )
+    return fine
+
+
+@transaction.atomic
+def scan_barcode(
+    *,
+    school,
+    branch,
+    actor,
+    code,
+    mode="lookup",
+    admission_number="",
+    due_date=None,
+    loan_id=None,
+    daily_rate_inr=DEFAULT_DAILY_FINE_INR,
+):
+    cleaned_code = (code or "").strip()
+    if not cleaned_code:
+        raise ValidationError({"code": "Barcode or ISBN is required."})
+
+    branch_id = getattr(branch, "id", None)
+    books = LibraryBookSummary.objects.for_school(school.id).for_branch(branch_id)
+    book = books.filter(isbn_or_code__iexact=cleaned_code).order_by("created_at").first()
+    if not book:
+        raise ValidationError({"code": "No book found matching this barcode or ISBN."})
+
+    loan = None
+    fine = None
+
+    if mode == "issue":
+        adm = (admission_number or "").strip()
+        if not adm:
+            raise ValidationError({"admission_number": "Admission number is required to issue by barcode."})
+        today = timezone.localdate()
+        target_due = due_date or (today + timedelta(days=DEFAULT_LOAN_DAYS))
+        if target_due < today:
+            raise ValidationError({"due_date": "Due date cannot be in the past."})
+        loan = issue_book(
+            school=school,
+            branch=branch,
+            actor=actor,
+            book=book.pk,
+            admission_number=adm,
+            due_date=target_due,
+        )
+        book.refresh_from_db()
+
+    elif mode == "return":
+        active_book_loans = (
+            BookLoan.objects.for_school(school.id)
+            .for_branch(branch_id)
+            .filter(book=book, returned_at__isnull=True)
+            .select_related("student", "book")
+        )
+        if loan_id:
+            target_loan = active_book_loans.filter(pk=loan_id).first()
+            if not target_loan:
+                raise ValidationError({"loan_id": "Active loan not found for this barcode."})
+        elif (admission_number or "").strip():
+            adm = admission_number.strip()
+            target_loan = active_book_loans.filter(student__admission_number__iexact=adm).first()
+            if not target_loan:
+                raise ValidationError(
+                    {"admission_number": "No active loan found for this student and barcode."}
+                )
+        else:
+            matches = list(active_book_loans[:2])
+            if not matches:
+                raise ValidationError("No active loan found for this barcode.")
+            if len(matches) > 1:
+                raise ValidationError(
+                    {"admission_number": "Multiple active loans exist for this book. Provide admission_number or loan_id."}
+                )
+            target_loan = matches[0]
+
+        loan = return_book(
+            school=school,
+            branch=branch,
+            actor=actor,
+            pk=target_loan.pk,
+            daily_rate_inr=daily_rate_inr,
+        )
+        book.refresh_from_db()
+        fine = LibraryFine.objects.select_related("loan", "loan__book", "student").filter(loan=loan).first()
+
+    elif mode != "lookup":
+        raise ValidationError({"mode": "Unsupported scan mode."})
+
+    active_loans = list(
+        BookLoan.objects.for_school(school.id)
+        .for_branch(branch_id)
+        .filter(book=book, returned_at__isnull=True)
+        .select_related("student", "book", "fine")
+        .order_by("due_date")
+    )
+    active_holds = list(
+        BookHold.objects.for_school(school.id)
+        .for_branch(branch_id)
+        .filter(book=book, status__in=ACTIVE_HOLD_STATUSES)
+        .select_related("student", "book")
+        .order_by("created_at")
+    )
+    return {
+        "mode": mode,
+        "book": book,
+        "loan": loan,
+        "fine": fine,
+        "active_loans": active_loans,
+        "active_holds": active_holds,
+    }

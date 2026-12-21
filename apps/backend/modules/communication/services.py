@@ -1,16 +1,36 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import PermissionDenied
+
+from core.users.models import UserType
 from .models import FamilyThread, ThreadMessage
 from .selectors import inbox
 
 
 @transaction.atomic
 def send(request, body, subject=None, pk=None):
-    scope = dict(school=request.school, branch=request.branch)
+    scope = dict(school=request.school, branch=getattr(request, "branch", None))
+    actor_id = request.user.id
     if pk is None:
-        thread = FamilyThread.objects.create(**scope, family=request.membership, subject=subject)
+        if request.membership.user_type == UserType.SCHOOL_ADMIN:
+            raise PermissionDenied("School administrators cannot initiate unsolicited family threads.")
+        thread = FamilyThread.objects.create(
+            **scope,
+            family=request.membership,
+            subject=subject,
+            created_by_id=actor_id,
+            updated_by_id=actor_id,
+        )
     else:
-        thread = get_object_or_404(inbox(request).select_for_update(), pk=pk)
-        thread.save(update_fields=["updated_at"])
-    ThreadMessage.objects.create(**scope, thread=thread, author=request.membership, body=body)
+        thread = get_object_or_404(inbox(request, with_related=False).select_for_update(), pk=pk)
+        thread.updated_by_id = actor_id
+        thread.save(update_fields=["updated_at", "updated_by_id"])
+    ThreadMessage.objects.create(
+        **scope,
+        thread=thread,
+        author=request.membership,
+        body=body,
+        created_by_id=actor_id,
+        updated_by_id=actor_id,
+    )
     return thread

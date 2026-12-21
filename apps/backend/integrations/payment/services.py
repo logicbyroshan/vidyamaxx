@@ -1,8 +1,9 @@
 """
-VidyaFloww Payment Gateway Adapter (Razorpay & Cashfree)
+VidyaFloww Payment Gateway Sandbox Simulation, Failure Recovery,
+Reconciliation, Refunds & Signed Webhook Services
 
-Supports HMAC-SHA256 webhook signature verification, order creation in live or
-explicit sandbox mode, and idempotent fee ledger crediting.
+All sandbox operations are 100% local and deterministic — no outbound network
+requests are ever issued in sandbox mode.
 """
 
 import hashlib
@@ -11,27 +12,65 @@ import logging
 import os
 import uuid
 from decimal import Decimal
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
+
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Sum
+from django.db.models.functions import Coalesce
+from django.http import Http404
+from django.utils import timezone
+from rest_framework import status
+
+from common.exceptions import ConflictError, VidyaFlowError
+from core.users.models import Membership, UserType
+from modules.finance.models import FeeReceipt, FeeTransaction, StudentFeeInvoice
+from modules.finance.services import collect_fee_payment, reverse_fee_receipt
+from platform_services.audit.services import record_audit_event
+
+from .models import PaymentGatewayOrder, PaymentRefundRecord
 
 logger = logging.getLogger("vidyafloww.integrations.payment")
 
+PROVIDER_SANDBOX_MODE_LABELS = {
+    PaymentGatewayOrder.Provider.RAZORPAY: "Razorpay Sandbox",
+    PaymentGatewayOrder.Provider.CASHFREE: "Cashfree Sandbox",
+    PaymentGatewayOrder.Provider.SANDBOX_UPI: "Sandbox UPI",
+}
 
-def verify_razorpay_signature(raw_body: bytes, signature: str, secret: str | None = None) -> bool:
+
+def verify_razorpay_signature(
+    raw_body: bytes, signature: str, secret: str | None = None
+) -> bool:
     """Verify Razorpay X-Razorpay-Signature HMAC-SHA256 digest using constant-time compare."""
-    webhook_secret = secret or os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
+    webhook_secret = (
+        secret
+        or getattr(settings, "RAZORPAY_WEBHOOK_SECRET", None)
+        or os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
+    )
     if not webhook_secret or not signature:
         return False
-    expected = hmac.new(webhook_secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+    expected = hmac.new(
+        webhook_secret.encode("utf-8"), raw_body, hashlib.sha256
+    ).hexdigest()
     return hmac.compare_digest(expected, signature.strip())
 
 
-def verify_cashfree_signature(timestamp: str, raw_body: bytes, signature: str, secret: str | None = None) -> bool:
+def verify_cashfree_signature(
+    timestamp: str, raw_body: bytes, signature: str, secret: str | None = None
+) -> bool:
     """Verify Cashfree webhook signature (HMAC-SHA256 over timestamp + body)."""
-    webhook_secret = secret or os.getenv("CASHFREE_WEBHOOK_SECRET", "")
+    webhook_secret = (
+        secret
+        or getattr(settings, "CASHFREE_WEBHOOK_SECRET", None)
+        or os.getenv("CASHFREE_WEBHOOK_SECRET", "")
+    )
     if not webhook_secret or not signature:
         return False
     signed_payload = timestamp.encode("utf-8") + raw_body
-    expected = hmac.new(webhook_secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
+    expected = hmac.new(
+        webhook_secret.encode("utf-8"), signed_payload, hashlib.sha256
+    ).hexdigest()
     return hmac.compare_digest(expected, signature.strip())
 
 
@@ -41,48 +80,889 @@ def create_payment_order(
     amount_inr: Decimal,
     currency: str = "INR",
     provider: str = "razorpay",
+    sandbox: bool = True,
 ) -> Tuple[Dict[str, Any], bool]:
     """
-    Create a gateway order payload. Uses live Razorpay/Cashfree credentials when
-    configured; otherwise returns a clearly tagged sandbox order for testing.
+    Generate a local deterministic sandbox order payload.
+    Never performs outbound HTTP requests when `sandbox=True` (the default).
     """
-    amount_paise = int((Decimal(str(amount_inr)) * Decimal("100")).quantize(Decimal("1")))
-    key_id = os.getenv("RAZORPAY_KEY_ID", "")
-    key_secret = os.getenv("RAZORPAY_KEY_SECRET", "")
+    amount_dec = Decimal(str(amount_inr)).quantize(Decimal("0.01"))
+    amount_paise = int((amount_dec * Decimal("100")).quantize(Decimal("1")))
 
-    if provider == "razorpay" and key_id and key_secret:
-        import requests
+    if not sandbox and not getattr(settings, "TESTING", False):
+        key_id = os.getenv("RAZORPAY_KEY_ID", "")
+        key_secret = os.getenv("RAZORPAY_KEY_SECRET", "")
+        if provider == "razorpay" and key_id and key_secret:
+            import requests
 
-        resp = requests.post(
-            "https://api.razorpay.com/v1/orders",
-            auth=(key_id, key_secret),
-            json={
-                "amount": amount_paise,
+            resp = requests.post(
+                "https://api.razorpay.com/v1/orders",
+                auth=(key_id, key_secret),
+                json={
+                    "amount": amount_paise,
+                    "currency": currency,
+                    "receipt": invoice_number[:40],
+                    "payment_capture": 1,
+                },
+                timeout=10,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            return {
+                "provider": "razorpay",
+                "mode": "live",
+                "order_id": data["id"],
+                "amount_inr": f"{amount_dec:.2f}",
+                "amount_paise": amount_paise,
                 "currency": currency,
-                "receipt": invoice_number[:40],
-                "payment_capture": 1,
-            },
-            timeout=10,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        return {
-            "provider": "razorpay",
-            "mode": "live",
-            "order_id": data["id"],
-            "amount_inr": str(amount_inr),
-            "amount_paise": amount_paise,
-            "currency": currency,
-            "key_id": key_id,
-        }, True
+                "key_id": key_id,
+            }, True
 
     sandbox_order_id = f"order_sandbox_{uuid.uuid4().hex[:14]}"
-    logger.info("Payment order generated in sandbox mode invoice=%s order=%s", invoice_number, sandbox_order_id)
+    logger.info(
+        "Payment order generated in local sandbox mode invoice=%s provider=%s order=%s",
+        invoice_number,
+        provider,
+        sandbox_order_id,
+    )
     return {
         "provider": provider,
         "mode": "sandbox",
         "order_id": sandbox_order_id,
-        "amount_inr": str(amount_inr),
+        "amount_inr": f"{amount_dec:.2f}",
         "amount_paise": amount_paise,
         "currency": currency,
     }, False
+
+
+def _recalculate_invoice_balance(invoice: StudentFeeInvoice) -> None:
+    invoice.due_amount_inr = max(
+        Decimal("0.00"), invoice.net_assessed_fee_inr - invoice.paid_amount_inr
+    )
+    if invoice.due_amount_inr <= Decimal("0.00"):
+        invoice.status = StudentFeeInvoice.Status.CLEARED
+    else:
+        invoice.status = StudentFeeInvoice.Status.PENDING
+    invoice.save(update_fields=["paid_amount_inr", "due_amount_inr", "status", "updated_at"])
+
+    if invoice.student_id:
+        student = invoice.student
+        student.fee_dues_inr = invoice.due_amount_inr
+        student.fee_status = (
+            "Paid" if invoice.status == StudentFeeInvoice.Status.CLEARED else "Pending"
+        )
+        student.save(update_fields=["fee_dues_inr", "fee_status", "updated_at"])
+
+
+def _actor_fields(actor_membership) -> Tuple[Optional[uuid.UUID], str, str]:
+    if not actor_membership:
+        return None, "Payment Sandbox", "SYSTEM"
+    return (
+        actor_membership.user_id,
+        actor_membership.user.full_name,
+        actor_membership.user_type,
+    )
+
+
+@transaction.atomic
+def create_sandbox_payment_order(
+    *,
+    school,
+    branch,
+    actor_membership,
+    invoice_id,
+    amount_inr: Decimal,
+    provider: str = PaymentGatewayOrder.Provider.RAZORPAY,
+    currency: str = "INR",
+    idempotency_key: str = "",
+) -> Tuple[PaymentGatewayOrder, bool]:
+    """
+    Atomically validates school+branch ownership and invoice due balance, then
+    persists a local sandbox PaymentGatewayOrder without any external HTTP call.
+    """
+    branch_id = branch.id if branch else None
+    clean_idem = (idempotency_key or "").strip()
+
+    if clean_idem:
+        existing = (
+            PaymentGatewayOrder.objects.for_school(school.id)
+            .for_branch(branch_id)
+            .select_related("invoice", "receipt")
+            .prefetch_related("refunds")
+            .filter(idempotency_key=clean_idem)
+            .first()
+        )
+        if existing:
+            return existing, False
+
+    invoice = (
+        StudentFeeInvoice.objects.select_for_update()
+        .for_school(school.id)
+        .for_branch(branch_id)
+        .filter(id=invoice_id)
+        .first()
+    )
+    if not invoice:
+        raise Http404("Invoice not found in active school and branch scope.")
+
+    amount_dec = Decimal(str(amount_inr)).quantize(Decimal("0.01"))
+    if amount_dec <= Decimal("0.00"):
+        raise VidyaFlowError(
+            message="Order amount must be greater than zero.",
+            code="INVALID_AMOUNT",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if invoice.due_amount_inr <= Decimal("0.00") or invoice.status == StudentFeeInvoice.Status.CLEARED:
+        raise VidyaFlowError(
+            message=f"Invoice '{invoice.invoice_number}' is already cleared with zero due balance.",
+            code="INVOICE_ALREADY_PAID",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if amount_dec > invoice.due_amount_inr:
+        raise VidyaFlowError(
+            message=f"Order amount ({amount_dec}) exceeds invoice due balance ({invoice.due_amount_inr}).",
+            code="OVERPAYMENT_NOT_ALLOWED",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    order_payload, _is_live = create_payment_order(
+        invoice_number=invoice.invoice_number,
+        amount_inr=amount_dec,
+        currency=currency,
+        provider=provider,
+        sandbox=True,
+    )
+
+    actor_id, actor_name, actor_role = _actor_fields(actor_membership)
+    order = PaymentGatewayOrder.objects.create(
+        school=school,
+        branch=invoice.branch or branch,
+        created_by_id=actor_id,
+        updated_by_id=actor_id,
+        invoice=invoice,
+        provider=provider,
+        provider_order_id=order_payload["order_id"],
+        amount_inr=amount_dec,
+        currency=currency,
+        is_sandbox=True,
+        status=PaymentGatewayOrder.Status.CREATED,
+        reconciliation_status=PaymentGatewayOrder.ReconciliationStatus.PENDING,
+        attempt_count=1,
+        idempotency_key=clean_idem,
+    )
+
+    record_audit_event(
+        school_id=school.id,
+        tenant_id=school.tenant_id,
+        actor_user_id=actor_id,
+        actor_name=actor_name,
+        actor_role_label=actor_role,
+        category="Finance",
+        action="PAYMENT_SANDBOX_ORDER_CREATED",
+        target_type="PaymentGatewayOrder",
+        target_id=str(order.id),
+        metadata={
+            "provider_order_id": order.provider_order_id,
+            "provider": order.provider,
+            "invoice_number": invoice.invoice_number,
+            "amount_inr": f"{order.amount_inr:.2f}",
+            "is_sandbox": True,
+        },
+    )
+    return order, True
+
+
+@transaction.atomic
+def simulate_sandbox_order_outcome(
+    *,
+    school,
+    branch,
+    actor_membership,
+    order_id,
+    outcome: str,
+    failure_code: str = "",
+    failure_reason: str = "",
+    payment_mode: str = "",
+) -> Tuple[PaymentGatewayOrder, Optional[FeeReceipt], bool]:
+    """
+    Atomically simulates local sandbox checkout transitions:
+      - 'succeeded': settles CREATED order -> posts idempotent FeeReceipt -> marks PAID
+      - 'failed': transitions CREATED order -> FAILED (invoice balance untouched)
+      - 'retry': recovers FAILED order -> CREATED & increments attempt_count
+    Returns (order, receipt, idempotent_replay).
+    """
+    branch_id = branch.id if branch else None
+    order = (
+        PaymentGatewayOrder.objects.select_for_update()
+        .for_school(school.id)
+        .for_branch(branch_id)
+        .select_related("invoice", "receipt")
+        .filter(id=order_id)
+        .first()
+    )
+    if not order:
+        raise Http404("Payment order not found in active school and branch scope.")
+
+    actor_id, actor_name, actor_role = _actor_fields(actor_membership)
+
+    if outcome == "succeeded":
+        if order.status == PaymentGatewayOrder.Status.PAID and order.receipt_id:
+            return order, order.receipt, True
+
+        if order.status in {
+            PaymentGatewayOrder.Status.PARTIALLY_REFUNDED,
+            PaymentGatewayOrder.Status.REFUNDED,
+        }:
+            raise ConflictError(
+                message="Cannot settle an order that has already been refunded.",
+                code="ORDER_ALREADY_REFUNDED",
+            )
+
+        if order.status == PaymentGatewayOrder.Status.FAILED:
+            raise ConflictError(
+                message="Failed order must be retried before settling.",
+                code="ORDER_FAILED_RETRY_REQUIRED",
+            )
+
+        invoice = StudentFeeInvoice.objects.select_for_update().get(pk=order.invoice_id)
+        if order.amount_inr > invoice.due_amount_inr:
+            raise VidyaFlowError(
+                message=(
+                    f"Order amount ({order.amount_inr}) exceeds current invoice due balance "
+                    f"({invoice.due_amount_inr})."
+                ),
+                code="OVERPAYMENT_NOT_ALLOWED",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        resolved_mode = (
+            payment_mode.strip()
+            or PROVIDER_SANDBOX_MODE_LABELS.get(order.provider, "Sandbox Online")
+        )
+        receipt_num = f"GW-SBX-{str(order.id).replace('-', '')[:12].upper()}"
+        provider_payment_id = (
+            order.provider_payment_id
+            or f"pay_sandbox_{str(order.id).replace('-', '')[:14]}"
+        )
+
+        receipt, created = collect_fee_payment(
+            invoice=invoice,
+            actor_membership=actor_membership,
+            amount_inr=order.amount_inr,
+            receipt_number=receipt_num,
+            payment_mode=resolved_mode,
+            period_label="Local Sandbox Gateway Settlement",
+            idempotency_key=f"sandbox-order:{order.id}",
+        )
+
+        order.provider_payment_id = provider_payment_id
+        order.receipt = receipt
+        order.status = PaymentGatewayOrder.Status.PAID
+        order.settled_at = order.settled_at or timezone.now()
+        order.failure_code = ""
+        order.failure_reason = ""
+        order.updated_by_id = actor_id
+        order.save(
+            update_fields=[
+                "provider_payment_id",
+                "receipt",
+                "status",
+                "settled_at",
+                "failure_code",
+                "failure_reason",
+                "updated_by_id",
+                "updated_at",
+            ]
+        )
+        order.invoice = invoice
+
+        if created:
+            record_audit_event(
+                school_id=school.id,
+                tenant_id=school.tenant_id,
+                actor_user_id=actor_id,
+                actor_name=actor_name,
+                actor_role_label=actor_role,
+                category="Finance",
+                action="PAYMENT_SANDBOX_SETTLED",
+                target_type="PaymentGatewayOrder",
+                target_id=str(order.id),
+                metadata={
+                    "provider_order_id": order.provider_order_id,
+                    "provider_payment_id": provider_payment_id,
+                    "receipt_number": receipt.receipt_number,
+                    "amount_inr": f"{order.amount_inr:.2f}",
+                    "attempt_count": order.attempt_count,
+                },
+            )
+        return order, receipt, not created
+
+    if outcome == "failed":
+        if order.status != PaymentGatewayOrder.Status.CREATED:
+            raise ConflictError(
+                message=f"Cannot mark order in '{order.status}' state as failed.",
+                code="INVALID_ORDER_STATE",
+            )
+
+        clean_code = (failure_code or "").strip()[:64] or "SANDBOX_DECLINED"
+        clean_reason = (
+            (failure_reason or "").strip()[:255]
+            or "Simulated checkout decline in local sandbox"
+        )
+        order.status = PaymentGatewayOrder.Status.FAILED
+        order.failure_code = clean_code
+        order.failure_reason = clean_reason
+        order.updated_by_id = actor_id
+        order.save(
+            update_fields=[
+                "status",
+                "failure_code",
+                "failure_reason",
+                "updated_by_id",
+                "updated_at",
+            ]
+        )
+
+        record_audit_event(
+            school_id=school.id,
+            tenant_id=school.tenant_id,
+            actor_user_id=actor_id,
+            actor_name=actor_name,
+            actor_role_label=actor_role,
+            category="Finance",
+            action="PAYMENT_SANDBOX_FAILED",
+            target_type="PaymentGatewayOrder",
+            target_id=str(order.id),
+            status="Warning",
+            metadata={
+                "provider_order_id": order.provider_order_id,
+                "failure_code": clean_code,
+                "failure_reason": clean_reason,
+                "attempt_count": order.attempt_count,
+            },
+        )
+        return order, None, False
+
+    if outcome == "retry":
+        if order.status != PaymentGatewayOrder.Status.FAILED:
+            raise ConflictError(
+                message="Only failed orders can be retried.",
+                code="ORDER_NOT_FAILED",
+            )
+
+        invoice = StudentFeeInvoice.objects.select_for_update().get(pk=order.invoice_id)
+        if order.amount_inr > invoice.due_amount_inr:
+            raise VidyaFlowError(
+                message=(
+                    f"Cannot retry order: amount ({order.amount_inr}) exceeds current invoice due "
+                    f"balance ({invoice.due_amount_inr})."
+                ),
+                code="OVERPAYMENT_NOT_ALLOWED",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        order.status = PaymentGatewayOrder.Status.CREATED
+        order.attempt_count = int(order.attempt_count) + 1
+        order.failure_code = ""
+        order.failure_reason = ""
+        order.updated_by_id = actor_id
+        order.save(
+            update_fields=[
+                "status",
+                "attempt_count",
+                "failure_code",
+                "failure_reason",
+                "updated_by_id",
+                "updated_at",
+            ]
+        )
+
+        record_audit_event(
+            school_id=school.id,
+            tenant_id=school.tenant_id,
+            actor_user_id=actor_id,
+            actor_name=actor_name,
+            actor_role_label=actor_role,
+            category="Finance",
+            action="PAYMENT_SANDBOX_RETRIED",
+            target_type="PaymentGatewayOrder",
+            target_id=str(order.id),
+            metadata={
+                "provider_order_id": order.provider_order_id,
+                "attempt_count": order.attempt_count,
+            },
+        )
+        return order, None, False
+
+    raise VidyaFlowError(
+        message=f"Unsupported sandbox simulation outcome '{outcome}'.",
+        code="INVALID_SIMULATION_OUTCOME",
+        status_code=status.HTTP_400_BAD_REQUEST,
+    )
+
+
+@transaction.atomic
+def reconcile_payment_order(
+    *,
+    school,
+    branch,
+    actor_membership,
+    order_id,
+) -> PaymentGatewayOrder:
+    """
+    Verifies a settled/refunded PaymentGatewayOrder against its linked FeeReceipt
+    and processed PaymentRefundRecords, marking it 'matched' or 'discrepancy'.
+    """
+    branch_id = branch.id if branch else None
+    order = (
+        PaymentGatewayOrder.objects.select_for_update()
+        .for_school(school.id)
+        .for_branch(branch_id)
+        .select_related("invoice", "receipt")
+        .filter(id=order_id)
+        .first()
+    )
+    if not order:
+        raise Http404("Payment order not found in active school and branch scope.")
+
+    if order.status in {
+        PaymentGatewayOrder.Status.CREATED,
+        PaymentGatewayOrder.Status.FAILED,
+    }:
+        raise VidyaFlowError(
+            message="Only settled or refunded payment orders can be reconciled.",
+            code="ORDER_NOT_SETTLED",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    total_refunded = (
+        order.refunds.filter(status=PaymentRefundRecord.Status.PROCESSED).aggregate(
+            total=Coalesce(Sum("amount_inr"), Decimal("0.00"))
+        )["total"]
+    )
+    total_refunded = Decimal(str(total_refunded)).quantize(Decimal("0.01"))
+    receipt = order.receipt
+
+    discrepancy_reason = ""
+    if receipt is None:
+        discrepancy_reason = "No linked FeeReceipt found for settled gateway order."
+    elif receipt.school_id != order.school_id or receipt.invoice_id != order.invoice_id:
+        discrepancy_reason = "Linked FeeReceipt does not match order school or invoice."
+    elif receipt.amount_inr != order.amount_inr:
+        discrepancy_reason = (
+            f"Amount mismatch: order is {order.amount_inr:.2f} INR but receipt "
+            f"{receipt.receipt_number} is {receipt.amount_inr:.2f} INR."
+        )
+    elif (
+        order.status == PaymentGatewayOrder.Status.PAID
+        and receipt.status == FeeReceipt.Status.REVERSED
+    ):
+        discrepancy_reason = (
+            f"Receipt {receipt.receipt_number} is reversed without a corresponding gateway refund."
+        )
+    elif (
+        order.status == PaymentGatewayOrder.Status.PARTIALLY_REFUNDED
+        and receipt.status != FeeReceipt.Status.ISSUED
+    ):
+        discrepancy_reason = (
+            f"Partially refunded order expects active receipt, found {receipt.status}."
+        )
+    elif order.status == PaymentGatewayOrder.Status.REFUNDED and (
+        total_refunded != order.amount_inr or receipt.status != FeeReceipt.Status.REVERSED
+    ):
+        discrepancy_reason = (
+            "Fully refunded order does not align with receipt reversal state or refunded total."
+        )
+
+    actor_id, actor_name, actor_role = _actor_fields(actor_membership)
+    now = timezone.now()
+
+    if discrepancy_reason:
+        order.reconciliation_status = PaymentGatewayOrder.ReconciliationStatus.DISCREPANCY
+        order.reconciliation_notes = discrepancy_reason[:255]
+        audit_status = "Warning"
+    else:
+        net_inr = max(Decimal("0.00"), order.amount_inr - total_refunded)
+        order.reconciliation_status = PaymentGatewayOrder.ReconciliationStatus.MATCHED
+        order.reconciliation_notes = (
+            f"Matched with receipt {receipt.receipt_number} "
+            f"(settled {order.amount_inr:.2f}, refunded {total_refunded:.2f}, net {net_inr:.2f} INR)."
+        )[:255]
+        audit_status = "Success"
+
+    order.reconciled_at = now
+    order.updated_by_id = actor_id
+    order.save(
+        update_fields=[
+            "reconciliation_status",
+            "reconciliation_notes",
+            "reconciled_at",
+            "updated_by_id",
+            "updated_at",
+        ]
+    )
+
+    record_audit_event(
+        school_id=school.id,
+        tenant_id=school.tenant_id,
+        actor_user_id=actor_id,
+        actor_name=actor_name,
+        actor_role_label=actor_role,
+        category="Finance",
+        action="PAYMENT_RECONCILED",
+        target_type="PaymentGatewayOrder",
+        target_id=str(order.id),
+        status=audit_status,
+        metadata={
+            "provider_order_id": order.provider_order_id,
+            "reconciliation_status": order.reconciliation_status,
+            "reconciliation_notes": order.reconciliation_notes,
+            "receipt_number": receipt.receipt_number if receipt else "",
+        },
+    )
+    return order
+
+
+@transaction.atomic
+def process_sandbox_refund(
+    *,
+    school,
+    branch,
+    actor_membership,
+    order_id,
+    amount_inr: Decimal,
+    reason: str,
+    idempotency_key: str = "",
+) -> Tuple[PaymentRefundRecord, PaymentGatewayOrder, bool]:
+    """
+    Atomically processes a local sandbox partial or full refund against a PAID or
+    PARTIALLY_REFUNDED PaymentGatewayOrder, keeping FeeReceipt, FeeTransaction,
+    and StudentFeeInvoice balances 100% consistent.
+    """
+    branch_id = branch.id if branch else None
+    clean_idem = (idempotency_key or "").strip()
+
+    if clean_idem:
+        existing_refund = (
+            PaymentRefundRecord.objects.for_school(school.id)
+            .for_branch(branch_id)
+            .select_related("order", "order__invoice", "receipt")
+            .filter(idempotency_key=clean_idem)
+            .first()
+        )
+        if existing_refund:
+            return existing_refund, existing_refund.order, True
+
+    order = (
+        PaymentGatewayOrder.objects.select_for_update()
+        .for_school(school.id)
+        .for_branch(branch_id)
+        .select_related("invoice", "receipt")
+        .filter(id=order_id)
+        .first()
+    )
+    if not order:
+        raise Http404("Payment order not found in active school and branch scope.")
+
+    if order.status not in {
+        PaymentGatewayOrder.Status.PAID,
+        PaymentGatewayOrder.Status.PARTIALLY_REFUNDED,
+    }:
+        raise ConflictError(
+            message=f"Cannot refund order in '{order.status}' state.",
+            code="ORDER_NOT_REFUNDABLE",
+        )
+
+    clean_reason = (reason or "").strip()
+    if not clean_reason:
+        raise VidyaFlowError(
+            message="A refund reason is required for financial audit compliance.",
+            code="REFUND_REASON_REQUIRED",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    refund_amount = Decimal(str(amount_inr)).quantize(Decimal("0.01"))
+    if refund_amount <= Decimal("0.00"):
+        raise VidyaFlowError(
+            message="Refund amount must be greater than zero.",
+            code="INVALID_REFUND_AMOUNT",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    prior_refunded = (
+        order.refunds.filter(status=PaymentRefundRecord.Status.PROCESSED).aggregate(
+            total=Coalesce(Sum("amount_inr"), Decimal("0.00"))
+        )["total"]
+    )
+    prior_refunded = Decimal(str(prior_refunded)).quantize(Decimal("0.01"))
+    remaining_refundable = max(Decimal("0.00"), order.amount_inr - prior_refunded)
+
+    if refund_amount > remaining_refundable:
+        raise VidyaFlowError(
+            message=(
+                f"Refund amount ({refund_amount:.2f}) exceeds remaining refundable balance "
+                f"({remaining_refundable:.2f})."
+            ),
+            code="REFUND_EXCEEDS_REMAINING",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    actor_id, actor_name, actor_role = _actor_fields(actor_membership)
+    now = timezone.now()
+    refund_reference = f"rfnd_sandbox_{uuid.uuid4().hex[:14]}"
+    new_total_refunded = (prior_refunded + refund_amount).quantize(Decimal("0.01"))
+    is_full_refund = new_total_refunded >= order.amount_inr
+
+    invoice = StudentFeeInvoice.objects.select_for_update().get(pk=order.invoice_id)
+    receipt = (
+        FeeReceipt.objects.select_for_update().filter(pk=order.receipt_id).first()
+        if order.receipt_id
+        else None
+    )
+
+    if (
+        is_full_refund
+        and prior_refunded == Decimal("0.00")
+        and receipt is not None
+        and receipt.status == FeeReceipt.Status.ISSUED
+    ):
+        # Single-shot full refund: delegate directly to immutable receipt reversal service
+        reverse_fee_receipt(
+            receipt=receipt,
+            actor_membership=actor_membership,
+            reason=f"Sandbox refund {refund_reference}: {clean_reason}"[:255],
+        )
+        invoice.refresh_from_db()
+        receipt.refresh_from_db()
+    else:
+        # Partial refund or final remainder after earlier partial refund(s):
+        # emit compensating debit transaction for this incremental refund amount only
+        # so cumulative debits never exceed the original credit.
+        if receipt is not None:
+            FeeTransaction.objects.create(
+                school=order.school,
+                branch=order.branch,
+                created_by_id=actor_id,
+                invoice=invoice,
+                receipt=receipt,
+                transaction_type=FeeTransaction.TransactionType.DEBIT_REVERSAL,
+                amount_inr=-refund_amount,
+                narration=f"Sandbox gateway refund ({refund_reference}): {clean_reason}"[:255],
+            )
+
+        invoice.paid_amount_inr = max(Decimal("0.00"), invoice.paid_amount_inr - refund_amount)
+        _recalculate_invoice_balance(invoice)
+
+        if (
+            is_full_refund
+            and receipt is not None
+            and receipt.status == FeeReceipt.Status.ISSUED
+        ):
+            receipt.status = FeeReceipt.Status.REVERSED
+            receipt.reversal_reason = (
+                f"Fully refunded via sandbox gateway ({refund_reference}): {clean_reason}"
+            )[:255]
+            receipt.reversed_by_id = actor_id
+            receipt.reversed_at = now
+            receipt.updated_by_id = actor_id
+            receipt.save(
+                update_fields=[
+                    "status",
+                    "reversal_reason",
+                    "reversed_by_id",
+                    "reversed_at",
+                    "updated_by_id",
+                    "updated_at",
+                ]
+            )
+            record_audit_event(
+                school_id=school.id,
+                tenant_id=school.tenant_id,
+                actor_user_id=actor_id,
+                actor_name=actor_name,
+                actor_role_label=actor_role,
+                category="Finance",
+                action="FEE_RECEIPT_REVERSED",
+                target_type="FeeReceipt",
+                target_id=str(receipt.id),
+                status="Warning",
+                metadata={
+                    "receipt_number": receipt.receipt_number,
+                    "reversed_amount_inr": f"{receipt.amount_inr:.2f}",
+                    "reason": receipt.reversal_reason,
+                },
+            )
+
+    refund_record = PaymentRefundRecord.objects.create(
+        school=order.school,
+        branch=order.branch,
+        created_by_id=actor_id,
+        updated_by_id=actor_id,
+        order=order,
+        receipt=receipt,
+        refund_reference=refund_reference,
+        amount_inr=refund_amount,
+        reason=clean_reason[:255],
+        status=PaymentRefundRecord.Status.PROCESSED,
+        is_sandbox=True,
+        idempotency_key=clean_idem,
+        processed_at=now,
+    )
+
+    order.status = (
+        PaymentGatewayOrder.Status.REFUNDED
+        if is_full_refund
+        else PaymentGatewayOrder.Status.PARTIALLY_REFUNDED
+    )
+    order.reconciliation_status = PaymentGatewayOrder.ReconciliationStatus.PENDING
+    order.reconciliation_notes = "Re-reconciliation pending after refund."
+    order.updated_by_id = actor_id
+    order.save(
+        update_fields=[
+            "status",
+            "reconciliation_status",
+            "reconciliation_notes",
+            "updated_by_id",
+            "updated_at",
+        ]
+    )
+    order.invoice = invoice
+    if receipt is not None:
+        order.receipt = receipt
+
+    record_audit_event(
+        school_id=school.id,
+        tenant_id=school.tenant_id,
+        actor_user_id=actor_id,
+        actor_name=actor_name,
+        actor_role_label=actor_role,
+        category="Finance",
+        action="PAYMENT_SANDBOX_REFUNDED",
+        target_type="PaymentRefundRecord",
+        target_id=str(refund_record.id),
+        metadata={
+            "refund_reference": refund_reference,
+            "order_id": str(order.id),
+            "provider_order_id": order.provider_order_id,
+            "amount_inr": f"{refund_amount:.2f}",
+            "total_refunded_inr": f"{new_total_refunded:.2f}",
+            "order_status": order.status,
+            "reason": clean_reason,
+        },
+    )
+    return refund_record, order, False
+
+
+@transaction.atomic
+def process_signed_webhook_settlement(
+    *,
+    invoice_id,
+    payment_id: str,
+    amount_inr: Decimal,
+    payment_mode: str,
+    event_id: str,
+    order_id: str = "",
+) -> Tuple[FeeReceipt, bool, Optional[PaymentGatewayOrder]]:
+    """
+    Atomically settles a verified webhook event into an idempotent FeeReceipt and
+    synchronizes any matching PaymentGatewayOrder.
+    """
+    invoice = (
+        StudentFeeInvoice.objects.select_for_update()
+        .select_related("school")
+        .filter(id=invoice_id)
+        .first()
+    )
+    if not invoice:
+        raise Http404("Invoice not found.")
+
+    system_actor = (
+        Membership.objects.select_related("user")
+        .filter(
+            school_id=invoice.school_id,
+            is_active=True,
+            user_type__in=[
+                UserType.SCHOOL_ADMIN,
+                UserType.SCHOOL_EXECUTIVE,
+                UserType.SUPER_ADMIN,
+                UserType.STAFF,
+            ],
+        )
+        .order_by("created_at")
+        .first()
+    )
+    if not system_actor:
+        raise VidyaFlowError(
+            message="No active school membership to record receipt.",
+            code="TENANT_CONFIG_ERROR",
+        )
+
+    amount_dec = Decimal(str(amount_inr)).quantize(Decimal("0.01"))
+    receipt, created = collect_fee_payment(
+        invoice=invoice,
+        actor_membership=system_actor,
+        amount_inr=amount_dec,
+        receipt_number=f"GW-{payment_id[:32]}",
+        payment_mode=payment_mode or "Razorpay Online",
+        period_label="Online Gateway Webhook Settlement",
+        idempotency_key=f"webhook:{event_id}",
+    )
+
+    matched_order: Optional[PaymentGatewayOrder] = None
+    clean_order_ref = (order_id or "").strip()
+    orders_qs = PaymentGatewayOrder.objects.select_for_update().for_school(invoice.school_id)
+
+    if clean_order_ref:
+        matched_order = orders_qs.filter(
+            invoice=invoice, provider_order_id=clean_order_ref
+        ).first()
+        if not matched_order:
+            try:
+                parsed_uuid = uuid.UUID(clean_order_ref)
+            except ValueError:
+                parsed_uuid = None
+            if parsed_uuid:
+                matched_order = orders_qs.filter(invoice=invoice, id=parsed_uuid).first()
+
+    if not matched_order:
+        matched_order = orders_qs.filter(receipt=receipt).first()
+
+    if not matched_order:
+        matched_order = (
+            orders_qs.filter(
+                invoice=invoice,
+                amount_inr=amount_dec,
+                status=PaymentGatewayOrder.Status.CREATED,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+
+    if matched_order and matched_order.status not in {
+        PaymentGatewayOrder.Status.PAID,
+        PaymentGatewayOrder.Status.PARTIALLY_REFUNDED,
+        PaymentGatewayOrder.Status.REFUNDED,
+    }:
+        matched_order.provider_payment_id = payment_id[:100]
+        matched_order.receipt = receipt
+        matched_order.status = PaymentGatewayOrder.Status.PAID
+        matched_order.settled_at = matched_order.settled_at or receipt.paid_at or timezone.now()
+        matched_order.failure_code = ""
+        matched_order.failure_reason = ""
+        matched_order.updated_by_id = system_actor.user_id
+        matched_order.save(
+            update_fields=[
+                "provider_payment_id",
+                "receipt",
+                "status",
+                "settled_at",
+                "failure_code",
+                "failure_reason",
+                "updated_by_id",
+                "updated_at",
+            ]
+        )
+
+    return receipt, created, matched_order

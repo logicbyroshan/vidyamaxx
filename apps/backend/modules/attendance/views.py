@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -6,6 +7,8 @@ from rest_framework.views import APIView
 
 from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
+from core.users.models import UserType
+from modules.students.models import Student
 from .models import AttendanceCorrectionLog, LeaveApplication, StudentAttendanceRecord
 from .services import decide_leave_application, mark_bulk_student_attendance
 
@@ -43,7 +46,7 @@ class BulkAttendanceMarkSerializer(serializers.Serializer):
     attendance_date = serializers.DateField(default=timezone.localdate)
     class_section_label = serializers.CharField(max_length=40, default="10-A")
     correction_reason = serializers.CharField(max_length=255, required=False, default="Register update")
-    entries = BulkAttendanceEntrySerializer(many=True)
+    entries = BulkAttendanceEntrySerializer(many=True, allow_empty=False)
 
 
 class LeaveApplicationSerializer(serializers.ModelSerializer):
@@ -78,8 +81,42 @@ class AttendanceRecordListView(APIView):
     permission_classes = [IsAuthenticatedTenantMember]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
-        qs = StudentAttendanceRecord.objects.for_school(request.school.id)
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = StudentAttendanceRecord.objects.for_school(request.school.id).for_branch(branch_id)
+
+        if membership.user_type == UserType.STUDENT:
+            linked_students = list(
+                Student.objects.for_school(request.school.id)
+                .for_branch(branch_id)
+                .filter(user=request.user)
+                .values_list("id", "admission_number")
+            )
+            if not linked_students:
+                qs = qs.none()
+            else:
+                stu_ids = [row[0] for row in linked_students]
+                adm_nos = [row[1] for row in linked_students if row[1]]
+                qs = qs.filter(Q(student_id__in=stu_ids) | Q(admission_number__in=adm_nos))
+        elif membership.user_type == UserType.PARENT:
+            linked_students = list(
+                Student.objects.for_school(request.school.id)
+                .for_branch(branch_id)
+                .filter(
+                    guardian_links__school=request.school,
+                    guardian_links__guardian__school=request.school,
+                    guardian_links__guardian__user=request.user,
+                )
+                .distinct()
+                .values_list("id", "admission_number")
+            )
+            if not linked_students:
+                qs = qs.none()
+            else:
+                stu_ids = [row[0] for row in linked_students]
+                adm_nos = [row[1] for row in linked_students if row[1]]
+                qs = qs.filter(Q(student_id__in=stu_ids) | Q(admission_number__in=adm_nos))
+
         dt = request.query_params.get("date")
         if dt:
             qs = qs.filter(attendance_date=dt)

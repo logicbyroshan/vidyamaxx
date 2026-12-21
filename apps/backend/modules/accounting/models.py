@@ -3,6 +3,7 @@ VidyaFloww Tenant-Scoped Chart of Accounts, Double-Entry Journal & General Ledge
 """
 
 from decimal import Decimal
+from django.conf import settings
 from django.db import models
 from common.models import TenantScopedModel
 
@@ -135,3 +136,61 @@ class JournalLine(TenantScopedModel):
 
     def __str__(self):
         return f"{self.entry_id}#{self.line_number} Dr:{self.debit_inr} Cr:{self.credit_inr}"
+
+
+class AccountingPeriod(TenantScopedModel):
+    """Fiscal close period governing journal posting/reversal immutability and statement snapshots."""
+
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        CLOSED = "CLOSED", "Closed"
+
+    name = models.CharField(max_length=120)
+    start_date = models.DateField(db_index=True)
+    end_date = models.DateField(db_index=True)
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.OPEN, db_index=True
+    )
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="closed_accounting_periods",
+    )
+    closing_notes = models.CharField(max_length=255, blank=True, default="")
+    reopened_at = models.DateTimeField(null=True, blank=True)
+    reopen_reason = models.CharField(max_length=255, blank=True, default="")
+    closing_total_debit_inr = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal("0.00")
+    )
+    closing_total_credit_inr = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal("0.00")
+    )
+    closing_net_surplus_inr = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal("0.00")
+    )
+
+    class Meta:
+        db_table = "accounting_period"
+        ordering = ["-start_date", "-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_date__gte=models.F("start_date")),
+                name="ck_accounting_period_valid_dates",
+            ),
+            models.UniqueConstraint(
+                fields=["school", "branch", "name"],
+                condition=models.Q(branch__isnull=False),
+                name="uq_accounting_period_school_branch_name",
+            ),
+            models.UniqueConstraint(
+                fields=["school", "name"],
+                condition=models.Q(branch__isnull=True),
+                name="uq_accounting_period_school_null_branch_name",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.start_date} to {self.end_date}) [{self.status}]"

@@ -1,5 +1,5 @@
 """
-Accounting API Views — Thin HTTP Layer for Chart of Accounts, Journal, Ledger & Trial Balance
+Accounting API Views — Thin HTTP Layer for Chart of Accounts, Journal, Ledger, Trial Balance, Periods & Statements
 """
 
 from datetime import date
@@ -9,9 +9,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import selectors, services
-from .models import JournalEntry
+from .models import AccountingPeriod, JournalEntry
 from .permissions import IsSchoolAdminOnly
 from .serializers import (
+    AccountingPeriodCloseSerializer,
+    AccountingPeriodCreateSerializer,
+    AccountingPeriodOutputSerializer,
+    AccountingPeriodReopenSerializer,
     ChartOfAccountCreateSerializer,
     ChartOfAccountOutputSerializer,
     JournalEntryCreateSerializer,
@@ -28,6 +32,21 @@ def _parse_iso_date(raw: str | None, field_name: str) -> date | None:
     except ValueError as exc:
         raise services.AccountingValidationError(
             f"Invalid ISO date for '{field_name}'. Expected YYYY-MM-DD."
+        ) from exc
+
+
+def _parse_uuid(raw: str | None, field_name: str) -> uuid.UUID | None:
+    if not raw:
+        return None
+    try:
+        return (
+            raw
+            if isinstance(raw, uuid.UUID)
+            else uuid.UUID(str(raw).strip())
+        )
+    except ValueError as exc:
+        raise services.AccountingValidationError(
+            f"Invalid UUID for '{field_name}'."
         ) from exc
 
 
@@ -188,5 +207,133 @@ class TrialBalanceView(AccountingBaseView):
             as_of=as_of,
             date_from=date_from,
             date_to=date_to,
+        )
+        return Response(report)
+
+
+class AccountingPeriodListCreateView(AccountingBaseView):
+    serializer_class = AccountingPeriodCreateSerializer
+
+    def get(self, request):
+        status_filter = request.query_params.get("status")
+        if status_filter and status_filter not in AccountingPeriod.Status.values:
+            return Response(
+                {"detail": "Invalid status filter. Expected OPEN or CLOSED."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        periods = selectors.list_periods(request, status_filter=status_filter)
+        return Response(
+            {"results": AccountingPeriodOutputSerializer(periods, many=True).data}
+        )
+
+    def post(self, request):
+        serializer = AccountingPeriodCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            period = services.create_accounting_period(
+                school=request.school,
+                branch=request.branch,
+                user=request.user,
+                name=serializer.validated_data["name"],
+                start_date=serializer.validated_data["start_date"],
+                end_date=serializer.validated_data["end_date"],
+            )
+        except services.AccountingValidationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except services.AccountingConflictError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+
+        return Response(
+            AccountingPeriodOutputSerializer(period).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class AccountingPeriodCloseView(AccountingBaseView):
+    serializer_class = AccountingPeriodCloseSerializer
+
+    def post(self, request, pk):
+        serializer = AccountingPeriodCloseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            period = services.close_accounting_period(
+                school=request.school,
+                branch=request.branch,
+                user=request.user,
+                period_id=pk,
+                closing_notes=serializer.validated_data.get("closing_notes", ""),
+            )
+        except services.AccountingValidationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except services.AccountingConflictError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+
+        return Response(
+            AccountingPeriodOutputSerializer(period).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class AccountingPeriodReopenView(AccountingBaseView):
+    serializer_class = AccountingPeriodReopenSerializer
+
+    def post(self, request, pk):
+        serializer = AccountingPeriodReopenSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            period = services.reopen_accounting_period(
+                school=request.school,
+                branch=request.branch,
+                user=request.user,
+                period_id=pk,
+                reason=serializer.validated_data["reason"],
+            )
+        except services.AccountingValidationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except services.AccountingConflictError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+
+        return Response(
+            AccountingPeriodOutputSerializer(period).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class IncomeStatementView(AccountingBaseView):
+    def get(self, request):
+        try:
+            period_id = _parse_uuid(request.query_params.get("period_id"), "period_id")
+            date_from = _parse_iso_date(request.query_params.get("date_from"), "date_from")
+            date_to = _parse_iso_date(request.query_params.get("date_to"), "date_to")
+            if date_from and date_to and date_from > date_to:
+                raise services.AccountingValidationError(
+                    "'date_from' cannot be after 'date_to'."
+                )
+        except services.AccountingValidationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        period = selectors.get_period(request, period_id) if period_id else None
+        report = selectors.get_income_statement(
+            request,
+            period=period,
+            date_from=date_from,
+            date_to=date_to,
+        )
+        return Response(report)
+
+
+class BalanceSheetView(AccountingBaseView):
+    def get(self, request):
+        try:
+            period_id = _parse_uuid(request.query_params.get("period_id"), "period_id")
+            as_of = _parse_iso_date(request.query_params.get("as_of"), "as_of")
+        except services.AccountingValidationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        period = selectors.get_period(request, period_id) if period_id else None
+        report = selectors.get_balance_sheet(
+            request,
+            period=period,
+            as_of=as_of,
         )
         return Response(report)

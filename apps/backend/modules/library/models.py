@@ -2,6 +2,8 @@
 VidyaFloww Library Catalog & Circulation Summary Models (Work Division #13)
 """
 
+from decimal import Decimal
+
 from django.db import models
 from common.models import TenantScopedModel
 
@@ -60,4 +62,58 @@ class BookHold(TenantScopedModel):
                 condition=models.Q(status__in=["waiting", "ready"]),
                 name="one_active_hold_per_student_book",
             )
+        ]
+
+
+class LibraryFine(TenantScopedModel):
+    class Status(models.TextChoices):
+        UNPAID = "unpaid", "Unpaid"
+        PAID = "paid", "Paid"
+        WAIVED = "waived", "Waived"
+
+    loan = models.OneToOneField(
+        BookLoan,
+        on_delete=models.PROTECT,
+        related_name="fine",
+    )
+    student = models.ForeignKey(
+        "students.Student",
+        on_delete=models.PROTECT,
+        related_name="library_fines",
+    )
+    overdue_days = models.PositiveIntegerField(default=0)
+    daily_rate_inr = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        default=Decimal("5.00"),
+    )
+    amount_inr = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.UNPAID,
+        db_index=True,
+    )
+    paid_amount_inr = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("0.00"),
+    )
+    receipt_reference = models.CharField(max_length=80, blank=True, default="")
+    settled_at = models.DateTimeField(null=True, blank=True)
+    waiver_reason = models.CharField(max_length=255, blank=True, default="")
+    notes = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        db_table = "library_fine"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount_inr__gte=Decimal("0.00")),
+                name="library_fine_amount_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(paid_amount_inr__gte=Decimal("0.00")),
+                name="library_fine_paid_non_negative",
+            ),
         ]

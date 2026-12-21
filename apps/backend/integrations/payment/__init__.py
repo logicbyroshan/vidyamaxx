@@ -1,2 +1,1 @@
-﻿# TODO: Implement __init__.py for payment
-
+﻿"""VidyaFloww Payment Gateway Integration (Local Sandbox, Reconciliation & Refunds)."""

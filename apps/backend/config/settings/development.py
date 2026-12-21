@@ -6,6 +6,8 @@ Overrides base settings for local development.
 
 from .base import *  # noqa: F401, F403
 
+PAYMENT_SANDBOX_ENABLED = True
+
 # ─── Security ─────────────────────────────────────────────────────────────────
 
 DEBUG = True

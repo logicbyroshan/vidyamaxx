@@ -28,6 +28,7 @@ import {
   CheckCircle2,
   CreditCard,
   Fingerprint,
+  FlaskConical,
   Lock,
   RefreshCw,
   Server,
@@ -35,6 +36,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
+import { PaymentSandboxPanel } from './integrations/PaymentSandboxPanel';
 
 interface SchoolProfile {
   id: string;
@@ -115,6 +117,7 @@ export default function Integrations() {
   const membership = useGlobalStore((s) => s.activeMembership);
   const schoolId = membership?.school_id;
   const branch = useGlobalStore((s) => s.activeBranchId);
+  const [activeTab, setActiveTab] = React.useState<string>('status');
 
   React.useEffect(() => {
     document.title = `${t('nav.integrations')} – VidyaFloww`;
@@ -203,7 +206,7 @@ export default function Integrations() {
     () =>
       gatewayReceipts.reduce((sum, rec) => {
         const amt = Number.parseFloat(rec.amount_inr);
-        return Number.isFinite(amt) && rec.status !== 'Reversed' ? sum + amt : sum;
+        return Number.isFinite(amt) && rec.status.toUpperCase() !== 'REVERSED' ? sum + amt : sum;
       }, 0),
     [gatewayReceipts]
   );
@@ -270,8 +273,8 @@ export default function Integrations() {
                   ? 'सीमित पहुँच'
                   : 'Limited Access'
                 : hi
-                  ? 'सक्रिय (रीड-ओनली)'
-                  : 'Active (Read-Only)'}
+                  ? 'सक्रिय (लोकल सैंडबॉक्स)'
+                  : 'Active (Local Sandbox)'}
             </VFBadge>
           </div>
         </VFCardHeader>
@@ -281,7 +284,7 @@ export default function Integrations() {
               <p className="text-xs text-muted-foreground">
                 {hi ? 'समर्थित प्रदाता' : 'Supported Providers'}
               </p>
-              <p className="mt-1 font-semibold">Razorpay · Cashfree</p>
+              <p className="mt-1 font-semibold">Razorpay · Cashfree · Sandbox UPI</p>
             </div>
             <div className="rounded-[4px] border border-border bg-muted/30 p-3">
               <p className="text-xs text-muted-foreground">
@@ -313,6 +316,23 @@ export default function Integrations() {
             <span className="text-xs font-medium">
               {gatewayReceipts[0] ? formatDateTime(gatewayReceipts[0].paid_at) : hi ? 'कोई रिकॉर्ड नहीं' : 'No records yet'}
             </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-[4px] border border-sky-200 bg-sky-50/70 px-3 py-2.5">
+            <span className="text-xs font-medium text-sky-900">
+              {hi
+                ? 'चेकआउट, विफलता रिकवरी, मिलान व रिफंड का परीक्षण करें'
+                : 'Test checkout, failure recovery, reconciliation & refunds'}
+            </span>
+            <VFButton
+              variant="outline"
+              size="sm"
+              className="rounded-[4px] shrink-0"
+              onClick={() => setActiveTab('sandbox-checkout')}
+              leftIcon={<FlaskConical className="h-3.5 w-3.5" />}
+            >
+              {hi ? 'सैंडबॉक्स खोलें' : 'Open Sandbox'}
+            </VFButton>
           </div>
         </VFCardContent>
       </VFCard>
@@ -448,7 +468,7 @@ export default function Integrations() {
               {currencyFmt.format(Number.parseFloat(rec.amount_inr) || 0)}
             </VFTableCell>
             <VFTableCell>
-              <VFBadge variant={rec.status === 'Reversed' ? 'danger' : 'success'}>
+              <VFBadge variant={rec.status.toUpperCase() === 'REVERSED' ? 'danger' : 'success'}>
                 {rec.status}
               </VFBadge>
             </VFTableCell>
@@ -605,13 +625,27 @@ export default function Integrations() {
 
       <VFTabs
         variant="top-bar"
-        defaultTabId="status"
+        activeTabId={activeTab}
+        onTabChange={setActiveTab}
         items={[
           {
             id: 'status',
             label: hi ? 'एकीकरण स्थिति' : 'Integration Status',
             icon: <Activity className="h-4 w-4" />,
             content: statusTabContent,
+          },
+          {
+            id: 'sandbox-checkout',
+            label: hi ? 'भुगतान सैंडबॉक्स व रिफंड' : 'Sandbox, Reconciliation & Refunds',
+            icon: <FlaskConical className="h-4 w-4" />,
+            content: (
+              <PaymentSandboxPanel
+                schoolId={schoolId}
+                membershipId={membership?.id}
+                branchId={branch}
+                currency={school?.currency || 'INR'}
+              />
+            ),
           },
           {
             id: 'payment-records',
