@@ -233,7 +233,18 @@ class IsAuthenticatedPlatformUser(BasePermission):
         membership = resolve_user_tenant_context(request, require_school=False)
         if not membership:
             return False
-        return membership.user_type in {UserType.SUPER_ADMIN, UserType.SUPER_EXECUTIVE}
+        return membership.user_type in {UserType.SUPER_ADMIN, UserType.SUPER_EXECUTIVE} or _has_combined_platform_scope(request, membership)
+
+
+def _has_combined_platform_scope(request, membership):
+    from core.users.models import Membership, UserType
+
+    return membership.user_type == UserType.SCHOOL_ADMIN and Membership.objects.filter(
+        user=request.user,
+        tenant_id=membership.tenant_id,
+        user_type=UserType.SUPER_ADMIN,
+        is_active=True,
+    ).exists()
 
 
 class IsSuperAdminOnly(BasePermission):
@@ -247,7 +258,10 @@ class IsSuperAdminOnly(BasePermission):
         if not request.user or not request.user.is_authenticated:
             return False
         membership = resolve_user_tenant_context(request, require_school=False)
-        return bool(membership and membership.user_type == UserType.SUPER_ADMIN)
+        return bool(membership and (
+            membership.user_type == UserType.SUPER_ADMIN
+            or _has_combined_platform_scope(request, membership)
+        ))
 
 
 class HasWorkDivisionAccess(BasePermission):

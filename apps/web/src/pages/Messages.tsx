@@ -70,26 +70,15 @@ function MessagesWorkspace({ scope, userType }: { scope: string; userType: strin
 
       <VFTabs
         variant="underline"
-        activeTabId={activeTab}
+        activeTabId={canUseInbox ? activeTab : 'preferences'}
         onTabChange={setActiveTab}
         items={[
-          {
+          ...(canUseInbox ? [{
             id: 'inbox',
             label: t('Inbox', 'इनबॉक्स'),
             icon: <Mail className="h-4 w-4" />,
-            content: canUseInbox ? (
-              <Inbox scope={scope} admin={isAdmin} />
-            ) : (
-              <VFCard title={t('Family-School Private Inbox', 'परिवार-स्कूल निजी इनबॉक्स')}>
-                <p className="text-sm text-muted-foreground">
-                  {t(
-                    'Private family-school threads are restricted to Parents, Students, and School Admins. Use the Notification Preferences tab to manage your personal channel opt-in settings.',
-                    'निजी परिवार-स्कूल बातचीत केवल अभिभावकों, विद्यार्थियों और स्कूल प्रशासकों के लिए सीमित है। अपनी व्यक्तिगत सूचना सहमति सेटिंग्स प्रबंधित करने के लिए सूचना प्राथमिकताएँ टैब का उपयोग करें।',
-                  )}
-                </p>
-              </VFCard>
-            ),
-          },
+            content: <Inbox scope={scope} admin={isAdmin} />,
+          }] : []),
           {
             id: 'preferences',
             label: t('Notification Preferences', 'सूचना प्राथमिकताएँ'),

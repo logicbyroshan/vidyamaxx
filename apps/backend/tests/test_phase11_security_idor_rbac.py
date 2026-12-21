@@ -29,6 +29,20 @@ def _auth_client(user: User, school: School | None = None) -> APIClient:
 
 @pytest.mark.django_db
 class TestPhase11SecurityIDORAndRBAC:
+    def test_principal_can_open_platform_subscription_only_with_same_tenant_owner_role(self):
+        (tenant, school, principal), (other_tenant, _, _) = self._setup_two_tenants()
+        client = _auth_client(principal, school)
+        url = "/api/v1/platform/subscription/"
+        assert client.get(url).status_code == 403
+        Membership.objects.create(user=principal, tenant=other_tenant, user_type=UserType.SUPER_ADMIN)
+        assert client.get(url).status_code == 403
+        owner = Membership.objects.create(user=principal, tenant=tenant, user_type=UserType.SUPER_ADMIN)
+        # No subscription exists in this fixture. A 404 confirms the view was reached.
+        assert client.get(url).status_code == 404
+        owner.is_active = False
+        owner.save(update_fields=["is_active"])
+        assert client.get(url).status_code == 403
+
     def _setup_two_tenants(self):
         admin1 = User.objects.create_user(email="admin1@alpha.edu.in", password="Password@123", full_name="Alpha Principal")
         t1 = CustomerTenant.objects.create(name="Alpha Trust", slug="alpha-trust-sec", owner_user=admin1)
@@ -169,6 +183,7 @@ class TestPhase11SecurityIDORAndRBAC:
         # 5. SUPER_EXECUTIVE can view dashboard telemetry cleanly
         c_se = _auth_client(super_exec, s1)
         assert c_se.get("/api/v1/analytics/dashboard/").status_code == 200
+        assert c_staff.get("/api/v1/analytics/dashboard/").status_code == 403
 
     def test_statistics_endpoint_computes_real_pass_rate_from_exam_marks(self):
         (_, s1, admin1), _ = self._setup_two_tenants()

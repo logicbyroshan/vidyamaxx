@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { cn, VFAvatar } from '@vidyafloww/ui';
 import {
@@ -37,7 +38,7 @@ import {
   Users,
   Vote,
 } from 'lucide-react';
-import { useGlobalStore } from '../stores/globalStore';
+import { hasCombinedPlatformScope, useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { TranslationKey } from '../lib/i18n';
 import { canAccessRoute, getUserTypeLabel } from '@vidyafloww/constants';
@@ -113,24 +114,57 @@ const NAVIGATION_GROUPS: NavGroup[] = [
       { id: 'surveys', labelKey: 'nav.surveys', route: '/surveys', icon: Vote },
       { id: 'reports', labelKey: 'nav.reports', route: '/reports', icon: FileSpreadsheet },
       { id: 'license', labelKey: 'nav.license', route: '/license', icon: Key },
+      { id: 'security', labelKey: 'nav.security', route: '/security', icon: Key },
+      { id: 'audit', labelKey: 'nav.audit', route: '/audit', icon: FileSpreadsheet },
       { id: 'settings', labelKey: 'nav.settings', route: '/settings', icon: Settings },
     ],
   },
 ];
 
 export function Sidebar() {
-  const { sidebarExpanded, currentUser, activeMembership, responsibilities } = useGlobalStore();
-  const { t } = useTranslation();
+  const { sidebarExpanded, currentUser, activeMembership, memberships, responsibilities } = useGlobalStore();
+  const { t, lang } = useTranslation();
   const location = useLocation();
 
   const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
   const displayName = currentUser?.full_name || 'Authenticated User';
   const roleLabel = getUserTypeLabel(userType);
 
-  const visibleGroups = NAVIGATION_GROUPS.map((group) => ({
+  const combined = hasCombinedPlatformScope(activeMembership, memberships);
+  const allowedGroups = NAVIGATION_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => canAccessRoute(item.route, userType, responsibilities)),
+    items: group.items.filter((item) => canAccessRoute(item.route, userType, responsibilities) ||
+      (combined && ['/license', '/settings', '/security', '/audit'].includes(item.route))),
   })).filter((group) => group.items.length > 0);
+  const [showCatalog, setShowCatalog] = useState(false);
+  const [preferences, setPreferences] = useState<Record<string, string[]>>({});
+  const scope = activeMembership?.id ?? '';
+  const storageKey = 'vidyafloww:workspace-modules:' + scope;
+  const defaults = userType.startsWith('SUPER_')
+    ? ['statistics', 'reports', 'license', 'settings', 'security', 'audit']
+    : userType === 'SCHOOL_ADMIN' || userType === 'SCHOOL_EXECUTIVE'
+      ? ['students', 'teachers', 'attendance', 'timetable', 'admissions', 'finance', 'reports', 'statistics', ...(combined ? ['license', 'settings', 'security', 'audit'] : [])]
+      : userType === 'STAFF'
+        ? ['attendance', 'timetable', 'teaching', 'homework', 'tasks', 'leave']
+        : userType === 'PARENT'
+          ? ['attendance', 'homework', 'messages', 'forms', 'reports']
+          : ['timetable', 'attendance', 'homework', 'online-exams', 'messages'];
+  let saved: unknown;
+  if (scope) {
+    try { saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null'); } catch { saved = null; }
+  }
+  const pinned = preferences[scope] ?? (Array.isArray(saved) ? saved : defaults);
+  const visibleGroups = allowedGroups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => showCatalog || item.id === 'dashboard' || pinned.includes(item.id)),
+  })).filter((group) => group.items.length > 0);
+  function togglePin(id: string) {
+    const next = pinned.includes(id) ? pinned.filter((item) => item !== id) : [...pinned, id];
+    setPreferences((current) => ({ ...current, [scope]: next }));
+    if (scope) {
+      try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* session preferences still work */ }
+    }
+  }
 
   // Compact sidebar widths; 57px collapsed = 56px interior + 1px border-r for exact integer left/right symmetry
   const expandedWidth = 192;
@@ -143,8 +177,8 @@ export function Sidebar() {
         width: sidebarExpanded ? `${expandedWidth}px` : `${collapsedWidth}px`,
       }}
     >
-      {/* ── HEADER ── 64px height; px-3 (12px) + 32px logo + 12px = 56px interior */}
-      <div className="flex h-[64px] items-center justify-start px-3 border-b border-border bg-white relative shrink-0 overflow-hidden">
+      {/* Keep the logo aligned with the main header in both sidebar states. */}
+      <div className="flex h-[72px] items-center justify-start px-3 border-b border-border bg-card relative shrink-0 overflow-hidden">
         {/* Logo: strictly centered at x = 28px in both states (zero horizontal jump) */}
         <div className="h-8 w-8 min-w-[32px] shrink-0 flex items-center justify-center overflow-hidden">
           <img src="/logo.png" alt="VidyaFlow Logo" className="h-8 w-8 object-contain" />
@@ -185,8 +219,8 @@ export function Sidebar() {
                     : location.pathname.startsWith(item.route);
 
                 return (
+                  <div key={item.id} className="flex min-w-0 items-center">
                   <Link
-                    key={item.id}
                     to={item.route === '/' ? '/dashboard' : item.route}
                     title={!sidebarExpanded ? label : undefined}
                     className={cn(
@@ -217,6 +251,12 @@ export function Sidebar() {
                       {label}
                     </span>
                   </Link>
+                  {showCatalog && sidebarExpanded && item.id !== 'dashboard' && (
+                    <input type="checkbox" className="mr-1 shrink-0" checked={pinned.includes(item.id)}
+                      aria-label={lang === 'hi' ? `${label} साइडबार में दिखाएँ` : `Show ${label} in sidebar`}
+                      onChange={() => togglePin(item.id)} />
+                  )}
+                  </div>
                 );
               })}
             </div>
@@ -225,7 +265,13 @@ export function Sidebar() {
       </div>
 
       {/* ── BOTTOM USER PROFILE CARD ── px-2.5 (10px) + px-[2px] keeps 32px avatar centered at 12px left & right */}
-      <div className="border-t border-border bg-white shrink-0 py-2.5 px-2.5">
+      <div className="border-t border-border bg-card shrink-0 py-2.5 px-2.5">
+        <button type="button" aria-pressed={showCatalog} onClick={() => setShowCatalog((show) => !show)}
+          className="mb-2 flex h-9 w-full items-center gap-2 rounded-[4px] px-2 text-sm text-foreground hover:bg-muted"
+          title={lang === 'hi' ? 'मॉड्यूल सेटिंग' : 'Module settings'}>
+          <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {sidebarExpanded && (lang === 'hi' ? 'मॉड्यूल सेटिंग' : 'Module settings')}
+        </button>
         {canAccessRoute('/settings', userType, responsibilities) ? (
           <Link
             to="/settings"

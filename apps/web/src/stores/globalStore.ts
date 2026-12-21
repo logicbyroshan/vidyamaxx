@@ -32,6 +32,15 @@ export interface UserMembership {
   preferences?: Record<string, unknown>;
 }
 
+export function hasCombinedPlatformScope(
+  active: UserMembership | null,
+  memberships: UserMembership[],
+) {
+  return active?.user_type === 'SCHOOL_ADMIN' && !!active.tenant_id &&
+    memberships.some((membership) =>
+      membership.user_type === 'SUPER_ADMIN' && membership.tenant_id === active.tenant_id);
+}
+
 export interface StaffResponsibilityScope {
   id: string;
   work_division: string;
@@ -228,8 +237,11 @@ export const useGlobalStore = create<GlobalState>()(
           memberships,
           responsibilities,
           activeBranchId: branchId,
+          dashboardShortcuts: DEFAULT_DASHBOARD_SHORTCUTS,
+          dashboardKpiOrder: DEFAULT_DASHBOARD_KPIS,
+          dashboardSectionOrder: DEFAULT_DASHBOARD_SECTIONS,
         };
-        if (Array.isArray(prefs.dashboardShortcuts) && prefs.dashboardShortcuts.length > 0) {
+        if (Array.isArray(prefs.dashboardShortcuts)) {
           updates.dashboardShortcuts = prefs.dashboardShortcuts as string[];
         }
         if (Array.isArray(prefs.dashboardKpiOrder) && prefs.dashboardKpiOrder.length === 4) {

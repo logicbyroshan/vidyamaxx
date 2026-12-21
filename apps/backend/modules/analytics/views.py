@@ -80,15 +80,15 @@ class AIAssistRequestSerializer(serializers.Serializer):
     prompt = serializers.CharField()
 
 
-def _compute_daily_attendance_pct(school_id):
+def _compute_daily_attendance_pct(school_id, branch_id=None):
     """Compute real attendance percentage from latest recorded attendance date or student averages."""
     latest_rec = (
-        StudentAttendanceRecord.objects.for_school(school_id)
+        StudentAttendanceRecord.objects.for_school(school_id).for_branch(branch_id)
         .order_by("-attendance_date")
         .first()
     )
     if latest_rec:
-        day_qs = StudentAttendanceRecord.objects.for_school(school_id).filter(
+        day_qs = StudentAttendanceRecord.objects.for_school(school_id).for_branch(branch_id).filter(
             attendance_date=latest_rec.attendance_date
         )
         total = day_qs.count()
@@ -100,7 +100,7 @@ def _compute_daily_attendance_pct(school_id):
         ).count()
         if total > 0:
             return round((present / total) * 100.0, 1), latest_rec.attendance_date
-    avg_att = Student.objects.for_school(school_id).aggregate(avg=Avg("attendance_pct"))["avg"]
+    avg_att = Student.objects.for_school(school_id).for_branch(branch_id).aggregate(avg=Avg("attendance_pct"))["avg"]
     if avg_att is not None:
         return round(float(avg_att), 1), None
     return 0.0, None
@@ -114,24 +114,27 @@ class DashboardCommandSummaryView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
+        if request.membership.user_type == UserType.STAFF:
+            raise PermissionDenied("The school summary requires an administrative membership.")
         school = request.school
-        students_qs = Student.objects.for_school(school.id)
-        staff_qs = StaffProfile.objects.for_school(school.id)
-        classes_count = GradeClass.objects.for_school(school.id).count()
+        branch_id = getattr(request.branch, "id", None)
+        students_qs = Student.objects.for_school(school.id).for_branch(branch_id)
+        staff_qs = StaffProfile.objects.for_school(school.id).for_branch(branch_id)
+        classes_count = GradeClass.objects.for_school(school.id).for_branch(branch_id).count()
 
         students_count = students_qs.count()
         active_students = students_qs.filter(status=Student.Status.ACTIVE).count()
         staff_count = staff_qs.count()
         active_staff = staff_qs.filter(employment_status=StaffProfile.EmploymentStatus.ACTIVE).count()
-        open_grievances = GrievanceTicket.objects.for_school(school.id).filter(status="Open").count()
-        pending_admissions = AdmissionApplication.objects.for_school(school.id).filter(
+        open_grievances = GrievanceTicket.objects.for_school(school.id).for_branch(branch_id).filter(status="Open").count()
+        pending_admissions = AdmissionApplication.objects.for_school(school.id).for_branch(branch_id).filter(
             stage__in=["pending", "review", "under_review", "interview", "interview_scheduled", "approved"]
         ).count()
 
-        att_pct, latest_att_date = _compute_daily_attendance_pct(school.id)
+        att_pct, latest_att_date = _compute_daily_attendance_pct(school.id, branch_id)
 
         # Fee realization summary
-        fee_agg = StudentFeeInvoice.objects.for_school(school.id).aggregate(
+        fee_agg = StudentFeeInvoice.objects.for_school(school.id).for_branch(branch_id).aggregate(
             total_net=Sum("net_assessed_fee_inr"),
             total_paid=Sum("paid_amount_inr"),
             total_due=Sum("due_amount_inr"),
@@ -143,7 +146,7 @@ class DashboardCommandSummaryView(APIView):
         fee_status = "On Track" if fee_pct >= 80 else "Attention Needed"
 
         # Real attendance exceptions from StudentAttendanceRecord (Absent / Late / Half Day / Medical Leave)
-        exc_qs = StudentAttendanceRecord.objects.for_school(school.id).filter(
+        exc_qs = StudentAttendanceRecord.objects.for_school(school.id).for_branch(branch_id).filter(
             status__in=[
                 StudentAttendanceRecord.Status.ABSENT,
                 StudentAttendanceRecord.Status.LATE,

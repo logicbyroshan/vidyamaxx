@@ -94,7 +94,9 @@ export function FamilyDashboard() {
     <VFPageContainer className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold">{hi ? 'विद्यार्थी डैशबोर्ड' : 'Student dashboard'}</h1>
+          <h1 className="text-xl font-bold">{membership?.user_type === 'PARENT'
+            ? (hi ? 'अभिभावक डैशबोर्ड' : 'Parent dashboard')
+            : (hi ? 'विद्यार्थी डैशबोर्ड' : 'Student dashboard')}</h1>
           <div
             role="tablist"
             aria-label={hi ? 'पोर्टल अनुभाग' : 'Portal sections'}
