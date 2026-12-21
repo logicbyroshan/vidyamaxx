@@ -20,6 +20,7 @@ export interface VFTabsProps extends React.HTMLAttributes<HTMLDivElement> {
   onTabChange?: (id: string) => void;
   variant?: 'top-bar' | 'underline' | 'pills';
   rightActions?: React.ReactNode;
+  panelClassName?: string;
 }
 
 export function VFTabs({
@@ -29,6 +30,7 @@ export function VFTabs({
   onTabChange,
   variant = 'top-bar',
   rightActions,
+  panelClassName,
   className,
   ...props
 }: VFTabsProps) {
@@ -107,7 +109,7 @@ export function VFTabs({
         </div>
 
         {/* Tab Content */}
-        <div className="p-4 sm:p-5 w-full flex-1" role="tabpanel">
+        <div className={cn("p-4 sm:p-5 w-full min-w-0 flex-1", panelClassName)} role="tabpanel">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeId}

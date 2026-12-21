@@ -92,6 +92,7 @@ export default function Purchasing() {
     <VFTabs
       key={scope}
       variant="top-bar"
+      panelClassName="p-0 sm:p-0"
       defaultTabId={isPrincipal ? 'purchase-orders' : 'stock-issues'}
       items={tabs}
     />

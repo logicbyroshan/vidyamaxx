@@ -63,7 +63,7 @@ function Inventory({ scope }: { scope: string }) {
       ) : (
         <VFPageContainer className="space-y-4">
           <header className="flex items-center gap-3">
-            <h1 className="mr-auto text-2xl font-bold">{tr('Hostel beds', 'छात्रावास बिस्तर')}</h1>
+            <h1 className="mr-auto text-xl font-bold">{tr('Hostel beds', 'छात्रावास बिस्तर')}</h1>
             {beds.isSuccess && (
               <span>
                 {free} / {rows.length} {tr('available', 'खाली')}

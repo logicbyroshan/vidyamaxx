@@ -1074,7 +1074,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     <VFPageContainer className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
             {t('Certificates & Official Credentials', 'प्रमाणपत्र एवं आधिकारिक दस्तावेज़')}
           </h1>
           <p className="text-sm text-muted-foreground">

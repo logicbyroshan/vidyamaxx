@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
 import { VFButton, VFCard, VFPageContainer, VFStatCard } from '@vidyafloww/ui';
-import { CalendarCheck, GraduationCap, IndianRupee, LayoutDashboard, MessageSquare } from 'lucide-react';
+import { BookOpenCheck, CalendarCheck, GraduationCap, IndianRupee, LayoutDashboard, MessageSquare } from 'lucide-react';
 import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
@@ -41,6 +41,7 @@ export function FamilyDashboard() {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const membership = useGlobalStore((s) => s.activeMembership);
+  const isParent = membership?.user_type === 'PARENT';
   const activeBranchId = useGlobalStore((s) => s.activeBranchId);
   const [selected, setSelected] = useState('');
   const [activeTab, setActiveTab] = useState<'overview' | 'discussions'>('overview');
@@ -200,14 +201,26 @@ export function FamilyDashboard() {
               icon={<GraduationCap />}
               accentColor="blue"
             />
-            <VFStatCard
-              title={hi ? 'बकाया शुल्क' : 'Fees due'}
-              value={currency.format(
-                child.invoices.reduce((sum, inv) => sum + Number(inv.due_amount_inr), 0),
-              )}
-              icon={<IndianRupee />}
-              accentColor="amber"
-            />
+            {isParent ? (
+              <VFStatCard
+                title={hi ? 'बकाया शुल्क' : 'Fees due'}
+                value={currency.format(
+                  child.invoices.reduce((sum, invoice) => sum + Number(invoice.due_amount_inr), 0),
+                )}
+                icon={<IndianRupee />}
+                accentColor="amber"
+              />
+            ) : (
+              <VFStatCard
+                title={hi ? 'कक्षा का गृहकार्य' : 'Class assignments'}
+                value={data.homework.filter((item) =>
+                  Boolean(child.class_section) &&
+                  normalizeClassLabel(item.class_section) === normalizeClassLabel(child.class_section)
+                ).length}
+                icon={<BookOpenCheck />}
+                accentColor="amber"
+              />
+            )}
           </div>
           <div className="grid grid-cols-2 gap-4">
             {panel(

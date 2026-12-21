@@ -58,7 +58,7 @@ function CommunicationHub({
   return (
     <VFPageContainer className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">
+        <h1 className="text-xl font-bold text-foreground">
           {t('Communication', 'संचार')}
         </h1>
         <p className="text-sm text-muted-foreground">
