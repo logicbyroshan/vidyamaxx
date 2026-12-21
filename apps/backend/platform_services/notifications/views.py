@@ -11,6 +11,7 @@ from common.permissions import (
     resolve_user_tenant_context,
 )
 from core.permissions.models import WorkDivision
+from integrations.whatsapp.services import get_whatsapp_test_transport_status
 from .models import InAppNotification, NotificationDeliveryAttempt
 from .selectors import (
     get_consent_preference,
@@ -161,6 +162,7 @@ class NotificationDeliveryListCreateView(APIView):
             {
                 "success": True,
                 "simulation_only": True,
+                "whatsapp_test_transport": get_whatsapp_test_transport_status(),
                 "summary": summary,
                 "recipients": recipients,
                 "results": serialized,

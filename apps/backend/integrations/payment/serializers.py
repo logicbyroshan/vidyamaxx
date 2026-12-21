@@ -19,6 +19,13 @@ class CreatePaymentOrderSerializer(serializers.Serializer):
     idempotency_key = serializers.CharField(
         max_length=120, required=False, allow_blank=True, default=""
     )
+    sandbox = serializers.BooleanField(required=False, default=None, allow_null=True)
+
+
+class VerifyRazorpayCheckoutSerializer(serializers.Serializer):
+    razorpay_order_id = serializers.CharField(max_length=100)
+    razorpay_payment_id = serializers.CharField(max_length=100)
+    razorpay_signature = serializers.CharField(max_length=255)
 
 
 class SimulateOrderOutcomeSerializer(serializers.Serializer):
@@ -41,6 +48,13 @@ class CreateRefundSerializer(serializers.Serializer):
     idempotency_key = serializers.CharField(
         max_length=120, required=False, allow_blank=True, default=""
     )
+    sandbox = serializers.BooleanField(required=False, default=None, allow_null=True)
+
+
+class VerifyRazorpayCheckoutSerializer(serializers.Serializer):
+    razorpay_order_id = serializers.CharField(max_length=100)
+    razorpay_payment_id = serializers.CharField(max_length=100)
+    razorpay_signature = serializers.CharField(max_length=255)
 
 
 class PaymentWebhookInputSerializer(serializers.Serializer):
@@ -130,7 +144,11 @@ class PaymentGatewayOrderSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_mode(self, obj: PaymentGatewayOrder) -> str:
-        return "sandbox" if obj.is_sandbox else "live"
+        if obj.is_sandbox:
+            return "sandbox"
+        if obj.provider == PaymentGatewayOrder.Provider.RAZORPAY:
+            return "razorpay_test"
+        return "live"
 
     def get_amount_paise(self, obj: PaymentGatewayOrder) -> int:
         return int((obj.amount_inr * Decimal("100")).quantize(Decimal("1")))

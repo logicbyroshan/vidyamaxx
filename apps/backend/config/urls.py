@@ -92,6 +92,7 @@ urlpatterns = [
 
     # ─── API v1 External Integrations (Payment, Biometrics) ─────────────────
     path("api/v1/integrations/payment/", include("integrations.payment.urls")),
+    path("api/v1/integrations/whatsapp/", include("integrations.whatsapp.urls")),
     path("api/v1/integrations/biometric/", include("integrations.biometric.urls")),
 
     # ─── API Schema & Docs ──────────────────────────────────────────────────

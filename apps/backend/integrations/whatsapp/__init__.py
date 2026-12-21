@@ -1,2 +1,1 @@
-﻿# TODO: Implement __init__.py for whatsapp
-
+﻿default_app_config = "integrations.whatsapp.apps.WhatsAppIntegrationConfig"

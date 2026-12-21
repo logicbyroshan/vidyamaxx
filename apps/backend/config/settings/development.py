@@ -7,6 +7,7 @@ Overrides base settings for local development.
 from .base import *  # noqa: F401, F403
 
 PAYMENT_SANDBOX_ENABLED = True
+RAZORPAY_PROVIDER_TEST_MODE = os.getenv("RAZORPAY_PROVIDER_TEST_MODE") == "1"
 
 # ─── Security ─────────────────────────────────────────────────────────────────
 
@@ -58,7 +59,7 @@ if USE_SQLITE:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "vidyafloww_dev.sqlite3",
+            "NAME": os.getenv("VIDYAFLOWW_DEV_SQLITE_PATH") or BASE_DIR / "vidyafloww_dev.sqlite3",
         }
     }
 

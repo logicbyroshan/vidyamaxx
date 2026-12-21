@@ -37,6 +37,7 @@ import {
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { PaymentSandboxPanel } from './integrations/PaymentSandboxPanel';
+import { RazorpayTestCheckoutPanel } from './integrations/RazorpayTestCheckoutPanel';
 
 interface SchoolProfile {
   id: string;
@@ -643,6 +644,20 @@ export default function Integrations() {
                 schoolId={schoolId}
                 membershipId={membership?.id}
                 branchId={branch}
+                currency={school?.currency || 'INR'}
+              />
+            ),
+          },
+          {
+            id: 'razorpay-test-checkout',
+            label: hi ? 'Razorpay टेस्ट चेकआउट' : 'Razorpay Test Checkout',
+            icon: <CreditCard className="h-4 w-4" />,
+            content: (
+              <RazorpayTestCheckoutPanel
+                schoolId={schoolId}
+                membershipId={membership?.id}
+                branchId={branch}
+                schoolName={school?.name || 'VidyaFloww'}
                 currency={school?.currency || 'INR'}
               />
             ),

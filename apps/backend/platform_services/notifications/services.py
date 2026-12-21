@@ -6,7 +6,7 @@ All channel deliveries and retries in this module are 100% deterministic local
 simulations. No external SMS, email, or WhatsApp provider API is ever called.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Dict, Tuple
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -15,6 +15,11 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from common.exceptions import ConflictError
 from common.utils import get_client_ip
+from integrations.whatsapp.services import (
+    dispatch_whatsapp_test_message,
+    normalize_e164,
+    whatsapp_test_transport_enabled,
+)
 from platform_services.audit.models import AuditEvent
 from platform_services.audit.services import record_audit_event
 
@@ -42,6 +47,21 @@ CHANNEL_FIELD_MAP = {
 }
 
 
+def _is_within_quiet_hours(start_hhmm: str, end_hhmm: str, now_time=None) -> bool:
+    try:
+        start = datetime.strptime(start_hhmm.strip(), "%H:%M").time()
+        end = datetime.strptime(end_hhmm.strip(), "%H:%M").time()
+    except ValueError:
+        return False
+
+    current = now_time or timezone.localtime(timezone.now()).time()
+    if start < end:
+        return start <= current < end
+    if start > end:
+        return current >= start or current < end
+    return False
+
+
 def evaluate_recipient_consent(
     school,
     branch,
@@ -49,10 +69,12 @@ def evaluate_recipient_consent(
     *,
     channel: str,
     category: str,
+    now_time=None,
 ) -> Tuple[bool, str]:
     """
     Checks live NotificationConsentPreference for (school, branch, user).
     Falls back to DEFAULT_CONSENT_POLICY where SMS and WhatsApp are disabled by default.
+    Enforces quiet_hours_start/quiet_hours_end when both are configured.
     """
     pref = get_consent_preference(school, branch, user)
     channel_attr = CHANNEL_FIELD_MAP.get(channel)
@@ -77,6 +99,13 @@ def evaluate_recipient_consent(
             False,
             "Blocked: recipient has opted out of school & fee reminders.",
         )
+
+    if pref is not None and pref.quiet_hours_start and pref.quiet_hours_end:
+        if _is_within_quiet_hours(pref.quiet_hours_start, pref.quiet_hours_end, now_time=now_time):
+            return (
+                False,
+                f"Blocked: recipient is within configured quiet hours ({pref.quiet_hours_start}-{pref.quiet_hours_end}).",
+            )
 
     return True, ""
 
@@ -336,6 +365,175 @@ def dispatch_simulated_notification(
         )
         return attempt, True
 
+    if (
+        channel == NotificationDeliveryAttempt.Channel.WHATSAPP
+        and whatsapp_test_transport_enabled()
+    ):
+        try:
+            phone_e164 = normalize_e164(getattr(recipient_user, "phone", ""))
+        except DRFValidationError:
+            block_msg = "Blocked: recipient phone is not a valid E.164 number."
+            attempt = NotificationDeliveryAttempt.objects.create(
+                school=school,
+                branch=branch,
+                recipient_user=recipient_user,
+                channel=channel,
+                category=category,
+                subject=subject,
+                message_body=message_body,
+                status=NotificationDeliveryAttempt.Status.FAILED,
+                attempt_count=1,
+                max_retries=max_retries,
+                is_simulated=False,
+                simulated_provider_ref="",
+                last_error=block_msg,
+                idempotency_key=idempotency_key,
+                next_retry_at=None,
+                delivered_at=None,
+                created_by_id=actor.id,
+                updated_by_id=actor.id,
+            )
+            _emit_notification_audit(
+                request,
+                action="WHATSAPP_TEST_ALLOWLIST_BLOCKED",
+                status=AuditEvent.Status.BLOCKED,
+                target_type="NotificationDeliveryAttempt",
+                target_id=str(attempt.id),
+                metadata={
+                    "recipient_user_id": str(recipient_user.id),
+                    "channel": channel,
+                    "category": category,
+                    "reason": block_msg,
+                    "is_simulated": False,
+                },
+            )
+            return attempt, True
+
+        wa_result = dispatch_whatsapp_test_message(
+            phone_e164=phone_e164,
+            template_name="vidyafloww_test_notification",
+            language_code="en",
+            body_params=[subject, message_body],
+        )
+        if wa_result["status"] == "blocked":
+            block_msg = "Blocked: recipient is not the configured verified test recipient."
+            attempt = NotificationDeliveryAttempt.objects.create(
+                school=school,
+                branch=branch,
+                recipient_user=recipient_user,
+                channel=channel,
+                category=category,
+                subject=subject,
+                message_body=message_body,
+                status=NotificationDeliveryAttempt.Status.FAILED,
+                attempt_count=1,
+                max_retries=max_retries,
+                is_simulated=False,
+                simulated_provider_ref="",
+                last_error=block_msg,
+                idempotency_key=idempotency_key,
+                next_retry_at=None,
+                delivered_at=None,
+                created_by_id=actor.id,
+                updated_by_id=actor.id,
+            )
+            _emit_notification_audit(
+                request,
+                action="WHATSAPP_TEST_ALLOWLIST_BLOCKED",
+                status=AuditEvent.Status.BLOCKED,
+                target_type="NotificationDeliveryAttempt",
+                target_id=str(attempt.id),
+                metadata={
+                    "recipient_user_id": str(recipient_user.id),
+                    "channel": channel,
+                    "category": category,
+                    "reason": block_msg,
+                    "is_simulated": False,
+                },
+            )
+            return attempt, True
+
+        if wa_result["status"] == "sent":
+            wamid = wa_result.get("wamid", "")
+            attempt = NotificationDeliveryAttempt.objects.create(
+                school=school,
+                branch=branch,
+                recipient_user=recipient_user,
+                channel=channel,
+                category=category,
+                subject=subject,
+                message_body=message_body,
+                status=NotificationDeliveryAttempt.Status.DELIVERED,
+                attempt_count=1,
+                max_retries=max_retries,
+                is_simulated=False,
+                simulated_provider_ref=wamid,
+                last_error="",
+                idempotency_key=idempotency_key,
+                next_retry_at=None,
+                delivered_at=now,
+                created_by_id=actor.id,
+                updated_by_id=actor.id,
+            )
+            _emit_notification_audit(
+                request,
+                action="NOTIFICATION_DELIVERY_SUCCEEDED",
+                status=AuditEvent.Status.SUCCESS,
+                target_type="NotificationDeliveryAttempt",
+                target_id=str(attempt.id),
+                metadata={
+                    "recipient_user_id": str(recipient_user.id),
+                    "channel": channel,
+                    "category": category,
+                    "attempt_count": 1,
+                    "simulated_provider_ref": wamid,
+                    "transport": "whatsapp_test_transport",
+                    "is_simulated": False,
+                },
+            )
+            return attempt, True
+
+        if wa_result["status"] == "failed":
+            err_text = (wa_result.get("reason") or "WhatsApp test transport failed.")[:255]
+            attempt = NotificationDeliveryAttempt.objects.create(
+                school=school,
+                branch=branch,
+                recipient_user=recipient_user,
+                channel=channel,
+                category=category,
+                subject=subject,
+                message_body=message_body,
+                status=NotificationDeliveryAttempt.Status.FAILED,
+                attempt_count=1,
+                max_retries=max_retries,
+                is_simulated=False,
+                simulated_provider_ref="",
+                last_error=err_text,
+                idempotency_key=idempotency_key,
+                next_retry_at=_compute_next_retry(now, 1),
+                delivered_at=None,
+                created_by_id=actor.id,
+                updated_by_id=actor.id,
+            )
+            _emit_notification_audit(
+                request,
+                action="NOTIFICATION_DELIVERY_FAILED",
+                status=AuditEvent.Status.WARNING,
+                target_type="NotificationDeliveryAttempt",
+                target_id=str(attempt.id),
+                metadata={
+                    "recipient_user_id": str(recipient_user.id),
+                    "channel": channel,
+                    "category": category,
+                    "attempt_count": 1,
+                    "max_retries": max_retries,
+                    "error": err_text,
+                    "transport": "whatsapp_test_transport",
+                    "is_simulated": False,
+                },
+            )
+            return attempt, True
+
     # Simulated successful delivery
     attempt = NotificationDeliveryAttempt.objects.create(
         school=school,
@@ -535,6 +733,165 @@ def retry_simulated_delivery(
             },
         )
         return attempt
+
+    if (
+        attempt.channel == NotificationDeliveryAttempt.Channel.WHATSAPP
+        and whatsapp_test_transport_enabled()
+    ):
+        try:
+            phone_e164 = normalize_e164(getattr(attempt.recipient_user, "phone", ""))
+        except DRFValidationError:
+            block_msg = "Blocked: recipient phone is not a valid E.164 number."
+            attempt.status = NotificationDeliveryAttempt.Status.FAILED
+            attempt.is_simulated = False
+            attempt.next_retry_at = None
+            attempt.last_error = block_msg
+            attempt.save(
+                update_fields=[
+                    "attempt_count",
+                    "status",
+                    "is_simulated",
+                    "next_retry_at",
+                    "last_error",
+                    "updated_by_id",
+                    "updated_at",
+                ]
+            )
+            _emit_notification_audit(
+                request,
+                action="WHATSAPP_TEST_ALLOWLIST_BLOCKED",
+                status=AuditEvent.Status.BLOCKED,
+                target_type="NotificationDeliveryAttempt",
+                target_id=str(attempt.id),
+                metadata={
+                    "recipient_user_id": str(attempt.recipient_user_id),
+                    "channel": attempt.channel,
+                    "phase": "retry",
+                    "reason": block_msg,
+                    "is_simulated": False,
+                },
+            )
+            return attempt
+
+        wa_result = dispatch_whatsapp_test_message(
+            phone_e164=phone_e164,
+            template_name="vidyafloww_test_notification",
+            language_code="en",
+            body_params=[attempt.subject, attempt.message_body],
+        )
+        if wa_result["status"] == "blocked":
+            block_msg = "Blocked: recipient is not the configured verified test recipient."
+            attempt.status = NotificationDeliveryAttempt.Status.FAILED
+            attempt.is_simulated = False
+            attempt.next_retry_at = None
+            attempt.last_error = block_msg
+            attempt.save(
+                update_fields=[
+                    "attempt_count",
+                    "status",
+                    "is_simulated",
+                    "next_retry_at",
+                    "last_error",
+                    "updated_by_id",
+                    "updated_at",
+                ]
+            )
+            _emit_notification_audit(
+                request,
+                action="WHATSAPP_TEST_ALLOWLIST_BLOCKED",
+                status=AuditEvent.Status.BLOCKED,
+                target_type="NotificationDeliveryAttempt",
+                target_id=str(attempt.id),
+                metadata={
+                    "recipient_user_id": str(attempt.recipient_user_id),
+                    "channel": attempt.channel,
+                    "phase": "retry",
+                    "reason": block_msg,
+                    "is_simulated": False,
+                },
+            )
+            return attempt
+
+        if wa_result["status"] == "sent":
+            wamid = wa_result.get("wamid", "")
+            attempt.status = NotificationDeliveryAttempt.Status.DELIVERED
+            attempt.is_simulated = False
+            attempt.delivered_at = now
+            attempt.next_retry_at = None
+            attempt.last_error = ""
+            attempt.simulated_provider_ref = wamid
+            attempt.save(
+                update_fields=[
+                    "attempt_count",
+                    "status",
+                    "is_simulated",
+                    "delivered_at",
+                    "next_retry_at",
+                    "last_error",
+                    "simulated_provider_ref",
+                    "updated_by_id",
+                    "updated_at",
+                ]
+            )
+            _emit_notification_audit(
+                request,
+                action="NOTIFICATION_DELIVERY_SUCCEEDED",
+                status=AuditEvent.Status.SUCCESS,
+                target_type="NotificationDeliveryAttempt",
+                target_id=str(attempt.id),
+                metadata={
+                    "recipient_user_id": str(attempt.recipient_user_id),
+                    "channel": attempt.channel,
+                    "attempt_count": attempt.attempt_count,
+                    "simulated_provider_ref": wamid,
+                    "transport": "whatsapp_test_transport",
+                    "phase": "retry",
+                    "is_simulated": False,
+                },
+            )
+            return attempt
+
+        if wa_result["status"] == "failed":
+            err_text = (wa_result.get("reason") or "WhatsApp test transport failed.")[:255]
+            if attempt.attempt_count >= attempt.max_retries:
+                attempt.status = NotificationDeliveryAttempt.Status.EXHAUSTED
+                attempt.next_retry_at = None
+                audit_action = "NOTIFICATION_DELIVERY_EXHAUSTED"
+            else:
+                attempt.status = NotificationDeliveryAttempt.Status.FAILED
+                attempt.next_retry_at = _compute_next_retry(now, attempt.attempt_count)
+                audit_action = "NOTIFICATION_DELIVERY_FAILED"
+            attempt.is_simulated = False
+            attempt.last_error = err_text
+            attempt.save(
+                update_fields=[
+                    "attempt_count",
+                    "status",
+                    "is_simulated",
+                    "next_retry_at",
+                    "last_error",
+                    "updated_by_id",
+                    "updated_at",
+                ]
+            )
+            _emit_notification_audit(
+                request,
+                action=audit_action,
+                status=AuditEvent.Status.WARNING,
+                target_type="NotificationDeliveryAttempt",
+                target_id=str(attempt.id),
+                metadata={
+                    "recipient_user_id": str(attempt.recipient_user_id),
+                    "channel": attempt.channel,
+                    "attempt_count": attempt.attempt_count,
+                    "max_retries": attempt.max_retries,
+                    "error": err_text,
+                    "transport": "whatsapp_test_transport",
+                    "phase": "retry",
+                    "is_simulated": False,
+                },
+            )
+            return attempt
 
     # Simulated retry succeeded
     attempt.status = NotificationDeliveryAttempt.Status.DELIVERED
