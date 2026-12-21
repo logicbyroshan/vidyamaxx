@@ -199,7 +199,7 @@ function Register({ scope }: { scope: (string | null)[] }) {
   return (
     <VFPageContainer className="space-y-4">
       <div className="flex items-center gap-3">
-        <h1 className="mr-auto text-2xl font-bold">{t('Admissions', 'प्रवेश')}</h1>
+        <h1 className="mr-auto text-xl font-bold">{t('Admissions', 'प्रवेश')}</h1>
         <VFButton disabled={!applications || save.isPending} onClick={() => switchTab(false)}>
           {t('Enquiries', 'पूछताछ')}
         </VFButton>

@@ -1384,7 +1384,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
     <VFPageContainer className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">
+          <h1 className="text-xl font-bold text-foreground">
             {tr('Double-Entry Accounting', 'दोहरी प्रविष्टि लेखांकन')}
           </h1>
           <p className="text-xs text-muted-foreground">
@@ -1437,6 +1437,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
         activeTabId={activeTab}
         onTabChange={setActiveTab}
         variant="top-bar"
+        panelClassName="px-0 sm:px-0"
       />
     </VFPageContainer>
   );

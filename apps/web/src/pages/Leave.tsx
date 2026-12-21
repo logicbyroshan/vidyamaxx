@@ -52,7 +52,7 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
   return (
     <VFPageContainer className="space-y-4">
       <header className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">
+        <h1 className="text-xl font-bold">
           {principal
             ? tr('Staff leave requests', 'कर्मचारी अवकाश आवेदन')
             : tr('My leave', 'मेरे अवकाश')}

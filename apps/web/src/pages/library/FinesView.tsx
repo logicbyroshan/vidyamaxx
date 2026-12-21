@@ -227,7 +227,7 @@ function FinesContent({
   return (
     <VFPageContainer className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-bold text-foreground">
+        <h1 className="mr-auto text-xl font-bold text-foreground">
           {hi ? 'पुस्तकालय जुर्माना खाता' : 'Library fines ledger'}
         </h1>
         <VFButton

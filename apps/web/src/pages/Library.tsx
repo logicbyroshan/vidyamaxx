@@ -54,6 +54,7 @@ export default function Library() {
   return (
     <VFTabs
       variant="top-bar"
+      panelClassName="p-0 sm:p-0"
       defaultTabId="catalogue"
       items={[
         {
@@ -256,7 +257,7 @@ function CirculationContent({
   return (
     <VFPageContainer className="space-y-4">
       <header className="flex items-center gap-3">
-        <h1 className="mr-auto text-2xl font-bold">{hi ? 'पुस्तक निर्गमन एवं वापसी' : 'Library circulation'}</h1>
+        <h1 className="mr-auto text-xl font-bold">{hi ? 'पुस्तक निर्गमन एवं वापसी' : 'Library circulation'}</h1>
         <VFButton
           variant="outline"
           size="sm"
@@ -677,7 +678,7 @@ function HoldsContent({
   return (
     <VFPageContainer className="space-y-4">
       <header className="flex items-center gap-3">
-        <h1 className="mr-auto text-2xl font-bold">{hi ? 'पुस्तक प्रतीक्षा सूची' : 'Library holds queue'}</h1>
+        <h1 className="mr-auto text-xl font-bold">{hi ? 'पुस्तक प्रतीक्षा सूची' : 'Library holds queue'}</h1>
         <VFButton
           variant="outline"
           size="sm"
