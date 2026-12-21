@@ -14,6 +14,13 @@ import Payroll from '../pages/Payroll';
 import Leave from '../pages/Leave';
 import Tasks from '../pages/Tasks';
 import Alumni from '../pages/Alumni';
+import OnlineExams from '../pages/OnlineExams';
+import Forms from '../pages/Forms';
+import Purchasing from '../pages/Purchasing';
+import Accounting from '../pages/Accounting';
+import Scheduler from '../pages/Scheduler';
+import IdCards from '../pages/IdCards';
+import Messages from '../pages/Messages';
 
 vi.mock('../stores/globalStore', async (load) => {
   const original = await load<typeof import('../stores/globalStore')>();
@@ -25,7 +32,8 @@ vi.mock('../stores/globalStore', async (load) => {
 });
 
 const pages = { Admissions, Certificates, Communication, Examinations, Finance,
-  Hostel, Integrations, Library, Transport, Payroll, Leave, Tasks, Alumni };
+  OnlineExams, Accounting, Purchasing, Forms, Scheduler,
+  Hostel, Integrations, Library, Transport, Payroll, Leave, Tasks, Alumni, IdCards, Messages };
 
 it.each(Object.entries(pages))('renders %s before records arrive', (_, Page) => {
   const client = new QueryClient();

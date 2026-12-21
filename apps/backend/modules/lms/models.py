@@ -7,6 +7,23 @@ from django.utils import timezone
 from common.models import TenantScopedModel
 
 
+class DiscussionEntry(TenantScopedModel):
+    class State(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PUBLISHED = "published", "Published"
+        HIDDEN = "hidden", "Hidden"
+
+    thread = models.ForeignKey("self", on_delete=models.CASCADE, null=True, related_name="comments")
+    author = models.ForeignKey("core_users.Membership", on_delete=models.PROTECT)
+    title = models.CharField(max_length=150, blank=True)
+    body = models.TextField(max_length=4000)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.PENDING)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
 class LessonPlan(TenantScopedModel):
     """Structured lesson plan & syllabus unit tracker (backs /teaching)."""
 

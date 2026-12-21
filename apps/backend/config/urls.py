@@ -75,6 +75,10 @@ urlpatterns = [
 
     # ─── API v1 Phase 4: Financial Operations ───────────────────────────────
     path("api/v1/finance/", include("modules.finance.urls")),
+    path("api/v1/purchasing/", include("modules.inventory.urls")),
+    path("api/v1/forms/", include("platform_services.forms.urls")),
+    path("api/v1/accounting/", include("modules.accounting.urls")),
+    path("api/v1/messages/", include("modules.communication.urls")),
 
     # ─── API v1 Phase 5: School Operational Domains ─────────────────────────
     path("api/v1/operations/", include("modules.events.urls")),

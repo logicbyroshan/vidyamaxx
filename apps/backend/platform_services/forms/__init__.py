@@ -1,2 +1,2 @@
-﻿# TODO: Implement __init__.py for forms
+# TODO: Implement __init__.py for forms
 

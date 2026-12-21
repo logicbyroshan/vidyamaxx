@@ -20,16 +20,22 @@ import { Route as StatisticsRouteImport } from './routes/statistics'
 import { Route as ShortcutsRouteImport } from './routes/shortcuts'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SecurityRouteImport } from './routes/security'
+import { Route as SchedulerRouteImport } from './routes/scheduler'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as PurchasingRouteImport } from './routes/purchasing'
 import { Route as PayrollRouteImport } from './routes/payroll'
 import { Route as OperationsRouteImport } from './routes/operations'
+import { Route as OnlineExamsRouteImport } from './routes/online-exams'
+import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LicenseRouteImport } from './routes/license'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as LeaveRouteImport } from './routes/leave'
 import { Route as IntegrationsRouteImport } from './routes/integrations'
+import { Route as IdCardsRouteImport } from './routes/id-cards'
 import { Route as HostelRouteImport } from './routes/hostel'
 import { Route as HomeworkRouteImport } from './routes/homework'
+import { Route as FormsRouteImport } from './routes/forms'
 import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as ExaminationsRouteImport } from './routes/examinations'
 import { Route as DashboardRouteImport } from './routes/dashboard'
@@ -40,6 +46,7 @@ import { Route as AuditRouteImport } from './routes/audit'
 import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as AlumniRouteImport } from './routes/alumni'
 import { Route as AdmissionsRouteImport } from './routes/admissions'
+import { Route as AccountingRouteImport } from './routes/accounting'
 import { Route as AcademicsRouteImport } from './routes/academics'
 import { Route as IndexRouteImport } from './routes/index'
 
@@ -98,9 +105,19 @@ const SecurityRoute = SecurityRouteImport.update({
   path: '/security',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SchedulerRoute = SchedulerRouteImport.update({
+  id: '/scheduler',
+  path: '/scheduler',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PurchasingRoute = PurchasingRouteImport.update({
+  id: '/purchasing',
+  path: '/purchasing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PayrollRoute = PayrollRouteImport.update({
@@ -111,6 +128,16 @@ const PayrollRoute = PayrollRouteImport.update({
 const OperationsRoute = OperationsRouteImport.update({
   id: '/operations',
   path: '/operations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnlineExamsRoute = OnlineExamsRouteImport.update({
+  id: '/online-exams',
+  path: '/online-exams',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MessagesRoute = MessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -138,6 +165,11 @@ const IntegrationsRoute = IntegrationsRouteImport.update({
   path: '/integrations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IdCardsRoute = IdCardsRouteImport.update({
+  id: '/id-cards',
+  path: '/id-cards',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HostelRoute = HostelRouteImport.update({
   id: '/hostel',
   path: '/hostel',
@@ -146,6 +178,11 @@ const HostelRoute = HostelRouteImport.update({
 const HomeworkRoute = HomeworkRouteImport.update({
   id: '/homework',
   path: '/homework',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FormsRoute = FormsRouteImport.update({
+  id: '/forms',
+  path: '/forms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FinanceRoute = FinanceRouteImport.update({
@@ -198,6 +235,11 @@ const AdmissionsRoute = AdmissionsRouteImport.update({
   path: '/admissions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountingRoute = AccountingRouteImport.update({
+  id: '/accounting',
+  path: '/accounting',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AcademicsRoute = AcademicsRouteImport.update({
   id: '/academics',
   path: '/academics',
@@ -212,6 +254,7 @@ const IndexRoute = IndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
+  '/accounting': typeof AccountingRoute
   '/admissions': typeof AdmissionsRoute
   '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
@@ -222,16 +265,22 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/examinations': typeof ExaminationsRoute
   '/finance': typeof FinanceRoute
+  '/forms': typeof FormsRoute
   '/homework': typeof HomeworkRoute
   '/hostel': typeof HostelRoute
+  '/id-cards': typeof IdCardsRoute
   '/integrations': typeof IntegrationsRoute
   '/leave': typeof LeaveRoute
   '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
+  '/messages': typeof MessagesRoute
+  '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
+  '/purchasing': typeof PurchasingRoute
   '/reports': typeof ReportsRoute
+  '/scheduler': typeof SchedulerRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/shortcuts': typeof ShortcutsRoute
@@ -247,6 +296,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
+  '/accounting': typeof AccountingRoute
   '/admissions': typeof AdmissionsRoute
   '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
@@ -257,16 +307,22 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/examinations': typeof ExaminationsRoute
   '/finance': typeof FinanceRoute
+  '/forms': typeof FormsRoute
   '/homework': typeof HomeworkRoute
   '/hostel': typeof HostelRoute
+  '/id-cards': typeof IdCardsRoute
   '/integrations': typeof IntegrationsRoute
   '/leave': typeof LeaveRoute
   '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
+  '/messages': typeof MessagesRoute
+  '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
+  '/purchasing': typeof PurchasingRoute
   '/reports': typeof ReportsRoute
+  '/scheduler': typeof SchedulerRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/shortcuts': typeof ShortcutsRoute
@@ -283,6 +339,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
+  '/accounting': typeof AccountingRoute
   '/admissions': typeof AdmissionsRoute
   '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
@@ -293,16 +350,22 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/examinations': typeof ExaminationsRoute
   '/finance': typeof FinanceRoute
+  '/forms': typeof FormsRoute
   '/homework': typeof HomeworkRoute
   '/hostel': typeof HostelRoute
+  '/id-cards': typeof IdCardsRoute
   '/integrations': typeof IntegrationsRoute
   '/leave': typeof LeaveRoute
   '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
+  '/messages': typeof MessagesRoute
+  '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
+  '/purchasing': typeof PurchasingRoute
   '/reports': typeof ReportsRoute
+  '/scheduler': typeof SchedulerRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/shortcuts': typeof ShortcutsRoute
@@ -320,6 +383,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/academics'
+    | '/accounting'
     | '/admissions'
     | '/alumni'
     | '/attendance'
@@ -330,16 +394,22 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/examinations'
     | '/finance'
+    | '/forms'
     | '/homework'
     | '/hostel'
+    | '/id-cards'
     | '/integrations'
     | '/leave'
     | '/library'
     | '/license'
     | '/login'
+    | '/messages'
+    | '/online-exams'
     | '/operations'
     | '/payroll'
+    | '/purchasing'
     | '/reports'
+    | '/scheduler'
     | '/security'
     | '/settings'
     | '/shortcuts'
@@ -355,6 +425,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/academics'
+    | '/accounting'
     | '/admissions'
     | '/alumni'
     | '/attendance'
@@ -365,16 +436,22 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/examinations'
     | '/finance'
+    | '/forms'
     | '/homework'
     | '/hostel'
+    | '/id-cards'
     | '/integrations'
     | '/leave'
     | '/library'
     | '/license'
     | '/login'
+    | '/messages'
+    | '/online-exams'
     | '/operations'
     | '/payroll'
+    | '/purchasing'
     | '/reports'
+    | '/scheduler'
     | '/security'
     | '/settings'
     | '/shortcuts'
@@ -390,6 +467,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/academics'
+    | '/accounting'
     | '/admissions'
     | '/alumni'
     | '/attendance'
@@ -400,16 +478,22 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/examinations'
     | '/finance'
+    | '/forms'
     | '/homework'
     | '/hostel'
+    | '/id-cards'
     | '/integrations'
     | '/leave'
     | '/library'
     | '/license'
     | '/login'
+    | '/messages'
+    | '/online-exams'
     | '/operations'
     | '/payroll'
+    | '/purchasing'
     | '/reports'
+    | '/scheduler'
     | '/security'
     | '/settings'
     | '/shortcuts'
@@ -426,6 +510,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcademicsRoute: typeof AcademicsRoute
+  AccountingRoute: typeof AccountingRoute
   AdmissionsRoute: typeof AdmissionsRoute
   AlumniRoute: typeof AlumniRoute
   AttendanceRoute: typeof AttendanceRoute
@@ -436,16 +521,22 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   ExaminationsRoute: typeof ExaminationsRoute
   FinanceRoute: typeof FinanceRoute
+  FormsRoute: typeof FormsRoute
   HomeworkRoute: typeof HomeworkRoute
   HostelRoute: typeof HostelRoute
+  IdCardsRoute: typeof IdCardsRoute
   IntegrationsRoute: typeof IntegrationsRoute
   LeaveRoute: typeof LeaveRoute
   LibraryRoute: typeof LibraryRoute
   LicenseRoute: typeof LicenseRoute
   LoginRoute: typeof LoginRoute
+  MessagesRoute: typeof MessagesRoute
+  OnlineExamsRoute: typeof OnlineExamsRoute
   OperationsRoute: typeof OperationsRoute
   PayrollRoute: typeof PayrollRoute
+  PurchasingRoute: typeof PurchasingRoute
   ReportsRoute: typeof ReportsRoute
+  SchedulerRoute: typeof SchedulerRoute
   SecurityRoute: typeof SecurityRoute
   SettingsRoute: typeof SettingsRoute
   ShortcutsRoute: typeof ShortcutsRoute
@@ -538,11 +629,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SecurityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/scheduler': {
+      id: '/scheduler'
+      path: '/scheduler'
+      fullPath: '/scheduler'
+      preLoaderRoute: typeof SchedulerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reports': {
       id: '/reports'
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/purchasing': {
+      id: '/purchasing'
+      path: '/purchasing'
+      fullPath: '/purchasing'
+      preLoaderRoute: typeof PurchasingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/payroll': {
@@ -557,6 +662,20 @@ declare module '@tanstack/react-router' {
       path: '/operations'
       fullPath: '/operations'
       preLoaderRoute: typeof OperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/online-exams': {
+      id: '/online-exams'
+      path: '/online-exams'
+      fullPath: '/online-exams'
+      preLoaderRoute: typeof OnlineExamsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/messages': {
+      id: '/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof MessagesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -594,6 +713,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IntegrationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/id-cards': {
+      id: '/id-cards'
+      path: '/id-cards'
+      fullPath: '/id-cards'
+      preLoaderRoute: typeof IdCardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/hostel': {
       id: '/hostel'
       path: '/hostel'
@@ -606,6 +732,13 @@ declare module '@tanstack/react-router' {
       path: '/homework'
       fullPath: '/homework'
       preLoaderRoute: typeof HomeworkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forms': {
+      id: '/forms'
+      path: '/forms'
+      fullPath: '/forms'
+      preLoaderRoute: typeof FormsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/finance': {
@@ -678,6 +811,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdmissionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/accounting': {
+      id: '/accounting'
+      path: '/accounting'
+      fullPath: '/accounting'
+      preLoaderRoute: typeof AccountingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/academics': {
       id: '/academics'
       path: '/academics'
@@ -698,6 +838,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcademicsRoute: AcademicsRoute,
+  AccountingRoute: AccountingRoute,
   AdmissionsRoute: AdmissionsRoute,
   AlumniRoute: AlumniRoute,
   AttendanceRoute: AttendanceRoute,
@@ -708,16 +849,22 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   ExaminationsRoute: ExaminationsRoute,
   FinanceRoute: FinanceRoute,
+  FormsRoute: FormsRoute,
   HomeworkRoute: HomeworkRoute,
   HostelRoute: HostelRoute,
+  IdCardsRoute: IdCardsRoute,
   IntegrationsRoute: IntegrationsRoute,
   LeaveRoute: LeaveRoute,
   LibraryRoute: LibraryRoute,
   LicenseRoute: LicenseRoute,
   LoginRoute: LoginRoute,
+  MessagesRoute: MessagesRoute,
+  OnlineExamsRoute: OnlineExamsRoute,
   OperationsRoute: OperationsRoute,
   PayrollRoute: PayrollRoute,
+  PurchasingRoute: PurchasingRoute,
   ReportsRoute: ReportsRoute,
+  SchedulerRoute: SchedulerRoute,
   SecurityRoute: SecurityRoute,
   SettingsRoute: SettingsRoute,
   ShortcutsRoute: ShortcutsRoute,

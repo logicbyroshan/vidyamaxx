@@ -7,6 +7,29 @@ from django.db import models
 from common.models import TenantScopedModel
 
 
+class OnlineExam(TenantScopedModel):
+    title = models.CharField(max_length=150)
+    class_section = models.CharField(max_length=40)
+    duration_minutes = models.PositiveSmallIntegerField()
+    questions = models.JSONField()
+    status = models.CharField(max_length=12, default="draft")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class ExamAttempt(TenantScopedModel):
+    exam = models.ForeignKey(OnlineExam, related_name="attempts", on_delete=models.PROTECT)
+    student = models.ForeignKey("students.Student", on_delete=models.PROTECT)
+    deadline = models.DateTimeField()
+    submitted_at = models.DateTimeField(null=True)
+    answers = models.JSONField(default=list)
+    score = models.PositiveSmallIntegerField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["exam", "student"], name="one_online_attempt")]
+
+
 class ExaminationCycle(TenantScopedModel):
     """School examination cycle (Unit Test, Mid-Term, Pre-Board, Final Board)."""
 

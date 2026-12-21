@@ -12,7 +12,7 @@ import {
   VFTableRow,
   VFTabs,
 } from '@vidyafloww/ui';
-import { BookOpen, Plus, RefreshCw, Repeat } from 'lucide-react';
+import { BookOpen, ListOrdered, Plus, RefreshCw, Repeat, RotateCw } from 'lucide-react';
 import CampusRegister from './CampusRegister';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -25,20 +25,45 @@ interface BookRecord {
   category: string;
   total_copies: number;
   available_copies: number;
+  active_holds_count?: number;
 }
 
 interface LoanRecord {
   id: string;
   book: string;
   title: string;
+  isbn_or_code?: string;
   admission_number: string;
   student_name: string;
   due_date: string;
   returned_at: string | null;
   issued_on: string;
+  renewals_count?: number;
+  last_renewed_at?: string | null;
+}
+
+type HoldStatus = 'waiting' | 'ready' | 'fulfilled' | 'cancelled';
+
+interface HoldRecord {
+  id: string;
+  book: string;
+  title: string;
+  isbn_or_code: string;
+  available_copies: number;
+  admission_number: string;
+  student_name: string;
+  status: HoldStatus;
+  queue_position: number | null;
+  created_at: string;
+  ready_at: string | null;
+  fulfilled_at: string | null;
+  cancelled_at: string | null;
 }
 
 type LoanFilter = 'all' | 'active' | 'overdue' | 'returned';
+type HoldFilter = 'all' | HoldStatus;
+
+const MAX_RENEWALS = 2;
 
 function localIsoDate(offsetDays = 0): string {
   const date = new Date(Date.now() + offsetDays * 86_400_000);
@@ -85,6 +110,12 @@ export default function Library() {
           icon: <Repeat size={15} />,
           content: <CirculationView />,
         },
+        {
+          id: 'holds',
+          label: hi ? 'प्रतीक्षा सूची' : 'Holds queue',
+          icon: <ListOrdered size={15} />,
+          content: <HoldsView />,
+        },
       ]}
     />
   );
@@ -114,6 +145,7 @@ function CirculationContent({
   const cache = useQueryClient();
 
   const [search, setSearch] = useState('');
+  const [bookSearch, setBookSearch] = useState('');
   const [filter, setFilter] = useState<LoanFilter>('all');
   const [showIssueForm, setShowIssueForm] = useState(false);
   const [bookId, setBookId] = useState('');
@@ -123,6 +155,7 @@ function CirculationContent({
   const booksScope = [membershipId, schoolId, branchId, 'library/books'].join('/');
   const booksQueryKey = ['campus-register', booksScope];
   const loansQueryKey = ['library-loans', membershipId, schoolId, branchId];
+  const holdsQueryKey = ['library-holds', membershipId, schoolId, branchId];
 
   const loans = useQuery({
     queryKey: loansQueryKey,
@@ -140,6 +173,14 @@ function CirculationContent({
       (await apiClient.get<{ results: BookRecord[] }>('/api/v1/operations/library/books/', { signal })).data.results,
   });
 
+  const invalidateAll = async () => {
+    await Promise.all([
+      cache.invalidateQueries({ queryKey: loansQueryKey }),
+      cache.invalidateQueries({ queryKey: holdsQueryKey }),
+      cache.invalidateQueries({ queryKey: ['campus-register'] }),
+    ]);
+  };
+
   const issueLoan = useMutation({
     mutationFn: async () => {
       await apiClient.post('/api/v1/operations/library/loans/', {
@@ -151,12 +192,10 @@ function CirculationContent({
     onSuccess: async () => {
       setShowIssueForm(false);
       setBookId('');
+      setBookSearch('');
       setAdmissionNumber('');
       setDueDate(localIsoDate(14));
-      await Promise.all([
-        cache.invalidateQueries({ queryKey: loansQueryKey }),
-        cache.invalidateQueries({ queryKey: ['campus-register'] }),
-      ]);
+      await invalidateAll();
     },
   });
 
@@ -164,12 +203,14 @@ function CirculationContent({
     mutationFn: async (loanId: string) => {
       await apiClient.post(`/api/v1/operations/library/loans/${loanId}/return/`, {});
     },
-    onSuccess: async () => {
-      await Promise.all([
-        cache.invalidateQueries({ queryKey: loansQueryKey }),
-        cache.invalidateQueries({ queryKey: ['campus-register'] }),
-      ]);
+    onSuccess: invalidateAll,
+  });
+
+  const renewLoan = useMutation({
+    mutationFn: async (loanId: string) => {
+      await apiClient.post(`/api/v1/operations/library/loans/${loanId}/renew/`, {});
     },
+    onSuccess: invalidateAll,
   });
 
   const today = localIsoDate(0);
@@ -185,14 +226,23 @@ function CirculationContent({
     if (filter === 'overdue' && !overdue) return false;
     if (filter === 'returned' && !loan.returned_at) return false;
     if (!query) return true;
-    return [loan.title, loan.admission_number, loan.student_name, loan.issued_on, loan.due_date].some((val) =>
-      String(val ?? '')
-        .toLowerCase()
-        .includes(query),
+    return [loan.title, loan.isbn_or_code, loan.admission_number, loan.student_name, loan.issued_on, loan.due_date].some(
+      (val) =>
+        String(val ?? '')
+          .toLowerCase()
+          .includes(query),
     );
   });
 
-  const availableBooks = books.data ?? [];
+  const bookFilter = bookSearch.trim().toLowerCase();
+  const availableBooks = (books.data ?? []).filter((book) => {
+    if (!bookFilter) return true;
+    return (
+      book.title.toLowerCase().includes(bookFilter) ||
+      book.isbn_or_code.toLowerCase().includes(bookFilter)
+    );
+  });
+
   const inputClass =
     'w-full rounded-[4px] border border-border bg-background px-3 py-2 text-sm font-normal focus:outline-primary';
 
@@ -203,6 +253,7 @@ function CirculationContent({
 
   const closeIssueForm = () => {
     issueLoan.reset();
+    setBookSearch('');
     setShowIssueForm(false);
   };
 
@@ -246,7 +297,18 @@ function CirculationContent({
               }
             }}
           >
-            <fieldset disabled={issueLoan.isPending} className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <fieldset disabled={issueLoan.isPending} className="grid grid-cols-1 gap-4 md:grid-cols-4">
+              <label className="grid gap-1 text-sm font-semibold">
+                {hi ? 'शीर्षक / बारकोड खोजें' : 'Filter by title / barcode'}
+                <input
+                  type="search"
+                  className={inputClass}
+                  placeholder={hi ? 'शीर्षक या बारकोड टाइप करें' : 'Type title or barcode'}
+                  value={bookSearch}
+                  onChange={(e) => setBookSearch(e.target.value)}
+                />
+              </label>
+
               <label className="grid gap-1 text-sm font-semibold">
                 {hi ? 'पुस्तक' : 'Book'}
                 <select
@@ -296,8 +358,8 @@ function CirculationContent({
                 {issueLoan.isError && (
                   <span role="alert" className="mr-auto text-sm text-destructive">
                     {hi
-                      ? 'पुस्तक जारी नहीं हो सकी। प्रवेश संख्या, उपलब्ध प्रतियाँ और अनुमति जाँचें।'
-                      : 'Unable to issue book. Check admission number, availability, and permissions.'}
+                      ? 'पुस्तक जारी नहीं हो सकी। प्रवेश संख्या, उपलब्ध प्रतियाँ, प्रतीक्षा सूची और अनुमति जाँचें।'
+                      : 'Unable to issue book. Check admission number, availability, holds queue, and permissions.'}
                   </span>
                 )}
                 <VFButton type="button" variant="outline" onClick={closeIssueForm}>
@@ -320,7 +382,11 @@ function CirculationContent({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label={hi ? 'निर्गमन खोजें' : 'Search loans'}
-            placeholder={hi ? 'पुस्तक, छात्र या प्रवेश संख्या खोजें' : 'Search book, student, or admission no.'}
+            placeholder={
+              hi
+                ? 'पुस्तक, बारकोड, छात्र या प्रवेश संख्या खोजें'
+                : 'Search title, barcode, student, or admission no.'
+            }
           />
           <div className="flex flex-wrap items-center gap-1.5">
             {filterButtons.map((btn) => (
@@ -339,6 +405,14 @@ function CirculationContent({
         {returnLoan.isError && (
           <p role="alert" className="mb-3 text-sm text-destructive">
             {hi ? 'पुस्तक वापसी दर्ज नहीं हो सकी।' : 'Unable to mark book as returned.'}
+          </p>
+        )}
+
+        {renewLoan.isError && (
+          <p role="alert" className="mb-3 text-sm text-destructive">
+            {hi
+              ? 'नवीनीकरण नहीं हो सका। अधिकतम सीमा या सक्रिय प्रतीक्षा सूची जाँचें।'
+              : 'Unable to renew loan. Check renewal limit or active holds.'}
           </p>
         )}
 
@@ -365,46 +439,424 @@ function CirculationContent({
               {visibleLoans.map((loan) => {
                 const overdue = isOverdue(loan, today);
                 const returned = Boolean(loan.returned_at);
+                const renewalsCount = loan.renewals_count ?? 0;
                 const returningThis = returnLoan.isPending && returnLoan.variables === loan.id;
+                const renewingThis = renewLoan.isPending && renewLoan.variables === loan.id;
 
                 return (
                   <VFTableRow key={loan.id} className={overdue ? 'bg-rose-50/40' : undefined}>
-                    <td className="p-3 font-medium">{loan.title}</td>
+                    <td className="p-3 font-medium">
+                      <div>{loan.title}</div>
+                      {loan.isbn_or_code && (
+                        <div className="text-xs text-muted-foreground">{loan.isbn_or_code}</div>
+                      )}
+                    </td>
                     <td className="p-3">{loan.admission_number}</td>
                     <td className="p-3">{loan.student_name}</td>
                     <td className="p-3">{loan.issued_on?.slice(0, 10)}</td>
-                    <td className="p-3">{loan.due_date?.slice(0, 10)}</td>
+                    <td className="p-3">
+                      <div>{loan.due_date?.slice(0, 10)}</div>
+                      {renewalsCount > 0 && (
+                        <div className="text-xs text-muted-foreground">
+                          {hi ? `नवीनीकरण: ${renewalsCount}/${MAX_RENEWALS}` : `Renewed ${renewalsCount}/${MAX_RENEWALS}`}
+                        </div>
+                      )}
+                    </td>
                     <td className="p-3">
                       {returned ? (
-                        <VFBadge variant="success">
-                          {hi ? 'वापस' : 'Returned'}
-                        </VFBadge>
+                        <VFBadge variant="success">{hi ? 'वापस' : 'Returned'}</VFBadge>
                       ) : overdue ? (
-                        <VFBadge variant="danger">
-                          {hi ? 'अतिदेय' : 'Overdue'}
-                        </VFBadge>
+                        <VFBadge variant="danger">{hi ? 'अतिदेय' : 'Overdue'}</VFBadge>
                       ) : (
-                        <VFBadge variant="info">
-                          {hi ? 'जारी' : 'Issued'}
-                        </VFBadge>
+                        <VFBadge variant="info">{hi ? 'जारी' : 'Issued'}</VFBadge>
                       )}
                     </td>
                     <td className="p-2 text-right">
                       {!returned && (
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          disabled={returnLoan.isPending}
-                          onClick={() => returnLoan.mutate(loan.id)}
-                        >
-                          {returningThis
-                            ? hi
-                              ? 'दर्ज हो रहा है…'
-                              : 'Returning…'
-                            : hi
-                              ? 'वापस करें'
-                              : 'Return'}
-                        </VFButton>
+                        <div className="inline-flex items-center gap-1.5">
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            disabled={renewLoan.isPending || returnLoan.isPending || renewalsCount >= MAX_RENEWALS}
+                            leftIcon={<RotateCw size={13} />}
+                            onClick={() => renewLoan.mutate(loan.id)}
+                          >
+                            {renewingThis
+                              ? hi
+                                ? 'नवीनीकरण…'
+                                : 'Renewing…'
+                              : hi
+                                ? 'नवीनीकरण'
+                                : 'Renew'}
+                          </VFButton>
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            disabled={returnLoan.isPending || renewLoan.isPending}
+                            onClick={() => returnLoan.mutate(loan.id)}
+                          >
+                            {returningThis
+                              ? hi
+                                ? 'दर्ज हो रहा है…'
+                                : 'Returning…'
+                              : hi
+                                ? 'वापस करें'
+                                : 'Return'}
+                          </VFButton>
+                        </div>
+                      )}
+                    </td>
+                  </VFTableRow>
+                );
+              })}
+            </VFTableBody>
+          </VFTable>
+        )}
+      </VFCard>
+    </VFPageContainer>
+  );
+}
+
+function HoldsView() {
+  const membership = useGlobalStore((s) => s.activeMembership);
+  const branch = useGlobalStore((s) => s.activeBranchId);
+
+  if (!membership?.school_id) return null;
+
+  const tenantKey = [membership.id, membership.school_id, branch].join('/');
+  return <HoldsContent key={tenantKey} membershipId={membership.id} schoolId={membership.school_id} branchId={branch} />;
+}
+
+function HoldsContent({
+  membershipId,
+  schoolId,
+  branchId,
+}: {
+  membershipId: string;
+  schoolId: string;
+  branchId: string | null;
+}) {
+  const { lang } = useTranslation();
+  const hi = lang === 'hi';
+  const cache = useQueryClient();
+
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<HoldFilter>('all');
+  const [showHoldForm, setShowHoldForm] = useState(false);
+  const [bookSearch, setBookSearch] = useState('');
+  const [bookId, setBookId] = useState('');
+  const [admissionNumber, setAdmissionNumber] = useState('');
+
+  const holdsQueryKey = ['library-holds', membershipId, schoolId, branchId];
+  const loansQueryKey = ['library-loans', membershipId, schoolId, branchId];
+  const searchQueryKey = ['library-search', membershipId, schoolId, branchId, bookSearch.trim()];
+
+  const holds = useQuery({
+    queryKey: holdsQueryKey,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<{ results: HoldRecord[] }>('/api/v1/operations/library/holds/', { signal })).data.results,
+  });
+
+  const books = useQuery({
+    queryKey: searchQueryKey,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      (
+        await apiClient.get<{ results: BookRecord[] }>('/api/v1/operations/library/search/', {
+          params: bookSearch.trim() ? { q: bookSearch.trim() } : undefined,
+          signal,
+        })
+      ).data.results,
+  });
+
+  const invalidateAll = async () => {
+    await Promise.all([
+      cache.invalidateQueries({ queryKey: holdsQueryKey }),
+      cache.invalidateQueries({ queryKey: loansQueryKey }),
+      cache.invalidateQueries({ queryKey: ['library-search'] }),
+      cache.invalidateQueries({ queryKey: ['campus-register'] }),
+    ]);
+  };
+
+  const placeHold = useMutation({
+    mutationFn: async () => {
+      await apiClient.post('/api/v1/operations/library/holds/', {
+        book: bookId,
+        admission_number: admissionNumber.trim(),
+      });
+    },
+    onSuccess: async () => {
+      setShowHoldForm(false);
+      setBookId('');
+      setBookSearch('');
+      setAdmissionNumber('');
+      await invalidateAll();
+    },
+  });
+
+  const fulfillHold = useMutation({
+    mutationFn: async (holdId: string) => {
+      await apiClient.post(`/api/v1/operations/library/holds/${holdId}/fulfill/`, {});
+    },
+    onSuccess: invalidateAll,
+  });
+
+  const cancelHold = useMutation({
+    mutationFn: async (holdId: string) => {
+      await apiClient.post(`/api/v1/operations/library/holds/${holdId}/cancel/`, {});
+    },
+    onSuccess: invalidateAll,
+  });
+
+  const allHolds = holds.data ?? [];
+  const query = search.trim().toLowerCase();
+  const visibleHolds = allHolds.filter((hold) => {
+    if (statusFilter !== 'all' && hold.status !== statusFilter) return false;
+    if (!query) return true;
+    return [hold.title, hold.isbn_or_code, hold.admission_number, hold.student_name, hold.status].some((val) =>
+      String(val ?? '')
+        .toLowerCase()
+        .includes(query),
+    );
+  });
+
+  const countByStatus = (status: HoldStatus) => allHolds.filter((h) => h.status === status).length;
+  const filterButtons: { id: HoldFilter; label: string; count: number }[] = [
+    { id: 'all', label: hi ? 'सभी' : 'All', count: allHolds.length },
+    { id: 'waiting', label: hi ? 'प्रतीक्षारत' : 'Waiting', count: countByStatus('waiting') },
+    { id: 'ready', label: hi ? 'उपलब्ध' : 'Ready', count: countByStatus('ready') },
+    { id: 'fulfilled', label: hi ? 'पूर्ण' : 'Fulfilled', count: countByStatus('fulfilled') },
+    { id: 'cancelled', label: hi ? 'रद्द' : 'Cancelled', count: countByStatus('cancelled') },
+  ];
+
+  const inputClass =
+    'w-full rounded-[4px] border border-border bg-background px-3 py-2 text-sm font-normal focus:outline-primary';
+
+  const statusBadge = (status: HoldStatus) => {
+    if (status === 'ready') return <VFBadge variant="success">{hi ? 'उपलब्ध' : 'Ready'}</VFBadge>;
+    if (status === 'waiting') return <VFBadge variant="warning">{hi ? 'प्रतीक्षारत' : 'Waiting'}</VFBadge>;
+    if (status === 'fulfilled') return <VFBadge variant="info">{hi ? 'पूर्ण' : 'Fulfilled'}</VFBadge>;
+    return <VFBadge variant="default">{hi ? 'रद्द' : 'Cancelled'}</VFBadge>;
+  };
+
+  return (
+    <VFPageContainer className="space-y-4">
+      <header className="flex items-center gap-3">
+        <h1 className="mr-auto text-2xl font-bold">{hi ? 'पुस्तक प्रतीक्षा सूची' : 'Library holds queue'}</h1>
+        <VFButton
+          variant="outline"
+          size="sm"
+          disabled={holds.isFetching}
+          onClick={() => void holds.refetch()}
+          leftIcon={<RefreshCw size={14} />}
+        >
+          {hi ? 'रीफ़्रेश करें' : 'Refresh'}
+        </VFButton>
+        <VFButton
+          size="sm"
+          leftIcon={<Plus size={14} />}
+          disabled={showHoldForm}
+          onClick={() => {
+            placeHold.reset();
+            setShowHoldForm(true);
+          }}
+        >
+          {hi ? 'होल्ड जोड़ें' : 'Place hold'}
+        </VFButton>
+      </header>
+
+      {showHoldForm && (
+        <VFCard title={hi ? 'नया होल्ड जोड़ें' : 'Place hold'}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!placeHold.isPending && bookId && admissionNumber.trim()) {
+                placeHold.mutate();
+              }
+            }}
+          >
+            <fieldset disabled={placeHold.isPending} className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <label className="grid gap-1 text-sm font-semibold">
+                {hi ? 'शीर्षक या बारकोड खोजें' : 'Search title or barcode'}
+                <input
+                  type="search"
+                  className={inputClass}
+                  placeholder={hi ? 'शीर्षक या बारकोड टाइप करें' : 'Type title or barcode'}
+                  value={bookSearch}
+                  onChange={(e) => setBookSearch(e.target.value)}
+                />
+              </label>
+
+              <label className="grid gap-1 text-sm font-semibold">
+                {hi ? 'पुस्तक' : 'Book'}
+                <select
+                  className={inputClass}
+                  required
+                  value={bookId}
+                  onChange={(e) => setBookId(e.target.value)}
+                >
+                  <option value="">{hi ? 'पुस्तक चुनें' : 'Select a book'}</option>
+                  {(books.data ?? []).map((book) => (
+                    <option key={book.id} value={book.id}>
+                      {book.title} ({book.isbn_or_code}) — {book.available_copies}/{book.total_copies}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="grid gap-1 text-sm font-semibold">
+                {hi ? 'प्रवेश संख्या' : 'Admission number'}
+                <input
+                  className={inputClass}
+                  required
+                  type="text"
+                  pattern=".*\S.*"
+                  maxLength={64}
+                  placeholder={hi ? 'जैसे ADM-2026-001' : 'e.g. ADM-2026-001'}
+                  value={admissionNumber}
+                  onChange={(e) => setAdmissionNumber(e.target.value)}
+                />
+              </label>
+
+              <div className="col-span-full flex items-center justify-end gap-2">
+                {placeHold.isError && (
+                  <span role="alert" className="mr-auto text-sm text-destructive">
+                    {hi
+                      ? 'होल्ड नहीं जुड़ सका। छात्र की प्रवेश संख्या, सक्रिय निर्गमन या डुप्लिकेट होल्ड जाँचें।'
+                      : 'Unable to place hold. Check admission number, active loans, or duplicate holds.'}
+                  </span>
+                )}
+                <VFButton
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    placeHold.reset();
+                    setBookSearch('');
+                    setShowHoldForm(false);
+                  }}
+                >
+                  {hi ? 'रद्द करें' : 'Cancel'}
+                </VFButton>
+                <VFButton type="submit" disabled={placeHold.isPending || !bookId}>
+                  {hi ? 'होल्ड जोड़ें' : 'Place hold'}
+                </VFButton>
+              </div>
+            </fieldset>
+          </form>
+        </VFCard>
+      )}
+
+      <VFCard>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <input
+            type="search"
+            className={inputClass + ' max-w-sm'}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label={hi ? 'प्रतीक्षा सूची खोजें' : 'Search holds'}
+            placeholder={
+              hi
+                ? 'पुस्तक, बारकोड, छात्र या प्रवेश संख्या खोजें'
+                : 'Search title, barcode, student, or admission no.'
+            }
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {filterButtons.map((btn) => (
+              <VFButton
+                key={btn.id}
+                size="sm"
+                variant={statusFilter === btn.id ? 'primary' : 'outline'}
+                onClick={() => setStatusFilter(btn.id)}
+              >
+                {btn.label} ({btn.count})
+              </VFButton>
+            ))}
+          </div>
+        </div>
+
+        {(fulfillHold.isError || cancelHold.isError) && (
+          <p role="alert" className="mb-3 text-sm text-destructive">
+            {hi
+              ? 'होल्ड स्थिति अपडेट नहीं हो सकी। उपलब्ध प्रतियाँ और कतार क्रम जाँचें।'
+              : 'Unable to update hold. Check available copies and queue order.'}
+          </p>
+        )}
+
+        {holds.isError ? (
+          <p role="alert">{hi ? 'प्रतीक्षा सूची लोड नहीं हुई।' : 'Unable to load holds queue.'}</p>
+        ) : holds.isLoading ? (
+          <p>{hi ? 'लोड हो रहा है…' : 'Loading…'}</p>
+        ) : !visibleHolds.length ? (
+          <p>{hi ? 'कोई होल्ड प्रविष्टि नहीं मिली।' : 'No hold records found.'}</p>
+        ) : (
+          <VFTable>
+            <VFTableHead>
+              <tr>
+                <th className="p-3">{hi ? 'कतार' : 'Queue'}</th>
+                <th className="p-3">{hi ? 'पुस्तक' : 'Book'}</th>
+                <th className="p-3">{hi ? 'प्रवेश संख्या' : 'Admission no.'}</th>
+                <th className="p-3">{hi ? 'छात्र' : 'Student'}</th>
+                <th className="p-3">{hi ? 'स्थिति' : 'Status'}</th>
+                <th className="p-3 text-right">{hi ? 'कार्रवाई' : 'Action'}</th>
+              </tr>
+            </VFTableHead>
+            <VFTableBody>
+              {visibleHolds.map((hold) => {
+                const isActive = hold.status === 'waiting' || hold.status === 'ready';
+                const fulfillingThis = fulfillHold.isPending && fulfillHold.variables === hold.id;
+                const cancellingThis = cancelHold.isPending && cancelHold.variables === hold.id;
+
+                return (
+                  <VFTableRow key={hold.id}>
+                    <td className="p-3 font-semibold">
+                      {hold.queue_position ? `#${hold.queue_position}` : '—'}
+                    </td>
+                    <td className="p-3 font-medium">
+                      <div>{hold.title}</div>
+                      <div className="text-xs text-muted-foreground">{hold.isbn_or_code}</div>
+                    </td>
+                    <td className="p-3">{hold.admission_number}</td>
+                    <td className="p-3">{hold.student_name}</td>
+                    <td className="p-3">{statusBadge(hold.status)}</td>
+                    <td className="p-2 text-right">
+                      {isActive && (
+                        <div className="inline-flex items-center gap-1.5">
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            disabled={
+                              fulfillHold.isPending ||
+                              cancelHold.isPending ||
+                              hold.available_copies <= 0
+                            }
+                            onClick={() => fulfillHold.mutate(hold.id)}
+                          >
+                            {fulfillingThis
+                              ? hi
+                                ? 'जारी हो रहा है…'
+                                : 'Issuing…'
+                              : hi
+                                ? 'पुस्तक जारी करें'
+                                : 'Fulfill'}
+                          </VFButton>
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            disabled={cancelHold.isPending || fulfillHold.isPending}
+                            onClick={() => cancelHold.mutate(hold.id)}
+                          >
+                            {cancellingThis
+                              ? hi
+                                ? 'रद्द हो रहा है…'
+                                : 'Cancelling…'
+                              : hi
+                                ? 'रद्द करें'
+                                : 'Cancel'}
+                          </VFButton>
+                        </div>
                       )}
                     </td>
                   </VFTableRow>

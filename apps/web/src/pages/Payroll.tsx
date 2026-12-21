@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
+  Download,
   FileText,
   Lock,
   Plus,
@@ -135,6 +136,22 @@ function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof ApiError) return err.message || fallback;
   if (err instanceof Error) return err.message || fallback;
   return fallback;
+}
+
+function sanitizeCsvCell(value: string | number | null | undefined): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const safe = /^[\s]*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function buildSafeCsvFilename(periodLabel: string, branchName?: string): string {
+  const slugify = (input: string) =>
+    input
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  const parts = ['payroll', slugify(branchName || ''), slugify(periodLabel)].filter(Boolean);
+  return `${parts.join('-') || 'payroll-run'}.csv`;
 }
 
 export default function Payroll() {
@@ -533,6 +550,70 @@ function PayrollLedger() {
   };
 
   const isDraftRun = activeRun?.status === 'DRAFT';
+  const canExportCsv = Boolean(activeRun && activeRun.status === 'FINALIZED' && payslips.length > 0);
+
+  const handleExportCsv = () => {
+    if (!activeRun || activeRun.status !== 'FINALIZED' || payslips.length === 0) {
+      return;
+    }
+
+    const headers = [
+      t('Payslip Number', 'पेस्लिप संख्या'),
+      t('Employee Code', 'कर्मचारी कोड'),
+      t('Staff Name', 'स्टाफ का नाम'),
+      t('Designation', 'पद'),
+      t('Department', 'विभाग'),
+      t('Branch', 'शाखा'),
+      t('Period', 'अवधि'),
+      t('Base Salary (INR)', 'मूल वेतन (INR)'),
+      t('Total Earnings (INR)', 'कुल आय (INR)'),
+      t('Total Deductions (INR)', 'कुल कटौती (INR)'),
+      t('Net Pay (INR)', 'शुद्ध वेतन (INR)'),
+      t('Status', 'स्थिति'),
+      t('Finalized At', 'अंतिम तिथि'),
+      t('Remarks', 'टिप्पणी'),
+    ];
+
+    const rows = payslips.map((slip) => [
+      slip.payslip_number,
+      slip.employee_code,
+      slip.staff_name,
+      slip.designation_title,
+      slip.department_name,
+      slip.branch_name || activeRun.branch_name,
+      slip.period_label || activeRun.period_label,
+      slip.base_salary_inr,
+      slip.total_earnings_inr,
+      slip.total_deductions_inr,
+      slip.net_pay_inr,
+      slip.status === 'FINALIZED' ? t('Finalized', 'अंतिम') : slip.status,
+      slip.finalized_at || activeRun.finalized_at || '',
+      slip.remarks,
+    ]);
+
+    const csvLines = [
+      headers.map(sanitizeCsvCell).join(','),
+      ...rows.map((row) => row.map(sanitizeCsvCell).join(',')),
+    ];
+    const csvContent = `\uFEFF${csvLines.join('\r\n')}`;
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = buildSafeCsvFilename(activeRun.period_label, activeRun.branch_name);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setFeedback({
+      type: 'success',
+      message: t(
+        `Exported ${payslips.length} finalized payslips to UTF-8 CSV.`,
+        `${payslips.length} अंतिम पेस्लिप UTF-8 CSV में निर्यात की गईं।`,
+      ),
+    });
+  };
 
   return (
     <VFPageContainer className="space-y-5">
@@ -771,6 +852,26 @@ function PayrollLedger() {
               </div>
 
               <div className="flex items-center gap-2">
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCsv}
+                  disabled={!canExportCsv}
+                  title={
+                    isDraftRun
+                      ? t(
+                          'Finalize the payroll run to export CSV.',
+                          'CSV निर्यात करने के लिए वेतन रन को अंतिम रूप दें।',
+                        )
+                      : t(
+                          'Export finalized payroll run as UTF-8 CSV.',
+                          'अंतिम वेतन रन को UTF-8 CSV के रूप में निर्यात करें।',
+                        )
+                  }
+                  leftIcon={<Download className="h-3.5 w-3.5" />}
+                >
+                  {t('Export CSV', 'CSV निर्यात')}
+                </VFButton>
                 {isDraftRun ? (
                   <VFButton
                     variant="success"

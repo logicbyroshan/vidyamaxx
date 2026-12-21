@@ -42,6 +42,7 @@ urlpatterns = [
     path("documents/<uuid:pk>/", ComplianceDocumentDetailView.as_view(), name="ops-document-detail"),
     path("library/books/", LibraryBookListCreateView.as_view(), name="ops-library-books"),
     path("library/books/<uuid:pk>/", LibraryBookDetailView.as_view(), name="ops-library-book-detail"),
+    path("library/", include("modules.library.urls")),
     path("transport/routes/", TransportRouteListCreateView.as_view(), name="ops-transport-routes"),
     path("transport/routes/<uuid:pk>/", TransportRouteDetailView.as_view(), name="ops-transport-route-detail"),
     path("hostel/allocations/", HostelAllocationListCreateView.as_view(), name="ops-hostel-allocations"),
