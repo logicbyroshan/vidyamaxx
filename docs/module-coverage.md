@@ -81,6 +81,13 @@ Payment simulation is enabled in development and tests. Other settings use the e
 
 ### School day acceptance checklist
 
+#### Provider setup for a test deployment
+
+* **Razorpay:** In the Razorpay Dashboard select **Test Mode → Account & Settings → API Keys**. Generate Test Mode keys and set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in the Django process environment. For webhook acceptance, configure a Test Mode webhook on an HTTPS test deployment at `/api/v1/integrations/payment/webhook/` and set its signing secret as `RAZORPAY_WEBHOOK_SECRET` in the same environment. Store values in the service secret configuration or inject them into the PowerShell process that launches Django. Keep credentials out of Git. [Razorpay integration guide](https://razorpay.com/docs/payments/payment-gateway/quick-integration/integration-steps?locale=en-IN)
+* **WhatsApp:** In Meta for Developers open the app, then **WhatsApp → API Setup**. Select the test sender, add and verify a recipient you control, and set `WHATSAPP_CLOUD_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` in the Django process environment. Use the test phone number ID, rather than the displayed telephone number. [Meta Cloud API](https://www.postman.com/meta/whatsapp-business-platform/collection/wlk6lh4/whatsapp-cloud-api)
+* **Application wiring still required:** The current Django payment order call uses the service's default local simulation mode. The notification delivery panel invokes the local simulator; it does not call the WhatsApp transport. Provider credentials alone cannot convert either flow into a provider test. Razorpay event payload mapping and WhatsApp template delivery status still need implementation and verification.
+* **Browser fixtures still required:** The automated school-day fixture uses test-client authentication. Create an isolated browser acceptance database with login-capable synthetic identities and linked records for every role before recording browser sign-off.
+
 - [ ] Platform administrator creates or selects a synthetic school and confirms a second school's records are isolated.
 - [ ] School administrator enrols a synthetic student, links a parent, assigns a class and publishes the timetable.
 - [ ] School owner and principal verify their permitted branch views and approval actions independently.
