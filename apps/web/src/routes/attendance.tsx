@@ -21,7 +21,6 @@ import {
   FileCheck,
   Check,
   X,
-  Eye,
   ChevronLeft,
   ChevronRight,
   Printer,
@@ -593,7 +592,23 @@ function AttendancePage() {
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.attendance') + ' \u2013 VidyaFloww'; }, [t]);
-  const [selectedClass, setSelectedClass] = React.useState<string>('Class 8-A');
+  const [selectedGrade, setSelectedGrade] = React.useState<string>('8');
+  const [selectedSection, setSelectedSection] = React.useState<string>('A');
+  const sectionOptions = React.useMemo(() => {
+    if (selectedGrade === '11' || selectedGrade === '12') {
+      return [
+        { label: isHindi ? 'साइंस (Sci)' : 'Science (Sci)', value: 'Sci' },
+        { label: isHindi ? 'कॉमर्स (Com)' : 'Commerce (Com)', value: 'Com' },
+        { label: isHindi ? 'आर्ट्स (Arts)' : 'Arts', value: 'Arts' },
+      ];
+    }
+    return [
+      { label: isHindi ? 'सेक्शन A' : 'Section A', value: 'A' },
+      { label: isHindi ? 'सेक्शन B' : 'Section B', value: 'B' },
+      { label: isHindi ? 'सेक्शन C' : 'Section C', value: 'C' },
+    ];
+  }, [selectedGrade, isHindi]);
+  const selectedClass = `Class ${selectedGrade}-${selectedSection}`;
   const [selectedDate, setSelectedDate] = React.useState<string>(() => new Date().toISOString().slice(0, 10));
   const [studentRoster, setStudentRoster] = React.useState<StudentAttendanceRecord[]>(INITIAL_ROSTER);
   const [brokenPhotoIds, setBrokenPhotoIds] = React.useState<Record<string, boolean>>({});
@@ -911,7 +926,7 @@ function AttendancePage() {
   const attendanceRate =
     studentRoster.length > 0 ? ((presentCount / studentRoster.length) * 100).toFixed(1) : '0.0';
 
-  // Clean, perfectly proportioned table columns with taller rows for clear student photos
+  // Clean attendance columns: Photo, Roll No., Student Name, Class & Section, and Present/Absent toggle
   const attendanceColumns = [
     {
       header: isHindi ? 'फोटो' : 'Photo',
@@ -951,32 +966,36 @@ function AttendancePage() {
       className: 'w-24 text-center px-3',
       cell: (r: StudentAttendanceRecord) => (
         <div className="flex items-center justify-center">
-          <span className="h-8 min-w-10 px-2.5 rounded-md border border-border bg-muted/60 text-foreground font-mono font-bold text-xs flex items-center justify-center">
+          <span className="h-8 min-w-10 px-2.5 rounded-[4px] border border-border bg-muted/60 text-foreground font-mono font-bold text-xs flex items-center justify-center">
             {r.rollNo}
           </span>
         </div>
       ),
     },
     {
-      header: isHindi ? 'स्टूडेंट का नाम & एडमिशन नं.' : 'Student Name & Admission ID',
+      header: isHindi ? 'स्टूडेंट का नाम' : 'Student Name',
       accessorKey: 'name',
-      headerClassName: 'w-[45%] min-w-[300px]',
-      className: 'w-[45%] min-w-[300px]',
+      headerClassName: 'w-[34%] min-w-[220px]',
+      className: 'w-[34%] min-w-[220px]',
       cell: (r: StudentAttendanceRecord) => (
-        <div className="min-w-0 flex-1">
-          <button
-            type="button"
-            onClick={() => openStudentDrawer(r)}
-            className="text-left font-extrabold text-foreground hover:text-primary transition-colors cursor-pointer text-sm leading-tight block truncate tracking-tight"
-          >
-            {r.name}
-          </button>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium mt-1">
-            <span className="font-mono text-[11px] font-semibold text-foreground/80">{r.admNo}</span>
-            <span>•</span>
-            <span className="font-semibold text-foreground/70">{r.class}</span>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => openStudentDrawer(r)}
+          className="text-left font-bold text-foreground hover:text-primary transition-colors cursor-pointer text-sm leading-tight block truncate tracking-tight"
+        >
+          {r.name}
+        </button>
+      ),
+    },
+    {
+      header: isHindi ? 'क्लास / सेक्शन' : 'Class / Section',
+      accessorKey: 'class',
+      headerClassName: 'w-36 text-center',
+      className: 'w-36 text-center px-3',
+      cell: (r: StudentAttendanceRecord) => (
+        <VFBadge variant="outline" className="text-xs font-semibold px-2.5 py-0.5 rounded-[4px] whitespace-nowrap">
+          {r.class}
+        </VFBadge>
       ),
     },
     {
@@ -1020,26 +1039,6 @@ function AttendancePage() {
         </div>
       ),
     },
-    {
-      header: t('col.action'),
-      accessorKey: 'action',
-      headerClassName: 'w-16 text-center',
-      className: 'w-16 text-center px-2',
-      align: 'center',
-      sortable: false,
-      cell: (r: StudentAttendanceRecord) => (
-        <VFButton
-          size="icon"
-          variant="outline"
-          className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
-          title={isHindi ? 'अटेंडेंस देखें' : t('attendance.title')}
-          aria-label={isHindi ? 'अटेंडेंस देखें' : t('attendance.title')}
-          onClick={() => openStudentDrawer(r)}
-        >
-          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-        </VFButton>
-      ),
-    },
   ];
 
   return (
@@ -1077,10 +1076,10 @@ function AttendancePage() {
         columns={attendanceColumns}
         data={studentRoster}
         showColumnToggle={false}
-        filterPlaceholder="Search by student name, roll no, or admission ID..."
+        filterPlaceholder={isHindi ? 'नाम या रोल नंबर से खोजें...' : 'Search by student name or roll no...'}
         rightActions={
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-[152px]">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="w-[148px]">
               <VFDatePicker
                 size="sm"
                 placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
@@ -1090,16 +1089,29 @@ function AttendancePage() {
             </div>
             <VFSelect
               size="sm"
-              value={selectedClass}
-              onChange={(e) => setSelectedClass(String(e.target.value))}
+              aria-label={isHindi ? 'क्लास चुनें' : 'Class'}
+              value={selectedGrade}
+              onChange={(e) => {
+                const nextGrade = String(e.target.value);
+                setSelectedGrade(nextGrade);
+                setSelectedSection(nextGrade === '11' || nextGrade === '12' ? 'Sci' : 'A');
+              }}
               options={[
-                { label: 'Class 8 - Section A', value: 'Class 8-A' },
-                { label: 'Class 9 - Section B', value: 'Class 9-B' },
-                { label: 'Class 10 - Section A', value: 'Class 10-A' },
-                { label: 'Class 11 - Science', value: 'Class 11-Sci' },
-                { label: 'Class 12 - Commerce', value: 'Class 12-Com' },
+                { label: isHindi ? 'क्लास 8' : 'Class 8', value: '8' },
+                { label: isHindi ? 'क्लास 9' : 'Class 9', value: '9' },
+                { label: isHindi ? 'क्लास 10' : 'Class 10', value: '10' },
+                { label: isHindi ? 'क्लास 11' : 'Class 11', value: '11' },
+                { label: isHindi ? 'क्लास 12' : 'Class 12', value: '12' },
               ]}
-              className="w-48 text-xs bg-white border-border rounded-[4px]"
+              className="w-28 text-xs bg-white border-border rounded-[4px]"
+            />
+            <VFSelect
+              size="sm"
+              aria-label={isHindi ? 'सेक्शन चुनें' : 'Section'}
+              value={selectedSection}
+              onChange={(e) => setSelectedSection(String(e.target.value))}
+              options={sectionOptions}
+              className="w-36 text-xs bg-white border-border rounded-[4px]"
             />
             <VFButton
               size="sm"
