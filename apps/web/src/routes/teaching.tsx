@@ -7,7 +7,6 @@ import { apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFPageContainer,
   VFPageToolbar,
-  VFStatCard,
   VFButton,
   VFCard,
   VFBadge,
@@ -23,7 +22,6 @@ import {
 import {
   BookOpenCheck,
   Clock,
-  CheckCircle2,
   Plus,
   Sparkles,
   Trash2,
@@ -230,9 +228,6 @@ function TeachingPage() {
   const activePlan =
     filteredPlans.find((p) => p.id === activePlanId) ?? filteredPlans[0] ?? null;
 
-  const completedCount = plans.filter((p) => p.status === 'Completed').length;
-  const inProgressCount = plans.filter((p) => p.status === 'In Progress').length;
-
   const openNewPlan = () => {
     setNewClass(classFilter !== 'ALL' ? classFilter : classOptions[0]?.value || 'Class 10-A');
     setNewSubject(subjectOptions[0]?.value || 'Mathematics');
@@ -401,38 +396,6 @@ function TeachingPage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* ── Top Teaching KPIs (strictly planning & diary — timetable stays in /timetable) ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <VFStatCard
-          title={isHindi ? 'लेसन प्लान्स' : 'Lesson Plans'}
-          value={String(plans.length)}
-          icon={<BookOpenCheck className="h-5 w-5" />}
-          trendLabel={isHindi ? 'कुल तैयार प्लान्स' : 'Total saved'}
-          accentColor="blue"
-        />
-        <VFStatCard
-          title={isHindi ? 'जारी' : 'In Progress'}
-          value={String(inProgressCount)}
-          icon={<Clock className="h-5 w-5" />}
-          trendLabel={isHindi ? 'चल रहे टॉपिक्स' : 'Active topics'}
-          accentColor="amber"
-        />
-        <VFStatCard
-          title={isHindi ? 'पूर्ण' : 'Completed'}
-          value={String(completedCount)}
-          icon={<CheckCircle2 className="h-5 w-5" />}
-          trendLabel={isHindi ? 'पूरे हुए प्लान्स' : 'Finished'}
-          accentColor="emerald"
-        />
-        <VFStatCard
-          title={isHindi ? 'टीचिंग डायरी' : 'Diary Logs'}
-          value={String(diaryEntries.length)}
-          icon={<NotebookPen className="h-5 w-5" />}
-          trendLabel={isHindi ? 'रिकॉर्डेड सेशन्स' : 'Sessions logged'}
-          accentColor="indigo"
-        />
-      </div>
-
       {/* ── Unified Toolbar ── */}
       <VFPageToolbar>
         <div className="flex items-center gap-3">
