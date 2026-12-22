@@ -97,7 +97,7 @@ function TasksKanban({ scope }: { scope: string }) {
   const [search, setSearch] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<TaskItem | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [dropTargetCol, setDropTargetCol] = useState<TaskStatus | null>(null);
+  const [dropTargetCol, setDropTargetCol] = useState<'overdue' | TaskStatus | null>(null);
 
   const tasksQuery = useQuery({
     queryKey,
@@ -184,27 +184,41 @@ function TasksKanban({ scope }: { scope: string }) {
   const columns = useMemo(
     () => [
       {
-        id: 'todo' as TaskStatus,
+        id: 'overdue' as const,
+        dropStatus: null as TaskStatus | null,
+        title: tr('Overdue', 'विलंबित'),
+        icon: <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />,
+        headerCls: 'bg-rose-50 border-rose-200 text-rose-800',
+        badgeCls: 'bg-rose-100 text-rose-700 border-rose-200',
+        items: filteredTasks
+          .filter((t) => getTaskStatus(t) !== 'done' && t.due_date < todayIso)
+          .sort((a, b) => a.due_date.localeCompare(b.due_date)),
+      },
+      {
+        id: 'todo' as const,
+        dropStatus: 'todo' as TaskStatus,
         title: tr('To Do', 'करने हेतु'),
         icon: <ClipboardList className="h-4 w-4 text-slate-600 shrink-0" />,
         headerCls: 'bg-slate-100 border-slate-200 text-slate-800',
         badgeCls: 'bg-white text-slate-700 border-slate-300',
         items: filteredTasks
-          .filter((t) => getTaskStatus(t) === 'todo')
+          .filter((t) => getTaskStatus(t) === 'todo' && t.due_date >= todayIso)
           .sort((a, b) => a.due_date.localeCompare(b.due_date)),
       },
       {
-        id: 'in_progress' as TaskStatus,
+        id: 'in_progress' as const,
+        dropStatus: 'in_progress' as TaskStatus,
         title: tr('In Progress', 'प्रगति पर'),
         icon: <Clock className="h-4 w-4 text-orange-600 shrink-0" />,
         headerCls: 'bg-orange-50 border-orange-200 text-orange-800',
         badgeCls: 'bg-orange-100 text-orange-700 border-orange-200',
         items: filteredTasks
-          .filter((t) => getTaskStatus(t) === 'in_progress')
+          .filter((t) => getTaskStatus(t) === 'in_progress' && t.due_date >= todayIso)
           .sort((a, b) => a.due_date.localeCompare(b.due_date)),
       },
       {
-        id: 'done' as TaskStatus,
+        id: 'done' as const,
+        dropStatus: 'done' as TaskStatus,
         title: tr('Completed', 'पूर्ण'),
         icon: <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />,
         headerCls: 'bg-emerald-50 border-emerald-200 text-emerald-800',
@@ -214,7 +228,7 @@ function TasksKanban({ scope }: { scope: string }) {
           .sort((a, b) => b.due_date.localeCompare(a.due_date)),
       },
     ],
-    [filteredTasks, lang]
+    [filteredTasks, todayIso, lang]
   );
 
   const handleCreate = (e: React.FormEvent) => {
@@ -231,9 +245,12 @@ function TasksKanban({ scope }: { scope: string }) {
     createMutation.mutate({ title: cleaned, due_date: dueDate, status: initialStatus });
   };
 
-  const handleDropOnColumn = (targetStatus: TaskStatus) => {
+  const handleDropOnColumn = (targetStatus: TaskStatus | null) => {
     setDropTargetCol(null);
-    if (!draggingId) return;
+    if (!draggingId || !targetStatus) {
+      setDraggingId(null);
+      return;
+    }
     const task = tasks.find((t) => t.id === draggingId);
     setDraggingId(null);
     if (!task) return;
@@ -297,7 +314,7 @@ function TasksKanban({ scope }: { scope: string }) {
         </div>
       </VFPageToolbar>
 
-      {/* 3-Column Kanban Board: To Do -> In Progress -> Completed */}
+      {/* 4-Column Kanban Board: Overdue | To Do | In Progress | Completed */}
       {tasksQuery.isError ? (
         <div
           role="alert"
@@ -307,16 +324,17 @@ function TasksKanban({ scope }: { scope: string }) {
         </div>
       ) : tasksQuery.isPending ? (
         <VFCard className="p-4 flex-1 min-h-0">
-          <VFLoadingTable rows={5} cols={3} />
+          <VFLoadingTable rows={5} cols={4} />
         </VFCard>
       ) : (
-        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3 overflow-hidden">
           {columns.map((col) => {
-            const isDropActive = dropTargetCol === col.id;
+            const isDropActive = dropTargetCol === col.id && col.dropStatus !== null;
             return (
               <div
                 key={col.id}
                 onDragOver={(e) => {
+                  if (!col.dropStatus) return;
                   e.preventDefault();
                   setDropTargetCol(col.id);
                 }}
@@ -325,7 +343,7 @@ function TasksKanban({ scope }: { scope: string }) {
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  handleDropOnColumn(col.id);
+                  handleDropOnColumn(col.dropStatus);
                 }}
                 className={cn(
                   'flex flex-col min-h-0 h-full rounded-[4px] border bg-slate-50/80 transition-colors overflow-hidden',
@@ -363,14 +381,18 @@ function TasksKanban({ scope }: { scope: string }) {
                       className="h-full min-h-[140px]"
                       icon={col.icon}
                       title={
-                        col.id === 'todo'
+                        col.id === 'overdue'
+                          ? tr('No overdue tasks', 'कोई विलंबित कार्य नहीं')
+                          : col.id === 'todo'
                           ? tr('No tasks in To Do', 'करने हेतु कोई कार्य नहीं')
                           : col.id === 'in_progress'
                           ? tr('Nothing in progress', 'कोई कार्य प्रगति पर नहीं')
                           : tr('Nothing completed yet', 'अभी कुछ पूर्ण नहीं')
                       }
                       description={
-                        col.id === 'todo'
+                        col.id === 'overdue'
+                          ? tr('All due dates are on track.', 'सभी नियत तिथियाँ समय पर हैं।')
+                          : col.id === 'todo'
                           ? tr('Add a task or drag one back here.', 'नया कार्य जोड़ें या यहाँ ड्रैग करें।')
                           : col.id === 'in_progress'
                           ? tr('Drag a card here or click Start.', 'कार्ड यहाँ ड्रैग करें या शुरू करें दबाएं।')
@@ -415,16 +437,23 @@ function TasksKanban({ scope }: { scope: string }) {
                               <Calendar className="h-3 w-3 shrink-0" />
                               {formatDueDate(task.due_date, lang)}
                             </span>
-                            {isOverdue ? (
-                              <VFBadge variant="danger" className="h-5 px-1.5 rounded-[3px] text-[10px]">
-                                <AlertTriangle className="h-2.5 w-2.5 mr-1" />
-                                {tr('Overdue', 'विलंबित')}
-                              </VFBadge>
-                            ) : isDueToday ? (
-                              <VFBadge variant="warning" className="h-5 px-1.5 rounded-[3px] text-[10px]">
-                                {tr('Today', 'आज')}
-                              </VFBadge>
-                            ) : null}
+                            <div className="flex items-center gap-1 shrink-0">
+                              {isOverdue && status === 'in_progress' && (
+                                <VFBadge variant="primary" className="h-5 px-1.5 rounded-[3px] text-[10px]">
+                                  {tr('In Progress', 'प्रगति पर')}
+                                </VFBadge>
+                              )}
+                              {isOverdue ? (
+                                <VFBadge variant="danger" className="h-5 px-1.5 rounded-[3px] text-[10px]">
+                                  <AlertTriangle className="h-2.5 w-2.5 mr-1" />
+                                  {tr('Overdue', 'विलंबित')}
+                                </VFBadge>
+                              ) : isDueToday ? (
+                                <VFBadge variant="warning" className="h-5 px-1.5 rounded-[3px] text-[10px]">
+                                  {tr('Today', 'आज')}
+                                </VFBadge>
+                              ) : null}
+                            </div>
                           </div>
 
                           <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-border/70">
