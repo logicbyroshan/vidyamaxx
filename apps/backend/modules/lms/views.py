@@ -4,7 +4,12 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.permissions import (
+    HasWorkDivisionAccess,
+    IsAuthenticatedTenantMember,
+    IsInstitutionalStaffOrAdmin,
+    resolve_user_tenant_context,
+)
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from .models import LearningResource, LessonPlan, OnlineClassSession, TeachingDiaryEntry
@@ -216,11 +221,17 @@ class OnlineClassSessionListCreateView(APIView):
     serializer_class = OnlineClassSessionSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsInstitutionalStaffOrAdmin()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         qs = OnlineClassSession.objects.for_school(request.school.id)
+        if membership.user_type == UserType.STAFF:
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            own_q = Q(created_by_id=membership.user_id)
+            if teacher_name:
+                own_q |= Q(teacher_name__iexact=teacher_name)
+            qs = qs.filter(own_q)
         payload = OnlineClassSessionSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
@@ -235,3 +246,34 @@ class OnlineClassSessionListCreateView(APIView):
         )
         payload = OnlineClassSessionSerializer(sess).data
         return Response({"success": True, "data": payload}, status=status.HTTP_201_CREATED)
+
+
+class OnlineClassSessionDetailView(APIView):
+    work_division = WorkDivision.ONLINE_CLASSES
+    serializer_class = OnlineClassSessionSerializer
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+
+    def _get_session(self, request, pk, membership):
+        qs = OnlineClassSession.objects.filter(school=request.school)
+        if membership.user_type == UserType.STAFF:
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            own_q = Q(created_by_id=membership.user_id)
+            if teacher_name:
+                own_q |= Q(teacher_name__iexact=teacher_name)
+            qs = qs.filter(own_q)
+        return get_object_or_404(qs, id=pk)
+
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        sess = self._get_session(request, pk, membership)
+        serializer = OnlineClassSessionSerializer(sess, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        sess = serializer.save(updated_by_id=membership.user_id)
+        payload = OnlineClassSessionSerializer(sess).data
+        return Response({"success": True, "data": payload})
+
+    def delete(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        sess = self._get_session(request, pk, membership)
+        sess.soft_delete(by_user_id=membership.user_id)
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}}, status=status.HTTP_200_OK)
