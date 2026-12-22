@@ -27,7 +27,6 @@ import {
   Calendar,
   X,
   UserCheck,
-  MessageSquare,
   ClipboardCheck,
   Users,
   Megaphone,
@@ -40,7 +39,6 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { SUBSYSTEMS, getSubsystemUrl, API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
 
 export const Route = createFileRoute('/academics')({
   component: AcademicsPage,
@@ -1006,8 +1004,9 @@ function AcademicsPage() {
   // Selected Class & Views (starts on Classes directory hub)
   const [openedClassId, setOpenedClassId] = React.useState<string | null>(null);
   const [classSearch, setClassSearch] = React.useState('');
+  const [classFilterMode, setClassFilterMode] = React.useState<'all' | 'ct'>('all');
   const [selectedClassId, setSelectedClassId] = React.useState<string>('Class 10');
-  const [activeView, setActiveView] = React.useState<'subjects' | 'overview' | 'class-teacher' | 'discussions'>('subjects');
+  const [activeView, setActiveView] = React.useState<'subjects' | 'overview' | 'class-teacher'>('subjects');
   const [classesData, setClassesData] = React.useState<Record<string, ClassProfile>>(INITIAL_CLASSES);
   const [teacherSubjectsByClass, setTeacherSubjectsByClass] = React.useState<Record<string, string[]>>({});
   const [loadedBackendClassKeys, setLoadedBackendClassKeys] = React.useState<string[]>([]);
@@ -1948,37 +1947,67 @@ function AcademicsPage() {
     return { done, total, pct: total > 0 ? Math.round((done / total) * 100) : 0 };
   };
 
-  const filteredClassCards = classOptions
-    .map((opt) => ({
-      opt,
-      profile: classesData[opt.value] || INITIAL_CLASSES[opt.value] || INITIAL_CLASSES['Class 10'],
-    }))
-    .filter(({ opt, profile }) => {
-      const q = classSearch.trim().toLowerCase();
-      if (!q) return true;
-      return [opt.label, profile.className, profile.stage, profile.classMentor, ...profile.sections]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    });
+  const allClassCards = classOptions.map((opt) => ({
+    opt,
+    profile: classesData[opt.value] || INITIAL_CLASSES[opt.value] || INITIAL_CLASSES['Class 10'],
+  }));
+  const hasCtClasses = allClassCards.some(({ profile }) => isClassTeacherForProfile(profile));
+  const hasNonCtClasses = allClassCards.some(({ profile }) => !isClassTeacherForProfile(profile));
+
+  const filteredClassCards = allClassCards.filter(({ opt, profile }) => {
+    if (classFilterMode === 'ct' && !isClassTeacherForProfile(profile)) return false;
+    const q = classSearch.trim().toLowerCase();
+    if (!q) return true;
+    return [opt.label, profile.className, profile.stage, profile.classMentor, ...profile.sections]
+      .join(' ')
+      .toLowerCase()
+      .includes(q);
+  });
 
   return (
     <VFPageContainer className="overflow-hidden">
       {!openedClassId ? (
         /* ──────────────────────────────────────────────────────────────────────────
-           LEVEL 1: CLASSES DIRECTORY (Main /academics Landing Page)
+           LEVEL 1: CLASSES DIRECTORY (Clean Main /academics Landing Page)
            ────────────────────────────────────────────────────────────────────────── */
         <>
           <VFPageToolbar>
-            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
               <VFSearchBar
                 size="sm"
                 showShortcut={false}
                 value={classSearch}
                 onSearch={setClassSearch}
-                placeholder={isHindi ? 'कक्षा, सेक्शन या मेंटर खोजें...' : 'Search classes, sections, or mentors...'}
+                placeholder={isHindi ? 'कक्षा, सेक्शन या शिक्षक खोजें...' : 'Search classes, sections, or mentors...'}
                 className="max-w-xs"
               />
+              {isTeacher && hasCtClasses && hasNonCtClasses && (
+                <div className="flex items-center gap-1 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80">
+                  <button
+                    type="button"
+                    onClick={() => setClassFilterMode('all')}
+                    className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors cursor-pointer ${
+                      classFilterMode === 'all'
+                        ? 'bg-white text-foreground shadow-xs border border-border/70'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {isHindi ? 'सभी' : 'All'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setClassFilterMode('ct')}
+                    className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1 ${
+                      classFilterMode === 'ct'
+                        ? 'bg-white text-primary shadow-xs border border-primary/40'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <ShieldCheck className="h-3 w-3" />
+                    {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
+                  </button>
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <VFBadge variant="outline" className="font-mono text-xs h-7 px-2.5 rounded-[4px]">
@@ -1990,16 +2019,17 @@ function AcademicsPage() {
           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
             {filteredClassCards.length === 0 ? (
               <VFEmptyState
+                compact
                 icon={<BookOpen className="h-5 w-5" />}
                 title={isHindi ? 'कोई कक्षा नहीं मिली' : 'No classes found'}
                 description={
                   isHindi
                     ? 'आपकी खोज से मेल खाने वाली कोई कक्षा नहीं मिली।'
-                    : 'No classes match your search criteria.'
+                    : 'No classes match your current search or filter.'
                 }
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {filteredClassCards.map(({ opt, profile }) => {
                   const isCt = isClassTeacherForProfile(profile);
                   const owned = getOwnedSectionLabels(profile);
@@ -2020,72 +2050,92 @@ function AcademicsPage() {
                           openClassCard(opt.value, 'subjects');
                         }
                       }}
-                      className="bg-white border border-border rounded-[4px] p-4 flex flex-col gap-3 hover:border-primary/70 hover:bg-orange-50/15 transition-colors cursor-pointer text-left group"
+                      className={`bg-white border border-border rounded-[4px] overflow-hidden flex flex-col hover:border-primary/70 transition-colors cursor-pointer text-left group ${
+                        isCt ? 'border-t-2 border-t-primary' : 'border-t-2 border-t-slate-300'
+                      }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="text-base font-bold text-foreground truncate group-hover:text-primary transition-colors">
-                            {isHindi ? profile.hindiClassName : profile.className}
-                          </h3>
-                          <p className="text-xs text-muted-foreground truncate mt-0.5">
-                            {profile.stage}
-                          </p>
+                      <div className="p-4 space-y-3.5 flex-1">
+                        {/* Header */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="text-base font-bold text-foreground truncate group-hover:text-primary transition-colors">
+                              {isHindi ? profile.hindiClassName : profile.className}
+                            </h3>
+                            <p className="text-xs text-muted-foreground truncate mt-0.5">
+                              {profile.stage}
+                            </p>
+                          </div>
+                          {isCt && (
+                            <VFBadge variant="primary" className="text-[10px] h-5 px-2 rounded-[3px] shrink-0">
+                              <ShieldCheck className="h-3 w-3 mr-1" />
+                              {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
+                            </VFBadge>
+                          )}
                         </div>
-                        {isCt && (
-                          <VFBadge variant="primary" className="text-[10px] h-5 px-2 rounded-[3px] shrink-0">
-                            <ShieldCheck className="h-3 w-3 mr-1" />
-                            {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
-                          </VFBadge>
-                        )}
-                      </div>
 
-                      <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                        <VFBadge variant="outline" className="font-mono h-5 px-2 rounded-[3px]">
-                          {profile.sections.length} {isHindi ? 'सेक्शन' : profile.sections.length === 1 ? 'Section' : 'Sections'}
-                        </VFBadge>
-                        <VFBadge variant="default" className="font-mono h-5 px-2 rounded-[3px]">
-                          {profile.subjects.length} {isHindi ? 'विषय' : 'Subjects'}
-                        </VFBadge>
-                        <VFBadge variant="default" className="font-mono h-5 px-2 rounded-[3px]">
-                          {profile.room}
-                        </VFBadge>
-                      </div>
+                        {/* Crisp 3-Column Metrics Strip */}
+                        <div className="grid grid-cols-3 divide-x divide-border border border-border rounded-[4px] bg-slate-50/70">
+                          <div className="p-2 text-center min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                              {isHindi ? 'सेक्शन' : 'Sections'}
+                            </p>
+                            <p className="text-sm font-bold font-mono text-foreground mt-0.5">
+                              {profile.sections.length}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground truncate">
+                              {profile.sections.map((s) => s.replace(/^Class\s+/i, '')).join(', ')}
+                            </p>
+                          </div>
+                          <div className="p-2 text-center min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                              {isHindi ? 'विषय' : 'Subjects'}
+                            </p>
+                            <p className="text-sm font-bold font-mono text-foreground mt-0.5">
+                              {profile.subjects.length}
+                            </p>
+                            <p className="text-[10px] text-emerald-700 font-semibold truncate">
+                              {isTeacher ? `${mineCount} ${isHindi ? 'आपके' : 'yours'}` : (isHindi ? 'सक्रिय' : 'active')}
+                            </p>
+                          </div>
+                          <div className="p-2 text-center min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                              {isHindi ? 'रूम' : 'Room'}
+                            </p>
+                            <p className="text-sm font-bold font-mono text-foreground mt-0.5 truncate">
+                              {profile.room}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground truncate">
+                              {isCt && owned.length > 0 ? owned[0].replace(/^Class\s+/i, '') : `~${profile.totalStudents} ${isHindi ? 'छात्र' : 'stu'}`}
+                            </p>
+                          </div>
+                        </div>
 
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="text-muted-foreground font-medium">
-                            {isHindi ? 'सिलेबस प्रगति' : 'Syllabus Progress'}
-                          </span>
-                          <span className="font-mono font-bold text-foreground">
-                            {prog.pct}%
+                        {/* Syllabus Progress */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-muted-foreground font-semibold">
+                              {isHindi ? 'सिलेबस प्रगति' : 'Syllabus Coverage'}
+                            </span>
+                            <span className="font-mono font-bold text-foreground">
+                              {prog.done}/{prog.total} ({prog.pct}%)
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 rounded-[2px] bg-slate-200 overflow-hidden">
+                            <div className="h-full bg-emerald-600 transition-all" style={{ width: `${prog.pct}%` }} />
+                          </div>
+                        </div>
+
+                        {/* Mentor Line */}
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-muted-foreground font-medium truncate">
+                            {isHindi ? 'क्लास टीचर: ' : 'Mentor: '}
+                            <span className="text-foreground font-semibold">{profile.classMentor}</span>
                           </span>
                         </div>
-                        <div className="w-full h-1.5 rounded-[2px] bg-slate-200 overflow-hidden">
-                          <div className="h-full bg-emerald-600 transition-all" style={{ width: `${prog.pct}%` }} />
-                        </div>
                       </div>
 
-                      <div className="text-xs text-muted-foreground space-y-0.5">
-                        <p className="truncate">
-                          <span className="font-semibold text-foreground/80">
-                            {isHindi ? 'क्लास टीचर: ' : 'Class Teacher: '}
-                          </span>
-                          {profile.classMentor}
-                        </p>
-                        {isCt && owned.length > 0 && (
-                          <p className="text-[11px] font-semibold text-primary truncate">
-                            {isHindi ? 'आपका सेक्शन: ' : 'Your Section: '}
-                            {owned.join(', ')}
-                          </p>
-                        )}
-                        {isTeacher && (
-                          <p className="text-[11px] text-emerald-700 font-semibold">
-                            {mineCount} {isHindi ? 'आपका/आपके आवंटित विषय' : mineCount === 1 ? 'subject assigned to you' : 'subjects assigned to you'}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-2.5 mt-auto border-t border-border/70">
+                      {/* Card Action Bar */}
+                      <div className="px-4 py-2.5 bg-slate-50/80 border-t border-border flex items-center justify-between gap-2">
                         {isCt ? (
                           <button
                             type="button"
@@ -2093,18 +2143,18 @@ function AcademicsPage() {
                               e.stopPropagation();
                               openClassCard(opt.value, 'class-teacher');
                             }}
-                            className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                            className="h-7 px-2.5 rounded-[4px] border border-primary/40 bg-orange-50 hover:bg-orange-100 text-xs font-bold text-primary flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <ShieldCheck className="h-3.5 w-3.5" />
-                            {isHindi ? 'क्लास टीचर टूल्स' : 'Class Teacher Hub'}
+                            {isHindi ? 'क्लास टीचर हब' : 'Class Teacher Hub'}
                           </button>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground font-mono">
-                            {profile.sections.join(', ')}
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            {isHindi ? 'विषय कक्षा' : 'Subject Class'}
                           </span>
                         )}
-                        <span className="text-xs font-bold text-foreground group-hover:text-primary flex items-center gap-1">
-                          {isHindi ? 'खोलें' : 'Open'}
+                        <span className="h-7 px-2.5 rounded-[4px] border border-border bg-white group-hover:border-primary group-hover:text-primary text-xs font-bold text-foreground flex items-center gap-1 transition-colors">
+                          {isHindi ? 'खोलें' : 'Open Class'}
                           <ArrowRight className="h-3.5 w-3.5" />
                         </span>
                       </div>
@@ -2117,7 +2167,7 @@ function AcademicsPage() {
         </>
       ) : (
         /* ──────────────────────────────────────────────────────────────────────────
-           LEVEL 2: INSIDE SELECTED CLASS (Subjects, Overview, Class Teacher, Discussions)
+           LEVEL 2: INSIDE SELECTED CLASS (Subjects, Overview, Class Teacher)
            ────────────────────────────────────────────────────────────────────────── */
         <>
           <VFPageToolbar>
@@ -2179,18 +2229,6 @@ function AcademicsPage() {
                     {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setActiveView('discussions')}
-                  className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    activeView === 'discussions'
-                      ? 'bg-white text-foreground shadow-xs border border-border/70'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  {isHindi ? 'चर्चा' : 'Discussions'}
-                </button>
               </div>
             </div>
 
@@ -2671,15 +2709,6 @@ function AcademicsPage() {
               </div>
             </VFCard>
           </div>
-        </div>
-      )}
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-          SUB-VIEW 3: SCHOOL DISCUSSION BOARD
-          ────────────────────────────────────────────────────────────────────────── */}
-      {activeView === 'discussions' && (
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-          <DiscussionBoardPanel />
         </div>
       )}
         </>
