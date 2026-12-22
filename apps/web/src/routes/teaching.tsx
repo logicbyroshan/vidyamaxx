@@ -33,7 +33,9 @@ import {
   CheckCircle2,
   Link2,
   X,
+  FileText,
 } from 'lucide-react';
+import { NotesPanel } from '../components/teaching/NotesPanel';
 
 export const Route = createFileRoute('/teaching')({
   component: TeachingPage,
@@ -138,7 +140,8 @@ function TeachingPage() {
     document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – VidyaFloww';
   }, [isHindi]);
 
-  const [activeTab, setActiveTab] = React.useState<'planner' | 'diary' | 'live'>('planner');
+  const [activeTab, setActiveTab] = React.useState<'planner' | 'diary' | 'notes' | 'live'>('planner');
+  const [isNewNoteOpen, setIsNewNoteOpen] = React.useState(false);
   const [plans, setPlans] = React.useState<LessonPlanItem[]>([]);
   const [diaryEntries, setDiaryEntries] = React.useState<DiaryEntryItem[]>([]);
   const [liveSessions, setLiveSessions] = React.useState<LiveClassSessionItem[]>([]);
@@ -683,6 +686,20 @@ function TeachingPage() {
             </button>
             <button
               type="button"
+              id="tab-notes"
+              onClick={() => setActiveTab('notes')}
+              className={cn(
+                'px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer',
+                activeTab === 'notes'
+                  ? 'bg-white text-foreground shadow-xs border border-border/80'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              {isHindi ? 'नोट्स' : 'Notes'}
+            </button>
+            <button
+              type="button"
               id="tab-live"
               onClick={() => setActiveTab('live')}
               className={cn(
@@ -727,6 +744,15 @@ function TeachingPage() {
               leftIcon={<Plus className="h-3.5 w-3.5" />}
             >
               {isHindi ? 'डायरी लॉग जोड़ें' : 'Log Today’s Class'}
+            </VFButton>
+          ) : activeTab === 'notes' ? (
+            <VFButton
+              size="sm"
+              onClick={() => setIsNewNoteOpen(true)}
+              className="h-8 px-3.5 text-xs font-bold shadow-xs rounded-[4px]"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              {isHindi ? 'नोट्स / PDF जोड़ें' : 'Add Note / PDF'}
             </VFButton>
           ) : (
             <VFButton
@@ -941,7 +967,21 @@ function TeachingPage() {
       )}
 
       {/* ──────────────────────────────────────────────────────────────────────────
-          TAB 3: LIVE CLASSES (Online Teaching Rooms — Embedded Jitsi Meet)
+          TAB 3: NOTES (Create & Format PDF Notes + Upload PDF / Links)
+          ────────────────────────────────────────────────────────────────────────── */}
+      {activeTab === 'notes' && (
+        <NotesPanel
+          classFilter={classFilter}
+          classOptions={classOptions}
+          subjectOptions={subjectOptions}
+          isDrawerOpen={isNewNoteOpen}
+          onOpenDrawer={() => setIsNewNoteOpen(true)}
+          onCloseDrawer={() => setIsNewNoteOpen(false)}
+        />
+      )}
+
+      {/* ──────────────────────────────────────────────────────────────────────────
+          TAB 4: LIVE CLASSES (Online Teaching Rooms — Embedded Jitsi Meet)
           ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'live' && (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden pb-1">
