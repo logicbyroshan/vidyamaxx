@@ -151,6 +151,7 @@ interface GlobalState {
   setBranches: (branches: BranchSummary[]) => void;
   setActiveBranch: (branchId: string | null) => void;
   switchActiveSchool: (schoolId: string) => void;
+  switchActiveMembership: (membershipId: string) => void;
   setAcademicSessionRecords: (records: AcademicSessionSummary[]) => void;
   hasDivisionAccess: (division: string, action?: string) => boolean;
 
@@ -288,6 +289,18 @@ export const useGlobalStore = create<GlobalState>()(
           state.memberships.find((m) => m.school_id === schoolId) ?? state.activeMembership;
         const nextBranchId = nextMembership?.default_branch_id ?? null;
         setTenantHeaders(schoolId, nextBranchId);
+        set({
+          activeMembership: nextMembership,
+          activeBranchId: nextBranchId,
+        });
+      },
+      switchActiveMembership: (membershipId) => {
+        const state = get();
+        const nextMembership = state.memberships.find((m) => m.id === membershipId);
+        if (!nextMembership) return;
+        const nextSchoolId = nextMembership.school_id ?? state.currentUser?.active_school_id ?? null;
+        const nextBranchId = nextMembership.default_branch_id ?? null;
+        setTenantHeaders(nextSchoolId, nextBranchId);
         set({
           activeMembership: nextMembership,
           activeBranchId: nextBranchId,

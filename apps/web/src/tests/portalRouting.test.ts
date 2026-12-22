@@ -15,7 +15,7 @@ it.each([...moduleHosts])('limits %s to authorized workspaces', (path, host) => 
   );
   expect(portalRedirect(api, host, true)).toBe(main + '/login');
   expect(canAccessRoute(path, 'SCHOOL_ADMIN')).toBe(true);
-  expect(canAccessRoute(path, 'STAFF')).toBe(['/leave', '/tasks'].includes(path));
+  expect(canAccessRoute(path, 'STAFF')).toBe(['/leave', '/tasks', '/examinations', '/online-exams'].includes(path));
   expect(canAccessRoute(path, 'STUDENT')).toBe(['/forms', '/messages', '/online-exams'].includes(path));
   expect(canAccessRoute(path, 'PARENT')).toBe(['/forms', '/messages'].includes(path));
   expect(canAccessRoute(path, 'SUPER_ADMIN')).toBe(false);

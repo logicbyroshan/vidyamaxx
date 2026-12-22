@@ -117,22 +117,37 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/audit', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
   });
 
-  it('grants scoped STAFF (acc.teacher) assigned divisions and denies unassigned routes', () => {
+  it('restricts STAFF (Teacher) to teaching-only routes even when extra responsibilities exist', () => {
     const resp: ResponsibilityLike[] = TEACHER_RESPONSIBILITIES;
+    expect(canAccessRoute('/students', ROLES.STAFF, resp)).toBe(true);
     expect(canAccessRoute('/attendance', ROLES.STAFF, resp)).toBe(true);
+    expect(canAccessRoute('/timetable', ROLES.STAFF, resp)).toBe(true);
+    expect(canAccessRoute('/academics', ROLES.STAFF, resp)).toBe(true);
+    expect(canAccessRoute('/teaching', ROLES.STAFF, resp)).toBe(true);
     expect(canAccessRoute('/homework', ROLES.STAFF, resp)).toBe(true);
     expect(canAccessRoute('/examinations', ROLES.STAFF, resp)).toBe(true);
     expect(canAccessRoute('/online-exams', ROLES.STAFF, resp)).toBe(true);
-    expect(canAccessRoute('/library', ROLES.STAFF, resp)).toBe(true);
-    expect(canAccessRoute('/operations', ROLES.STAFF, resp)).toBe(true);
-    expect(canAccessRoute('/communication', ROLES.STAFF, resp)).toBe(true);
-    expect(canAccessRoute('/finance', ROLES.STAFF, resp)).toBe(true);
+    expect(canAccessRoute('/leave', ROLES.STAFF, resp)).toBe(true);
+    expect(canAccessRoute('/tasks', ROLES.STAFF, resp)).toBe(true);
+    expect(canAccessRoute('/surveys', ROLES.STAFF, resp)).toBe(true);
 
-    // Unassigned divisions / admin-only routes remain blocked
+    // Operational/finance/admin modules require switching role to Executive (SCHOOL_EXECUTIVE)
+    expect(canAccessRoute('/finance', ROLES.STAFF, resp)).toBe(false);
+    expect(canAccessRoute('/purchasing', ROLES.STAFF, resp)).toBe(false);
+    expect(canAccessRoute('/library', ROLES.STAFF, resp)).toBe(false);
+    expect(canAccessRoute('/operations', ROLES.STAFF, resp)).toBe(false);
+    expect(canAccessRoute('/communication', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/admissions', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/transport', ROLES.STAFF, resp)).toBe(false);
+    expect(canAccessRoute('/teachers', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/accounting', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/audit', ROLES.STAFF, resp)).toBe(false);
+
+    // Switching role to SCHOOL_EXECUTIVE unlocks operational tasks
+    expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/purchasing', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/library', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     seedStoreSession(
       'acc.teacher@acceptance.vidyafloww.local',
@@ -144,10 +159,14 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(useGlobalStore.getState().hasDivisionAccess('admissions', 'view')).toBe(false);
   });
 
-  it('denies unscoped STAFF (acc.unscoped) all division-gated operational routes', () => {
+  it('gives unscoped STAFF the same teaching-only routes and blocks operational modules', () => {
+    expect(canAccessRoute('/homework', ROLES.STAFF, [])).toBe(true);
+    expect(canAccessRoute('/examinations', ROLES.STAFF, [])).toBe(true);
+    expect(canAccessRoute('/online-exams', ROLES.STAFF, [])).toBe(true);
+
     expect(canAccessRoute('/library', ROLES.STAFF, [])).toBe(false);
     expect(canAccessRoute('/finance', ROLES.STAFF, [])).toBe(false);
-    expect(canAccessRoute('/examinations', ROLES.STAFF, [])).toBe(false);
+    expect(canAccessRoute('/purchasing', ROLES.STAFF, [])).toBe(false);
     expect(canAccessRoute('/communication', ROLES.STAFF, [])).toBe(false);
     expect(canAccessRoute('/operations', ROLES.STAFF, [])).toBe(false);
     expect(canAccessRoute('/admissions', ROLES.STAFF, [])).toBe(false);

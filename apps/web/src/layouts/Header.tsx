@@ -11,10 +11,11 @@ import {
   Sparkles,
   Building2,
   LogOut,
+  ShieldCheck,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { cn, VFDialog, VFButton } from '@vidyafloww/ui';
+import { cn, VFDialog, VFButton, VFSelect } from '@vidyafloww/ui';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import { API_ENDPOINTS, getUserTierLabel, getUserTypeLabel } from '@vidyafloww/constants';
 
@@ -39,6 +40,8 @@ export function Header({ onSearchClick }: HeaderProps) {
     isAIDrawerOpen,
     currentUser,
     activeMembership,
+    memberships,
+    switchActiveMembership,
     clearAuthSession,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
@@ -217,6 +220,39 @@ export function Header({ onSearchClick }: HeaderProps) {
               </div>
             )}
           </div>
+        )}
+
+        {/* Role Switcher (shown when user holds multiple roles, e.g. Teacher <-> Executive) */}
+        {memberships.length > 1 && activeMembership && (
+          <VFSelect
+            size="sm"
+            wrapperClassName="w-auto min-w-[148px]"
+            className="h-9"
+            leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-primary" />}
+            value={activeMembership.id}
+            onChange={(e) => {
+              const nextId = String(e.target.value);
+              const next = memberships.find((m) => m.id === nextId);
+              if (!next || next.id === activeMembership.id) return;
+              switchActiveMembership(next.id);
+              addNotification({
+                title: isHindi ? 'भूमिका बदली गई' : 'Role Switched',
+                description: isHindi
+                  ? `अब ${getUserTypeLabel(next.user_type)} के रूप में सक्रिय।`
+                  : `Now viewing workspace as ${getUserTypeLabel(next.user_type)}.`,
+                type: 'info',
+              });
+              navigate({ to: '/' });
+            }}
+            options={memberships.map((m) => {
+              const hasMultiSchools = new Set(memberships.map((x) => x.school_id)).size > 1;
+              const schoolSuffix = hasMultiSchools && m.school_code ? ` · ${m.school_code}` : '';
+              return {
+                label: `${getUserTypeLabel(m.user_type)}${schoolSuffix}`,
+                value: m.id,
+              };
+            })}
+          />
         )}
       </div>
 

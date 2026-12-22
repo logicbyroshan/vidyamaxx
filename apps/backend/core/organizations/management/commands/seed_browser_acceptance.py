@@ -369,6 +369,14 @@ class Command(BaseCommand):
             user_type=UserType.STAFF,
             defaults={"default_branch": branch_n_main},
         )
+        # Secondary Executive membership so teacher can switch roles when assigned operational tasks
+        Membership.objects.get_or_create(
+            user=teacher_user,
+            tenant=tenant,
+            school=school_north,
+            user_type=UserType.SCHOOL_EXECUTIVE,
+            defaults={"default_branch": branch_n_main},
+        )
         m_unscoped, _ = Membership.objects.get_or_create(
             user=unscoped_staff,
             tenant=tenant,
@@ -397,16 +405,17 @@ class Command(BaseCommand):
             membership=m_unscoped,
         ).delete()
 
-        # Grant required WorkDivisions to acc.teacher@acceptance.vidyafloww.local
+        # Grant teaching-only WorkDivisions to acc.teacher@acceptance.vidyafloww.local
+        # Operational tasks (finance, purchasing/inventory, library, communication) require switching to Executive.
         teacher_divisions = [
             WorkDivision.ATTENDANCE,
             WorkDivision.HOMEWORK,
             WorkDivision.EXAMINATIONS,
-            WorkDivision.LIBRARY,
-            WorkDivision.INVENTORY,
-            WorkDivision.COMMUNICATION,
-            WorkDivision.FEES_FINANCE,
         ]
+        StaffResponsibilityAssignment.objects.filter(
+            school=school_north,
+            membership=m_teacher,
+        ).exclude(work_division__in=teacher_divisions).delete()
         for division in teacher_divisions:
             exists = StaffResponsibilityAssignment.objects.filter(
                 school=school_north,

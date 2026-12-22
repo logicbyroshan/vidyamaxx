@@ -101,8 +101,8 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/students': true,
       '/attendance': true,
       '/homework': true,
-      '/examinations': false,
-      '/online-exams': false,
+      '/examinations': true,
+      '/online-exams': true,
       '/dashboard': true,
     },
     [ROLES.STUDENT]: {
@@ -135,27 +135,18 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
     }
   });
 
-  it('unlocks division-gated school-day routes for STAFF only when granted matching work divisions', () => {
+  it('keeps STAFF on teaching-only routes; extra tasks like admissions require switching to SCHOOL_EXECUTIVE', () => {
     const admissionsGrant: ResponsibilityLike[] = [
       { work_division: 'admissions', actions: ['view', 'create'] },
     ];
     const examsGrant: ResponsibilityLike[] = [
       { work_division: 'examinations', actions: ['view', 'create'] },
     ];
-    const createOnlyExamsGrant: ResponsibilityLike[] = [
-      { work_division: 'examinations', actions: ['create'] },
-    ];
 
-    expect(canAccessRoute('/admissions', ROLES.STAFF, admissionsGrant)).toBe(true);
-    expect(canAccessRoute('/examinations', ROLES.STAFF, admissionsGrant)).toBe(false);
-    expect(canAccessRoute('/online-exams', ROLES.STAFF, admissionsGrant)).toBe(false);
-
-    expect(canAccessRoute('/examinations', ROLES.STAFF, examsGrant)).toBe(true);
-    expect(canAccessRoute('/online-exams', ROLES.STAFF, examsGrant)).toBe(true);
-    expect(canAccessRoute('/admissions', ROLES.STAFF, examsGrant)).toBe(false);
-
-    // Without 'view' or 'manage', route navigation remains locked
-    expect(canAccessRoute('/examinations', ROLES.STAFF, createOnlyExamsGrant)).toBe(false);
+    expect(canAccessRoute('/admissions', ROLES.STAFF, admissionsGrant)).toBe(false);
+    expect(canAccessRoute('/admissions', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/examinations', ROLES.STAFF)).toBe(true);
+    expect(canAccessRoute('/online-exams', ROLES.STAFF)).toBe(true);
 
     // Non-STAFF end-user roles cannot unlock admin routes via responsibilities
     expect(canAccessRoute('/admissions', ROLES.STUDENT, admissionsGrant)).toBe(false);
