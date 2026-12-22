@@ -11,6 +11,7 @@ import {
   VFCard,
   VFBadge,
   VFDialog,
+  VFSelect,
 } from '@vidyafloww/ui';
 import {
   BookOpenCheck,
@@ -497,29 +498,31 @@ function TeachingPage() {
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="block font-bold text-foreground mb-1">{isHindi ? 'सब्जेक्ट' : 'Subject'}</label>
-              <select
+              <VFSelect
+                size="sm"
                 value={newSubject}
-                onChange={(e) => setNewSubject(e.target.value)}
-                className="w-full px-2.5 py-2 border border-border rounded-[4px] bg-white text-foreground text-xs focus:outline-none"
-              >
-                <option value="Physics">Physics</option>
-                <option value="Mathematics">Mathematics</option>
-                <option value="Chemistry">Chemistry</option>
-                <option value="Biology">Biology</option>
-              </select>
+                onChange={(e) => setNewSubject(String(e.target.value))}
+                options={[
+                  { label: 'Physics', value: 'Physics' },
+                  { label: 'Mathematics', value: 'Mathematics' },
+                  { label: 'Chemistry', value: 'Chemistry' },
+                  { label: 'Biology', value: 'Biology' },
+                ]}
+              />
             </div>
             <div>
               <label className="block font-bold text-foreground mb-1">{isHindi ? 'क्लास' : 'Grade'}</label>
-              <select
+              <VFSelect
+                size="sm"
                 value={newGrade}
-                onChange={(e) => setNewGrade(e.target.value)}
-                className="w-full px-2.5 py-2 border border-border rounded-[4px] bg-white text-foreground text-xs focus:outline-none"
-              >
-                <option value="Class 9">Class 9</option>
-                <option value="Class 10">Class 10</option>
-                <option value="Class 11">Class 11</option>
-                <option value="Class 12">Class 12</option>
-              </select>
+                onChange={(e) => setNewGrade(String(e.target.value))}
+                options={[
+                  { label: 'Class 9', value: 'Class 9' },
+                  { label: 'Class 10', value: 'Class 10' },
+                  { label: 'Class 11', value: 'Class 11' },
+                  { label: 'Class 12', value: 'Class 12' },
+                ]}
+              />
             </div>
           </div>
 

@@ -9,6 +9,7 @@ import {
   VFButton,
   VFBadge,
   VFDialog,
+  VFSelect,
 } from '@vidyafloww/ui';
 import {
   Vote,
@@ -528,16 +529,17 @@ function SurveysManagementPage() {
               <label className="block text-muted-foreground font-semibold mb-1">
                 {isHindi ? 'टारगेट ऑडियंस' : 'Target Audience'}
               </label>
-              <select
+              <VFSelect
+                size="sm"
                 value={surveyAudience}
-                onChange={(e) => setSurveyAudience(e.target.value as any)}
-                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
-              >
-                <option value="Parents">Parents</option>
-                <option value="Students">Students</option>
-                <option value="Faculty">Faculty</option>
-                <option value="All Community">All Community</option>
-              </select>
+                onChange={(e) => setSurveyAudience(String(e.target.value) as InstitutionalSurvey['targetAudience'])}
+                options={[
+                  { label: 'Parents', value: 'Parents' },
+                  { label: 'Students', value: 'Students' },
+                  { label: 'Faculty', value: 'Faculty' },
+                  { label: 'All Community', value: 'All Community' },
+                ]}
+              />
             </div>
             <div>
               <label className="block text-muted-foreground font-semibold mb-1">

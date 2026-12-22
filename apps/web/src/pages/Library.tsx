@@ -6,6 +6,7 @@ import {
   VFButton,
   VFCard,
   VFPageContainer,
+  VFSelect,
   VFTable,
   VFTableBody,
   VFTableHead,
@@ -317,25 +318,23 @@ function CirculationContent({
                 />
               </label>
 
-              <label className="grid gap-1 text-sm font-semibold">
-                {hi ? 'पुस्तक' : 'Book'}
-                <select
-                  className={inputClass}
+              <div className="grid gap-1 text-sm font-semibold">
+                <span>{hi ? 'पुस्तक' : 'Book'}</span>
+                <VFSelect
                   required
                   value={bookId}
-                  onChange={(e) => setBookId(e.target.value)}
-                >
-                  <option value="">{hi ? 'पुस्तक चुनें' : 'Select a book'}</option>
-                  {availableBooks.map((book) => {
+                  onChange={(e) => setBookId(String(e.target.value))}
+                  placeholder={hi ? 'पुस्तक चुनें' : 'Select a book'}
+                  options={availableBooks.map((book) => {
                     const available = Number(book.available_copies);
-                    return (
-                      <option key={book.id} value={book.id} disabled={available <= 0}>
-                        {book.title} ({book.isbn_or_code}) — {available}/{book.total_copies}
-                      </option>
-                    );
+                    return {
+                      label: `${book.title} (${book.isbn_or_code}) — ${available}/${book.total_copies}`,
+                      value: book.id,
+                      disabled: available <= 0,
+                    };
                   })}
-                </select>
-              </label>
+                />
+              </div>
 
               <label className="grid gap-1 text-sm font-semibold">
                 {hi ? 'प्रवेश संख्या' : 'Admission number'}
@@ -723,22 +722,19 @@ function HoldsContent({
                 />
               </label>
 
-              <label className="grid gap-1 text-sm font-semibold">
-                {hi ? 'पुस्तक' : 'Book'}
-                <select
-                  className={inputClass}
+              <div className="grid gap-1 text-sm font-semibold">
+                <span>{hi ? 'पुस्तक' : 'Book'}</span>
+                <VFSelect
                   required
                   value={bookId}
-                  onChange={(e) => setBookId(e.target.value)}
-                >
-                  <option value="">{hi ? 'पुस्तक चुनें' : 'Select a book'}</option>
-                  {(books.data ?? []).map((book) => (
-                    <option key={book.id} value={book.id}>
-                      {book.title} ({book.isbn_or_code}) — {book.available_copies}/{book.total_copies}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(e) => setBookId(String(e.target.value))}
+                  placeholder={hi ? 'पुस्तक चुनें' : 'Select a book'}
+                  options={(books.data ?? []).map((book) => ({
+                    label: `${book.title} (${book.isbn_or_code}) — ${book.available_copies}/${book.total_copies}`,
+                    value: book.id,
+                  }))}
+                />
+              </div>
 
               <label className="grid gap-1 text-sm font-semibold">
                 {hi ? 'प्रवेश संख्या' : 'Admission number'}

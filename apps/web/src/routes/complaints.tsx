@@ -10,6 +10,7 @@ import {
   VFButton,
   VFBadge,
   VFDialog,
+  VFSelect,
 } from '@vidyafloww/ui';
 import {
   MessageSquareWarning,
@@ -247,34 +248,38 @@ function ComplaintsWorkspace() {
           {/* Inline Dropdown Filters (Moved into top bar) */}
           {activeTab === 'registry' && (
             <div className="flex items-center gap-2 animate-in fade-in duration-150">
-              <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-[3px] border border-border/70">
+              <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground font-semibold">{isHindi ? 'स्थिति:' : 'Status:'}</span>
-                <select
+                <VFSelect
+                  size="sm"
+                  wrapperClassName="w-auto min-w-[116px]"
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as any)}
-                  className="bg-transparent border-0 text-xs font-bold text-foreground focus:ring-0 p-0 cursor-pointer"
-                >
-                  <option value="All">{isHindi ? 'सभी' : 'All'}</option>
-                  <option value="Open">{isHindi ? 'खुली' : 'Open'}</option>
-                  <option value="In Progress">{isHindi ? 'प्रगति पर' : 'In Progress'}</option>
-                  <option value="Resolved">{isHindi ? 'निस्तारित' : 'Resolved'}</option>
-                </select>
+                  onChange={(e) => setStatusFilter(String(e.target.value) as typeof statusFilter)}
+                  options={[
+                    { label: isHindi ? 'सभी' : 'All', value: 'All' },
+                    { label: isHindi ? 'खुली' : 'Open', value: 'Open' },
+                    { label: isHindi ? 'प्रगति पर' : 'In Progress', value: 'In Progress' },
+                    { label: isHindi ? 'निस्तारित' : 'Resolved', value: 'Resolved' },
+                  ]}
+                />
               </div>
 
-              <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-[3px] border border-border/70">
+              <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground font-semibold">{isHindi ? 'विभाग:' : 'Dept:'}</span>
-                <select
+                <VFSelect
+                  size="sm"
+                  wrapperClassName="w-auto min-w-[146px]"
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="bg-transparent border-0 text-xs font-bold text-foreground focus:ring-0 p-0 cursor-pointer"
-                >
-                  <option value="All">{isHindi ? 'सभी विभाग' : 'All Departments'}</option>
-                  <option value="Transport">Transport</option>
-                  <option value="Academics">Academics</option>
-                  <option value="Hostel">Hostel</option>
-                  <option value="Fees & Accounts">Fees & Accounts</option>
-                  <option value="Facilities">Facilities</option>
-                </select>
+                  onChange={(e) => setCategoryFilter(String(e.target.value))}
+                  options={[
+                    { label: isHindi ? 'सभी विभाग' : 'All Departments', value: 'All' },
+                    { label: 'Transport', value: 'Transport' },
+                    { label: 'Academics', value: 'Academics' },
+                    { label: 'Hostel', value: 'Hostel' },
+                    { label: 'Fees & Accounts', value: 'Fees & Accounts' },
+                    { label: 'Facilities', value: 'Facilities' },
+                  ]}
+                />
               </div>
             </div>
           )}
@@ -594,16 +599,17 @@ function ComplaintsWorkspace() {
               <label className="block text-muted-foreground font-semibold mb-1">
                 {isHindi ? 'शिकायतकर्ता प्रकार' : 'Complainant Type'}
               </label>
-              <select
+              <VFSelect
+                size="sm"
                 value={complainantType}
-                onChange={(e) => setComplainantType(e.target.value as any)}
-                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
-              >
-                <option value="Parent">Parent</option>
-                <option value="Student">Student</option>
-                <option value="Faculty">Faculty</option>
-                <option value="Staff">Staff</option>
-              </select>
+                onChange={(e) => setComplainantType(String(e.target.value) as typeof complainantType)}
+                options={[
+                  { label: 'Parent', value: 'Parent' },
+                  { label: 'Student', value: 'Student' },
+                  { label: 'Faculty', value: 'Faculty' },
+                  { label: 'Staff', value: 'Staff' },
+                ]}
+              />
             </div>
             <div>
               <label className="block text-muted-foreground font-semibold mb-1">
@@ -625,32 +631,34 @@ function ComplaintsWorkspace() {
               <label className="block text-muted-foreground font-semibold mb-1">
                 {isHindi ? 'संबंधित विभाग' : 'Department Category'}
               </label>
-              <select
+              <VFSelect
+                size="sm"
                 value={ticketCategory}
-                onChange={(e) => setTicketCategory(e.target.value as any)}
-                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
-              >
-                <option value="Transport">Transport</option>
-                <option value="Academics">Academics</option>
-                <option value="Hostel">Hostel</option>
-                <option value="Fees & Accounts">Fees & Accounts</option>
-                <option value="Facilities">Facilities</option>
-              </select>
+                onChange={(e) => setTicketCategory(String(e.target.value) as typeof ticketCategory)}
+                options={[
+                  { label: 'Transport', value: 'Transport' },
+                  { label: 'Academics', value: 'Academics' },
+                  { label: 'Hostel', value: 'Hostel' },
+                  { label: 'Fees & Accounts', value: 'Fees & Accounts' },
+                  { label: 'Facilities', value: 'Facilities' },
+                ]}
+              />
             </div>
             <div>
               <label className="block text-muted-foreground font-semibold mb-1">
                 {isHindi ? 'प्राथमिकता' : 'Priority Level'}
               </label>
-              <select
+              <VFSelect
+                size="sm"
                 value={ticketPriority}
-                onChange={(e) => setTicketPriority(e.target.value as any)}
-                className="w-full px-2.5 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
-              >
-                <option value="Urgent">Urgent (24h)</option>
-                <option value="High">High (48h)</option>
-                <option value="Medium">Medium (72h)</option>
-                <option value="Low">Low (5 Days)</option>
-              </select>
+                onChange={(e) => setTicketPriority(String(e.target.value) as typeof ticketPriority)}
+                options={[
+                  { label: 'Urgent (24h)', value: 'Urgent' },
+                  { label: 'High (48h)', value: 'High' },
+                  { label: 'Medium (72h)', value: 'Medium' },
+                  { label: 'Low (5 Days)', value: 'Low' },
+                ]}
+              />
             </div>
           </div>
 

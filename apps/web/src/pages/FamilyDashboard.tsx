@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer, VFStatCard } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFPageContainer, VFSelect, VFStatCard } from '@vidyafloww/ui';
 import { BookOpenCheck, CalendarCheck, GraduationCap, IndianRupee, LayoutDashboard, MessageSquare } from 'lucide-react';
 import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
 import { useTranslation } from '../hooks/useTranslation';
@@ -135,18 +135,16 @@ export function FamilyDashboard() {
         </div>
         <div className="flex items-center gap-2">
           {activeTab === 'overview' && data && data.children.length > 1 && (
-            <select
-              aria-label={hi ? 'विद्यार्थी चुनें' : 'Select student'}
-              className="rounded-[4px] border border-border bg-card px-3 py-2 text-sm"
-              value={child?.id}
-              onChange={(event) => setSelected(event.target.value)}
-            >
-              {data.children.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.full_name} · {item.class_section}
-                </option>
-              ))}
-            </select>
+            <VFSelect
+              size="sm"
+              wrapperClassName="w-auto min-w-[200px]"
+              value={child?.id ?? ''}
+              onChange={(event) => setSelected(String(event.target.value))}
+              options={data.children.map((item) => ({
+                label: `${item.full_name} · ${item.class_section}`,
+                value: item.id,
+              }))}
+            />
           )}
           {activeTab === 'overview' && (
             <VFButton disabled={isFetching || !membership?.school_id} onClick={() => void refetch()}>

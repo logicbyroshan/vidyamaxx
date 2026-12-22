@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BellRing, Megaphone } from 'lucide-react';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer, VFTabs } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFPageContainer, VFSelect, VFTabs } from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { DeliverySandboxPanel } from './communication/DeliverySandboxPanel';
@@ -189,15 +189,19 @@ function CircularsBoard({ scope }: { scope: (string | null)[] }) {
             {t('Title', 'शीर्षक')}
             <input className={field} name="title" maxLength={200} required />
           </label>
-          <label className="block">
-            {t('Audience', 'प्राप्तकर्ता')}
-            <select required name="audience" className={field}>
-              <option value="">{t('Select audience', 'समूह चुनें')}</option>
-              <option value="Parents">{t('Parents', 'अभिभावक')}</option>
-              <option value="Students">{t('Students', 'विद्यार्थी')}</option>
-              <option value="All">{t('Everyone', 'सभी')}</option>
-            </select>
-          </label>
+          <div className="block">
+            <span className="block mb-1">{t('Audience', 'प्राप्तकर्ता')}</span>
+            <VFSelect
+              name="audience"
+              required
+              placeholder={t('Select audience', 'समूह चुनें')}
+              options={[
+                { label: t('Parents', 'अभिभावक'), value: 'Parents' },
+                { label: t('Students', 'विद्यार्थी'), value: 'Students' },
+                { label: t('Everyone', 'सभी'), value: 'All' },
+              ]}
+            />
+          </div>
           <label className="block">
             {t('Message', 'संदेश')}
             <textarea className={field} name="message_body" rows={6} required />
