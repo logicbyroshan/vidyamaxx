@@ -471,6 +471,8 @@ class CrossPlatformAIAssistView(APIView):
 
     def post(self, request):
         resolve_user_tenant_context(request, require_school=True)
+        if request.membership.user_type == UserType.STAFF:
+            raise PermissionDenied("School analytics assistance requires an administrative membership.")
         serializer = AIAssistRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         prompt = serializer.validated_data["prompt"].strip()

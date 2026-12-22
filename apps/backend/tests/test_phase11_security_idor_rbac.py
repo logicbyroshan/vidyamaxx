@@ -184,6 +184,11 @@ class TestPhase11SecurityIDORAndRBAC:
         c_se = _auth_client(super_exec, s1)
         assert c_se.get("/api/v1/analytics/dashboard/").status_code == 200
         assert c_staff.get("/api/v1/analytics/dashboard/").status_code == 403
+        assert c_staff.post(
+            "/api/v1/analytics/ai/assist/",
+            {"prompt": "Show fee defaulters", "capability": "fee"},
+            format="json",
+        ).status_code == 403
 
     def test_statistics_endpoint_computes_real_pass_rate_from_exam_marks(self):
         (_, s1, admin1), _ = self._setup_two_tenants()

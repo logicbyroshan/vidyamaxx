@@ -223,7 +223,7 @@ export function Header({ onSearchClick }: HeaderProps) {
       {/* Right: AI Copilot, Search, Language & Notifications */}
       <div className="flex items-center gap-2.5 shrink-0">
         {/* VidyaFloww AI Copilot Trigger */}
-        <button
+        {activeMembership?.school_id && ['SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE', 'SUPER_ADMIN', 'SUPER_EXECUTIVE'].includes(userType) && <button
           onClick={toggleAIDrawer}
           type="button"
           className={cn(
@@ -236,7 +236,7 @@ export function Header({ onSearchClick }: HeaderProps) {
           aria-label="VidyaFloww AI Copilot"
         >
           <Sparkles className="h-4 w-4 shrink-0 text-primary transition-colors" />
-        </button>
+        </button>}
 
         {/* Square Search Button Beside Notifications */}
         <button

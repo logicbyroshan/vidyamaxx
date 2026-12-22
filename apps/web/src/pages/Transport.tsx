@@ -84,7 +84,7 @@ function Passes({ scope }: { scope: string }) {
   const records = roster.data?.results.filter((r) => r.route === route) ?? [];
   const field = 'rounded-[4px] border border-border bg-background px-3 py-2 text-sm';
   return (
-    <VFPageContainer>
+    <VFPageContainer className="pt-0 sm:pt-0">
       <VFCard className="p-4 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">
