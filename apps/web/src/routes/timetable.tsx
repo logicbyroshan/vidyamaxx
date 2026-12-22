@@ -796,12 +796,7 @@ function TimetablePage() {
                 key={p.id}
                 className="p-3 font-bold text-xs text-slate-700 border-r last:border-r-0 border-slate-200 select-none flex flex-col justify-center space-y-1"
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-slate-900 text-xs font-black uppercase tracking-wider truncate">{p.name}</span>
-                  <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
-                    {p.duration}
-                  </span>
-                </div>
+                <span className="text-slate-900 text-xs font-black uppercase tracking-wider truncate">{p.name}</span>
                 <span className="text-[11px] text-slate-600 font-mono block font-medium">
                   {p.start} – {p.end}
                 </span>
