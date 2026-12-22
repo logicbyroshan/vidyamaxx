@@ -85,7 +85,7 @@ export function VFDialog({
                   )}
 
                   {/* Content */}
-                  <div className="flex-1 overflow-y-auto p-4 text-xs text-foreground/90 space-y-3">
+                  <div className="flex-1 overflow-y-auto p-5 text-sm text-foreground leading-relaxed space-y-3">
                     {children}
                   </div>
 

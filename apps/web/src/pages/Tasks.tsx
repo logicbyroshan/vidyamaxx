@@ -365,7 +365,7 @@ function TasksKanban({ scope }: { scope: string }) {
                   </div>
                   <span
                     className={cn(
-                      'px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-[3px] border',
+                      'px-2 py-0.5 text-[11px] font-mono font-bold rounded-[4px] border',
                       col.badgeCls
                     )}
                   >
@@ -374,7 +374,7 @@ function TasksKanban({ scope }: { scope: string }) {
                 </div>
 
                 {/* Scrollable Cards Stack */}
-                <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2 space-y-2">
+                <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 space-y-2.5">
                   {col.items.length === 0 ? (
                     <VFEmptyState
                       compact
@@ -416,17 +416,17 @@ function TasksKanban({ scope }: { scope: string }) {
                             setDropTargetCol(null);
                           }}
                           className={cn(
-                            'rounded-[4px] border bg-white p-3 shadow-xs space-y-2.5 cursor-grab active:cursor-grabbing hover:border-slate-300 transition-colors',
+                            'rounded-[4px] border bg-white p-3.5 shadow-xs space-y-3 cursor-grab active:cursor-grabbing hover:border-slate-300 transition-colors',
                             isOverdue ? 'border-rose-300' : 'border-border',
                             draggingId === task.id && 'opacity-50'
                           )}
                         >
                           <p
                             className={cn(
-                              'text-xs font-bold leading-snug break-words',
+                              'text-sm font-bold leading-snug break-words',
                               status === 'done'
                                 ? 'line-through text-muted-foreground'
-                                : 'text-foreground'
+                                : 'text-slate-900'
                             )}
                           >
                             {task.title}
@@ -439,17 +439,17 @@ function TasksKanban({ scope }: { scope: string }) {
                             </span>
                             <div className="flex items-center gap-1 shrink-0">
                               {isOverdue && status === 'in_progress' && (
-                                <VFBadge variant="primary" className="h-5 px-1.5 rounded-[3px] text-[10px]">
+                                <VFBadge variant="primary" className="h-5 px-1.5 rounded-[4px] text-[11px]">
                                   {tr('In Progress', 'प्रगति पर')}
                                 </VFBadge>
                               )}
                               {isOverdue ? (
-                                <VFBadge variant="danger" className="h-5 px-1.5 rounded-[3px] text-[10px]">
-                                  <AlertTriangle className="h-2.5 w-2.5 mr-1" />
+                                <VFBadge variant="danger" className="h-5 px-1.5 rounded-[4px] text-[11px]">
+                                  <AlertTriangle className="h-3 w-3 mr-1" />
                                   {tr('Overdue', 'विलंबित')}
                                 </VFBadge>
                               ) : isDueToday ? (
-                                <VFBadge variant="warning" className="h-5 px-1.5 rounded-[3px] text-[10px]">
+                                <VFBadge variant="warning" className="h-5 px-1.5 rounded-[4px] text-[11px]">
                                   {tr('Today', 'आज')}
                                 </VFBadge>
                               ) : null}
