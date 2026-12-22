@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -5,6 +6,7 @@ from rest_framework.views import APIView
 
 from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
+from core.users.models import UserType
 from .models import LearningResource, LessonPlan, OnlineClassSession, TeachingDiaryEntry
 
 
@@ -93,8 +95,14 @@ class LessonPlanListCreateView(APIView):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         qs = LessonPlan.objects.for_school(request.school.id)
+        if membership.user_type == UserType.STAFF:
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            own_q = Q(created_by_id=membership.user_id)
+            if teacher_name:
+                own_q |= Q(teacher_name__iexact=teacher_name)
+            qs = qs.filter(own_q)
         class_sec = request.query_params.get("class_section")
         if class_sec:
             qs = qs.filter(class_section_label__iexact=class_sec)
@@ -119,14 +127,30 @@ class LessonPlanDetailView(APIView):
     serializer_class = LessonPlanSerializer
     permission_classes = [HasWorkDivisionAccess]
 
+    def _get_plan(self, request, pk, membership):
+        qs = LessonPlan.objects.filter(school=request.school)
+        if membership.user_type == UserType.STAFF:
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            own_q = Q(created_by_id=membership.user_id)
+            if teacher_name:
+                own_q |= Q(teacher_name__iexact=teacher_name)
+            qs = qs.filter(own_q)
+        return get_object_or_404(qs, id=pk)
+
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        plan = get_object_or_404(LessonPlan, id=pk, school=request.school)
+        plan = self._get_plan(request, pk, membership)
         serializer = LessonPlanSerializer(plan, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         plan = serializer.save(updated_by_id=membership.user_id)
         payload = LessonPlanSerializer(plan).data
         return Response({"success": True, "data": payload, "lesson_plan": payload})
+
+    def delete(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        plan = self._get_plan(request, pk, membership)
+        plan.soft_delete(by_user_id=membership.user_id)
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}}, status=status.HTTP_200_OK)
 
 
 class TeachingDiaryListCreateView(APIView):
