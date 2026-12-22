@@ -28,6 +28,10 @@ import {
   Calendar,
   NotebookPen,
   ListChecks,
+  Video,
+  ExternalLink,
+  CheckCircle2,
+  Link2,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/teaching')({
@@ -56,6 +60,41 @@ interface DiaryEntryItem {
   notes: string;
 }
 
+interface LiveClassSessionItem {
+  id: string;
+  sessionCode: string;
+  title: string;
+  classLabel: string;
+  subject: string;
+  teacherName: string;
+  scheduledStart: string;
+  durationMinutes: number;
+  meetingUrl: string;
+  status: 'Scheduled' | 'Live' | 'Completed' | 'Cancelled';
+}
+
+function generateJitsiUrl(title: string, classLabel: string): string {
+  const slug = `${classLabel}-${title}`
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32) || 'Session';
+  const rand = Math.random().toString(36).slice(2, 7);
+  return `https://meet.jit.si/VidyaFloww-${slug}-${rand}`;
+}
+
+function formatDateTimeDisplay(iso: string): string {
+  if (!iso) return 'Unscheduled';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 function normalizeClassLabel(raw?: string): string {
   const cleaned = (raw || '').trim();
   if (!cleaned) return '';
@@ -77,9 +116,10 @@ function TeachingPage() {
     document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – VidyaFloww';
   }, [isHindi]);
 
-  const [activeTab, setActiveTab] = React.useState<'planner' | 'diary'>('planner');
+  const [activeTab, setActiveTab] = React.useState<'planner' | 'diary' | 'live'>('planner');
   const [plans, setPlans] = React.useState<LessonPlanItem[]>([]);
   const [diaryEntries, setDiaryEntries] = React.useState<DiaryEntryItem[]>([]);
+  const [liveSessions, setLiveSessions] = React.useState<LiveClassSessionItem[]>([]);
   const [assignedClassOptions, setAssignedClassOptions] = React.useState<Array<{ label: string; value: string }>>([]);
   const [assignedSubjectOptions, setAssignedSubjectOptions] = React.useState<Array<{ label: string; value: string }>>([]);
 
@@ -87,8 +127,11 @@ function TeachingPage() {
   const [activePlanId, setActivePlanId] = React.useState<string | null>(null);
   const [isNewPlanOpen, setIsNewPlanOpen] = React.useState(false);
   const [isNewDiaryOpen, setIsNewDiaryOpen] = React.useState(false);
+  const [isNewLiveOpen, setIsNewLiveOpen] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState<LessonPlanItem | null>(null);
+  const [deleteLiveTarget, setDeleteLiveTarget] = React.useState<LiveClassSessionItem | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [isDeletingLive, setIsDeletingLive] = React.useState(false);
 
   // New Lesson Plan Form State
   const [newTitle, setNewTitle] = React.useState('');
@@ -108,6 +151,17 @@ function TeachingPage() {
   const [diaryHomework, setDiaryHomework] = React.useState('');
   const [diaryNotes, setDiaryNotes] = React.useState('');
   const [isSavingDiary, setIsSavingDiary] = React.useState(false);
+
+  // New Live Class Form State
+  const [liveTitle, setLiveTitle] = React.useState('');
+  const [liveClass, setLiveClass] = React.useState('');
+  const [liveSubject, setLiveSubject] = React.useState('');
+  const [liveDate, setLiveDate] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [liveTime, setLiveTime] = React.useState('10:00');
+  const [liveDuration, setLiveDuration] = React.useState('45');
+  const [liveUrl, setLiveUrl] = React.useState('');
+  const [liveError, setLiveError] = React.useState<string | null>(null);
+  const [isSavingLive, setIsSavingLive] = React.useState(false);
 
   const loadPlans = React.useCallback(async () => {
     try {
@@ -174,10 +228,48 @@ function TeachingPage() {
     }
   }, []);
 
+  const loadLiveSessions = React.useCallback(async () => {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.TEACHING.ONLINE_CLASSES);
+      const rows = extractApiList<{
+        id: string;
+        session_code: string;
+        title: string;
+        class_section_label: string;
+        subject_name: string;
+        teacher_name: string;
+        scheduled_start: string;
+        duration_minutes?: number;
+        meeting_url?: string;
+        status?: string;
+      }>(res);
+      setLiveSessions(
+        rows.map((r) => ({
+          id: r.id,
+          sessionCode: r.session_code || r.id.slice(0, 8),
+          title: r.title,
+          classLabel: formatClassDisplay(r.class_section_label),
+          subject: r.subject_name,
+          teacherName: r.teacher_name || 'Faculty',
+          scheduledStart: r.scheduled_start || '',
+          durationMinutes: r.duration_minutes || 45,
+          meetingUrl: r.meeting_url || '',
+          status:
+            r.status === 'Live' || r.status === 'Completed' || r.status === 'Cancelled'
+              ? r.status
+              : 'Scheduled',
+        }))
+      );
+    } catch {
+      setLiveSessions([]);
+    }
+  }, []);
+
   React.useEffect(() => {
     let active = true;
     loadPlans();
     loadDiary();
+    loadLiveSessions();
     // Fetch only unique class & subject names for dropdowns (no duplicate timetable view)
     apiClient
       .get(API_ENDPOINTS.TIMETABLE.ENTRIES)
@@ -197,7 +289,7 @@ function TeachingPage() {
     return () => {
       active = false;
     };
-  }, [loadPlans, loadDiary]);
+  }, [loadPlans, loadDiary, loadLiveSessions]);
 
   const classOptions = React.useMemo(() => {
     if (assignedClassOptions.length > 0) return assignedClassOptions;
@@ -225,6 +317,11 @@ function TeachingPage() {
     [diaryEntries, classFilter]
   );
 
+  const filteredLiveSessions = React.useMemo(
+    () => (classFilter === 'ALL' ? liveSessions : liveSessions.filter((s) => s.classLabel === classFilter)),
+    [liveSessions, classFilter]
+  );
+
   const activePlan =
     filteredPlans.find((p) => p.id === activePlanId) ?? filteredPlans[0] ?? null;
 
@@ -246,6 +343,136 @@ function TeachingPage() {
     setDiaryHomework('');
     setDiaryNotes('');
     setIsNewDiaryOpen(true);
+  };
+
+  const openNewLive = () => {
+    const defaultClass = classFilter !== 'ALL' ? classFilter : classOptions[0]?.value || 'Class 10-A';
+    setLiveClass(defaultClass);
+    setLiveSubject(subjectOptions[0]?.value || 'Mathematics');
+    setLiveTitle('');
+    setLiveDate(new Date().toISOString().slice(0, 10));
+    setLiveTime('10:00');
+    setLiveDuration('45');
+    setLiveUrl('');
+    setLiveError(null);
+    setIsNewLiveOpen(true);
+  };
+
+  const handleCreateLiveClass = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!liveTitle.trim() || isSavingLive) return;
+    const trimmedUrl = liveUrl.trim() || generateJitsiUrl(liveTitle.trim(), liveClass);
+    if (!/^https?:\/\//i.test(trimmedUrl)) {
+      setLiveError(isHindi ? 'सही http:// या https:// मीटिंग लिंक दर्ज करें।' : 'Enter a valid http:// or https:// meeting URL.');
+      return;
+    }
+    setLiveError(null);
+    setIsSavingLive(true);
+    try {
+      const scheduledIso = new Date(`${liveDate}T${liveTime || '10:00'}:00`).toISOString();
+      const sessionCode = `LIVE-${Date.now().toString().slice(-4)}`;
+      await apiClient.post(API_ENDPOINTS.TEACHING.ONLINE_CLASSES, {
+        session_code: sessionCode,
+        title: liveTitle.trim(),
+        class_section_label: normalizeClassLabel(liveClass) || liveClass,
+        subject_name: liveSubject,
+        teacher_name: currentUser?.full_name || 'Faculty',
+        scheduled_start: scheduledIso,
+        duration_minutes: Math.max(10, parseInt(liveDuration, 10) || 45),
+        meeting_url: trimmedUrl,
+        status: 'Scheduled',
+      });
+      await loadLiveSessions();
+      const savedTitle = liveTitle.trim();
+      setIsNewLiveOpen(false);
+      setActiveTab('live');
+      addNotification({
+        title: isHindi ? 'लाइव क्लास शेड्यूल हुई' : 'Live Class Scheduled',
+        description: isHindi ? `"${savedTitle}" जुड़ गया।` : `"${savedTitle}" is ready to start.`,
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'सेव करने में विफल' : 'Schedule Failed',
+        description: err instanceof Error ? err.message : 'Unable to schedule live class.',
+        type: 'error',
+      });
+    } finally {
+      setIsSavingLive(false);
+    }
+  };
+
+  const handleStartOrJoinLive = async (session: LiveClassSessionItem) => {
+    const safeUrl = /^https?:\/\//i.test(session.meetingUrl) ? session.meetingUrl : '';
+    if (!safeUrl) {
+      addNotification({
+        title: isHindi ? 'मीटिंग लिंक उपलब्ध नहीं है' : 'Meeting Link Missing',
+        description: isHindi ? 'कृपया पहले मीटिंग लिंक जोड़ें।' : 'No valid meeting URL is configured for this session.',
+        type: 'error',
+      });
+      return;
+    }
+    if (session.status === 'Scheduled') {
+      try {
+        await apiClient.patch(API_ENDPOINTS.TEACHING.ONLINE_CLASS_DETAIL(session.id), {
+          status: 'Live',
+        });
+        setLiveSessions((prev) =>
+          prev.map((s) => (s.id === session.id ? { ...s, status: 'Live' } : s))
+        );
+      } catch {
+        // Still allow opening the room even if status update fails transiently
+      }
+    }
+    window.open(safeUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleUpdateLiveStatus = async (
+    session: LiveClassSessionItem,
+    nextStatus: LiveClassSessionItem['status']
+  ) => {
+    try {
+      await apiClient.patch(API_ENDPOINTS.TEACHING.ONLINE_CLASS_DETAIL(session.id), {
+        status: nextStatus,
+      });
+      setLiveSessions((prev) =>
+        prev.map((s) => (s.id === session.id ? { ...s, status: nextStatus } : s))
+      );
+      addNotification({
+        title: isHindi ? 'क्लास स्टेटस अपडेट हुआ' : 'Session Updated',
+        description: `${session.title} → ${nextStatus}`,
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'अपडेट विफल' : 'Update Failed',
+        description: err instanceof Error ? err.message : 'Unable to update live session.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleConfirmDeleteLive = async () => {
+    if (!deleteLiveTarget || isDeletingLive) return;
+    setIsDeletingLive(true);
+    try {
+      await apiClient.delete(API_ENDPOINTS.TEACHING.ONLINE_CLASS_DETAIL(deleteLiveTarget.id));
+      addNotification({
+        title: isHindi ? 'लाइव क्लास हटाई गई' : 'Live Class Removed',
+        description: deleteLiveTarget.title,
+        type: 'success',
+      });
+      setDeleteLiveTarget(null);
+      await loadLiveSessions();
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'हटाने में विफल' : 'Delete Failed',
+        description: err instanceof Error ? err.message : 'Unable to remove live class.',
+        type: 'error',
+      });
+    } finally {
+      setIsDeletingLive(false);
+    }
   };
 
   const handleCreatePlan = async (e?: React.FormEvent) => {
@@ -428,6 +655,20 @@ function TeachingPage() {
               <NotebookPen className="h-3.5 w-3.5" />
               {isHindi ? 'टीचिंग डायरी' : 'Teaching Diary'}
             </button>
+            <button
+              type="button"
+              id="tab-live"
+              onClick={() => setActiveTab('live')}
+              className={cn(
+                'px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer',
+                activeTab === 'live'
+                  ? 'bg-white text-foreground shadow-xs border border-border/80'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <Video className="h-3.5 w-3.5" />
+              {isHindi ? 'लाइव क्लासेज' : 'Live Classes'}
+            </button>
           </div>
         </div>
 
@@ -452,7 +693,7 @@ function TeachingPage() {
             >
               {isHindi ? 'न्यू लेसन प्लान' : 'New Lesson Plan'}
             </VFButton>
-          ) : (
+          ) : activeTab === 'diary' ? (
             <VFButton
               size="sm"
               onClick={openNewDiary}
@@ -460,6 +701,15 @@ function TeachingPage() {
               leftIcon={<Plus className="h-3.5 w-3.5" />}
             >
               {isHindi ? 'डायरी लॉग जोड़ें' : 'Log Today’s Class'}
+            </VFButton>
+          ) : (
+            <VFButton
+              size="sm"
+              onClick={openNewLive}
+              className="h-8 px-3.5 text-xs font-bold shadow-xs rounded-[4px]"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              {isHindi ? 'लाइव क्लास शेड्यूल करें' : 'Schedule Live Class'}
             </VFButton>
           )}
         </div>
@@ -663,6 +913,252 @@ function TeachingPage() {
           )}
         </div>
       )}
+
+      {/* ──────────────────────────────────────────────────────────────────────────
+          TAB 3: LIVE CLASSES (Online Teaching Rooms)
+          ────────────────────────────────────────────────────────────────────────── */}
+      {activeTab === 'live' && (
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+          {filteredLiveSessions.length === 0 ? (
+            <VFEmptyState
+              compact
+              icon={<Video className="h-5 w-5" />}
+              title={isHindi ? 'कोई लाइव क्लास शेड्यूल नहीं है' : 'No Live Classes Scheduled'}
+              description={
+                isHindi
+                  ? 'ऑनलाइन क्लास लेने के लिए एक नया रूम (Jitsi, Google Meet या Zoom लिंक) शेड्यूल करें।'
+                  : 'Schedule an online class with an instant Jitsi room or paste your Google Meet / Zoom link.'
+              }
+              primaryAction={{
+                label: isHindi ? 'लाइव क्लास शेड्यूल करें' : 'Schedule Live Class',
+                onClick: openNewLive,
+              }}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {filteredLiveSessions.map((session) => {
+                const liveBadgeVariant =
+                  session.status === 'Live'
+                    ? 'success'
+                    : session.status === 'Scheduled'
+                      ? 'info'
+                      : session.status === 'Cancelled'
+                        ? 'danger'
+                        : 'default';
+                return (
+                  <div
+                    key={session.id}
+                    className="bg-white border border-border rounded-[4px] p-4 flex flex-col gap-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <VFBadge variant="outline" className="text-[11px] font-bold px-2 py-0.5 h-5 rounded-[3px]">
+                          {session.classLabel}
+                        </VFBadge>
+                        <span className="text-xs font-semibold text-foreground">{session.subject}</span>
+                        <span className="font-mono text-[11px] text-muted-foreground">{session.sessionCode}</span>
+                      </div>
+                      <VFBadge variant={liveBadgeVariant} className="text-[11px] px-2 py-0.5 h-5 rounded-[3px] shrink-0">
+                        {session.status}
+                      </VFBadge>
+                    </div>
+
+                    <h3 className="text-sm font-bold text-foreground">{session.title}</h3>
+
+                    <div className="flex items-center gap-4 flex-wrap text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1.5 font-mono">
+                        <Calendar className="h-3.5 w-3.5 text-primary" />
+                        {formatDateTimeDisplay(session.scheduledStart)}
+                      </span>
+                      <span className="flex items-center gap-1.5 font-mono">
+                        <Clock className="h-3.5 w-3.5 text-primary" />
+                        {session.durationMinutes} {isHindi ? 'मिनट' : 'mins'}
+                      </span>
+                    </div>
+
+                    {session.meetingUrl && (
+                      <div className="flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 border border-border/70 rounded-[4px] px-2.5 py-1.5 truncate">
+                        <Link2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        <span className="truncate font-mono">{session.meetingUrl}</span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-border/70 mt-auto">
+                      <div className="flex items-center gap-2">
+                        <VFButton
+                          size="sm"
+                          variant={session.status === 'Completed' ? 'outline' : 'primary'}
+                          className="h-8 rounded-[4px] font-bold"
+                          leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
+                          onClick={() => handleStartOrJoinLive(session)}
+                        >
+                          {session.status === 'Live'
+                            ? isHindi ? 'क्लास में जुड़ें' : 'Join Live'
+                            : session.status === 'Completed'
+                              ? isHindi ? 'लिंक खोलें' : 'Open Link'
+                              : isHindi ? 'लाइव शुरू करें' : 'Start Live'}
+                        </VFButton>
+                        {session.status !== 'Completed' && (
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            className="h-8 rounded-[4px]"
+                            leftIcon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />}
+                            onClick={() => handleUpdateLiveStatus(session, 'Completed')}
+                          >
+                            {isHindi ? 'पूर्ण करें' : 'Complete'}
+                          </VFButton>
+                        )}
+                      </div>
+
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-rose-700 border-rose-200 hover:bg-rose-50 rounded-[4px]"
+                        leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                        onClick={() => setDeleteLiveTarget(session)}
+                      >
+                        {isHindi ? 'हटाएं' : 'Remove'}
+                      </VFButton>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Schedule Live Class Drawer ── */}
+      <VFDrawer
+        isOpen={isNewLiveOpen}
+        onClose={() => setIsNewLiveOpen(false)}
+        title={isHindi ? 'लाइव क्लास शेड्यूल करें' : 'Schedule Live Class'}
+        description={
+          isHindi
+            ? 'ऑनलाइन सत्र की जानकारी दर्ज करें और Jitsi रूम बनाएं या अपना मीटिंग लिंक पेस्ट करें'
+            : 'Set session details and generate an instant Jitsi room or paste your Google Meet / Zoom link'
+        }
+        className="max-w-md"
+        bodyClassName="p-4 sm:p-5"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton
+              variant="outline"
+              size="sm"
+              onClick={() => setIsNewLiveOpen(false)}
+              className="rounded-[4px]"
+            >
+              {t('action.cancel')}
+            </VFButton>
+            <VFButton
+              variant="primary"
+              size="sm"
+              onClick={() => handleCreateLiveClass()}
+              disabled={!liveTitle.trim() || isSavingLive}
+              className="rounded-[4px] font-bold"
+            >
+              {isSavingLive
+                ? (isHindi ? 'सेव हो रहा है...' : 'Saving...')
+                : (isHindi ? 'क्लास शेड्यूल करें' : 'Save Live Class')}
+            </VFButton>
+          </div>
+        }
+      >
+        <form onSubmit={handleCreateLiveClass} className="space-y-3.5">
+          <VFInput
+            label={isHindi ? 'क्लास शीर्षक *' : 'Session Title *'}
+            value={liveTitle}
+            onChange={(e) => setLiveTitle(e.target.value)}
+            placeholder="e.g. Algebra Doubt Clearing Session"
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <VFSelect
+              label={isHindi ? 'क्लास' : 'Class'}
+              size="sm"
+              value={liveClass}
+              onChange={(e) => setLiveClass(String(e.target.value))}
+              options={classOptions}
+            />
+            <VFSelect
+              label={isHindi ? 'सब्जेक्ट' : 'Subject'}
+              size="sm"
+              value={liveSubject}
+              onChange={(e) => setLiveSubject(String(e.target.value))}
+              options={subjectOptions}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-foreground">
+                {isHindi ? 'तारीख' : 'Date'}
+              </label>
+              <VFDatePicker
+                size="sm"
+                placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
+                value={liveDate}
+                onChange={(e) => setLiveDate(e.target.value)}
+              />
+            </div>
+            <VFInput
+              label={isHindi ? 'शुरू होने का समय' : 'Start Time'}
+              type="time"
+              value={liveTime}
+              onChange={(e) => setLiveTime(e.target.value)}
+            />
+          </div>
+
+          <VFInput
+            label={isHindi ? 'अवधि (मिनट)' : 'Duration (mins)'}
+            type="number"
+            min="10"
+            max="180"
+            value={liveDuration}
+            onChange={(e) => setLiveDuration(e.target.value)}
+          />
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-foreground">
+                {isHindi ? 'मीटिंग लिंक' : 'Meeting URL'}
+              </label>
+              <VFButton
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-[11px] rounded-[4px]"
+                leftIcon={<Video className="h-3 w-3 text-primary" />}
+                onClick={() => {
+                  setLiveUrl(generateJitsiUrl(liveTitle || liveSubject, liveClass));
+                  setLiveError(null);
+                }}
+              >
+                {isHindi ? 'Jitsi रूम बनाएं' : 'Generate Jitsi Room'}
+              </VFButton>
+            </div>
+            <VFInput
+              value={liveUrl}
+              onChange={(e) => {
+                setLiveUrl(e.target.value);
+                if (liveError) setLiveError(null);
+              }}
+              placeholder="https://meet.jit.si/... or Google Meet / Zoom URL"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              {isHindi
+                ? 'खाली छोड़ने पर तुरंत एक नया Jitsi रूम लिंक बन जाएगा (बिना लॉगिन के)।'
+                : 'Leave blank to auto-create an instant Jitsi room (no account needed).'}
+            </p>
+            {liveError && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {liveError}
+              </p>
+            )}
+          </div>
+        </form>
+      </VFDrawer>
 
       {/* ── Create Lesson Plan Drawer ── */}
       <VFDrawer
@@ -876,6 +1372,22 @@ function TeachingPage() {
         confirmLabel={isHindi ? 'हटाएं' : 'Remove'}
         variant="danger"
         isLoading={isDeleting}
+      />
+
+      {/* ── Delete Live Class Confirm Modal ── */}
+      <VFConfirmDialog
+        isOpen={Boolean(deleteLiveTarget)}
+        onClose={() => setDeleteLiveTarget(null)}
+        onConfirm={handleConfirmDeleteLive}
+        title={isHindi ? 'लाइव क्लास हटाएं?' : 'Remove Live Class?'}
+        description={
+          deleteLiveTarget
+            ? `"${deleteLiveTarget.title}" will be removed from your live classes schedule.`
+            : ''
+        }
+        confirmLabel={isHindi ? 'हटाएं' : 'Remove'}
+        variant="danger"
+        isLoading={isDeletingLive}
       />
     </VFPageContainer>
   );
