@@ -22,7 +22,7 @@ import {
   VFInput,
   VFLoadingTable,
   VFPageContainer,
-  VFPageHeader,
+  VFPageToolbar,
   VFSearchBar,
   VFSelect,
   VFStatCard,
@@ -496,18 +496,11 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   if (!isAuthor && !isStudent) {
     return (
       <VFPageContainer>
-        <VFPageHeader
-          title={tr('Online Exams', 'ऑनलाइन परीक्षाएँ')}
-          description={tr(
-            'Timed multiple-choice examinations',
-            'समयबद्ध बहुविकल्पीय परीक्षाएँ',
-          )}
-        />
         <VFEmptyState
           title={tr('Access Restricted', 'पहुँच सीमित')}
           description={tr(
-            'Online exams are available to staff, school administrators, and students.',
-            'ऑनलाइन परीक्षाएँ केवल स्टाफ, स्कूल प्रशासक और विद्यार्थियों के लिए उपलब्ध हैं।',
+            'Online tests and quizzes are available to staff, school administrators, and students.',
+            'ऑनलाइन टेस्ट व क्विज़ केवल स्टाफ, स्कूल प्रशासक और विद्यार्थियों के लिए उपलब्ध हैं।',
           )}
         />
       </VFPageContainer>
@@ -516,97 +509,94 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
 
   return (
     <VFPageContainer>
-      <VFPageHeader
-        title={tr('Tests & Quizzes', 'ऑनलाइन टेस्ट और क्विज़')}
-        description={
-          isAuthor
-            ? tr(
-                'Create timed online tests and quick class quizzes. Formal exam papers live under Examinations.',
-                'समयबद्ध ऑनलाइन टेस्ट और क्विज़ बनाएँ। औपचारिक परीक्षा प्रश्न पत्र परीक्षा अनुभाग में सेट करें।',
-              )
-            : tr(
-                'Take timed online tests and quick quizzes, and review released scores.',
-                'समयबद्ध ऑनलाइन टेस्ट व क्विज़ दें और जारी परिणाम देखें।',
-              )
-        }
-        actions={
-          <div className="flex items-center gap-2 flex-wrap">
-            {(!isAuthor || authorTab === 'exams') && (
+      <VFPageToolbar>
+        {isAuthor ? (
+          <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[4px] border border-border/70">
+            {([
+              {
+                id: 'exams',
+                label: tr('Tests & Quizzes', 'टेस्ट और क्विज़'),
+                icon: <ClipboardCheck className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'question-bank',
+                label: tr('Question Bank', 'प्रश्न बैंक'),
+                icon: <BookOpen className="h-3.5 w-3.5" />,
+              },
+            ] as const).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setAuthorTab(item.id)}
+                className={`px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  authorTab === item.id
+                    ? 'bg-white text-foreground shadow-xs border border-border/80'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div />
+        )}
+
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {(!isAuthor || authorTab === 'exams') && (
+            <VFButton
+              variant="outline"
+              size="sm"
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              isLoading={examsQuery.isFetching}
+              onClick={() => {
+                void examsQuery.refetch();
+              }}
+            >
+              {tr('Refresh', 'रीफ्रेश')}
+            </VFButton>
+          )}
+          {isAuthor && (
+            <>
               <VFButton
-                variant="outline"
+                variant={showCreateForm && authorTab === 'exams' && composerKind === 'quiz' ? 'primary' : 'outline'}
                 size="sm"
-                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-                isLoading={examsQuery.isFetching}
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
                 onClick={() => {
-                  void examsQuery.refetch();
+                  setAuthorTab('exams');
+                  setComposerKind('quiz');
+                  setComposerDuration('15');
+                  setShowCreateForm(true);
+                  setActionError(null);
                 }}
               >
-                {tr('Refresh', 'रीफ्रेश')}
+                {tr('New Quiz', 'नया क्विज़')}
               </VFButton>
-            )}
-            {isAuthor && (
-              <>
-                <VFButton
-                  variant={showCreateForm && authorTab === 'exams' && composerKind === 'quiz' ? 'primary' : 'outline'}
-                  size="sm"
-                  leftIcon={<Plus className="h-3.5 w-3.5" />}
-                  onClick={() => {
+              <VFButton
+                variant={showCreateForm && authorTab === 'exams' && composerKind === 'test' ? 'outline' : 'primary'}
+                size="sm"
+                leftIcon={<FilePlus2 className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  if (authorTab !== 'exams' || !showCreateForm || composerKind !== 'test') {
                     setAuthorTab('exams');
-                    setComposerKind('quiz');
-                    setComposerDuration('15');
+                    setComposerKind('test');
+                    setComposerDuration('30');
                     setShowCreateForm(true);
-                    setActionError(null);
-                  }}
-                >
-                  {tr('New Quiz', 'नया क्विज़')}
-                </VFButton>
-                <VFButton
-                  variant={showCreateForm && authorTab === 'exams' && composerKind === 'test' ? 'outline' : 'primary'}
-                  size="sm"
-                  leftIcon={<FilePlus2 className="h-3.5 w-3.5" />}
-                  onClick={() => {
-                    if (authorTab !== 'exams' || !showCreateForm || composerKind !== 'test') {
-                      setAuthorTab('exams');
-                      setComposerKind('test');
-                      setComposerDuration('30');
-                      setShowCreateForm(true);
-                    } else {
-                      setShowCreateForm(false);
-                    }
-                    setActionError(null);
-                  }}
-                >
-                  {showCreateForm && authorTab === 'exams' && composerKind === 'test'
-                    ? tr('Close Builder', 'निर्माता बंद करें')
-                    : tr('New Test', 'नया टेस्ट')}
-                </VFButton>
-              </>
-            )}
-          </div>
-        }
-      />
-
-      {isAuthor && (
-        <VFTabs
-          variant="underline"
-          activeTabId={authorTab}
-          onTabChange={(id) => setAuthorTab(id as AuthorWorkspaceTab)}
-          items={[
-            {
-              id: 'exams',
-              label: tr('Tests & Quizzes', 'टेस्ट और क्विज़'),
-              icon: <ClipboardCheck className="h-4 w-4" />,
-              content: null,
-            },
-            {
-              id: 'question-bank',
-              label: tr('Question Bank', 'प्रश्न बैंक'),
-              icon: <BookOpen className="h-4 w-4" />,
-              content: null,
-            },
-          ]}
-        />
-      )}
+                  } else {
+                    setShowCreateForm(false);
+                  }
+                  setActionError(null);
+                }}
+              >
+                {showCreateForm && authorTab === 'exams' && composerKind === 'test'
+                  ? tr('Close Builder', 'निर्माता बंद करें')
+                  : tr('New Test', 'नया टेस्ट')}
+              </VFButton>
+            </>
+          )}
+        </div>
+      </VFPageToolbar>
 
       {isAuthor && authorTab === 'question-bank' ? (
         <QuestionBankPanel

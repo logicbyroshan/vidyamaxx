@@ -8,7 +8,6 @@ import {
   VFDialog,
   VFEmptyState,
   VFPageContainer,
-  VFPageHeader,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -167,16 +166,6 @@ function ProfilePage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <VFPageHeader
-        className="shrink-0 pb-1"
-        title={isHindi ? 'मेरी प्रोफ़ाइल' : 'My Profile'}
-        description={
-          isHindi
-            ? 'खाता विवरण, भाषा प्राथमिकता, भूमिका नियंत्रण और सत्र सुरक्षा।'
-            : 'Account details, language preference, assigned roles, and session control.'
-        }
-      />
-
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
         <div className="max-w-4xl grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Identity Card */}
