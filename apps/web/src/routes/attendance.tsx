@@ -1082,7 +1082,7 @@ function AttendancePage() {
   ];
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer className="overflow-y-auto no-scrollbar">
       {/* 4 Actionable Attendance KPI Stat Cards (Fixed Top) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4 shrink-0">
         <VFStatCard

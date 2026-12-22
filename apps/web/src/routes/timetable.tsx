@@ -683,11 +683,11 @@ function TimetablePage() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer className="overflow-hidden">
       {/* ═══════════════════════════════════════════════════════════════════════
           1. MASTER CLASS SCHEDULE TOOLBAR & SLEEK DARK GRID (FULL HEIGHT)
           ═══════════════════════════════════════════════════════════════════════ */}
-      <div className="flex-1 min-h-0 flex flex-col space-y-3 sm:space-y-3.5 lg:space-y-4">
+      <div className="flex-1 min-h-0 flex flex-col space-y-2.5 overflow-hidden">
         {/* Action Toolbar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-[4px] border border-slate-200 shadow-xs shrink-0">
           <div className="flex items-center gap-2 flex-wrap">

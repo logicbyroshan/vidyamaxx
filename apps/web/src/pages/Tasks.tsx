@@ -196,8 +196,9 @@ function TasksWorkspace({ scope }: { scope: string }) {
   };
 
   return (
-    <VFPageContainer>
+    <VFPageContainer className="overflow-hidden">
       <VFPageHeader
+        className="shrink-0 pb-1"
         title={tr('My Tasks & Reminders', 'मेरे कार्य और रिमाइंडर')}
         description={tr(
           'Personal staff task list, due-date reminders, and overdue tracking for the active branch.',
@@ -216,7 +217,7 @@ function TasksWorkspace({ scope }: { scope: string }) {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 shrink-0">
         <VFStatCard
           title={tr('Pending Tasks', 'लंबित कार्य')}
           value={stats.pending}
@@ -237,7 +238,7 @@ function TasksWorkspace({ scope }: { scope: string }) {
         />
       </div>
 
-      <VFCard>
+      <VFCard className="shrink-0">
         <VFCardHeader>
           <VFCardTitle>{tr('Add Task or Reminder', 'नया कार्य या रिमाइंडर जोड़ें')}</VFCardTitle>
         </VFCardHeader>
@@ -282,8 +283,8 @@ function TasksWorkspace({ scope }: { scope: string }) {
         </VFCardContent>
       </VFCard>
 
-      <VFCard>
-        <VFCardContent className="space-y-4 pt-4">
+      <VFCard className="flex-1 min-h-0 flex flex-col">
+        <VFCardContent className="space-y-3 pt-4 flex-1 min-h-0 flex flex-col overflow-hidden">
           <VFTabs
             activeTabId={activeTab}
             onTabChange={(id) => setActiveTab(id as FilterTab)}
@@ -324,7 +325,7 @@ function TasksWorkspace({ scope }: { scope: string }) {
               }
             />
           ) : (
-            <div className="divide-y divide-border rounded-[4px] border border-border">
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar divide-y divide-border rounded-[4px] border border-border">
               {filteredTasks.map((task) => {
                 const isOverdue = !task.done && task.due_date < todayIso;
                 const isDueToday = !task.done && task.due_date === todayIso;

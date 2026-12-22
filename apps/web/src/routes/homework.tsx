@@ -352,7 +352,7 @@ function HomeworkPage() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer className="overflow-hidden">
 
       {/* ── SINGLE UNIFIED HEADER ──────────────────────────── */}
       <div className="p-2.5 rounded-[4px] bg-white border border-border/80 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0 shadow-xs">
@@ -553,7 +553,7 @@ function HomeworkPage() {
       {activeTab === 'assign' && (
         <div className="flex-1 min-h-0 flex flex-col">
           {/* Rich Text Editor */}
-          <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 flex flex-col">
+          <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-y-auto no-scrollbar">
             {/* Toolbar */}
             <div className="flex items-center gap-0.5 px-3 py-2 border-b border-border/70 bg-slate-100 shrink-0">
               <span className="text-[10px] font-semibold text-muted-foreground mr-2 hidden sm:inline">Format</span>
@@ -679,8 +679,8 @@ function HomeworkPage() {
           TAB 2 — REVIEW: All classes homework table
           ══════════════════════════════════════════ */}
       {activeTab === 'review' && !detailHW && (
-        <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 flex flex-col overflow-hidden">
-          <VFTable className="w-full text-xs border-0 rounded-none" containerClassName="border-0 rounded-none flex-1 min-h-0">
+        <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden">
+          <VFTable className="w-full text-xs border-0 rounded-none" containerClassName="border-0 rounded-none flex-1 min-h-0 overflow-y-auto no-scrollbar">
             <VFTableHead className="bg-slate-100 sticky top-0 z-10">
               <VFTableRow>
                 <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-28 text-center" align="center">Code</VFTableHeaderCell>

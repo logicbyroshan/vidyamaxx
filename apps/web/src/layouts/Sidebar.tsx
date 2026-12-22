@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
-import { cn, VFAvatar } from '@vidyafloww/ui';
+import { cn, VFAvatar, VFButton, VFCheckbox, VFDialog } from '@vidyafloww/ui';
 import {
   BarChart3,
   UserPlus,
@@ -42,6 +42,11 @@ import { hasCombinedPlatformScope, useGlobalStore } from '../stores/globalStore'
 import { useTranslation } from '../hooks/useTranslation';
 import { TranslationKey } from '../lib/i18n';
 import { canAccessRoute, getUserTypeLabel } from '@vidyafloww/constants';
+import {
+  ALWAYS_ENABLED_MODULE_IDS,
+  setDisabledModules,
+  useSchoolDisabledModules,
+} from '../lib/schoolModules';
 
 interface NavItem {
   id: string;
@@ -122,8 +127,9 @@ const NAVIGATION_GROUPS: NavGroup[] = [
 ];
 
 export function Sidebar() {
-  const { sidebarExpanded, currentUser, activeMembership, memberships, responsibilities } = useGlobalStore();
+  const { sidebarExpanded, currentUser, activeMembership, memberships, responsibilities, addNotification } = useGlobalStore();
   const { t, lang } = useTranslation();
+  const isHindi = lang === 'hi';
   const location = useLocation();
 
   const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
@@ -131,39 +137,60 @@ export function Sidebar() {
   const roleLabel = getUserTypeLabel(userType);
 
   const combined = hasCombinedPlatformScope(activeMembership, memberships);
+  const canManageModules =
+    userType === 'SCHOOL_ADMIN' || userType === 'SUPER_ADMIN' || combined;
+  const moduleScopeId = activeMembership?.school_id || 'platform';
+  const disabledModules = useSchoolDisabledModules(moduleScopeId);
+
+  const [isModuleDialogOpen, setIsModuleDialogOpen] = useState(false);
+  const [draftDisabled, setDraftDisabled] = useState<string[]>([]);
+
   const allowedGroups = NAVIGATION_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => canAccessRoute(item.route, userType, responsibilities) ||
-      (combined && ['/license', '/settings', '/security', '/audit'].includes(item.route))),
+    items: group.items.filter(
+      (item) =>
+        canAccessRoute(item.route, userType, responsibilities) ||
+        (combined && ['/license', '/settings', '/security', '/audit'].includes(item.route))
+    ),
   })).filter((group) => group.items.length > 0);
-  const [showCatalog, setShowCatalog] = useState(false);
-  const [preferences, setPreferences] = useState<Record<string, string[]>>({});
-  const scope = activeMembership?.id ?? '';
-  const storageKey = 'vidyafloww:workspace-modules:' + scope;
-  const defaults = userType.startsWith('SUPER_')
-    ? ['statistics', 'reports', 'license', 'settings', 'security', 'audit']
-    : userType === 'SCHOOL_ADMIN' || userType === 'SCHOOL_EXECUTIVE'
-      ? ['students', 'teachers', 'attendance', 'timetable', 'admissions', 'finance', 'reports', 'statistics', ...(combined ? ['license', 'settings', 'security', 'audit'] : [])]
-      : userType === 'STAFF'
-        ? ['attendance', 'timetable', 'teaching', 'homework', 'tasks', 'leave']
-        : userType === 'PARENT'
-          ? ['attendance', 'homework', 'messages', 'forms', 'reports']
-          : ['timetable', 'attendance', 'homework', 'online-exams', 'messages'];
-  let saved: unknown;
-  if (scope) {
-    try { saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null'); } catch { saved = null; }
-  }
-  const pinned = preferences[scope] ?? (Array.isArray(saved) ? saved : defaults);
-  const visibleGroups = allowedGroups.map((group) => ({
+
+  // Every role sees ALL features allowed for their role (unless disabled for the school by an admin).
+  // Only SCHOOL_ADMIN / SUPER_ADMIN can check/uncheck module visibility.
+  const visibleGroups = allowedGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => ALWAYS_ENABLED_MODULE_IDS.has(item.id) || !disabledModules.includes(item.id)
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  const configurableGroups = NAVIGATION_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => showCatalog || item.id === 'dashboard' || pinned.includes(item.id)),
+    items: group.items.filter((item) => !ALWAYS_ENABLED_MODULE_IDS.has(item.id)),
   })).filter((group) => group.items.length > 0);
-  function togglePin(id: string) {
-    const next = pinned.includes(id) ? pinned.filter((item) => item !== id) : [...pinned, id];
-    setPreferences((current) => ({ ...current, [scope]: next }));
-    if (scope) {
-      try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* session preferences still work */ }
-    }
+
+  function openModuleSettings() {
+    setDraftDisabled(disabledModules);
+    setIsModuleDialogOpen(true);
+  }
+
+  function toggleDraftModule(id: string) {
+    setDraftDisabled((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  function saveModuleSettings() {
+    setDisabledModules(moduleScopeId, draftDisabled);
+    setIsModuleDialogOpen(false);
+    addNotification({
+      title: isHindi ? 'मॉड्यूल सेटिंग्स सेव हुईं' : 'Module Visibility Updated',
+      description: isHindi
+        ? 'चयनित मॉड्यूल सभी भूमिकाओं के लिए अपडेट किए गए।'
+        : 'Selected school modules updated for all roles.',
+      type: 'success',
+    });
   }
 
   // Compact sidebar widths; 57px collapsed = 56px interior + 1px border-r for exact integer left/right symmetry
@@ -201,7 +228,7 @@ export function Sidebar() {
       </div>
 
       {/* ── NAV LIST ── px-2.5 (10px) left & right + 36px (h-9) square item = 56px interior */}
-      <div className="flex-1 overflow-y-auto no-scrollbar py-2.5 px-2.5">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar py-2.5 px-2.5">
         {visibleGroups.map((group, groupIdx) => (
           <div key={groupIdx}>
             {/* Divider between navigation groups */}
@@ -219,8 +246,8 @@ export function Sidebar() {
                     : location.pathname.startsWith(item.route);
 
                 return (
-                  <div key={item.id} className="flex min-w-0 items-center">
                   <Link
+                    key={item.id}
                     to={item.route === '/' ? '/dashboard' : item.route}
                     title={!sidebarExpanded ? label : undefined}
                     className={cn(
@@ -251,12 +278,6 @@ export function Sidebar() {
                       {label}
                     </span>
                   </Link>
-                  {showCatalog && sidebarExpanded && item.id !== 'dashboard' && (
-                    <input type="checkbox" className="mr-1 shrink-0" checked={pinned.includes(item.id)}
-                      aria-label={lang === 'hi' ? `${label} साइडबार में दिखाएँ` : `Show ${label} in sidebar`}
-                      onChange={() => togglePin(item.id)} />
-                  )}
-                  </div>
                 );
               })}
             </div>
@@ -266,12 +287,19 @@ export function Sidebar() {
 
       {/* ── BOTTOM USER PROFILE CARD ── px-2.5 (10px) + px-[2px] keeps 32px avatar centered at 12px left & right */}
       <div className="border-t border-border bg-card shrink-0 py-2.5 px-2.5">
-        <button type="button" aria-pressed={showCatalog} onClick={() => setShowCatalog((show) => !show)}
-          className="mb-2 flex h-9 w-full items-center gap-2 rounded-[4px] px-2 text-sm text-foreground hover:bg-muted"
-          title={lang === 'hi' ? 'मॉड्यूल सेटिंग' : 'Module settings'}>
-          <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {sidebarExpanded && (lang === 'hi' ? 'मॉड्यूल सेटिंग' : 'Module settings')}
-        </button>
+        {canManageModules && (
+          <button
+            type="button"
+            onClick={openModuleSettings}
+            className="mb-2 flex h-9 w-full items-center gap-2 rounded-[4px] px-2 text-xs font-semibold text-foreground hover:bg-slate-100/80 border border-transparent hover:border-border transition-colors cursor-pointer"
+            title={isHindi ? 'मॉड्यूल सेटिंग्स' : 'Module settings'}
+          >
+            <Settings className="h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
+            {sidebarExpanded && (
+              <span className="truncate">{isHindi ? 'मॉड्यूल सेटिंग्स' : 'Module settings'}</span>
+            )}
+          </button>
+        )}
         {canAccessRoute('/settings', userType, responsibilities) ? (
           <Link
             to="/settings"
@@ -320,6 +348,82 @@ export function Sidebar() {
           </div>
         )}
       </div>
+
+      {canManageModules && (
+        <VFDialog
+          isOpen={isModuleDialogOpen}
+          onClose={() => setIsModuleDialogOpen(false)}
+          title={isHindi ? 'स्कूल मॉड्यूल एक्सेस नियंत्रण' : 'School Module Visibility'}
+          description={
+            isHindi
+              ? 'चुनें कि इस स्कूल में शिक्षकों, छात्रों और कर्मचारियों को कौन-से मॉड्यूल दिखेंगे।'
+              : 'Check or uncheck which modules should be enabled and visible for users in this school.'
+          }
+          className="max-w-2xl"
+          footerActions={
+            <div className="flex items-center justify-between w-full">
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="rounded-[4px]"
+                onClick={() => setDraftDisabled([])}
+              >
+                {isHindi ? 'सभी चालू करें' : 'Enable All'}
+              </VFButton>
+              <div className="flex items-center gap-2">
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  className="rounded-[4px]"
+                  onClick={() => setIsModuleDialogOpen(false)}
+                >
+                  {isHindi ? 'रद्द करें' : 'Cancel'}
+                </VFButton>
+                <VFButton
+                  size="sm"
+                  className="rounded-[4px] font-bold"
+                  onClick={saveModuleSettings}
+                >
+                  {isHindi ? 'सेव करें' : 'Save Changes'}
+                </VFButton>
+              </div>
+            </div>
+          }
+        >
+          <div className="max-h-[380px] overflow-y-auto no-scrollbar space-y-4 pr-1">
+            {configurableGroups.map((group) => (
+              <div key={group.id} className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border pb-1">
+                  {group.id.replace(/-/g, ' ')}
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {group.items.map((item) => {
+                    const checked = !draftDisabled.includes(item.id);
+                    const label = t(item.labelKey);
+                    return (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          'rounded-[4px] border px-2.5 py-2 transition-colors',
+                          checked
+                            ? 'bg-emerald-50/50 border-emerald-200'
+                            : 'bg-slate-50 border-border opacity-75'
+                        )}
+                      >
+                        <VFCheckbox
+                          label={label}
+                          checked={checked}
+                          onChange={() => toggleDraftModule(item.id)}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </VFDialog>
+      )}
     </aside>
   );
 }
