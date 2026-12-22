@@ -394,11 +394,11 @@ class ReportsListCreateView(APIView):
     serializer_class = GeneratedReportSerializer
 
     def get_permissions(self):
-        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [HasWorkDivisionAccess()]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = GeneratedReportRecord.objects.for_school(request.school.id)
+        qs = GeneratedReportRecord.objects.for_school(request.school.id).for_branch(request.branch.id if request.branch else None)
         payload = GeneratedReportSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
@@ -418,7 +418,10 @@ class ReportsListCreateView(APIView):
                 "compliance": StatutoryComplianceFiling.objects.for_school(request.school.id),
             }
             qs = domain_querysets.get(domain)
-            data["row_count"] = qs.count() if qs is not None else 0
+            data["row_count"] = (
+                qs.for_branch(request.branch.id if request.branch else None).count()
+                if qs is not None else 0
+            )
 
         serializer = GeneratedReportSerializer(data=data)
         serializer.is_valid(raise_exception=True)

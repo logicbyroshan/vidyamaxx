@@ -74,7 +74,8 @@ Web paths correspond to files under [routes](../apps/web/src/routes). Backend na
 The Gemini source audit covered module routes against Students, Attendance and Timetable. Follow-up changes align the Hostel switcher and Transport section spacing, remove nested vertical table scrolling from Integrations, and hide survey creation from roles without create access. The school analytics assistant is restricted to administrative roles.
 
 - [ ] Verify heading alignment and scroll ownership in signed-in browser sessions across all module routes, including long tables and empty states.
-- [ ] Reconcile role-specific reporting, complaints and inventory routes with backend access and audit branch scoping for remaining institutional data.
+- [x] Match reporting, complaints and purchasing navigation to role permissions. Families can submit and track their own complaints. Authorized inventory staff can open lifecycle tabs, and purchase orders remain principal-only. Report sample downloads are labeled and do not create report history.
+- [ ] Verify complaint and inventory actions in each signed-in browser role, including staff with view-only grants. Implement exports backed by actual school data and verify remaining institutional branch scoping.
 
 - [ ] In the school portal, verify a principal with an active Platform Owner membership in the same tenant sees the governance modules while retaining the Principal label. Disable that owner membership and verify access is removed.
 - [ ] Open Module settings in the sidebar. Verify the catalog shows authorized modules and pin changes apply only to the current membership on this browser.

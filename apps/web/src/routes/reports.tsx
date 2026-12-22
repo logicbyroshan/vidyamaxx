@@ -464,7 +464,7 @@ function ReportsPage() {
       return;
     }
 
-    const filenameBase = domainDef.defaultFilename;
+    const filenameBase = `sample-${domainDef.defaultFilename}`;
     const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
     if (selectedFormat === 'csv') {
@@ -508,26 +508,6 @@ function ReportsPage() {
       downloadBlob(htmlData, `${filenameBase}.html`, 'text/html');
     }
 
-    // Persist generated report metadata to Django backend (/api/v1/analytics/reports/)
-    const reportCode = `EXP-${selectedDomain.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-4)}`;
-    const reportTitle = `${domainDef.labelEn} (${selectedFormat.toUpperCase()})`;
-    apiClient
-      .post(API_ENDPOINTS.ANALYTICS.REPORTS, {
-        report_code: reportCode,
-        domain: selectedDomain,
-        title: reportTitle,
-        export_format: selectedFormat,
-        row_count: rows.length,
-      })
-      .then(() => loadReports())
-      .catch(() => {
-        addNotification({
-          title: 'Catalog Sync Notice',
-          description: 'File downloaded locally, but report history could not be saved to server.',
-          type: 'warning',
-        });
-      });
-
     setIsDrawerOpen(false);
     addNotification({
       title: isHindi ? 'रिपोर्ट सफलतापूर्वक डाउनलोड की गई' : 'Report Exported Successfully',
@@ -542,10 +522,10 @@ function ReportsPage() {
     const rows = SAMPLE_DATA[item.domain] ?? [];
     const activeColumns = domainDef.columns;
     const fmt = (item.format || 'CSV').toLowerCase();
-    let filename = `${domainDef.defaultFilename}.csv`;
+    let filename = `sample-${domainDef.defaultFilename}.csv`;
 
     if (fmt === 'json') {
-      filename = `${domainDef.defaultFilename}.json`;
+      filename = `sample-${domainDef.defaultFilename}.json`;
       const jsonData = JSON.stringify(
         {
           institution: schoolProfile.name || 'VidyaFloww International Academy',
@@ -560,7 +540,7 @@ function ReportsPage() {
       );
       downloadBlob(jsonData, filename, 'application/json');
     } else if (fmt === 'html') {
-      filename = `${domainDef.defaultFilename}.html`;
+      filename = `sample-${domainDef.defaultFilename}.html`;
       const htmlData = generatePrintableHTML(domainDef.labelEn, activeColumns, rows, {
         session: activeSession,
         date: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
@@ -657,8 +637,8 @@ function ReportsPage() {
             size="icon"
             variant="outline"
             className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-100 border-border text-foreground shadow-xs shrink-0"
-            title={isHindi ? 'डाउनलोड' : 'Download Report'}
-            aria-label={isHindi ? 'डाउनलोड' : 'Download Report'}
+            title={isHindi ? 'नमूना डाउनलोड करें' : 'Download sample'}
+            aria-label={isHindi ? 'नमूना डाउनलोड करें' : 'Download sample'}
             onClick={() => handleInstantRowExport(r)}
           >
             <Download className="h-3.5 w-3.5" />
@@ -680,6 +660,9 @@ function ReportsPage() {
 
   return (
     <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+      <p className="text-sm text-muted-foreground">
+        {isHindi ? 'डाउनलोड में केवल नमूना डेटा है।' : 'Downloads contain sample data only.'}
+      </p>
       {/* 1. Main Reports Table with Custom Drawer Trigger */}
       <VFDataTable
         columns={reportColumns}

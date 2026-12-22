@@ -171,7 +171,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/timetable', ROLES.PARENT)).toBe(true);
     expect(canAccessRoute('/homework', ROLES.PARENT)).toBe(true);
     expect(canAccessRoute('/messages', ROLES.PARENT)).toBe(true);
-    expect(canAccessRoute('/reports', ROLES.PARENT)).toBe(true);
+    expect(canAccessRoute('/reports', ROLES.PARENT)).toBe(false);
     expect(canAccessRoute('/students', ROLES.PARENT)).toBe(false);
     expect(canAccessRoute('/examinations', ROLES.PARENT)).toBe(false);
     expect(canAccessRoute('/accounting', ROLES.PARENT)).toBe(false);

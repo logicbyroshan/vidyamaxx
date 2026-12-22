@@ -42,8 +42,16 @@ interface GrievanceTicket {
 }
 
 function ComplaintsManagementPage() {
+  const membership = useGlobalStore((state) => state.activeMembership);
+  const branch = useGlobalStore((state) => state.activeBranchId);
+  return <ComplaintsWorkspace key={`${membership?.id ?? ''}:${branch ?? ''}`} />;
+}
+
+function ComplaintsWorkspace() {
   const { t, lang } = useTranslation();
-  const { addNotification } = useGlobalStore();
+  const { activeMembership, addNotification, hasDivisionAccess } = useGlobalStore();
+  const isFamily = activeMembership?.user_type === 'PARENT' || activeMembership?.user_type === 'STUDENT';
+  const canResolve = hasDivisionAccess('complaints_grievances', 'edit');
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
@@ -128,7 +136,7 @@ function ComplaintsManagementPage() {
 
   const handleLodgeSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!ticketSubject.trim() || !complainantName.trim()) {
+    if (!ticketSubject.trim() || (!isFamily && !complainantName.trim())) {
       addNotification({
         title: isHindi ? 'आवश्यक फ़ील्ड खाली हैं' : 'Required Fields Missing',
         description: isHindi ? 'कृपया शिकायतकर्ता का नाम और विषय दर्ज करें।' : 'Please enter both complainant name and subject summary.',
@@ -144,8 +152,7 @@ function ComplaintsManagementPage() {
     try {
       await apiClient.post(API_ENDPOINTS.ENGAGEMENT.COMPLAINTS, {
         ticket_number: ticketNo,
-        complainant_type: complainantType,
-        complainant_name: complainantName.trim(),
+        ...(!isFamily && { complainant_type: complainantType, complainant_name: complainantName.trim() }),
         category: ticketCategory,
         subject: ticketSubject.trim(),
         description: ticketDesc.trim() || 'Details provided to grievance cell.',
@@ -176,6 +183,7 @@ function ComplaintsManagementPage() {
   };
 
   const handleMarkResolved = async (id: string): Promise<boolean> => {
+    if (!canResolve) return false;
     const uuid = backendIdByCode[id] ?? id;
     try {
       await apiClient.patch(API_ENDPOINTS.ENGAGEMENT.COMPLAINT_DETAIL(uuid), {
@@ -472,7 +480,7 @@ function ComplaintsManagementPage() {
                         <Clock className="h-3.5 w-3.5" />
                         SLA: {item.expectedSLA}
                       </span>
-                      <VFButton
+                      {canResolve && <VFButton
                         size="sm"
                         variant="success"
                         className="h-7 px-3 text-xs rounded-[3px] font-bold"
@@ -480,7 +488,7 @@ function ComplaintsManagementPage() {
                         onClick={() => handleMarkResolved(item.id)}
                       >
                         {isHindi ? 'समाधान करें' : 'Mark Resolved'}
-                      </VFButton>
+                      </VFButton>}
                     </div>
                   </div>
                 ))
@@ -569,7 +577,7 @@ function ComplaintsManagementPage() {
             </VFButton>
             <VFButton
               size="sm"
-              disabled={!complainantName.trim() || !ticketSubject.trim() || isSubmittingTicket}
+              disabled={(!isFamily && !complainantName.trim()) || !ticketSubject.trim() || isSubmittingTicket}
               onClick={() => handleLodgeSubmit()}
               className="rounded-[3px]"
             >
@@ -581,7 +589,7 @@ function ComplaintsManagementPage() {
         }
       >
         <form onSubmit={handleLodgeSubmit} className="space-y-3 py-1 text-xs">
-          <div className="grid grid-cols-2 gap-2">
+          {!isFamily && <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="block text-muted-foreground font-semibold mb-1">
                 {isHindi ? 'शिकायतकर्ता प्रकार' : 'Complainant Type'}
@@ -610,7 +618,7 @@ function ComplaintsManagementPage() {
                 className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
               />
             </div>
-          </div>
+          </div>}
 
           <div className="grid grid-cols-2 gap-2">
             <div>
@@ -692,7 +700,7 @@ function ComplaintsManagementPage() {
                 {viewingTicket.status}
               </VFBadge>
               <div className="flex items-center gap-2">
-                {viewingTicket.status !== 'Resolved' && (
+                {canResolve && viewingTicket.status !== 'Resolved' && (
                   <VFButton
                     size="sm"
                     variant="success"

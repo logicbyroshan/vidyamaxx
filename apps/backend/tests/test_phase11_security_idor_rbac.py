@@ -29,6 +29,29 @@ def _auth_client(user: User, school: School | None = None) -> APIClient:
 
 @pytest.mark.django_db
 class TestPhase11SecurityIDORAndRBAC:
+    def test_family_complaints_are_private_and_cannot_be_resolved_by_submitter(self):
+        (tenant, school, principal), _ = self._setup_two_tenants()
+        parent = User.objects.create(email="parent-fixture@example.invalid", full_name="Parent Fixture")
+        other = User.objects.create(email="other-fixture@example.invalid", full_name="Other Fixture")
+        for user in (parent, other):
+            Membership.objects.create(user=user, tenant=tenant, school=school, user_type=UserType.PARENT)
+        url = "/api/v1/engagement/complaints/"
+        client = _auth_client(parent, school)
+        created = client.post(url, {
+            "ticket_number": "TEST-TICKET",
+            "subject": "Transport question",
+            "status": "Resolved",
+            "complainant_name": "Another person",
+        }, format="json")
+        assert created.status_code == 201
+        ticket = created.data["data"]
+        assert ticket["status"] == "Open"
+        assert ticket["complainant_name"] == parent.full_name
+        assert len(client.get(url).data["results"]) == 1
+        assert _auth_client(other, school).get(url).data["results"] == []
+        assert len(_auth_client(principal, school).get(url).data["results"]) == 1
+        assert client.patch(f"{url}{ticket['id']}/", {"status": "Resolved"}, format="json").status_code == 403
+
     def test_principal_can_open_platform_subscription_only_with_same_tenant_owner_role(self):
         (tenant, school, principal), (other_tenant, _, _) = self._setup_two_tenants()
         client = _auth_client(principal, school)
