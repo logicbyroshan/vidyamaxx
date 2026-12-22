@@ -51,8 +51,8 @@ function ComplaintsManagementPage() {
 function ComplaintsWorkspace() {
   const { t, lang } = useTranslation();
   const { activeMembership, addNotification, hasDivisionAccess } = useGlobalStore();
-  const isFamily = activeMembership?.user_type === 'PARENT' || activeMembership?.user_type === 'STUDENT';
-  const canResolve = hasDivisionAccess('complaints_grievances', 'edit');
+  const isFamily = activeMembership?.user_type === 'PARENT' || activeMembership?.user_type === 'STUDENT' || activeMembership?.user_type === 'STAFF';
+  const canResolve = activeMembership?.user_type !== 'STAFF' && hasDivisionAccess('complaints_grievances', 'edit');
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
@@ -211,7 +211,7 @@ function ComplaintsWorkspace() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer>
       {/* ── SINGLE UNIFIED TOOLBAR & HEADER ── */}
       <VFPageToolbar className="flex-wrap items-center justify-between gap-2.5">
         {/* Left: Tabs & Inline Dropdown Filters */}

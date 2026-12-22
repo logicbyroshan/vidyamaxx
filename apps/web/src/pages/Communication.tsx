@@ -30,7 +30,8 @@ export default function Communication() {
   if (!membership?.school_id) return null;
 
   const scopeKey = [membership.id, membership.school_id, branch].join('/');
-  const canEditCommunication = hasDivisionAccess('communication', 'edit');
+  const isTeacher = membership.user_type === 'STAFF';
+  const canEditCommunication = !isTeacher && hasDivisionAccess('communication', 'edit');
 
   return (
     <CommunicationHub
@@ -38,6 +39,7 @@ export default function Communication() {
       scopeKey={scopeKey}
       scope={[membership.id, membership.school_id, branch]}
       canEditCommunication={canEditCommunication}
+      isTeacher={isTeacher}
     />
   );
 }
@@ -46,29 +48,27 @@ function CommunicationHub({
   scopeKey,
   scope,
   canEditCommunication,
+  isTeacher,
 }: {
   scopeKey: string;
   scope: (string | null)[];
   canEditCommunication: boolean;
+  isTeacher: boolean;
 }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const [activeTab, setActiveTab] = useState<string>('circulars');
 
-  return (
-    <VFPageContainer className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-foreground">
-          {t('Communication', 'संचार')}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t(
-            'Publish school circulars and test consent-aware notification delivery & retry workflows locally.',
-            'स्कूल सूचनाएँ प्रकाशित करें और सहमति-आधारित सूचना डिलीवरी व पुनः प्रयास कार्यप्रवाह का स्थानीय रूप से परीक्षण करें।',
-          )}
-        </p>
-      </div>
+  if (isTeacher) {
+    return (
+      <VFPageContainer>
+        <CircularsBoard scope={scope} readOnly />
+      </VFPageContainer>
+    );
+  }
 
+  return (
+    <VFPageContainer>
       <VFTabs
         variant="underline"
         activeTabId={activeTab}
@@ -97,7 +97,7 @@ function CommunicationHub({
   );
 }
 
-function CircularsBoard({ scope }: { scope: (string | null)[] }) {
+function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[]; readOnly?: boolean }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const [search, setSearch] = useState('');
@@ -147,7 +147,8 @@ function CircularsBoard({ scope }: { scope: (string | null)[] }) {
       .includes(search.trim().toLowerCase()),
   );
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+    <div className={readOnly ? 'space-y-3' : 'grid grid-cols-1 items-start gap-4 lg:grid-cols-3'}>
+      {!readOnly && (
       <VFCard title={t('New in-app circular', 'नई ऐप सूचना')}>
         <form
           noValidate
@@ -231,7 +232,8 @@ function CircularsBoard({ scope }: { scope: (string | null)[] }) {
           )}
         </form>
       </VFCard>
-      <VFCard className="lg:col-span-2" title={t('Circular register', 'सूचना रजिस्टर')}>
+      )}
+      <VFCard className={readOnly ? undefined : 'lg:col-span-2'} title={readOnly ? t('Announcements & Circulars', 'घोषणाएँ और सूचनाएँ') : t('Circular register', 'सूचना रजिस्टर')}>
         <input
           type="search"
           value={search}

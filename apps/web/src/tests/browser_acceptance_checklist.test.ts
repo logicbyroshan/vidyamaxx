@@ -136,7 +136,9 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/purchasing', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/library', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/operations', ROLES.STAFF, resp)).toBe(false);
-    expect(canAccessRoute('/communication', ROLES.STAFF, resp)).toBe(false);
+    expect(canAccessRoute('/communication', ROLES.STAFF, resp)).toBe(true);
+    expect(canAccessRoute('/complaints', ROLES.STAFF, resp)).toBe(true);
+    expect(canAccessRoute('/reports', ROLES.STAFF, resp)).toBe(true);
     expect(canAccessRoute('/admissions', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/transport', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/teachers', ROLES.STAFF, resp)).toBe(false);
@@ -167,7 +169,9 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/library', ROLES.STAFF, [])).toBe(false);
     expect(canAccessRoute('/finance', ROLES.STAFF, [])).toBe(false);
     expect(canAccessRoute('/purchasing', ROLES.STAFF, [])).toBe(false);
-    expect(canAccessRoute('/communication', ROLES.STAFF, [])).toBe(false);
+    expect(canAccessRoute('/communication', ROLES.STAFF, [])).toBe(true);
+    expect(canAccessRoute('/complaints', ROLES.STAFF, [])).toBe(true);
+    expect(canAccessRoute('/reports', ROLES.STAFF, [])).toBe(true);
     expect(canAccessRoute('/operations', ROLES.STAFF, [])).toBe(false);
     expect(canAccessRoute('/admissions', ROLES.STAFF, [])).toBe(false);
 

@@ -171,11 +171,14 @@ class CircularBroadcastListCreateView(APIView):
     work_division = WorkDivision.COMMUNICATION
     serializer_class = CircularBroadcastSerializer
 
-    permission_classes = [HasWorkDivisionAccess]
+    def get_permissions(self):
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         qs = CircularBroadcast.objects.for_school(request.school.id)
+        if membership.user_type == UserType.STAFF:
+            qs = qs.filter(status__iexact="Published", audience__in=["All", "Teachers", "Staff", "Faculty"])
         payload = CircularBroadcastSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
@@ -239,8 +242,8 @@ class GrievanceTicketListCreateView(APIView):
     def get_permissions(self):
         return [IsAuthenticatedTenantMember()]
 
-    def _is_family(self, request):
-        if request.membership.user_type in (UserType.PARENT, UserType.STUDENT):
+    def _is_self_scoped(self, request):
+        if request.membership.user_type in (UserType.PARENT, UserType.STUDENT, UserType.STAFF):
             return True
         if not HasWorkDivisionAccess().has_permission(request, self):
             raise PermissionDenied()
@@ -248,9 +251,9 @@ class GrievanceTicketListCreateView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        family = self._is_family(request)
+        self_scoped = self._is_self_scoped(request)
         qs = GrievanceTicket.objects.for_school(request.school.id).for_branch(request.branch.id if request.branch else None)
-        if family:
+        if self_scoped:
             qs = qs.filter(created_by_id=request.user.id)
         status_param = request.query_params.get("status")
         if status_param:
@@ -261,10 +264,17 @@ class GrievanceTicketListCreateView(APIView):
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         data = request.data.copy()
-        if self._is_family(request):
+        if self._is_self_scoped(request):
+            complainant_type = (
+                "Parent"
+                if membership.user_type == UserType.PARENT
+                else "Student"
+                if membership.user_type == UserType.STUDENT
+                else "Faculty"
+            )
             data.update(
                 complainant_name=request.user.full_name,
-                complainant_type="Parent" if membership.user_type == UserType.PARENT else "Student",
+                complainant_type=complainant_type,
                 status="Open",
                 assigned_officer="Administrative Desk",
                 resolution_notes="",

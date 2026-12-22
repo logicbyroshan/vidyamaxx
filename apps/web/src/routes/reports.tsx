@@ -339,6 +339,10 @@ const INITIAL_CATALOG: ReportCatalogItem[] = [
 
 function ReportsPage() {
   const { addNotification, activeSession, schoolProfile, activeMembership } = useGlobalStore();
+  const isTeacher = activeMembership?.user_type === 'STAFF';
+  const allowedDomains: DomainType[] = isTeacher
+    ? ['students', 'attendance', 'examinations']
+    : (Object.keys(DOMAINS) as DomainType[]);
   const [liveDomain, setLiveDomain] = React.useState<DomainType>('students');
   const [livePending, setLivePending] = React.useState(false);
   const canExportLive = Boolean(activeMembership?.school_id &&
@@ -565,11 +569,51 @@ function ReportsPage() {
     });
   };
 
-  // Filter catalog list
+  // Filter catalog list (strictly own-class domains for Teachers)
   const filteredCatalog = React.useMemo(() => {
-    if (categoryFilter === 'All') return reports;
-    return reports.filter((r) => r.domain === categoryFilter);
-  }, [reports, categoryFilter]);
+    const scoped = isTeacher
+      ? reports.filter((r) => allowedDomains.includes(r.domain))
+      : reports;
+    if (categoryFilter === 'All') return scoped;
+    return scoped.filter((r) => r.domain === categoryFilter);
+  }, [reports, categoryFilter, isTeacher]);
+
+  const handleTeacherClassExport = async () => {
+    setLivePending(true);
+    try {
+      let endpoint: string = API_ENDPOINTS.STUDENTS.LIST;
+      if (liveDomain === 'attendance') endpoint = API_ENDPOINTS.ATTENDANCE.RECORDS;
+      else if (liveDomain === 'examinations') endpoint = '/api/v1/examinations/marks/';
+      const res = await apiClient.get(endpoint);
+      const rows = extractApiList<Record<string, unknown>>(res);
+      if (rows.length === 0) {
+        addNotification({
+          title: isHindi ? 'कोई रिकॉर्ड नहीं मिला' : 'No records found',
+          description: isHindi ? 'आपकी क्लास के लिए अभी कोई डेटा उपलब्ध नहीं है।' : 'No class records are available to export yet.',
+          type: 'info',
+        });
+        return;
+      }
+      const cols = Object.keys(rows[0]).filter((k) => !['id', 'student', 'examination'].includes(k));
+      const csv = [
+        cols.map((c) => escapeCsvCell(c)).join(','),
+        ...rows.map((r) => cols.map((c) => escapeCsvCell(String(r[c] ?? ''))).join(',')),
+      ].join('\n');
+      downloadBlob(csv, `my-class-${liveDomain}.csv`, 'text/csv;charset=utf-8');
+      addNotification({
+        title: isHindi ? 'क्लास रिपोर्ट डाउनलोड हुई' : 'Class Report Downloaded',
+        description: `Exported ${rows.length} ${liveDomain} record(s).`,
+        type: 'success',
+      });
+    } catch {
+      addNotification({
+        title: isHindi ? 'रिपोर्ट डाउनलोड नहीं हुई' : 'Report download failed',
+        type: 'error',
+      });
+    } finally {
+      setLivePending(false);
+    }
+  };
 
   const reportColumns = [
     {
@@ -663,41 +707,54 @@ function ReportsPage() {
   ];
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
-      {canExportLive && (
-        <div className="flex flex-wrap items-end gap-2 rounded-[4px] border border-border bg-card p-3">
+    <VFPageContainer>
+      {(canExportLive || isTeacher) && (
+        <div className="flex flex-wrap items-end gap-2 rounded-[4px] border border-border bg-white p-2.5 shrink-0">
           <VFSelect
-            label={isHindi ? 'स्कूल रिपोर्ट' : 'School report'}
+            size="sm"
+            label={isTeacher ? (isHindi ? 'मेरी क्लास रिपोर्ट' : 'My class report') : (isHindi ? 'स्कूल रिपोर्ट' : 'School report')}
             value={liveDomain}
-            options={(Object.keys(DOMAINS) as DomainType[]).map((domain) => ({
+            options={allowedDomains.map((domain) => ({
               value: domain,
               label: isHindi ? DOMAINS[domain].labelHi : DOMAINS[domain].labelEn,
             }))}
             onChange={(event) => setLiveDomain(event.target.value as typeof liveDomain)}
           />
-          <VFButton disabled={livePending} onClick={async () => {
-            setLivePending(true);
-            try {
-              const { data } = await apiClient.get<string>('/api/v1/analytics/reports/export/', {
-                params: { domain: liveDomain }, responseType: 'text',
-              });
-              downloadBlob(data, `school-${liveDomain}.csv`, 'text/csv;charset=utf-8');
-            } catch {
-              addNotification({
-                title: isHindi ? 'रिपोर्ट डाउनलोड नहीं हुई' : 'Report download failed',
-                type: 'error',
-              });
-            } finally {
-              setLivePending(false);
-            }
-          }}>
-            {isHindi ? 'स्कूल डेटा CSV' : 'Download school data CSV'}
+          <VFButton
+            size="sm"
+            disabled={livePending}
+            onClick={async () => {
+              if (isTeacher) {
+                await handleTeacherClassExport();
+                return;
+              }
+              setLivePending(true);
+              try {
+                const { data } = await apiClient.get<string>('/api/v1/analytics/reports/export/', {
+                  params: { domain: liveDomain }, responseType: 'text',
+                });
+                downloadBlob(data, `school-${liveDomain}.csv`, 'text/csv;charset=utf-8');
+              } catch {
+                addNotification({
+                  title: isHindi ? 'रिपोर्ट डाउनलोड नहीं हुई' : 'Report download failed',
+                  type: 'error',
+                });
+              } finally {
+                setLivePending(false);
+              }
+            }}
+          >
+            {isTeacher
+              ? (isHindi ? 'क्लास डेटा CSV' : 'Download my class CSV')
+              : (isHindi ? 'स्कूल डेटा CSV' : 'Download school data CSV')}
           </VFButton>
         </div>
       )}
-      <p className="text-sm text-muted-foreground">
-        {isHindi ? 'नीचे के कस्टम डाउनलोड में नमूना डेटा है।' : 'Custom downloads below contain sample data.'}
-      </p>
+      {!isTeacher && (
+        <p className="text-xs text-muted-foreground">
+          {isHindi ? 'नीचे के कस्टम डाउनलोड में नमूना डेटा है।' : 'Custom downloads below contain sample data.'}
+        </p>
+      )}
       {/* 1. Main Reports Table with Custom Drawer Trigger */}
       <VFDataTable
         columns={reportColumns}
@@ -709,15 +766,24 @@ function ReportsPage() {
               size="sm"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(String(e.target.value))}
-              options={[
-                { label: isHindi ? 'सभी श्रेणियां' : 'All Domains', value: 'All' },
-                { label: isHindi ? 'स्टूडेंट डायरेक्टरी' : 'Student Master', value: 'students' },
-                { label: isHindi ? 'फीस लेजर' : 'Fee Ledgers', value: 'fees' },
-                { label: isHindi ? 'अटेंडेंस' : 'Attendance', value: 'attendance' },
-                { label: isHindi ? 'एग्जाम्स & मार्क्स' : 'Examinations', value: 'examinations' },
-                { label: isHindi ? 'फैकल्टी वर्कलोड' : 'Faculty Workload', value: 'faculty' },
-                { label: isHindi ? 'टीसी व कंप्लायंस' : 'TC & Compliance', value: 'compliance' },
-              ]}
+              options={
+                isTeacher
+                  ? [
+                      { label: isHindi ? 'सभी क्लास रिपोर्ट' : 'All Class Reports', value: 'All' },
+                      { label: isHindi ? 'स्टूडेंट डायरेक्टरी' : 'Student Master', value: 'students' },
+                      { label: isHindi ? 'अटेंडेंस' : 'Attendance', value: 'attendance' },
+                      { label: isHindi ? 'एग्जाम्स & मार्क्स' : 'Examinations', value: 'examinations' },
+                    ]
+                  : [
+                      { label: isHindi ? 'सभी श्रेणियां' : 'All Domains', value: 'All' },
+                      { label: isHindi ? 'स्टूडेंट डायरेक्टरी' : 'Student Master', value: 'students' },
+                      { label: isHindi ? 'फीस लेजर' : 'Fee Ledgers', value: 'fees' },
+                      { label: isHindi ? 'अटेंडेंस' : 'Attendance', value: 'attendance' },
+                      { label: isHindi ? 'एग्जाम्स & मार्क्स' : 'Examinations', value: 'examinations' },
+                      { label: isHindi ? 'फैकल्टी वर्कलोड' : 'Faculty Workload', value: 'faculty' },
+                      { label: isHindi ? 'टीसी व कंप्लायंस' : 'TC & Compliance', value: 'compliance' },
+                    ]
+              }
               className="w-44 sm:w-48 bg-white border-border h-8 text-xs rounded-[4px]"
             />
 
