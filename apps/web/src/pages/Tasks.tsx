@@ -15,20 +15,24 @@ import {
   VFPageToolbar,
   VFSearchBar,
   VFSelect,
+  VFTextarea,
   cn,
 } from '@vidyafloww/ui';
 import {
   AlertTriangle,
+  AlignLeft,
   ArrowLeft,
   ArrowRight,
   Calendar,
   CheckCircle2,
   ClipboardList,
   Clock,
+  Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
   Trash2,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
@@ -39,6 +43,7 @@ type TaskStatus = 'todo' | 'in_progress' | 'done';
 interface TaskItem {
   id: string;
   title: string;
+  description?: string;
   due_date: string;
   status?: TaskStatus;
   done: boolean;
@@ -89,11 +94,18 @@ function TasksKanban({ scope }: { scope: string }) {
   const queryKey = ['operations-tasks', scope];
   const todayIso = getTodayIso();
 
-  const [title, setTitle] = useState('');
-  const [dueDate, setDueDate] = useState(todayIso);
-  const [initialStatus, setInitialStatus] = useState<TaskStatus>('todo');
-  const [formError, setFormError] = useState<string | null>(null);
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  // Trello-style inline quick-add per status column (title only)
+  const [addingInCol, setAddingInCol] = useState<TaskStatus | null>(null);
+  const [quickTitle, setQuickTitle] = useState('');
+
+  // Full task editor Drawer (opened by clicking any card)
+  const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editDueDate, setEditDueDate] = useState(todayIso);
+  const [editStatus, setEditStatus] = useState<TaskStatus>('todo');
+  const [editError, setEditError] = useState<string | null>(null);
+
   const [search, setSearch] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<TaskItem | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -110,45 +122,48 @@ function TasksKanban({ scope }: { scope: string }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (payload: { title: string; due_date: string; status: TaskStatus }) => {
-      await apiClient.post(TASKS_URL, {
-        ...payload,
+    mutationFn: async (payload: { title: string; status: TaskStatus }) => {
+      const res = await apiClient.post<TaskItem>(TASKS_URL, {
+        title: payload.title,
+        description: '',
+        due_date: getTodayIso(),
+        status: payload.status,
         done: payload.status === 'done',
       });
+      return res.data;
     },
     onSuccess: () => {
-      setTitle('');
-      setDueDate(getTodayIso());
-      setInitialStatus('todo');
-      setFormError(null);
-      setIsAddOpen(false);
-      toast.success(tr('Task added', 'कार्य जोड़ा गया'));
+      setQuickTitle('');
+      setAddingInCol(null);
+      toast.success(tr('Task created', 'कार्य बन गया'));
     },
     onError: () => {
-      toast.error(tr('Failed to add task', 'कार्य जोड़ने में विफल'));
+      toast.error(tr('Failed to create task', 'कार्य बनाने में विफल'));
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey });
     },
   });
 
-  const statusMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: TaskStatus }) => {
+  const updateMutation = useMutation({
+    mutationFn: async (payload: {
+      id: string;
+      title?: string;
+      description?: string;
+      due_date?: string;
+      status: TaskStatus;
+    }) => {
+      const { id, ...body } = payload;
       await apiClient.patch(`${TASKS_URL}${id}/`, {
-        status,
-        done: status === 'done',
+        ...body,
+        done: body.status === 'done',
       });
     },
-    onSuccess: (_data, vars) => {
-      const labels: Record<TaskStatus, string> = {
-        todo: tr('Moved to To Do', 'करने हेतु में भेजा गया'),
-        in_progress: tr('Moved to In Progress', 'प्रगति पर में भेजा गया'),
-        done: tr('Moved to Completed', 'पूर्ण में भेजा गया'),
-      };
-      toast.success(labels[vars.status]);
+    onSuccess: () => {
+      toast.success(tr('Task updated', 'कार्य अपडेट हुआ'));
     },
     onError: () => {
-      toast.error(tr('Failed to update task status', 'कार्य स्थिति अपडेट करने में विफल'));
+      toast.error(tr('Failed to update task', 'कार्य अपडेट करने में विफल'));
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey });
@@ -161,6 +176,7 @@ function TasksKanban({ scope }: { scope: string }) {
     },
     onSuccess: () => {
       setDeleteTarget(null);
+      setEditingTask(null);
       toast.success(tr('Task deleted', 'कार्य हटाया गया'));
     },
     onError: () => {
@@ -171,13 +187,55 @@ function TasksKanban({ scope }: { scope: string }) {
     },
   });
 
+  const openTaskDrawer = (task: TaskItem) => {
+    setEditingTask(task);
+    setEditTitle(task.title);
+    setEditDescription(task.description ?? '');
+    setEditDueDate(task.due_date || getTodayIso());
+    setEditStatus(getTaskStatus(task));
+    setEditError(null);
+  };
+
+  const handleQuickAddSubmit = (status: TaskStatus) => {
+    const cleaned = quickTitle.trim();
+    if (!cleaned || createMutation.isPending) return;
+    createMutation.mutate({ title: cleaned, status });
+  };
+
+  const handleSaveDrawer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTask) return;
+    const cleaned = editTitle.trim();
+    if (!cleaned) {
+      setEditError(tr('Task title is required.', 'कार्य शीर्षक आवश्यक है।'));
+      return;
+    }
+    if (!ISO_DATE_RE.test(editDueDate)) {
+      setEditError(tr('Select a valid due date.', 'मान्य नियत तिथि चुनें।'));
+      return;
+    }
+    updateMutation.mutate(
+      {
+        id: editingTask.id,
+        title: cleaned,
+        description: editDescription.trim(),
+        due_date: editDueDate,
+        status: editStatus,
+      },
+      { onSuccess: () => setEditingTask(null) }
+    );
+  };
+
   const tasks = tasksQuery.data ?? [];
 
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return tasks;
     return tasks.filter(
-      (task) => task.title.toLowerCase().includes(q) || task.due_date.includes(q)
+      (task) =>
+        task.title.toLowerCase().includes(q) ||
+        (task.description || '').toLowerCase().includes(q) ||
+        task.due_date.includes(q)
     );
   }, [tasks, search]);
 
@@ -198,7 +256,7 @@ function TasksKanban({ scope }: { scope: string }) {
         id: 'todo' as const,
         dropStatus: 'todo' as TaskStatus,
         title: tr('To Do', 'करने हेतु'),
-        icon: <ClipboardList className="h-4 w-4 text-slate-600 shrink-0" />,
+        icon: <ClipboardList className="h-4 w-4 text-slate-700 shrink-0" />,
         headerCls: 'bg-slate-100 border-slate-200 text-slate-800',
         badgeCls: 'bg-white text-slate-700 border-slate-300',
         items: filteredTasks
@@ -231,20 +289,6 @@ function TasksKanban({ scope }: { scope: string }) {
     [filteredTasks, todayIso, lang]
   );
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = title.trim();
-    if (!cleaned) {
-      setFormError(tr('Task title is required.', 'कार्य शीर्षक आवश्यक है।'));
-      return;
-    }
-    if (!ISO_DATE_RE.test(dueDate)) {
-      setFormError(tr('Choose a valid due date.', 'सही नियत तिथि चुनें।'));
-      return;
-    }
-    createMutation.mutate({ title: cleaned, due_date: dueDate, status: initialStatus });
-  };
-
   const handleDropOnColumn = (targetStatus: TaskStatus | null) => {
     setDropTargetCol(null);
     if (!draggingId || !targetStatus) {
@@ -255,35 +299,35 @@ function TasksKanban({ scope }: { scope: string }) {
     setDraggingId(null);
     if (!task) return;
     if (getTaskStatus(task) !== targetStatus) {
-      statusMutation.mutate({ id: task.id, status: targetStatus });
+      updateMutation.mutate({ id: task.id, status: targetStatus });
     }
   };
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Unified Compact Toolbar */}
+      {/* Minimal Toolbar — creation lives inside each column (Trello-style) */}
       <VFPageToolbar>
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-8 w-8 rounded-[4px] bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-9 w-9 rounded-[4px] bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
             <ClipboardList className="h-4 w-4 text-primary" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-sm font-black text-foreground leading-none truncate">
+            <h1 className="text-base font-black text-slate-900 leading-tight truncate">
               {tr('My tasks', 'मेरे कार्य')}
             </h1>
-            <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+            <p className="text-xs text-muted-foreground truncate mt-0.5">
               {tr(
-                'Move tasks across To Do, In Progress, and Completed.',
-                'कार्य को करने हेतु, प्रगति पर और पूर्ण के बीच स्थानांतरित करें।'
+                'Add a card directly in any column. Click a card to edit date, status & notes.',
+                'किसी भी कॉलम में सीधे कार्ड जोड़ें। तिथि, स्थिति व नोट्स के लिए कार्ड पर क्लिक करें।'
               )}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
+        <div className="flex items-center gap-2.5 flex-wrap shrink-0">
           <VFSearchBar
             size="sm"
-            className="w-52"
+            className="w-56"
             value={search}
             onSearch={setSearch}
             placeholder={tr('Search tasks…', 'कार्य खोजें…')}
@@ -299,22 +343,10 @@ function TasksKanban({ scope }: { scope: string }) {
           >
             {tr('Refresh', 'रीफ़्रेश')}
           </VFButton>
-          <VFButton
-            size="sm"
-            className="h-8 rounded-[4px] font-bold"
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-            onClick={() => {
-              setFormError(null);
-              setInitialStatus('todo');
-              setIsAddOpen(true);
-            }}
-          >
-            {tr('Add Task', 'नया कार्य')}
-          </VFButton>
         </div>
       </VFPageToolbar>
 
-      {/* 4-Column Kanban Board: Overdue | To Do | In Progress | Completed */}
+      {/* 4-Column Trello-Style Kanban Board */}
       {tasksQuery.isError ? (
         <div
           role="alert"
@@ -327,9 +359,10 @@ function TasksKanban({ scope }: { scope: string }) {
           <VFLoadingTable rows={5} cols={4} />
         </VFCard>
       ) : (
-        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 overflow-hidden">
           {columns.map((col) => {
             const isDropActive = dropTargetCol === col.id && col.dropStatus !== null;
+            const isAddingHere = col.dropStatus !== null && addingInCol === col.dropStatus;
             return (
               <div
                 key={col.id}
@@ -346,20 +379,20 @@ function TasksKanban({ scope }: { scope: string }) {
                   handleDropOnColumn(col.dropStatus);
                 }}
                 className={cn(
-                  'flex flex-col min-h-0 h-full rounded-[4px] border bg-slate-50/80 transition-colors overflow-hidden',
+                  'flex flex-col min-h-0 h-full rounded-[4px] border bg-slate-100/80 transition-colors overflow-hidden',
                   isDropActive ? 'border-primary ring-2 ring-primary/15' : 'border-border'
                 )}
               >
                 {/* Column Header */}
                 <div
                   className={cn(
-                    'flex items-center justify-between px-3 py-2 border-b shrink-0',
+                    'flex items-center justify-between px-3.5 py-2.5 border-b shrink-0',
                     col.headerCls
                   )}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {col.icon}
-                    <span className="text-xs font-black uppercase tracking-wide truncate">
+                    <span className="text-xs font-extrabold uppercase tracking-wide truncate">
                       {col.title}
                     </span>
                   </div>
@@ -375,10 +408,10 @@ function TasksKanban({ scope }: { scope: string }) {
 
                 {/* Scrollable Cards Stack */}
                 <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 space-y-2.5">
-                  {col.items.length === 0 ? (
+                  {col.items.length === 0 && !isAddingHere ? (
                     <VFEmptyState
                       compact
-                      className="h-full min-h-[140px]"
+                      className="min-h-[130px]"
                       icon={col.icon}
                       title={
                         col.id === 'overdue'
@@ -392,11 +425,9 @@ function TasksKanban({ scope }: { scope: string }) {
                       description={
                         col.id === 'overdue'
                           ? tr('All due dates are on track.', 'सभी नियत तिथियाँ समय पर हैं।')
-                          : col.id === 'todo'
-                          ? tr('Add a task or drag one back here.', 'नया कार्य जोड़ें या यहाँ ड्रैग करें।')
-                          : col.id === 'in_progress'
-                          ? tr('Drag a card here or click Start.', 'कार्ड यहाँ ड्रैग करें या शुरू करें दबाएं।')
-                          : tr('Completed tasks will appear here.', 'पूर्ण कार्य यहाँ दिखेंगे।')
+                          : col.id === 'done'
+                          ? tr('Completed tasks appear here.', 'पूर्ण कार्य यहाँ दिखेंगे।')
+                          : tr('Use + Add task below to create one.', 'नीचे + कार्य जोड़ें से नया कार्य बनाएं।')
                       }
                     />
                   ) : (
@@ -405,35 +436,46 @@ function TasksKanban({ scope }: { scope: string }) {
                       const isOverdue = status !== 'done' && task.due_date < todayIso;
                       const isDueToday = status !== 'done' && task.due_date === todayIso;
                       const isUpdating =
-                        statusMutation.isPending && statusMutation.variables?.id === task.id;
+                        updateMutation.isPending && updateMutation.variables?.id === task.id;
                       return (
                         <div
                           key={task.id}
                           draggable
+                          onClick={() => openTaskDrawer(task)}
                           onDragStart={() => setDraggingId(task.id)}
                           onDragEnd={() => {
                             setDraggingId(null);
                             setDropTargetCol(null);
                           }}
                           className={cn(
-                            'rounded-[4px] border bg-white p-3.5 shadow-xs space-y-3 cursor-grab active:cursor-grabbing hover:border-slate-300 transition-colors',
+                            'group/card rounded-[4px] border bg-white p-3.5 shadow-xs space-y-2.5 cursor-pointer hover:border-slate-400 transition-colors',
                             isOverdue ? 'border-rose-300' : 'border-border',
                             draggingId === task.id && 'opacity-50'
                           )}
                         >
-                          <p
-                            className={cn(
-                              'text-sm font-bold leading-snug break-words',
-                              status === 'done'
-                                ? 'line-through text-muted-foreground'
-                                : 'text-slate-900'
-                            )}
-                          >
-                            {task.title}
-                          </p>
+                          <div className="flex items-start justify-between gap-2">
+                            <p
+                              className={cn(
+                                'text-sm font-bold leading-snug break-words flex-1 min-w-0',
+                                status === 'done'
+                                  ? 'line-through text-muted-foreground'
+                                  : 'text-slate-900'
+                              )}
+                            >
+                              {task.title}
+                            </p>
+                            <Pencil className="h-3.5 w-3.5 text-slate-400 opacity-0 group-hover/card:opacity-100 shrink-0 mt-0.5 transition-opacity" />
+                          </div>
+
+                          {task.description && (
+                            <p className="text-xs text-slate-600 line-clamp-2 flex items-start gap-1.5 leading-relaxed">
+                              <AlignLeft className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
+                              <span>{task.description}</span>
+                            </p>
+                          )}
 
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-600">
                               <Calendar className="h-3 w-3 shrink-0" />
                               {formatDueDate(task.due_date, lang)}
                             </span>
@@ -456,17 +498,20 @@ function TasksKanban({ scope }: { scope: string }) {
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-border/70">
+                          <div
+                            className="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-200"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <div className="flex items-center gap-1.5 flex-wrap">
                               {status === 'todo' && (
                                 <VFButton
                                   size="sm"
                                   variant="outline"
                                   disabled={isUpdating}
-                                  className="h-7 px-2 text-[11px] rounded-[3px] font-bold"
+                                  className="h-7 px-2 text-[11px] rounded-[4px] font-bold"
                                   rightIcon={<ArrowRight className="h-3 w-3" />}
                                   onClick={() =>
-                                    statusMutation.mutate({ id: task.id, status: 'in_progress' })
+                                    updateMutation.mutate({ id: task.id, status: 'in_progress' })
                                   }
                                 >
                                   {tr('Start', 'शुरू')}
@@ -478,10 +523,10 @@ function TasksKanban({ scope }: { scope: string }) {
                                     size="sm"
                                     variant="outline"
                                     disabled={isUpdating}
-                                    className="h-7 px-2 text-[11px] rounded-[3px]"
+                                    className="h-7 px-2 text-[11px] rounded-[4px]"
                                     leftIcon={<ArrowLeft className="h-3 w-3" />}
                                     onClick={() =>
-                                      statusMutation.mutate({ id: task.id, status: 'todo' })
+                                      updateMutation.mutate({ id: task.id, status: 'todo' })
                                     }
                                   >
                                     {tr('To Do', 'वापस')}
@@ -490,10 +535,10 @@ function TasksKanban({ scope }: { scope: string }) {
                                     size="sm"
                                     variant="secondary"
                                     disabled={isUpdating}
-                                    className="h-7 px-2 text-[11px] rounded-[3px] font-bold"
+                                    className="h-7 px-2 text-[11px] rounded-[4px] font-bold"
                                     leftIcon={<CheckCircle2 className="h-3 w-3" />}
                                     onClick={() =>
-                                      statusMutation.mutate({ id: task.id, status: 'done' })
+                                      updateMutation.mutate({ id: task.id, status: 'done' })
                                     }
                                   >
                                     {tr('Done', 'पूर्ण')}
@@ -505,10 +550,10 @@ function TasksKanban({ scope }: { scope: string }) {
                                   size="sm"
                                   variant="outline"
                                   disabled={isUpdating}
-                                  className="h-7 px-2 text-[11px] rounded-[3px] font-bold"
+                                  className="h-7 px-2 text-[11px] rounded-[4px] font-bold"
                                   leftIcon={<RotateCcw className="h-3 w-3" />}
                                   onClick={() =>
-                                    statusMutation.mutate({ id: task.id, status: 'todo' })
+                                    updateMutation.mutate({ id: task.id, status: 'todo' })
                                   }
                                 >
                                   {tr('Reopen', 'पुनः खोलें')}
@@ -519,7 +564,7 @@ function TasksKanban({ scope }: { scope: string }) {
                             <VFButton
                               size="icon"
                               variant="ghost"
-                              className="h-7 w-7 rounded-[3px] hover:bg-rose-50 shrink-0"
+                              className="h-7 w-7 rounded-[4px] hover:bg-rose-50 shrink-0"
                               aria-label={tr('Delete task', 'कार्य हटाएं')}
                               onClick={() => setDeleteTarget(task)}
                             >
@@ -530,79 +575,173 @@ function TasksKanban({ scope }: { scope: string }) {
                       );
                     })
                   )}
+
+                  {/* Trello-style inline composer right inside this column */}
+                  {col.dropStatus !== null && isAddingHere && (
+                    <div className="rounded-[4px] border border-primary/50 bg-white p-2.5 shadow-sm space-y-2">
+                      <input
+                        autoFocus
+                        type="text"
+                        maxLength={180}
+                        value={quickTitle}
+                        onChange={(e) => setQuickTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleQuickAddSubmit(col.dropStatus!);
+                          } else if (e.key === 'Escape') {
+                            setAddingInCol(null);
+                            setQuickTitle('');
+                          }
+                        }}
+                        placeholder={tr('Enter task title…', 'कार्य शीर्षक लिखें…')}
+                        className="w-full h-9 px-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 bg-slate-50 border border-border rounded-[4px] focus:outline-none focus:border-primary"
+                      />
+                      <div className="flex items-center gap-1.5">
+                        <VFButton
+                          size="sm"
+                          className="h-7 px-3 rounded-[4px] font-bold"
+                          disabled={!quickTitle.trim()}
+                          isLoading={createMutation.isPending}
+                          onClick={() => handleQuickAddSubmit(col.dropStatus!)}
+                        >
+                          {tr('Add', 'जोड़ें')}
+                        </VFButton>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddingInCol(null);
+                            setQuickTitle('');
+                          }}
+                          className="h-7 w-7 rounded-[4px] flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                          aria-label={tr('Cancel', 'रद्द करें')}
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
+
+                {/* Column Footer: + Add task (status columns only) */}
+                {col.dropStatus !== null && !isAddingHere && (
+                  <div className="p-2 border-t border-border/80 bg-slate-100/90 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddingInCol(col.dropStatus);
+                        setQuickTitle('');
+                      }}
+                      className="w-full h-8 px-2.5 rounded-[4px] flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 hover:bg-white border border-transparent hover:border-border transition-colors cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4 shrink-0" />
+                      <span>{tr('Add task', 'कार्य जोड़ें')}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
       )}
 
-      {/* Add Task Drawer */}
+      {/* Full Task Editor Drawer (opened by clicking any card) */}
       <VFDrawer
-        isOpen={isAddOpen}
+        isOpen={Boolean(editingTask)}
         onClose={() => {
-          if (!createMutation.isPending) setIsAddOpen(false);
+          if (!updateMutation.isPending) setEditingTask(null);
         }}
-        title={tr('Add New Task', 'नया कार्य जोड़ें')}
-        className="max-w-md"
-        bodyClassName="p-4 sm:p-5"
+        title={tr('Edit Task Details', 'कार्य विवरण संपादित करें')}
+        description={
+          editingTask
+            ? tr('Update title, due date, status, or notes.', 'शीर्षक, तिथि, स्थिति या नोट्स अपडेट करें।')
+            : undefined
+        }
+        className="max-w-lg"
+        bodyClassName="p-5 space-y-4"
         footerActions={
-          <div className="flex items-center justify-end gap-2 w-full">
+          <div className="flex items-center justify-between gap-2 w-full">
             <VFButton
               variant="outline"
               size="sm"
-              className="rounded-[4px]"
-              onClick={() => setIsAddOpen(false)}
+              className="rounded-[4px] border-rose-200 text-rose-700 hover:bg-rose-50"
+              leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+              disabled={updateMutation.isPending || deleteMutation.isPending}
+              onClick={() => editingTask && setDeleteTarget(editingTask)}
             >
-              {tr('Cancel', 'रद्द करें')}
+              {tr('Delete', 'हटाएं')}
             </VFButton>
-            <VFButton
-              size="sm"
-              className="rounded-[4px] font-bold"
-              isLoading={createMutation.isPending}
-              onClick={handleCreate}
-            >
-              {tr('Save Task', 'कार्य सेव करें')}
-            </VFButton>
+            <div className="flex items-center gap-2">
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="rounded-[4px]"
+                onClick={() => setEditingTask(null)}
+              >
+                {tr('Cancel', 'रद्द करें')}
+              </VFButton>
+              <VFButton
+                size="sm"
+                className="rounded-[4px] font-bold"
+                isLoading={updateMutation.isPending}
+                onClick={handleSaveDrawer}
+              >
+                {tr('Save Changes', 'परिवर्तन सेव करें')}
+              </VFButton>
+            </div>
           </div>
         }
       >
-        <form onSubmit={handleCreate} className="space-y-3">
+        <form onSubmit={handleSaveDrawer} className="space-y-4">
           <VFInput
             label={tr('Task Title', 'कार्य शीर्षक')}
-            placeholder={tr('e.g., Grade Class 10-A worksheets', 'जैसे, कक्षा 10-A के वर्कशीट जांचें')}
-            value={title}
-            maxLength={200}
+            value={editTitle}
+            maxLength={180}
             required
-            disabled={createMutation.isPending}
+            disabled={updateMutation.isPending}
             onChange={(e) => {
-              setTitle(e.target.value);
-              if (formError) setFormError(null);
+              setEditTitle(e.target.value);
+              if (editError) setEditError(null);
             }}
           />
-          <VFDatePicker
-            label={tr('Due Date', 'नियत तिथि')}
-            value={dueDate}
-            required
-            disabled={createMutation.isPending}
-            onChange={(e) => {
-              setDueDate(e.target.value);
-              if (formError) setFormError(null);
-            }}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <VFDatePicker
+              label={tr('Due Date', 'नियत तिथि')}
+              value={editDueDate}
+              required
+              disabled={updateMutation.isPending}
+              onChange={(e) => {
+                setEditDueDate(e.target.value);
+                if (editError) setEditError(null);
+              }}
+            />
+            <VFSelect
+              label={tr('Status', 'स्थिति')}
+              value={editStatus}
+              disabled={updateMutation.isPending}
+              onChange={(e) => setEditStatus(String(e.target.value) as TaskStatus)}
+              options={[
+                { label: tr('To Do', 'करने हेतु'), value: 'todo' },
+                { label: tr('In Progress', 'प्रगति पर'), value: 'in_progress' },
+                { label: tr('Completed', 'पूर्ण'), value: 'done' },
+              ]}
+            />
+          </div>
+
+          <VFTextarea
+            label={tr('Notes / Details', 'नोट्स / विवरण')}
+            rows={5}
+            maxLength={2000}
+            placeholder={tr('Add checklist notes, class references, or details…', 'अतिरिक्त विवरण या नोट्स लिखें…')}
+            value={editDescription}
+            disabled={updateMutation.isPending}
+            onChange={(e) => setEditDescription(e.target.value)}
           />
-          <VFSelect
-            label={tr('Status', 'स्थिति')}
-            value={initialStatus}
-            disabled={createMutation.isPending}
-            onChange={(e) => setInitialStatus(String(e.target.value) as TaskStatus)}
-            options={[
-              { label: tr('To Do', 'करने हेतु'), value: 'todo' },
-              { label: tr('In Progress', 'प्रगति पर'), value: 'in_progress' },
-            ]}
-          />
-          {formError && (
+
+          {editError && (
             <p role="alert" className="text-xs text-destructive font-medium">
-              {formError}
+              {editError}
             </p>
           )}
         </form>
