@@ -23,6 +23,7 @@ import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SchedulerRouteImport } from './routes/scheduler'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as PurchasingRouteImport } from './routes/purchasing'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PayrollRouteImport } from './routes/payroll'
 import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as OnlineExamsRouteImport } from './routes/online-exams'
@@ -118,6 +119,11 @@ const ReportsRoute = ReportsRouteImport.update({
 const PurchasingRoute = PurchasingRouteImport.update({
   id: '/purchasing',
   path: '/purchasing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PayrollRoute = PayrollRouteImport.update({
@@ -278,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
+  '/profile': typeof ProfileRoute
   '/purchasing': typeof PurchasingRoute
   '/reports': typeof ReportsRoute
   '/scheduler': typeof SchedulerRoute
@@ -320,6 +327,7 @@ export interface FileRoutesByTo {
   '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
+  '/profile': typeof ProfileRoute
   '/purchasing': typeof PurchasingRoute
   '/reports': typeof ReportsRoute
   '/scheduler': typeof SchedulerRoute
@@ -363,6 +371,7 @@ export interface FileRoutesById {
   '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
+  '/profile': typeof ProfileRoute
   '/purchasing': typeof PurchasingRoute
   '/reports': typeof ReportsRoute
   '/scheduler': typeof SchedulerRoute
@@ -407,6 +416,7 @@ export interface FileRouteTypes {
     | '/online-exams'
     | '/operations'
     | '/payroll'
+    | '/profile'
     | '/purchasing'
     | '/reports'
     | '/scheduler'
@@ -449,6 +459,7 @@ export interface FileRouteTypes {
     | '/online-exams'
     | '/operations'
     | '/payroll'
+    | '/profile'
     | '/purchasing'
     | '/reports'
     | '/scheduler'
@@ -491,6 +502,7 @@ export interface FileRouteTypes {
     | '/online-exams'
     | '/operations'
     | '/payroll'
+    | '/profile'
     | '/purchasing'
     | '/reports'
     | '/scheduler'
@@ -534,6 +546,7 @@ export interface RootRouteChildren {
   OnlineExamsRoute: typeof OnlineExamsRoute
   OperationsRoute: typeof OperationsRoute
   PayrollRoute: typeof PayrollRoute
+  ProfileRoute: typeof ProfileRoute
   PurchasingRoute: typeof PurchasingRoute
   ReportsRoute: typeof ReportsRoute
   SchedulerRoute: typeof SchedulerRoute
@@ -648,6 +661,13 @@ declare module '@tanstack/react-router' {
       path: '/purchasing'
       fullPath: '/purchasing'
       preLoaderRoute: typeof PurchasingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/payroll': {
@@ -862,6 +882,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnlineExamsRoute: OnlineExamsRoute,
   OperationsRoute: OperationsRoute,
   PayrollRoute: PayrollRoute,
+  ProfileRoute: ProfileRoute,
   PurchasingRoute: PurchasingRoute,
   ReportsRoute: ReportsRoute,
   SchedulerRoute: SchedulerRoute,
