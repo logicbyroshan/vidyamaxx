@@ -13,17 +13,12 @@ import {
   VFLoadingTable,
   VFPageContainer,
   VFPageToolbar,
-  VFStatCard,
   VFTabs,
   VFTextarea,
 } from '@vidyafloww/ui';
 import {
-  CalendarOff,
-  CheckCircle2,
-  Clock,
   Plus,
   RefreshCw,
-  XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
@@ -192,34 +187,6 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
           )}
         </div>
       </VFPageToolbar>
-
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 shrink-0">
-        <VFStatCard
-          title={labels.pending}
-          value={String(counts.pending)}
-          accentColor="amber"
-          icon={<Clock className="h-4 w-4" />}
-        />
-        <VFStatCard
-          title={labels.approved}
-          value={String(counts.approved)}
-          accentColor="emerald"
-          icon={<CheckCircle2 className="h-4 w-4" />}
-        />
-        <VFStatCard
-          title={labels.rejected}
-          value={String(counts.rejected)}
-          accentColor="rose"
-          icon={<XCircle className="h-4 w-4" />}
-        />
-        <VFStatCard
-          title={tr('Total', 'कुल')}
-          value={String(counts.all)}
-          accentColor="blue"
-          icon={<CalendarOff className="h-4 w-4" />}
-        />
-      </div>
 
       {/* Filter Tabs + Scrollable List */}
       <VFCard

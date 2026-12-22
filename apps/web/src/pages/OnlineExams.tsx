@@ -38,14 +38,11 @@ import {
 import {
   Archive,
   ArrowRight,
-  Award,
   BookOpen,
-  CheckCircle2,
   ClipboardCheck,
   Clock,
   Edit2,
   Eye,
-  FilePlus2,
   Layers,
   Play,
   Plus,
@@ -344,7 +341,7 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   const [, setAuthorTab] = useState<AuthorWorkspaceTab>('exams');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [kindFilter, setKindFilter] = useState<'all' | 'test' | 'quiz'>('all');
+  const [kindFilter] = useState<'all' | 'test' | 'quiz'>('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [composerKind, setComposerKind] = useState<'test' | 'quiz'>('test');
   const [composerTitle, setComposerTitle] = useState('');
@@ -510,25 +507,15 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   return (
     <VFPageContainer>
       <VFPageToolbar>
-        <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
-          {([
-            { id: 'all', label: tr('All', 'सभी') },
-            { id: 'test', label: tr('Tests', 'टेस्ट') },
-            { id: 'quiz', label: tr('Quizzes', 'क्विज़') },
-          ] as const).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setKindFilter(item.id)}
-              className={`px-3 py-1.5 rounded-[3px] font-bold transition-colors cursor-pointer ${
-                kindFilter === item.id
-                  ? 'bg-white text-foreground shadow-xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="w-full sm:w-72">
+          <VFSearchBar
+            size="sm"
+            showShortcut={false}
+            value={search}
+            onChange={(val) => setSearch(val)}
+            onSearch={(val) => setSearch(val)}
+            placeholder={tr('Search by title or class...', 'शीर्षक या कक्षा से खोजें...')}
+          />
         </div>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -544,40 +531,19 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
             {tr('Refresh', 'रीफ्रेश')}
           </VFButton>
           {isAuthor && (
-            <>
-              <VFButton
-                variant={showCreateForm && composerKind === 'quiz' ? 'primary' : 'outline'}
-                size="sm"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
-                onClick={() => {
-                  setComposerKind('quiz');
-                  setComposerDuration('15');
-                  setShowCreateForm(true);
-                  setActionError(null);
-                }}
-              >
-                {tr('New Quiz', 'नया क्विज़')}
-              </VFButton>
-              <VFButton
-                variant={showCreateForm && composerKind === 'test' ? 'outline' : 'primary'}
-                size="sm"
-                leftIcon={<FilePlus2 className="h-3.5 w-3.5" />}
-                onClick={() => {
-                  if (!showCreateForm || composerKind !== 'test') {
-                    setComposerKind('test');
-                    setComposerDuration('30');
-                    setShowCreateForm(true);
-                  } else {
-                    setShowCreateForm(false);
-                  }
-                  setActionError(null);
-                }}
-              >
-                {showCreateForm && composerKind === 'test'
-                  ? tr('Close Builder', 'निर्माता बंद करें')
-                  : tr('New Test', 'नया टेस्ट')}
-              </VFButton>
-            </>
+            <VFButton
+              variant={showCreateForm ? 'outline' : 'primary'}
+              size="sm"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => {
+                setShowCreateForm((prev) => !prev);
+                setActionError(null);
+              }}
+            >
+              {showCreateForm
+                ? tr('Close Builder', 'बंद करें')
+                : tr('Create New', 'नया बनाएँ')}
+            </VFButton>
           )}
         </div>
       </VFPageToolbar>
@@ -590,42 +556,6 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
         />
       ) : (
         <>
-          {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <VFStatCard
-          title={tr('Total', 'कुल')}
-          value={stats.total}
-          icon={<ClipboardCheck className="h-4 w-4" />}
-          accentColor="blue"
-        />
-        <VFStatCard
-          title={tr('Online Tests', 'ऑनलाइन टेस्ट')}
-          value={stats.tests}
-          icon={<FilePlus2 className="h-4 w-4" />}
-          accentColor="cyan"
-        />
-        <VFStatCard
-          title={tr('Quizzes', 'क्विज़')}
-          value={stats.quizzes}
-          icon={<Play className="h-4 w-4" />}
-          accentColor="amber"
-        />
-        {isAuthor ? (
-          <VFStatCard
-            title={tr('Results Released', 'परिणाम जारी')}
-            value={stats.released}
-            icon={<Award className="h-4 w-4" />}
-            accentColor="emerald"
-          />
-        ) : (
-          <VFStatCard
-            title={tr('Completed', 'पूर्ण')}
-            value={stats.completedByStudent}
-            icon={<CheckCircle2 className="h-4 w-4" />}
-            accentColor="emerald"
-          />
-        )}
-      </div>
 
       {actionError && (
         <div
@@ -700,43 +630,6 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
 
       {/* Tests & Quizzes Catalog */}
       <VFCard>
-        <VFCardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-3 flex-wrap">
-            <VFCardTitle>
-              {isAuthor
-                ? tr('Manage Tests & Quizzes', 'टेस्ट और क्विज़ प्रबंधन')
-                : tr('Available Tests & Quizzes', 'उपलब्ध टेस्ट और क्विज़')}
-            </VFCardTitle>
-            <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
-              {([
-                { id: 'all', label: tr('All', 'सभी') },
-                { id: 'test', label: tr('Tests', 'टेस्ट') },
-                { id: 'quiz', label: tr('Quizzes', 'क्विज़') },
-              ] as const).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setKindFilter(item.id)}
-                  className={`px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer ${
-                    kindFilter === item.id
-                      ? 'bg-white text-foreground shadow-xs border border-border/80'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="w-full sm:w-72">
-            <VFSearchBar
-              value={search}
-              onChange={(val) => setSearch(val)}
-              onSearch={(val) => setSearch(val)}
-              placeholder={tr('Search by title or class...', 'शीर्षक या कक्षा से खोजें...')}
-            />
-          </div>
-        </VFCardHeader>
         <VFCardContent className="space-y-3">
           <VFTabs
             variant="top-bar"
