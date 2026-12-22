@@ -520,3 +520,90 @@ def test_payroll_school_and_branch_isolation(payroll_env):
         ).status_code
         == 403
     )
+
+
+@pytest.mark.django_db
+def test_my_profile_and_payslips_strict_self_scope(saas_ecosystem, payroll_env):
+    """
+    STAFF can fetch only their own StaffProfile and FINALIZED payslips at /api/v1/staff/my-profile/.
+    - Draft payroll runs and draft payslips are never leaked.
+    - Query parameter overrides (e.g. ?staff_id=...) are ignored.
+    - Students and Parents receive 403.
+    """
+    school_a = saas_ecosystem["school_a"]
+    branch_a1 = saas_ecosystem["branch_a1"]
+    m_staff_a = saas_ecosystem["m_staff_a"]
+    staff_user_a = saas_ecosystem["staff_a"]
+    admin_a = saas_ecosystem["school_admin_a"]
+
+    my_staff = payroll_env["staff_a1_active"]
+    my_staff.user = staff_user_a
+    my_staff.membership = m_staff_a
+    my_staff.bank_account_masked = "XXXX-1234"
+    my_staff.save(update_fields=["user", "membership", "bank_account_masked"])
+
+    other_staff = payroll_env["staff_a1_leave"]
+
+    client_admin = APIClient()
+    client_admin.force_authenticate(user=admin_a)
+
+    # Create and finalize run 1 with BOTH my_staff and other_staff
+    run_final = client_admin.post(
+        "/api/v1/staff/payroll/runs/",
+        {
+            "period_year": 2026,
+            "period_month": 8,
+            "staff_ids": [str(my_staff.id), str(other_staff.id)],
+        },
+        format="json",
+        **_headers(school_a, branch_a1),
+    )
+    assert run_final.status_code == 201
+    run_final_id = run_final.data["data"]["id"]
+    finalize_res = client_admin.post(
+        f"/api/v1/staff/payroll/runs/{run_final_id}/finalize/",
+        {},
+        format="json",
+        **_headers(school_a, branch_a1),
+    )
+    assert finalize_res.status_code == 200
+
+    # Create a DRAFT run 2 (must NOT leak to teacher)
+    run_draft = client_admin.post(
+        "/api/v1/staff/payroll/runs/",
+        {
+            "period_year": 2026,
+            "period_month": 9,
+            "staff_ids": [str(my_staff.id)],
+        },
+        format="json",
+        **_headers(school_a, branch_a1),
+    )
+    assert run_draft.status_code == 201
+
+    client_staff = APIClient()
+    client_staff.force_authenticate(user=staff_user_a)
+    res = client_staff.get(
+        f"/api/v1/staff/my-profile/?staff_id={other_staff.id}",
+        **_headers(school_a, branch_a1),
+    )
+    assert res.status_code == 200
+    assert res.data["staff_profile"]["id"] == str(my_staff.id)
+    assert res.data["staff_profile"]["employee_code"] == my_staff.employee_code
+    assert len(res.data["payslips"]) == 1
+    assert str(res.data["payslips"][0]["staff_id"]) == str(my_staff.id)
+    assert res.data["payslips"][0]["status"] == "FINALIZED"
+    assert res.data["payslips"][0]["period_month"] == 8
+
+    # Students and Parents are strictly blocked
+    for role_user in (payroll_env["student_a"], payroll_env["parent_a"]):
+        client_blocked = APIClient()
+        client_blocked.force_authenticate(user=role_user)
+        assert (
+            client_blocked.get(
+                "/api/v1/staff/my-profile/",
+                **_headers(school_a, branch_a1),
+            ).status_code
+            == 403
+        )
+
