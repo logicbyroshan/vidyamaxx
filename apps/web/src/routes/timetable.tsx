@@ -822,12 +822,9 @@ function TimetablePage() {
                   className="grid grid-cols-[130px_repeat(7,minmax(0,1fr))] divide-x divide-slate-200 h-full"
                 >
                   {/* Day Column - Distinct Vibrant Color Pill Badge */}
-                  <div className="p-2 font-bold bg-slate-50 select-none flex flex-col items-center justify-center space-y-1.5 text-center">
-                    <span className={cn("block text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-md border shadow-2xs", dayTheme.badgeBg)}>
+                  <div className="p-2 font-bold bg-slate-50 select-none flex items-center justify-center text-center">
+                    <span className={cn("block text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-[4px] border shadow-2xs", dayTheme.badgeBg)}>
                       {t(('timetable.' + day.toLowerCase()) as any) || day}
-                    </span>
-                    <span className="text-[10px] text-slate-600 font-mono block font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
-                      {classPeriods.length} {t('timetable.period')}
                     </span>
                   </div>
 
