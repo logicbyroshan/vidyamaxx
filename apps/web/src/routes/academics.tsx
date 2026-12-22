@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -26,6 +26,11 @@ import {
   X,
   UserCheck,
   MessageSquare,
+  ClipboardCheck,
+  Users,
+  Megaphone,
+  Clock,
+  ShieldCheck,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -62,12 +67,20 @@ export interface ClassSubject {
   status?: 'Active' | 'Elective';
 }
 
+export interface ClassSectionInfo {
+  id?: string;
+  name: string;
+  room_number?: string;
+  class_teacher_id?: string | null;
+}
+
 export interface ClassProfile {
   classId: string;
   className: string;
   hindiClassName: string;
   stage: string;
   sections: string[];
+  sectionDetails?: ClassSectionInfo[];
   classMentor: string;
   room: string;
   totalStudents: number;
@@ -975,9 +988,12 @@ const INITIAL_CLASSES: Record<string, ClassProfile> = {
 
 function AcademicsPage() {
   const { addNotification, activeMembership, currentUser } = useGlobalStore();
+  const navigate = useNavigate();
   const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
+  const currentTeacherName = (currentUser?.full_name || '').trim().toLowerCase();
+  const currentTeacherId = currentUser?.id ? String(currentUser.id) : '';
 
   React.useEffect(() => {
     document.title = (isHindi ? 'अकादमिक्स' : 'Academics') + ' \u2013 VidyaFloww';
@@ -985,8 +1001,33 @@ function AcademicsPage() {
 
   // Selected Class & Views
   const [selectedClassId, setSelectedClassId] = React.useState<string>('Class 10');
-  const [activeView, setActiveView] = React.useState<'subjects' | 'overview' | 'discussions'>('subjects');
+  const [activeView, setActiveView] = React.useState<'subjects' | 'overview' | 'class-teacher' | 'discussions'>('subjects');
   const [classesData, setClassesData] = React.useState<Record<string, ClassProfile>>(INITIAL_CLASSES);
+  const [teacherSubjectsByClass, setTeacherSubjectsByClass] = React.useState<Record<string, string[]>>({});
+  const [loadedBackendClassKeys, setLoadedBackendClassKeys] = React.useState<string[]>([]);
+
+  // ─── CLASS TEACHER NOTES (per school / class) ──────────────────────────────
+  interface ClassTeacherNotes {
+    monitors: string;
+    roomNote: string;
+    ptmNote: string;
+    remarks: string;
+  }
+  const ctNotesStorageKey = `vidyafloww-class-teacher-notes-${activeMembership?.school_id || 'default'}`;
+  const [ctNotesMap, setCtNotesMap] = React.useState<Record<string, ClassTeacherNotes>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(ctNotesStorageKey) || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [isCtNotesDrawerOpen, setIsCtNotesDrawerOpen] = React.useState(false);
+  const [ctNotesForm, setCtNotesForm] = React.useState<ClassTeacherNotes>({
+    monitors: '',
+    roomNote: '',
+    ptmNote: '',
+    remarks: '',
+  });
 
   // ─── SET SYLLABUS & CHAPTER TRACKER (per school / class / subject) ─────────
   interface SyllabusChapter {
@@ -1031,19 +1072,169 @@ function AcademicsPage() {
     });
   };
 
-  const classOptions = React.useMemo(() => [
-    { label: isHindi ? 'कक्षा 10 (माध्यमिक बोर्ड)' : 'Class 10 (Secondary Board)', value: 'Class 10' },
-    { label: isHindi ? 'कक्षा 12 (विज्ञान संकाय)' : 'Class 12 (Science Stream)', value: 'Class 12-Sci' },
-    { label: isHindi ? 'कक्षा 12 (वाणिज्य संकाय)' : 'Class 12 (Commerce Stream)', value: 'Class 12-Com' },
-    { label: isHindi ? 'कक्षा 11 (विज्ञान संकाय)' : 'Class 11 (Science Stream)', value: 'Class 11-Sci' },
-    { label: isHindi ? 'कक्षा 9 (फाउंडेशन)' : 'Class 9 (Foundation)', value: 'Class 9' },
-    { label: isHindi ? 'कक्षा 8 (मिडिल स्कूल)' : 'Class 8 (Middle School)', value: 'Class 8' },
-    { label: isHindi ? 'कक्षा 6 (उच्च प्राथमिक)' : 'Class 6 (Upper Primary)', value: 'Class 6' },
-  ], [isHindi]);
+  const normalizeGradeKey = React.useCallback((raw?: string): string => {
+    const cleaned = (raw || '').trim();
+    if (!cleaned) return '';
+    const withoutPrefix = cleaned.toLowerCase().startsWith('class ') ? cleaned.slice(6).trim() : cleaned;
+    // Strip section suffix e.g. "10-A" -> "10", keep stream labels if present
+    const dashMatch = withoutPrefix.match(/^(\d+)\s*[-]\s*[A-Za-z0-9]+$/);
+    if (dashMatch) return `Class ${dashMatch[1]}`;
+    return withoutPrefix.toLowerCase().startsWith('class') ? withoutPrefix : `Class ${withoutPrefix}`;
+  }, []);
+
+  const isClassTeacherForProfile = React.useCallback(
+    (cls: ClassProfile): boolean => {
+      if (!isTeacher) return false;
+      const mentorMatches =
+        Boolean(currentTeacherName) &&
+        (cls.classMentor || '').trim().toLowerCase() === currentTeacherName;
+      const sectionMatches =
+        Boolean(currentTeacherId) &&
+        Boolean(cls.sectionDetails?.some((s) => s.class_teacher_id && String(s.class_teacher_id) === currentTeacherId));
+      return mentorMatches || sectionMatches;
+    },
+    [isTeacher, currentTeacherName, currentTeacherId],
+  );
+
+  const getOwnedSectionLabels = React.useCallback(
+    (cls: ClassProfile): string[] => {
+      const byId = (cls.sectionDetails || [])
+        .filter((s) => currentTeacherId && s.class_teacher_id && String(s.class_teacher_id) === currentTeacherId)
+        .map((s) => `${cls.className}-${s.name}`);
+      if (byId.length > 0) return byId;
+      if (currentTeacherName && (cls.classMentor || '').trim().toLowerCase() === currentTeacherName) {
+        return cls.sections;
+      }
+      return [];
+    },
+    [currentTeacherId, currentTeacherName],
+  );
+
+  const canTeacherEditSubject = React.useCallback(
+    (sub: ClassSubject, clsKey: string): boolean => {
+      if (!isTeacher) return true;
+      if (currentTeacherName && (sub.teacherInCharge || '').trim().toLowerCase() === currentTeacherName) {
+        return true;
+      }
+      const ttSubjects = teacherSubjectsByClass[clsKey] || [];
+      const subNorm = (sub.name || '').trim().toLowerCase();
+      return ttSubjects.some((tSub) => tSub === subNorm || subNorm.includes(tSub) || tSub.includes(subNorm));
+    },
+    [isTeacher, currentTeacherName, teacherSubjectsByClass],
+  );
+
+  const baseClassOptions = React.useMemo(() => {
+    const keys = Array.from(new Set([...Object.keys(classesData)]));
+    return keys.map((k) => {
+      const prof = classesData[k];
+      return {
+        label: isHindi ? `${prof?.hindiClassName || k}` : `${prof?.className || k}`,
+        value: k,
+      };
+    });
+  }, [classesData, isHindi]);
+
+  const classOptions = React.useMemo(() => {
+    if (!isTeacher) {
+      return [
+        { label: isHindi ? 'कक्षा 10 (माध्यमिक बोर्ड)' : 'Class 10 (Secondary Board)', value: 'Class 10' },
+        { label: isHindi ? 'कक्षा 12 (विज्ञान संकाय)' : 'Class 12 (Science Stream)', value: 'Class 12-Sci' },
+        { label: isHindi ? 'कक्षा 12 (वाणिज्य संकाय)' : 'Class 12 (Commerce Stream)', value: 'Class 12-Com' },
+        { label: isHindi ? 'कक्षा 11 (विज्ञान संकाय)' : 'Class 11 (Science Stream)', value: 'Class 11-Sci' },
+        { label: isHindi ? 'कक्षा 9 (फाउंडेशन)' : 'Class 9 (Foundation)', value: 'Class 9' },
+        { label: isHindi ? 'कक्षा 8 (मिडिल स्कूल)' : 'Class 8 (Middle School)', value: 'Class 8' },
+        { label: isHindi ? 'कक्षा 6 (उच्च प्राथमिक)' : 'Class 6 (Upper Primary)', value: 'Class 6' },
+      ];
+    }
+    const relevantKeys = new Set<string>();
+    for (const key of Object.keys(classesData)) {
+      const prof = classesData[key];
+      if (!prof) continue;
+      if (isClassTeacherForProfile(prof)) relevantKeys.add(key);
+      if (teacherSubjectsByClass[key]?.length) relevantKeys.add(key);
+      if (prof.subjects.some((s) => currentTeacherName && (s.teacherInCharge || '').trim().toLowerCase() === currentTeacherName)) {
+        relevantKeys.add(key);
+      }
+    }
+    const finalKeys =
+      relevantKeys.size > 0
+        ? Array.from(relevantKeys)
+        : loadedBackendClassKeys.length > 0
+          ? loadedBackendClassKeys
+          : baseClassOptions.slice(0, 1).map((o) => o.value);
+
+    return finalKeys.map((k) => {
+      const prof = classesData[k];
+      const baseLabel = isHindi ? prof?.hindiClassName || k : prof?.className || k;
+      const ct = prof ? isClassTeacherForProfile(prof) : false;
+      return {
+        label: ct
+          ? `${baseLabel} · ${isHindi ? 'क्लास टीचर' : 'Class Teacher'}`
+          : baseLabel,
+        value: k,
+      };
+    });
+  }, [
+    isTeacher,
+    classesData,
+    isClassTeacherForProfile,
+    teacherSubjectsByClass,
+    currentTeacherName,
+    loadedBackendClassKeys,
+    baseClassOptions,
+    isHindi,
+  ]);
+
+  // Keep selectedClassId inside teacher's allowed classOptions
+  React.useEffect(() => {
+    if (classOptions.length === 0) return;
+    if (!classOptions.some((o) => o.value === selectedClassId)) {
+      setSelectedClassId(classOptions[0].value);
+    }
+  }, [classOptions, selectedClassId]);
 
   // Current active class data fallback
   const currentClassProfile: ClassProfile = classesData[selectedClassId] || INITIAL_CLASSES['Class 10'];
   const subjects = currentClassProfile.subjects;
+  const isClassTeacherOfSelected = isClassTeacherForProfile(currentClassProfile);
+  const ownedSections = getOwnedSectionLabels(currentClassProfile);
+  const currentCtNotes: ClassTeacherNotes = ctNotesMap[selectedClassId] || {
+    monitors: '',
+    roomNote: currentClassProfile.room || '',
+    ptmNote: '',
+    remarks: '',
+  };
+
+  // Switch off Class Teacher tab automatically when moving to a class where user isn't Class Teacher
+  React.useEffect(() => {
+    if (activeView === 'class-teacher' && !isClassTeacherOfSelected) {
+      setActiveView('subjects');
+    }
+  }, [activeView, isClassTeacherOfSelected]);
+
+  const openCtNotesDrawer = () => {
+    setCtNotesForm(currentCtNotes);
+    setIsCtNotesDrawerOpen(true);
+  };
+
+  const saveCtNotes = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setCtNotesMap((prev) => {
+      const updated = { ...prev, [selectedClassId]: ctNotesForm };
+      try {
+        localStorage.setItem(ctNotesStorageKey, JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      return updated;
+    });
+    setIsCtNotesDrawerOpen(false);
+    addNotification({
+      title: isHindi ? 'क्लास टीचर नोट्स सहेजे गए' : 'Class Teacher Notes Saved',
+      description: `${currentClassProfile.className}`,
+      type: 'success',
+    });
+  };
 
 
   // ─── 1. SUBJECT DRAWER STATE (ADD / EDIT) ──────────────────────────────────
@@ -1087,7 +1278,7 @@ function AcademicsPage() {
           stage?: string;
           class_mentor_name?: string;
           room_number?: string;
-          sections?: Array<{ name: string }>;
+          sections?: Array<{ id?: string; name: string; room_number?: string; class_teacher_id?: string | null }>;
           subject_mappings?: Array<{
             subject_code: string;
             subject_name: string;
@@ -1101,10 +1292,12 @@ function AcademicsPage() {
           }>;
         }>(res);
         if (active && rows.length > 0) {
+          const loadedKeys: string[] = [];
           setClassesData((prev) => {
             const next = { ...prev };
             for (const c of rows) {
               const key = c.name === 'Class 10' ? 'Class 10' : c.name || c.code;
+              loadedKeys.push(key);
               next[key] = {
                 ...(next[key] || INITIAL_CLASSES['Class 10']),
                 classId: key,
@@ -1113,6 +1306,7 @@ function AcademicsPage() {
                 stage: c.stage || 'Secondary Wing',
                 classMentor: c.class_mentor_name || 'Assigned Mentor',
                 room: c.room_number || 'Room 201',
+                sectionDetails: c.sections ?? [],
                 sections: c.sections?.length
                   ? c.sections.map((s) => `${c.name}-${s.name}`)
                   : next[key]?.sections || [`${c.name}-A`],
@@ -1132,9 +1326,29 @@ function AcademicsPage() {
             }
             return next;
           });
+          setLoadedBackendClassKeys(loadedKeys);
         }
       } catch {
         // Keep initialized map on transient error
+      }
+      if (isTeacher) {
+        try {
+          const ttRes = await apiClient.get(API_ENDPOINTS.TIMETABLE.ENTRIES);
+          const ttRows = extractApiList<{ class_section_label?: string; subject_name?: string }>(ttRes);
+          if (active) {
+            const map: Record<string, string[]> = {};
+            for (const row of ttRows) {
+              const key = normalizeGradeKey(row.class_section_label);
+              const subj = (row.subject_name || '').trim().toLowerCase();
+              if (!key || !subj) continue;
+              if (!map[key]) map[key] = [];
+              if (!map[key].includes(subj)) map[key].push(subj);
+            }
+            setTeacherSubjectsByClass(map);
+          }
+        } catch {
+          // Ignore timetable scoping error gracefully
+        }
       }
       try {
         const msRes = await apiClient.get(API_ENDPOINTS.ACADEMICS.MILESTONES);
@@ -1632,8 +1846,9 @@ function AcademicsPage() {
         const chs = getChaptersForSubject(r);
         const done = chs.filter((c) => c.completed).length;
         const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
+        const canEdit = canTeacherEditSubject(r, selectedClassId);
         return (
-          <div className="flex flex-col items-center gap-1 min-w-[140px]">
+          <div className="flex flex-col items-center gap-1 min-w-[132px]">
             <div className="flex items-center justify-between w-full text-[11px] font-mono">
               <span className="font-bold text-foreground">{done}/{chs.length}</span>
               <span className="text-muted-foreground">{pct}%</span>
@@ -1641,17 +1856,29 @@ function AcademicsPage() {
             <div className="w-full h-1.5 rounded-[2px] bg-slate-200 overflow-hidden">
               <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
             </div>
-            <VFButton
-              size="sm"
-              variant="outline"
-              className="h-6 px-2 text-[11px] font-bold rounded-[3px] mt-0.5"
-              onClick={() => {
-                setSyllabusTarget(r);
-                setNewChapterTitle('');
-              }}
-            >
-              {isHindi ? 'सिलेबस सेट करें' : 'Set Syllabus'}
-            </VFButton>
+            <div className="flex items-center gap-1 mt-0.5">
+              {isTeacher && (
+                <VFBadge
+                  variant={canEdit ? 'success' : 'default'}
+                  className="text-[9px] h-5 px-1.5 rounded-[3px]"
+                >
+                  {canEdit ? (isHindi ? 'मेरा' : 'Mine') : (isHindi ? 'केवल देखें' : 'Read-only')}
+                </VFBadge>
+              )}
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-6 px-2 text-[11px] font-bold rounded-[3px]"
+                onClick={() => {
+                  setSyllabusTarget(r);
+                  setNewChapterTitle('');
+                }}
+              >
+                {canEdit
+                  ? isHindi ? 'सेट करें' : 'Set'
+                  : isHindi ? 'देखें' : 'View'}
+              </VFButton>
+            </div>
           </div>
         );
       },
@@ -1690,99 +1917,161 @@ function AcademicsPage() {
   ];
 
   return (
-    <VFPageContainer>
+    <VFPageContainer className="overflow-hidden">
       {/* ──────────────────────────────────────────────────────────────────────────
           SINGLE UNIFIED HEADER TOOLBAR
           ────────────────────────────────────────────────────────────────────────── */}
-      <VFPageToolbar className="sticky top-0 z-20 bg-white/95 backdrop-blur-md">
+      <VFPageToolbar>
         {/* Left: Class Selector + View Switcher */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Class Selector Dropdown */}
+        <div className="flex flex-wrap items-center gap-2">
           <VFSelect
+            size="sm"
             value={selectedClassId}
             onChange={(e) => setSelectedClassId(String(e.target.value))}
             options={classOptions}
-            className="w-56 sm:w-60"
+            wrapperClassName="w-56 sm:w-64"
           />
 
           <div className="h-5 w-[1px] bg-border/80 hidden sm:block" />
 
           {/* View Tab Switchers */}
-          <div className="flex items-center gap-1 bg-white p-0.5 h-9 rounded-[4px] border border-border">
+          <div className="flex items-center gap-1 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80">
             <button
               type="button"
               onClick={() => setActiveView('subjects')}
-              className={`h-full px-3 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+              className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeView === 'subjects'
-                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/60'
+                  ? 'bg-white text-foreground shadow-xs border border-border/70'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <BookOpen className="h-3.5 w-3.5" />
-              {isHindi ? 'सब्जेक्ट्स & सिलेबस' : 'Subjects & Syllabus'}
+              {isHindi ? 'सब्जेक्ट्स' : 'Subjects'}
             </button>
             <button
               type="button"
               onClick={() => setActiveView('overview')}
-              className={`h-full px-3 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+              className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeView === 'overview'
-                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/60'
+                  ? 'bg-white text-foreground shadow-xs border border-border/70'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <Grid className="h-3.5 w-3.5" />
-              {isHindi ? 'क्लास ओवरव्यू' : 'Class Overview'}
+              {isHindi ? 'ओवरव्यू' : 'Overview'}
             </button>
+            {isClassTeacherOfSelected && (
+              <button
+                type="button"
+                onClick={() => setActiveView('class-teacher')}
+                className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  activeView === 'class-teacher'
+                    ? 'bg-white text-primary shadow-xs border border-primary/40'
+                    : 'text-primary/80 hover:text-primary'
+                }`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveView('discussions')}
-              className={`h-full px-3 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+              className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeView === 'discussions'
-                  ? 'bg-slate-100 text-foreground shadow-xs border border-border/60'
+                  ? 'bg-white text-foreground shadow-xs border border-border/70'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <MessageSquare className="h-3.5 w-3.5" />
-              {isHindi ? 'चर्चा मंच' : 'Discussion Board'}
+              {isHindi ? 'चर्चा' : 'Discussions'}
             </button>
           </div>
         </div>
 
         {/* Right: Actions */}
-        {activeView === 'subjects' && (
-          <div className="flex items-center gap-2">
-            <VFButton
-              variant="outline"
-              onClick={handleExport}
-              className="h-9 px-3.5 text-xs font-bold bg-white hover:bg-slate-100 border-border text-foreground rounded-[4px]"
-              leftIcon={<Download className="h-3.5 w-3.5" />}
-            >
-              {isHindi ? 'एक्सपोर्ट' : 'Export'}
-            </VFButton>
-            {!isTeacher && (
+        <div className="flex items-center gap-2 shrink-0">
+          {isClassTeacherOfSelected && (
+            <VFBadge variant="primary" className="text-[11px] h-7 px-2.5 rounded-[4px] hidden md:inline-flex">
+              <ShieldCheck className="h-3 w-3 mr-1" />
+              {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
+              {ownedSections.length > 0 ? `: ${ownedSections.join(', ')}` : ''}
+            </VFBadge>
+          )}
+          {activeView === 'subjects' && (
+            <>
               <VFButton
-                onClick={handleOpenAddSubject}
-                className="h-9 px-3.5 text-xs font-bold shadow-xs rounded-[4px]"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                size="sm"
+                variant="outline"
+                onClick={handleExport}
+                className="h-8 px-3 text-xs font-bold bg-white hover:bg-slate-100 border-border text-foreground rounded-[4px]"
+                leftIcon={<Download className="h-3.5 w-3.5" />}
               >
-                {isHindi ? 'न्यू सब्जेक्ट ऐड करें' : 'Add Subject'}
+                {isHindi ? 'एक्सपोर्ट' : 'Export'}
               </VFButton>
-            )}
-          </div>
-        )}
+              {!isTeacher && (
+                <VFButton
+                  size="sm"
+                  onClick={handleOpenAddSubject}
+                  className="h-8 px-3 text-xs font-bold shadow-xs rounded-[4px]"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                >
+                  {isHindi ? 'न्यू सब्जेक्ट' : 'Add Subject'}
+                </VFButton>
+              )}
+            </>
+          )}
+          {activeView === 'class-teacher' && isClassTeacherOfSelected && (
+            <VFButton
+              size="sm"
+              variant="outline"
+              onClick={openCtNotesDrawer}
+              className="h-8 px-3 text-xs font-bold rounded-[4px]"
+              leftIcon={<Edit2 className="h-3.5 w-3.5" />}
+            >
+              {isHindi ? 'क्लास नोट्स एडिट करें' : 'Edit Class Notes'}
+            </VFButton>
+          )}
+        </div>
       </VFPageToolbar>
 
       {/* ──────────────────────────────────────────────────────────────────────────
           SUB-VIEW 1: SUBJECTS & CURRICULUM
           ────────────────────────────────────────────────────────────────────────── */}
       {activeView === 'subjects' && (
-        <div className="flex-1 min-h-0 flex flex-col">
-          <VFDataTable
-            columns={subjectColumns}
-            data={subjects}
-            showSearch={false}
-            showColumnToggle={false}
-          />
+        <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+          {isTeacher && (
+            <div className="bg-white border border-border rounded-[4px] px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-xs shrink-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <VFBadge variant="success" className="text-[10px] h-5 px-2 rounded-[3px]">
+                  {isHindi ? 'मेरा विषय' : 'Mine'}
+                </VFBadge>
+                <span className="text-muted-foreground">
+                  {isHindi
+                    ? 'आप केवल अपने आवंटित विषयों का सिलेबस बदल सकते हैं। अन्य विषय केवल देखने के लिए हैं।'
+                    : 'You can edit syllabus only for your assigned subjects. Other subjects are read-only.'}
+                </span>
+              </div>
+              {isClassTeacherOfSelected && (
+                <button
+                  type="button"
+                  onClick={() => setActiveView('class-teacher')}
+                  className="text-primary font-bold hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {isHindi ? 'क्लास टीचर टूल्स खोलें →' : 'Open Class Teacher Tools →'}
+                </button>
+              )}
+            </div>
+          )}
+          <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+            <VFDataTable
+              columns={subjectColumns}
+              data={subjects}
+              showSearch={false}
+              showColumnToggle={false}
+            />
+          </div>
         </div>
       )}
 
@@ -1790,6 +2079,7 @@ function AcademicsPage() {
           SUB-VIEW 2: CLASS OVERVIEW, SECTION-WISE PERIOD ALLOCATIONS & MILESTONES
           ────────────────────────────────────────────────────────────────────────── */}
       {activeView === 'overview' && (
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-3.5 lg:gap-4">
           {/* Active Sections in Selected Class & Section-Wise Subject Period Allocation */}
           <VFCard
@@ -2021,13 +2311,171 @@ function AcademicsPage() {
             </div>
           </VFCard>
         </div>
+        </div>
+      )}
+
+      {/* ──────────────────────────────────────────────────────────────────────────
+          SUB-VIEW 2B: CLASS TEACHER DEDICATED HUB (Only for assigned class teacher)
+          ────────────────────────────────────────────────────────────────────────── */}
+      {activeView === 'class-teacher' && isClassTeacherOfSelected && (
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2 space-y-3">
+          {/* Quick Class Actions */}
+          <VFCard
+            title={`${currentClassProfile.className} — ${isHindi ? 'क्लास टीचर हब' : 'Class Teacher Hub'}`}
+            description={
+              ownedSections.length > 0
+                ? `${isHindi ? 'आवंटित सेक्शन:' : 'Responsible for:'} ${ownedSections.join(', ')}`
+                : `${isHindi ? 'क्लास मेंटर:' : 'Class Mentor:'} ${currentClassProfile.classMentor}`
+            }
+          >
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <button
+                type="button"
+                onClick={() => navigate({ to: '/attendance' })}
+                className="p-3 rounded-[4px] border border-border bg-white hover:border-primary hover:bg-orange-50/40 text-left space-y-1 transition-colors cursor-pointer"
+              >
+                <ClipboardCheck className="h-4 w-4 text-primary" />
+                <p className="text-xs font-bold text-foreground">{isHindi ? 'उपस्थिति दर्ज करें' : 'Take Attendance'}</p>
+                <p className="text-[11px] text-muted-foreground">{isHindi ? 'दैनिक हाज़िरी और अवकाश' : 'Daily roll & on-leave'}</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate({ to: '/students' })}
+                className="p-3 rounded-[4px] border border-border bg-white hover:border-primary hover:bg-orange-50/40 text-left space-y-1 transition-colors cursor-pointer"
+              >
+                <Users className="h-4 w-4 text-primary" />
+                <p className="text-xs font-bold text-foreground">{isHindi ? 'कक्षा विद्यार्थी' : 'Class Students'}</p>
+                <p className="text-[11px] text-muted-foreground">{isHindi ? 'विद्यार्थी सूची देखें' : 'View class roster'}</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate({ to: '/communication' })}
+                className="p-3 rounded-[4px] border border-border bg-white hover:border-primary hover:bg-orange-50/40 text-left space-y-1 transition-colors cursor-pointer"
+              >
+                <Megaphone className="h-4 w-4 text-primary" />
+                <p className="text-xs font-bold text-foreground">{isHindi ? 'कक्षा सूचना भेजें' : 'Send Class Notice'}</p>
+                <p className="text-[11px] text-muted-foreground">{isHindi ? 'केवल आपकी कक्षा के विद्यार्थी' : 'Message your students'}</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate({ to: '/timetable' })}
+                className="p-3 rounded-[4px] border border-border bg-white hover:border-primary hover:bg-orange-50/40 text-left space-y-1 transition-colors cursor-pointer"
+              >
+                <Clock className="h-4 w-4 text-primary" />
+                <p className="text-xs font-bold text-foreground">{isHindi ? 'टाइमटेबल देखें' : 'View Timetable'}</p>
+                <p className="text-[11px] text-muted-foreground">{isHindi ? 'पीरियड शेड्यूल' : 'Check daily schedule'}</p>
+              </button>
+            </div>
+          </VFCard>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {/* Monitor Syllabus Across All Subjects in This Class */}
+            <VFCard
+              className="lg:col-span-2"
+              title={isHindi ? 'सभी विषयों की सिलेबस प्रगति' : 'Class Syllabus Progress (All Subjects)'}
+              description={isHindi ? 'अपने विषय एडिट करें, अन्य विषय देखें' : 'Edit your own subjects; monitor the rest read-only'}
+            >
+              <div className="space-y-2.5">
+                {subjects.map((sub) => {
+                  const chs = getChaptersForSubject(sub);
+                  const done = chs.filter((c) => c.completed).length;
+                  const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
+                  const mine = canTeacherEditSubject(sub, selectedClassId);
+                  return (
+                    <div
+                      key={sub.code}
+                      className="p-3 rounded-[4px] border border-border bg-slate-50 flex items-center justify-between gap-3 flex-wrap"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-foreground truncate">{sub.name}</span>
+                          <VFBadge variant={mine ? 'success' : 'default'} className="text-[9px] h-4 px-1.5 rounded-[3px]">
+                            {mine ? (isHindi ? 'मेरा विषय' : 'Mine') : (isHindi ? 'केवल देखें' : 'Read-only')}
+                          </VFBadge>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">{sub.teacherInCharge}</p>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-1.5 rounded-[2px] bg-slate-200 overflow-hidden">
+                            <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+                          </div>
+                          <span className="font-mono text-[11px] font-bold text-foreground shrink-0">
+                            {done}/{chs.length} ({pct}%)
+                          </span>
+                        </div>
+                      </div>
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2.5 text-xs rounded-[4px]"
+                        onClick={() => {
+                          setSyllabusTarget(sub);
+                          setNewChapterTitle('');
+                        }}
+                      >
+                        {mine ? (isHindi ? 'अपडेट' : 'Update') : (isHindi ? 'देखें' : 'View')}
+                      </VFButton>
+                    </div>
+                  );
+                })}
+              </div>
+            </VFCard>
+
+            {/* Class Leadership & Homeroom Notes */}
+            <VFCard
+              title={isHindi ? 'कक्षा प्रबंधन नोट्स' : 'Homeroom & Monitor Notes'}
+              description={isHindi ? 'इस कक्षा के लिए विशेष नोट्स' : 'Saved for your class teacher duties'}
+              actions={
+                <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs rounded-[4px]" onClick={openCtNotesDrawer}>
+                  {isHindi ? 'एडिट' : 'Edit'}
+                </VFButton>
+              }
+            >
+              <div className="space-y-3 text-xs">
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-border space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {isHindi ? 'क्लास मॉनिटर / CR' : 'Class Monitors / CR'}
+                  </span>
+                  <p className="font-semibold text-foreground">
+                    {currentCtNotes.monitors || (isHindi ? 'अभी सेट नहीं किया गया' : 'Not assigned yet')}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-border space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {isHindi ? 'रूम / सीटिंग नोट' : 'Room / Seating Note'}
+                  </span>
+                  <p className="font-semibold text-foreground">
+                    {currentCtNotes.roomNote || currentClassProfile.room}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-border space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {isHindi ? 'PTM / अभिभावक फॉलो-अप' : 'PTM / Parent Follow-up'}
+                  </span>
+                  <p className="text-slate-700 whitespace-pre-wrap">
+                    {currentCtNotes.ptmNote || (isHindi ? 'कोई फॉलो-अप नोट नहीं' : 'No PTM reminders yet.')}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-border space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {isHindi ? 'क्लास रिमार्क्स' : 'General Class Remarks'}
+                  </span>
+                  <p className="text-slate-700 whitespace-pre-wrap">
+                    {currentCtNotes.remarks || (isHindi ? 'कोई रिमार्क नहीं' : 'No remarks recorded.')}
+                  </p>
+                </div>
+              </div>
+            </VFCard>
+          </div>
+        </div>
       )}
 
       {/* ──────────────────────────────────────────────────────────────────────────
           SUB-VIEW 3: SCHOOL DISCUSSION BOARD
           ────────────────────────────────────────────────────────────────────────── */}
       {activeView === 'discussions' && (
-        <DiscussionBoardPanel />
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+          <DiscussionBoardPanel />
+        </div>
       )}
 
       {/* ──────────────────────────────────────────────────────────────────────────
@@ -2416,24 +2864,20 @@ function AcademicsPage() {
             </h4>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'स्टार्ट डेट *' : 'Start Date *'}</label>
-                <VFDatePicker
-                  size="sm"
-                  placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
-                  value={milestoneForm.startDate}
-                  onChange={(e) => setMilestoneForm({ ...milestoneForm, startDate: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'एंड डेट *' : 'End Date *'}</label>
-                <VFDatePicker
-                  size="sm"
-                  placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
-                  value={milestoneForm.endDate}
-                  onChange={(e) => setMilestoneForm({ ...milestoneForm, endDate: e.target.value })}
-                />
-              </div>
+              <VFDatePicker
+                label={isHindi ? 'स्टार्ट डेट' : 'Start Date'}
+                required
+                placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
+                value={milestoneForm.startDate}
+                onChange={(e) => setMilestoneForm({ ...milestoneForm, startDate: e.target.value })}
+              />
+              <VFDatePicker
+                label={isHindi ? 'एंड डेट' : 'End Date'}
+                required
+                placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
+                value={milestoneForm.endDate}
+                onChange={(e) => setMilestoneForm({ ...milestoneForm, endDate: e.target.value })}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -2485,12 +2929,65 @@ function AcademicsPage() {
         </form>
       </VFDrawer>
 
+      {/* ─── CLASS TEACHER NOTES DRAWER ─── */}
+      <VFDrawer
+        isOpen={isCtNotesDrawerOpen}
+        onClose={() => setIsCtNotesDrawerOpen(false)}
+        title={isHindi ? 'क्लास टीचर नोट्स अपडेट करें' : 'Edit Class Teacher Notes'}
+        description={`${currentClassProfile.className}${ownedSections.length ? ` · ${ownedSections.join(', ')}` : ''}`}
+        className="max-w-md"
+        bodyClassName="p-4 space-y-3"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton size="sm" variant="outline" onClick={() => setIsCtNotesDrawerOpen(false)}>
+              {t('action.cancel')}
+            </VFButton>
+            <VFButton size="sm" onClick={() => saveCtNotes()}>
+              {isHindi ? 'नोट्स सहेजें' : 'Save Notes'}
+            </VFButton>
+          </div>
+        }
+      >
+        <form onSubmit={saveCtNotes} className="space-y-3">
+          <VFInput
+            label={isHindi ? 'क्लास मॉनिटर / CR नाम' : 'Class Monitors / CR Names'}
+            value={ctNotesForm.monitors}
+            onChange={(e) => setCtNotesForm({ ...ctNotesForm, monitors: e.target.value })}
+            placeholder="e.g. Aarav Verma, Ananya Sharma"
+          />
+          <VFInput
+            label={isHindi ? 'रूम / सीटिंग नोट' : 'Room / Seating Note'}
+            value={ctNotesForm.roomNote}
+            onChange={(e) => setCtNotesForm({ ...ctNotesForm, roomNote: e.target.value })}
+            placeholder="e.g. Room 201 — Front row reserved for lab groups"
+          />
+          <VFTextarea
+            label={isHindi ? 'PTM / अभिभावक फॉलो-अप' : 'PTM / Parent Follow-up Notes'}
+            rows={3}
+            value={ctNotesForm.ptmNote}
+            onChange={(e) => setCtNotesForm({ ...ctNotesForm, ptmNote: e.target.value })}
+            placeholder={isHindi ? 'अभिभावक बैठक के लिए मुख्य बिंदु...' : 'Points to discuss with parents...'}
+          />
+          <VFTextarea
+            label={isHindi ? 'सामान्य कक्षा रिमार्क्स' : 'General Class Remarks'}
+            rows={3}
+            value={ctNotesForm.remarks}
+            onChange={(e) => setCtNotesForm({ ...ctNotesForm, remarks: e.target.value })}
+            placeholder={isHindi ? 'अनुशासन, प्रोजेक्ट्स या रिमाइंडर...' : 'Discipline, projects, or reminders...'}
+          />
+        </form>
+      </VFDrawer>
+
       {/* ─── SET SYLLABUS & CHAPTER COMPLETION DRAWER ─── */}
       <VFDrawer
         isOpen={Boolean(syllabusTarget)}
         onClose={() => setSyllabusTarget(null)}
-        title={syllabusTarget ? `${isHindi ? 'सिलेबस सेट करें' : 'Set Syllabus'} · ${syllabusTarget.name}` : 'Set Syllabus'}
-        description={syllabusTarget ? `${selectedClassId} · ${syllabusTarget.code}` : ''}
+        title={syllabusTarget ? `${isHindi ? 'सिलेबस' : 'Syllabus'} · ${syllabusTarget.name}` : 'Syllabus'}
+        description={
+          syllabusTarget
+            ? `${selectedClassId} · ${syllabusTarget.code}${!canTeacherEditSubject(syllabusTarget, selectedClassId) ? (isHindi ? ' (केवल देखने के लिए)' : ' (Read-only)') : ''}`
+            : ''
+        }
         className="max-w-lg"
         bodyClassName="p-4 space-y-3"
         footerActions={
@@ -2502,11 +2999,19 @@ function AcademicsPage() {
         }
       >
         {syllabusTarget && (() => {
+          const canEdit = canTeacherEditSubject(syllabusTarget, selectedClassId);
           const chs = getChaptersForSubject(syllabusTarget);
           const done = chs.filter((c) => c.completed).length;
           const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
           return (
             <div className="space-y-3">
+              {!canEdit && (
+                <div className="text-xs text-slate-700 bg-slate-100 border border-border rounded-[4px] px-3 py-2">
+                  {isHindi
+                    ? `यह विषय ${syllabusTarget.teacherInCharge} द्वारा पढ़ाया जाता है। आप प्रगति देख सकते हैं लेकिन बदलाव नहीं कर सकते।`
+                    : `This subject is assigned to ${syllabusTarget.teacherInCharge}. You can monitor progress in read-only mode.`}
+                </div>
+              )}
               <div className="p-3 rounded-[4px] bg-slate-50 border border-border space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span>{isHindi ? 'प्रगति' : 'Completion Progress'}</span>
@@ -2517,28 +3022,30 @@ function AcademicsPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <VFInput
-                  value={newChapterTitle}
-                  onChange={(e) => setNewChapterTitle(e.target.value)}
-                  placeholder={isHindi ? 'नया चैप्टर / टॉपिक जोड़ें...' : 'Add chapter or topic…'}
-                />
-                <VFButton
-                  size="sm"
-                  leftIcon={<Plus className="h-3.5 w-3.5" />}
-                  disabled={!newChapterTitle.trim()}
-                  onClick={() => {
-                    const next = [
-                      ...chs,
-                      { id: `ch-${Date.now()}`, title: newChapterTitle.trim(), completed: false },
-                    ];
-                    persistChapters(syllabusTarget, next);
-                    setNewChapterTitle('');
-                  }}
-                >
-                  {isHindi ? 'जोड़ें' : 'Add'}
-                </VFButton>
-              </div>
+              {canEdit && (
+                <div className="flex items-center gap-2">
+                  <VFInput
+                    value={newChapterTitle}
+                    onChange={(e) => setNewChapterTitle(e.target.value)}
+                    placeholder={isHindi ? 'नया चैप्टर / टॉपिक जोड़ें...' : 'Add chapter or topic…'}
+                  />
+                  <VFButton
+                    size="sm"
+                    leftIcon={<Plus className="h-3.5 w-3.5" />}
+                    disabled={!newChapterTitle.trim()}
+                    onClick={() => {
+                      const next = [
+                        ...chs,
+                        { id: `ch-${Date.now()}`, title: newChapterTitle.trim(), completed: false },
+                      ];
+                      persistChapters(syllabusTarget, next);
+                      setNewChapterTitle('');
+                    }}
+                  >
+                    {isHindi ? 'जोड़ें' : 'Add'}
+                  </VFButton>
+                </div>
+              )}
 
               <div className="space-y-1.5 max-h-[380px] overflow-y-auto no-scrollbar pr-1">
                 {chs.map((ch) => (
@@ -2546,33 +3053,37 @@ function AcademicsPage() {
                     key={ch.id}
                     className="flex items-center justify-between gap-2 p-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50"
                   >
-                    <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                    <label className={`flex items-center gap-2.5 min-w-0 flex-1 ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}>
                       <input
                         type="checkbox"
                         checked={ch.completed}
+                        disabled={!canEdit}
                         onChange={() => {
+                          if (!canEdit) return;
                           const next = chs.map((item) =>
                             item.id === ch.id ? { ...item, completed: !item.completed } : item,
                           );
                           persistChapters(syllabusTarget, next);
                         }}
-                        className="h-4 w-4 accent-emerald-600 rounded-sm shrink-0"
+                        className="h-4 w-4 accent-emerald-600 rounded-sm shrink-0 disabled:opacity-60"
                       />
                       <span className={`text-xs font-semibold truncate ${ch.completed ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
                         {ch.title}
                       </span>
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = chs.filter((item) => item.id !== ch.id);
-                        persistChapters(syllabusTarget, next);
-                      }}
-                      className="p-1 rounded-[3px] text-rose-700 hover:bg-rose-50 cursor-pointer shrink-0"
-                      title={isHindi ? 'हटाएँ' : 'Remove'}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = chs.filter((item) => item.id !== ch.id);
+                          persistChapters(syllabusTarget, next);
+                        }}
+                        className="p-1 rounded-[3px] text-rose-700 hover:bg-rose-50 cursor-pointer shrink-0"
+                        title={isHindi ? 'हटाएँ' : 'Remove'}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
