@@ -4,7 +4,27 @@ Concise record of verified milestones and structural changes reconstructed from 
 
 ---
 
-## [Unreleased / Active] — November 2026
+## [Unreleased / Active] — December 2026
+
+### Executive Role Scoping & Documentation Sync (2026-12-22)
+* **Strict Executive (`SCHOOL_EXECUTIVE`) Workspace Scoping**: Removed teacher/classroom-only routes (`/timetable`, `/academics`, `/examinations`, `/online-exams` alongside existing `/teaching`, `/homework`, `/leave`) from `SCHOOL_EXECUTIVE` in `packages/constants/src/roles.ts`. Executive mode now shows only common workspace modules (`/`, `/profile`, `/students`, `/attendance`, `/communication`, `/tasks`, `/complaints`, `/surveys`, `/reports`) and Executive-unique operational modules (`/teachers`, `/admissions`, `/finance`, `/library`, `/transport`, `/hostel`, `/certificates`, `/integrations`, `/purchasing`, `/operations`, `/shortcuts`).
+* **Tests & Documentation**: Updated `school_day_acceptance.test.ts` and `browser_acceptance_checklist.test.ts` to assert exact Executive vs. Teacher boundaries. Synced `.agent/CONTEXT.md` (72px header, inner-scroll rule, role-scoped workspaces) and logged ADR-013 in `.agent/DECISIONS.md`.
+
+### Teacher Portal Deep Audit, Reports 403 Fix & Dev Seed Enrichment (PR #134 — 2026-12-22)
+* **Fixed `/reports` 403 for Teachers**: Skipped `GET /api/v1/analytics/reports/` for `STAFF` (returns `403` without `REPORTS_ANALYTICS` division), scoped the table to `students` / `attendance` / `examinations`, wired row Download buttons to live teacher-scoped CSV exports (`handleTeacherClassExport`), and hid the admin custom-criteria drawer icon.
+* **Verified End-to-End API & Static Audit**: Probed 27 live endpoints (`24/24` teacher `200 OK`, `3/3` admin-only `403 Forbidden`), audited all 16 teacher routes for dead buttons/stubs (0 found), and enriched local dev seed data across all sparse teacher modules.
+
+### Tabbed Profile, Digital Staff ID Card & Self-Scoped Salary Payslips (PR #133 — 2026-12-22)
+* **Backend (`apps/backend/modules/hr/`)**: Added strictly self-scoped `GET /api/v1/staff/my-profile/` returning only the authenticated staff member's own `StaffProfile` and `FINALIZED` payslips (blocks students/parents with `403`, ignores `?staff_id=` overrides, never leaks draft runs). Added `test_my_profile_and_payslips_strict_self_scope`.
+* **Frontend (`/profile`)**: Upgraded to a full-width inner-scrolled workspace with `VFPageToolbar` segmented tabs (`Profile` | `Staff ID Card` | `My Salary`), printable front/back Staff ID Card with deterministic barcode/QR matrix (`StaffIdCardPanel.tsx`), and read-only payslips table + `VFDrawer` breakdown + hidden-iframe PDF printing (`MySalaryPanel.tsx`).
+
+### Teacher Modules Consolidation & UI Polish (PR #88–#132 — 2026-12-22)
+* Unified sharp geometric UI across all 16 Teacher routes (`overflow-hidden` inner scroll, `VFPageToolbar` `h-8` segmented tabs, no extra colored top card borders, Drawers for forms/details and Modals for confirmations).
+* Completed Communication teacher announcements + embedded Jitsi Live Classes & formatted Notes PDF creator in `/teaching`; 3-step A4 Paper Format & Designer + scoped Marks Entry roster in `/examinations`; 2-level `/academics` drill-down with Class Teacher hub; Trello-style `/tasks` Kanban & detailed card drawer; Homework-only composer with live student preview; survey voting drawer in `/surveys`; balanced 2×2 dashboard layout; and school admin module visibility toggles.
+
+---
+
+## [Historical] — November 2026
 
 ### Production Recommendations Implementation: XSS Sanitization & Subsystem Gateway (2026-11-17)
 * **XSS Sanitization & DOMPurify Integration**: Installed `dompurify` in `@vidyafloww/utils` and implemented `sanitizeHtml` with custom whitelist and script-stripping fallbacks. Integrated sanitizer into `notices.tsx` to secure all circular and preview HTML rendering against injection vulnerabilities.

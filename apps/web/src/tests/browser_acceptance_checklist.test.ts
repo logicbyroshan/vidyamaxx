@@ -104,13 +104,40 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(useGlobalStore.getState().hasDivisionAccess('security_audit', 'view')).toBe(false);
   });
 
-  it('grants SCHOOL_EXECUTIVE operational routes while denying principal-only accounting & platform governance', () => {
+  it('grants SCHOOL_EXECUTIVE common & operational routes while hiding teacher-only, principal-only & platform routes', () => {
+    // Common workspace modules
+    expect(canAccessRoute('/dashboard', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/profile', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/students', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/attendance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/communication', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/tasks', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/complaints', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/surveys', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/reports', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+
+    // Executive operational modules
+    expect(canAccessRoute('/teachers', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/admissions', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/library', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/transport', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/hostel', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/certificates', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/integrations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/purchasing', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
+    // Teacher / classroom-only modules hidden in Executive mode
+    expect(canAccessRoute('/timetable', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/academics', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/homework', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/examinations', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/online-exams', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/leave', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+
+    // Principal-only & platform governance hidden
     expect(canAccessRoute('/accounting', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/payroll', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/license', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
