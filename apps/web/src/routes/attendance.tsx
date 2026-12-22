@@ -18,7 +18,6 @@ import {
   MessageSquare,
   UserCheck,
   UserX,
-  Clock,
   FileCheck,
   Check,
   X,
@@ -908,12 +907,6 @@ function AttendancePage() {
 
   const presentCount = studentRoster.filter((s) => s.status === 'Present').length;
   const absentCount = studentRoster.filter((s) => s.status === 'Absent').length;
-  const lateCount = studentRoster.filter((s) => s.status === 'Late').length;
-  const leaveCount = studentRoster.filter((s) => s.status === 'Leave').length;
-  const pendingLeaves = studentRoster.reduce(
-    (acc, s) => acc + s.leaves.filter((l) => !l.isApproved).length,
-    0
-  );
   const attendanceRate =
     studentRoster.length > 0 ? ((presentCount / studentRoster.length) * 100).toFixed(1) : '0.0';
 
@@ -990,23 +983,23 @@ function AttendancePage() {
     {
       header: t('attendance.todayStatus'),
       accessorKey: 'status',
-      headerClassName: 'w-[40%] min-w-[380px]',
-      className: 'w-[40%] min-w-[380px]',
+      headerClassName: 'w-[28%] min-w-[240px]',
+      className: 'w-[28%] min-w-[240px]',
       cell: (r: StudentAttendanceRecord) => (
-        <div className="inline-flex items-center h-8 p-0.5 rounded-md bg-muted/50 border border-border gap-1 select-none w-full max-w-[380px]">
+        <div className="inline-flex items-center h-8 p-0.5 rounded-[4px] bg-slate-100 border border-border gap-1 select-none w-full max-w-[240px]">
           {/* 1. Present */}
           <button
             type="button"
             onClick={() => handleStatusToggle(r.id, 'Present')}
             className={cn(
-              'flex-1 h-7 rounded px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
+              'flex-1 h-7 rounded-[3px] px-2.5 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
               r.status === 'Present'
-                ? 'bg-emerald-500 text-white shadow-xs font-extrabold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/80'
+                ? 'bg-emerald-600 text-white shadow-xs font-extrabold'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white'
             )}
             title="Mark Present"
           >
-            <Check className={cn('h-3.5 w-3.5', r.status === 'Present' ? 'text-white stroke-[3]' : 'text-emerald-500/70')} />
+            <Check className={cn('h-3.5 w-3.5', r.status === 'Present' ? 'text-white stroke-[3]' : 'text-emerald-600')} />
             <span>{t('attendance.present')}</span>
           </button>
 
@@ -1015,47 +1008,15 @@ function AttendancePage() {
             type="button"
             onClick={() => handleStatusToggle(r.id, 'Absent')}
             className={cn(
-              'flex-1 h-7 rounded px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
+              'flex-1 h-7 rounded-[3px] px-2.5 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
               r.status === 'Absent'
-                ? 'bg-rose-500 text-white shadow-xs font-extrabold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/80'
+                ? 'bg-rose-600 text-white shadow-xs font-extrabold'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white'
             )}
             title="Mark Absent"
           >
-            <X className={cn('h-3.5 w-3.5', r.status === 'Absent' ? 'text-white stroke-[3]' : 'text-rose-500/70')} />
+            <X className={cn('h-3.5 w-3.5', r.status === 'Absent' ? 'text-white stroke-[3]' : 'text-rose-600')} />
             <span>{t('attendance.absent')}</span>
-          </button>
-
-          {/* 3. Late */}
-          <button
-            type="button"
-            onClick={() => handleStatusToggle(r.id, 'Late')}
-            className={cn(
-              'flex-1 h-7 rounded px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
-              r.status === 'Late'
-                ? 'bg-amber-500 text-black shadow-xs font-extrabold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/80'
-            )}
-            title="Mark Late Arrival"
-          >
-            <Clock className={cn('h-3.5 w-3.5', r.status === 'Late' ? 'text-black stroke-[2.5]' : 'text-amber-500/70')} />
-            <span>{t('attendance.late')}</span>
-          </button>
-
-          {/* 4. Leave */}
-          <button
-            type="button"
-            onClick={() => handleStatusToggle(r.id, 'Leave')}
-            className={cn(
-              'flex-1 h-7 rounded px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
-              r.status === 'Leave'
-                ? 'bg-indigo-600 text-white shadow-xs font-extrabold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/80'
-            )}
-            title="Mark On Leave"
-          >
-            <FileText className={cn('h-3.5 w-3.5', r.status === 'Leave' ? 'text-white stroke-[2.5]' : 'text-indigo-600')} />
-            <span>{t('status.exempted')}</span>
           </button>
         </div>
       ),
@@ -1084,39 +1045,31 @@ function AttendancePage() {
 
   return (
     <VFPageContainer className="overflow-y-auto no-scrollbar">
-      {/* 4 Actionable Attendance KPI Stat Cards (Fixed Top) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4 shrink-0">
+      {/* 3 Simple Attendance KPI Stat Cards: Rate, Present, Absent */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">
         <VFStatCard
           title={isHindi ? 'अटेंडेंस रेट' : 'Attendance Rate'}
           value={`${attendanceRate}%`}
           icon={<UserCheck className="h-5 w-5" />}
           trend="up"
           trendLabel={`${presentCount} / ${studentRoster.length} Present`}
+          accentColor="blue"
+        />
+        <VFStatCard
+          title={t('attendance.present')}
+          value={String(presentCount)}
+          icon={<Check className="h-5 w-5" />}
+          trend="up"
+          trendLabel={`${presentCount} / ${studentRoster.length}`}
           accentColor="emerald"
         />
         <VFStatCard
-          title={isHindi ? 'एब्सेंट स्टूडेंट्स' : 'Absentees'}
-          value={`${absentCount} Absent`}
+          title={t('attendance.absent')}
+          value={String(absentCount)}
           icon={<UserX className="h-5 w-5" />}
-          trend={absentCount > 2 ? 'down' : 'up'}
-          trendLabel={absentCount > 0 ? `${absentCount} Alert Pending` : 'Zero Absentees'}
+          trend={absentCount > 0 ? 'down' : 'up'}
+          trendLabel={absentCount > 0 ? `${absentCount} Absent` : 'Zero Absentees'}
           accentColor="rose"
-        />
-        <VFStatCard
-          title={isHindi ? 'देर से आने वाले' : 'Late Arrivals'}
-          value={`${lateCount} Late`}
-          icon={<Clock className="h-5 w-5" />}
-          trend={lateCount > 0 ? 'down' : 'up'}
-          trendLabel={lateCount > 0 ? `${lateCount} Late Check-in${lateCount > 1 ? 's' : ''}` : 'All On Time'}
-          accentColor="amber"
-        />
-        <VFStatCard
-          title={isHindi ? 'स्वीकृत छुट्टियां' : 'Approved Leaves'}
-          value={`${leaveCount} On Leave`}
-          icon={<FileCheck className="h-5 w-5" />}
-          trend={pendingLeaves > 0 ? 'down' : 'up'}
-          trendLabel={pendingLeaves > 0 ? `${pendingLeaves} Pending Review` : 'All Reviewed'}
-          accentColor="blue"
         />
       </div>
 
