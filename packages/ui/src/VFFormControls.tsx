@@ -6,7 +6,7 @@ import * as SelectPrimitive from '@radix-ui/react-select';
 
 // Helper component for form labels
 export const VFFormLabel = ({ children, htmlFor, className, required }: { children: React.ReactNode; htmlFor?: string; className?: string; required?: boolean }) => (
-  <label htmlFor={htmlFor} className={cn("block text-sm font-semibold text-foreground uppercase tracking-wider mb-1 select-none", className)}>
+  <label htmlFor={htmlFor} className={cn("block text-xs font-bold text-slate-700 tracking-wide mb-1.5 select-none", className)}>
     {children}
     {required && <span className="text-destructive ml-1">*</span>}
   </label>

@@ -325,8 +325,8 @@ export function Sidebar() {
                 : 'ml-0 opacity-0 flex-none max-w-0 -translate-x-1 pointer-events-none'
             )}
           >
-            <p className="text-xs font-bold text-foreground truncate leading-none">{displayName}</p>
-            <p className="text-[10px] text-muted-foreground font-semibold truncate mt-[3px]">{roleLabel}</p>
+            <p className="text-xs font-bold text-slate-900 truncate leading-none">{displayName}</p>
+            <p className="text-[11px] text-slate-600 font-semibold truncate mt-1">{roleLabel}</p>
           </div>
         </Link>
       </div>

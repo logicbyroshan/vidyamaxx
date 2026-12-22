@@ -178,7 +178,7 @@ function ProfilePage() {
       />
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
-        <div className="max-w-4xl grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div className="max-w-4xl grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Identity Card */}
           <VFCard className="lg:col-span-2 rounded-[4px] border-border/80 bg-card shadow-xs" bodyClassName="p-5 space-y-5">
             <div className="flex items-center gap-4">

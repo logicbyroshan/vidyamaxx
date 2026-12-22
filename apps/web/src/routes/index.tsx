@@ -989,7 +989,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
                   <div className="flex items-center gap-1.5 min-w-0">
                     <p className="text-xs font-bold text-foreground truncate">{task.title}</p>
                     {task.status === 'in_progress' && (
-                      <VFBadge variant="primary" className="h-4 px-1.5 text-[9px] rounded-[3px] shrink-0">
+                      <VFBadge variant="primary" className="h-5 px-1.5 text-[11px] rounded-[4px] shrink-0">
                         {isHindi ? 'प्रगति पर' : 'In Progress'}
                       </VFBadge>
                     )}

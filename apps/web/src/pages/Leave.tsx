@@ -299,7 +299,7 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
                         ? 'danger'
                         : 'warning'
                     }
-                    className="rounded-[3px] text-[10px] font-bold shrink-0"
+                    className="rounded-[4px] text-[11px] font-bold shrink-0"
                   >
                     {labels[row.status]}
                   </VFBadge>
@@ -350,7 +350,7 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
         </div>
       </VFCard>
 
-      {/* Apply Leave Drawer — Formal Formatted Application Letter */}
+      {/* Apply Leave Drawer — Clean Authentic Formal Letter */}
       {!principal && (
         <VFDrawer
           isOpen={isApplyOpen}
@@ -359,19 +359,19 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
           }}
           title={tr('Leave Application', 'अवकाश आवेदन पत्र')}
           description={tr(
-            'Select dates and write your reason — the letter format is pre-filled automatically.',
-            'तिथियाँ चुनें और कारण लिखें — पत्र का प्रारूप स्वतः तैयार है।'
+            'Choose your leave dates and write your reason inside the formatted letter below.',
+            'अवकाश तिथियाँ चुनें और नीचे पत्र में अपना कारण लिखें।'
           )}
-          className="max-w-xl"
-          bodyClassName="p-4 sm:p-5"
+          className="max-w-2xl"
+          bodyClassName="p-5 sm:p-6 bg-slate-100/70"
           footerActions={
-            <div className="flex items-center justify-between gap-2 w-full">
-              <div className="text-[11px] text-muted-foreground font-mono">
+            <div className="flex items-center justify-between gap-3 w-full">
+              <div className="text-xs font-semibold text-slate-700 font-mono">
                 {dayCount > 0
                   ? `${dayCount} ${dayCount === 1 ? tr('day', 'दिन') : tr('days', 'दिन')}`
-                  : tr('Pick valid dates', 'मान्य तिथियाँ चुनें')}
+                  : tr('Select valid dates', 'मान्य तिथियाँ चुनें')}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <VFButton
                   variant="outline"
                   size="sm"
@@ -393,99 +393,124 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
             </div>
           }
         >
-          <form onSubmit={handleApply} className="space-y-4">
-            {/* Dynamic Date Controls */}
-            <div className="grid grid-cols-2 gap-2.5 p-3 rounded-[4px] border border-border bg-slate-50">
-              <VFDatePicker
-                label={tr('From Date', 'आरंभ तिथि')}
-                required
-                placeholder={tr('Select start date', 'आरंभ तिथि चुनें')}
-                value={start}
-                onChange={(e) => setStart(e.target.value)}
-              />
-              <VFDatePicker
-                label={tr('Through Date', 'अंत तिथि')}
-                required
-                placeholder={tr('Select end date', 'अंत तिथि चुनें')}
-                value={end}
-                onChange={(e) => setEnd(e.target.value)}
-              />
-            </div>
+          <form onSubmit={handleApply}>
+            {/* Clean Printable-Style Formal Letter Sheet */}
+            <div className="rounded-[4px] border border-border bg-white px-7 py-7 shadow-sm space-y-6 text-sm leading-7 text-slate-800">
+              {/* Top Row: Date right-aligned (authentic formal letter format) */}
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+                <div className="space-y-0.5 leading-snug">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    {tr('To,', 'सेवा में,')}
+                  </p>
+                  <p className="text-sm font-bold text-slate-900">
+                    {tr('The Principal', 'प्रधानाचार्य महोदय / महोदया')}
+                  </p>
+                  <p className="text-sm text-slate-700">{schoolName}</p>
+                  {branchLocation && (
+                    <p className="text-xs text-slate-600">{branchLocation}</p>
+                  )}
+                </div>
 
-            {/* Formal Formatted Leave Letter */}
-            <div className="rounded-[4px] border border-border bg-white p-5 shadow-xs space-y-4 text-xs leading-relaxed text-foreground">
-              {/* Recipient Block */}
-              <div className="space-y-0.5">
-                <p className="font-bold text-foreground">{tr('To,', 'सेवा में,')}</p>
-                <p className="font-semibold">{tr('The Principal,', 'प्रधानाचार्य महोदय / महोदया,')}</p>
-                <p className="text-muted-foreground">{schoolName}</p>
-                {branchLocation && <p className="text-muted-foreground">{branchLocation}</p>}
+                <div className="text-right space-y-0.5 shrink-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    {tr('Date', 'दिनांक')}
+                  </p>
+                  <p className="text-sm font-semibold text-slate-900 font-mono">
+                    {todayDisplay}
+                  </p>
+                </div>
               </div>
 
-              {/* Subject Line */}
-              <div className="px-3 py-2 rounded-[4px] bg-orange-50/70 border border-orange-200/80">
-                <span className="font-bold text-orange-900">{tr('Subject: ', 'विषय: ')}</span>
-                <span className="font-semibold text-foreground">
-                  {tr(
-                    `Application for Leave from ${formatLetterDate(start)} to ${formatLetterDate(end)}`,
-                    `${formatLetterDate(start)} से ${formatLetterDate(end)} तक अवकाश हेतु आवेदन`
-                  )}
-                </span>
-                {dayCount > 0 && (
-                  <VFBadge variant="primary" className="ml-2 h-5 px-1.5 text-[10px] rounded-[3px] font-mono">
-                    {dayCount} {dayCount === 1 ? tr('day', 'दिन') : tr('days', 'दिन')}
-                  </VFBadge>
-                )}
-              </div>
-
-              {/* Salutation & Body */}
-              <div className="space-y-2.5">
-                <p className="font-semibold">{tr("Respected Sir / Ma'am,", 'महोदय / महोदया,')}</p>
-                <p className="text-foreground/90">
-                  {tr(
-                    `I, ${applicantName}, respectfully request leave from `,
-                    `सविनय निवेदन है कि मैं, ${applicantName}, `
-                  )}
-                  <strong className="font-mono">{formatLetterDate(start)}</strong>
-                  {tr(' through ', ' से ')}
-                  <strong className="font-mono">{formatLetterDate(end)}</strong>
-                  {tr(' due to the following reason:', ' तक निम्न कारण से अवकाश चाहता/चाहती हूँ:')}
+              {/* Subject Line — crisp understated typography */}
+              <div className="border-b border-slate-200 pb-3.5 space-y-3">
+                <p className="text-sm text-slate-900 leading-snug">
+                  <span className="font-bold">{tr('Subject: ', 'विषय: ')}</span>
+                  <span className="font-semibold">
+                    {tr(
+                      `Application for Leave (${formatLetterDate(start)} – ${formatLetterDate(end)})`,
+                      `अवकाश हेतु आवेदन (${formatLetterDate(start)} – ${formatLetterDate(end)})`
+                    )}
+                  </span>
                 </p>
 
-                {/* Editable Reason Input inside letter */}
+                {/* Inline Dynamic Date Pickers */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <VFDatePicker
+                    label={tr('From Date', 'आरंभ तिथि')}
+                    required
+                    placeholder={tr('Select start date', 'आरंभ तिथि चुनें')}
+                    value={start}
+                    onChange={(e) => setStart(e.target.value)}
+                  />
+                  <VFDatePicker
+                    label={tr('Through Date', 'अंत तिथि')}
+                    required
+                    placeholder={tr('Select end date', 'अंत तिथि चुनें')}
+                    value={end}
+                    onChange={(e) => setEnd(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Formal Letter Body */}
+              <div className="space-y-4">
+                <p className="font-semibold text-slate-900">
+                  {tr("Respected Sir / Ma'am,", 'महोदय / महोदया,')}
+                </p>
+
+                <p className="text-slate-700">
+                  {tr(
+                    `I, ${applicantName}, would like to formally request leave of absence from `,
+                    `सविनय निवेदन है कि मैं, ${applicantName}, `
+                  )}
+                  <span className="font-semibold text-slate-900 font-mono">
+                    {formatLetterDate(start)}
+                  </span>
+                  {tr(' through ', ' से ')}
+                  <span className="font-semibold text-slate-900 font-mono">
+                    {formatLetterDate(end)}
+                  </span>
+                  {dayCount > 0
+                    ? tr(
+                        ` (${dayCount} ${dayCount === 1 ? 'day' : 'days'})`,
+                        ` (${dayCount} दिन)`
+                      )
+                    : ''}
+                  {tr(' for the following reason:', ' तक निम्न कारण से अवकाश चाहता/चाहती हूँ:')}
+                </p>
+
                 <VFTextarea
                   required
                   maxLength={500}
-                  rows={3}
+                  rows={4}
+                  className="text-sm leading-relaxed text-slate-900 placeholder:text-slate-400"
                   placeholder={tr(
-                    'Type your specific reason here (e.g., family function, medical appointment, personal emergency)…',
-                    'यहाँ अवकाश का कारण लिखें…'
+                    'Write your reason clearly (e.g., attending a family ceremony, medical consultation, urgent personal work)…',
+                    'अपना कारण स्पष्ट रूप से लिखें…'
                   )}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 />
 
-                <p className="text-foreground/85">
+                <p className="text-slate-700">
                   {tr(
-                    'I kindly request you to grant me leave for the mentioned period. I will ensure all my classwork and responsibilities are properly coordinated.',
-                    'अतः आपसे अनुरोध है कि उपरोक्त अवधि के लिए मुझे अवकाश प्रदान करने की कृपा करें। मैं अपनी कक्षा एवं दायित्वों का उचित समन्वय सुनिश्चित करूँगा/करूँगी।'
+                    'I kindly request you to approve my leave for the specified period. I will ensure that all assigned classes and duties are properly coordinated during my absence.',
+                    'अतः आपसे विनम्र अनुरोध है कि उपरोक्त अवधि हेतु मेरा अवकाश स्वीकृत करने की कृपा करें। अनुपस्थिति के दौरान मैं अपनी कक्षाओं एवं दायित्वों का उचित समन्वय सुनिश्चित करूँगा/करूँगी।'
                   )}
                 </p>
               </div>
 
-              {/* Footer / Sign-off & Auto-filled Metadata */}
-              <div className="pt-4 border-t border-border/80 flex items-end justify-between gap-4">
-                <div className="space-y-0.5">
-                  <p className="text-muted-foreground">{tr('Yours sincerely,', 'भवदीय,')}</p>
-                  <p className="font-black text-foreground text-sm">{applicantName}</p>
-                  <p className="text-[11px] text-muted-foreground">{applicantRole} · {schoolName}</p>
-                </div>
-                <div className="text-right space-y-0.5 shrink-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {tr('Date', 'दिनांक')}
-                  </p>
-                  <p className="text-xs font-mono font-semibold text-foreground">{todayDisplay}</p>
-                </div>
+              {/* Clean Sign-off */}
+              <div className="pt-5 border-t border-slate-200 space-y-1">
+                <p className="text-sm text-slate-600">
+                  {tr('Yours sincerely,', 'भवदीय,')}
+                </p>
+                <p className="text-base font-black text-slate-900 leading-tight pt-1">
+                  {applicantName}
+                </p>
+                <p className="text-xs font-medium text-slate-600">
+                  {applicantRole} · {schoolName}
+                </p>
               </div>
             </div>
           </form>

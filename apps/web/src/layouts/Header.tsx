@@ -131,7 +131,7 @@ export function Header({ onSearchClick }: HeaderProps) {
                       <span className="font-mono text-xs">{session}</span>
                     </div>
                     {!isCurrentAY && (
-                      <VFBadge variant="default" className="h-5 px-1.5 text-[10px] rounded-[3px]">
+                      <VFBadge variant="default" className="h-5 px-1.5 text-[11px] rounded-[4px]">
                         {isHindi ? 'आर्काइव्ड' : 'Archived'}
                       </VFBadge>
                     )}
@@ -181,8 +181,8 @@ export function Header({ onSearchClick }: HeaderProps) {
                       )}
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-semibold">{br.name}</p>
-                        <p className="text-[10px] text-muted-foreground">{br.code} · {br.city}</p>
+                        <p className="truncate font-semibold text-slate-900">{br.name}</p>
+                        <p className="text-[11px] text-slate-600">{br.code} · {br.city}</p>
                       </div>
                       {selected && <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />}
                     </button>

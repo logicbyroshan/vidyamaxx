@@ -15,7 +15,7 @@
     --ui-line-height: 1.5;
     --ui-letter-spacing: 0.01em;
 
-    --background: 210 40% 98%;
+    --background: 210 30% 96%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
@@ -23,14 +23,14 @@
     --popover-foreground: 222 47% 11%;
     --primary: 21 90% 48%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 192 91% 36%;
+    --secondary: 192 91% 34%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 42%;
-    --accent: 210 40% 95%;
+    --muted: 210 32% 94%;
+    --muted-foreground: 215 22% 35%;
+    --accent: 210 32% 93%;
     --accent-foreground: 222 47% 11%;
-    --border: 214 32% 89%;
-    --input: 214 32% 88%;
+    --border: 214 26% 84%;
+    --input: 214 26% 82%;
     --ring: 21 90% 48%;
     --radius: 0.25rem;
     --success: 142 72% 33%;
@@ -53,20 +53,14 @@
   }
 
   html {
-    font-size: clamp(16.5px, 0.95rem + 0.25vw, 18px);
+    font-size: clamp(14.5px, 0.88rem + 0.1vw, 15.5px);
   }
 
-  @media (min-width: 1440px) {
-    html { font-size: 17px; }
-  }
   @media (min-width: 1680px) {
-    html { font-size: 17.5px; }
+    html { font-size: 15.5px; }
   }
   @media (min-width: 1920px) {
-    html { font-size: 18px; }
-  }
-  @media (min-width: 2560px) {
-    html { font-size: 19px; }
+    html { font-size: 16px; }
   }
 
   * {
