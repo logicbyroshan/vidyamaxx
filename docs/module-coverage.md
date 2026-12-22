@@ -76,7 +76,10 @@ Web paths correspond to files under [routes](../apps/web/src/routes). Backend na
 - [x] Open Reports directly after signing in to confirm that browser session refresh preserves access.
 - [x] Verify a direct-route denial for each of the seven role types. The principal was denied License and the other six test accounts were denied Accounting.
 - [x] Save and reload a synthetic complaint as a parent and as a student. Verify the student cannot see the parent's ticket and the family workspace omits the staff action queue.
-- [ ] Complete a save, reload and denial scenario inside each authorized module. Route navigation alone does not verify every workflow.
+- [x] Save a personal task as a teacher and reload it. Confirm a separate staff account has an empty task list.
+- [x] Publish a parent-only form as principal and reload it. Submit a response as parent and confirm it remains submitted after reload. Verify the student form list excludes the parent-only form.
+- [x] Change a sidebar pin as platform administrator, platform executive and school executive. Reload to verify persistence and restore the original pin in each account.
+- [ ] Complete save, reload and denial checks for the remaining module workflows. Route navigation and sidebar preferences do not verify changes to module records.
 
 The Gemini source audit covered module routes against Students, Attendance and Timetable. Follow-up changes align the Hostel switcher and Transport section spacing, remove nested vertical table scrolling from Integrations, and hide survey creation from roles without create access. The school analytics assistant is restricted to administrative roles.
 
