@@ -101,7 +101,7 @@ function ExaminationsWorkspace() {
   const [activeTab, setActiveTab] = useState<'paper' | 'marks'>('paper');
 
   return (
-    <VFPageContainer className="overflow-y-auto no-scrollbar">
+    <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
         <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[4px] border border-border/70">
           {([
@@ -134,7 +134,13 @@ function ExaminationsWorkspace() {
         </div>
       </VFPageToolbar>
 
-      {activeTab === 'paper' ? <PaperDesigner /> : <MarksLedger />}
+      {activeTab === 'paper' ? (
+        <PaperDesigner />
+      ) : (
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+          <MarksLedger />
+        </div>
+      )}
     </VFPageContainer>
   );
 }
