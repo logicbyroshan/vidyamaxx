@@ -161,8 +161,14 @@ class TeachingDiaryListCreateView(APIView):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         qs = TeachingDiaryEntry.objects.for_school(request.school.id)
+        if membership.user_type == UserType.STAFF:
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            own_q = Q(created_by_id=membership.user_id)
+            if teacher_name:
+                own_q |= Q(teacher_name__iexact=teacher_name)
+            qs = qs.filter(own_q)
         payload = TeachingDiaryEntrySerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
