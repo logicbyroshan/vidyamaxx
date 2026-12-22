@@ -8,6 +8,7 @@ import {
   VFEmptyState,
   VFLoadingTable,
   VFPageContainer,
+  VFSelect,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -264,19 +265,19 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
               <span>{t('Supplier', 'आपूर्तिकर्ता')}</span>
               <input className={FIELD_CLASS} name="supplier" required maxLength={150} />
             </label>
-            <label className="grid gap-1 text-xs font-semibold">
+            <div className="grid gap-1 text-xs font-semibold">
               <span>{t('Item and current stock', 'सामग्री और वर्तमान स्टॉक')}</span>
-              <select name="item" className={FIELD_CLASS} required defaultValue="">
-                <option disabled value="">
-                  {t('Select item', 'सामग्री चुनें')}
-                </option>
-                {stock.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.sku_code} · {s.item_name} · {s.quantity_on_hand} {s.unit_label}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <VFSelect
+                name="item"
+                required
+                size="sm"
+                placeholder={t('Select item', 'सामग्री चुनें')}
+                options={stock.map((s) => ({
+                  label: `${s.sku_code} · ${s.item_name} · ${s.quantity_on_hand} ${s.unit_label}`,
+                  value: s.id,
+                }))}
+              />
+            </div>
             <label className="grid gap-1 text-xs font-semibold">
               <span>{t('Quantity', 'मात्रा')}</span>
               <input

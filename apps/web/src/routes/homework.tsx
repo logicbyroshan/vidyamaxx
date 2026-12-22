@@ -11,6 +11,7 @@ import {
   VFTableRow,
   VFTableHeaderCell,
   VFTableCell,
+  VFSelect,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -26,7 +27,6 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
-  ChevronDown,
   Eye,
   FileText,
   ArrowLeft,
@@ -396,19 +396,14 @@ function HomeworkPage() {
               <div className="h-4 w-[1px] bg-border/70" />
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-semibold text-muted-foreground">Class:</span>
-                <div className="relative">
-                  <select
-                    id="assign-class"
-                    value={assignClass}
-                    onChange={(e) => setAssignClass(e.target.value)}
-                    className="h-8 pl-2.5 pr-7 text-xs bg-slate-100 border border-border rounded-[4px] text-foreground font-bold focus:outline-none focus:border-primary appearance-none cursor-pointer"
-                  >
-                    {CLASSES.map((c) => (
-                      <option key={c.value} value={c.value}>{c.label}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-                </div>
+                <VFSelect
+                  id="assign-class"
+                  size="sm"
+                  wrapperClassName="w-auto min-w-[132px]"
+                  value={assignClass}
+                  onChange={(e) => setAssignClass(String(e.target.value))}
+                  options={CLASSES.map((c) => ({ label: c.label, value: c.value }))}
+                />
               </div>
             </>
           )}
@@ -437,17 +432,14 @@ function HomeworkPage() {
             {/* Subject Selector */}
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold text-muted-foreground">Subject:</span>
-              <div className="relative">
-                <select
-                  id="assign-subject"
-                  value={assignSubject}
-                  onChange={(e) => setAssignSubject(e.target.value)}
-                  className="h-8 pl-2.5 pr-7 text-xs bg-slate-100 border border-border rounded-[4px] text-foreground font-bold focus:outline-none focus:border-primary appearance-none cursor-pointer"
-                >
-                  {SUBJECTS.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-              </div>
+              <VFSelect
+                id="assign-subject"
+                size="sm"
+                wrapperClassName="w-auto min-w-[140px]"
+                value={assignSubject}
+                onChange={(e) => setAssignSubject(String(e.target.value))}
+                options={SUBJECTS.map((s) => ({ label: s, value: s }))}
+              />
             </div>
 
             <div className="h-4 w-[1px] bg-border/70 hidden sm:block" />
@@ -512,19 +504,18 @@ function HomeworkPage() {
                 className="h-8 pl-8 pr-3 text-xs bg-white border border-border rounded-[4px] text-foreground placeholder:text-slate-400 w-40 focus:outline-none focus:border-primary"
               />
             </div>
-            <div className="relative">
-              <select
-                value={reviewStatusFilter}
-                onChange={(e) => setReviewStatusFilter(e.target.value)}
-                className="h-8 pl-2.5 pr-7 text-xs bg-slate-100 border border-border rounded-[4px] text-foreground font-semibold focus:outline-none focus:border-primary appearance-none cursor-pointer"
-              >
-                <option value="All">All Status</option>
-                <option value="Published">Published</option>
-                <option value="Draft">Draft</option>
-                <option value="Closed">Closed</option>
-              </select>
-              <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            </div>
+            <VFSelect
+              size="sm"
+              wrapperClassName="w-auto min-w-[120px]"
+              value={reviewStatusFilter}
+              onChange={(e) => setReviewStatusFilter(String(e.target.value))}
+              options={[
+                { label: 'All Status', value: 'All' },
+                { label: 'Published', value: 'Published' },
+                { label: 'Draft', value: 'Draft' },
+                { label: 'Closed', value: 'Closed' },
+              ]}
+            />
             <VFButton
               size="sm"
               variant="outline"

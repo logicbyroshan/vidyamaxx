@@ -129,29 +129,53 @@ export interface VFSelectProps {
   className?: string;
   wrapperClassName?: string;
   id?: string;
+  name?: string;
   disabled?: boolean;
   size?: 'sm' | 'md' | 'lg';
   leftIcon?: React.ReactNode;
 }
 
+const VF_EMPTY_SELECT_VALUE = '__vf_empty__';
+
 export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
-  ({ className, wrapperClassName, label, description, error, required, options, value, defaultValue, placeholder = "Select...", onChange, disabled, size = 'md', leftIcon, id }, _ref) => {
+  ({ className, wrapperClassName, label, description, error, required, options, value, defaultValue, placeholder = "Select...", onChange, disabled, size = 'md', leftIcon, id, name }, _ref) => {
     const generatedId = React.useId();
     const selectId = id || generatedId;
-    const [internalValue, setInternalValue] = React.useState<string>(
-      value !== undefined ? String(value) : (defaultValue !== undefined ? String(defaultValue) : "")
+    const hasEmptyOption = React.useMemo(
+      () => options.some((opt) => String(opt.value) === ''),
+      [options]
+    );
+    const toRadixValue = React.useCallback(
+      (raw: string | number | undefined) => {
+        if (raw === undefined) return '';
+        const str = String(raw);
+        if (str === '' && hasEmptyOption) return VF_EMPTY_SELECT_VALUE;
+        return str;
+      },
+      [hasEmptyOption]
+    );
+    const fromRadixValue = React.useCallback(
+      (val: string) => (val === VF_EMPTY_SELECT_VALUE ? '' : val),
+      []
+    );
+    const [internalValue, setInternalValue] = React.useState<string>(() =>
+      value !== undefined
+        ? toRadixValue(value)
+        : defaultValue !== undefined
+        ? toRadixValue(defaultValue)
+        : ''
     );
 
     React.useEffect(() => {
       if (value !== undefined) {
-        setInternalValue(String(value));
+        setInternalValue(toRadixValue(value));
       }
-    }, [value]);
+    }, [value, toRadixValue]);
 
     const handleValueChange = (val: string) => {
       setInternalValue(val);
       if (onChange) {
-        onChange({ target: { value: val } });
+        onChange({ target: { value: fromRadixValue(val) } });
       }
     };
 
@@ -162,6 +186,7 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
     const isExplicitSmall = size === 'sm' || Boolean(className && /\bh-8\b/.test(className));
     const isExplicitLarge = size === 'lg' || Boolean(className && /\bh-10\b/.test(className));
     const computedSize = isExplicitSmall ? 'sm' : isExplicitLarge ? 'lg' : size;
+    const nativeValue = fromRadixValue(internalValue);
 
     return (
       <div
@@ -172,12 +197,17 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
         )}
       >
         {label && <VFFormLabel htmlFor={selectId} required={required}>{label}</VFFormLabel>}
+        {name && hasEmptyOption && (
+          <input type="hidden" name={name} value={nativeValue} />
+        )}
         
         <SelectPrimitive.Root
           value={internalValue}
-          defaultValue={defaultValue !== undefined ? String(defaultValue) : undefined}
+          defaultValue={defaultValue !== undefined ? toRadixValue(defaultValue) : undefined}
           onValueChange={handleValueChange}
           disabled={disabled}
+          name={name && !hasEmptyOption ? name : undefined}
+          required={required}
         >
           <SelectPrimitive.Trigger
             id={selectId}
@@ -207,19 +237,23 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
               sideOffset={4}
             >
               <SelectPrimitive.Viewport className="p-0.5 max-h-56 overflow-y-auto no-scrollbar">
-                {options.map((opt) => (
-                  <SelectPrimitive.Item
-                    key={String(opt.value)}
-                    value={String(opt.value)}
-                    disabled={opt.disabled}
-                    className="relative flex w-full select-none items-center justify-between rounded-[3px] px-2.5 py-1.5 text-sm font-medium outline-none cursor-pointer data-[highlighted]:bg-slate-100 data-[highlighted]:text-foreground data-[state=checked]:bg-emerald-50 data-[state=checked]:text-emerald-700 data-[state=checked]:font-bold data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed transition-colors"
-                  >
-                    <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
-                    <SelectPrimitive.ItemIndicator>
-                      <Check className="h-3 w-3 text-emerald-600 shrink-0 ml-1.5" />
-                    </SelectPrimitive.ItemIndicator>
-                  </SelectPrimitive.Item>
-                ))}
+                {options.map((opt) => {
+                  const rawStr = String(opt.value);
+                  const radixItemValue = rawStr === '' ? VF_EMPTY_SELECT_VALUE : rawStr;
+                  return (
+                    <SelectPrimitive.Item
+                      key={radixItemValue}
+                      value={radixItemValue}
+                      disabled={opt.disabled}
+                      className="relative flex w-full select-none items-center justify-between rounded-[3px] px-2.5 py-1.5 text-sm font-medium outline-none cursor-pointer data-[highlighted]:bg-slate-100 data-[highlighted]:text-foreground data-[state=checked]:bg-emerald-50 data-[state=checked]:text-emerald-700 data-[state=checked]:font-bold data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed transition-colors"
+                    >
+                      <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
+                      <SelectPrimitive.ItemIndicator>
+                        <Check className="h-3 w-3 text-emerald-600 shrink-0 ml-1.5" />
+                      </SelectPrimitive.ItemIndicator>
+                    </SelectPrimitive.Item>
+                  );
+                })}
               </SelectPrimitive.Viewport>
             </SelectPrimitive.Content>
           </SelectPrimitive.Portal>

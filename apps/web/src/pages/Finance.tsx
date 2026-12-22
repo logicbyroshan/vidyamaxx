@@ -6,6 +6,7 @@ import {
   VFButton,
   VFCard,
   VFPageContainer,
+  VFSelect,
   VFTable,
   VFTableBody,
   VFTableCell,
@@ -353,21 +354,20 @@ function Ledger() {
               'number',
               { required: false, defaultValue: '0.00', min: 0 },
             )}
-            <label className="text-xs font-semibold space-y-1">
-              {t('Payment plan', 'भुगतान योजना')}
-              <select
+            <div className="text-xs font-semibold space-y-1">
+              <span className="block">{t('Payment plan', 'भुगतान योजना')}</span>
+              <VFSelect
                 name="payment_plan"
-                className={style}
+                size="sm"
                 defaultValue="Monthly Installments"
-              >
-                <option value="Monthly Installments">
-                  {t('Monthly Installments', 'मासिक किस्तें')}
-                </option>
-                <option value="Quarterly">{t('Quarterly', 'त्रैमासिक')}</option>
-                <option value="Term-wise">{t('Term-wise', 'सत्रवार')}</option>
-                <option value="Annual">{t('Annual', 'वार्षिक')}</option>
-              </select>
-            </label>
+                options={[
+                  { label: t('Monthly Installments', 'मासिक किस्तें'), value: 'Monthly Installments' },
+                  { label: t('Quarterly', 'त्रैमासिक'), value: 'Quarterly' },
+                  { label: t('Term-wise', 'सत्रवार'), value: 'Term-wise' },
+                  { label: t('Annual', 'वार्षिक'), value: 'Annual' },
+                ]}
+              />
+            </div>
             {submit}
           </form>
         </VFCard>
@@ -559,26 +559,21 @@ function Ledger() {
                   max: current.due_amount_inr,
                   min: 0.01,
                 })}
-                <label className="text-xs font-semibold space-y-1">
-                  {t('Payment method', 'भुगतान विधि')}
-                  <select
+                <div className="text-xs font-semibold space-y-1">
+                  <span className="block">{t('Payment method', 'भुगतान विधि')}</span>
+                  <VFSelect
                     name="payment_mode"
-                    className={style}
+                    size="sm"
                     defaultValue="UPI / QR Code"
-                  >
-                    <option value="UPI / QR Code">
-                      {t('UPI / QR Code', 'यूपीआई / क्यूआर कोड')}
-                    </option>
-                    <option value="Cash">{t('Cash', 'नकद')}</option>
-                    <option value="NEFT / Bank Transfer">
-                      {t('NEFT / Bank Transfer', 'एनईएफटी / बैंक ट्रांसफर')}
-                    </option>
-                    <option value="Cheque / DD">
-                      {t('Cheque / DD', 'चेक / डीडी')}
-                    </option>
-                    <option value="Card">{t('Card', 'कार्ड')}</option>
-                  </select>
-                </label>
+                    options={[
+                      { label: t('UPI / QR Code', 'यूपीआई / क्यूआर कोड'), value: 'UPI / QR Code' },
+                      { label: t('Cash', 'नकद'), value: 'Cash' },
+                      { label: t('NEFT / Bank Transfer', 'एनईएफटी / बैंक ट्रांसफर'), value: 'NEFT / Bank Transfer' },
+                      { label: t('Cheque / DD', 'चेक / डीडी'), value: 'Cheque / DD' },
+                      { label: t('Card', 'कार्ड'), value: 'Card' },
+                    ]}
+                  />
+                </div>
                 {field('period_label', t('Period', 'अवधि'), 'text', {
                   required: false,
                   defaultValue: 'Installment Payment',
