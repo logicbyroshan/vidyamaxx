@@ -227,9 +227,9 @@ function ComplaintsWorkspace() {
               }`}
             >
               <MessageSquareWarning className="h-3.5 w-3.5" />
-              {isHindi ? 'शिकायत पंजिका' : 'Grievance Registry'}
+              {isFamily ? (isHindi ? 'मेरी शिकायतें' : 'My complaints') : (isHindi ? 'शिकायत पंजिका' : 'Grievance Registry')}
             </button>
-            <button
+            {!isFamily && <button
               type="button"
               id="tab-queue"
               onClick={() => setActiveTab('queue')}
@@ -241,7 +241,7 @@ function ComplaintsWorkspace() {
             >
               <Clock className="h-3.5 w-3.5" />
               {isHindi ? 'सक्रिय कतार व एसएलए' : 'Action Queue & SLA'}
-            </button>
+            </button>}
           </div>
 
           {/* Inline Dropdown Filters (Moved into top bar) */}
@@ -429,7 +429,7 @@ function ComplaintsWorkspace() {
       {/* ──────────────────────────────────────────────────────────────────────────
           TAB 2: ACTION QUEUE & RESOLUTION SLA
           ────────────────────────────────────────────────────────────────────────── */}
-      {activeTab === 'queue' && (
+      {!isFamily && activeTab === 'queue' && (
         <div className="flex-1 min-h-0 flex flex-col space-y-4">
           <div className="border border-border/80 rounded-[4px] overflow-hidden bg-card">
             <div className="p-3.5 bg-white border-b border-border/80 flex items-center justify-between">
