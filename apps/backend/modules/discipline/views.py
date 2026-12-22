@@ -3,9 +3,11 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.exceptions import PermissionDenied
 
 from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
+from core.users.models import UserType
 from modules.communication.models import CircularBroadcast
 from modules.medical.models import InfirmaryVisitLog
 from modules.welfare.models import CounsellingRecord
@@ -235,11 +237,21 @@ class GrievanceTicketListCreateView(APIView):
     serializer_class = GrievanceTicketSerializer
 
     def get_permissions(self):
-        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsAuthenticatedTenantMember()]
+
+    def _is_family(self, request):
+        if request.membership.user_type in (UserType.PARENT, UserType.STUDENT):
+            return True
+        if not HasWorkDivisionAccess().has_permission(request, self):
+            raise PermissionDenied()
+        return False
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = GrievanceTicket.objects.for_school(request.school.id)
+        family = self._is_family(request)
+        qs = GrievanceTicket.objects.for_school(request.school.id).for_branch(request.branch.id if request.branch else None)
+        if family:
+            qs = qs.filter(created_by_id=request.user.id)
         status_param = request.query_params.get("status")
         if status_param:
             qs = qs.filter(status__iexact=status_param)
@@ -248,7 +260,16 @@ class GrievanceTicketListCreateView(APIView):
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        serializer = GrievanceTicketSerializer(data=request.data)
+        data = request.data.copy()
+        if self._is_family(request):
+            data.update(
+                complainant_name=request.user.full_name,
+                complainant_type="Parent" if membership.user_type == UserType.PARENT else "Student",
+                status="Open",
+                assigned_officer="Administrative Desk",
+                resolution_notes="",
+            )
+        serializer = GrievanceTicketSerializer(data=data)
         serializer.is_valid(raise_exception=True)
         tkt = serializer.save(
             school=request.school,
@@ -266,7 +287,10 @@ class GrievanceTicketDetailView(APIView):
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        tkt = get_object_or_404(GrievanceTicket, id=pk, school=request.school)
+        tickets = GrievanceTicket.objects.for_school(request.school.id).for_branch(
+            request.branch.id if request.branch else None
+        )
+        tkt = get_object_or_404(tickets, id=pk)
         serializer = GrievanceTicketSerializer(tkt, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         tkt = serializer.save(updated_by_id=membership.user_id)

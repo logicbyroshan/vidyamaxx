@@ -146,7 +146,7 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(canAccessRoute('/homework', ROLES.STUDENT)).toBe(true);
     expect(canAccessRoute('/teachers', ROLES.STUDENT)).toBe(false);
     expect(canAccessRoute('/settings', ROLES.STUDENT)).toBe(false);
-    expect(canAccessRoute('/reports', ROLES.PARENT)).toBe(true);
+    expect(canAccessRoute('/reports', ROLES.PARENT)).toBe(false);
     expect(canAccessRoute('/students', ROLES.PARENT)).toBe(false);
     expect(canAccessRoute('/audit', ROLES.PARENT)).toBe(false);
 
