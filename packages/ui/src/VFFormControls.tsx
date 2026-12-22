@@ -280,10 +280,11 @@ export interface VFDatePickerProps {
   className?: string;
   id?: string;
   disabled?: boolean;
+  size?: 'sm' | 'md';
 }
 
 export const VFDatePicker = React.forwardRef<HTMLDivElement, VFDatePickerProps>(
-  ({ className, label, description, error, required, value, defaultValue, placeholder = "Select date...", onChange, disabled, id }, _ref) => {
+  ({ className, label, description, error, required, value, defaultValue, placeholder = "Select date...", onChange, disabled, size = 'md', id }, _ref) => {
     const generatedId = React.useId();
     const inputId = id || generatedId;
     const [isOpen, setIsOpen] = React.useState(false);
@@ -376,8 +377,9 @@ export const VFDatePicker = React.forwardRef<HTMLDivElement, VFDatePickerProps>(
           disabled={disabled}
           onClick={() => !disabled && setIsOpen(!isOpen)}
           className={cn(
-            "flex h-8 w-full items-center justify-between rounded-[4px] border border-border bg-white px-2.5 py-1 text-xs text-foreground font-medium outline-none transition-colors duration-150 cursor-pointer hover:border-slate-300 hover:bg-slate-50",
-            isOpen && "border-primary bg-white",
+            "flex w-full items-center justify-between rounded-[4px] border border-border bg-white text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:border-slate-300 hover:bg-slate-50 shadow-xs",
+            size === 'sm' ? "h-8 px-2.5 py-1 text-xs" : "h-9 px-3 py-1.5 text-sm",
+            isOpen && "border-primary bg-white ring-2 ring-primary/15",
             error && "border-destructive",
             disabled && "opacity-50 cursor-not-allowed",
             className
@@ -394,23 +396,23 @@ export const VFDatePicker = React.forwardRef<HTMLDivElement, VFDatePickerProps>(
 
         {/* Custom Light Calendar Popover Container with GAP (top-[calc(100%+6px)]) */}
         {isOpen && (
-          <div className="absolute top-[calc(100%+6px)] left-0 z-50 w-64 rounded-[4px] border border-border bg-white p-3 shadow-xl animate-scale-in">
+          <div className="absolute top-[calc(100%+6px)] left-0 z-[100] w-64 rounded-[4px] border border-border bg-white p-3 shadow-xl animate-scale-in">
             {/* Month / Year Header Navigator */}
             <div className="flex items-center justify-between mb-2.5">
               <button
                 type="button"
                 onClick={handlePrevMonth}
-                className="h-6 w-6 rounded-md border border-border/60 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                className="h-6 w-6 rounded-[4px] border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
-              <span className="text-xs font-semibold text-foreground tracking-wide">
+              <span className="text-xs font-bold text-foreground tracking-wide">
                 {monthNames[month]} {year}
               </span>
               <button
                 type="button"
                 onClick={handleNextMonth}
-                className="h-6 w-6 rounded-md border border-border/60 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                className="h-6 w-6 rounded-[4px] border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
@@ -447,12 +449,12 @@ export const VFDatePicker = React.forwardRef<HTMLDivElement, VFDatePickerProps>(
                     type="button"
                     onClick={() => handleSelectDay(day)}
                     className={cn(
-                      "h-[26px] w-[26px] rounded-md text-xs font-medium flex items-center justify-center transition-colors duration-100 mx-auto select-none",
+                      "h-[26px] w-[26px] rounded-[4px] text-xs font-medium flex items-center justify-center transition-colors duration-100 mx-auto select-none cursor-pointer",
                       isSelected
-                        ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                        ? "bg-primary text-primary-foreground font-bold shadow-xs"
                         : isToday
-                        ? "border border-primary/50 text-primary font-semibold hover:bg-primary/10"
-                        : "text-foreground/90 hover:bg-muted hover:text-foreground"
+                        ? "border border-primary/60 text-primary font-bold hover:bg-orange-50"
+                        : "text-foreground/90 hover:bg-slate-100 hover:text-foreground"
                     )}
                   >
                     {day}

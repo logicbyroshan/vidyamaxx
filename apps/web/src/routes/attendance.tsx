@@ -4,6 +4,7 @@ import {
   VFPageContainer,
   VFButton,
   VFSelect,
+  VFDatePicker,
   VFInput,
   VFBadge,
   VFStatCard,
@@ -1127,13 +1128,14 @@ function AttendancePage() {
         filterPlaceholder="Search by student name, roll no, or admission ID..."
         rightActions={
           <div className="flex items-center gap-2.5 flex-wrap">
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-              aria-label={isHindi ? 'अटेंडेंस तारीख चुनें' : 'Select attendance date'}
-              className="h-8 px-2.5 text-xs font-medium bg-white border border-border rounded-[4px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
-            />
+            <div className="w-[152px]">
+              <VFDatePicker
+                size="sm"
+                placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
+                value={selectedDate}
+                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+              />
+            </div>
             <VFSelect
               size="sm"
               value={selectedClass}

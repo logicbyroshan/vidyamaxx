@@ -6,11 +6,13 @@ import {
   VFButton,
   VFCard,
   VFDialog,
+  VFEmptyState,
   VFPageContainer,
   VFPageHeader,
   cn,
 } from '@vidyafloww/ui';
 import {
+  BookOpen,
   Building2,
   Check,
   Languages,
@@ -20,7 +22,7 @@ import {
   ShieldCheck,
   UserCheck,
 } from 'lucide-react';
-import { apiClient, getAuthToken } from '@vidyafloww/api';
+import { apiClient, extractApiList, getAuthToken } from '@vidyafloww/api';
 import {
   API_ENDPOINTS,
   getUserTierLabel,
@@ -52,12 +54,61 @@ function ProfilePage() {
 
   const [isLogoutModalOpen, setIsLogoutModalOpen] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
+  const [assignedPeriods, setAssignedPeriods] = React.useState<
+    Array<{ id: string; class_section_label?: string; subject_name?: string }>
+  >([]);
+
+  const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
+  const isTeacher = userType === 'STAFF';
 
   React.useEffect(() => {
     document.title = (isHindi ? 'प्रोफ़ाइल' : 'My Profile') + ' – VidyaFloww';
   }, [isHindi]);
 
-  const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
+  React.useEffect(() => {
+    if (!isTeacher || !activeMembership?.school_id) {
+      setAssignedPeriods([]);
+      return;
+    }
+    let active = true;
+    apiClient
+      .get(API_ENDPOINTS.TIMETABLE.ENTRIES)
+      .then((res) => {
+        if (!active) return;
+        setAssignedPeriods(
+          extractApiList<{ id: string; class_section_label?: string; subject_name?: string }>(res)
+        );
+      })
+      .catch(() => {
+        if (active) setAssignedPeriods([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isTeacher, activeMembership?.school_id]);
+
+  const assignedClasses = React.useMemo(
+    () =>
+      Array.from(
+        new Set(
+          assignedPeriods
+            .map((p) => (p.class_section_label || '').trim())
+            .filter(Boolean)
+        )
+      ),
+    [assignedPeriods]
+  );
+  const assignedSubjects = React.useMemo(
+    () =>
+      Array.from(
+        new Set(
+          assignedPeriods
+            .map((p) => (p.subject_name || '').trim())
+            .filter(Boolean)
+        )
+      ),
+    [assignedPeriods]
+  );
   const displayName = currentUser?.full_name || 'Authenticated User';
   const roleLabel = getUserTypeLabel(userType);
   const tierLabel = getUserTierLabel(userType);
@@ -255,6 +306,60 @@ function ProfilePage() {
               </VFButton>
             </div>
           </VFCard>
+
+          {/* Assigned Classes & Subjects (Teacher scope summary) */}
+          {isTeacher && (
+            <VFCard
+              title={
+                <span className="flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-primary" />
+                  {isHindi ? 'निर्धारित कक्षाएँ एवं विषय' : 'Assigned Classes & Subjects'}
+                </span>
+              }
+              className="lg:col-span-3 rounded-[4px] border-border/80 bg-card shadow-xs"
+              bodyClassName="p-4"
+            >
+              {assignedClasses.length === 0 && assignedSubjects.length === 0 ? (
+                <VFEmptyState
+                  compact
+                  icon={<BookOpen className="h-4 w-4" />}
+                  title={isHindi ? 'कोई कक्षा निर्धारित नहीं' : 'No classes assigned yet'}
+                  description={
+                    isHindi
+                      ? 'स्कूल एडमिन द्वारा टाइमटेबल आवंटित करने पर आपकी कक्षाएँ यहाँ दिखेंगी।'
+                      : 'Classes and subjects assigned to you by the School Admin will appear here.'
+                  }
+                />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      {isHindi ? 'कक्षाएँ' : 'Classes'}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {assignedClasses.map((cls) => (
+                        <VFBadge key={cls} variant="primary" className="rounded-[4px] text-xs">
+                          Class {cls}
+                        </VFBadge>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      {isHindi ? 'विषय' : 'Subjects'}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {assignedSubjects.map((subj) => (
+                        <VFBadge key={subj} variant="secondary" className="rounded-[4px] text-xs">
+                          {subj}
+                        </VFBadge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </VFCard>
+          )}
 
           {/* Switch Role — ONLY rendered when user holds more than 1 permitted role */}
           {memberships.length > 1 && (

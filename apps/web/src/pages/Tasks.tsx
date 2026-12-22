@@ -6,7 +6,9 @@ import {
   VFButton,
   VFCard,
   VFConfirmDialog,
+  VFDatePicker,
   VFDialog,
+  VFEmptyState,
   VFInput,
   VFLoadingTable,
   VFPageContainer,
@@ -244,6 +246,8 @@ function TasksKanban({ scope }: { scope: string }) {
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
           <VFSearchBar
+            size="sm"
+            className="w-52"
             value={search}
             onSearch={setSearch}
             placeholder={tr('Search tasks…', 'कार्य खोजें…')}
@@ -334,13 +338,25 @@ function TasksKanban({ scope }: { scope: string }) {
                 {/* Scrollable Cards Stack */}
                 <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2 space-y-2">
                   {col.items.length === 0 ? (
-                    <div className="h-full min-h-[120px] flex items-center justify-center rounded-[4px] border border-dashed border-border/80 bg-white/50 p-4 text-center text-xs text-muted-foreground">
-                      {col.id === 'overdue'
-                        ? tr('No overdue tasks', 'कोई समय-समाप्त कार्य नहीं')
-                        : col.id === 'todo'
-                        ? tr('Drop or add a task here', 'यहाँ नया कार्य जोड़ें')
-                        : tr('Completed tasks appear here', 'पूर्ण कार्य यहाँ दिखेंगे')}
-                    </div>
+                    <VFEmptyState
+                      compact
+                      className="h-full min-h-[140px]"
+                      icon={col.icon}
+                      title={
+                        col.id === 'overdue'
+                          ? tr('No overdue tasks', 'कोई समय-समाप्त कार्य नहीं')
+                          : col.id === 'todo'
+                          ? tr('No pending tasks', 'कोई लंबित कार्य नहीं')
+                          : tr('Nothing completed yet', 'अभी कुछ पूर्ण नहीं')
+                      }
+                      description={
+                        col.id === 'overdue'
+                          ? tr('All due dates are on track.', 'सभी तिथियाँ समय पर हैं।')
+                          : col.id === 'todo'
+                          ? tr('Add a task or drag one here.', 'नया कार्य जोड़ें या यहाँ ड्रैग करें।')
+                          : tr('Completed tasks will appear here.', 'पूर्ण कार्य यहाँ दिखेंगे।')
+                      }
+                    />
                   ) : (
                     col.items.map((task) => {
                       const isDueToday = !task.done && task.due_date === todayIso;
@@ -466,8 +482,7 @@ function TasksKanban({ scope }: { scope: string }) {
               if (formError) setFormError(null);
             }}
           />
-          <VFInput
-            type="date"
+          <VFDatePicker
             label={tr('Due Date', 'नियत तिथि')}
             value={dueDate}
             required
