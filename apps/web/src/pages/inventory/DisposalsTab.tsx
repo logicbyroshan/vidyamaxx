@@ -28,7 +28,7 @@ import {
 type TargetMode = 'asset' | 'stock';
 type TargetFilter = 'all' | 'asset' | 'stock';
 
-export function DisposalsTab({ scope }: { scope: string }) {
+export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: boolean }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const locale = hi ? 'hi-IN' : 'en-IN';
@@ -72,6 +72,7 @@ export function DisposalsTab({ scope }: { scope: string }) {
 
   const disposeMutation = useMutation({
     mutationFn: async () => {
+      if (!canCreate) return;
       const payload: Record<string, unknown> = {
         disposal_method: disposalMethod,
         disposal_date: disposalDate,
@@ -268,7 +269,7 @@ export function DisposalsTab({ scope }: { scope: string }) {
         }
       >
         <form onSubmit={handleSubmit} className="space-y-3">
-          <fieldset disabled={disposeMutation.isPending} className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          <fieldset disabled={!canCreate || disposeMutation.isPending} className="grid grid-cols-1 gap-3 md:grid-cols-12">
             {targetMode === 'asset' ? (
               <label className="grid gap-1 text-xs font-semibold md:col-span-5">
                 <span>{t('Fixed Asset *', 'स्थायी संपत्ति *')}</span>

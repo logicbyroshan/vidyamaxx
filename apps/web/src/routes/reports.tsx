@@ -338,7 +338,11 @@ const INITIAL_CATALOG: ReportCatalogItem[] = [
 ];
 
 function ReportsPage() {
-  const { addNotification, activeSession, schoolProfile } = useGlobalStore();
+  const { addNotification, activeSession, schoolProfile, activeMembership } = useGlobalStore();
+  const [liveDomain, setLiveDomain] = React.useState<DomainType>('students');
+  const [livePending, setLivePending] = React.useState(false);
+  const canExportLive = Boolean(activeMembership?.school_id &&
+    ['SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE'].includes(activeMembership.user_type));
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
 
@@ -660,8 +664,39 @@ function ReportsPage() {
 
   return (
     <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+      {canExportLive && (
+        <div className="flex flex-wrap items-end gap-2 rounded-[4px] border border-border bg-card p-3">
+          <VFSelect
+            label={isHindi ? 'स्कूल रिपोर्ट' : 'School report'}
+            value={liveDomain}
+            options={(Object.keys(DOMAINS) as DomainType[]).map((domain) => ({
+              value: domain,
+              label: isHindi ? DOMAINS[domain].labelHi : DOMAINS[domain].labelEn,
+            }))}
+            onChange={(event) => setLiveDomain(event.target.value as typeof liveDomain)}
+          />
+          <VFButton disabled={livePending} onClick={async () => {
+            setLivePending(true);
+            try {
+              const { data } = await apiClient.get<string>('/api/v1/analytics/reports/export/', {
+                params: { domain: liveDomain }, responseType: 'text',
+              });
+              downloadBlob(data, `school-${liveDomain}.csv`, 'text/csv;charset=utf-8');
+            } catch {
+              addNotification({
+                title: isHindi ? 'रिपोर्ट डाउनलोड नहीं हुई' : 'Report download failed',
+                type: 'error',
+              });
+            } finally {
+              setLivePending(false);
+            }
+          }}>
+            {isHindi ? 'स्कूल डेटा CSV' : 'Download school data CSV'}
+          </VFButton>
+        </div>
+      )}
       <p className="text-sm text-muted-foreground">
-        {isHindi ? 'डाउनलोड में केवल नमूना डेटा है।' : 'Downloads contain sample data only.'}
+        {isHindi ? 'नीचे के कस्टम डाउनलोड में नमूना डेटा है।' : 'Custom downloads below contain sample data.'}
       </p>
       {/* 1. Main Reports Table with Custom Drawer Trigger */}
       <VFDataTable

@@ -26,7 +26,7 @@ import {
 
 type IssueFilter = 'all' | StockIssueStatus;
 
-export function StockIssuesTab({ scope }: { scope: string }) {
+export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; canCreate: boolean; canEdit: boolean }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const t = (en: string, h: string) => (hi ? h : en);
@@ -63,6 +63,7 @@ export function StockIssuesTab({ scope }: { scope: string }) {
 
   const issueMutation = useMutation({
     mutationFn: async () => {
+      if (!canCreate) return;
       await apiClient.post('/api/v1/purchasing/issues/', {
         item: itemId,
         issued_to: issuedTo.trim(),
@@ -84,6 +85,7 @@ export function StockIssuesTab({ scope }: { scope: string }) {
 
   const returnMutation = useMutation({
     mutationFn: async ({ id, quantity }: { id: string; quantity: number }) => {
+      if (!canEdit) return;
       await apiClient.post(`/api/v1/purchasing/issues/${id}/return/`, { quantity });
     },
     onSuccess: async (_, vars) => {
@@ -219,7 +221,7 @@ export function StockIssuesTab({ scope }: { scope: string }) {
         ) : (
           <form onSubmit={handleIssueSubmit} className="space-y-3">
             <fieldset
-              disabled={issueMutation.isPending || !stock.length}
+              disabled={!canCreate || issueMutation.isPending || !stock.length}
               className="grid grid-cols-1 gap-3 md:grid-cols-12"
             >
               <label className="grid gap-1 text-xs font-semibold md:col-span-4">
@@ -433,7 +435,7 @@ export function StockIssuesTab({ scope }: { scope: string }) {
                             size="sm"
                             variant="outline"
                             isLoading={returningThis}
-                            disabled={returnMutation.isPending}
+                            disabled={!canEdit || returnMutation.isPending}
                             leftIcon={<ArrowDownLeft size={13} />}
                           >
                             {t('Return', 'वापस')}

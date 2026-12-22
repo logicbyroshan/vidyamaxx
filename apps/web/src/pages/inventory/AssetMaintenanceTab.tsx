@@ -29,7 +29,7 @@ import {
 
 type MaintenanceFilter = 'all' | MaintenanceStatus;
 
-export function AssetMaintenanceTab({ scope }: { scope: string }) {
+export function AssetMaintenanceTab({ scope, canCreate, canEdit }: { scope: string; canCreate: boolean; canEdit: boolean }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const locale = hi ? 'hi-IN' : 'en-IN';
@@ -74,6 +74,7 @@ export function AssetMaintenanceTab({ scope }: { scope: string }) {
 
   const createMutation = useMutation({
     mutationFn: async () => {
+      if (!canCreate) return;
       await apiClient.post('/api/v1/purchasing/maintenance/', {
         asset: assetId,
         maintenance_type: maintenanceType,
@@ -99,6 +100,7 @@ export function AssetMaintenanceTab({ scope }: { scope: string }) {
 
   const completeMutation = useMutation({
     mutationFn: async (id: string) => {
+      if (!canEdit) return;
       await apiClient.post(`/api/v1/purchasing/maintenance/${id}/complete/`, {
         resolution_notes: resolutionNotes.trim(),
         cost_inr: finalCost !== '' ? finalCost : undefined,
@@ -241,7 +243,7 @@ export function AssetMaintenanceTab({ scope }: { scope: string }) {
         ) : (
           <form onSubmit={handleCreateSubmit} className="space-y-3">
             <fieldset
-              disabled={createMutation.isPending || !assets.length}
+              disabled={!canCreate || createMutation.isPending || !assets.length}
               className="grid grid-cols-1 gap-3 md:grid-cols-12"
             >
               <label className="grid gap-1 text-xs font-semibold md:col-span-4">
@@ -384,7 +386,7 @@ export function AssetMaintenanceTab({ scope }: { scope: string }) {
               completeMutation.mutate(completingLog.id);
             }}
           >
-            <fieldset disabled={completeMutation.isPending} className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            <fieldset disabled={!canEdit || completeMutation.isPending} className="grid grid-cols-1 gap-3 md:grid-cols-12">
               <label className="grid gap-1 text-xs font-semibold md:col-span-7">
                 <span>{t('Resolution Notes *', 'समाधान विवरण *')}</span>
                 <input
