@@ -98,3 +98,15 @@ Meaningful architectural and engineering decisions supported by the codebase, do
 * **Reason**: Full implementations of these specialized domains require complex dedicated hardware integrations (GPS telematics, biometric turnstiles, vector layout engines, DRM reader pipelines). Isolating them into dedicated repositories prevents frontend bundle bloat, permits independent engineering iteration and deployment cadences, and maintains sharp single-responsibility separation. Retaining integrated single-page overview dashboards within the core portal ensures school leadership still enjoys instantaneous telemetry, status summaries, quick preview modals, and contextual one-click redirection without cognitive disruption.
 * **Impact**: The main web app maintains snappy load times and zero dependency overhead from external vector or hardware modules. Subsystem routes in `apps/web/src/routes/` render rich operational KPI cards, recent records, active ledgers, and a standardized "Open Standalone Portal" action header directing administrators to the respective subdomain.
 
+---
+
+### Decision 13: Strict Role-Scoped Workspaces (Teacher vs. Executive) & Self-Scoped Staff Payroll
+* **Date**: 2026-12-22
+* **Decision**: Enforce strict separation of sidebar/route workspaces in `packages/constants/src/roles.ts` (`ROUTE_ACCESS_RULES`) so switching between `STAFF` (Teacher) and `SCHOOL_EXECUTIVE` (Executive) exposes only: (1) common shared modules, and (2) modules unique to that role.
+  * **Teacher (`STAFF`)** sees classroom/teaching modules + common self-service only; operational/finance/purchasing modules require switching role to `SCHOOL_EXECUTIVE` via `/profile` (only shown when the user holds multiple memberships).
+  * **Executive (`SCHOOL_EXECUTIVE`)** hides teacher/classroom-only modules (`/timetable`, `/academics`, `/teaching`, `/homework`, `/examinations`, `/online-exams`, `/leave`), Principal-only accounting/payroll, and Platform governance, keeping common + operational modules ready for a dedicated Executive-mode audit pass.
+  * Staff payroll self-service is exposed strictly via `GET /api/v1/staff/my-profile/` (resolving only the caller's own `StaffProfile` and `FINALIZED` payslips; ignores `?staff_id=` overrides and blocks students/parents with `403`).
+* **Reason**: Prevents cognitive overload and accidental cross-role leakage when a single user switches between teaching duties and executive operational responsibilities.
+* **Impact**: `Sidebar.tsx`, `AppShell.tsx`, and unit tests (`school_day_acceptance.test.ts`, `browser_acceptance_checklist.test.ts`) all derive access from `ROUTE_ACCESS_RULES`. Teacher-side `reports.tsx` skips the admin-only `/api/v1/analytics/reports/` call and exports live scoped CSV data directly.
+
+

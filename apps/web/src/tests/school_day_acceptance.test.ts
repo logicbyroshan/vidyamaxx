@@ -92,8 +92,8 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/students': true,
       '/attendance': true,
       '/homework': false,
-      '/examinations': true,
-      '/online-exams': true,
+      '/examinations': false,
+      '/online-exams': false,
       '/dashboard': true,
     },
     [ROLES.STAFF]: {

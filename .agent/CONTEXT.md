@@ -11,7 +11,7 @@
 * **Monorepo Management**: TurboRepo 2.x + pnpm 9.x workspaces (`pnpm-workspace.yaml`).
 * **Frontend Web Command Portal (`apps/web`)**:
   * React 19 + TypeScript + Vite 5.4.
-  * TanStack Router (file-based routing via `routeTree.gen.ts` — 20 route files / 19 active views + `__root.tsx`).
+  * TanStack Router (file-based routing via `routeTree.gen.ts` — role-scoped command portal routes + `__root.tsx`, with `ROUTE_ACCESS_RULES` enforcing strict separation across Platform, Principal, Executive, Teacher, Student, and Parent workspaces).
   * TanStack Query 5.x + Zustand 5.x (`localStorage` UI prefs + in-memory JWT & `sessionStorage` tenant headers via `@vidyafloww/api`).
   * Tailwind CSS 3.4 + Radix UI + Framer Motion + Lucide React + Sonner.
   * Typography: **Mukta** (`--ui-font`) covering Latin and Devanagari (`en` / `hi` via `useTranslation`).
@@ -58,10 +58,11 @@ src/
 ├── hooks/
 │   └── useTranslation.ts         # Bilingual translation hook (wraps i18n.ts + globalStore language)
 ├── layouts/
-│   ├── AppShell.tsx              # Main layout shell, auth bootstrap, viewport gate, overlays
+│   ├── AppShell.tsx              # Main layout shell, auth bootstrap, viewport gate, route guard
 │   ├── CommandPalette.tsx        # Ctrl+K command palette + live student/staff search
-│   ├── Header.tsx                # Top navbar (64px height), session/branch/language switchers
-│   ├── Sidebar.tsx               # Left navigation sidebar (64px header), 15 primary links
+│   ├── Header.tsx                # Top navbar (72px height), session/branch/language switchers
+│   ├── Sidebar.tsx               # Left navigation sidebar (72px header), role-scoped links & school module toggles
+│   ├── portalRouting.ts          # Optional multi-origin portal/module host redirect helper
 │   └── ToastContainer.tsx        # Global Sonner toast renderer
 ├── lib/
 │   └── i18n.ts                   # Bilingual translation dictionary (EN + HI)
@@ -105,13 +106,17 @@ src/
 ## 5. Important Conventions, Design System & UI Tokens
 
 1. **Desktop-Only Viewport Gate**: Minimum width **1000px** via `SmallScreenBlocker` in `AppShell.tsx`.
-2. **Unified Header Metric**: `Header.tsx` and `Sidebar.tsx` header use `h-[64px]`.
+2. **Unified Header Metric**: `Header.tsx` and `Sidebar.tsx` header use `h-[72px]`.
 3. **Bilingual Localization (i18n)**: `useTranslation` (`en` / `hi`) with unified **Mukta** font (`--ui-font`).
-4. **Sharp Geometric Border Radius Rule**: Never use `rounded-xl`, `rounded-2xl`, `rounded-3xl`, or bubbly capsules. Standard is `rounded-[4px]` / `rounded-sm` / `rounded-md`.
-5. **Component Library First**: Use `@vidyafloww/ui` primitives rather than bespoke duplicates.
+4. **Sharp Geometric Border Radius Rule**: Never use `rounded-xl`, `rounded-2xl`, `rounded-3xl`, or bubbly capsules. Standard is `rounded-[4px]` / `rounded-sm` / `rounded-md`, with uniform `border border-border` (no extra colored top borders on cards).
+5. **Component Library First**: Use `@vidyafloww/ui` primitives rather than bespoke duplicates; use `VFDrawer` for forms/details and `VFDialog`/`VFConfirmDialog` only for confirmations/sign-out/destructive actions.
 6. **Zero Secrets & Credentials**: Never commit `.env` files, passwords, keys, or tokens.
-7. **Globally Dark Mode**: `initTheme()` forces `.dark` on `<html>`.
-8. **Mandatory Branching & GitHub CLI PR Workflow**: Never commit/push directly to `main`. Use `feature/*` or `fix/*`, verify, `gh pr create`, and `gh pr merge --merge`.
+7. **Inner-Scroll Only Workspaces**: Pages lock `VFPageContainer` with `overflow-hidden` and scroll content internally instead of scrolling the full page.
+8. **Role-Scoped Workspaces (`@vidyafloww/constants`)**:
+   - **Teacher (`STAFF`)**: Strictly teaching & classroom modules + common self-service (`/`, `/profile` with Staff ID Card & self-scoped My Salary, `/students`, `/attendance`, `/timetable`, `/academics`, `/teaching`, `/homework`, `/examinations`, `/online-exams`, `/communication`, `/leave`, `/tasks`, `/complaints`, `/surveys`, `/reports`).
+   - **Executive (`SCHOOL_EXECUTIVE`)**: Common workspace modules (`/`, `/profile`, `/students`, `/attendance`, `/communication`, `/tasks`, `/complaints`, `/surveys`, `/reports`) + Executive operational modules (`/teachers`, `/admissions`, `/finance`, `/library`, `/transport`, `/hostel`, `/certificates`, `/integrations`, `/purchasing`, `/operations`, `/shortcuts`). Teacher-only classroom tools (`/timetable`, `/academics`, `/teaching`, `/homework`, `/examinations`, `/online-exams`, `/leave`), Principal-only accounting/payroll, and Platform governance are hidden in Executive mode.
+   - **Principal (`SCHOOL_ADMIN`)**: Full school management & oversight (no Platform governance).
+9. **Mandatory Branching & GitHub CLI PR Workflow**: Never commit/push directly to `main`. Use `feature/*` or `fix/*`, verify, `gh pr create`, and `gh pr merge --merge`.
 
 ---
 
