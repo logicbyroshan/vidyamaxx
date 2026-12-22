@@ -305,45 +305,27 @@ function TasksKanban({ scope }: { scope: string }) {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Minimal Toolbar — creation lives inside each column (Trello-style) */}
+      {/* Compact Toolbar — creation lives inside each column (Trello-style) */}
       <VFPageToolbar>
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="h-9 w-9 rounded-[4px] bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
-            <ClipboardList className="h-4 w-4 text-primary" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-base font-black text-slate-900 leading-tight truncate">
-              {tr('My tasks', 'मेरे कार्य')}
-            </h1>
-            <p className="text-xs text-muted-foreground truncate mt-0.5">
-              {tr(
-                'Add a card directly in any column. Click a card to edit date, status & notes.',
-                'किसी भी कॉलम में सीधे कार्ड जोड़ें। तिथि, स्थिति व नोट्स के लिए कार्ड पर क्लिक करें।'
-              )}
-            </p>
-          </div>
-        </div>
+        <VFSearchBar
+          size="sm"
+          className="w-full sm:w-72"
+          value={search}
+          onSearch={setSearch}
+          placeholder={tr('Search tasks…', 'कार्य खोजें…')}
+          showShortcut={false}
+        />
 
-        <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-          <VFSearchBar
-            size="sm"
-            className="w-56"
-            value={search}
-            onSearch={setSearch}
-            placeholder={tr('Search tasks…', 'कार्य खोजें…')}
-            showShortcut={false}
-          />
-          <VFButton
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-[4px]"
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            disabled={tasksQuery.isFetching}
-            onClick={() => void tasksQuery.refetch()}
-          >
-            {tr('Refresh', 'रीफ़्रेश')}
-          </VFButton>
-        </div>
+        <VFButton
+          variant="outline"
+          size="sm"
+          className="h-8 rounded-[4px] shrink-0"
+          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+          disabled={tasksQuery.isFetching}
+          onClick={() => void tasksQuery.refetch()}
+        >
+          {tr('Refresh', 'रीफ़्रेश')}
+        </VFButton>
       </VFPageToolbar>
 
       {/* 4-Column Trello-Style Kanban Board */}

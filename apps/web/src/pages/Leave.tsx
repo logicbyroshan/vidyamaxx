@@ -168,25 +168,7 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <VFPageToolbar>
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-8 w-8 rounded-[4px] bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
-            <CalendarOff className="h-4 w-4 text-primary" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-sm font-black text-foreground leading-none truncate">
-              {principal
-                ? tr('Staff leave requests', 'कर्मचारी अवकाश आवेदन')
-                : tr('Staff leave', 'मेरा अवकाश')}
-            </h1>
-            <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-              {principal
-                ? tr('Review, approve, or reject submitted staff leave.', 'जमा किए गए अवकाश आवेदनों की समीक्षा करें।')
-                : tr('Apply for leave and track approval status.', 'अवकाश हेतु आवेदन करें और स्थिति देखें।')}
-            </p>
-          </div>
-        </div>
-
+      <VFPageToolbar className="justify-end">
         <div className="flex items-center gap-2 shrink-0">
           <VFButton
             variant="outline"

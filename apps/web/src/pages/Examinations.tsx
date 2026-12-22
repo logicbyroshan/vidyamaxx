@@ -9,7 +9,7 @@ import {
   VFEmptyState,
   VFInput,
   VFPageContainer,
-  VFPageHeader,
+  VFPageToolbar,
   VFSearchBar,
   VFTable,
   VFTableBody,
@@ -17,8 +17,8 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
-  VFTabs,
   VFTextarea,
+  cn,
 } from '@vidyafloww/ui';
 import { ClipboardCheck, FileText, Printer } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
@@ -116,33 +116,37 @@ function ExaminationsWorkspace() {
 
   return (
     <VFPageContainer className="overflow-y-auto no-scrollbar">
-      <VFPageHeader
-        title={t('Examinations & Paper Setup', 'परीक्षा एवं प्रश्न पत्र')}
-        description={t(
-          'Set up offline exam papers and schedules, assemble printable question papers, and record evaluated marks.',
-          'ऑफ़लाइन परीक्षा प्रश्न पत्र व कार्यक्रम सेट करें, प्रिंट करने योग्य पेपर बनाएँ और जाँचे गए अंक दर्ज करें।',
-        )}
-      />
-
-      <VFTabs
-        variant="underline"
-        activeTabId={activeTab}
-        onTabChange={(id) => setActiveTab(id as 'cycles' | 'paper-builder')}
-        items={[
-          {
-            id: 'cycles',
-            label: t('Exam Papers & Marks', 'परीक्षा एवं अंक'),
-            icon: <ClipboardCheck className="h-4 w-4" />,
-            content: null,
-          },
-          {
-            id: 'paper-builder',
-            label: t('Paper Builder', 'प्रश्न पत्र निर्माता'),
-            icon: <FileText className="h-4 w-4" />,
-            content: null,
-          },
-        ]}
-      />
+      <VFPageToolbar>
+        <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[4px] border border-border/70">
+          {([
+            {
+              id: 'cycles',
+              label: t('Exam Papers & Marks', 'परीक्षा एवं अंक'),
+              icon: <ClipboardCheck className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'paper-builder',
+              label: t('Paper Builder', 'प्रश्न पत्र निर्माता'),
+              icon: <FileText className="h-3.5 w-3.5" />,
+            },
+          ] as const).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={cn(
+                'px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer',
+                activeTab === item.id
+                  ? 'bg-white text-foreground shadow-xs border border-border/80'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </VFPageToolbar>
 
       {activeTab === 'paper-builder' ? <PaperBuilderPanel /> : <Ledger />}
     </VFPageContainer>
