@@ -2050,9 +2050,7 @@ function AcademicsPage() {
                           openClassCard(opt.value, 'subjects');
                         }
                       }}
-                      className={`bg-white border border-border rounded-[4px] overflow-hidden flex flex-col hover:border-primary/70 transition-colors cursor-pointer text-left group ${
-                        isCt ? 'border-t-2 border-t-primary' : 'border-t-2 border-t-slate-300'
-                      }`}
+                      className="bg-white border border-border rounded-[4px] overflow-hidden flex flex-col hover:border-slate-400 transition-colors cursor-pointer text-left group"
                     >
                       <div className="p-4 space-y-3.5 flex-1">
                         {/* Header */}
@@ -2143,7 +2141,7 @@ function AcademicsPage() {
                               e.stopPropagation();
                               openClassCard(opt.value, 'class-teacher');
                             }}
-                            className="h-7 px-2.5 rounded-[4px] border border-primary/40 bg-orange-50 hover:bg-orange-100 text-xs font-bold text-primary flex items-center gap-1 cursor-pointer transition-colors"
+                            className="h-7 px-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-100 text-xs font-bold text-primary flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <ShieldCheck className="h-3.5 w-3.5" />
                             {isHindi ? 'क्लास टीचर हब' : 'Class Teacher Hub'}

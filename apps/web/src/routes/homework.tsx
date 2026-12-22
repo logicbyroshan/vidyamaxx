@@ -844,7 +844,7 @@ function HomeworkPage() {
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4">
-              <div className="bg-white border border-border border-t-2 border-t-primary rounded-[4px] p-5 space-y-3.5 shadow-xs">
+              <div className="bg-white border border-border rounded-[4px] p-5 space-y-3.5 shadow-xs">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <VFBadge variant="primary" className="text-[10px] h-5 px-2 rounded-[3px]">
@@ -1010,7 +1010,7 @@ function HomeworkPage() {
       {activeTab === 'review' && detailHW && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           {detailHW.instructions && (
-            <div className="p-4 rounded-[4px] bg-white border border-border border-t-2 border-t-primary space-y-2 shrink-0 max-h-52 overflow-y-auto no-scrollbar">
+            <div className="p-4 rounded-[4px] bg-white border border-border space-y-2 shrink-0 max-h-52 overflow-y-auto no-scrollbar">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <p className="text-sm font-bold text-foreground">{detailHW.title}</p>
                 <span className="text-[11px] font-mono text-muted-foreground">
