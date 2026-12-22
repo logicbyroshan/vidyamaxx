@@ -101,6 +101,7 @@ function SmallScreenBlocker() {
 const ROUTE_PAGE_NAMES: Record<string, string> = {
   '/': 'Dashboard',
   '/dashboard': 'Dashboard',
+  '/profile': 'My Profile',
   '/students': 'Students',
   '/attendance': 'Attendance',
   '/academics': 'Academics',

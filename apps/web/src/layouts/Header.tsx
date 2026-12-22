@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { useNavigate } from '@tanstack/react-router';
 import {
   Search,
   Calendar,
@@ -10,14 +9,12 @@ import {
   Languages,
   Sparkles,
   Building2,
-  LogOut,
-  ShieldCheck,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { cn, VFDialog, VFButton, VFSelect } from '@vidyafloww/ui';
+import { cn } from '@vidyafloww/ui';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
-import { API_ENDPOINTS, getUserTierLabel, getUserTypeLabel } from '@vidyafloww/constants';
+import { API_ENDPOINTS } from '@vidyafloww/constants';
 
 interface HeaderProps {
   onSearchClick: () => void;
@@ -40,43 +37,15 @@ export function Header({ onSearchClick }: HeaderProps) {
     isAIDrawerOpen,
     currentUser,
     activeMembership,
-    memberships,
-    switchActiveMembership,
-    clearAuthSession,
   } = useGlobalStore();
-  const { t, lang } = useTranslation();
+  const { lang } = useTranslation();
   const isHindi = lang === 'hi';
-  const navigate = useNavigate();
   const [isSessionMenuOpen, setIsSessionMenuOpen] = React.useState(false);
   const [isBranchMenuOpen, setIsBranchMenuOpen] = React.useState(false);
-  const [isLogoutModalOpen, setIsLogoutModalOpen] = React.useState(false);
-  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   const sessionMenuRef = React.useRef<HTMLDivElement>(null);
   const branchMenuRef = React.useRef<HTMLDivElement>(null);
   const activeBranch = branches.find((b) => b.id === activeBranchId) ?? branches[0] ?? null;
   const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
-  const displayName = currentUser?.full_name || 'Authenticated User';
-  const roleLabel = getUserTypeLabel(userType);
-  const tierLabel = getUserTierLabel(userType);
-
-  const handleConfirmLogout = async () => {
-    setIsLoggingOut(true);
-    try {
-      await apiClient.post(API_ENDPOINTS.AUTH.LOGOUT);
-    } catch {
-      // Proceed to clear local session even if token already expired
-    } finally {
-      clearAuthSession();
-      setIsLoggingOut(false);
-      setIsLogoutModalOpen(false);
-      addNotification({
-        title: isHindi ? 'साइन आउट किया गया' : 'Signed Out',
-        description: isHindi ? 'VidyaFlow से सफलतापूर्वक साइन आउट हो गए।' : 'Safely signed out of VidyaFlow.',
-        type: 'info',
-      });
-      navigate({ to: '/login' });
-    }
-  };
 
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -221,42 +190,9 @@ export function Header({ onSearchClick }: HeaderProps) {
             )}
           </div>
         )}
-
-        {/* Role Switcher (shown when user holds multiple roles, e.g. Teacher <-> Executive) */}
-        {memberships.length > 1 && activeMembership && (
-          <VFSelect
-            size="sm"
-            wrapperClassName="w-auto min-w-[148px]"
-            className="h-9"
-            leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-primary" />}
-            value={activeMembership.id}
-            onChange={(e) => {
-              const nextId = String(e.target.value);
-              const next = memberships.find((m) => m.id === nextId);
-              if (!next || next.id === activeMembership.id) return;
-              switchActiveMembership(next.id);
-              addNotification({
-                title: isHindi ? 'भूमिका बदली गई' : 'Role Switched',
-                description: isHindi
-                  ? `अब ${getUserTypeLabel(next.user_type)} के रूप में सक्रिय।`
-                  : `Now viewing workspace as ${getUserTypeLabel(next.user_type)}.`,
-                type: 'info',
-              });
-              navigate({ to: '/' });
-            }}
-            options={memberships.map((m) => {
-              const hasMultiSchools = new Set(memberships.map((x) => x.school_id)).size > 1;
-              const schoolSuffix = hasMultiSchools && m.school_code ? ` · ${m.school_code}` : '';
-              return {
-                label: `${getUserTypeLabel(m.user_type)}${schoolSuffix}`,
-                value: m.id,
-              };
-            })}
-          />
-        )}
       </div>
 
-      {/* Right: AI Copilot, Search, Language & Notifications */}
+      {/* Right: AI Copilot, Search & Language */}
       <div className="flex items-center gap-2.5 shrink-0">
         {/* VidyaFloww AI Copilot Trigger */}
         {activeMembership?.school_id && ['SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE', 'SUPER_ADMIN', 'SUPER_EXECUTIVE'].includes(userType) && <button
@@ -303,54 +239,7 @@ export function Header({ onSearchClick }: HeaderProps) {
         >
           <Languages className="h-4 w-4 text-slate-500 group-hover:text-slate-900 transition-colors" />
         </button>
-
-        {/* Sign Out Button (outside Sidebar profile) */}
-        <button
-          type="button"
-          onClick={() => setIsLogoutModalOpen(true)}
-          className="relative text-slate-600 hover:text-rose-600 rounded-[4px] bg-white hover:bg-rose-50 border border-border hover:border-rose-200 transition-colors outline-none cursor-pointer h-9 w-9 aspect-square flex items-center justify-center shadow-xs group"
-          title={isHindi ? 'साइन आउट करें' : 'Sign Out'}
-          aria-label={isHindi ? 'साइन आउट करें' : 'Sign Out'}
-        >
-          <LogOut className="h-4 w-4 text-slate-500 group-hover:text-rose-600 transition-colors" />
-        </button>
       </div>
-
-      {/* Logout Confirmation Dialog */}
-      <VFDialog
-        isOpen={isLogoutModalOpen}
-        onClose={() => setIsLogoutModalOpen(false)}
-        title={t('action.signOut') + '?'}
-        description={isHindi ? 'क्या आप लॉग आउट करना चाहते हैं? आप अपने क्रेडेंशियल्स से कभी भी वापस साइन इन कर सकते हैं।' : 'Are you sure you want to sign out? You can sign back in anytime with your institutional credentials.'}
-        className="max-w-md"
-        footerActions={
-          <div className="flex items-center justify-end gap-2.5 w-full">
-            <VFButton
-              variant="outline"
-              size="sm"
-              onClick={() => setIsLogoutModalOpen(false)}
-              className="rounded-[4px]"
-            >
-              {t('action.cancel')}
-            </VFButton>
-            <VFButton
-              variant="danger"
-              size="sm"
-              disabled={isLoggingOut}
-              leftIcon={<LogOut className="h-3.5 w-3.5" />}
-              className="rounded-[4px] font-bold"
-              onClick={handleConfirmLogout}
-            >
-              {isLoggingOut ? (isHindi ? 'साइन आउट हो रहा है...' : 'Signing out...') : t('action.signOut')}
-            </VFButton>
-          </div>
-        }
-      >
-        <div className="p-3.5 rounded-[4px] bg-slate-50 border border-border text-xs text-muted-foreground space-y-1">
-          <p>{isHindi ? 'उपयोगकर्ता:' : 'User:'} <strong className="text-foreground">{displayName}</strong> ({roleLabel} · {tierLabel})</p>
-          <p>{isHindi ? 'एकेडमिक वर्ष:' : 'Academic Year:'} <strong className="text-emerald-700 font-mono">{activeSession}</strong></p>
-        </div>
-      </VFDialog>
     </header>
   );
 }

@@ -98,6 +98,7 @@ const SCHOOL_ONLY: Role[] = [
 export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/': { roles: ALL_ROLES },
   '/dashboard': { roles: ALL_ROLES },
+  '/profile': { roles: ALL_ROLES },
   // Teaching & classroom modules (Teacher + School; Student/Parent where self-service applies)
   '/students': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
   '/attendance': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
