@@ -15,6 +15,7 @@ class PersonalTask(TenantScopedModel):
 
     owner = models.ForeignKey("core_users.Membership", on_delete=models.CASCADE)
     title = models.CharField(max_length=180)
+    description = models.TextField(blank=True, default="")
     due_date = models.DateField()
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.TODO)
     done = models.BooleanField(default=False)
