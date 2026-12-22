@@ -8,6 +8,7 @@ import {
   VFDataTable,
   VFSelect,
   VFInput,
+  VFDatePicker,
   VFDrawer,
   VFTextarea,
 } from '@vidyafloww/ui';
@@ -972,7 +973,8 @@ const INITIAL_CLASSES: Record<string, ClassProfile> = {
 };
 
 function AcademicsPage() {
-  const { addNotification } = useGlobalStore();
+  const { addNotification, activeMembership, currentUser } = useGlobalStore();
+  const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
 
@@ -1576,33 +1578,37 @@ function AcademicsPage() {
         );
       },
     },
-    {
-      header: isHindi ? 'एक्शंस' : 'Actions',
-      accessorKey: 'actions',
-      sortable: false,
-      align: 'center' as const,
-      className: 'w-24 text-center',
-      cell: (r: ClassSubject) => (
-        <div className="flex items-center gap-1.5 justify-center">
-          <button
-            type="button"
-            onClick={() => handleOpenEditSubject(r)}
-            className="p-1.5 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 hover:border-slate-400 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
-            title={isHindi ? 'सब्जेक्ट डिटेल्स एडिट करें' : 'Edit Subject'}
-          >
-            <Edit2 className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDeleteSubject(r.code, r.name)}
-            className="p-1.5 rounded-[3px] bg-white hover:bg-rose-50 border border-border/80 hover:border-rose-300 text-muted-foreground hover:text-rose-700 transition-all cursor-pointer"
-            title={isHindi ? 'सब्जेक्ट डिलीट करें' : 'Delete Subject'}
-          >
-            <Trash2 className="h-3.5 w-3.5 text-rose-700" />
-          </button>
-        </div>
-      ),
-    },
+    ...(!isTeacher
+      ? [
+          {
+            header: isHindi ? 'एक्शंस' : 'Actions',
+            accessorKey: 'actions',
+            sortable: false,
+            align: 'center' as const,
+            className: 'w-24 text-center',
+            cell: (r: ClassSubject) => (
+              <div className="flex items-center gap-1.5 justify-center">
+                <button
+                  type="button"
+                  onClick={() => handleOpenEditSubject(r)}
+                  className="p-1.5 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 hover:border-slate-400 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+                  title={isHindi ? 'सब्जेक्ट डिटेल्स एडिट करें' : 'Edit Subject'}
+                >
+                  <Edit2 className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteSubject(r.code, r.name)}
+                  className="p-1.5 rounded-[3px] bg-white hover:bg-rose-50 border border-border/80 hover:border-rose-300 text-muted-foreground hover:text-rose-700 transition-all cursor-pointer"
+                  title={isHindi ? 'सब्जेक्ट डिलीट करें' : 'Delete Subject'}
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-rose-700" />
+                </button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -1675,13 +1681,15 @@ function AcademicsPage() {
             >
               {isHindi ? 'एक्सपोर्ट' : 'Export'}
             </VFButton>
-            <VFButton
-              onClick={handleOpenAddSubject}
-              className="h-9 px-3.5 text-xs font-bold shadow-xs rounded-[4px]"
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-            >
-              {isHindi ? 'न्यू सब्जेक्ट ऐड करें' : 'Add Subject'}
-            </VFButton>
+            {!isTeacher && (
+              <VFButton
+                onClick={handleOpenAddSubject}
+                className="h-9 px-3.5 text-xs font-bold shadow-xs rounded-[4px]"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+              >
+                {isHindi ? 'न्यू सब्जेक्ट ऐड करें' : 'Add Subject'}
+              </VFButton>
+            )}
           </div>
         )}
       </div>
@@ -1711,14 +1719,16 @@ function AcademicsPage() {
             description={isHindi ? 'पीरियड्स अलॉटमेंट & मेंटर्स' : 'Period allocations & mentors'}
             className="bg-white border-border/80 md:col-span-2 rounded-[4px]"
             actions={
-              <button
-                type="button"
-                onClick={handleOpenClassDetailsDrawer}
-                className="px-2.5 py-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <UserCheck className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>{isHindi ? 'एडिट करें' : 'Edit Class'}</span>
-              </button>
+              !isTeacher ? (
+                <button
+                  type="button"
+                  onClick={handleOpenClassDetailsDrawer}
+                  className="px-2.5 py-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <UserCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>{isHindi ? 'एडिट करें' : 'Edit Class'}</span>
+                </button>
+              ) : undefined
             }
           >
             <div className="space-y-4 pt-1">
@@ -1790,14 +1800,16 @@ function AcademicsPage() {
                                   </span>
                                 </div>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditSubject(sub)}
-                                className="p-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/60 text-muted-foreground hover:text-foreground opacity-80 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
-                                title={isHindi ? 'एडिट करें' : 'Edit Subject'}
-                              >
-                                <Edit2 className="h-3 w-3 text-muted-foreground hover:text-foreground" />
-                              </button>
+                              {!isTeacher && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditSubject(sub)}
+                                  className="p-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/60 text-muted-foreground hover:text-foreground opacity-80 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                                  title={isHindi ? 'एडिट करें' : 'Edit Subject'}
+                                >
+                                  <Edit2 className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                                </button>
+                              )}
                             </div>
                           );
                         })}
@@ -1815,23 +1827,27 @@ function AcademicsPage() {
             description={isHindi ? 'सेशन रोडमैप' : 'Session roadmap'}
             className="bg-white border-border/80 rounded-[4px]"
             actions={
-              <VFButton
-                size="sm"
-                onClick={handleOpenAddMilestone}
-                className="h-7 px-2.5 text-xs font-bold rounded-[3px] shadow-xs"
-                leftIcon={<Plus className="h-3 w-3" />}
-              >
-                {isHindi ? 'न्यू माइलस्टोन' : 'Milestone'}
-              </VFButton>
+              !isTeacher ? (
+                <VFButton
+                  size="sm"
+                  onClick={handleOpenAddMilestone}
+                  className="h-7 px-2.5 text-xs font-bold rounded-[3px] shadow-xs"
+                  leftIcon={<Plus className="h-3 w-3" />}
+                >
+                  {isHindi ? 'न्यू माइलस्टोन' : 'Milestone'}
+                </VFButton>
+              ) : undefined
             }
           >
             <div className="space-y-3 text-xs pt-1">
               {milestones.length === 0 ? (
                 <div className="p-4 rounded-[4px] bg-slate-100 border border-border/60 text-center space-y-2">
                   <p className="text-muted-foreground">{isHindi ? 'कोई एकेडमिक माइलस्टोन कॉन्फ़िगर नहीं है।' : 'No academic milestones configured.'}</p>
-                  <VFButton size="sm" onClick={handleOpenAddMilestone} className="text-xs rounded-[3px]">
-                    {isHindi ? 'पहला माइलस्टोन क्रिएट करें' : 'Create First Milestone'}
-                  </VFButton>
+                  {!isTeacher && (
+                    <VFButton size="sm" onClick={handleOpenAddMilestone} className="text-xs rounded-[3px]">
+                      {isHindi ? 'पहला माइलस्टोन क्रिएट करें' : 'Create First Milestone'}
+                    </VFButton>
+                  )}
                 </div>
               ) : (
                 milestones.map((ms) => (
@@ -1900,25 +1916,27 @@ function AcademicsPage() {
                       </p>
                     )}
 
-                    {/* Card Actions: Edit & Delete */}
-                    <div className="flex justify-end gap-1.5 pt-1.5 border-t border-border/50">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditMilestone(ms)}
-                        className="p-1 rounded-[3px] bg-white hover:bg-slate-200 border border-border/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                        title={isHindi ? 'माइलस्टोन एडिट करें' : 'Edit Milestone'}
-                      >
-                        <Edit2 className="h-3 w-3 text-muted-foreground hover:text-foreground" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMilestone(ms.id, ms.title)}
-                        className="p-1 rounded-[3px] bg-slate-100 hover:bg-rose-50 border border-border/60 text-muted-foreground hover:text-rose-700 transition-colors cursor-pointer"
-                        title={isHindi ? 'माइलस्टोन डिलीट करें' : 'Delete Milestone'}
-                      >
-                        <Trash2 className="h-3 w-3 text-rose-700" />
-                      </button>
-                    </div>
+                    {/* Card Actions: Edit & Delete (Admin/School only) */}
+                    {!isTeacher && (
+                      <div className="flex justify-end gap-1.5 pt-1.5 border-t border-border/50">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditMilestone(ms)}
+                          className="p-1 rounded-[3px] bg-white hover:bg-slate-200 border border-border/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                          title={isHindi ? 'माइलस्टोन एडिट करें' : 'Edit Milestone'}
+                        >
+                          <Edit2 className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMilestone(ms.id, ms.title)}
+                          className="p-1 rounded-[3px] bg-slate-100 hover:bg-rose-50 border border-border/60 text-muted-foreground hover:text-rose-700 transition-colors cursor-pointer"
+                          title={isHindi ? 'माइलस्टोन डिलीट करें' : 'Delete Milestone'}
+                        >
+                          <Trash2 className="h-3 w-3 text-rose-700" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))
               )}
@@ -2322,22 +2340,20 @@ function AcademicsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-foreground">{isHindi ? 'स्टार्ट डेट *' : 'Start Date *'}</label>
-                <VFInput
-                  type="date"
-                  required
+                <VFDatePicker
+                  size="sm"
+                  placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
                   value={milestoneForm.startDate}
                   onChange={(e) => setMilestoneForm({ ...milestoneForm, startDate: e.target.value })}
-                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                 />
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-bold text-foreground">{isHindi ? 'एंड डेट *' : 'End Date *'}</label>
-                <VFInput
-                  type="date"
-                  required
+                <VFDatePicker
+                  size="sm"
+                  placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
                   value={milestoneForm.endDate}
                   onChange={(e) => setMilestoneForm({ ...milestoneForm, endDate: e.target.value })}
-                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
                 />
               </div>
             </div>

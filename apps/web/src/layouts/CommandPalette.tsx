@@ -75,9 +75,10 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
     const timer = setTimeout(async () => {
       try {
         const q = encodeURIComponent(search.trim());
+        const canSearchStaff = canAccessRoute('/teachers', activeUserType, responsibilities);
         const [stuRes, staffRes] = await Promise.allSettled([
           apiClient.get(`${API_ENDPOINTS.STUDENTS.LIST}?search=${q}`),
-          apiClient.get(`${API_ENDPOINTS.STAFF.LIST}?search=${q}`),
+          canSearchStaff ? apiClient.get(`${API_ENDPOINTS.STAFF.LIST}?search=${q}`) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         const found: Array<{ id: string; label: string; sublabel: string; route: string; type: 'Student' | 'Faculty' }> = [];
@@ -93,7 +94,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
             });
           }
         }
-        if (staffRes.status === 'fulfilled') {
+        if (staffRes.status === 'fulfilled' && staffRes.value) {
           const rows = staffRes.value.data?.results ?? staffRes.value.data?.data ?? [];
           for (const st of rows.slice(0, 5)) {
             found.push({
@@ -114,7 +115,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [search, isOpen]);
+  }, [search, isOpen, activeUserType, responsibilities]);
 
   const commands = React.useMemo(() => {
     const moduleCommands = MODULE_REGISTRY.map((mod) => ({

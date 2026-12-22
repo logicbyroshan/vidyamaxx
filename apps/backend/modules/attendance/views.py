@@ -9,6 +9,7 @@ from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMembe
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from modules.students.models import Student
+from modules.students.views import _scope_students_for_teacher
 from .models import AttendanceCorrectionLog, LeaveApplication, StudentAttendanceRecord
 from .services import decide_leave_application, mark_bulk_student_attendance
 
@@ -116,6 +117,29 @@ class AttendanceRecordListView(APIView):
                 stu_ids = [row[0] for row in linked_students]
                 adm_nos = [row[1] for row in linked_students if row[1]]
                 qs = qs.filter(Q(student_id__in=stu_ids) | Q(admission_number__in=adm_nos))
+        elif membership.user_type == UserType.STAFF:
+            scoped_students = list(
+                _scope_students_for_teacher(
+                    Student.objects.for_school(request.school.id).for_branch(branch_id),
+                    request,
+                    membership,
+                ).values_list("id", "admission_number", "class_section_label")
+            )
+            if not scoped_students:
+                qs = qs.none()
+            else:
+                stu_ids = [row[0] for row in scoped_students]
+                adm_nos = [row[1] for row in scoped_students if row[1]]
+                class_labels = set()
+                for row in scoped_students:
+                    raw = (row[2] or "").strip()
+                    if raw:
+                        class_labels.add(raw)
+                        class_labels.add(raw[6:].strip() if raw.lower().startswith("class ") else f"Class {raw}")
+                scope_q = Q(student_id__in=stu_ids) | Q(admission_number__in=adm_nos)
+                for lbl in class_labels:
+                    scope_q |= Q(class_section_label__iexact=lbl)
+                qs = qs.filter(scope_q)
 
         dt = request.query_params.get("date")
         if dt:

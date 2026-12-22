@@ -139,9 +139,15 @@ class StudentDetailView(APIView):
     serializer_class = StudentSerializer
     permission_classes = [HasWorkDivisionAccess]
 
+    def _get_student(self, request, pk, membership):
+        qs = Student.objects.filter(school=request.school)
+        if membership.user_type == UserType.STAFF:
+            qs = _scope_students_for_teacher(qs, request, membership)
+        return get_object_or_404(qs, id=pk)
+
     def get(self, request, pk):
-        resolve_user_tenant_context(request, require_school=True)
-        student = get_object_or_404(Student, id=pk, school=request.school)
+        membership = resolve_user_tenant_context(request, require_school=True)
+        student = self._get_student(request, pk, membership)
         enrollments = student.enrollments.select_related("academic_session", "grade_class", "section").all()
         events = student.lifecycle_events.all()[:25]
         stu_data = StudentSerializer(student).data
@@ -157,7 +163,7 @@ class StudentDetailView(APIView):
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        student = get_object_or_404(Student, id=pk, school=request.school)
+        student = self._get_student(request, pk, membership)
         serializer = StudentSerializer(student, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         student = serializer.save(updated_by_id=membership.user_id)
@@ -166,7 +172,7 @@ class StudentDetailView(APIView):
 
     def delete(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        student = get_object_or_404(Student, id=pk, school=request.school)
+        student = self._get_student(request, pk, membership)
         student.soft_delete(by_user_id=membership.user_id)
         return Response({"success": True, "data": {"id": str(pk), "deleted": True}}, status=status.HTTP_200_OK)
 

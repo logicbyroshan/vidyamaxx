@@ -119,7 +119,8 @@ function execFormat(cmd: string, value?: string) {
 }
 
 function HomeworkPage() {
-  const { addNotification } = useGlobalStore();
+  const { addNotification, activeMembership, currentUser } = useGlobalStore();
+  const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
 
@@ -267,9 +268,9 @@ function HomeworkPage() {
     });
   }, [homeworkList, reviewSearch, reviewStatusFilter]);
 
-  // Submissions for the detail view (prefer live API, fallback to class roster)
+  // Submissions for the detail view (prefer live API; no fake mock rows for teachers)
   const detailSubmissions: StudentSubmission[] = detailHW
-    ? (liveSubmissions ?? SUBMISSIONS_BY_CLASS[detailHW.class] ?? [])
+    ? (liveSubmissions ?? (isTeacher ? [] : (SUBMISSIONS_BY_CLASS[detailHW.class] ?? [])))
     : [];
 
   // ── IMAGE PASTE HANDLER ───────────────────────────────────

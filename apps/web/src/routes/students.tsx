@@ -571,7 +571,8 @@ export const Route = createFileRoute('/students')({
 });
 
 function StudentsPage() {
-  const { activeSession, addNotification } = useGlobalStore();
+  const { activeSession, addNotification, activeMembership, currentUser } = useGlobalStore();
+  const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.students') + ' \u2013 VidyaFloww'; }, [t]);
@@ -1187,16 +1188,16 @@ function StudentsPage() {
         setSelectedStudentIndex(matchedIdx);
         if (requestedTab) {
           const tabLower = requestedTab.toLowerCase();
-          if (tabLower.startsWith('scholarship')) setDrawerTab('scholarship');
-          else if (tabLower.startsWith('fee')) setDrawerTab('fees');
+          if (!isTeacher && tabLower.startsWith('scholarship')) setDrawerTab('scholarship');
+          else if (!isTeacher && tabLower.startsWith('fee')) setDrawerTab('fees');
           else if (tabLower.startsWith('academic')) setDrawerTab('academics');
-          else if (tabLower.startsWith('cred') || tabLower.startsWith('cert') || tabLower.startsWith('id')) setDrawerTab('credentials');
+          else if (!isTeacher && (tabLower.startsWith('cred') || tabLower.startsWith('cert') || tabLower.startsWith('id'))) setDrawerTab('credentials');
           else if (tabLower.startsWith('over')) setDrawerTab('overview');
         }
         setIsDrawerOpen(true);
       }
     }
-  }, [currentEnrolledList]);
+  }, [currentEnrolledList, isTeacher]);
 
   // Certificate Modal State (TC, Character, Bonafide)
   const [isCertificateModalOpen, setIsCertificateModalOpen] = React.useState<boolean>(false);
@@ -1710,14 +1711,16 @@ function StudentsPage() {
         data={currentEnrolledList}
         filterPlaceholder={t('form.searchStudents')}
         rightActions={
-          <VFButton
-            variant="outline"
-            size="sm"
-            leftIcon={<Download className="h-4 w-4" />}
-            onClick={() => setIsExportModalOpen(true)}
-          >
-            {t('action.export')}
-          </VFButton>
+          !isTeacher ? (
+            <VFButton
+              variant="outline"
+              size="sm"
+              leftIcon={<Download className="h-4 w-4" />}
+              onClick={() => setIsExportModalOpen(true)}
+            >
+              {t('action.export')}
+            </VFButton>
+          ) : undefined
         }
       />
 
@@ -1796,15 +1799,17 @@ function StudentsPage() {
                       setIsDrawerOpen(false);
                     }}
                   >
-                    Cancel
+                    {isTeacher ? (isHindi ? 'बंद करें' : 'Close') : 'Cancel'}
                   </VFButton>
-                  <VFButton
-                    size="sm"
-                    leftIcon={<Edit3 className="h-4 w-4" />}
-                    onClick={handleStartEdit}
-                  >
-                    Edit Profile
-                  </VFButton>
+                  {!isTeacher && (
+                    <VFButton
+                      size="sm"
+                      leftIcon={<Edit3 className="h-4 w-4" />}
+                      onClick={handleStartEdit}
+                    >
+                      Edit Profile
+                    </VFButton>
+                  )}
                 </div>
               </>
             )}
@@ -1814,13 +1819,17 @@ function StudentsPage() {
         {activeStudent && (
           <div className="flex flex-col flex-1 min-h-0 overflow-hidden animate-fade-in">
             <div className="w-full bg-card/95 backdrop-blur-md border-b border-border shrink-0">
-              <div className="grid grid-cols-5 w-full">
+              <div className={cn('grid w-full', isTeacher ? 'grid-cols-2' : 'grid-cols-5')}>
                 {[
                   { id: 'overview', label: 'Profile', icon: <UserCheck className="h-4 w-4" /> },
                   { id: 'academics', label: 'Academics', icon: <BarChart3 className="h-4 w-4" /> },
-                  { id: 'credentials', label: 'ID & Certs', icon: <FileText className="h-4 w-4" /> },
-                  { id: 'fees', label: 'Fees', icon: <CreditCard className="h-4 w-4" /> },
-                  { id: 'scholarship', label: 'Scholarships', icon: <Award className="h-4 w-4" /> },
+                  ...(!isTeacher
+                    ? [
+                        { id: 'credentials', label: 'ID & Certs', icon: <FileText className="h-4 w-4" /> },
+                        { id: 'fees', label: 'Fees', icon: <CreditCard className="h-4 w-4" /> },
+                        { id: 'scholarship', label: 'Scholarships', icon: <Award className="h-4 w-4" /> },
+                      ]
+                    : []),
                 ].map((tab) => {
                   const isActive = drawerTab === tab.id;
                   return (
@@ -2305,7 +2314,7 @@ function StudentsPage() {
                 })()}
 
                 {/* TAB 3: CERTIFICATES & ID CARD (BALANCED & PROPORTIONED) */}
-                {drawerTab === 'credentials' && (
+                {!isTeacher && drawerTab === 'credentials' && (
                   <div className="animate-fade-in divide-y divide-border/40">
                     {/* Top Row: Balanced ID Card (Left) & Board Registry (Right) */}
                     <div>
@@ -2583,7 +2592,7 @@ function StudentsPage() {
                 )}
 
                 {/* TAB 4: FEE & CHARGES (ENHANCED PREVIEW & DIRECT REDIRECT) */}
-                {drawerTab === 'fees' && (() => {
+                {!isTeacher && drawerTab === 'fees' && (() => {
                   const feeData = getStudentFeeDetails(activeStudent);
                   const isFullyPaid = feeData.dueAmount === 0;
 
@@ -2938,7 +2947,7 @@ function StudentsPage() {
                 })()}
 
                 {/* TAB 5: SCHOLARSHIPS & AID */}
-                {drawerTab === 'scholarship' && (() => {
+                {!isTeacher && drawerTab === 'scholarship' && (() => {
                   const activeScholarship = ACTIVE_STUDENT_SCHOLARSHIPS[activeStudent.admNo];
 
                   return (

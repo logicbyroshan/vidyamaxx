@@ -94,6 +94,7 @@ function Ledger() {
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const queryClient = useQueryClient();
   const scope = useGlobalStore((s) => s.activeMembership);
+  const isTeacher = scope?.user_type === 'STAFF';
   const branch = useGlobalStore((s) => s.activeBranchId);
   const key = [base, scope?.tenant_id, scope?.school_id, scope?.id, branch];
 
@@ -358,27 +359,29 @@ function Ledger() {
       <div className="space-y-4">
         <h1 className="text-xl font-bold">{t('Examinations', 'परीक्षाएँ')}</h1>
 
-        <VFCard className="p-4 space-y-3">
-          <h2 className="font-semibold">
-            {t('New examination', 'नई परीक्षा')}
-          </h2>
-          <form className={layout} onSubmit={save(list)}>
-            {field('code', t('Code', 'कोड'))}
-            {field('name', t('Name', 'नाम'))}
-            {field('term_label', t('Term', 'सत्र'), 'text', {
-              defaultValue: 'Term 1',
-            })}
-            {field('weightage_pct', t('Weightage (%)', 'भारिता (%)'), 'number', {
-              min: 0,
-              max: 100,
-              step: 1,
-              defaultValue: '50',
-            })}
-            {field('start_date', t('Start', 'आरंभ'), 'date')}
-            {field('end_date', t('End', 'समाप्ति'), 'date')}
-            {submit}
-          </form>
-        </VFCard>
+        {!isTeacher && (
+          <VFCard className="p-4 space-y-3">
+            <h2 className="font-semibold">
+              {t('New examination', 'नई परीक्षा')}
+            </h2>
+            <form className={layout} onSubmit={save(list)}>
+              {field('code', t('Code', 'कोड'))}
+              {field('name', t('Name', 'नाम'))}
+              {field('term_label', t('Term', 'सत्र'), 'text', {
+                defaultValue: 'Term 1',
+              })}
+              {field('weightage_pct', t('Weightage (%)', 'भारिता (%)'), 'number', {
+                min: 0,
+                max: 100,
+                step: 1,
+                defaultValue: '50',
+              })}
+              {field('start_date', t('Start', 'आरंभ'), 'date')}
+              {field('end_date', t('End', 'समाप्ति'), 'date')}
+              {submit}
+            </form>
+          </VFCard>
+        )}
 
         {write.isError && (
           <p role="alert" className="text-sm text-destructive">
@@ -479,18 +482,20 @@ function Ledger() {
                   {current.end_date} · {current.weightage_pct}%
                 </p>
               </div>
-              <form onSubmit={save(`cycles/${current.id}/lock/`)}>
-                <input
-                  type="hidden"
-                  name="locked"
-                  value={String(!current.is_marks_locked)}
-                />
-                <VFButton type="submit" disabled={write.isPending}>
-                  {current.is_marks_locked
-                    ? t('Unlock marks', 'अंक अनलॉक करें')
-                    : t('Lock marks', 'अंक लॉक करें')}
-                </VFButton>
-              </form>
+              {!isTeacher && (
+                <form onSubmit={save(`cycles/${current.id}/lock/`)}>
+                  <input
+                    type="hidden"
+                    name="locked"
+                    value={String(!current.is_marks_locked)}
+                  />
+                  <VFButton type="submit" disabled={write.isPending}>
+                    {current.is_marks_locked
+                      ? t('Unlock marks', 'अंक अनलॉक करें')
+                      : t('Lock marks', 'अंक लॉक करें')}
+                  </VFButton>
+                </form>
+              )}
             </div>
 
             {!current.is_marks_locked && (

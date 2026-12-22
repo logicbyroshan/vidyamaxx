@@ -46,6 +46,7 @@ export function Header({ onSearchClick }: HeaderProps) {
   const branchMenuRef = React.useRef<HTMLDivElement>(null);
   const activeBranch = branches.find((b) => b.id === activeBranchId) ?? branches[0] ?? null;
   const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
+  const isTeacher = userType === 'STAFF';
 
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -81,6 +82,17 @@ export function Header({ onSearchClick }: HeaderProps) {
 
         <div className="h-5 w-px bg-border mx-0.5 shrink-0" />
 
+        {isTeacher ? (
+          <div
+            className="flex items-center gap-2 px-3 h-9 rounded-[4px] bg-slate-50 border border-border text-foreground shrink-0"
+            title={isHindi ? 'वर्तमान एकेडमिक वर्ष' : 'Current Academic Year'}
+          >
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="text-xs font-bold text-foreground font-mono">
+              {activeSession}
+            </span>
+          </div>
+        ) : (
         <div className="relative shrink-0" ref={sessionMenuRef}>
           <button
             onClick={() => setIsSessionMenuOpen(!isSessionMenuOpen)}
@@ -141,9 +153,19 @@ export function Header({ onSearchClick }: HeaderProps) {
             </div>
           )}
         </div>
+        )}
 
-        {/* Multi-Branch Campus Switcher (sets X-Branch-ID tenant header) */}
+        {/* Campus Branch: static read-only label for Teachers (assigned to one campus), switcher for other roles */}
         {branches.length > 0 && activeBranch && (
+          isTeacher ? (
+            <div
+              className="flex items-center gap-2 px-3 h-9 rounded-[4px] bg-slate-50 border border-border text-foreground max-w-[220px]"
+              title={activeBranch.name}
+            >
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="text-xs font-bold truncate">{activeBranch.code} · {activeBranch.city}</span>
+            </div>
+          ) : (
           <div className="relative" ref={branchMenuRef}>
             <button
               onClick={() => setIsBranchMenuOpen(!isBranchMenuOpen)}
@@ -191,6 +213,7 @@ export function Header({ onSearchClick }: HeaderProps) {
               </div>
             )}
           </div>
+          )
         )}
       </div>
 

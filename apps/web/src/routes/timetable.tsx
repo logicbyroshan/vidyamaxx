@@ -303,7 +303,7 @@ function TimetablePage() {
           API_ENDPOINTS.TIMETABLE.ENTRIES,
           isTeacher ? undefined : { params: { class_section: selectedClass.replace('Class ', '') } }
         ),
-        apiClient.get(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS),
+        isTeacher ? Promise.resolve(null) : apiClient.get(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS),
       ]);
       if (entRes.status === 'fulfilled') {
         const rows = extractApiList<{
@@ -350,7 +350,7 @@ function TimetablePage() {
           });
         }
       }
-      if (subRes.status === 'fulfilled') {
+      if (subRes.status === 'fulfilled' && subRes.value) {
         const subRows = extractApiList<{
           id: string;
           absent_teacher_name: string;
@@ -388,7 +388,7 @@ function TimetablePage() {
 
   // Export Suite State
   const [isExportModalOpen, setIsExportModalOpen] = React.useState<boolean>(false);
-  const [exportFormat, setExportFormat] = React.useState<'bundle' | 'csv' | 'pdf'>('bundle');
+  const [exportFormat, setExportFormat] = React.useState<'bundle' | 'csv' | 'pdf'>(isTeacher ? 'csv' : 'bundle');
   const [isExporting, setIsExporting] = React.useState<boolean>(false);
   const [exportProgressText, setExportProgressText] = React.useState<string>('');
 
@@ -1658,21 +1658,23 @@ function TimetablePage() {
         }
       >
         <div className="p-4 sm:p-5 space-y-4">
-          <div className="grid grid-cols-3 gap-2.5">
-            <button
-              type="button"
-              onClick={() => setExportFormat('bundle')}
-              className={cn(
-                'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
-                exportFormat === 'bundle'
-                  ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-              )}
-            >
-              <Archive className="h-5 w-5 mx-auto text-slate-700" />
-              <span className="text-xs font-bold block">Complete ZIP</span>
-              <span className="text-[10px] text-slate-500 block">CSV + JSON</span>
-            </button>
+          <div className={cn('grid gap-2.5', isTeacher ? 'grid-cols-2' : 'grid-cols-3')}>
+            {!isTeacher && (
+              <button
+                type="button"
+                onClick={() => setExportFormat('bundle')}
+                className={cn(
+                  'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
+                  exportFormat === 'bundle'
+                    ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                )}
+              >
+                <Archive className="h-5 w-5 mx-auto text-slate-700" />
+                <span className="text-xs font-bold block">Complete ZIP</span>
+                <span className="text-[10px] text-slate-500 block">CSV + JSON</span>
+              </button>
+            )}
 
             <button
               type="button"

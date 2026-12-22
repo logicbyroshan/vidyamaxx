@@ -69,7 +69,8 @@ const DAILY_SCHEDULE = [
 
 function TeachingPage() {
   const { t, lang } = useTranslation();
-  const { addNotification } = useGlobalStore();
+  const { addNotification, activeMembership, currentUser } = useGlobalStore();
+  const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
@@ -79,6 +80,46 @@ function TeachingPage() {
   const [activeTab, setActiveTab] = React.useState<'classes' | 'planner'>('classes');
   const [classes] = React.useState<ClassWorkload[]>(INITIAL_CLASSES);
   const [plans, setPlans] = React.useState<LessonPlanItem[]>([]);
+  const [todaySchedule, setTodaySchedule] = React.useState<typeof DAILY_SCHEDULE>(() =>
+    isTeacher ? [] : DAILY_SCHEDULE
+  );
+
+  React.useEffect(() => {
+    if (!isTeacher) return;
+    let active = true;
+    const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+    apiClient
+      .get(API_ENDPOINTS.TIMETABLE.ENTRIES)
+      .then((res) => {
+        if (!active) return;
+        const rows = extractApiList<{
+          day_of_week: string;
+          period_number: number;
+          subject_name: string;
+          class_section_label?: string;
+          room_label?: string;
+          entry_type?: string;
+        }>(res);
+        const todays = rows
+          .filter((r) => r.day_of_week.toLowerCase() === todayName.toLowerCase())
+          .sort((a, b) => a.period_number - b.period_number)
+          .map((r) => ({
+            period: `Period ${r.period_number}`,
+            time: '',
+            class: r.class_section_label ? `Class ${r.class_section_label}` : '—',
+            subject: r.subject_name,
+            room: r.room_label || 'Assigned Room',
+            type: r.entry_type || 'Lecture',
+          }));
+        setTodaySchedule(todays);
+      })
+      .catch(() => {
+        if (active) setTodaySchedule([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isTeacher]);
 
   // Sync lesson plans from Django backend (/api/v1/teaching/lesson-plans/)
   const loadPlans = React.useCallback(async () => {
@@ -419,20 +460,26 @@ function TeachingPage() {
                 {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}
               </span>
             </div>
+            {todaySchedule.length === 0 ? (
+              <div className="p-4 rounded-[4px] border border-dashed border-border bg-slate-50 text-center text-xs text-muted-foreground">
+                {isHindi ? 'आज के लिए कोई पीरियड शेड्यूल नहीं है।' : 'No periods scheduled for today.'}
+              </div>
+            ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              {DAILY_SCHEDULE.map((slot, idx) => (
+              {todaySchedule.map((slot, idx) => (
                 <div key={idx} className="p-2.5 bg-slate-50 border border-border/70 rounded-[4px] text-xs space-y-1">
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-mono font-bold text-primary text-xs">{slot.period}</span>
-                    <span className="text-[10px] text-muted-foreground font-mono">{slot.type}</span>
+                    <span className="text-[11px] text-muted-foreground font-mono">{slot.type}</span>
                   </div>
-                  <p className="text-[10px] font-mono text-muted-foreground">{slot.time}</p>
+                  {slot.time && <p className="text-[11px] font-mono text-muted-foreground">{slot.time}</p>}
                   <p className="font-bold text-foreground truncate text-xs">{slot.class}</p>
                   <p className="text-muted-foreground truncate text-xs">{slot.subject}</p>
                   <p className="text-xs font-mono text-emerald-700 mt-1">{slot.room}</p>
                 </div>
               ))}
             </div>
+            )}
           </div>
         </div>
       )}
@@ -482,17 +529,19 @@ function TeachingPage() {
                 placeholder="e.g. Electromagnetic Induction"
                 className="flex-1 px-3 py-2 border border-border rounded-[4px] bg-white text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary"
               />
-              <VFButton
-                type="button"
-                size="sm"
-                variant="outline"
-                leftIcon={<Sparkles className="h-3 w-3 text-amber-700" />}
-                onClick={handleAIAssist}
-                disabled={isGeneratingAI}
-                className="rounded-[4px] text-[11px] shrink-0"
-              >
-                {isGeneratingAI ? 'AI...' : 'AI Suggest'}
-              </VFButton>
+              {!isTeacher && (
+                <VFButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  leftIcon={<Sparkles className="h-3 w-3 text-amber-700" />}
+                  onClick={handleAIAssist}
+                  disabled={isGeneratingAI}
+                  className="rounded-[4px] text-[11px] shrink-0"
+                >
+                  {isGeneratingAI ? 'AI...' : 'AI Suggest'}
+                </VFButton>
+              )}
             </div>
           </div>
 

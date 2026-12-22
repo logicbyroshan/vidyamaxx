@@ -588,7 +588,8 @@ const INITIAL_ROSTER: StudentAttendanceRecord[] = [
 ];
 
 function AttendancePage() {
-  const { addNotification } = useGlobalStore();
+  const { addNotification, activeMembership, currentUser } = useGlobalStore();
+  const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.attendance') + ' \u2013 VidyaFloww'; }, [t]);
@@ -1221,15 +1222,11 @@ function AttendancePage() {
                       variant={
                         activeStudent.status === 'Present'
                           ? 'success'
-                          : activeStudent.status === 'Absent'
-                          ? 'danger'
-                          : activeStudent.status === 'Late'
-                          ? 'warning'
-                          : 'outline'
+                          : 'danger'
                       }
                       className="text-xs px-2.5 py-0.5"
                     >
-                      Today: {activeStudent.status}
+                      Today: {activeStudent.status === 'Present' ? 'Present' : 'Absent'}
                     </VFBadge>
                   </div>
                   <div className="flex items-center gap-2 text-xs font-mono font-bold text-muted-foreground mt-1 flex-wrap">
@@ -1272,7 +1269,7 @@ function AttendancePage() {
                   </button>
                 )}
 
-                {activeStudent.status === 'Leave' && (
+                {!isTeacher && activeStudent.status === 'Leave' && (
                   <VFButton
                     size="sm"
                     variant="outline"
@@ -1288,26 +1285,32 @@ function AttendancePage() {
               </div>
             </div>
 
-            {/* 2. 4 Top Metric KPI Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {/* 2. Top Metric KPI Cards (Present / Absent only) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3.5 rounded-[4px] bg-muted/40 border border-border">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
+                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
                   Attendance Rate
                 </span>
                 <span className="text-xl font-black text-emerald-700 mt-1 block">
                   {activeStudent.stats.attendanceRate}%
                 </span>
-                <span className="text-[10px] text-muted-foreground mt-0.5 block font-medium">
+                <span className="text-[11px] text-muted-foreground mt-0.5 block font-medium">
                   {activeStudent.stats.presentDays} of{' '}
-                  {activeStudent.stats.presentDays +
-                    activeStudent.stats.absentDays +
-                    activeStudent.stats.lateDays +
-                    activeStudent.stats.leaveDays}{' '}
+                  {activeStudent.stats.presentDays + activeStudent.stats.absentDays}{' '}
                   Days Present
                 </span>
               </div>
               <div className="p-3.5 rounded-[4px] bg-muted/40 border border-border">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
+                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
+                  Days Present
+                </span>
+                <span className="text-xl font-black text-emerald-700 mt-1 block">
+                  {activeStudent.stats.presentDays} Days
+                </span>
+                <span className="text-[11px] text-muted-foreground mt-0.5 block font-medium">This Session</span>
+              </div>
+              <div className="p-3.5 rounded-[4px] bg-muted/40 border border-border">
+                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
                   Total Absences
                 </span>
                 <span
@@ -1318,82 +1321,58 @@ function AttendancePage() {
                 >
                   {activeStudent.stats.absentDays} Days
                 </span>
-                <span className="text-[10px] text-muted-foreground mt-0.5 block font-medium">This Session</span>
-              </div>
-              <div className="p-3.5 rounded-[4px] bg-muted/40 border border-border">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
-                  Late Arrivals
-                </span>
-                <span className="text-xl font-black text-amber-700 mt-1 block">
-                  {activeStudent.stats.lateDays} Times
-                </span>
-                <span className="text-[10px] text-muted-foreground mt-0.5 block font-medium">After 08:15 AM</span>
-              </div>
-              <div className="p-3.5 rounded-[4px] bg-muted/40 border border-border">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
-                  Approved Leaves
-                </span>
-                <span className="text-xl font-black text-foreground mt-1 block">
-                  {activeStudent.stats.leaveDays} Days
-                </span>
-                <span className="text-[10px] text-emerald-700 mt-0.5 block font-semibold">Medical & Casual</span>
+                <span className="text-[11px] text-muted-foreground mt-0.5 block font-medium">This Session</span>
               </div>
             </div>
 
-            {/* 3. Tab Navigation: Segmented Control with Crisp Corners */}
-            <div className="flex items-center p-1 rounded-md bg-muted/50 border border-border gap-1 my-1 w-fit">
-              <button
-                onClick={() => setDrawerActiveTab('heatmap')}
-                className={cn(
-                  'h-8 px-3.5 rounded text-xs font-bold transition-all cursor-pointer flex items-center gap-2',
-                  drawerActiveTab === 'heatmap'
-                    ? 'bg-card text-foreground border border-border shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
-                )}
-              >
-                <CalendarDays className="h-3.5 w-3.5" />
-                <span>{t('attendance.monthly')}</span>
-              </button>
-              <button
-                onClick={() => setDrawerActiveTab('leaves')}
-                className={cn(
-                  'h-8 px-3.5 rounded text-xs font-bold transition-all cursor-pointer flex items-center gap-2',
-                  drawerActiveTab === 'leaves'
-                    ? 'bg-card text-foreground border border-border shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
-                )}
-              >
-                <FileCheck className="h-3.5 w-3.5" />
-                <span>Leave Requests & Notes ({activeStudent.leaves.length})</span>
-              </button>
-            </div>
+            {/* 3. Tab Navigation: Hide Leave Slips management for Teachers (office/admin task) */}
+            {!isTeacher && (
+              <div className="flex items-center p-1 rounded-[4px] bg-muted/50 border border-border gap-1 my-1 w-fit">
+                <button
+                  onClick={() => setDrawerActiveTab('heatmap')}
+                  className={cn(
+                    'h-8 px-3.5 rounded-[3px] text-xs font-bold transition-all cursor-pointer flex items-center gap-2',
+                    drawerActiveTab === 'heatmap'
+                      ? 'bg-card text-foreground border border-border shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                  )}
+                >
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  <span>{t('attendance.monthly')}</span>
+                </button>
+                <button
+                  onClick={() => setDrawerActiveTab('leaves')}
+                  className={cn(
+                    'h-8 px-3.5 rounded-[3px] text-xs font-bold transition-all cursor-pointer flex items-center gap-2',
+                    drawerActiveTab === 'leaves'
+                      ? 'bg-card text-foreground border border-border shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                  )}
+                >
+                  <FileCheck className="h-3.5 w-3.5" />
+                  <span>Leave Requests & Notes ({activeStudent.leaves.length})</span>
+                </button>
+              </div>
+            )}
 
             {/* 4. TAB CONTENT 1: 7-DAY CALENDAR GRID PER MONTH (SIDE-BY-SIDE MULTI-COLUMN) */}
-            {drawerActiveTab === 'heatmap' && (
+            {(isTeacher || drawerActiveTab === 'heatmap') && (
               <div className="space-y-4">
                 {/* Visual Legend Bar with Crisp Micro-Badges */}
-                <div className="flex items-center justify-between p-2.5 rounded-md bg-card border border-border shadow-xs flex-wrap gap-2 text-xs">
+                <div className="flex items-center justify-between p-2.5 rounded-[4px] bg-card border border-border shadow-xs flex-wrap gap-2 text-xs">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mr-1">
                       Legend:
                     </span>
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 font-bold text-[11px]">
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 font-bold text-[11px]">
                       <span className="h-2 w-2 rounded-xs bg-emerald-500" />
                       <span>Present</span>
                     </div>
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/25 text-rose-700 font-bold text-[11px]">
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-rose-500/10 border border-rose-500/25 text-rose-700 font-bold text-[11px]">
                       <span className="h-2 w-2 rounded-xs bg-rose-500" />
                       <span>Absent</span>
                     </div>
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-700 font-bold text-[11px]">
-                      <span className="h-2 w-2 rounded-xs bg-amber-500" />
-                      <span>Late</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/25 text-indigo-700 font-bold text-[11px]">
-                      <span className="h-2 w-2 rounded-xs bg-indigo-500" />
-                      <span>Leave</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-muted/50 border border-border text-muted-foreground font-bold text-[11px]">
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-muted/50 border border-border text-muted-foreground font-bold text-[11px]">
                       <span className="h-2 w-2 rounded-xs bg-muted border border-border" />
                       <span>Sun / Off</span>
                     </div>
@@ -1527,14 +1506,10 @@ function AttendancePage() {
                                 title={`${day.dateStr} (${day.dayName}): ${day.status}${day.punchIn ? ` (${day.punchIn})` : ''} - ${day.note}`}
                                 className={cn(
                                   'aspect-square w-full rounded-sm flex items-center justify-center font-mono text-[10.5px] font-bold transition-all cursor-pointer relative group',
-                                  day.status === 'Present' &&
+                                  (day.status === 'Present' || day.status === 'Late') &&
                                     'bg-emerald-500 text-white hover:bg-emerald-400 hover:scale-105 shadow-2xs',
-                                  day.status === 'Absent' &&
+                                  (day.status === 'Absent' || day.status === 'Leave') &&
                                     'bg-rose-500 text-white hover:bg-rose-400 hover:scale-105 shadow-2xs',
-                                  day.status === 'Late' &&
-                                    'bg-amber-500 text-black hover:bg-amber-400 hover:scale-105 shadow-2xs',
-                                  day.status === 'Leave' &&
-                                    'bg-indigo-500 text-white hover:bg-indigo-400 hover:scale-105 shadow-2xs',
                                   day.status === 'Holiday' &&
                                     'bg-muted/40 text-muted-foreground/50 border border-border/40 hover:bg-muted/70',
                                   day.status === 'Future' &&
@@ -1549,7 +1524,7 @@ function AttendancePage() {
                         </div>
                       </div>
 
-                      {/* Full-Width Month Footer with Clean Stats Bar */}
+                      {/* Full-Width Month Footer with Clean Stats Bar (Present / Absent only) */}
                       <div className="px-4 py-2.5 bg-muted/20 border-t border-border flex items-center justify-between text-[11px] font-mono">
                         <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
                           <span className="h-1.5 w-1.5 rounded-xs bg-emerald-500" />
@@ -1559,14 +1534,6 @@ function AttendancePage() {
                           <span className="h-1.5 w-1.5 rounded-xs bg-rose-500" />
                           <span>{month.absentDays}A</span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-amber-700 font-bold">
-                          <span className="h-1.5 w-1.5 rounded-xs bg-amber-500" />
-                          <span>{month.lateDays}L</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-indigo-700 font-bold">
-                          <span className="h-1.5 w-1.5 rounded-xs bg-indigo-500" />
-                          <span>{month.leaveDays}Lv</span>
-                        </div>
                       </div>
                     </div>
                   ))}
@@ -1575,8 +1542,8 @@ function AttendancePage() {
               </div>
             )}
 
-            {/* 5. TAB CONTENT 2: LEAVE APPLICATIONS & ATTACHED PROOFS */}
-            {drawerActiveTab === 'leaves' && (
+            {/* 5. TAB CONTENT 2: LEAVE APPLICATIONS & ATTACHED PROOFS (Admin/Office only) */}
+            {!isTeacher && drawerActiveTab === 'leaves' && (
               <div className="space-y-4">
                 {/* Header Action Bar in Leaves Tab */}
                 <div className="flex items-center justify-between p-3 rounded-md bg-card border border-border shadow-xs">
