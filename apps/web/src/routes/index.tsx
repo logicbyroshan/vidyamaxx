@@ -457,6 +457,24 @@ const PLATFORM_DEFAULT_SHORTCUT_IDS = [
   'shortcuts',
 ];
 
+const HERO_WELCOME_DURATION_MS = 4500;
+const HERO_STATS_DURATION_MS = 15 * 60 * 1000;
+
+function useHeroSlideRotation() {
+  const [activeTopSlide, setActiveTopSlide] = React.useState<'welcome' | 'stats'>('welcome');
+
+  React.useEffect(() => {
+    const delay =
+      activeTopSlide === 'welcome' ? HERO_WELCOME_DURATION_MS : HERO_STATS_DURATION_MS;
+    const timer = window.setTimeout(() => {
+      setActiveTopSlide((prev) => (prev === 'welcome' ? 'stats' : 'welcome'));
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [activeTopSlide]);
+
+  return [activeTopSlide, setActiveTopSlide] as const;
+}
+
 function renderNotifIcon(type: 'success' | 'error' | 'warning' | 'info') {
   switch (type) {
     case 'success':
@@ -807,7 +825,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
 
   const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
   const [logoError, setLogoError] = React.useState(false);
-  const [activeTopSlide, setActiveTopSlide] = React.useState<'welcome' | 'stats'>('welcome');
+  const [activeTopSlide, setActiveTopSlide] = useHeroSlideRotation();
 
   React.useEffect(() => {
     document.title = t('page.dashboard') + ' \u2013 VidyaFloww';
@@ -816,13 +834,6 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
   React.useEffect(() => {
     setLogoError(false);
   }, [schoolProfile.customLogoUrl]);
-
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      setActiveTopSlide((prev) => (prev === 'welcome' ? 'stats' : 'welcome'));
-    }, 4500);
-    return () => clearInterval(timer);
-  }, []);
 
   // Live backend data for STAFF workspace
   const [loading, setLoading] = React.useState(staff);
@@ -1137,15 +1148,6 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
               )}
             </AnimatePresence>
           </div>
-
-          <motion.div
-            key={activeTopSlide}
-            initial={{ scaleX: 1 }}
-            animate={{ scaleX: 0 }}
-            transition={{ duration: 4.5, ease: 'linear' }}
-            style={{ transformOrigin: 'left' }}
-            className="absolute bottom-0 inset-x-0 h-[2px] bg-white/70 pointer-events-none"
-          />
         </div>
 
         {/* Slider Dots */}
@@ -1462,15 +1464,8 @@ function SchoolDashboard() {
     setLogoError(false);
   }, [schoolProfile.customLogoUrl]);
 
-  // Fixed-height orange hero card with continuous unidirectional right-to-left inner scrolling
-  const [activeTopSlide, setActiveTopSlide] = React.useState<'welcome' | 'stats'>('welcome');
-
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      setActiveTopSlide((prev) => (prev === 'welcome' ? 'stats' : 'welcome'));
-    }, 4000);
-    return () => clearInterval(timer);
-  }, []);
+  // Fixed-height hero card: brief orange welcome intro on load/15m, calm stats display in between
+  const [activeTopSlide, setActiveTopSlide] = useHeroSlideRotation();
 
   const renderSchoolLogo = (preset?: string) => {
     switch (preset) {
@@ -1706,16 +1701,6 @@ function SchoolDashboard() {
               )}
             </AnimatePresence>
           </div>
-
-          {/* Continuous bottom auto-scroll progress indicator */}
-          <motion.div
-            key={activeTopSlide}
-            initial={{ scaleX: 1 }}
-            animate={{ scaleX: 0 }}
-            transition={{ duration: 4, ease: 'linear' }}
-            style={{ transformOrigin: 'left' }}
-            className="absolute bottom-0 inset-x-0 h-[2px] bg-white/70 pointer-events-none"
-          />
         </div>
 
         {/* Slider Dots — centered inside the exact 10px/12px section gap */}
