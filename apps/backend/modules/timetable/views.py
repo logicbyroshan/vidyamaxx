@@ -3,11 +3,24 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.permissions import IsAuthenticatedTenantMember, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
+from rest_framework.permissions import BasePermission
 from .models import ProxySubstitution, TimetableEntry
 from .services import assign_timetable_entry
+
+
+class IsSchoolAdminOnly(BasePermission):
+    """Only the School Admin (Principal) may create, edit, or delete timetable schedules."""
+
+    message = "Only the School Admin can modify the timetable."
+
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        membership = resolve_user_tenant_context(request, require_school=True)
+        return membership.user_type == UserType.SCHOOL_ADMIN
 
 
 class TimetableEntrySerializer(serializers.ModelSerializer):
@@ -53,7 +66,7 @@ class TimetableEntryListCreateView(APIView):
     serializer_class = TimetableEntrySerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsSchoolAdminOnly()]
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
@@ -96,7 +109,7 @@ class TimetableEntryListCreateView(APIView):
 class TimetableEntryDetailView(APIView):
     work_division = WorkDivision.TIMETABLE
     serializer_class = TimetableEntrySerializer
-    permission_classes = [HasWorkDivisionAccess]
+    permission_classes = [IsSchoolAdminOnly]
 
     def delete(self, request, pk):
         resolve_user_tenant_context(request, require_school=True)
@@ -110,7 +123,7 @@ class ProxySubstitutionListCreateView(APIView):
     serializer_class = ProxySubstitutionSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsSchoolAdminOnly()]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
