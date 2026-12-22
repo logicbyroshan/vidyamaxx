@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
@@ -7,121 +7,137 @@ import { apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFPageContainer,
   VFPageToolbar,
+  VFStatCard,
   VFButton,
   VFCard,
   VFBadge,
   VFDrawer,
   VFSelect,
+  VFInput,
+  VFTextarea,
+  VFDatePicker,
+  VFEmptyState,
+  VFConfirmDialog,
+  cn,
 } from '@vidyafloww/ui';
 import {
   BookOpenCheck,
   Clock,
   CheckCircle2,
   Plus,
-  BookOpen,
-  Printer,
   School,
   Sparkles,
+  Users,
+  CalendarDays,
+  MapPin,
+  ClipboardCheck,
+  BookMarked,
+  Trash2,
+  Calendar,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/teaching')({
   component: TeachingPage,
 });
 
-interface ClassWorkload {
-  code: string;
-  grade: string;
-  section: string;
+interface TimetableRow {
+  day_of_week: string;
+  period_number: number;
+  subject_name: string;
+  class_section_label?: string;
+  room_label?: string;
+  entry_type?: string;
+}
+
+interface StudentRow {
+  id: string;
+  class_section_label?: string;
+}
+
+interface MyClassCard {
+  key: string;
+  classLabel: string;
+  normalizedClass: string;
   subject: string;
   room: string;
-  students: number;
-  avgAttendance: string;
   weeklyPeriods: number;
-  status: 'Active' | 'Review';
+  days: string[];
+  todayPeriods: number[];
+  studentCount: number;
+  planCount: number;
 }
 
 interface LessonPlanItem {
   id: string;
+  code: string;
   title: string;
   subject: string;
-  grade: string;
-  duration: string;
-  date: string;
+  classLabel: string;
+  durationMinutes: number;
+  scheduledDate: string;
   objectives: string[];
-  outline: string;
+  status: 'Upcoming' | 'In Progress' | 'Completed' | 'Pending Review';
 }
 
-const INITIAL_CLASSES: ClassWorkload[] = [
-  { code: 'CLS-10A', grade: 'Class 10', section: 'A', subject: 'Physics', room: 'Lab 204', students: 42, avgAttendance: '95.2%', weeklyPeriods: 6, status: 'Active' },
-  { code: 'CLS-09B', grade: 'Class 9', section: 'B', subject: 'Mathematics', room: 'Room 108', students: 38, avgAttendance: '92.4%', weeklyPeriods: 6, status: 'Active' },
-  { code: 'CLS-11SCI', grade: 'Class 11', section: 'Science', subject: 'Advanced Physics', room: 'Lab 201', students: 36, avgAttendance: '98.1%', weeklyPeriods: 7, status: 'Active' },
-  { code: 'CLS-09A', grade: 'Class 9', section: 'A', subject: 'Mathematics', room: 'Room 105', students: 40, avgAttendance: '96.0%', weeklyPeriods: 5, status: 'Active' },
-];
+const DAY_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_SHORT: Record<string, string> = {
+  Monday: 'Mon',
+  Tuesday: 'Tue',
+  Wednesday: 'Wed',
+  Thursday: 'Thu',
+  Friday: 'Fri',
+  Saturday: 'Sat',
+};
 
-const DAILY_SCHEDULE = [
-  { period: 'Period 1', time: '08:30 - 09:15', class: 'Class 10 - A', subject: 'Physics', room: 'Lab 204', type: 'Lecture' },
-  { period: 'Period 2', time: '09:15 - 10:00', class: 'Class 9 - B', subject: 'Mathematics', room: 'Room 108', type: 'Problem Solving' },
-  { period: 'Break', time: '10:00 - 10:20', class: '—', subject: 'Recess / Staff Room', room: 'Staff Lounge', type: 'Break' },
-  { period: 'Period 3', time: '10:20 - 11:05', class: 'Class 11 - Sci', subject: 'Advanced Physics', room: 'Lab 201', type: 'Lab Practical' },
-  { period: 'Period 4', time: '11:05 - 11:50', class: 'Free Period', subject: 'Lesson Planning / Doubt Desk', room: 'Faculty Cabin #12', type: 'Prep' },
-  { period: 'Period 5', time: '12:30 - 01:15', class: 'Class 9 - A', subject: 'Mathematics', room: 'Room 105', type: 'Lecture' },
-];
+function normalizeClassLabel(raw?: string): string {
+  const cleaned = (raw || '').trim();
+  if (!cleaned) return '';
+  return cleaned.toLowerCase().startsWith('class ') ? cleaned.slice(6).trim() : cleaned;
+}
+
+function formatClassDisplay(raw?: string): string {
+  const norm = normalizeClassLabel(raw);
+  return norm ? `Class ${norm}` : 'Unassigned';
+}
 
 function TeachingPage() {
   const { t, lang } = useTranslation();
+  const navigate = useNavigate();
   const { addNotification, activeMembership, currentUser } = useGlobalStore();
   const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – VidyaFloww';
+    document.title = (isHindi ? 'मेरी टीचिंग' : 'My Teaching') + ' – VidyaFloww';
   }, [isHindi]);
 
-  const [activeTab, setActiveTab] = React.useState<'classes' | 'planner'>('classes');
-  const [classes] = React.useState<ClassWorkload[]>(INITIAL_CLASSES);
-  const [plans, setPlans] = React.useState<LessonPlanItem[]>([]);
-  const [todaySchedule, setTodaySchedule] = React.useState<typeof DAILY_SCHEDULE>(() =>
-    isTeacher ? [] : DAILY_SCHEDULE
+  const todayName = React.useMemo(
+    () => new Date().toLocaleDateString('en-US', { weekday: 'long' }),
+    []
   );
 
-  React.useEffect(() => {
-    if (!isTeacher) return;
-    let active = true;
-    const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
-    apiClient
-      .get(API_ENDPOINTS.TIMETABLE.ENTRIES)
-      .then((res) => {
-        if (!active) return;
-        const rows = extractApiList<{
-          day_of_week: string;
-          period_number: number;
-          subject_name: string;
-          class_section_label?: string;
-          room_label?: string;
-          entry_type?: string;
-        }>(res);
-        const todays = rows
-          .filter((r) => r.day_of_week.toLowerCase() === todayName.toLowerCase())
-          .sort((a, b) => a.period_number - b.period_number)
-          .map((r) => ({
-            period: `Period ${r.period_number}`,
-            time: '',
-            class: r.class_section_label ? `Class ${r.class_section_label}` : '—',
-            subject: r.subject_name,
-            room: r.room_label || 'Assigned Room',
-            type: r.entry_type || 'Lecture',
-          }));
-        setTodaySchedule(todays);
-      })
-      .catch(() => {
-        if (active) setTodaySchedule([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isTeacher]);
+  const [activeTab, setActiveTab] = React.useState<'classes' | 'planner'>('classes');
+  const [timetableRows, setTimetableRows] = React.useState<TimetableRow[]>([]);
+  const [students, setStudents] = React.useState<StudentRow[]>([]);
+  const [plans, setPlans] = React.useState<LessonPlanItem[]>([]);
+  const [isLoadingData, setIsLoadingData] = React.useState(true);
 
-  // Sync lesson plans from Django backend (/api/v1/teaching/lesson-plans/)
+  const [planClassFilter, setPlanClassFilter] = React.useState<string>('ALL');
+  const [activePlanId, setActivePlanId] = React.useState<string | null>(null);
+  const [isNewPlanOpen, setIsNewPlanOpen] = React.useState(false);
+  const [deleteTarget, setDeleteTarget] = React.useState<LessonPlanItem | null>(null);
+  const [isDeleting, setIsDeleting] = React.useState(false);
+
+  // New Lesson Plan Form State
+  const [newTitle, setNewTitle] = React.useState('');
+  const [newSubject, setNewSubject] = React.useState('');
+  const [newClass, setNewClass] = React.useState('');
+  const [newDate, setNewDate] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [newDuration, setNewDuration] = React.useState('45');
+  const [newObjective, setNewObjective] = React.useState('');
+  const [isGeneratingAI, setIsGeneratingAI] = React.useState(false);
+  const [isSavingPlan, setIsSavingPlan] = React.useState(false);
+
   const loadPlans = React.useCallback(async () => {
     try {
       const res = await apiClient.get(API_ENDPOINTS.TEACHING.LESSON_PLANS);
@@ -134,37 +150,193 @@ function TeachingPage() {
         duration_minutes?: number;
         scheduled_date?: string;
         learning_objectives?: string;
+        status?: string;
       }>(res);
-      setPlans(
-        rows.map((r) => ({
-          id: r.plan_code || r.id,
-          title: r.topic_title,
-          subject: r.subject_name,
-          grade: r.class_section_label,
-          duration: `${r.duration_minutes || 45} mins`,
-          date: r.scheduled_date || 'Scheduled',
-          objectives: r.learning_objectives ? r.learning_objectives.split('\n').filter(Boolean) : ['Master core topic concepts.'],
-          outline: `Structured classroom session for ${r.topic_title}`,
-        }))
-      );
+      const mapped: LessonPlanItem[] = rows.map((r) => ({
+        id: r.id,
+        code: r.plan_code || r.id.slice(0, 8),
+        title: r.topic_title,
+        subject: r.subject_name,
+        classLabel: formatClassDisplay(r.class_section_label),
+        durationMinutes: r.duration_minutes || 45,
+        scheduledDate: r.scheduled_date || '',
+        objectives: r.learning_objectives
+          ? r.learning_objectives.split('\n').map((s) => s.trim()).filter(Boolean)
+          : [],
+        status:
+          r.status === 'Completed' || r.status === 'In Progress' || r.status === 'Pending Review'
+            ? r.status
+            : 'Upcoming',
+      }));
+      setPlans(mapped);
     } catch {
       setPlans([]);
     }
   }, []);
 
   React.useEffect(() => {
-    loadPlans();
+    let active = true;
+    setIsLoadingData(true);
+    Promise.allSettled([
+      apiClient.get(API_ENDPOINTS.TIMETABLE.ENTRIES),
+      apiClient.get(API_ENDPOINTS.STUDENTS.LIST),
+      loadPlans(),
+    ])
+      .then(([ttRes, stuRes]) => {
+        if (!active) return;
+        if (ttRes.status === 'fulfilled') {
+          setTimetableRows(extractApiList<TimetableRow>(ttRes.value));
+        } else {
+          setTimetableRows([]);
+        }
+        if (stuRes.status === 'fulfilled') {
+          setStudents(extractApiList<StudentRow>(stuRes.value));
+        } else {
+          setStudents([]);
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoadingData(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [loadPlans]);
-  const [activePlan, setActivePlan] = React.useState<LessonPlanItem | null>(null);
-  const [isNewPlanModalOpen, setIsNewPlanModalOpen] = React.useState(false);
 
-  // New Lesson Plan Form State
-  const [newTitle, setNewTitle] = React.useState('');
-  const [newSubject, setNewSubject] = React.useState('Physics');
-  const [newGrade, setNewGrade] = React.useState('Class 10');
-  const [newObjective, setNewObjective] = React.useState('');
-  const [isGeneratingAI, setIsGeneratingAI] = React.useState(false);
-  const [isSavingPlan, setIsSavingPlan] = React.useState(false);
+  // Student count keyed by normalized class section label (e.g. "10-A")
+  const studentCountByClass = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of students) {
+      const key = normalizeClassLabel(s.class_section_label).toLowerCase();
+      if (!key) continue;
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [students]);
+
+  // Group real timetable entries into teacher-owned Class + Subject cards
+  const myClasses = React.useMemo<MyClassCard[]>(() => {
+    const groups = new Map<string, {
+      classLabel: string;
+      normalizedClass: string;
+      subject: string;
+      room: string;
+      weeklyPeriods: number;
+      daySet: Set<string>;
+      todayPeriods: number[];
+    }>();
+
+    for (const row of timetableRows) {
+      const normClass = normalizeClassLabel(row.class_section_label);
+      const classLabel = formatClassDisplay(row.class_section_label);
+      const subject = (row.subject_name || 'General').trim();
+      const key = `${normClass.toLowerCase()}__${subject.toLowerCase()}`;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.weeklyPeriods += 1;
+        if (row.day_of_week) existing.daySet.add(row.day_of_week);
+        if (row.day_of_week?.toLowerCase() === todayName.toLowerCase()) {
+          existing.todayPeriods.push(row.period_number);
+        }
+        if (!existing.room && row.room_label) existing.room = row.room_label;
+      } else {
+        const daySet = new Set<string>();
+        if (row.day_of_week) daySet.add(row.day_of_week);
+        groups.set(key, {
+          classLabel,
+          normalizedClass: normClass,
+          subject,
+          room: row.room_label || 'Assigned Room',
+          weeklyPeriods: 1,
+          daySet,
+          todayPeriods:
+            row.day_of_week?.toLowerCase() === todayName.toLowerCase()
+              ? [row.period_number]
+              : [],
+        });
+      }
+    }
+
+    return Array.from(groups.entries())
+      .map(([key, g]) => {
+        const normLower = g.normalizedClass.toLowerCase();
+        const subjLower = g.subject.toLowerCase();
+        const planCount = plans.filter(
+          (p) =>
+            normalizeClassLabel(p.classLabel).toLowerCase() === normLower &&
+            p.subject.toLowerCase() === subjLower
+        ).length;
+        return {
+          key,
+          classLabel: g.classLabel,
+          normalizedClass: g.normalizedClass,
+          subject: g.subject,
+          room: g.room,
+          weeklyPeriods: g.weeklyPeriods,
+          days: Array.from(g.daySet).sort((a, b) => DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b)),
+          todayPeriods: g.todayPeriods.sort((a, b) => a - b),
+          studentCount: studentCountByClass.get(normLower) ?? 0,
+          planCount,
+        };
+      })
+      .sort((a, b) => a.classLabel.localeCompare(b.classLabel) || a.subject.localeCompare(b.subject));
+  }, [timetableRows, plans, studentCountByClass, todayName]);
+
+  // Today's exact period-by-period teaching schedule
+  const todaySchedule = React.useMemo(
+    () =>
+      timetableRows
+        .filter((r) => r.day_of_week?.toLowerCase() === todayName.toLowerCase())
+        .sort((a, b) => a.period_number - b.period_number),
+    [timetableRows, todayName]
+  );
+
+  // Dynamic options for Lesson Plan drawer & filter
+  const classOptions = React.useMemo(() => {
+    const unique = Array.from(new Set(myClasses.map((c) => c.classLabel)));
+    if (unique.length === 0) {
+      return ['Class 9-A', 'Class 10-A', 'Class 11-Sci', 'Class 12-Com'].map((v) => ({
+        label: v,
+        value: v,
+      }));
+    }
+    return unique.map((v) => ({ label: v, value: v }));
+  }, [myClasses]);
+
+  const subjectOptions = React.useMemo(() => {
+    const unique = Array.from(new Set(myClasses.map((c) => c.subject)));
+    if (unique.length === 0) {
+      return ['Mathematics', 'Physics', 'Chemistry', 'English'].map((v) => ({
+        label: v,
+        value: v,
+      }));
+    }
+    return unique.map((v) => ({ label: v, value: v }));
+  }, [myClasses]);
+
+  const totalWeeklyPeriods = React.useMemo(
+    () => myClasses.reduce((sum, c) => sum + c.weeklyPeriods, 0),
+    [myClasses]
+  );
+  const totalStudents = students.length;
+
+  const filteredPlans = React.useMemo(() => {
+    if (planClassFilter === 'ALL') return plans;
+    return plans.filter((p) => p.classLabel === planClassFilter);
+  }, [plans, planClassFilter]);
+
+  const activePlan =
+    filteredPlans.find((p) => p.id === activePlanId) ?? filteredPlans[0] ?? null;
+
+  const openNewPlanFor = (classLabel?: string, subject?: string) => {
+    setNewClass(classLabel || classOptions[0]?.value || 'Class 10-A');
+    setNewSubject(subject || subjectOptions[0]?.value || 'Mathematics');
+    setNewTitle('');
+    setNewObjective('');
+    setNewDate(new Date().toISOString().slice(0, 10));
+    setNewDuration('45');
+    setIsNewPlanOpen(true);
+  };
 
   const handleCreatePlan = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -175,28 +347,28 @@ function TeachingPage() {
     try {
       await apiClient.post(API_ENDPOINTS.TEACHING.LESSON_PLANS, {
         plan_code: code,
-        class_section_label: newGrade,
+        class_section_label: normalizeClassLabel(newClass) || newClass,
         subject_name: newSubject,
-        teacher_name: 'Faculty',
+        teacher_name: currentUser?.full_name || 'Faculty',
         unit_title: newTitle.trim(),
         topic_title: newTitle.trim(),
-        learning_objectives:
-          newObjective.trim() || 'Understand foundational concepts with real-world applications.',
-        status: 'In Progress',
+        scheduled_date: newDate || undefined,
+        duration_minutes: Math.max(10, parseInt(newDuration, 10) || 45),
+        learning_objectives: newObjective.trim(),
+        status: 'Upcoming',
       });
       await loadPlans();
       const savedTitle = newTitle.trim();
-      setIsNewPlanModalOpen(false);
-      setNewTitle('');
-      setNewObjective('');
+      setIsNewPlanOpen(false);
+      setActiveTab('planner');
       addNotification({
-        title: isHindi ? 'लेसन प्लान क्रिएट हुआ' : 'Lesson Plan Created',
-        description: isHindi ? `"${savedTitle}" सफलतापूर्वक सेव हुआ।` : `"${savedTitle}" persisted to database.`,
+        title: isHindi ? 'लेसन प्लान सेव हुआ' : 'Lesson Plan Saved',
+        description: isHindi ? `"${savedTitle}" सेव हो गया।` : `"${savedTitle}" added to your lesson planner.`,
         type: 'success',
       });
     } catch (err) {
       addNotification({
-        title: 'Save Failed',
+        title: isHindi ? 'सेव करने में विफल' : 'Save Failed',
         description: err instanceof Error ? err.message : 'Unable to save lesson plan.',
         type: 'error',
       });
@@ -205,14 +377,60 @@ function TeachingPage() {
     }
   };
 
+  const handleUpdatePlanStatus = async (plan: LessonPlanItem, nextStatus: LessonPlanItem['status']) => {
+    try {
+      await apiClient.patch(API_ENDPOINTS.TEACHING.LESSON_PLAN_DETAIL(plan.id), {
+        status: nextStatus,
+      });
+      setPlans((prev) =>
+        prev.map((p) => (p.id === plan.id ? { ...p, status: nextStatus } : p))
+      );
+      addNotification({
+        title: isHindi ? 'स्टेटस अपडेट हुआ' : 'Status Updated',
+        description: `${plan.title} → ${nextStatus}`,
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'अपडेट विफल' : 'Update Failed',
+        description: err instanceof Error ? err.message : 'Unable to update lesson plan.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleConfirmDeletePlan = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await apiClient.delete(API_ENDPOINTS.TEACHING.LESSON_PLAN_DETAIL(deleteTarget.id));
+      addNotification({
+        title: isHindi ? 'लेसन प्लान हटाया गया' : 'Lesson Plan Removed',
+        description: deleteTarget.title,
+        type: 'success',
+      });
+      if (activePlanId === deleteTarget.id) setActivePlanId(null);
+      setDeleteTarget(null);
+      await loadPlans();
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'हटाने में विफल' : 'Delete Failed',
+        description: err instanceof Error ? err.message : 'Unable to delete lesson plan.',
+        type: 'error',
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const handleAIAssist = async () => {
-    const topic = newTitle.trim() || `${newSubject} Lesson (${newGrade})`;
+    const topic = newTitle.trim() || `${newSubject} Lesson (${newClass})`;
     if (!newTitle.trim()) setNewTitle(topic);
     setIsGeneratingAI(true);
     try {
       const res = await apiClient.post(API_ENDPOINTS.ANALYTICS.AI_ASSIST, {
         capability: 'lesson_plan',
-        prompt: `${newSubject} for ${newGrade}: ${topic}`,
+        prompt: `${newSubject} for ${newClass}: ${topic}`,
       });
       const suggestion = res.data?.data?.suggestion || res.data?.suggestion || '';
       setNewObjective(suggestion);
@@ -227,47 +445,105 @@ function TeachingPage() {
     }
   };
 
+  const statusBadgeVariant = (status: LessonPlanItem['status']) => {
+    if (status === 'Completed') return 'success';
+    if (status === 'In Progress') return 'warning';
+    return 'outline';
+  };
+
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* ── SINGLE UNIFIED HEADER (Consistent Standard Padding & Typography) ── */}
+      {/* ── Top Teacher Snapshot KPIs ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+        <VFStatCard
+          title={isHindi ? 'मेरी क्लासेज' : 'My Classes'}
+          value={String(myClasses.length)}
+          icon={<School className="h-5 w-5" />}
+          trendLabel={
+            isHindi
+              ? `${new Set(myClasses.map((c) => c.subject)).size} सब्जेक्ट`
+              : `${new Set(myClasses.map((c) => c.subject)).size} subject${new Set(myClasses.map((c) => c.subject)).size === 1 ? '' : 's'}`
+          }
+          accentColor="blue"
+        />
+        <VFStatCard
+          title={isHindi ? 'वीकली पीरियड्स' : 'Weekly Periods'}
+          value={String(totalWeeklyPeriods)}
+          icon={<CalendarDays className="h-5 w-5" />}
+          trendLabel={isHindi ? 'आपके कुल पीरियड्स' : 'Assigned to you'}
+          accentColor="indigo"
+        />
+        <VFStatCard
+          title={isHindi ? 'आज के पीरियड्स' : "Today's Periods"}
+          value={String(todaySchedule.length)}
+          icon={<Clock className="h-5 w-5" />}
+          trendLabel={todayName}
+          accentColor="amber"
+        />
+        <VFStatCard
+          title={isHindi ? 'मेरे स्टूडेंट्स' : 'My Students'}
+          value={String(totalStudents)}
+          icon={<Users className="h-5 w-5" />}
+          trendLabel={isHindi ? `${plans.length} लेसन प्लान` : `${plans.length} lesson plan${plans.length === 1 ? '' : 's'}`}
+          accentColor="emerald"
+        />
+      </div>
+
+      {/* ── Unified Toolbar ── */}
       <VFPageToolbar>
-        {/* Left: Tab Switcher */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-[4px] border border-border/70">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-[4px] border border-border/70">
             <button
               type="button"
               id="tab-classes"
               onClick={() => setActiveTab('classes')}
-              className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
+              className={cn(
+                'px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer',
                 activeTab === 'classes'
                   ? 'bg-white text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
-              }`}
+              )}
             >
-              <School className="h-4 w-4" />
-              {isHindi ? 'असाइंड क्लासेज & वर्कलोड' : 'Classes & Workload'}
+              <School className="h-3.5 w-3.5" />
+              {isHindi ? 'मेरी क्लासेज & पीरियड्स' : 'My Classes & Periods'}
             </button>
             <button
               type="button"
               id="tab-planner"
               onClick={() => setActiveTab('planner')}
-              className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
+              className={cn(
+                'px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer',
                 activeTab === 'planner'
                   ? 'bg-white text-foreground shadow-xs border border-border/80'
                   : 'text-muted-foreground hover:text-foreground'
-              }`}
+              )}
             >
-              <BookOpenCheck className="h-4 w-4" />
-              {isHindi ? 'लेसन प्लानर & रूटीन' : 'Lesson Planner'}
+              <BookOpenCheck className="h-3.5 w-3.5" />
+              {isHindi ? 'लेसन प्लान्स' : 'Lesson Plans'}
+              <span className="font-mono text-[11px] px-1.5 py-0 rounded-[3px] bg-slate-100 border border-border/70 text-foreground">
+                {plans.length}
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Right: Actions */}
         <div className="flex items-center gap-2 shrink-0">
+          {activeTab === 'planner' && (
+            <VFSelect
+              size="sm"
+              aria-label={isHindi ? 'क्लास फ़िल्टर' : 'Filter by class'}
+              value={planClassFilter}
+              onChange={(e) => setPlanClassFilter(String(e.target.value))}
+              options={[
+                { label: isHindi ? 'सभी क्लासेज' : 'All Classes', value: 'ALL' },
+                ...classOptions,
+              ]}
+              wrapperClassName="w-36"
+            />
+          )}
           <VFButton
             size="sm"
-            onClick={() => setIsNewPlanModalOpen(true)}
+            onClick={() => openNewPlanFor()}
             className="h-8 px-3.5 text-xs font-bold shadow-xs rounded-[4px]"
             leftIcon={<Plus className="h-3.5 w-3.5" />}
           >
@@ -277,227 +553,356 @@ function TeachingPage() {
       </VFPageToolbar>
 
       {/* ──────────────────────────────────────────────────────────────────────────
-          TAB 1: ASSIGNED CLASSES & WORKLOAD (Standardized Cell Padding & Hierarchy)
+          TAB 1: MY CLASSES & PERIODS (Teacher-First Cards + Today's Schedule)
           ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'classes' && (
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="border border-border/80 rounded-[4px] overflow-hidden bg-card w-full min-w-full flex-1 min-h-0 flex flex-col">
-            <div className="flex-1 min-h-0 overflow-auto no-scrollbar w-full min-w-full">
-              <table className="w-full min-w-full text-left border-collapse text-xs table-auto">
-                <thead>
-                  <tr className="border-b border-border/80 bg-white text-muted-foreground font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
-                    <th className="py-2.5 px-3 text-center w-24">{isHindi ? 'क्लास कोड' : 'Class Code'}</th>
-                    <th className="py-2.5 px-3">{isHindi ? 'क्लास & सेक्शन' : 'Grade & Section'}</th>
-                    <th className="py-2.5 px-3">{t('col.subject')}</th>
-                    <th className="py-2.5 px-3 text-center">{isHindi ? 'रूम नंबर' : 'Room'}</th>
-                    <th className="py-2.5 px-3 text-center">{isHindi ? 'स्टूडेंट्स काउंट' : 'Students'}</th>
-                    <th className="py-2.5 px-3 text-center">{isHindi ? 'वीकली पीरियड्स' : 'Weekly Periods'}</th>
-                    <th className="py-2.5 px-3 text-center">{isHindi ? 'एवरेज अटेंडेंस' : 'Avg Attendance'}</th>
-                    <th className="py-2.5 px-3 text-center w-24">{t('col.status')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
-                  {classes.map((cls) => (
-                    <tr key={cls.code} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
-                      <td className="py-2.5 px-3 font-mono font-bold text-primary text-xs text-center">{cls.code}</td>
-                      <td className="py-2.5 px-3 font-bold text-foreground text-xs sm:text-sm">{cls.grade} – {cls.section}</td>
-                      <td className="py-2.5 px-3 text-foreground font-medium text-xs max-w-[180px] truncate" title={cls.subject}>{cls.subject}</td>
-                      <td className="py-2.5 px-3 text-muted-foreground font-mono text-xs text-center">{cls.room}</td>
-                      <td className="py-2.5 px-3 font-bold text-foreground text-xs text-center">{cls.students} students</td>
-                      <td className="py-2.5 px-3 font-mono text-muted-foreground text-xs text-center">{cls.weeklyPeriods} periods/wk</td>
-                      <td className="py-2.5 px-3 font-bold text-emerald-700 text-xs text-center">{cls.avgAttendance}</td>
-                      <td className="py-2.5 px-3 text-center">
-                        <VFBadge variant="success" className="text-xs px-2 py-0.5 rounded-[3px] mx-auto">{cls.status}</VFBadge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
+          {/* Today's Classes Strip (only shown when periods exist today) */}
+          {todaySchedule.length > 0 && (
+            <div className="border border-border rounded-[4px] bg-white p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-primary shrink-0" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    {isHindi ? 'आज की आपकी क्लासेज' : "Today's Teaching Schedule"}
+                  </span>
+                </div>
+                <span className="text-xs text-muted-foreground font-mono">
+                  {new Date().toLocaleDateString('en-GB', {
+                    weekday: 'long',
+                    day: '2-digit',
+                    month: 'short',
+                  })}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {todaySchedule.map((slot, idx) => {
+                  const classDisp = formatClassDisplay(slot.class_section_label);
+                  return (
+                    <div
+                      key={`${slot.period_number}-${idx}`}
+                      className="p-3 bg-slate-50 border border-border rounded-[4px] flex items-start justify-between gap-2"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <span className="font-mono text-[11px] font-bold text-primary block">
+                          {isHindi ? `पीरियड ${slot.period_number}` : `Period ${slot.period_number}`}
+                        </span>
+                        <p className="text-sm font-bold text-foreground truncate">{classDisp}</p>
+                        <p className="text-xs text-muted-foreground truncate">{slot.subject_name}</p>
+                        {slot.room_label && (
+                          <p className="text-[11px] font-mono text-emerald-700 flex items-center gap-1 pt-0.5">
+                            <MapPin className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{slot.room_label}</span>
+                          </p>
+                        )}
+                      </div>
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-[11px] rounded-[4px] shrink-0"
+                        onClick={() => openNewPlanFor(classDisp, slot.subject_name)}
+                      >
+                        {isHindi ? 'प्लान' : 'Plan'}
+                      </VFButton>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* My Classes Grid */}
+          {isLoadingData ? (
+            <div className="p-8 rounded-[4px] border border-border bg-white text-center text-xs text-muted-foreground">
+              {isHindi ? 'आपकी क्लासेज लोड हो रही हैं...' : 'Loading your assigned classes...'}
+            </div>
+          ) : myClasses.length === 0 ? (
+            <VFEmptyState
+              compact
+              icon={<School className="h-5 w-5" />}
+              title={isHindi ? 'अभी कोई क्लास असाइन नहीं है' : 'No Classes Assigned Yet'}
+              description={
+                isHindi
+                  ? 'जब स्कूल एडमिन आपके टाइमटेबल में पीरियड्स असाइन करेंगे, वे यहाँ दिखाई देंगे।'
+                  : 'Once the school admin assigns periods to your timetable, your classes, subjects, and weekly period counts will appear here.'
+              }
+              primaryAction={{
+                label: isHindi ? 'टाइमटेबल देखें' : 'View Timetable',
+                onClick: () => navigate({ to: '/timetable' }),
+              }}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+              {myClasses.map((cls) => (
+                <div
+                  key={cls.key}
+                  className="bg-white border border-border rounded-[4px] p-4 flex flex-col justify-between gap-3.5 hover:border-slate-300 transition-colors"
+                >
+                  {/* Card Header */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <VFBadge variant="outline" className="text-xs font-bold px-2 py-0.5 rounded-[4px]">
+                          {cls.classLabel}
+                        </VFBadge>
+                        {cls.todayPeriods.length > 0 && (
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-[4px] bg-orange-50 text-orange-800 border border-orange-200">
+                            {isHindi
+                              ? `आज: P${cls.todayPeriods.join(', P')}`
+                              : `Today: P${cls.todayPeriods.join(', P')}`}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-base font-bold text-foreground mt-2 truncate" title={cls.subject}>
+                        {cls.subject}
+                      </h3>
+                    </div>
+                    <span className="text-[11px] font-mono text-slate-600 bg-slate-50 border border-border px-2 py-1 rounded-[4px] flex items-center gap-1 shrink-0">
+                      <MapPin className="h-3 w-3 text-primary shrink-0" />
+                      {cls.room}
+                    </span>
+                  </div>
+
+                  {/* Key Teacher Numbers */}
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="p-2.5 rounded-[4px] bg-slate-50 border border-border/80 text-center">
+                      <span className="block text-base font-black text-foreground font-mono">
+                        {cls.weeklyPeriods}
+                      </span>
+                      <span className="block text-[11px] font-medium text-muted-foreground">
+                        {isHindi ? 'पीरियड्स/सप्ताह' : 'Periods / wk'}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-[4px] bg-slate-50 border border-border/80 text-center">
+                      <span className="block text-base font-black text-foreground font-mono">
+                        {cls.studentCount}
+                      </span>
+                      <span className="block text-[11px] font-medium text-muted-foreground">
+                        {isHindi ? 'स्टूडेंट्स' : 'Students'}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-[4px] bg-slate-50 border border-border/80 text-center">
+                      <span className="block text-base font-black text-foreground font-mono">
+                        {cls.planCount}
+                      </span>
+                      <span className="block text-[11px] font-medium text-muted-foreground">
+                        {isHindi ? 'प्लान्स' : 'Plans'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Teaching Days */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {DAY_ORDER.filter((d) => cls.days.includes(d)).map((d) => {
+                      const isToday = d.toLowerCase() === todayName.toLowerCase();
+                      return (
+                        <span
+                          key={d}
+                          className={cn(
+                            'text-[11px] font-bold px-2 py-0.5 rounded-[3px] border',
+                            isToday
+                              ? 'bg-primary text-white border-primary'
+                              : 'bg-slate-50 text-slate-700 border-border'
+                          )}
+                        >
+                          {DAY_SHORT[d] || d}
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  {/* Practical Teacher Shortcuts */}
+                  <div className="grid grid-cols-3 gap-1.5 pt-2.5 border-t border-border/80">
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-2 text-xs font-semibold rounded-[4px]"
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                      onClick={() => openNewPlanFor(cls.classLabel, cls.subject)}
+                    >
+                      {isHindi ? 'प्लान' : 'Plan'}
+                    </VFButton>
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-2 text-xs font-semibold rounded-[4px]"
+                      leftIcon={<ClipboardCheck className="h-3.5 w-3.5" />}
+                      onClick={() => navigate({ to: '/attendance' })}
+                    >
+                      {isHindi ? 'अटेंडेंस' : 'Roll Call'}
+                    </VFButton>
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-2 text-xs font-semibold rounded-[4px]"
+                      leftIcon={<BookMarked className="h-3.5 w-3.5" />}
+                      onClick={() => navigate({ to: '/homework' })}
+                    >
+                      {isHindi ? 'होमवर्क' : 'Homework'}
+                    </VFButton>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {/* ──────────────────────────────────────────────────────────────────────────
-          TAB 2: LESSON PLANNER & DAILY ROUTINE (Enhanced Cards & Typography)
+          TAB 2: LESSON PLANS (Clean, Real Status & Delete)
           ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'planner' && (
-        <div className="flex-1 min-h-0 flex flex-col overflow-y-auto no-scrollbar space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Left: Saved Plans */}
-            <div className="lg:col-span-1 space-y-2.5">
-              <div className="p-3 bg-white border border-border/80 rounded-[4px] flex items-center justify-between">
-                <span className="text-sm font-bold text-foreground">{isHindi ? 'सेव्ड लेसन प्लान्स' : 'Saved Lesson Plans'}</span>
-                <span className="text-xs text-muted-foreground font-mono">{plans.length} Plans</span>
-              </div>
-              <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
-                {plans.length === 0 ? (
-                  <div className="p-5 rounded-[4px] border border-dashed border-border bg-white text-center text-xs text-muted-foreground">
-                    {isHindi ? 'अभी कोई लेसन प्लान सेव नहीं है।' : 'No saved lesson plans yet.'}
-                  </div>
-                ) : (
-                  plans.map((p) => {
-                  const isSelected = activePlan?.id === p.id || (!activePlan && plans[0]?.id === p.id);
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+          {filteredPlans.length === 0 ? (
+            <VFEmptyState
+              compact
+              icon={<BookOpenCheck className="h-5 w-5" />}
+              title={isHindi ? 'कोई लेसन प्लान नहीं है' : 'No Lesson Plans Yet'}
+              description={
+                isHindi
+                  ? 'अपनी क्लास के लिए टॉपिक, तारीख और लर्निंग ऑब्जेक्टिव्स के साथ लेसन प्लान बनाएं।'
+                  : 'Prepare your next class by saving a topic, scheduled date, duration, and learning objectives.'
+              }
+              primaryAction={{
+                label: isHindi ? 'न्यू लेसन प्लान' : 'New Lesson Plan',
+                onClick: () => openNewPlanFor(planClassFilter !== 'ALL' ? planClassFilter : undefined),
+              }}
+            />
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Left: Saved Plans List */}
+              <div className="lg:col-span-1 space-y-2">
+                {filteredPlans.map((p) => {
+                  const isSelected = activePlan?.id === p.id;
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={p.id}
-                      onClick={() => setActivePlan(p)}
-                      className={`p-3.5 rounded-[4px] border cursor-pointer transition-all ${
+                      onClick={() => setActivePlanId(p.id)}
+                      className={cn(
+                        'w-full text-left p-3.5 rounded-[4px] border transition-colors cursor-pointer space-y-2',
                         isSelected
-                          ? 'bg-slate-100 border-slate-300 text-foreground shadow-xs'
-                          : 'bg-white border-border/80 hover:bg-slate-50 text-muted-foreground'
-                      }`}
+                          ? 'bg-slate-100 border-slate-400 shadow-xs'
+                          : 'bg-white border-border hover:bg-slate-50'
+                      )}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs text-primary font-bold">{p.id}</span>
-                        <span className="text-xs text-muted-foreground font-mono">{p.duration}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-bold text-primary">{p.code}</span>
+                        <VFBadge variant={statusBadgeVariant(p.status)} className="text-[11px] px-2 py-0.5 rounded-[3px]">
+                          {p.status}
+                        </VFBadge>
                       </div>
-                      <h4 className="text-sm font-bold text-foreground mt-1.5 line-clamp-1">{p.title}</h4>
-                      <div className="flex items-center gap-2 mt-2 text-xs">
-                        <VFBadge variant="outline" className="text-xs px-2 py-0.5 rounded-[3px]">{p.grade}</VFBadge>
-                        <span className="text-muted-foreground font-medium">{p.subject}</span>
+                      <h4 className="text-sm font-bold text-foreground line-clamp-1">{p.title}</h4>
+                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="truncate font-medium">
+                          {p.classLabel} · {p.subject}
+                        </span>
+                        <span className="font-mono text-[11px] shrink-0">{p.durationMinutes}m</span>
                       </div>
-                    </div>
+                    </button>
                   );
-                })
-                )}
+                })}
               </div>
-            </div>
 
-            {/* Right: Selected Plan Timeline */}
-            <div className="lg:col-span-2">
-              {(() => {
-                const current = activePlan || plans[0];
-                if (!current) {
-                  return (
-                    <div className="h-full min-h-[240px] rounded-[4px] border border-dashed border-border bg-white flex flex-col items-center justify-center p-6 text-center space-y-2.5">
-                      <BookOpenCheck className="h-7 w-7 text-primary/70" />
-                      <p className="text-sm font-bold text-foreground">
-                        {isHindi ? 'कोई लेसन प्लान सेलेक्ट नहीं है' : 'No Lesson Plan Available'}
-                      </p>
-                      <p className="text-xs text-muted-foreground max-w-sm">
-                        {isHindi
-                          ? 'क्लास के लिए स्ट्रक्चर्ड लेसन प्लान और लर्निंग ऑब्जेक्टिव्स तैयार करने के लिए नीचे क्लिक करें।'
-                          : 'Create your first structured lesson plan with learning objectives and period timeline.'}
-                      </p>
-                      <VFButton
-                        size="sm"
-                        leftIcon={<Plus className="h-3.5 w-3.5" />}
-                        onClick={() => setIsNewPlanModalOpen(true)}
-                        className="rounded-[4px]"
-                      >
-                        {isHindi ? 'न्यू लेसन प्लान' : 'New Lesson Plan'}
-                      </VFButton>
-                    </div>
-                  );
-                }
-                return (
+              {/* Right: Selected Plan Details */}
+              <div className="lg:col-span-2">
+                {activePlan && (
                   <VFCard
-                    title={current.title}
-                    description={`${current.grade} · ${current.subject} · ${current.duration} Timeline`}
-                    className="rounded-[4px] border-border/80"
+                    title={activePlan.title}
+                    description={`${activePlan.classLabel} · ${activePlan.subject} · ${activePlan.durationMinutes} mins`}
+                    className="rounded-[4px] border-border"
+                    actions={
+                      <VFBadge variant={statusBadgeVariant(activePlan.status)} className="text-xs px-2.5 py-0.5 rounded-[4px]">
+                        {activePlan.status}
+                      </VFBadge>
+                    }
                   >
-                    <div className="space-y-4 text-xs mt-1">
-                      <div>
-                        <h4 className="font-bold text-foreground uppercase tracking-wider text-xs mb-2 flex items-center gap-1.5">
+                    <div className="space-y-4">
+                      {/* Meta Row */}
+                      <div className="flex items-center gap-4 flex-wrap text-xs text-muted-foreground pb-3 border-b border-border/80">
+                        <span className="flex items-center gap-1.5 font-mono">
+                          <Calendar className="h-3.5 w-3.5 text-primary" />
+                          {activePlan.scheduledDate || (isHindi ? 'तारीख तय नहीं' : 'Not scheduled')}
+                        </span>
+                        <span className="flex items-center gap-1.5 font-mono">
+                          <Clock className="h-3.5 w-3.5 text-primary" />
+                          {activePlan.durationMinutes} {isHindi ? 'मिनट' : 'minutes'}
+                        </span>
+                        <span className="font-mono text-foreground font-semibold">{activePlan.code}</span>
+                      </div>
+
+                      {/* Objectives */}
+                      <div className="space-y-2">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
                           <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                          {isHindi ? 'प्राइमरी लर्निंग ऑब्जेक्टिव्स' : 'Learning Objectives'}
+                          {isHindi ? 'लर्निंग ऑब्जेक्टिव्स' : 'Learning Objectives'}
                         </h4>
-                        <ul className="space-y-1.5 pl-4 list-disc text-muted-foreground text-xs leading-relaxed">
-                          {current.objectives.map((obj, i) => (
-                            <li key={i}>{obj}</li>
+                        {activePlan.objectives.length > 0 ? (
+                          <ul className="space-y-1.5 pl-5 list-disc text-sm text-slate-700 leading-relaxed">
+                            {activePlan.objectives.map((obj, i) => (
+                              <li key={i}>{obj}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            {isHindi ? 'कोई ऑब्जेक्टिव दर्ज नहीं किया गया।' : 'No learning objectives added yet.'}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Status Controls & Delete */}
+                      <div className="flex items-center justify-between gap-2 flex-wrap pt-3 border-t border-border/80">
+                        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-[4px] border border-border/80">
+                          {(['Upcoming', 'In Progress', 'Completed'] as const).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => handleUpdatePlanStatus(activePlan, st)}
+                              className={cn(
+                                'px-2.5 py-1 text-xs font-bold rounded-[3px] transition-colors cursor-pointer',
+                                activePlan.status === st
+                                  ? 'bg-white text-foreground shadow-xs border border-border'
+                                  : 'text-muted-foreground hover:text-foreground'
+                              )}
+                            >
+                              {st}
+                            </button>
                           ))}
-                        </ul>
-                      </div>
-
-                      <div className="border-t border-border/80 pt-3.5">
-                        <h4 className="font-bold text-foreground uppercase tracking-wider text-xs mb-2 flex items-center gap-1.5">
-                          <Clock className="h-4 w-4 text-primary" />
-                          {isHindi ? `${current.duration} टाइम ब्रेकडाउन` : `${current.duration} Period Breakdown`}
-                        </h4>
-                        <div className="p-3.5 bg-slate-50 border border-border/70 rounded-[4px] font-mono text-xs whitespace-pre-wrap text-foreground/90 leading-relaxed">
-                          {current.outline}
                         </div>
-                      </div>
 
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/80">
                         <VFButton
                           size="sm"
                           variant="outline"
-                          leftIcon={<Printer className="h-3.5 w-3.5" />}
-                          onClick={() => window.print()}
-                          className="rounded-[4px] h-8 px-3 text-xs font-bold"
+                          className="text-rose-700 border-rose-200 hover:bg-rose-50 rounded-[4px]"
+                          leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                          onClick={() => setDeleteTarget(activePlan)}
                         >
-                          {isHindi ? 'प्रिंट करें' : 'Print'}
-                        </VFButton>
-                        <VFButton
-                          size="sm"
-                          leftIcon={<BookOpen className="h-3.5 w-3.5" />}
-                          onClick={() => {
-                            addNotification({
-                              title: isHindi ? 'क्लास में स्टार्ट किया गया' : 'Active in Classroom',
-                              description: `Timer active for "${current.title}".`,
-                              type: 'info',
-                            });
-                          }}
-                          className="rounded-[4px] h-8 px-3.5 text-xs font-bold"
-                        >
-                          {isHindi ? 'क्लास में लॉन्च करें' : 'Launch in Class'}
+                          {isHindi ? 'हटाएं' : 'Remove'}
                         </VFButton>
                       </div>
                     </div>
                   </VFCard>
-                );
-              })()}
-            </div>
-          </div>
-
-          {/* Daily Schedule Row */}
-          <div className="border border-border/80 rounded-[4px] bg-white p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-foreground">{isHindi ? 'आज का पीरियड टाइमटेबल' : 'Today’s Period Timetable'}</span>
-              <span className="text-xs text-muted-foreground font-mono">
-                {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}
-              </span>
-            </div>
-            {todaySchedule.length === 0 ? (
-              <div className="p-4 rounded-[4px] border border-dashed border-border bg-slate-50 text-center text-xs text-muted-foreground">
-                {isHindi ? 'आज के लिए कोई पीरियड शेड्यूल नहीं है।' : 'No periods scheduled for today.'}
+                )}
               </div>
-            ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              {todaySchedule.map((slot, idx) => (
-                <div key={idx} className="p-2.5 bg-slate-50 border border-border/70 rounded-[4px] text-xs space-y-1">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-mono font-bold text-primary text-xs">{slot.period}</span>
-                    <span className="text-[11px] text-muted-foreground font-mono">{slot.type}</span>
-                  </div>
-                  {slot.time && <p className="text-[11px] font-mono text-muted-foreground">{slot.time}</p>}
-                  <p className="font-bold text-foreground truncate text-xs">{slot.class}</p>
-                  <p className="text-muted-foreground truncate text-xs">{slot.subject}</p>
-                  <p className="text-xs font-mono text-emerald-700 mt-1">{slot.room}</p>
-                </div>
-              ))}
             </div>
-            )}
-          </div>
+          )}
         </div>
       )}
 
-      {/* ── Create Lesson Plan Dialog ── */}
+      {/* ── Create Lesson Plan Drawer ── */}
       <VFDrawer
-        isOpen={isNewPlanModalOpen}
-        onClose={() => setIsNewPlanModalOpen(false)}
-        title={isHindi ? 'न्यू लेसन प्लान क्रिएट करें' : 'Create New Lesson Plan'}
+        isOpen={isNewPlanOpen}
+        onClose={() => setIsNewPlanOpen(false)}
+        title={isHindi ? 'न्यू लेसन प्लान बनाएं' : 'New Lesson Plan'}
+        description={isHindi ? 'अपनी क्लास का टॉपिक, तारीख और लर्निंग ऑब्जेक्टिव्स जोड़ें' : 'Add the topic, scheduled date, and learning objectives for your class'}
+        className="max-w-md"
         bodyClassName="p-4 sm:p-5"
-        description={isHindi ? '45 मिनट का स्ट्रक्चर्ड टीचिंग टाइमलाइन और लर्निंग ऑब्जेक्टिव्स एंटर करें' : 'Build a 45-minute structured teaching timeline and learning objectives'}
-        className="max-w-md rounded-[4px]"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
               variant="outline"
               size="sm"
-              onClick={() => setIsNewPlanModalOpen(false)}
+              onClick={() => setIsNewPlanOpen(false)}
               className="rounded-[4px]"
             >
               {t('action.cancel')}
@@ -516,19 +921,12 @@ function TeachingPage() {
           </div>
         }
       >
-        <form onSubmit={handleCreatePlan} className="space-y-3 text-xs mt-1">
-          <div>
-            <label className="block font-bold text-foreground mb-1">
-              {isHindi ? 'लेसन टॉपिक / टाइटल' : 'Lesson Topic / Title'}
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="e.g. Electromagnetic Induction"
-                className="flex-1 px-3 py-2 border border-border rounded-[4px] bg-white text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary"
-              />
+        <form onSubmit={handleCreatePlan} className="space-y-3.5">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-foreground">
+                {isHindi ? 'लेसन टॉपिक / टाइटल *' : 'Lesson Topic / Title *'}
+              </label>
               {!isTeacher && (
                 <VFButton
                   type="button"
@@ -537,59 +935,87 @@ function TeachingPage() {
                   leftIcon={<Sparkles className="h-3 w-3 text-amber-700" />}
                   onClick={handleAIAssist}
                   disabled={isGeneratingAI}
-                  className="rounded-[4px] text-[11px] shrink-0"
+                  className="h-7 px-2 rounded-[4px] text-[11px]"
                 >
                   {isGeneratingAI ? 'AI...' : 'AI Suggest'}
                 </VFButton>
               )}
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block font-bold text-foreground mb-1">{isHindi ? 'सब्जेक्ट' : 'Subject'}</label>
-              <VFSelect
-                size="sm"
-                value={newSubject}
-                onChange={(e) => setNewSubject(String(e.target.value))}
-                options={[
-                  { label: 'Physics', value: 'Physics' },
-                  { label: 'Mathematics', value: 'Mathematics' },
-                  { label: 'Chemistry', value: 'Chemistry' },
-                  { label: 'Biology', value: 'Biology' },
-                ]}
-              />
-            </div>
-            <div>
-              <label className="block font-bold text-foreground mb-1">{isHindi ? 'क्लास' : 'Grade'}</label>
-              <VFSelect
-                size="sm"
-                value={newGrade}
-                onChange={(e) => setNewGrade(String(e.target.value))}
-                options={[
-                  { label: 'Class 9', value: 'Class 9' },
-                  { label: 'Class 10', value: 'Class 10' },
-                  { label: 'Class 11', value: 'Class 11' },
-                  { label: 'Class 12', value: 'Class 12' },
-                ]}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block font-bold text-foreground mb-1">
-              {isHindi ? 'प्राइमरी लर्निंग ऑब्जेक्टिव्स' : 'Primary Learning Objective'}
-            </label>
-            <textarea
-              rows={3}
-              value={newObjective}
-              onChange={(e) => setNewObjective(e.target.value)}
-              placeholder="e.g. Derive induced EMF equation and solve 2 numerical exercises..."
-              className="w-full px-3 py-2 border border-border rounded-[4px] bg-white text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary resize-none"
+            <VFInput
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="e.g. Quadratic Equations — Factorisation"
             />
           </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <VFSelect
+              label={isHindi ? 'क्लास' : 'Class'}
+              size="sm"
+              value={newClass}
+              onChange={(e) => setNewClass(String(e.target.value))}
+              options={classOptions}
+            />
+            <VFSelect
+              label={isHindi ? 'सब्जेक्ट' : 'Subject'}
+              size="sm"
+              value={newSubject}
+              onChange={(e) => setNewSubject(String(e.target.value))}
+              options={subjectOptions}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-foreground">
+                {isHindi ? 'तारीख' : 'Scheduled Date'}
+              </label>
+              <VFDatePicker
+                size="sm"
+                placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
+                value={newDate}
+                onChange={(e) => setNewDate(e.target.value)}
+              />
+            </div>
+            <VFInput
+              label={isHindi ? 'अवधि (मिनट)' : 'Duration (mins)'}
+              type="number"
+              min="10"
+              max="180"
+              value={newDuration}
+              onChange={(e) => setNewDuration(e.target.value)}
+            />
+          </div>
+
+          <VFTextarea
+            label={isHindi ? 'लर्निंग ऑब्जेक्टिव्स' : 'Learning Objectives'}
+            rows={4}
+            value={newObjective}
+            onChange={(e) => setNewObjective(e.target.value)}
+            placeholder={
+              isHindi
+                ? 'हर लाइन पर एक ऑब्जेक्टिव लिखें...'
+                : 'Enter one objective per line...'
+            }
+          />
         </form>
       </VFDrawer>
+
+      {/* ── Delete Lesson Plan Confirm Modal ── */}
+      <VFConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDeletePlan}
+        title={isHindi ? 'लेसन प्लान हटाएं?' : 'Remove Lesson Plan?'}
+        description={
+          deleteTarget
+            ? `"${deleteTarget.title}" will be permanently removed from your lesson planner.`
+            : ''
+        }
+        confirmLabel={isHindi ? 'हटाएं' : 'Remove'}
+        variant="danger"
+        isLoading={isDeleting}
+      />
     </VFPageContainer>
   );
 }
