@@ -195,11 +195,17 @@ class LearningResourceListCreateView(APIView):
     serializer_class = LearningResourceSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsInstitutionalStaffOrAdmin()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         qs = LearningResource.objects.for_school(request.school.id)
+        if membership.user_type == UserType.STAFF:
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            own_q = Q(created_by_id=membership.user_id)
+            if teacher_name:
+                own_q |= Q(uploaded_by_name__iexact=teacher_name)
+            qs = qs.filter(own_q)
         payload = LearningResourceSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
@@ -214,6 +220,37 @@ class LearningResourceListCreateView(APIView):
         )
         payload = LearningResourceSerializer(res_obj).data
         return Response({"success": True, "data": payload}, status=status.HTTP_201_CREATED)
+
+
+class LearningResourceDetailView(APIView):
+    work_division = WorkDivision.LEARNING_RESOURCES
+    serializer_class = LearningResourceSerializer
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+
+    def _get_resource(self, request, pk, membership):
+        qs = LearningResource.objects.filter(school=request.school)
+        if membership.user_type == UserType.STAFF:
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            own_q = Q(created_by_id=membership.user_id)
+            if teacher_name:
+                own_q |= Q(uploaded_by_name__iexact=teacher_name)
+            qs = qs.filter(own_q)
+        return get_object_or_404(qs, id=pk)
+
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        res_obj = self._get_resource(request, pk, membership)
+        serializer = LearningResourceSerializer(res_obj, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        res_obj = serializer.save(updated_by_id=membership.user_id)
+        payload = LearningResourceSerializer(res_obj).data
+        return Response({"success": True, "data": payload})
+
+    def delete(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        res_obj = self._get_resource(request, pk, membership)
+        res_obj.soft_delete(by_user_id=membership.user_id)
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}}, status=status.HTTP_200_OK)
 
 
 class OnlineClassSessionListCreateView(APIView):
