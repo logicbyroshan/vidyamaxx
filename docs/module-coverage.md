@@ -71,6 +71,11 @@ Web paths correspond to files under [routes](../apps/web/src/routes). Backend na
 
 ### Workspace acceptance
 
+- [x] Sign in through the local browser as all seven role types. Open their authorized sidebar modules (97 route visits excluding dashboards). No access restriction or error screen appeared during this navigation sweep.
+- [x] Download the principal's live student CSV in the browser. Verify Stock Issues, Maintenance and Disposals show disabled write controls for a synthetic staff account with an inventory view-only grant.
+- [x] Open Reports directly after signing in to confirm that browser session refresh preserves access.
+- [ ] Complete a save, reload and denial scenario inside each authorized module. Route navigation alone does not verify every workflow.
+
 The Gemini source audit covered module routes against Students, Attendance and Timetable. Follow-up changes align the Hostel switcher and Transport section spacing, remove nested vertical table scrolling from Integrations, and hide survey creation from roles without create access. The school analytics assistant is restricted to administrative roles.
 
 - [ ] Verify heading alignment and scroll ownership in signed-in browser sessions across all module routes, including long tables and empty states.

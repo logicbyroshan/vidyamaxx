@@ -81,6 +81,25 @@ function normalizeUrl(baseURL: string | undefined, url: string | undefined): str
   return url;
 }
 
+const refreshRequests = new WeakMap<AxiosInstance, Promise<string | null>>();
+
+export function refreshAccessToken(client: AxiosInstance): Promise<string | null> {
+  const pending = refreshRequests.get(client);
+  if (pending) return pending;
+  const request = client.post<{ access_token: string }>('/auth/token/refresh/')
+    .then(({ data }) => {
+      inMemoryAccessToken = data.access_token || null;
+      return inMemoryAccessToken;
+    })
+    .catch(() => {
+      inMemoryAccessToken = null;
+      return null;
+    })
+    .finally(() => refreshRequests.delete(client));
+  refreshRequests.set(client, request);
+  return request;
+}
+
 export function createApiClient(config: ApiClientConfig): AxiosInstance {
   const instance = axios.create({
     baseURL: config.baseURL,
@@ -107,8 +126,6 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
     return req;
   });
 
-  let refreshPromise: Promise<string | null> | null = null;
-
   instance.interceptors.response.use(
     (response) => response,
     async (error: AxiosError<ApiErrorResponse>) => {
@@ -123,27 +140,12 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
       if (status === 401 && original && !original._retry && !isAuthEndpoint) {
         original._retry = true;
         try {
-          if (!refreshPromise) {
-            refreshPromise = instance
-              .post<{ access_token: string }>('/auth/token/refresh/')
-              .then((res) => {
-                inMemoryAccessToken = res.data.access_token;
-                return inMemoryAccessToken;
-              })
-              .catch(() => {
-                inMemoryAccessToken = null;
-                authFailureHandler?.();
-                return null;
-              })
-              .finally(() => {
-                refreshPromise = null;
-              });
-          }
-          const refreshedToken = await refreshPromise;
+          const refreshedToken = await refreshAccessToken(instance);
           if (refreshedToken) {
             original.headers.Authorization = `Bearer ${refreshedToken}`;
             return instance(original);
           }
+          authFailureHandler?.();
         } catch {
           inMemoryAccessToken = null;
         }
@@ -172,5 +174,5 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
 export const apiClient = createApiClient({
   baseURL:
     (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL ??
-    'http://localhost:8000/api/v1',
+    (import.meta.env?.DEV ? '/api/v1' : 'http://localhost:8000/api/v1'),
 });

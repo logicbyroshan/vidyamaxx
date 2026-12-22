@@ -6,6 +6,7 @@ export {
   getAuthToken,
   getTenantHeaders,
   registerAuthFailureHandler,
+  refreshAccessToken,
   setAuthToken,
   setTenantHeaders,
 } from './client';

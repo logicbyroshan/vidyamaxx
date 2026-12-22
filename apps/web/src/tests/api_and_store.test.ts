@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   extractApiList,
   setAuthToken,
@@ -6,6 +6,8 @@ import {
   setTenantHeaders,
   getTenantHeaders,
   clearSessionTokens,
+  createApiClient,
+  refreshAccessToken,
 } from '@vidyafloww/api';
 import {
   ROLES,
@@ -19,6 +21,15 @@ import { useGlobalStore } from '../stores/globalStore';
 describe('@vidyafloww/api shared helpers', () => {
   beforeEach(() => {
     clearSessionTokens();
+  });
+
+  it('shares one refresh request between concurrent callers', async () => {
+    const client = createApiClient({ baseURL: '/api/v1' });
+    const post = vi.spyOn(client, 'post').mockResolvedValue({ data: { access_token: 'fixture' } });
+    const requests = [refreshAccessToken(client), refreshAccessToken(client)];
+    expect(requests[0]).toBe(requests[1]);
+    expect(await Promise.all(requests)).toEqual(['fixture', 'fixture']);
+    expect(post).toHaveBeenCalledTimes(1);
   });
 
   it('unwraps Axios response envelopes cleanly (bare array, results, nested data)', () => {

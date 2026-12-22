@@ -19,7 +19,7 @@ import {
   apiClient,
   getAuthToken,
   registerAuthFailureHandler,
-  setAuthToken,
+  refreshAccessToken,
 } from '@vidyafloww/api';
 import { API_ENDPOINTS, canAccessRoute, getUserTierLabel, getUserTypeLabel } from '@vidyafloww/constants';
 import { VFPage } from '@vidyafloww/ui';
@@ -181,10 +181,7 @@ export function AppShell() {
       try {
         // Attempt silent refresh from HttpOnly cookie if in-memory token was cleared by page reload
         if (!getAuthToken()) {
-          const refreshRes = await apiClient.post<{ access_token: string }>(API_ENDPOINTS.AUTH.REFRESH);
-          if (refreshRes.data?.access_token) {
-            setAuthToken(refreshRes.data.access_token);
-          }
+          await refreshAccessToken(apiClient);
         }
 
         if (!getAuthToken()) {
@@ -388,7 +385,7 @@ export function AppShell() {
     return <SmallScreenBlocker />;
   }
 
-  if (authStatus === 'checking' || authStatus === 'idle') {
+  if (authStatus !== 'authenticated') {
     return (
       <div className="min-h-screen w-full bg-background flex flex-col items-center justify-center gap-3 text-muted-foreground">
         <RefreshCw className="h-6 w-6 animate-spin text-primary" />
