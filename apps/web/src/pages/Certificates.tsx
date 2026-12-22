@@ -6,7 +6,7 @@ import {
   VFBadge,
   VFButton,
   VFCard,
-  VFDialog,
+  VFDrawer,
   VFPageContainer,
   VFStatusChip,
   VFTable,
@@ -1108,10 +1108,11 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
         ]}
       />
 
-      <VFDialog
+      <VFDrawer
         isOpen={Boolean(previewCert)}
         onClose={() => setPreviewCert(null)}
         title={t('Printable Certificate Preview', 'प्रिंट योग्य प्रमाणपत्र पूर्वावलोकन')}
+        bodyClassName="p-4 sm:p-5 space-y-3"
         description={
           previewCert
             ? `${previewCert.serial_number} · ${previewCert.certificate_type}`
@@ -1201,7 +1202,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
             </div>
           </div>
         )}
-      </VFDialog>
+      </VFDrawer>
     </VFPageContainer>
   );
 }

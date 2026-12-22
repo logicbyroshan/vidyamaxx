@@ -5,7 +5,7 @@ import {
   VFButton,
   VFCard,
   VFBadge,
-  VFDialog,
+  VFDrawer,
   VFInput,
   VFStatCard,
 } from '@vidyafloww/ui';
@@ -755,12 +755,13 @@ function SchoolAdministrationPage() {
 
 
       {/* 4. Add / Edit Campus Modal */}
-      <VFDialog
+      <VFDrawer
         isOpen={isAddCampusModalOpen}
         onClose={() => setIsAddCampusModalOpen(false)}
         title={editingCampus ? 'Edit Campus Branch' : 'Add New Campus Branch'}
         description="Configure campus details, location, and branch leadership."
-        className="max-w-md rounded-[4px]"
+        className="max-w-md"
+        bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -832,7 +833,7 @@ function SchoolAdministrationPage() {
             className="rounded-[4px]"
           />
         </form>
-      </VFDialog>
+      </VFDrawer>
     </VFPageContainer>
   );
 }

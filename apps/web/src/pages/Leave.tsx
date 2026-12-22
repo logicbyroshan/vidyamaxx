@@ -7,7 +7,7 @@ import {
   VFCard,
   VFConfirmDialog,
   VFDatePicker,
-  VFDialog,
+  VFDrawer,
   VFEmptyState,
   VFInput,
   VFLoadingTable,
@@ -320,15 +320,16 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
         </div>
       </VFCard>
 
-      {/* Apply Leave Modal */}
+      {/* Apply Leave Drawer */}
       {!principal && (
-        <VFDialog
+        <VFDrawer
           isOpen={isApplyOpen}
           onClose={() => {
             if (!save.isPending) setIsApplyOpen(false);
           }}
           title={tr('Apply for Leave', 'अवकाश आवेदन')}
           className="max-w-md"
+          bodyClassName="p-4 sm:p-5"
           footerActions={
             <div className="flex items-center justify-end gap-2 w-full">
               <VFButton
@@ -377,7 +378,7 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
               onChange={(e) => setReason(e.target.value)}
             />
           </form>
-        </VFDialog>
+        </VFDrawer>
       )}
 
       {/* Principal Decision Confirm Dialog */}

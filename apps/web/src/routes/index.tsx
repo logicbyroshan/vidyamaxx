@@ -7,7 +7,7 @@ import {
   VFCard,
   VFButton,
   VFBadge,
-  VFDialog,
+  VFDrawer,
   VFEmptyState,
   cn,
 } from '@vidyafloww/ui';
@@ -255,11 +255,12 @@ function AllNotificationsDialog({
   );
 
   return (
-    <VFDialog
+    <VFDrawer
       isOpen={isOpen}
       onClose={onClose}
       title={isHindi ? 'सभी नोटिफिकेशन्स' : 'All Notifications'}
-      className="max-w-lg"
+      className="max-w-md"
+      bodyClassName="p-4"
       footerActions={
         <div className="flex items-center justify-between w-full">
           <span className="text-xs text-muted-foreground font-medium">
@@ -336,7 +337,7 @@ function AllNotificationsDialog({
           ))
         )}
       </div>
-    </VFDialog>
+    </VFDrawer>
   );
 }
 

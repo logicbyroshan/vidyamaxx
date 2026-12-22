@@ -8,7 +8,7 @@ import {
   VFPageContainer,
   VFButton,
   VFBadge,
-  VFDialog,
+  VFDrawer,
   VFSelect,
 } from '@vidyafloww/ui';
 import {
@@ -480,12 +480,13 @@ function SurveysManagementPage() {
       )}
 
       {/* ── Create Survey Dialog ── */}
-      <VFDialog
+      <VFDrawer
         isOpen={canCreateSurvey && isNewSurveyModalOpen}
         onClose={() => setIsNewSurveyModalOpen(false)}
         title={isHindi ? 'न्यू इंस्टीट्यूशनल सर्वे क्रिएट करें' : 'Create Institutional Survey'}
         description={isHindi ? 'टाइटल, टारगेट ऑडियंस और रिस्पॉन्स टारगेट सेट करें' : 'Configure stakeholder polling audience and deployment parameters'}
-        className="max-w-md rounded-[4px]"
+        className="max-w-md"
+        bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -569,16 +570,17 @@ function SurveysManagementPage() {
             />
           </div>
         </form>
-      </VFDialog>
+      </VFDrawer>
 
       {/* ── View Survey Insights Dialog ── */}
       {selectedSurvey && (
-        <VFDialog
+        <VFDrawer
           isOpen={!!selectedSurvey}
           onClose={() => setSelectedSurvey(null)}
           title={selectedSurvey.title}
           description={`${selectedSurvey.id} · ${selectedSurvey.targetAudience} · Category: ${selectedSurvey.category}`}
-          className="max-w-md rounded-[4px]"
+          className="max-w-md"
+          bodyClassName="p-4 sm:p-5 space-y-3"
           footerActions={
             <VFButton
               variant="outline"
@@ -607,7 +609,7 @@ function SurveysManagementPage() {
               <p className="text-xs text-foreground leading-relaxed">{selectedSurvey.keyFinding}</p>
             </div>
           </div>
-        </VFDialog>
+        </VFDrawer>
       )}
     </VFPageContainer>
   );

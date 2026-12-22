@@ -6,6 +6,7 @@ import {
   VFButton,
   VFBadge,
   VFDialog,
+  VFDrawer,
   VFInput,
   cn,
 } from '@vidyafloww/ui';
@@ -594,12 +595,13 @@ function LicenseManagementPage() {
       </VFDialog>
 
       {/* 5. Update Corporate Payment Method Modal */}
-      <VFDialog
+      <VFDrawer
         isOpen={isUpdateCardModalOpen}
         onClose={() => setIsUpdateCardModalOpen(false)}
         title="Update Corporate Payment Method"
         description="Add or update corporate credit card for automatic license billing."
-        className="max-w-md rounded-[4px]"
+        className="max-w-md"
+        bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -656,7 +658,7 @@ function LicenseManagementPage() {
             <span>PCI-DSS Level 1 Encrypted Vault. Instant card verification.</span>
           </div>
         </div>
-      </VFDialog>
+      </VFDrawer>
     </VFPageContainer>
   );
 }

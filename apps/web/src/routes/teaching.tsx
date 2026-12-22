@@ -10,7 +10,7 @@ import {
   VFButton,
   VFCard,
   VFBadge,
-  VFDialog,
+  VFDrawer,
   VFSelect,
 } from '@vidyafloww/ui';
 import {
@@ -438,10 +438,11 @@ function TeachingPage() {
       )}
 
       {/* ── Create Lesson Plan Dialog ── */}
-      <VFDialog
+      <VFDrawer
         isOpen={isNewPlanModalOpen}
         onClose={() => setIsNewPlanModalOpen(false)}
         title={isHindi ? 'न्यू लेसन प्लान क्रिएट करें' : 'Create New Lesson Plan'}
+        bodyClassName="p-4 sm:p-5"
         description={isHindi ? '45 मिनट का स्ट्रक्चर्ड टीचिंग टाइमलाइन और लर्निंग ऑब्जेक्टिव्स एंटर करें' : 'Build a 45-minute structured teaching timeline and learning objectives'}
         className="max-w-md rounded-[4px]"
         footerActions={
@@ -539,7 +540,7 @@ function TeachingPage() {
             />
           </div>
         </form>
-      </VFDialog>
+      </VFDrawer>
     </VFPageContainer>
   );
 }

@@ -7,7 +7,6 @@ import {
   VFButton,
   VFBadge,
   VFDrawer,
-  VFDialog,
   VFInput,
   VFSelect,
   VFStatCard,
@@ -2707,12 +2706,13 @@ function StaffPage() {
       {/* ═══════════════════════════════════════════════════════════════════════
           6. MULTI-FORMAT EXPORT ROSTER MODAL
           ═══════════════════════════════════════════════════════════════════════ */}
-      <VFDialog
+      <VFDrawer
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         title="Export Faculty & Staff Roster"
         description="Generate formatted spreadsheet reports, printable PDF lists, or digital identity packages"
         className="max-w-lg"
+        bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -2789,7 +2789,7 @@ function StaffPage() {
             </div>
           )}
         </div>
-      </VFDialog>
+      </VFDrawer>
     </VFPageContainer>
   );
 }
