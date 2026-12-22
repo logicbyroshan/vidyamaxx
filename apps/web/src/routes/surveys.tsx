@@ -6,6 +6,7 @@ import { API_ENDPOINTS, SUBSYSTEMS, getSubsystemUrl } from '@vidyafloww/constant
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFPageContainer,
+  VFPageToolbar,
   VFButton,
   VFBadge,
   VFDrawer,
@@ -212,9 +213,9 @@ function SurveysManagementPage() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer>
       {/* ── SINGLE UNIFIED HEADER (No Double Header, No Stat Cards) ── */}
-      <div className="p-3 rounded-[4px] bg-white border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 shadow-xs">
+      <VFPageToolbar>
         {/* Left: 2 Tabs */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-[4px] border border-border/70">
@@ -258,7 +259,7 @@ function SurveysManagementPage() {
             {isHindi ? 'न्यू सर्वे क्रिएट करें' : 'Create Survey'}
           </VFButton>}
         </div>
-      </div>
+      </VFPageToolbar>
 
       {/* ──────────────────────────────────────────────────────────────────────────
           TAB 1: ACTIVE SURVEYS & POLLS

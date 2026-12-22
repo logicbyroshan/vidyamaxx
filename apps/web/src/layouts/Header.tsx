@@ -64,7 +64,7 @@ export function Header({ onSearchClick }: HeaderProps) {
   }, [isSessionMenuOpen, isBranchMenuOpen]);
 
   return (
-    <header className="h-[72px] border-b border-border bg-card flex items-center justify-between gap-4 px-3 sm:px-4 sticky top-0 z-20 shrink-0 select-none">
+    <header className="h-[72px] border-b border-border bg-card flex items-center justify-between gap-3 px-3 sticky top-0 z-20 shrink-0 select-none">
       {/* Left: Sidebar Toggle + Academic Session + Campus Branch */}
       <div className="flex items-center gap-2 min-w-0">
         {/* Sidebar Toggle */}

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import {
   VFPageContainer,
+  VFPageToolbar,
   VFButton,
   VFBadge,
   VFCard,
@@ -404,7 +405,7 @@ function HomeworkPage() {
     <VFPageContainer className="overflow-hidden">
 
       {/* ── SINGLE UNIFIED HEADER ──────────────────────────── */}
-      <div className="p-2.5 rounded-[4px] bg-white border border-border/80 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0 shadow-xs">
+      <VFPageToolbar className="lg:flex-row lg:items-center">
 
         {/* Left: Tab switcher */}
         <div className="flex flex-wrap items-center gap-2">
@@ -614,7 +615,7 @@ function HomeworkPage() {
             </VFButton>
           </div>
         )}
-      </div>
+      </VFPageToolbar>
 
       {/* ══════════════════════════════════════════
           TAB 1 — ASSIGN (Rich-text editor + Assignment Settings)

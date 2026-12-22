@@ -258,8 +258,8 @@ function PaperBuilderPanel() {
   };
 
   return (
-    <div className="space-y-4">
-      <VFCard className="p-4 space-y-3">
+    <div className="space-y-3">
+      <VFCard bodyClassName="space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h2 className="font-bold text-sm text-foreground">
@@ -313,7 +313,7 @@ function PaperBuilderPanel() {
         />
       </VFCard>
 
-      <VFCard className="p-4 space-y-3">
+      <VFCard bodyClassName="space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2">
             <h3 className="font-bold text-sm text-foreground">
@@ -643,9 +643,9 @@ function Ledger() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {!isTeacher && (
-        <VFCard className="p-4 space-y-3">
+        <VFCard bodyClassName="space-y-3">
           <h2 className="font-bold text-sm text-foreground">
             {t('New Exam Paper / Cycle', 'नई परीक्षा / प्रश्न पत्र')}
           </h2>
@@ -684,7 +684,7 @@ function Ledger() {
         </p>
       )}
 
-      <VFCard className="p-4 space-y-3">
+      <VFCard bodyClassName="space-y-3">
         <VFSearchBar
           size="sm"
           showShortcut={false}
@@ -765,7 +765,7 @@ function Ledger() {
       </VFCard>
 
       {current && (
-        <VFCard key={current.id} className="space-y-4 p-4">
+        <VFCard key={current.id} bodyClassName="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="font-semibold">

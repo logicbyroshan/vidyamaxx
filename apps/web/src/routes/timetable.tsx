@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import JSZip from 'jszip';
 import {
   VFPageContainer,
+  VFPageToolbar,
   VFButton,
   VFSelect,
   VFInput,
@@ -711,7 +712,7 @@ function TimetablePage() {
           ═══════════════════════════════════════════════════════════════════════ */}
       <div className="flex-1 min-h-0 flex flex-col space-y-2.5 overflow-hidden">
         {/* Action Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-[4px] border border-slate-200 shadow-xs shrink-0">
+        <VFPageToolbar>
           <div className="flex items-center gap-2 flex-wrap">
             {isTeacher ? (
               <div className="flex items-center gap-2 px-3 h-9 rounded-[4px] bg-orange-50 border border-orange-200 text-xs font-bold text-orange-800">
@@ -782,7 +783,7 @@ function TimetablePage() {
               {t('action.export')}
             </VFButton>
           </div>
-        </div>
+        </VFPageToolbar>
 
         {/* Sleek Deep Dark Grid with Mathematically Equal Height & Width Distribution */}
         <div className="flex-1 min-h-0 border border-slate-200 rounded-[4px] bg-slate-50 overflow-x-auto overflow-y-hidden no-scrollbar shadow-sm flex flex-col min-w-[900px]">
