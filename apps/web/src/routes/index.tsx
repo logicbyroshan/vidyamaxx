@@ -501,6 +501,7 @@ interface StaffTaskRow {
   id: string;
   title: string;
   due_date: string;
+  status?: 'todo' | 'in_progress' | 'done';
   done: boolean;
 }
 
@@ -580,9 +581,17 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
   const handleToggleTask = async (task: StaffTaskRow) => {
     setTogglingTaskId(task.id);
     try {
-      await apiClient.patch(`/api/v1/operations/tasks/${task.id}/`, { done: !task.done });
+      const nextDone = !task.done;
+      await apiClient.patch(`/api/v1/operations/tasks/${task.id}/`, {
+        status: nextDone ? 'done' : 'todo',
+        done: nextDone,
+      });
       setTasks((prev) =>
-        prev.map((item) => (item.id === task.id ? { ...item, done: !task.done } : item))
+        prev.map((item) =>
+          item.id === task.id
+            ? { ...item, done: nextDone, status: nextDone ? 'done' : 'todo' }
+            : item
+        )
       );
       addNotification({
         title: !task.done
@@ -977,7 +986,14 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
                 className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-foreground truncate">{task.title}</p>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <p className="text-xs font-bold text-foreground truncate">{task.title}</p>
+                    {task.status === 'in_progress' && (
+                      <VFBadge variant="primary" className="h-4 px-1.5 text-[9px] rounded-[3px] shrink-0">
+                        {isHindi ? 'प्रगति पर' : 'In Progress'}
+                      </VFBadge>
+                    )}
+                  </div>
                   <p className="text-[11px] text-muted-foreground font-mono">{task.due_date}</p>
                 </div>
                 <VFButton

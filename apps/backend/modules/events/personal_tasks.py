@@ -15,8 +15,20 @@ class TaskAccess(IsAuthenticatedTenantMember):
 class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = PersonalTask
-        fields = ["id", "title", "due_date", "done"]
+        fields = ["id", "title", "due_date", "status", "done"]
         read_only_fields = ["id"]
+
+    def validate(self, attrs):
+        status_val = attrs.get("status")
+        done_val = attrs.get("done")
+        if status_val is not None:
+            attrs["done"] = status_val == PersonalTask.Status.DONE
+        elif done_val is not None:
+            if done_val:
+                attrs["status"] = PersonalTask.Status.DONE
+            elif self.instance is None or self.instance.status == PersonalTask.Status.DONE:
+                attrs["status"] = PersonalTask.Status.TODO
+        return attrs
 
 
 class ScopedTasks(generics.GenericAPIView):

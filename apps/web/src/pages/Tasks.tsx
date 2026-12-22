@@ -14,13 +14,17 @@ import {
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
+  VFSelect,
   cn,
 } from '@vidyafloww/ui';
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   Calendar,
   CheckCircle2,
   ClipboardList,
+  Clock,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -30,14 +34,15 @@ import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
+type TaskStatus = 'todo' | 'in_progress' | 'done';
+
 interface TaskItem {
   id: string;
   title: string;
   due_date: string;
+  status?: TaskStatus;
   done: boolean;
 }
-
-type KanbanColumnId = 'overdue' | 'todo' | 'done';
 
 const TASKS_URL = '/api/v1/operations/tasks/';
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,6 +53,13 @@ function getTodayIso(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function getTaskStatus(task: TaskItem): TaskStatus {
+  if (task.status === 'todo' || task.status === 'in_progress' || task.status === 'done') {
+    return task.status;
+  }
+  return task.done ? 'done' : 'todo';
 }
 
 function formatDueDate(isoDate: string, lang: 'en' | 'hi'): string {
@@ -79,12 +91,13 @@ function TasksKanban({ scope }: { scope: string }) {
 
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState(todayIso);
+  const [initialStatus, setInitialStatus] = useState<TaskStatus>('todo');
   const [formError, setFormError] = useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<TaskItem | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [dropTargetCol, setDropTargetCol] = useState<KanbanColumnId | null>(null);
+  const [dropTargetCol, setDropTargetCol] = useState<TaskStatus | null>(null);
 
   const tasksQuery = useQuery({
     queryKey,
@@ -97,12 +110,16 @@ function TasksKanban({ scope }: { scope: string }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (payload: { title: string; due_date: string }) => {
-      await apiClient.post(TASKS_URL, payload);
+    mutationFn: async (payload: { title: string; due_date: string; status: TaskStatus }) => {
+      await apiClient.post(TASKS_URL, {
+        ...payload,
+        done: payload.status === 'done',
+      });
     },
     onSuccess: () => {
       setTitle('');
       setDueDate(getTodayIso());
+      setInitialStatus('todo');
       setFormError(null);
       setIsAddOpen(false);
       toast.success(tr('Task added', 'कार्य जोड़ा गया'));
@@ -115,19 +132,23 @@ function TasksKanban({ scope }: { scope: string }) {
     },
   });
 
-  const toggleMutation = useMutation({
-    mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
-      await apiClient.patch(`${TASKS_URL}${id}/`, { done });
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: TaskStatus }) => {
+      await apiClient.patch(`${TASKS_URL}${id}/`, {
+        status,
+        done: status === 'done',
+      });
     },
     onSuccess: (_data, vars) => {
-      toast.success(
-        vars.done
-          ? tr('Moved to Completed', 'पूर्ण में स्थानांतरित')
-          : tr('Moved back to To Do', 'करने हेतु में वापस भेजा गया')
-      );
+      const labels: Record<TaskStatus, string> = {
+        todo: tr('Moved to To Do', 'करने हेतु में भेजा गया'),
+        in_progress: tr('Moved to In Progress', 'प्रगति पर में भेजा गया'),
+        done: tr('Moved to Completed', 'पूर्ण में भेजा गया'),
+      };
+      toast.success(labels[vars.status]);
     },
     onError: () => {
-      toast.error(tr('Failed to update task', 'कार्य अपडेट करने में विफल'));
+      toast.error(tr('Failed to update task status', 'कार्य स्थिति अपडेट करने में विफल'));
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey });
@@ -163,40 +184,37 @@ function TasksKanban({ scope }: { scope: string }) {
   const columns = useMemo(
     () => [
       {
-        id: 'overdue' as KanbanColumnId,
-        title: tr('Overdue', 'समय समाप्त'),
-        icon: <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />,
-        headerCls: 'bg-rose-50 border-rose-200 text-rose-800',
-        badgeCls: 'bg-rose-100 text-rose-700 border-rose-200',
+        id: 'todo' as TaskStatus,
+        title: tr('To Do', 'करने हेतु'),
+        icon: <ClipboardList className="h-4 w-4 text-slate-600 shrink-0" />,
+        headerCls: 'bg-slate-100 border-slate-200 text-slate-800',
+        badgeCls: 'bg-white text-slate-700 border-slate-300',
         items: filteredTasks
-          .filter((t) => !t.done && t.due_date < todayIso)
+          .filter((t) => getTaskStatus(t) === 'todo')
           .sort((a, b) => a.due_date.localeCompare(b.due_date)),
-        acceptDone: false,
       },
       {
-        id: 'todo' as KanbanColumnId,
-        title: tr('To Do', 'करने हेतु'),
-        icon: <ClipboardList className="h-4 w-4 text-orange-600 shrink-0" />,
+        id: 'in_progress' as TaskStatus,
+        title: tr('In Progress', 'प्रगति पर'),
+        icon: <Clock className="h-4 w-4 text-orange-600 shrink-0" />,
         headerCls: 'bg-orange-50 border-orange-200 text-orange-800',
         badgeCls: 'bg-orange-100 text-orange-700 border-orange-200',
         items: filteredTasks
-          .filter((t) => !t.done && t.due_date >= todayIso)
+          .filter((t) => getTaskStatus(t) === 'in_progress')
           .sort((a, b) => a.due_date.localeCompare(b.due_date)),
-        acceptDone: false,
       },
       {
-        id: 'done' as KanbanColumnId,
+        id: 'done' as TaskStatus,
         title: tr('Completed', 'पूर्ण'),
         icon: <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />,
         headerCls: 'bg-emerald-50 border-emerald-200 text-emerald-800',
         badgeCls: 'bg-emerald-100 text-emerald-700 border-emerald-200',
         items: filteredTasks
-          .filter((t) => t.done)
+          .filter((t) => getTaskStatus(t) === 'done')
           .sort((a, b) => b.due_date.localeCompare(a.due_date)),
-        acceptDone: true,
       },
     ],
-    [filteredTasks, todayIso, lang]
+    [filteredTasks, lang]
   );
 
   const handleCreate = (e: React.FormEvent) => {
@@ -210,19 +228,17 @@ function TasksKanban({ scope }: { scope: string }) {
       setFormError(tr('Choose a valid due date.', 'सही नियत तिथि चुनें।'));
       return;
     }
-    createMutation.mutate({ title: cleaned, due_date: dueDate });
+    createMutation.mutate({ title: cleaned, due_date: dueDate, status: initialStatus });
   };
 
-  const handleDropOnColumn = (colId: KanbanColumnId, targetDone: boolean) => {
+  const handleDropOnColumn = (targetStatus: TaskStatus) => {
     setDropTargetCol(null);
     if (!draggingId) return;
     const task = tasks.find((t) => t.id === draggingId);
     setDraggingId(null);
     if (!task) return;
-    if (task.done !== targetDone) {
-      toggleMutation.mutate({ id: task.id, done: targetDone });
-    } else if (colId === 'done' && !task.done) {
-      toggleMutation.mutate({ id: task.id, done: true });
+    if (getTaskStatus(task) !== targetStatus) {
+      statusMutation.mutate({ id: task.id, status: targetStatus });
     }
   };
 
@@ -239,7 +255,10 @@ function TasksKanban({ scope }: { scope: string }) {
               {tr('My tasks', 'मेरे कार्य')}
             </h1>
             <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-              {tr('Drag cards between columns or click Done / Reopen.', 'कार्ड ड्रैग करें या पूर्ण / पुनः खोलें बटन दबाएं।')}
+              {tr(
+                'Move tasks across To Do, In Progress, and Completed.',
+                'कार्य को करने हेतु, प्रगति पर और पूर्ण के बीच स्थानांतरित करें।'
+              )}
             </p>
           </div>
         </div>
@@ -269,6 +288,7 @@ function TasksKanban({ scope }: { scope: string }) {
             leftIcon={<Plus className="h-3.5 w-3.5" />}
             onClick={() => {
               setFormError(null);
+              setInitialStatus('todo');
               setIsAddOpen(true);
             }}
           >
@@ -277,7 +297,7 @@ function TasksKanban({ scope }: { scope: string }) {
         </div>
       </VFPageToolbar>
 
-      {/* Kanban Board (locked viewport, inner scroll per column) */}
+      {/* 3-Column Kanban Board: To Do -> In Progress -> Completed */}
       {tasksQuery.isError ? (
         <div
           role="alert"
@@ -305,7 +325,7 @@ function TasksKanban({ scope }: { scope: string }) {
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  handleDropOnColumn(col.id, col.acceptDone);
+                  handleDropOnColumn(col.id);
                 }}
                 className={cn(
                   'flex flex-col min-h-0 h-full rounded-[4px] border bg-slate-50/80 transition-colors overflow-hidden',
@@ -343,25 +363,27 @@ function TasksKanban({ scope }: { scope: string }) {
                       className="h-full min-h-[140px]"
                       icon={col.icon}
                       title={
-                        col.id === 'overdue'
-                          ? tr('No overdue tasks', 'कोई समय-समाप्त कार्य नहीं')
-                          : col.id === 'todo'
-                          ? tr('No pending tasks', 'कोई लंबित कार्य नहीं')
+                        col.id === 'todo'
+                          ? tr('No tasks in To Do', 'करने हेतु कोई कार्य नहीं')
+                          : col.id === 'in_progress'
+                          ? tr('Nothing in progress', 'कोई कार्य प्रगति पर नहीं')
                           : tr('Nothing completed yet', 'अभी कुछ पूर्ण नहीं')
                       }
                       description={
-                        col.id === 'overdue'
-                          ? tr('All due dates are on track.', 'सभी तिथियाँ समय पर हैं।')
-                          : col.id === 'todo'
-                          ? tr('Add a task or drag one here.', 'नया कार्य जोड़ें या यहाँ ड्रैग करें।')
+                        col.id === 'todo'
+                          ? tr('Add a task or drag one back here.', 'नया कार्य जोड़ें या यहाँ ड्रैग करें।')
+                          : col.id === 'in_progress'
+                          ? tr('Drag a card here or click Start.', 'कार्ड यहाँ ड्रैग करें या शुरू करें दबाएं।')
                           : tr('Completed tasks will appear here.', 'पूर्ण कार्य यहाँ दिखेंगे।')
                       }
                     />
                   ) : (
                     col.items.map((task) => {
-                      const isDueToday = !task.done && task.due_date === todayIso;
-                      const isToggling =
-                        toggleMutation.isPending && toggleMutation.variables?.id === task.id;
+                      const status = getTaskStatus(task);
+                      const isOverdue = status !== 'done' && task.due_date < todayIso;
+                      const isDueToday = status !== 'done' && task.due_date === todayIso;
+                      const isUpdating =
+                        statusMutation.isPending && statusMutation.variables?.id === task.id;
                       return (
                         <div
                           key={task.id}
@@ -372,14 +394,17 @@ function TasksKanban({ scope }: { scope: string }) {
                             setDropTargetCol(null);
                           }}
                           className={cn(
-                            'rounded-[4px] border border-border bg-white p-3 shadow-xs space-y-2.5 cursor-grab active:cursor-grabbing hover:border-slate-300 transition-colors',
+                            'rounded-[4px] border bg-white p-3 shadow-xs space-y-2.5 cursor-grab active:cursor-grabbing hover:border-slate-300 transition-colors',
+                            isOverdue ? 'border-rose-300' : 'border-border',
                             draggingId === task.id && 'opacity-50'
                           )}
                         >
                           <p
                             className={cn(
                               'text-xs font-bold leading-snug break-words',
-                              task.done ? 'line-through text-muted-foreground' : 'text-foreground'
+                              status === 'done'
+                                ? 'line-through text-muted-foreground'
+                                : 'text-foreground'
                             )}
                           >
                             {task.title}
@@ -390,39 +415,82 @@ function TasksKanban({ scope }: { scope: string }) {
                               <Calendar className="h-3 w-3 shrink-0" />
                               {formatDueDate(task.due_date, lang)}
                             </span>
-                            {isDueToday && (
-                              <VFBadge variant="warning" className="rounded-[3px] text-[10px]">
+                            {isOverdue ? (
+                              <VFBadge variant="danger" className="h-5 px-1.5 rounded-[3px] text-[10px]">
+                                <AlertTriangle className="h-2.5 w-2.5 mr-1" />
+                                {tr('Overdue', 'विलंबित')}
+                              </VFBadge>
+                            ) : isDueToday ? (
+                              <VFBadge variant="warning" className="h-5 px-1.5 rounded-[3px] text-[10px]">
                                 {tr('Today', 'आज')}
                               </VFBadge>
-                            )}
+                            ) : null}
                           </div>
 
                           <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-border/70">
-                            <VFButton
-                              size="sm"
-                              variant={task.done ? 'outline' : 'secondary'}
-                              disabled={isToggling}
-                              className="h-7 px-2 text-[11px] rounded-[3px] font-bold"
-                              leftIcon={
-                                task.done ? (
-                                  <RotateCcw className="h-3 w-3" />
-                                ) : (
-                                  <CheckCircle2 className="h-3 w-3" />
-                                )
-                              }
-                              onClick={() =>
-                                toggleMutation.mutate({ id: task.id, done: !task.done })
-                              }
-                            >
-                              {task.done
-                                ? tr('Reopen', 'पुनः खोलें')
-                                : tr('Done', 'पूर्ण')}
-                            </VFButton>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {status === 'todo' && (
+                                <VFButton
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={isUpdating}
+                                  className="h-7 px-2 text-[11px] rounded-[3px] font-bold"
+                                  rightIcon={<ArrowRight className="h-3 w-3" />}
+                                  onClick={() =>
+                                    statusMutation.mutate({ id: task.id, status: 'in_progress' })
+                                  }
+                                >
+                                  {tr('Start', 'शुरू')}
+                                </VFButton>
+                              )}
+                              {status === 'in_progress' && (
+                                <>
+                                  <VFButton
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={isUpdating}
+                                    className="h-7 px-2 text-[11px] rounded-[3px]"
+                                    leftIcon={<ArrowLeft className="h-3 w-3" />}
+                                    onClick={() =>
+                                      statusMutation.mutate({ id: task.id, status: 'todo' })
+                                    }
+                                  >
+                                    {tr('To Do', 'वापस')}
+                                  </VFButton>
+                                  <VFButton
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={isUpdating}
+                                    className="h-7 px-2 text-[11px] rounded-[3px] font-bold"
+                                    leftIcon={<CheckCircle2 className="h-3 w-3" />}
+                                    onClick={() =>
+                                      statusMutation.mutate({ id: task.id, status: 'done' })
+                                    }
+                                  >
+                                    {tr('Done', 'पूर्ण')}
+                                  </VFButton>
+                                </>
+                              )}
+                              {status === 'done' && (
+                                <VFButton
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={isUpdating}
+                                  className="h-7 px-2 text-[11px] rounded-[3px] font-bold"
+                                  leftIcon={<RotateCcw className="h-3 w-3" />}
+                                  onClick={() =>
+                                    statusMutation.mutate({ id: task.id, status: 'todo' })
+                                  }
+                                >
+                                  {tr('Reopen', 'पुनः खोलें')}
+                                </VFButton>
+                              )}
+                            </div>
 
                             <VFButton
                               size="icon"
                               variant="ghost"
-                              className="h-7 w-7 rounded-[3px] hover:bg-rose-50"
+                              className="h-7 w-7 rounded-[3px] hover:bg-rose-50 shrink-0"
                               aria-label={tr('Delete task', 'कार्य हटाएं')}
                               onClick={() => setDeleteTarget(task)}
                             >
@@ -492,6 +560,16 @@ function TasksKanban({ scope }: { scope: string }) {
               setDueDate(e.target.value);
               if (formError) setFormError(null);
             }}
+          />
+          <VFSelect
+            label={tr('Status', 'स्थिति')}
+            value={initialStatus}
+            disabled={createMutation.isPending}
+            onChange={(e) => setInitialStatus(String(e.target.value) as TaskStatus)}
+            options={[
+              { label: tr('To Do', 'करने हेतु'), value: 'todo' },
+              { label: tr('In Progress', 'प्रगति पर'), value: 'in_progress' },
+            ]}
           />
           {formError && (
             <p role="alert" className="text-xs text-destructive font-medium">
