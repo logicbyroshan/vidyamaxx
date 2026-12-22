@@ -8,9 +8,15 @@ from common.models import TenantScopedModel
 
 
 class PersonalTask(TenantScopedModel):
+    class Status(models.TextChoices):
+        TODO = "todo", "To Do"
+        IN_PROGRESS = "in_progress", "In Progress"
+        DONE = "done", "Completed"
+
     owner = models.ForeignKey("core_users.Membership", on_delete=models.CASCADE)
     title = models.CharField(max_length=180)
     due_date = models.DateField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.TODO)
     done = models.BooleanField(default=False)
 
     class Meta:
