@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { escapeHtml } from '@vidyafloww/utils';
 import {
   VFBadge,
   VFButton,
   VFCard,
   VFEmptyState,
-  VFInput,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
@@ -17,12 +15,12 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
-  VFTextarea,
   cn,
 } from '@vidyafloww/ui';
-import { ClipboardCheck, FileText, Printer } from 'lucide-react';
+import { ClipboardCheck, FileText } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { PaperDesigner } from '../components/examinations/PaperDesigner';
 
 type Student = {
   id: string;
@@ -63,20 +61,8 @@ type Mark = {
   remarks: string;
 };
 
-type BankQuestion = {
-  id: string;
-  subject: string;
-  class_section: string;
-  topic: string;
-  difficulty: string;
-  prompt: string;
-  choices: string[];
-  marks: number;
-};
-
 const base = '/api/v1/examinations/';
 const list = 'cycles/';
-const QUESTION_BANK_URL = '/examinations/question-bank/';
 const style =
   'w-full h-9 border border-border bg-background rounded-[4px] px-3 text-sm font-normal';
 
@@ -112,7 +98,7 @@ export default function Examinations() {
 function ExaminationsWorkspace() {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
-  const [activeTab, setActiveTab] = useState<'cycles' | 'paper-builder'>('cycles');
+  const [activeTab, setActiveTab] = useState<'paper' | 'marks'>('paper');
 
   return (
     <VFPageContainer className="overflow-y-auto no-scrollbar">
@@ -120,14 +106,14 @@ function ExaminationsWorkspace() {
         <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[4px] border border-border/70">
           {([
             {
-              id: 'cycles',
-              label: t('Exam Papers & Marks', 'परीक्षा एवं अंक'),
-              icon: <ClipboardCheck className="h-3.5 w-3.5" />,
+              id: 'paper',
+              label: t('Paper Format & Designer', 'पेपर फ़ॉर्मेट और डिज़ाइनर'),
+              icon: <FileText className="h-3.5 w-3.5" />,
             },
             {
-              id: 'paper-builder',
-              label: t('Paper Builder', 'प्रश्न पत्र निर्माता'),
-              icon: <FileText className="h-3.5 w-3.5" />,
+              id: 'marks',
+              label: t('Check & Marks', 'जाँच और अंक'),
+              icon: <ClipboardCheck className="h-3.5 w-3.5" />,
             },
           ] as const).map((item) => (
             <button
@@ -148,248 +134,12 @@ function ExaminationsWorkspace() {
         </div>
       </VFPageToolbar>
 
-      {activeTab === 'paper-builder' ? <PaperBuilderPanel /> : <Ledger />}
+      {activeTab === 'paper' ? <PaperDesigner /> : <MarksLedger />}
     </VFPageContainer>
   );
 }
 
-function PaperBuilderPanel() {
-  const { lang } = useTranslation();
-  const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
-  const schoolProfile = useGlobalStore((s) => s.schoolProfile);
-  const scope = useGlobalStore((s) => s.activeMembership);
-  const branch = useGlobalStore((s) => s.activeBranchId);
-
-  const [paperTitle, setPaperTitle] = useState('Term 1 Examination Paper');
-  const [paperClass, setPaperClass] = useState('Class 10-A');
-  const [paperSubject, setPaperSubject] = useState('Mathematics');
-  const [paperDuration, setPaperDuration] = useState('3 Hours');
-  const [instructions, setInstructions] = useState(
-    '1. All questions are compulsory.\n2. Marks are indicated against each question.\n3. Write neat and legible answers.',
-  );
-  const [search, setSearch] = useState('');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-
-  const bankQuery = useQuery({
-    queryKey: [QUESTION_BANK_URL, scope?.tenant_id, scope?.school_id, scope?.id, branch],
-    gcTime: 0,
-    enabled: Boolean(scope?.school_id),
-    queryFn: async ({ signal }) =>
-      extractApiList<BankQuestion>(await apiClient.get(QUESTION_BANK_URL, { signal })),
-  });
-
-  const questions = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (bankQuery.data ?? []).filter((item) => {
-      if (!q) return true;
-      return (
-        item.prompt.toLowerCase().includes(q) ||
-        item.subject.toLowerCase().includes(q) ||
-        item.topic.toLowerCase().includes(q) ||
-        item.class_section.toLowerCase().includes(q)
-      );
-    });
-  }, [bankQuery.data, search]);
-
-  const selectedQuestions = useMemo(
-    () => (bankQuery.data ?? []).filter((item) => selectedIds.includes(item.id)),
-    [bankQuery.data, selectedIds],
-  );
-
-  const totalMarks = selectedQuestions.reduce((sum, q) => sum + (q.marks || 1), 0);
-
-  const toggleQuestion = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
-
-  const handlePrintPaper = () => {
-    if (selectedQuestions.length === 0) return;
-    const printWin = window.open('', '_blank', 'noopener,noreferrer');
-    if (!printWin) return;
-    const questionHtml = selectedQuestions
-      .map(
-        (q, idx) => `
-          <div style="margin-bottom:16px;page-break-inside:avoid;">
-            <div style="display:flex;justify-content:space-between;gap:12px;font-weight:600;margin-bottom:6px;">
-              <span>Q${idx + 1}. ${escapeHtml(q.prompt)}</span>
-              <span style="white-space:nowrap;">[${escapeHtml(String(q.marks || 1))} mark${(q.marks || 1) > 1 ? 's' : ''}]</span>
-            </div>
-            ${
-              q.choices?.length
-                ? `<ol type="a" style="margin:4px 0 0 22px;padding:0;line-height:1.6;">
-                    ${q.choices.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}
-                   </ol>`
-                : ''
-            }
-          </div>`,
-      )
-      .join('');
-    printWin.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>${escapeHtml(paperTitle)}</title>
-          <style>
-            body { font-family: Arial, sans-serif; color: #111; padding: 32px; max-width: 820px; margin: 0 auto; }
-            .hdr { text-align: center; border-bottom: 2px solid #111; padding-bottom: 12px; margin-bottom: 16px; }
-            .school { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
-            .title { font-size: 16px; font-weight: 700; margin-top: 6px; }
-            .meta { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin: 12px 0; }
-            .inst { border: 1px solid #ccc; padding: 10px 14px; font-size: 12px; white-space: pre-wrap; margin-bottom: 20px; }
-            @media print { body { padding: 16px; } }
-          </style>
-        </head>
-        <body>
-          <div class="hdr">
-            <div class="school">${escapeHtml(schoolProfile.name || 'VidyaFloww Academy')}</div>
-            <div class="title">${escapeHtml(paperTitle)}</div>
-          </div>
-          <div class="meta">
-            <span>Class: ${escapeHtml(paperClass)}</span>
-            <span>Subject: ${escapeHtml(paperSubject)}</span>
-            <span>Time: ${escapeHtml(paperDuration)}</span>
-            <span>Max Marks: ${escapeHtml(String(totalMarks))}</span>
-          </div>
-          <div class="inst"><strong>General Instructions:</strong>\n${escapeHtml(instructions)}</div>
-          ${questionHtml}
-          <script>window.onload = function() { window.print(); };</script>
-        </body>
-      </html>
-    `);
-    printWin.document.close();
-  };
-
-  return (
-    <div className="space-y-3">
-      <VFCard bodyClassName="space-y-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <h2 className="font-bold text-sm text-foreground">
-              {t('Offline Exam Paper Details', 'ऑफ़लाइन प्रश्न पत्र विवरण')}
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              {t(
-                'Configure header details and select questions from your Question Bank to generate a printable exam paper.',
-                'प्रिंट करने योग्य प्रश्न पत्र तैयार करने के लिए विवरण भरें और प्रश्न बैंक से प्रश्न चुनें।',
-              )}
-            </p>
-          </div>
-          <VFButton
-            size="sm"
-            leftIcon={<Printer className="h-3.5 w-3.5" />}
-            disabled={selectedQuestions.length === 0}
-            onClick={handlePrintPaper}
-          >
-            {t('Print Exam Paper', 'प्रश्न पत्र प्रिंट करें')} ({totalMarks} {t('marks', 'अंक')})
-          </VFButton>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <VFInput
-            label={t('Paper Title', 'पेपर शीर्षक')}
-            value={paperTitle}
-            onChange={(e) => setPaperTitle(e.target.value)}
-          />
-          <VFInput
-            label={t('Class / Section', 'कक्षा / वर्ग')}
-            value={paperClass}
-            onChange={(e) => setPaperClass(e.target.value)}
-          />
-          <VFInput
-            label={t('Subject', 'विषय')}
-            value={paperSubject}
-            onChange={(e) => setPaperSubject(e.target.value)}
-          />
-          <VFInput
-            label={t('Time Allowed', 'समय अवधि')}
-            value={paperDuration}
-            onChange={(e) => setPaperDuration(e.target.value)}
-          />
-        </div>
-
-        <VFTextarea
-          label={t('General Instructions', 'सामान्य निर्देश')}
-          rows={3}
-          value={instructions}
-          onChange={(e) => setInstructions(e.target.value)}
-        />
-      </VFCard>
-
-      <VFCard bodyClassName="space-y-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <h3 className="font-bold text-sm text-foreground">
-              {t('Select Questions from Bank', 'प्रश्न बैंक से प्रश्न चुनें')}
-            </h3>
-            <VFBadge variant="outline" className="text-xs">
-              {selectedQuestions.length} {t('selected', 'चयनित')} · {totalMarks} {t('marks', 'अंक')}
-            </VFBadge>
-          </div>
-          <div className="w-full sm:w-64">
-            <VFSearchBar
-              size="sm"
-              showShortcut={false}
-              value={search}
-              onChange={(v) => setSearch(v)}
-              onSearch={(v) => setSearch(v)}
-              placeholder={t('Filter questions...', 'प्रश्न खोजें...')}
-            />
-          </div>
-        </div>
-
-        {bankQuery.isLoading ? (
-          <p className="text-sm text-muted-foreground">{t('Loading questions…', 'प्रश्न लोड हो रहे हैं…')}</p>
-        ) : questions.length === 0 ? (
-          <VFEmptyState
-            compact
-            icon={<FileText className="h-5 w-5" />}
-            title={t('No Question Bank Items Found', 'प्रश्न बैंक में कोई प्रश्न नहीं मिला')}
-            description={t(
-              'Add questions under Tests & Quizzes → Question Bank to assemble printable exam papers here.',
-              'प्रश्न पत्र तैयार करने के लिए टेस्ट और क्विज़ → प्रश्न बैंक में प्रश्न जोड़ें।',
-            )}
-          />
-        ) : (
-          <div className="space-y-2 max-h-[360px] overflow-y-auto no-scrollbar pr-1">
-            {questions.map((q) => {
-              const checked = selectedIds.includes(q.id);
-              return (
-                <label
-                  key={q.id}
-                  className={`flex items-start gap-3 p-3 rounded-[4px] border cursor-pointer transition-colors ${
-                    checked ? 'bg-orange-50/60 border-primary/50' : 'bg-white border-border hover:bg-slate-50'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleQuestion(q.id)}
-                    className="mt-1 h-4 w-4 rounded-sm border-border accent-primary"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-foreground">{q.prompt}</span>
-                      <VFBadge variant="outline" className="text-[11px] shrink-0 font-mono">
-                        {q.marks || 1}m
-                      </VFBadge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {q.subject} · {q.class_section} · {q.topic || q.difficulty}
-                    </p>
-                  </div>
-                </label>
-              );
-            })}
-          </div>
-        )}
-      </VFCard>
-    </div>
-  );
-}
-
-function Ledger() {
+function MarksLedger() {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const queryClient = useQueryClient();
@@ -651,11 +401,11 @@ function Ledger() {
       {!isTeacher && (
         <VFCard bodyClassName="space-y-3">
           <h2 className="font-bold text-sm text-foreground">
-            {t('New Exam Paper / Cycle', 'नई परीक्षा / प्रश्न पत्र')}
+            {t('New Exam Cycle', 'नई परीक्षा चक्र')}
           </h2>
           <form className={layout} onSubmit={save(list)}>
             {field('code', t('Code', 'कोड'))}
-            {field('name', t('Paper / Exam Name', 'पेपर / परीक्षा का नाम'))}
+            {field('name', t('Exam Name', 'परीक्षा का नाम'))}
             {field('term_label', t('Term', 'सत्र'), 'text', {
               defaultValue: 'Term 1',
             })}
@@ -710,9 +460,9 @@ function Ledger() {
           <VFEmptyState
             compact
             icon={<ClipboardCheck className="h-5 w-5" />}
-            title={t('No exam papers scheduled', 'कोई परीक्षा निर्धारित नहीं है')}
+            title={t('No exams scheduled', 'कोई परीक्षा निर्धारित नहीं है')}
             description={t(
-              'Exam cycles and papers configured by the school admin appear here for marks entry.',
+              'Exams configured by the school admin appear here for checking and marks entry.',
               'स्कूल एडमिन द्वारा बनाई गई परीक्षाएँ अंक प्रविष्टि के लिए यहाँ दिखेंगी।',
             )}
           />
@@ -722,7 +472,7 @@ function Ledger() {
               <VFTableRow>
                 {[
                   t('Code', 'कोड'),
-                  t('Exam Paper', 'परीक्षा / पेपर'),
+                  t('Exam', 'परीक्षा'),
                   t('Term', 'सत्र'),
                   t('Dates', 'तिथियाँ'),
                   t('Lock', 'लॉक'),
