@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BellRing, Megaphone, Plus, RefreshCw } from 'lucide-react';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { API_ENDPOINTS } from '@vidyafloww/constants';
 import {
   VFBadge,
   VFButton,
@@ -22,7 +23,7 @@ import { DeliverySandboxPanel } from './communication/DeliverySandboxPanel';
 import { formatCommunicationApiError } from './communication/types';
 
 const path = '/engagement/circulars/';
-const VALID_AUDIENCES = ['Parents', 'Students', 'Teachers', 'All'] as const;
+const ADMIN_AUDIENCES = ['Parents', 'Students', 'Teachers', 'All'] as const;
 
 type Notice = {
   id: string;
@@ -41,6 +42,12 @@ type CircularPayload = {
   audience: string;
   message_body: string;
 };
+
+function normalizeClassLabel(raw?: string): string {
+  const cleaned = (raw || '').trim();
+  if (!cleaned) return '';
+  return cleaned.toLowerCase().startsWith('class ') ? cleaned.slice(6).trim() : cleaned;
+}
 
 function audienceBadgeVariant(audience: string) {
   const norm = audience.toLowerCase();
@@ -94,7 +101,7 @@ function CommunicationHub({
   if (isTeacher) {
     return (
       <VFPageContainer className="overflow-hidden">
-        <CircularsBoard scope={scope} readOnly />
+        <CircularsBoard scope={scope} isTeacher />
       </VFPageContainer>
     );
   }
@@ -129,7 +136,7 @@ function CommunicationHub({
   );
 }
 
-function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[]; readOnly?: boolean }) {
+function CircularsBoard({ scope, isTeacher = false }: { scope: (string | null)[]; isTeacher?: boolean }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const addNotification = useGlobalStore((s) => s.addNotification);
@@ -142,7 +149,7 @@ function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[];
 
   const [circularNumber, setCircularNumber] = useState('');
   const [title, setTitle] = useState('');
-  const [audience, setAudience] = useState('All');
+  const [audience, setAudience] = useState(isTeacher ? '' : 'All');
   const [messageBody, setMessageBody] = useState('');
 
   const list = useQuery({
@@ -151,10 +158,34 @@ function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[];
     queryFn: async ({ signal }) => extractApiList<Notice>(await apiClient.get(path, { signal })),
   });
 
+  // For teachers, fetch their assigned classes from timetable to strictly limit audience choices
+  const teacherClassesQuery = useQuery({
+    queryKey: [API_ENDPOINTS.TIMETABLE.ENTRIES, 'comm-classes', ...scope],
+    enabled: isTeacher,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const rows = extractApiList<{ class_section_label?: string }>(
+        await apiClient.get(API_ENDPOINTS.TIMETABLE.ENTRIES, { signal }),
+      );
+      return Array.from(
+        new Set(rows.map((r) => normalizeClassLabel(r.class_section_label)).filter(Boolean)),
+      ).sort();
+    },
+  });
+
+  const teacherAudienceOptions = useMemo(
+    () =>
+      (teacherClassesQuery.data ?? []).map((cls) => ({
+        label: t(`Class ${cls} Students`, `कक्षा ${cls} के विद्यार्थी`),
+        value: `Class ${cls} Students`,
+      })),
+    [teacherClassesQuery.data, lang],
+  );
+
   const resetForm = () => {
     setCircularNumber('');
     setTitle('');
-    setAudience('All');
+    setAudience(isTeacher ? teacherAudienceOptions[0]?.value || '' : 'All');
     setMessageBody('');
     setFormError(null);
   };
@@ -163,6 +194,9 @@ function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[];
     setFormError(null);
     if (!circularNumber.trim()) {
       setCircularNumber(`CIR-${new Date().getFullYear()}-${String((list.data?.length || 0) + 1).padStart(3, '0')}`);
+    }
+    if (isTeacher && !audience && teacherAudienceOptions.length > 0) {
+      setAudience(teacherAudienceOptions[0].value);
     }
     setIsComposeOpen(true);
   };
@@ -177,8 +211,10 @@ function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[];
       resetForm();
       await list.refetch();
       addNotification({
-        title: t('Circular Published', 'सूचना प्रकाशित हुई'),
-        description: t('Your circular is now live for the selected audience.', 'सूचना चुने हुए समूह के लिए प्रकाशित हो गई है।'),
+        title: t('Announcement Sent', 'घोषणा भेजी गई'),
+        description: isTeacher
+          ? t('Sent to students in your selected class.', 'आपकी चुनी हुई कक्षा के विद्यार्थियों को भेजा गया।')
+          : t('Your circular is now live for the selected audience.', 'सूचना चुने हुए समूह के लिए प्रकाशित हो गई है।'),
         type: 'success',
       });
     },
@@ -208,8 +244,15 @@ function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[];
     if (!payload.title) return t('Title is required.', 'शीर्षक आवश्यक है।');
     if (payload.title.length > 200)
       return t('Title must be 200 characters or fewer.', 'शीर्षक 200 अक्षरों से अधिक नहीं होना चाहिए।');
-    if (!VALID_AUDIENCES.includes(payload.audience as (typeof VALID_AUDIENCES)[number]))
+    if (isTeacher) {
+      if (!teacherAudienceOptions.some((o) => o.value === payload.audience))
+        return t(
+          'Select one of your assigned classes.',
+          'कृपया अपनी आवंटित कक्षा चुनें।',
+        );
+    } else if (!ADMIN_AUDIENCES.includes(payload.audience as (typeof ADMIN_AUDIENCES)[number])) {
       return t('Please select an audience.', 'कृपया प्राप्तकर्ता समूह चुनें।');
+    }
     if (!payload.message_body)
       return t('Message body is required.', 'संदेश आवश्यक है।');
     return null;
@@ -254,11 +297,11 @@ function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[];
             size="sm"
             value={search}
             onSearch={setSearch}
-            placeholder={t('Search circulars...', 'सूचनाएँ खोजें...')}
+            placeholder={t('Search announcements...', 'घोषणाएँ खोजें...')}
             showShortcut={false}
             className="max-w-xs"
           />
-          {!readOnly && (
+          {!isTeacher && (
             <VFSelect
               size="sm"
               aria-label={t('Filter by audience', 'प्राप्तकर्ता फ़िल्टर')}
@@ -286,17 +329,15 @@ function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[];
           >
             {t('Refresh', 'रीफ़्रेश')}
           </VFButton>
-          {!readOnly && (
-            <VFButton
-              size="sm"
-              variant="primary"
-              className="h-8 rounded-[4px] font-bold"
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-              onClick={openCompose}
-            >
-              {t('New Circular', 'नई सूचना')}
-            </VFButton>
-          )}
+          <VFButton
+            size="sm"
+            variant="primary"
+            className="h-8 rounded-[4px] font-bold"
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+            onClick={openCompose}
+          >
+            {isTeacher ? t('New Announcement', 'नई घोषणा') : t('New Circular', 'नई सूचना')}
+          </VFButton>
         </div>
       </VFPageToolbar>
 
@@ -326,26 +367,22 @@ function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[];
           <VFEmptyState
             compact
             icon={<Megaphone className="h-5 w-5" />}
-            title={t('No circulars found', 'कोई सूचना नहीं मिली')}
+            title={t('No announcements found', 'कोई सूचना नहीं मिली')}
             description={
-              readOnly
+              isTeacher
                 ? t(
-                    'Official announcements and circulars shared with teachers will appear here.',
-                    'शिक्षकों के साथ साझा की गई आधिकारिक घोषणाएँ और सूचनाएँ यहाँ दिखाई देंगी।',
+                    'Official circulars for teachers and announcements sent to your classes will appear here.',
+                    'शिक्षकों के लिए आधिकारिक सूचनाएँ और आपकी कक्षाओं को भेजी गई घोषणाएँ यहाँ दिखेंगी।',
                   )
                 : t(
                     'Publish a circular to notify parents, students, or teachers.',
                     'अभिभावकों, विद्यार्थियों या शिक्षकों को सूचित करने के लिए नई सूचना प्रकाशित करें।',
                   )
             }
-            primaryAction={
-              readOnly
-                ? undefined
-                : {
-                    label: t('New Circular', 'नई सूचना'),
-                    onClick: openCompose,
-                  }
-            }
+            primaryAction={{
+              label: isTeacher ? t('New Announcement', 'नई घोषणा') : t('New Circular', 'नई सूचना'),
+              onClick: openCompose,
+            }}
           />
         )}
 
@@ -389,126 +426,166 @@ function CircularsBoard({ scope, readOnly = false }: { scope: (string | null)[];
         )}
       </div>
 
-      {!readOnly && (
-        <>
-          <VFDrawer
-            isOpen={isComposeOpen}
-            onClose={() => {
-              setIsComposeOpen(false);
-              setFormError(null);
+      <VFDrawer
+        isOpen={isComposeOpen}
+        onClose={() => {
+          setIsComposeOpen(false);
+          setFormError(null);
+        }}
+        title={
+          isTeacher
+            ? t('Send Class Announcement', 'कक्षा घोषणा भेजें')
+            : t('New In-App Circular', 'नई ऐप सूचना')
+        }
+        description={
+          isTeacher
+            ? t(
+                'Limited strictly to students in your assigned classes.',
+                'केवल आपकी आवंटित कक्षाओं के विद्यार्थियों तक सीमित।',
+              )
+            : t(
+                'Broadcast an official announcement to parents, students, or teachers.',
+                'अभिभावकों, विद्यार्थियों या शिक्षकों के लिए आधिकारिक सूचना जारी करें।',
+              )
+        }
+        className="max-w-md"
+        bodyClassName="p-4 sm:p-5"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton
+              variant="outline"
+              size="sm"
+              className="rounded-[4px]"
+              onClick={() => {
+                setIsComposeOpen(false);
+                setFormError(null);
+              }}
+            >
+              {t('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton
+              variant="primary"
+              size="sm"
+              className="rounded-[4px] font-bold"
+              disabled={publish.isPending || (isTeacher && teacherAudienceOptions.length === 0)}
+              onClick={() => handleRequestPublish()}
+            >
+              {isTeacher ? t('Send to Students', 'विद्यार्थियों को भेजें') : t('Publish Circular', 'प्रकाशित करें')}
+            </VFButton>
+          </div>
+        }
+      >
+        <form noValidate onSubmit={handleRequestPublish} className="space-y-3.5">
+          <VFInput
+            label={t('Notice Number *', 'सूचना क्रमांक *')}
+            value={circularNumber}
+            maxLength={50}
+            onChange={(e) => {
+              setCircularNumber(e.target.value);
+              if (formError) setFormError(null);
             }}
-            title={t('New In-App Circular', 'नई ऐप सूचना')}
-            description={t(
-              'Broadcast an official announcement to parents, students, or teachers.',
-              'अभिभावकों, विद्यार्थियों या शिक्षकों के लिए आधिकारिक सूचना जारी करें।',
-            )}
-            className="max-w-md"
-            bodyClassName="p-4 sm:p-5"
-            footerActions={
-              <div className="flex items-center justify-end gap-2 w-full">
-                <VFButton
-                  variant="outline"
-                  size="sm"
-                  className="rounded-[4px]"
-                  onClick={() => {
-                    setIsComposeOpen(false);
-                    setFormError(null);
-                  }}
-                >
-                  {t('Cancel', 'रद्द करें')}
-                </VFButton>
-                <VFButton
-                  variant="primary"
-                  size="sm"
-                  className="rounded-[4px] font-bold"
-                  disabled={publish.isPending}
-                  onClick={() => handleRequestPublish()}
-                >
-                  {t('Publish Circular', 'प्रकाशित करें')}
-                </VFButton>
-              </div>
+            placeholder="CIR-2026-001"
+          />
+          <VFInput
+            label={t('Title *', 'शीर्षक *')}
+            value={title}
+            maxLength={200}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (formError) setFormError(null);
+            }}
+            placeholder={
+              isTeacher
+                ? t('e.g. Bring Geometry Box Tomorrow', 'जैसे: कल ज्योमेट्री बॉक्स लाएं')
+                : t('e.g. Staff Meeting Schedule', 'जैसे: शिक्षक बैठक सूचना')
             }
-          >
-            <form noValidate onSubmit={handleRequestPublish} className="space-y-3.5">
-              <VFInput
-                label={t('Circular Number *', 'सूचना क्रमांक *')}
-                value={circularNumber}
-                maxLength={50}
-                onChange={(e) => {
-                  setCircularNumber(e.target.value);
-                  if (formError) setFormError(null);
-                }}
-                placeholder="CIR-2026-001"
-              />
-              <VFInput
-                label={t('Title *', 'शीर्षक *')}
-                value={title}
-                maxLength={200}
-                onChange={(e) => {
-                  setTitle(e.target.value);
-                  if (formError) setFormError(null);
-                }}
-                placeholder={t('e.g. Staff Meeting Schedule', 'जैसे: शिक्षक बैठक सूचना')}
-              />
+          />
+          {isTeacher ? (
+            <div className="space-y-1.5">
               <VFSelect
-                label={t('Audience *', 'प्राप्तकर्ता *')}
+                label={t('Send To (Your Assigned Classes Only) *', 'प्राप्तकर्ता (केवल आपकी कक्षाएं) *')}
                 size="sm"
                 value={audience}
                 onChange={(e) => {
                   setAudience(String(e.target.value));
                   if (formError) setFormError(null);
                 }}
-                options={[
-                  { label: t('Everyone (All)', 'सभी'), value: 'All' },
-                  { label: t('Teachers', 'शिक्षक'), value: 'Teachers' },
-                  { label: t('Parents', 'अभिभावक'), value: 'Parents' },
-                  { label: t('Students', 'विद्यार्थी'), value: 'Students' },
-                ]}
+                placeholder={t('Select class students', 'कक्षा के विद्यार्थी चुनें')}
+                options={teacherAudienceOptions}
               />
-              <VFTextarea
-                label={t('Message *', 'संदेश *')}
-                rows={6}
-                value={messageBody}
-                onChange={(e) => {
-                  setMessageBody(e.target.value);
-                  if (formError) setFormError(null);
-                }}
-                placeholder={t(
-                  'Write the full announcement message here...',
-                  'पूरी घोषणा का संदेश यहाँ लिखें...',
-                )}
-              />
-              {formError && (
-                <p
-                  role="alert"
-                  className="text-xs font-medium text-destructive bg-rose-50 border border-rose-200 rounded-[4px] px-3 py-2"
-                >
-                  {formError}
+              {teacherClassesQuery.isPending && (
+                <p className="text-[11px] text-muted-foreground">
+                  {t('Loading your assigned classes…', 'आपकी कक्षाएं लोड हो रही हैं…')}
                 </p>
               )}
-            </form>
-          </VFDrawer>
-
-          <VFConfirmDialog
-            isOpen={Boolean(pendingPayload)}
-            onClose={() => setPendingPayload(null)}
-            onConfirm={() => {
-              if (pendingPayload) publish.mutate(pendingPayload);
+              {!teacherClassesQuery.isPending && teacherAudienceOptions.length === 0 && (
+                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-[4px] px-2.5 py-1.5">
+                  {t(
+                    'No classes are assigned in your timetable yet. Contact the school admin.',
+                    'आपके टाइमटेबल में अभी कोई कक्षा आवंटित नहीं है।',
+                  )}
+                </p>
+              )}
+            </div>
+          ) : (
+            <VFSelect
+              label={t('Audience *', 'प्राप्तकर्ता *')}
+              size="sm"
+              value={audience}
+              onChange={(e) => {
+                setAudience(String(e.target.value));
+                if (formError) setFormError(null);
+              }}
+              options={[
+                { label: t('Everyone (All)', 'सभी'), value: 'All' },
+                { label: t('Teachers', 'शिक्षक'), value: 'Teachers' },
+                { label: t('Parents', 'अभिभावक'), value: 'Parents' },
+                { label: t('Students', 'विद्यार्थी'), value: 'Students' },
+              ]}
+            />
+          )}
+          <VFTextarea
+            label={t('Message *', 'संदेश *')}
+            rows={6}
+            value={messageBody}
+            onChange={(e) => {
+              setMessageBody(e.target.value);
+              if (formError) setFormError(null);
             }}
-            title={t('Publish Circular?', 'सूचना प्रकाशित करें?')}
-            description={
-              pendingPayload
-                ? t(
-                    `Send "${pendingPayload.title}" (${pendingPayload.circular_number}) to ${pendingPayload.audience}?`,
-                    `"${pendingPayload.title}" (${pendingPayload.circular_number}) को ${pendingPayload.audience} समूह को भेजें?`,
-                  )
-                : ''
-            }
-            confirmLabel={t('Publish Now', 'अभी प्रकाशित करें')}
-            isLoading={publish.isPending}
+            placeholder={t(
+              'Write the full announcement message here...',
+              'पूरी घोषणा का संदेश यहाँ लिखें...',
+            )}
           />
-        </>
-      )}
+          {formError && (
+            <p
+              role="alert"
+              className="text-xs font-medium text-destructive bg-rose-50 border border-rose-200 rounded-[4px] px-3 py-2"
+            >
+              {formError}
+            </p>
+          )}
+        </form>
+      </VFDrawer>
+
+      <VFConfirmDialog
+        isOpen={Boolean(pendingPayload)}
+        onClose={() => setPendingPayload(null)}
+        onConfirm={() => {
+          if (pendingPayload) publish.mutate(pendingPayload);
+        }}
+        title={isTeacher ? t('Send to Class Students?', 'विद्यार्थियों को भेजें?') : t('Publish Circular?', 'सूचना प्रकाशित करें?')}
+        description={
+          pendingPayload
+            ? t(
+                `Send "${pendingPayload.title}" (${pendingPayload.circular_number}) to ${pendingPayload.audience}?`,
+                `"${pendingPayload.title}" (${pendingPayload.circular_number}) को ${pendingPayload.audience} को भेजें?`,
+              )
+            : ''
+        }
+        confirmLabel={isTeacher ? t('Send Now', 'अभी भेजें') : t('Publish Now', 'अभी प्रकाशित करें')}
+        isLoading={publish.isPending}
+      />
     </div>
   );
 }

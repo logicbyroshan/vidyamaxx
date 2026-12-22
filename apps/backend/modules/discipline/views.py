@@ -1,4 +1,4 @@
-from django.db.models import F
+from django.db.models import F, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -172,18 +172,67 @@ class CircularBroadcastListCreateView(APIView):
     serializer_class = CircularBroadcastSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsInstitutionalStaffOrAdmin()]
+
+    @staticmethod
+    def _normalize_class_label(value: str) -> str:
+        s = (value or "").strip()
+        if s.lower().endswith(" students"):
+            s = s[:-9].strip()
+        if s.lower().startswith("class "):
+            s = s[6:].strip()
+        return s
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         qs = CircularBroadcast.objects.for_school(request.school.id)
         if membership.user_type == UserType.STAFF:
-            qs = qs.filter(status__iexact="Published", audience__in=["All", "Teachers", "Staff", "Faculty"])
+            qs = qs.filter(
+                Q(status__iexact="Published", audience__in=["All", "Teachers", "Staff", "Faculty"])
+                | Q(created_by_id=membership.user_id)
+            )
         payload = CircularBroadcastSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        if membership.user_type == UserType.STAFF:
+            from modules.timetable.models import TimetableEntry
+
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            allowed_map = {}
+            if teacher_name:
+                for lbl in (
+                    TimetableEntry.objects.for_school(request.school.id)
+                    .filter(teacher_name__iexact=teacher_name)
+                    .values_list("class_section_label", flat=True)
+                ):
+                    norm = self._normalize_class_label(lbl)
+                    if norm:
+                        allowed_map[norm.lower()] = norm
+            req_norm = self._normalize_class_label(request.data.get("audience", ""))
+            matched = allowed_map.get(req_norm.lower()) if req_norm else None
+            if not matched:
+                raise PermissionDenied(
+                    "Teachers can only send announcements to students in their assigned classes."
+                )
+            data = request.data.copy()
+            data["audience"] = f"Class {matched} Students"
+            data["channel"] = "In-App"
+            data["status"] = "Published"
+            serializer = CircularBroadcastSerializer(data=data)
+            serializer.is_valid(raise_exception=True)
+            circ = serializer.save(
+                school=request.school,
+                branch=getattr(request, "branch", None),
+                created_by_id=membership.user_id,
+            )
+            payload = CircularBroadcastSerializer(circ).data
+            return Response({"success": True, "data": payload}, status=status.HTTP_201_CREATED)
+
+        if not HasWorkDivisionAccess().has_permission(request, self):
+            raise PermissionDenied("You do not have permission to publish school-wide circulars.")
+
         serializer = CircularBroadcastSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         circ = serializer.save(
