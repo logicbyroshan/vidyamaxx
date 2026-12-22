@@ -26,6 +26,14 @@ export interface DiagramAsset {
   dataUrl: string;
 }
 
+export interface EditableDiagramMeta {
+  kind: 'custom-shape';
+  shape: 'triangle' | 'rectangle' | 'circle' | 'axes';
+  labelA: string;
+  labelB: string;
+  labelC: string;
+}
+
 function svgToDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}`;
 }
@@ -264,7 +272,7 @@ export const BUILTIN_DIAGRAMS: DiagramAsset[] = [
   },
 ];
 
-function buildCustomMathSvg(
+export function buildCustomMathSvg(
   shape: 'triangle' | 'rectangle' | 'circle' | 'axes',
   labelA: string,
   labelB: string,
@@ -336,10 +344,12 @@ export function DiagramLibraryDrawer({
   isOpen,
   onClose,
   onInsert,
+  initialMeta,
 }: {
   isOpen: boolean;
   onClose: () => void;
-  onInsert: (dataUrl: string, caption: string) => void;
+  onInsert: (dataUrl: string, caption: string, meta?: EditableDiagramMeta) => void;
+  initialMeta?: EditableDiagramMeta | null;
 }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
@@ -352,6 +362,18 @@ export function DiagramLibraryDrawer({
   const [labelA, setLabelA] = React.useState('a = 4 cm');
   const [labelB, setLabelB] = React.useState('b = 3 cm');
   const [labelC, setLabelC] = React.useState('c = 5 cm');
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    if (initialMeta && initialMeta.kind === 'custom-shape') {
+      setTab('create');
+      setShape(initialMeta.shape);
+      setLabelA(initialMeta.labelA);
+      setLabelB(initialMeta.labelB);
+      setLabelC(initialMeta.labelC);
+    }
+  }, [isOpen, initialMeta]);
+
   const customPreview = React.useMemo(
     () => buildCustomMathSvg(shape, labelA, labelB, labelC),
     [shape, labelA, labelB, labelC],
@@ -599,11 +621,17 @@ export function DiagramLibraryDrawer({
               size="sm"
               leftIcon={<Check className="h-3.5 w-3.5" />}
               onClick={() => {
-                onInsert(customPreview, `${shape} diagram`);
+                onInsert(customPreview, `${shape} diagram`, {
+                  kind: 'custom-shape',
+                  shape,
+                  labelA,
+                  labelB,
+                  labelC,
+                });
                 onClose();
               }}
             >
-              {t('Insert Diagram', 'डायग्राम जोड़ें')}
+              {initialMeta ? t('Update Diagram', 'डायग्राम अपडेट करें') : t('Insert Diagram', 'डायग्राम जोड़ें')}
             </VFButton>
           </div>
         </div>

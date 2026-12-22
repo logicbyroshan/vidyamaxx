@@ -32,6 +32,7 @@ import {
   ExternalLink,
   CheckCircle2,
   Link2,
+  X,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/teaching')({
@@ -82,6 +83,27 @@ function generateJitsiUrl(title: string, classLabel: string): string {
   return `https://meet.jit.si/VidyaFloww-${slug}-${rand}`;
 }
 
+function getEmbeddableJitsiUrl(url: string, displayName: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'meet.jit.si' || host.endsWith('.jit.si')) {
+      const cleanRoom = parsed.pathname.replace(/^\/+/, '');
+      if (!cleanRoom) return null;
+      const hash = [
+        'config.prejoinPageEnabled=false',
+        'config.disableDeepLinking=true',
+        'interfaceConfig.SHOW_JITSI_WATERMARK=false',
+        `userInfo.displayName=${encodeURIComponent(displayName || 'Teacher')}`,
+      ].join('&');
+      return `${parsed.origin}/${cleanRoom}#${hash}`;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function formatDateTimeDisplay(iso: string): string {
   if (!iso) return 'Unscheduled';
   const d = new Date(iso);
@@ -130,6 +152,7 @@ function TeachingPage() {
   const [isNewLiveOpen, setIsNewLiveOpen] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState<LessonPlanItem | null>(null);
   const [deleteLiveTarget, setDeleteLiveTarget] = React.useState<LiveClassSessionItem | null>(null);
+  const [activeMeetingSession, setActiveMeetingSession] = React.useState<LiveClassSessionItem | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
   const [isDeletingLive, setIsDeletingLive] = React.useState(false);
 
@@ -417,14 +440,17 @@ function TeachingPage() {
         await apiClient.patch(API_ENDPOINTS.TEACHING.ONLINE_CLASS_DETAIL(session.id), {
           status: 'Live',
         });
+        const updated = { ...session, status: 'Live' as const };
         setLiveSessions((prev) =>
-          prev.map((s) => (s.id === session.id ? { ...s, status: 'Live' } : s))
+          prev.map((s) => (s.id === session.id ? updated : s))
         );
+        setActiveMeetingSession(updated);
+        return;
       } catch {
         // Still allow opening the room even if status update fails transiently
       }
     }
-    window.open(safeUrl, '_blank', 'noopener,noreferrer');
+    setActiveMeetingSession(session);
   };
 
   const handleUpdateLiveStatus = async (
@@ -915,10 +941,97 @@ function TeachingPage() {
       )}
 
       {/* ──────────────────────────────────────────────────────────────────────────
-          TAB 3: LIVE CLASSES (Online Teaching Rooms)
+          TAB 3: LIVE CLASSES (Online Teaching Rooms — Embedded Jitsi Meet)
           ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'live' && (
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden pb-1">
+          {activeMeetingSession ? (() => {
+            const embedUrl = getEmbeddableJitsiUrl(
+              activeMeetingSession.meetingUrl,
+              currentUser?.full_name || activeMeetingSession.teacherName || 'Teacher',
+            );
+            return (
+              <div className="flex-1 min-h-0 flex flex-col bg-white border border-border rounded-[4px] overflow-hidden">
+                <div className="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 flex-wrap shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-rose-600 text-[11px] font-bold tracking-wide uppercase shrink-0">
+                      <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                      LIVE
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-bold truncate">{activeMeetingSession.title}</p>
+                      <p className="text-[11px] text-slate-300 truncate">
+                        {activeMeetingSession.classLabel} · {activeMeetingSession.subject}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2.5 text-xs rounded-[4px] bg-white/10 text-white border-white/25 hover:bg-white/20"
+                      leftIcon={<ExternalLink className="h-3 w-3" />}
+                      onClick={() => window.open(activeMeetingSession.meetingUrl, '_blank', 'noopener,noreferrer')}
+                    >
+                      {isHindi ? 'नई टैब में खोलें' : 'Open in New Tab'}
+                    </VFButton>
+                    <VFButton
+                      size="sm"
+                      variant="primary"
+                      className="h-7 px-2.5 text-xs rounded-[4px] font-bold bg-emerald-600 hover:bg-emerald-700 border-emerald-600"
+                      leftIcon={<CheckCircle2 className="h-3 w-3" />}
+                      onClick={async () => {
+                        await handleUpdateLiveStatus(activeMeetingSession, 'Completed');
+                        setActiveMeetingSession(null);
+                      }}
+                    >
+                      {isHindi ? 'क्लास समाप्त करें' : 'End Class'}
+                    </VFButton>
+                    <button
+                      type="button"
+                      onClick={() => setActiveMeetingSession(null)}
+                      className="h-7 w-7 rounded-[4px] bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center cursor-pointer"
+                      title={isHindi ? 'रूम बंद करें' : 'Close Room'}
+                    >
+                      <X className="h-3.5 w-3.5 text-white" />
+                    </button>
+                  </div>
+                </div>
+
+                {embedUrl ? (
+                  <iframe
+                    src={embedUrl}
+                    title={activeMeetingSession.title}
+                    className="flex-1 w-full min-h-[420px] border-0 bg-slate-950"
+                    allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
+                    allowFullScreen
+                  />
+                ) : (
+                  <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center bg-slate-50">
+                    <Video className="h-8 w-8 text-primary" />
+                    <h3 className="text-sm font-bold text-foreground">
+                      {isHindi
+                        ? 'यह बाहरी मीटिंग लिंक सीधे एम्बेड नहीं हो सकता'
+                        : 'This external meeting link cannot be embedded'}
+                    </h3>
+                    <p className="text-xs text-muted-foreground max-w-md">
+                      {isHindi
+                        ? 'Google Meet / Zoom सुरक्षा कारणों से iframe को ब्लॉक करते हैं। आप इसे नई टैब में खोल सकते हैं, या इन-ऐप मीटिंग के लिए Jitsi रूम का उपयोग करें।'
+                        : 'Providers like Google Meet and Zoom block iframe embedding. Open it in a new tab below, or generate a Jitsi room for in-app live classes.'}
+                    </p>
+                    <VFButton
+                      size="sm"
+                      leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
+                      onClick={() => window.open(activeMeetingSession.meetingUrl, '_blank', 'noopener,noreferrer')}
+                    >
+                      {isHindi ? 'नई टैब में मीटिंग खोलें' : 'Open Meeting in New Tab'}
+                    </VFButton>
+                  </div>
+                )}
+              </div>
+            );
+          })() : (
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
           {filteredLiveSessions.length === 0 ? (
             <VFEmptyState
               compact
@@ -945,6 +1058,7 @@ function TeachingPage() {
                       : session.status === 'Cancelled'
                         ? 'danger'
                         : 'default';
+                const isJitsi = Boolean(getEmbeddableJitsiUrl(session.meetingUrl, 'Teacher'));
                 return (
                   <div
                     key={session.id}
@@ -974,6 +1088,11 @@ function TeachingPage() {
                         <Clock className="h-3.5 w-3.5 text-primary" />
                         {session.durationMinutes} {isHindi ? 'मिनट' : 'mins'}
                       </span>
+                      {isJitsi && (
+                        <VFBadge variant="secondary" className="text-[10px] h-5 px-1.5 rounded-[3px]">
+                          {isHindi ? 'इन-ऐप वीडियो' : 'In-App Meet'}
+                        </VFBadge>
+                      )}
                     </div>
 
                     {session.meetingUrl && (
@@ -989,13 +1108,13 @@ function TeachingPage() {
                           size="sm"
                           variant={session.status === 'Completed' ? 'outline' : 'primary'}
                           className="h-8 rounded-[4px] font-bold"
-                          leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
+                          leftIcon={isJitsi ? <Video className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
                           onClick={() => handleStartOrJoinLive(session)}
                         >
                           {session.status === 'Live'
                             ? isHindi ? 'क्लास में जुड़ें' : 'Join Live'
                             : session.status === 'Completed'
-                              ? isHindi ? 'लिंक खोलें' : 'Open Link'
+                              ? isHindi ? 'रूम खोलें' : 'Open Room'
                               : isHindi ? 'लाइव शुरू करें' : 'Start Live'}
                         </VFButton>
                         {session.status !== 'Completed' && (
@@ -1025,6 +1144,8 @@ function TeachingPage() {
                 );
               })}
             </div>
+          )}
+          </div>
           )}
         </div>
       )}

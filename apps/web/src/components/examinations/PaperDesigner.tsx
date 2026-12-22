@@ -9,7 +9,6 @@ import {
   VFEmptyState,
   VFFormLabel,
   VFInput,
-  VFSelect,
   VFTextarea,
   cn,
 } from '@vidyafloww/ui';
@@ -21,11 +20,14 @@ import {
   ArrowUp,
   Check,
   Copy,
+  Eye,
+  EyeOff,
   FilePlus2,
   FileText,
   FolderOpen,
   ImagePlus,
   ListOrdered,
+  Pencil,
   Plus,
   Printer,
   Save,
@@ -33,9 +35,11 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../../stores/globalStore';
 import { useTranslation } from '../../hooks/useTranslation';
-import { DiagramLibraryDrawer } from './DiagramLibraryDrawer';
+import { DiagramLibraryDrawer, type EditableDiagramMeta } from './DiagramLibraryDrawer';
 
 type DesignerStep = 1 | 2 | 3;
+type ImagePlacement = 'below' | 'above' | 'side';
+type ImageAlign = 'left' | 'center' | 'right';
 
 interface PaperQuestion {
   id: string;
@@ -45,12 +49,17 @@ interface PaperQuestion {
   imageUrl?: string;
   imageCaption?: string;
   imageWidthPct?: number;
+  imagePlacement?: ImagePlacement;
+  imageAlign?: ImageAlign;
+  diagramMeta?: EditableDiagramMeta;
 }
 
 interface PaperFormatOptions {
+  fontFamily: 'serif' | 'sans';
   fontSize: 'compact' | 'standard' | 'large';
   spacing: 'tight' | 'normal' | 'spacious';
-  imageAlign: 'center' | 'left';
+  margin: 'narrow' | 'normal' | 'wide';
+  imageAlign: ImageAlign;
   showRollNo: boolean;
   showInstructions: boolean;
   showSections: boolean;
@@ -78,8 +87,10 @@ const DEFAULT_INSTRUCTIONS =
   '1. All questions are compulsory.\n2. Marks are indicated against each question.\n3. Draw neat labeled diagrams wherever required.';
 
 const DEFAULT_FORMAT: PaperFormatOptions = {
+  fontFamily: 'serif',
   fontSize: 'standard',
   spacing: 'normal',
+  margin: 'normal',
   imageAlign: 'center',
   showRollNo: true,
   showInstructions: true,
@@ -126,7 +137,10 @@ function normalizePaper(raw: Partial<SavedPaperDraft>, fallbackId?: string): Sav
     marks: Math.max(0.5, Number(q.marks) || 1),
     imageUrl: q.imageUrl,
     imageCaption: q.imageCaption,
-    imageWidthPct: q.imageWidthPct,
+    imageWidthPct: q.imageWidthPct ?? 45,
+    imagePlacement: q.imagePlacement || 'below',
+    imageAlign: q.imageAlign,
+    diagramMeta: q.diagramMeta,
   }));
   return {
     id: raw.id || fallbackId || `paper-${Date.now()}`,
@@ -186,9 +200,11 @@ export function PaperDesigner() {
     return existing[0] ? normalizePaper(existing[0]) : makeEmptyPaper();
   });
   const [step, setStep] = React.useState<DesignerStep>(1);
+  const [showPreview, setShowPreview] = React.useState(true);
   const [isDirty, setIsDirty] = React.useState(false);
   const [step1Error, setStep1Error] = React.useState<string | null>(null);
   const [diagramTargetId, setDiagramTargetId] = React.useState<string | null>(null);
+  const [diagramEditMeta, setDiagramEditMeta] = React.useState<EditableDiagramMeta | null>(null);
   const [isLibraryOpen, setIsLibraryOpen] = React.useState(false);
   const [deletePaperTarget, setDeletePaperTarget] = React.useState<SavedPaperDraft | null>(null);
 
@@ -229,21 +245,26 @@ export function PaperDesigner() {
     setIsDirty(true);
   };
 
-  const addQuestion = (sectionOverride?: string) => {
-    const targetSection =
-      sectionOverride || draft.questions[draft.questions.length - 1]?.section || 'Section A';
-    setDraft((prev) => ({
-      ...prev,
-      questions: [
-        ...prev.questions,
-        {
-          id: `q-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          section: targetSection,
-          prompt: '',
-          marks: 3,
-        },
-      ],
-    }));
+  const addQuestion = (sectionOverride?: string, insertAfterIndex?: number) => {
+    setDraft((prev) => {
+      const refIdx =
+        insertAfterIndex !== undefined ? insertAfterIndex : prev.questions.length - 1;
+      const targetSection =
+        sectionOverride || prev.questions[refIdx]?.section || 'Section A';
+      const nextItem: PaperQuestion = {
+        id: `q-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        section: targetSection,
+        prompt: '',
+        marks: 3,
+      };
+      const copy = [...prev.questions];
+      if (insertAfterIndex !== undefined && insertAfterIndex >= 0 && insertAfterIndex < copy.length) {
+        copy.splice(insertAfterIndex + 1, 0, nextItem);
+      } else {
+        copy.push(nextItem);
+      }
+      return { ...prev, questions: copy };
+    });
     setIsDirty(true);
   };
 
@@ -396,34 +417,63 @@ export function PaperDesigner() {
     setDeletePaperTarget(null);
   };
 
+  const openDiagramPicker = (question: PaperQuestion, editValues = false) => {
+    setDiagramTargetId(question.id);
+    setDiagramEditMeta(editValues && question.diagramMeta ? question.diagramMeta : null);
+  };
+
+  // Exact shared typography & spacing values for 1:1 preview ↔ print parity
   const fontPx =
     draft.format.fontSize === 'compact' ? 12 : draft.format.fontSize === 'large' ? 15 : 13.5;
   const questionGapPx =
-    draft.format.spacing === 'tight' ? 10 : draft.format.spacing === 'spacious' ? 22 : 16;
+    draft.format.spacing === 'tight' ? 10 : draft.format.spacing === 'spacious' ? 24 : 16;
+  const marginMm =
+    draft.format.margin === 'narrow' ? 10 : draft.format.margin === 'wide' ? 22 : 16;
+  const previewPaddingPx =
+    draft.format.margin === 'narrow' ? 20 : draft.format.margin === 'wide' ? 44 : 30;
+  const fontCss =
+    draft.format.fontFamily === 'sans'
+      ? '"Mukta", system-ui, -apple-system, sans-serif'
+      : '"Times New Roman", Georgia, serif';
 
   const buildPrintHtml = (): string => {
     let currentSec = '';
-    const alignStyle = draft.format.imageAlign === 'left' ? 'left' : 'center';
     const bodyHtml = draft.questions
       .map((q, idx) => {
         const secHtml =
           draft.format.showSections && q.section && q.section !== currentSec
             ? ((currentSec = q.section),
-              `<h3 style="margin:18px 0 10px;padding-bottom:3px;border-bottom:1px solid #888;font-size:${fontPx - 0.5}px;text-transform:uppercase;letter-spacing:.5px;">${escapeHtml(q.section)}</h3>`)
+              `<h3 style="margin:18px 0 10px;padding-bottom:3px;border-bottom:1px solid #888;font-size:${Math.max(11, fontPx - 0.5)}px;text-transform:uppercase;letter-spacing:.5px;font-family:system-ui,sans-serif;">${escapeHtml(q.section)}</h3>`)
             : '';
-        const imgHtml = q.imageUrl
-          ? `<div style="margin:8px 0;text-align:${alignStyle};">
-              <img src="${escapeHtml(q.imageUrl)}" alt="${escapeHtml(q.imageCaption || '')}" style="max-width:${q.imageWidthPct || 45}%;max-height:210px;object-fit:contain;" />
-              ${q.imageCaption ? `<div style="font-size:11px;color:#555;margin-top:2px;">Fig: ${escapeHtml(q.imageCaption)}</div>` : ''}
+
+        const effectiveAlign = q.imageAlign || draft.format.imageAlign;
+        const effectiveWidth = q.imageWidthPct || 45;
+        const placement = q.imagePlacement || 'below';
+
+        const imgBlock = q.imageUrl
+          ? `<div style="margin:${placement === 'side' ? '0' : '8px 0'};text-align:${effectiveAlign};${placement === 'side' ? `width:${Math.min(55, Math.max(22, effectiveWidth))}%;flex-shrink:0;` : ''}">
+              <img src="${escapeHtml(q.imageUrl)}" alt="${escapeHtml(q.imageCaption || '')}" style="max-width:${placement === 'side' ? '100%' : `${effectiveWidth}%`};max-height:220px;object-fit:contain;display:inline-block;" />
+              ${q.imageCaption ? `<div style="font-size:11px;color:#555;margin-top:2px;font-family:system-ui,sans-serif;">Fig: ${escapeHtml(q.imageCaption)}</div>` : ''}
             </div>`
           : '';
+
+        const promptHtml = `<div style="display:flex;justify-content:space-between;gap:12px;font-size:${fontPx}px;line-height:1.5;flex:1;">
+            <div><strong>Q${idx + 1}.</strong> ${escapeHtml(q.prompt || '(Question text)')}</div>
+            <strong style="white-space:nowrap;">[${formatTotalMarks(Number(q.marks) || 0)}]</strong>
+          </div>`;
+
+        if (q.imageUrl && placement === 'side') {
+          return `${secHtml}
+            <div style="margin-bottom:${questionGapPx}px;page-break-inside:avoid;display:flex;align-items:flex-start;gap:14px;">
+              ${promptHtml}
+              ${imgBlock}
+            </div>`;
+        }
         return `${secHtml}
           <div style="margin-bottom:${questionGapPx}px;page-break-inside:avoid;">
-            <div style="display:flex;justify-content:space-between;gap:12px;font-size:${fontPx}px;line-height:1.5;">
-              <div><strong>Q${idx + 1}.</strong> ${escapeHtml(q.prompt || '(Question text)')}</div>
-              <strong style="white-space:nowrap;">[${formatTotalMarks(Number(q.marks) || 0)}]</strong>
-            </div>
-            ${imgHtml}
+            ${placement === 'above' ? imgBlock : ''}
+            ${promptHtml}
+            ${placement === 'below' ? imgBlock : ''}
           </div>`;
       })
       .join('');
@@ -439,8 +489,8 @@ export function PaperDesigner() {
           <meta charset="utf-8" />
           <title>${escapeHtml(draft.title || 'Exam Paper')}</title>
           <style>
-            @page { size: A4; margin: 16mm; }
-            body { font-family: "Times New Roman", Georgia, serif; color: #111; max-width: 780px; margin: 0 auto; }
+            @page { size: A4; margin: ${marginMm}mm; }
+            body { font-family: ${fontCss}; color: #111; max-width: 780px; margin: 0 auto; }
           </style>
         </head>
         <body>
@@ -537,6 +587,10 @@ export function PaperDesigner() {
     { id: 3, label: t('3. Format & Print', '3. फ़ॉर्मेट और प्रिंट'), icon: <Printer className="h-3.5 w-3.5" /> },
   ];
 
+  const activeDiagramQuestion = diagramTargetId
+    ? draft.questions.find((q) => q.id === diagramTargetId)
+    : undefined;
+
   let previewSection = '';
 
   return (
@@ -577,6 +631,15 @@ export function PaperDesigner() {
             size="sm"
             variant="outline"
             className="h-8 rounded-[4px]"
+            leftIcon={showPreview ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            onClick={() => setShowPreview((v) => !v)}
+          >
+            {showPreview ? t('Hide Preview', 'प्रीव्यू छुपाएं') : t('Show Preview', 'प्रीव्यू देखें')}
+          </VFButton>
+          <VFButton
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-[4px]"
             leftIcon={<FolderOpen className="h-3.5 w-3.5" />}
             onClick={() => setIsLibraryOpen(true)}
           >
@@ -611,10 +674,20 @@ export function PaperDesigner() {
         </div>
       </div>
 
-      {/* ── Full-Width Split Workspace: Step Editor | Live A4 Preview ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 flex-1 min-h-0 overflow-hidden">
+      {/* ── Split Workspace: Step Editor | Toggleable Live A4 Preview ── */}
+      <div
+        className={cn(
+          'grid gap-3 flex-1 min-h-0 overflow-hidden',
+          showPreview ? 'grid-cols-1 xl:grid-cols-12' : 'grid-cols-1',
+        )}
+      >
         {/* LEFT COLUMN: Active Step Editor (scrolls independently) */}
-        <div className="xl:col-span-6 min-h-0 overflow-y-auto no-scrollbar pr-0.5 space-y-3 pb-2">
+        <div
+          className={cn(
+            'min-h-0 overflow-y-auto no-scrollbar pr-0.5 space-y-3 pb-2',
+            showPreview && 'xl:col-span-6',
+          )}
+        >
           {/* STEP 1: Paper Details */}
           {step === 1 && (
             <VFCard bodyClassName="p-4 space-y-4">
@@ -624,8 +697,8 @@ export function PaperDesigner() {
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {t(
-                    'Fill in the heading details — see the live A4 paper update on the right.',
-                    'शीर्षक विवरण भरें — दाईं ओर लाइव A4 पेपर तुरंत अपडेट होगा।',
+                    'Fill in the heading details — toggle Live Preview anytime in the top bar.',
+                    'शीर्षक विवरण भरें — ऊपर दिए गए बटन से कभी भी लाइव प्रीव्यू देखें या छुपाएं।',
                   )}
                 </p>
               </div>
@@ -724,18 +797,18 @@ export function PaperDesigner() {
             </VFCard>
           )}
 
-          {/* STEP 2: Add Questions */}
+          {/* STEP 2: Add Questions & Diagram Positioning */}
           {step === 2 && (
             <div className="space-y-2.5">
               <div className="bg-white border border-border rounded-[4px] p-3 flex items-center justify-between gap-2 flex-wrap">
                 <div>
                   <h3 className="text-sm font-bold text-foreground">
-                    {t('Step 2 — Add Questions & Diagrams', 'चरण 2 — प्रश्न और डायग्राम जोड़ें')}
+                    {t('Step 2 — Questions & Diagrams', 'चरण 2 — प्रश्न और डायग्राम')}
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     {t(
-                      'Group by section, set marks (auto-summed), and attach diagrams.',
-                      'सेक्शन में बाँटें, अंक सेट करें (कुल अपने-आप जुड़ेंगे), और डायग्राम जोड़ें।',
+                      'Insert questions anywhere, move sections, edit diagram values, resize, and choose placement.',
+                      'कहीं भी प्रश्न जोड़ें, सेक्शन बदलें, डायग्राम वैल्यू एडिट करें, आकार और स्थान तय करें।',
                     )}
                   </p>
                 </div>
@@ -776,139 +849,239 @@ export function PaperDesigner() {
                 />
               ) : (
                 <div className="space-y-2.5">
-                  {draft.questions.map((q, idx) => (
-                    <VFCard key={q.id} bodyClassName="p-3 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2 flex-1 min-w-[180px]">
-                          <span className="font-mono text-xs font-black px-2 py-0.5 rounded-[3px] bg-slate-100 border border-border shrink-0">
-                            Q{idx + 1}
-                          </span>
-                          <input
-                            type="text"
-                            value={q.section}
-                            onChange={(e) => updateQuestion(q.id, { section: e.target.value })}
-                            placeholder="Section A"
-                            className="h-7 px-2.5 rounded-[4px] border border-border text-xs font-semibold bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary w-40"
-                          />
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <span className="text-[11px] font-semibold text-muted-foreground mr-0.5">
-                            {t('Marks:', 'अंक:')}
-                          </span>
-                          <input
-                            type="number"
-                            min={0.5}
-                            max={100}
-                            step={0.5}
-                            value={q.marks}
-                            onChange={(e) =>
-                              updateQuestion(q.id, { marks: Math.max(0.5, Number(e.target.value) || 1) })
-                            }
-                            className="h-7 w-14 px-1.5 rounded-[4px] border border-border font-mono text-xs font-bold text-center"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => moveQuestion(idx, -1)}
-                            disabled={idx === 0}
-                            className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer"
-                            title={t('Move up', 'ऊपर करें')}
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => moveQuestion(idx, 1)}
-                            disabled={idx === draft.questions.length - 1}
-                            className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer"
-                            title={t('Move down', 'नीचे करें')}
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => duplicateQuestion(idx)}
-                            className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 flex items-center justify-center cursor-pointer"
-                            title={t('Duplicate question', 'कॉपी बनाएं')}
-                          >
-                            <Copy className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removeQuestion(q.id)}
-                            className="h-7 w-7 rounded-[4px] border border-rose-200 text-rose-700 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
-                            title={t('Remove question', 'प्रश्न हटाएं')}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <VFTextarea
-                        rows={2}
-                        value={q.prompt}
-                        onChange={(e) => updateQuestion(q.id, { prompt: e.target.value })}
-                        placeholder={t('Write your question here…', 'यहाँ प्रश्न लिखें…')}
-                      />
-
-                      {q.imageUrl && (
-                        <div className="flex items-center gap-3 p-2 rounded-[4px] border border-border bg-slate-50">
-                          <img
-                            src={q.imageUrl}
-                            alt={q.imageCaption || 'Diagram'}
-                            className="h-14 w-20 object-contain bg-white border border-border/60 rounded-[3px] p-0.5 shrink-0"
-                          />
-                          <div className="flex-1 min-w-0 space-y-1.5">
+                  {draft.questions.map((q, idx) => {
+                    const currentWidth = q.imageWidthPct ?? 45;
+                    const currentPlacement = q.imagePlacement || 'below';
+                    const currentAlign = q.imageAlign || draft.format.imageAlign;
+                    return (
+                      <VFCard key={q.id} bodyClassName="p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+                            <span className="font-mono text-xs font-black px-2 py-0.5 rounded-[3px] bg-slate-100 border border-border shrink-0">
+                              Q{idx + 1}
+                            </span>
                             <input
                               type="text"
-                              value={q.imageCaption || ''}
-                              onChange={(e) => updateQuestion(q.id, { imageCaption: e.target.value })}
-                              placeholder={t('Diagram caption', 'डायग्राम कैप्शन')}
-                              className="h-7 w-full px-2 rounded-[4px] border border-border text-xs bg-white"
+                              value={q.section}
+                              onChange={(e) => updateQuestion(q.id, { section: e.target.value })}
+                              placeholder="Section A"
+                              className="h-7 px-2.5 rounded-[4px] border border-border text-xs font-semibold bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary w-40"
                             />
-                            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                              <span>{t('Size:', 'आकार:')}</span>
-                              <VFSelect
-                                size="sm"
-                                wrapperClassName="w-24"
-                                value={String(q.imageWidthPct || 45)}
-                                onChange={(e) =>
-                                  updateQuestion(q.id, { imageWidthPct: Number(e.target.value) })
-                                }
-                                options={[
-                                  { label: t('Small', 'छोटा'), value: '30' },
-                                  { label: t('Medium', 'मध्यम'), value: '45' },
-                                  { label: t('Large', 'बड़ा'), value: '70' },
-                                ]}
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateQuestion(q.id, { imageUrl: undefined, imageCaption: undefined })
-                                }
-                                className="text-rose-700 hover:underline font-semibold ml-auto cursor-pointer"
-                              >
-                                {t('Remove', 'हटाएं')}
-                              </button>
-                            </div>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <span className="text-[11px] font-semibold text-muted-foreground mr-0.5">
+                              {t('Marks:', 'अंक:')}
+                            </span>
+                            <input
+                              type="number"
+                              min={0.5}
+                              max={100}
+                              step={0.5}
+                              value={q.marks}
+                              onChange={(e) =>
+                                updateQuestion(q.id, { marks: Math.max(0.5, Number(e.target.value) || 1) })
+                              }
+                              className="h-7 w-14 px-1.5 rounded-[4px] border border-border font-mono text-xs font-bold text-center"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => moveQuestion(idx, -1)}
+                              disabled={idx === 0}
+                              className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                              title={t('Move up', 'ऊपर करें')}
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveQuestion(idx, 1)}
+                              disabled={idx === draft.questions.length - 1}
+                              className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                              title={t('Move down', 'नीचे करें')}
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => duplicateQuestion(idx)}
+                              className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                              title={t('Duplicate question', 'कॉपी बनाएं')}
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeQuestion(q.id)}
+                              className="h-7 w-7 rounded-[4px] border border-rose-200 text-rose-700 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                              title={t('Remove question', 'प्रश्न हटाएं')}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           </div>
                         </div>
-                      )}
 
-                      <div className="flex items-center gap-2">
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2.5 text-xs rounded-[4px]"
-                          leftIcon={<ImagePlus className="h-3.5 w-3.5 text-primary" />}
-                          onClick={() => setDiagramTargetId(q.id)}
-                        >
-                          {q.imageUrl
-                            ? t('Change Diagram', 'डायग्राम बदलें')
-                            : t('Add Diagram / Image', 'डायग्राम / चित्र जोड़ें')}
-                        </VFButton>
-                      </div>
-                    </VFCard>
-                  ))}
+                        <VFTextarea
+                          rows={2}
+                          value={q.prompt}
+                          onChange={(e) => updateQuestion(q.id, { prompt: e.target.value })}
+                          placeholder={t('Write your question here…', 'यहाँ प्रश्न लिखें…')}
+                        />
+
+                        {q.imageUrl && (
+                          <div className="p-2.5 rounded-[4px] border border-border bg-slate-50 space-y-2.5">
+                            <div className="flex items-start gap-3">
+                              <img
+                                src={q.imageUrl}
+                                alt={q.imageCaption || 'Diagram'}
+                                className="h-16 w-24 object-contain bg-white border border-border/60 rounded-[3px] p-1 shrink-0"
+                              />
+                              <div className="flex-1 min-w-0 space-y-2">
+                                <input
+                                  type="text"
+                                  value={q.imageCaption || ''}
+                                  onChange={(e) => updateQuestion(q.id, { imageCaption: e.target.value })}
+                                  placeholder={t('Diagram caption (e.g. Fig. 1: Triangle ABC)', 'डायग्राम कैप्शन')}
+                                  className="h-7 w-full px-2 rounded-[4px] border border-border text-xs bg-white"
+                                />
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  {q.diagramMeta?.kind === 'custom-shape' && (
+                                    <VFButton
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 px-2 text-[11px] rounded-[4px]"
+                                      leftIcon={<Pencil className="h-3 w-3 text-primary" />}
+                                      onClick={() => openDiagramPicker(q, true)}
+                                    >
+                                      {t('Edit Values', 'वैल्यू बदलें')}
+                                    </VFButton>
+                                  )}
+                                  <VFButton
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2 text-[11px] rounded-[4px]"
+                                    leftIcon={<ImagePlus className="h-3 w-3" />}
+                                    onClick={() => openDiagramPicker(q, false)}
+                                  >
+                                    {t('Replace', 'बदलें')}
+                                  </VFButton>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateQuestion(q.id, {
+                                        imageUrl: undefined,
+                                        imageCaption: undefined,
+                                        diagramMeta: undefined,
+                                      })
+                                    }
+                                    className="text-[11px] text-rose-700 hover:underline font-semibold ml-auto cursor-pointer"
+                                  >
+                                    {t('Remove', 'हटाएं')}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Width slider + Placement + Alignment */}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-border/70">
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                                  <span>{t('Width', 'चौड़ाई')}</span>
+                                  <span className="font-mono">{currentWidth}%</span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={20}
+                                  max={100}
+                                  step={5}
+                                  value={currentWidth}
+                                  onChange={(e) =>
+                                    updateQuestion(q.id, { imageWidthPct: Number(e.target.value) })
+                                  }
+                                  className="w-full accent-primary cursor-pointer"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <span className="block text-[11px] font-semibold text-slate-700">
+                                  {t('Position', 'स्थान')}
+                                </span>
+                                <div className="grid grid-cols-3 gap-1">
+                                  {([
+                                    { id: 'above', label: t('Top', 'ऊपर') },
+                                    { id: 'below', label: t('Below', 'नीचे') },
+                                    { id: 'side', label: t('Side', 'बगल') },
+                                  ] as const).map((pos) => (
+                                    <button
+                                      key={pos.id}
+                                      type="button"
+                                      onClick={() => updateQuestion(q.id, { imagePlacement: pos.id })}
+                                      className={cn(
+                                        'h-6 rounded-[3px] border text-[10px] font-bold cursor-pointer',
+                                        currentPlacement === pos.id
+                                          ? 'bg-primary text-white border-primary'
+                                          : 'bg-white text-slate-600 border-border hover:bg-slate-100',
+                                      )}
+                                    >
+                                      {pos.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="space-y-1">
+                                <span className="block text-[11px] font-semibold text-slate-700">
+                                  {t('Align', 'संरेखण')}
+                                </span>
+                                <div className="grid grid-cols-3 gap-1">
+                                  {([
+                                    { id: 'left', label: t('Left', 'बाएँ') },
+                                    { id: 'center', label: t('Ctr', 'मध्य') },
+                                    { id: 'right', label: t('Right', 'दाएँ') },
+                                  ] as const).map((al) => (
+                                    <button
+                                      key={al.id}
+                                      type="button"
+                                      onClick={() => updateQuestion(q.id, { imageAlign: al.id })}
+                                      className={cn(
+                                        'h-6 rounded-[3px] border text-[10px] font-bold cursor-pointer',
+                                        currentAlign === al.id
+                                          ? 'bg-primary text-white border-primary'
+                                          : 'bg-white text-slate-600 border-border hover:bg-slate-100',
+                                      )}
+                                    >
+                                      {al.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2.5 text-xs rounded-[4px]"
+                            leftIcon={<ImagePlus className="h-3.5 w-3.5 text-primary" />}
+                            onClick={() => openDiagramPicker(q, false)}
+                          >
+                            {q.imageUrl
+                              ? t('Change Diagram', 'डायग्राम बदलें')
+                              : t('Add Diagram / Image', 'डायग्राम / चित्र जोड़ें')}
+                          </VFButton>
+                          <button
+                            type="button"
+                            onClick={() => addQuestion(q.section, idx)}
+                            className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                          >
+                            <Plus className="h-3 w-3" />
+                            {t('Insert Q below', 'इसके नीचे प्रश्न जोड़ें')}
+                          </button>
+                        </div>
+                      </VFCard>
+                    );
+                  })}
                 </div>
               )}
 
@@ -954,10 +1127,34 @@ export function PaperDesigner() {
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {t(
-                    'Customize spacing and header elements while checking the live A4 sheet.',
-                    'लाइव A4 शीट देखते हुए स्पेसिंग और हेडर सेटिंग बदलें।',
+                    'All formatting updates both the live preview and the printed A4 PDF identically.',
+                    'सभी फ़ॉर्मेटिंग बदलाव लाइव प्रीव्यू और प्रिंटेड A4 PDF दोनों में एक जैसे दिखते हैं।',
                   )}
                 </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <VFFormLabel className="mb-0">{t('Font Style', 'फ़ॉन्ट शैली')}</VFFormLabel>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { id: 'serif', label: t('Classic Exam (Serif)', 'क्लासिक परीक्षा (Serif)') },
+                    { id: 'sans', label: t('Clean Modern (Sans)', 'आधुनिक (Sans / Mukta)') },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateFormat('fontFamily', opt.id)}
+                      className={cn(
+                        'h-9 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
+                        draft.format.fontFamily === opt.id
+                          ? 'bg-primary text-white border-primary'
+                          : 'bg-white text-foreground border-border hover:bg-slate-50',
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -985,37 +1182,65 @@ export function PaperDesigner() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <VFFormLabel className="mb-0">{t('Question Spacing', 'प्रश्नों के बीच दूरी')}</VFFormLabel>
-                <div className="grid grid-cols-3 gap-2">
-                  {([
-                    { id: 'tight', label: t('Tight', 'कम') },
-                    { id: 'normal', label: t('Normal', 'सामान्य') },
-                    { id: 'spacious', label: t('Spacious', 'ज़्यादा') },
-                  ] as const).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => updateFormat('spacing', opt.id)}
-                      className={cn(
-                        'h-9 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
-                        draft.format.spacing === opt.id
-                          ? 'bg-primary text-white border-primary'
-                          : 'bg-white text-foreground border-border hover:bg-slate-50',
-                      )}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <VFFormLabel className="mb-0">{t('Question Spacing', 'प्रश्नों के बीच दूरी')}</VFFormLabel>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([
+                      { id: 'tight', label: t('Tight', 'कम') },
+                      { id: 'normal', label: t('Normal', 'सामान्य') },
+                      { id: 'spacious', label: t('Wide', 'ज़्यादा') },
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => updateFormat('spacing', opt.id)}
+                        className={cn(
+                          'h-9 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
+                          draft.format.spacing === opt.id
+                            ? 'bg-primary text-white border-primary'
+                            : 'bg-white text-foreground border-border hover:bg-slate-50',
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <VFFormLabel className="mb-0">{t('Page Margins', 'पेज मार्जिन')}</VFFormLabel>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([
+                      { id: 'narrow', label: t('Narrow', 'कम') },
+                      { id: 'normal', label: t('Normal', 'सामान्य') },
+                      { id: 'wide', label: t('Wide', 'ज़्यादा') },
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => updateFormat('margin', opt.id)}
+                        className={cn(
+                          'h-9 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
+                          draft.format.margin === opt.id
+                            ? 'bg-primary text-white border-primary'
+                            : 'bg-white text-foreground border-border hover:bg-slate-50',
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <VFFormLabel className="mb-0">{t('Diagram Alignment', 'डायग्राम संरेखण')}</VFFormLabel>
-                <div className="grid grid-cols-2 gap-2">
+                <VFFormLabel className="mb-0">{t('Default Diagram Alignment', 'डायग्राम डिफ़ॉल्ट संरेखण')}</VFFormLabel>
+                <div className="grid grid-cols-3 gap-2">
                   {([
-                    { id: 'center', label: t('Center', 'केंद्र') },
                     { id: 'left', label: t('Left', 'बाएँ') },
+                    { id: 'center', label: t('Center', 'केंद्र') },
+                    { id: 'right', label: t('Right', 'दाएँ') },
                   ] as const).map((opt) => (
                     <button
                       key={opt.id}
@@ -1114,74 +1339,104 @@ export function PaperDesigner() {
           )}
         </div>
 
-        {/* RIGHT COLUMN: Always-Visible Live A4 Paper Preview */}
-        <div className="xl:col-span-6 min-h-0 flex flex-col bg-slate-100/80 border border-border rounded-[4px] overflow-hidden">
-          <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between gap-2 text-[11px] text-muted-foreground shrink-0">
-            <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-700">
-              <FileText className="h-3.5 w-3.5 text-primary" />
-              {t('Live A4 Paper Preview', 'लाइव A4 पेपर प्रीव्यू')}
-            </span>
-            <span className="font-mono font-bold text-foreground">
-              {draft.questions.length} Q · {formatTotalMarks(totalMarks)} {t('marks', 'अंक')}
-            </span>
-          </div>
+        {/* RIGHT COLUMN: Toggleable Live A4 Paper Preview */}
+        {showPreview && (
+          <div className="xl:col-span-6 min-h-0 flex flex-col bg-slate-100/80 border border-border rounded-[4px] overflow-hidden">
+            <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between gap-2 text-[11px] text-muted-foreground shrink-0">
+              <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-700">
+                <FileText className="h-3.5 w-3.5 text-primary" />
+                {t('Live A4 Paper Preview', 'लाइव A4 पेपर प्रीव्यू')}
+              </span>
+              <span className="font-mono font-bold text-foreground">
+                {draft.questions.length} Q · {formatTotalMarks(totalMarks)} {t('marks', 'अंक')}
+              </span>
+            </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4 flex justify-center">
-            <div className="w-full max-w-[680px] min-h-[700px] h-fit bg-white border border-slate-300 shadow-sm rounded-[2px] p-6 sm:p-8 text-slate-900 font-serif space-y-3">
-              {/* Paper Letterhead */}
-              <div className="space-y-2 border-b-2 border-slate-900 pb-2.5">
-                <div className="text-center">
-                  <p className="text-base sm:text-lg font-black uppercase tracking-wide">
-                    {schoolProfile.name || 'VidyaFloww Academy'}
-                  </p>
-                  <p className="text-sm font-bold mt-0.5">
-                    {draft.title || t('Examination Paper', 'परीक्षा प्रश्न पत्र')}
-                  </p>
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4 flex justify-center">
+              <div
+                style={{
+                  fontFamily: fontCss,
+                  padding: `${previewPaddingPx}px`,
+                }}
+                className="w-full max-w-[680px] min-h-[700px] h-fit bg-white border border-slate-300 shadow-sm rounded-[2px] text-slate-900 space-y-3"
+              >
+                {/* Paper Letterhead */}
+                <div className="space-y-2 border-b-2 border-slate-900 pb-2.5">
+                  <div className="text-center">
+                    <p className="text-base sm:text-lg font-black uppercase tracking-wide">
+                      {schoolProfile.name || 'VidyaFloww Academy'}
+                    </p>
+                    <p className="text-sm font-bold mt-0.5">
+                      {draft.title || t('Examination Paper', 'परीक्षा प्रश्न पत्र')}
+                    </p>
+                  </div>
+                  <div className="flex justify-between flex-wrap gap-2 text-xs font-semibold pt-1">
+                    <span>Class: {draft.classNameLabel || '—'}</span>
+                    <span>Subject: {draft.subject || '—'}</span>
+                    <span>Time: {draft.timeAllowed || '—'}</span>
+                    <span>Max Marks: {formatTotalMarks(totalMarks)}</span>
+                  </div>
+                  <div className="flex justify-between text-xs">
+                    <span>Date: {draft.examDate || '—'}</span>
+                    {draft.format.showRollNo && <span>Roll No.: _____________</span>}
+                  </div>
                 </div>
-                <div className="flex justify-between flex-wrap gap-2 text-xs font-semibold pt-1">
-                  <span>Class: {draft.classNameLabel || '—'}</span>
-                  <span>Subject: {draft.subject || '—'}</span>
-                  <span>Time: {draft.timeAllowed || '—'}</span>
-                  <span>Max Marks: {formatTotalMarks(totalMarks)}</span>
-                </div>
-                <div className="flex justify-between text-xs">
-                  <span>Date: {draft.examDate || '—'}</span>
-                  {draft.format.showRollNo && <span>Roll No.: _____________</span>}
-                </div>
-              </div>
 
-              {/* Instructions */}
-              {draft.format.showInstructions && draft.instructions.trim() && (
-                <div className="border border-slate-400 p-2.5 text-[11.5px] whitespace-pre-wrap leading-relaxed">
-                  <strong>General Instructions:</strong>
-                  {'\n'}
-                  {draft.instructions}
-                </div>
-              )}
+                {/* Instructions */}
+                {draft.format.showInstructions && draft.instructions.trim() && (
+                  <div className="border border-slate-400 p-2.5 text-[11.5px] whitespace-pre-wrap leading-relaxed">
+                    <strong>General Instructions:</strong>
+                    {'\n'}
+                    {draft.instructions}
+                  </div>
+                )}
 
-              {/* Questions */}
-              <div style={{ fontSize: `${fontPx}px` }} className="pt-1">
-                {draft.questions.length === 0 ? (
-                  <p className="text-center text-xs text-slate-400 font-sans py-10">
-                    {t('Add questions in Step 2 to preview them here.', 'प्रीव्यू देखने के लिए चरण 2 में प्रश्न जोड़ें।')}
-                  </p>
-                ) : (
-                  draft.questions.map((q, idx) => {
-                    const showSec =
-                      draft.format.showSections && q.section && q.section !== previewSection;
-                    if (showSec) previewSection = q.section;
-                    return (
-                      <div
-                        key={q.id}
-                        style={{ marginBottom: `${questionGapPx}px` }}
-                        className="space-y-1.5"
-                      >
-                        {showSec && (
-                          <p className="font-sans font-bold uppercase tracking-wider text-xs border-b border-slate-300 pb-0.5 pt-2">
-                            {q.section}
-                          </p>
-                        )}
-                        <div className="flex justify-between gap-3 leading-relaxed">
+                {/* Questions */}
+                <div style={{ fontSize: `${fontPx}px` }} className="pt-1">
+                  {draft.questions.length === 0 ? (
+                    <p className="text-center text-xs text-slate-400 font-sans py-10">
+                      {t('Add questions in Step 2 to preview them here.', 'प्रीव्यू देखने के लिए चरण 2 में प्रश्न जोड़ें।')}
+                    </p>
+                  ) : (
+                    draft.questions.map((q, idx) => {
+                      const showSec =
+                        draft.format.showSections && q.section && q.section !== previewSection;
+                      if (showSec) previewSection = q.section;
+                      const effAlign = q.imageAlign || draft.format.imageAlign;
+                      const effWidth = q.imageWidthPct ?? 45;
+                      const placement = q.imagePlacement || 'below';
+                      const alignClass =
+                        effAlign === 'left'
+                          ? 'text-left'
+                          : effAlign === 'right'
+                            ? 'text-right'
+                            : 'text-center';
+
+                      const diagramEl = q.imageUrl ? (
+                        <div
+                          className={cn(placement === 'side' ? 'shrink-0' : 'py-1', alignClass)}
+                          style={
+                            placement === 'side'
+                              ? { width: `${Math.min(55, Math.max(22, effWidth))}%` }
+                              : undefined
+                          }
+                        >
+                          <img
+                            src={q.imageUrl}
+                            alt={q.imageCaption || 'Diagram'}
+                            style={{ maxWidth: placement === 'side' ? '100%' : `${effWidth}%` }}
+                            className="inline-block max-h-44 object-contain"
+                          />
+                          {q.imageCaption && (
+                            <p className="text-[11px] text-slate-600 font-sans mt-0.5">
+                              Fig: {q.imageCaption}
+                            </p>
+                          )}
+                        </div>
+                      ) : null;
+
+                      const promptEl = (
+                        <div className="flex justify-between gap-3 leading-relaxed flex-1 min-w-0">
                           <span>
                             <strong>Q{idx + 1}.</strong>{' '}
                             {q.prompt || (
@@ -1192,41 +1447,47 @@ export function PaperDesigner() {
                           </span>
                           <strong className="shrink-0">[{formatTotalMarks(Number(q.marks) || 0)}]</strong>
                         </div>
-                        {q.imageUrl && (
-                          <div
-                            className={cn(
-                              'py-1',
-                              draft.format.imageAlign === 'left' ? 'text-left' : 'text-center',
-                            )}
-                          >
-                            <img
-                              src={q.imageUrl}
-                              alt={q.imageCaption || 'Diagram'}
-                              style={{ maxWidth: `${q.imageWidthPct || 45}%` }}
-                              className="inline-block max-h-40 object-contain"
-                            />
-                            {q.imageCaption && (
-                              <p className="text-[11px] text-slate-600 font-sans mt-0.5">
-                                Fig: {q.imageCaption}
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
+                      );
+
+                      return (
+                        <div
+                          key={q.id}
+                          style={{ marginBottom: `${questionGapPx}px` }}
+                          className="space-y-1.5"
+                        >
+                          {showSec && (
+                            <p className="font-sans font-bold uppercase tracking-wider text-xs border-b border-slate-300 pb-0.5 pt-2">
+                              {q.section}
+                            </p>
+                          )}
+                          {placement === 'side' && q.imageUrl ? (
+                            <div className="flex items-start gap-3">
+                              {promptEl}
+                              {diagramEl}
+                            </div>
+                          ) : (
+                            <>
+                              {placement === 'above' && diagramEl}
+                              {promptEl}
+                              {placement === 'below' && diagramEl}
+                            </>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Footer */}
+                {draft.format.showFooter && draft.format.footerText.trim() && (
+                  <div className="pt-4 mt-6 border-t border-slate-300 text-center text-xs font-bold tracking-wider">
+                    {draft.format.footerText}
+                  </div>
                 )}
               </div>
-
-              {/* Footer */}
-              {draft.format.showFooter && draft.format.footerText.trim() && (
-                <div className="pt-4 mt-6 border-t border-slate-300 text-center text-xs font-bold tracking-wider">
-                  {draft.format.footerText}
-                </div>
-              )}
             </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* ── Saved Papers Drawer ── */}
@@ -1310,13 +1571,19 @@ export function PaperDesigner() {
       {/* ── Diagram Library Drawer ── */}
       <DiagramLibraryDrawer
         isOpen={Boolean(diagramTargetId)}
-        onClose={() => setDiagramTargetId(null)}
-        onInsert={(dataUrl, caption) => {
+        initialMeta={diagramEditMeta}
+        onClose={() => {
+          setDiagramTargetId(null);
+          setDiagramEditMeta(null);
+        }}
+        onInsert={(dataUrl, caption, meta) => {
           if (diagramTargetId) {
             updateQuestion(diagramTargetId, {
               imageUrl: dataUrl,
               imageCaption: caption,
-              imageWidthPct: 45,
+              imageWidthPct: activeDiagramQuestion?.imageWidthPct ?? 45,
+              imagePlacement: activeDiagramQuestion?.imagePlacement || 'below',
+              diagramMeta: meta,
             });
           }
         }}
