@@ -7,6 +7,8 @@ import {
   VFBadge,
   VFButton,
   VFDataTable,
+  VFEmptyState,
+  VFSearchBar,
   VFSelect,
   VFInput,
   VFDatePicker,
@@ -31,6 +33,8 @@ import {
   Megaphone,
   Clock,
   ShieldCheck,
+  ArrowLeft,
+  ArrowRight,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -999,7 +1003,9 @@ function AcademicsPage() {
     document.title = (isHindi ? 'अकादमिक्स' : 'Academics') + ' \u2013 VidyaFloww';
   }, [isHindi]);
 
-  // Selected Class & Views
+  // Selected Class & Views (starts on Classes directory hub)
+  const [openedClassId, setOpenedClassId] = React.useState<string | null>(null);
+  const [classSearch, setClassSearch] = React.useState('');
   const [selectedClassId, setSelectedClassId] = React.useState<string>('Class 10');
   const [activeView, setActiveView] = React.useState<'subjects' | 'overview' | 'class-teacher' | 'discussions'>('subjects');
   const [classesData, setClassesData] = React.useState<Record<string, ClassProfile>>(INITIAL_CLASSES);
@@ -1916,124 +1922,323 @@ function AcademicsPage() {
       : []),
   ];
 
+  const openClassCard = (classId: string, initialTab: 'subjects' | 'class-teacher' = 'subjects') => {
+    setSelectedClassId(classId);
+    setOpenedClassId(classId);
+    setActiveView(initialTab);
+  };
+
+  const getClassOverallProgress = (cls: ClassProfile, clsId: string): { done: number; total: number; pct: number } => {
+    let done = 0;
+    let total = 0;
+    for (const sub of cls.subjects) {
+      const saved = syllabusMap[`${clsId}::${sub.code}`];
+      const chs = saved
+        ? saved
+        : sub.book?.chapters?.length
+          ? sub.book.chapters.map((ch, idx) => ({ id: `ch-${idx}`, title: ch, completed: false }))
+          : Array.from({ length: Math.min(sub.syllabusChapters || 5, 12) }, (_, idx) => ({
+              id: `ch-${idx}`,
+              title: `Chapter ${idx + 1}`,
+              completed: false,
+            }));
+      done += chs.filter((c) => c.completed).length;
+      total += chs.length;
+    }
+    return { done, total, pct: total > 0 ? Math.round((done / total) * 100) : 0 };
+  };
+
+  const filteredClassCards = classOptions
+    .map((opt) => ({
+      opt,
+      profile: classesData[opt.value] || INITIAL_CLASSES[opt.value] || INITIAL_CLASSES['Class 10'],
+    }))
+    .filter(({ opt, profile }) => {
+      const q = classSearch.trim().toLowerCase();
+      if (!q) return true;
+      return [opt.label, profile.className, profile.stage, profile.classMentor, ...profile.sections]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* ──────────────────────────────────────────────────────────────────────────
-          SINGLE UNIFIED HEADER TOOLBAR
-          ────────────────────────────────────────────────────────────────────────── */}
-      <VFPageToolbar>
-        {/* Left: Class Selector + View Switcher */}
-        <div className="flex flex-wrap items-center gap-2">
-          <VFSelect
-            size="sm"
-            value={selectedClassId}
-            onChange={(e) => setSelectedClassId(String(e.target.value))}
-            options={classOptions}
-            wrapperClassName="w-56 sm:w-64"
-          />
+      {!openedClassId ? (
+        /* ──────────────────────────────────────────────────────────────────────────
+           LEVEL 1: CLASSES DIRECTORY (Main /academics Landing Page)
+           ────────────────────────────────────────────────────────────────────────── */
+        <>
+          <VFPageToolbar>
+            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+              <VFSearchBar
+                size="sm"
+                showShortcut={false}
+                value={classSearch}
+                onSearch={setClassSearch}
+                placeholder={isHindi ? 'कक्षा, सेक्शन या मेंटर खोजें...' : 'Search classes, sections, or mentors...'}
+                className="max-w-xs"
+              />
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <VFBadge variant="outline" className="font-mono text-xs h-7 px-2.5 rounded-[4px]">
+                {filteredClassCards.length} {isHindi ? 'कक्षाएँ' : filteredClassCards.length === 1 ? 'Class' : 'Classes'}
+              </VFBadge>
+            </div>
+          </VFPageToolbar>
 
-          <div className="h-5 w-[1px] bg-border/80 hidden sm:block" />
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+            {filteredClassCards.length === 0 ? (
+              <VFEmptyState
+                icon={<BookOpen className="h-5 w-5" />}
+                title={isHindi ? 'कोई कक्षा नहीं मिली' : 'No classes found'}
+                description={
+                  isHindi
+                    ? 'आपकी खोज से मेल खाने वाली कोई कक्षा नहीं मिली।'
+                    : 'No classes match your search criteria.'
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {filteredClassCards.map(({ opt, profile }) => {
+                  const isCt = isClassTeacherForProfile(profile);
+                  const owned = getOwnedSectionLabels(profile);
+                  const prog = getClassOverallProgress(profile, opt.value);
+                  const mineCount = isTeacher
+                    ? profile.subjects.filter((s) => canTeacherEditSubject(s, opt.value)).length
+                    : profile.subjects.length;
 
-          {/* View Tab Switchers */}
-          <div className="flex items-center gap-1 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80">
-            <button
-              type="button"
-              onClick={() => setActiveView('subjects')}
-              className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeView === 'subjects'
-                  ? 'bg-white text-foreground shadow-xs border border-border/70'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              {isHindi ? 'सब्जेक्ट्स' : 'Subjects'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('overview')}
-              className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeView === 'overview'
-                  ? 'bg-white text-foreground shadow-xs border border-border/70'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Grid className="h-3.5 w-3.5" />
-              {isHindi ? 'ओवरव्यू' : 'Overview'}
-            </button>
-            {isClassTeacherOfSelected && (
-              <button
-                type="button"
-                onClick={() => setActiveView('class-teacher')}
-                className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  activeView === 'class-teacher'
-                    ? 'bg-white text-primary shadow-xs border border-primary/40'
-                    : 'text-primary/80 hover:text-primary'
-                }`}
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
-              </button>
+                  return (
+                    <div
+                      key={opt.value}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => openClassCard(opt.value, 'subjects')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openClassCard(opt.value, 'subjects');
+                        }
+                      }}
+                      className="bg-white border border-border rounded-[4px] p-4 flex flex-col gap-3 hover:border-primary/70 hover:bg-orange-50/15 transition-colors cursor-pointer text-left group"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-base font-bold text-foreground truncate group-hover:text-primary transition-colors">
+                            {isHindi ? profile.hindiClassName : profile.className}
+                          </h3>
+                          <p className="text-xs text-muted-foreground truncate mt-0.5">
+                            {profile.stage}
+                          </p>
+                        </div>
+                        {isCt && (
+                          <VFBadge variant="primary" className="text-[10px] h-5 px-2 rounded-[3px] shrink-0">
+                            <ShieldCheck className="h-3 w-3 mr-1" />
+                            {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
+                          </VFBadge>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                        <VFBadge variant="outline" className="font-mono h-5 px-2 rounded-[3px]">
+                          {profile.sections.length} {isHindi ? 'सेक्शन' : profile.sections.length === 1 ? 'Section' : 'Sections'}
+                        </VFBadge>
+                        <VFBadge variant="default" className="font-mono h-5 px-2 rounded-[3px]">
+                          {profile.subjects.length} {isHindi ? 'विषय' : 'Subjects'}
+                        </VFBadge>
+                        <VFBadge variant="default" className="font-mono h-5 px-2 rounded-[3px]">
+                          {profile.room}
+                        </VFBadge>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-muted-foreground font-medium">
+                            {isHindi ? 'सिलेबस प्रगति' : 'Syllabus Progress'}
+                          </span>
+                          <span className="font-mono font-bold text-foreground">
+                            {prog.pct}%
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-[2px] bg-slate-200 overflow-hidden">
+                          <div className="h-full bg-emerald-600 transition-all" style={{ width: `${prog.pct}%` }} />
+                        </div>
+                      </div>
+
+                      <div className="text-xs text-muted-foreground space-y-0.5">
+                        <p className="truncate">
+                          <span className="font-semibold text-foreground/80">
+                            {isHindi ? 'क्लास टीचर: ' : 'Class Teacher: '}
+                          </span>
+                          {profile.classMentor}
+                        </p>
+                        {isCt && owned.length > 0 && (
+                          <p className="text-[11px] font-semibold text-primary truncate">
+                            {isHindi ? 'आपका सेक्शन: ' : 'Your Section: '}
+                            {owned.join(', ')}
+                          </p>
+                        )}
+                        {isTeacher && (
+                          <p className="text-[11px] text-emerald-700 font-semibold">
+                            {mineCount} {isHindi ? 'आपका/आपके आवंटित विषय' : mineCount === 1 ? 'subject assigned to you' : 'subjects assigned to you'}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-2.5 mt-auto border-t border-border/70">
+                        {isCt ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openClassCard(opt.value, 'class-teacher');
+                            }}
+                            className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            {isHindi ? 'क्लास टीचर टूल्स' : 'Class Teacher Hub'}
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground font-mono">
+                            {profile.sections.join(', ')}
+                          </span>
+                        )}
+                        <span className="text-xs font-bold text-foreground group-hover:text-primary flex items-center gap-1">
+                          {isHindi ? 'खोलें' : 'Open'}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             )}
-            <button
-              type="button"
-              onClick={() => setActiveView('discussions')}
-              className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeView === 'discussions'
-                  ? 'bg-white text-foreground shadow-xs border border-border/70'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              {isHindi ? 'चर्चा' : 'Discussions'}
-            </button>
           </div>
-        </div>
-
-        {/* Right: Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          {isClassTeacherOfSelected && (
-            <VFBadge variant="primary" className="text-[11px] h-7 px-2.5 rounded-[4px] hidden md:inline-flex">
-              <ShieldCheck className="h-3 w-3 mr-1" />
-              {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
-              {ownedSections.length > 0 ? `: ${ownedSections.join(', ')}` : ''}
-            </VFBadge>
-          )}
-          {activeView === 'subjects' && (
-            <>
+        </>
+      ) : (
+        /* ──────────────────────────────────────────────────────────────────────────
+           LEVEL 2: INSIDE SELECTED CLASS (Subjects, Overview, Class Teacher, Discussions)
+           ────────────────────────────────────────────────────────────────────────── */
+        <>
+          <VFPageToolbar>
+            {/* Left: Back to Classes + Class Name + View Switcher */}
+            <div className="flex flex-wrap items-center gap-2">
               <VFButton
                 size="sm"
                 variant="outline"
-                onClick={handleExport}
-                className="h-8 px-3 text-xs font-bold bg-white hover:bg-slate-100 border-border text-foreground rounded-[4px]"
-                leftIcon={<Download className="h-3.5 w-3.5" />}
+                onClick={() => setOpenedClassId(null)}
+                className="h-8 px-2.5 text-xs font-bold rounded-[4px]"
+                leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
               >
-                {isHindi ? 'एक्सपोर्ट' : 'Export'}
+                {isHindi ? 'सभी कक्षाएँ' : 'All Classes'}
               </VFButton>
-              {!isTeacher && (
+
+              <span className="text-sm font-bold text-foreground px-1">
+                {isHindi ? currentClassProfile.hindiClassName : currentClassProfile.className}
+              </span>
+
+              <div className="h-5 w-[1px] bg-border/80 hidden sm:block" />
+
+              {/* View Tab Switchers */}
+              <div className="flex items-center gap-1 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80">
+                <button
+                  type="button"
+                  onClick={() => setActiveView('subjects')}
+                  className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    activeView === 'subjects'
+                      ? 'bg-white text-foreground shadow-xs border border-border/70'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  {isHindi ? 'सब्जेक्ट्स' : 'Subjects'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('overview')}
+                  className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    activeView === 'overview'
+                      ? 'bg-white text-foreground shadow-xs border border-border/70'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Grid className="h-3.5 w-3.5" />
+                  {isHindi ? 'ओवरव्यू' : 'Overview'}
+                </button>
+                {isClassTeacherOfSelected && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveView('class-teacher')}
+                    className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                      activeView === 'class-teacher'
+                        ? 'bg-white text-primary shadow-xs border border-primary/40'
+                        : 'text-primary/80 hover:text-primary'
+                    }`}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveView('discussions')}
+                  className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    activeView === 'discussions'
+                      ? 'bg-white text-foreground shadow-xs border border-border/70'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  {isHindi ? 'चर्चा' : 'Discussions'}
+                </button>
+              </div>
+            </div>
+
+            {/* Right: Actions */}
+            <div className="flex items-center gap-2 shrink-0">
+              {isClassTeacherOfSelected && (
+                <VFBadge variant="primary" className="text-[11px] h-7 px-2.5 rounded-[4px] hidden md:inline-flex">
+                  <ShieldCheck className="h-3 w-3 mr-1" />
+                  {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
+                  {ownedSections.length > 0 ? `: ${ownedSections.join(', ')}` : ''}
+                </VFBadge>
+              )}
+              {activeView === 'subjects' && (
+                <>
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    onClick={handleExport}
+                    className="h-8 px-3 text-xs font-bold bg-white hover:bg-slate-100 border-border text-foreground rounded-[4px]"
+                    leftIcon={<Download className="h-3.5 w-3.5" />}
+                  >
+                    {isHindi ? 'एक्सपोर्ट' : 'Export'}
+                  </VFButton>
+                  {!isTeacher && (
+                    <VFButton
+                      size="sm"
+                      onClick={handleOpenAddSubject}
+                      className="h-8 px-3 text-xs font-bold shadow-xs rounded-[4px]"
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                    >
+                      {isHindi ? 'न्यू सब्जेक्ट' : 'Add Subject'}
+                    </VFButton>
+                  )}
+                </>
+              )}
+              {activeView === 'class-teacher' && isClassTeacherOfSelected && (
                 <VFButton
                   size="sm"
-                  onClick={handleOpenAddSubject}
-                  className="h-8 px-3 text-xs font-bold shadow-xs rounded-[4px]"
-                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  variant="outline"
+                  onClick={openCtNotesDrawer}
+                  className="h-8 px-3 text-xs font-bold rounded-[4px]"
+                  leftIcon={<Edit2 className="h-3.5 w-3.5" />}
                 >
-                  {isHindi ? 'न्यू सब्जेक्ट' : 'Add Subject'}
+                  {isHindi ? 'क्लास नोट्स एडिट करें' : 'Edit Class Notes'}
                 </VFButton>
               )}
-            </>
-          )}
-          {activeView === 'class-teacher' && isClassTeacherOfSelected && (
-            <VFButton
-              size="sm"
-              variant="outline"
-              onClick={openCtNotesDrawer}
-              className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Edit2 className="h-3.5 w-3.5" />}
-            >
-              {isHindi ? 'क्लास नोट्स एडिट करें' : 'Edit Class Notes'}
-            </VFButton>
-          )}
-        </div>
-      </VFPageToolbar>
+            </div>
+          </VFPageToolbar>
 
       {/* ──────────────────────────────────────────────────────────────────────────
           SUB-VIEW 1: SUBJECTS & CURRICULUM
@@ -2476,6 +2681,8 @@ function AcademicsPage() {
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
           <DiscussionBoardPanel />
         </div>
+      )}
+        </>
       )}
 
       {/* ──────────────────────────────────────────────────────────────────────────
