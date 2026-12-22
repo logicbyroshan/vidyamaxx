@@ -911,18 +911,18 @@ function AttendancePage() {
   const attendanceRate =
     studentRoster.length > 0 ? ((presentCount / studentRoster.length) * 100).toFixed(1) : '0.0';
 
-  // Clean, perfectly proportioned table columns with standardized h-8 heights & rounded-md tokens
+  // Clean, perfectly proportioned table columns with taller rows for clear student photos
   const attendanceColumns = [
     {
       header: isHindi ? 'फोटो' : 'Photo',
       accessorKey: 'photo',
-      headerClassName: 'w-16 text-center',
-      className: 'w-16 text-center px-3',
+      headerClassName: 'w-20 text-center',
+      className: 'w-20 text-center px-3 py-2.5',
       sortable: false,
       cell: (r: StudentAttendanceRecord) => (
         <div className="flex items-center justify-center">
           <div
-            className="h-9 w-[30px] rounded-[4px] overflow-hidden bg-muted border border-border shrink-0 shadow-xs group cursor-pointer"
+            className="h-[60px] w-12 rounded-[4px] overflow-hidden bg-muted border border-border shrink-0 shadow-xs group cursor-pointer"
             onClick={() => openStudentDrawer(r)}
             title={isHindi ? "स्टूडेंट अटेंडेंस प्रोफाइल देखें" : "View Student Attendance Dossier"}
           >
@@ -930,14 +930,12 @@ function AttendancePage() {
               <img
                 src={r.photoUrl}
                 alt={r.name}
-                style={{ aspectRatio: '19.5 / 25' }}
                 onError={() => setBrokenPhotoIds((prev) => ({ ...prev, [r.id]: true }))}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform"
               />
             ) : (
               <div
-                style={{ aspectRatio: '19.5 / 25' }}
-                className="w-full h-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center border border-primary/20"
+                className="w-full h-full bg-primary/10 text-primary font-black text-sm flex items-center justify-center border border-primary/20"
               >
                 {r.name.slice(0, 2).toUpperCase()}
               </div>
