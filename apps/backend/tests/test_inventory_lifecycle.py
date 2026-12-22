@@ -9,6 +9,7 @@ Synthetic verification suite for Inventory Lifecycle (Issue, Maintenance & Dispo
 """
 
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from rest_framework.test import APIClient
@@ -20,6 +21,7 @@ from core.permissions.models import WorkDivision
 from core.permissions.services import assign_staff_responsibility
 from core.users.models import Membership, UserType
 from modules.inventory.models import FixedAssetRecord, InventoryStockItem
+from modules.students.models import Student
 from platform_services.audit.models import AuditEvent
 
 
@@ -33,6 +35,44 @@ def _make_user(email: str, full_name: str) -> User:
     user.set_unusable_password()
     user.save()
     return user
+
+
+def test_view_only_inventory_staff_cannot_mutate(inventory_env):
+    env = inventory_env
+    assign_staff_responsibility(
+        school=env["school_a"], actor_membership=env["m_admin_a"],
+        target_membership=env["m_staff_a"], work_division=WorkDivision.INVENTORY,
+        actions=["view"],
+    )
+    client = APIClient()
+    client.force_authenticate(user=env["staff_a"])
+    for path in ("issues", "maintenance", "disposals"):
+        url = f"/api/v1/purchasing/{path}/"
+        assert client.get(url, **env["headers_a1"]).status_code == 200
+        assert client.post(url, {}, format="json", **env["headers_a1"]).status_code == 403
+    for path in (f"issues/{uuid4()}/return", f"maintenance/{uuid4()}/complete"):
+        assert client.post(f"/api/v1/purchasing/{path}/", {}, format="json", **env["headers_a1"]).status_code == 403
+
+
+def test_school_export_respects_scope_and_escapes_formulas(inventory_env):
+    env = inventory_env
+    for branch, name in ((env["branch_a1"], "=Fixture"), (env["branch_a2"], "Other Branch"),
+                         (env["branch_b1"], "Other School")):
+        Student.objects.create(school=branch.school, branch=branch, admission_number=branch.code, full_name=name)
+    client = APIClient()
+    url = "/api/v1/analytics/reports/export/?domain=students"
+    client.force_authenticate(user=env["admin_a"])
+    response = client.get(url, **env["headers_a1"])
+    assert response.status_code == 200
+    assert b"'=Fixture" in response.content
+    assert b"Other Branch" not in response.content
+    assert b"Other School" not in response.content
+    for domain in ("fees", "attendance", "examinations", "faculty", "compliance"):
+        assert client.get(
+            f"/api/v1/analytics/reports/export/?domain={domain}", **env["headers_a1"],
+        ).status_code == 200
+    client.force_authenticate(user=env["staff_a"])
+    assert client.get(url, **env["headers_a1"]).status_code == 403
 
 
 @pytest.fixture

@@ -75,7 +75,9 @@ The Gemini source audit covered module routes against Students, Attendance and T
 
 - [ ] Verify heading alignment and scroll ownership in signed-in browser sessions across all module routes, including long tables and empty states.
 - [x] Match reporting, complaints and purchasing navigation to role permissions. Families can submit and track their own complaints. Authorized inventory staff can open lifecycle tabs, and purchase orders remain principal-only. Report sample downloads are labeled and do not create report history.
-- [ ] Verify complaint and inventory actions in each signed-in browser role, including staff with view-only grants. Implement exports backed by actual school data and verify remaining institutional branch scoping.
+- [x] Provide live CSV downloads for school administrators and executives for students, fees, attendance, examinations, faculty and compliance. Exports use the active school and branch.
+- [x] Verify that staff with a view-only inventory grant can read the three lifecycle registers and cannot create, return or complete records through the API. Disable the corresponding controls in the module.
+- [ ] Verify complaints, inventory and report downloads in signed-in browser sessions for each role. Verify remaining institutional branch scoping.
 
 - [ ] In the school portal, verify a principal with an active Platform Owner membership in the same tenant sees the governance modules while retaining the Principal label. Disable that owner membership and verify access is removed.
 - [ ] Open Module settings in the sidebar. Verify the catalog shows authorized modules and pin changes apply only to the current membership on this browser.

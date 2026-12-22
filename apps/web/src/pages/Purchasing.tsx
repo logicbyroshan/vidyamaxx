@@ -51,11 +51,20 @@ export default function Purchasing() {
   const hi = lang === 'hi';
   const member = useGlobalStore((s) => s.activeMembership);
   const branch = useGlobalStore((s) => s.activeBranchId);
+  const responsibilities = useGlobalStore((s) => s.responsibilities);
 
   if (!member?.school_id) return null;
 
   const scope = [member.school_id, member.id, branch].join('/');
   const isPrincipal = member.user_type === 'SCHOOL_ADMIN';
+  const canMutate = (action: 'create' | 'edit') =>
+    isPrincipal || member.user_type === 'SCHOOL_EXECUTIVE' ||
+    (member.user_type === 'STAFF' && responsibilities.some((assignment) =>
+      ['inventory', 'assets_maintenance'].includes(assignment.work_division) &&
+      (!assignment.branch_ids?.length || (branch !== null && assignment.branch_ids.includes(branch))) &&
+      assignment.actions.some((grant) => grant === action || grant === 'manage' || grant === '*')));
+  const canCreate = canMutate('create');
+  const canEdit = canMutate('edit');
 
   const tabs = [
     ...(isPrincipal
@@ -72,19 +81,19 @@ export default function Purchasing() {
       id: 'stock-issues',
       label: hi ? 'स्टॉक निर्गमन' : 'Stock Issues',
       icon: <PackageOpen size={15} />,
-      content: <StockIssuesTab scope={scope} />,
+      content: <StockIssuesTab scope={scope} canCreate={canCreate} canEdit={canEdit} />,
     },
     {
       id: 'asset-maintenance',
       label: hi ? 'संपत्ति रखरखाव' : 'Asset Maintenance',
       icon: <Wrench size={15} />,
-      content: <AssetMaintenanceTab scope={scope} />,
+      content: <AssetMaintenanceTab scope={scope} canCreate={canCreate} canEdit={canEdit} />,
     },
     {
       id: 'disposals',
       label: hi ? 'निपटान एवं राइट-ऑफ़' : 'Disposals & Write-Offs',
       icon: <ArchiveX size={15} />,
-      content: <DisposalsTab scope={scope} />,
+      content: <DisposalsTab scope={scope} canCreate={canCreate} />,
     },
   ];
 
