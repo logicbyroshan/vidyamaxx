@@ -707,7 +707,7 @@ function ReportsPage() {
   ];
 
   return (
-    <VFPageContainer>
+    <VFPageContainer className="overflow-hidden">
       {(canExportLive || isTeacher) && (
         <div className="flex flex-wrap items-end gap-2 rounded-[4px] border border-border bg-white p-2.5 shrink-0">
           <VFSelect
@@ -787,14 +787,16 @@ function ReportsPage() {
               className="w-44 sm:w-48 bg-white border-border h-8 text-xs rounded-[4px]"
             />
 
-            <VFButton
-              size="sm"
-              onClick={() => setIsDrawerOpen(true)}
-              className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-            >
-              {isHindi ? 'नई रिपोर्ट तैयार करें' : 'Generate Custom Report'}
-            </VFButton>
+            {!isTeacher && (
+              <VFButton
+                size="sm"
+                onClick={() => setIsDrawerOpen(true)}
+                className="h-8 px-3 text-xs font-bold rounded-[4px]"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+              >
+                {isHindi ? 'नई रिपोर्ट तैयार करें' : 'Generate Custom Report'}
+              </VFButton>
+            )}
           </div>
         }
       />
