@@ -155,6 +155,13 @@ class HomeworkAssignmentListCreateView(APIView):
             else:
                 qs = qs.filter(_class_section_q(labels)).exclude(status=HomeworkAssignment.Status.DRAFT)
 
+        elif membership.user_type == UserType.STAFF:
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            staff_q = Q(created_by_id=membership.user_id)
+            if teacher_name:
+                staff_q |= Q(teacher_name__iexact=teacher_name)
+            qs = qs.filter(staff_q)
+
         class_sec = request.query_params.get("class_section")
         if class_sec:
             qs = qs.filter(class_section_label__iexact=class_sec)

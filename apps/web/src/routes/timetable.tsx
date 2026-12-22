@@ -268,7 +268,8 @@ const INITIAL_ROOM_LOAD: RoomLoad[] = [
 ];
 
 function TimetablePage() {
-  const { addNotification, activeSession } = useGlobalStore();
+  const { addNotification, activeSession, activeMembership, currentUser } = useGlobalStore();
+  const isTeacher = (activeMembership?.user_type ?? currentUser?.user_type) === 'STAFF';
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.timetable') + ' \u2013 VidyaFloww'; }, [t]);
@@ -691,21 +692,28 @@ function TimetablePage() {
         {/* Action Toolbar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-[4px] border border-slate-200 shadow-xs shrink-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <VFSelect
-              value={selectedClass}
-              onChange={(e) => handleClassChange(String(e.target.value))}
-              options={[
-                { label: 'Class 9 - Section A', value: 'Class 9-A' },
-                { label: 'Class 10 - Section B', value: 'Class 10-B' },
-                { label: 'Class 11 - Science', value: 'Class 11-Sci' },
-                { label: 'Class 12 - Commerce', value: 'Class 12-Com' },
-              ]}
-              className="w-48"
-            />
-            <div className="flex items-center gap-2 px-3 h-9 rounded-md bg-white border border-slate-200 text-xs">
+            {isTeacher ? (
+              <div className="flex items-center gap-2 px-3 h-9 rounded-[4px] bg-orange-50 border border-orange-200 text-xs font-bold text-orange-800">
+                <Clock className="h-4 w-4 text-primary shrink-0" />
+                <span>{isHindi ? 'मेरा टाइमटेबल' : 'My Timetable'}</span>
+              </div>
+            ) : (
+              <VFSelect
+                value={selectedClass}
+                onChange={(e) => handleClassChange(String(e.target.value))}
+                options={[
+                  { label: 'Class 9 - Section A', value: 'Class 9-A' },
+                  { label: 'Class 10 - Section B', value: 'Class 10-B' },
+                  { label: 'Class 11 - Science', value: 'Class 11-Sci' },
+                  { label: 'Class 12 - Commerce', value: 'Class 12-Com' },
+                ]}
+                className="w-48"
+              />
+            )}
+            <div className="flex items-center gap-2 px-3 h-9 rounded-[4px] bg-white border border-slate-200 text-xs">
               <School className="h-4 w-4 text-slate-600 shrink-0" />
               <span className="font-medium text-slate-600">{t('teachers.classTeacher')}:</span>
-              <span className="font-bold text-slate-900">{classTeacher}</span>
+              <span className="font-bold text-slate-900">{isTeacher ? (currentUser?.full_name || classTeacher) : classTeacher}</span>
               <span className="text-slate-600 font-mono">
                 ({scheduleData.Monday?.[0]?.room || 'Homeroom'})
               </span>
@@ -713,33 +721,37 @@ function TimetablePage() {
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
-            <VFButton
-              variant="outline"
-              size="sm"
-              leftIcon={<Clock className="h-3.5 w-3.5 text-slate-600" />}
-              onClick={() => setIsConfigurePeriodsOpen(true)}
-            >
-              {t('action.edit') + ' ' + t('timetable.period')}
-            </VFButton>
-            <VFButton
-              variant="outline"
-              size="sm"
-              leftIcon={<SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />}
-              onClick={() => setIsConfigureTimetableOpen(true)}
-            >
-              {t('action.edit') + ' ' + t('nav.timetable')}
-            </VFButton>
-            <VFButton
-              variant="outline"
-              size="sm"
-              leftIcon={<Users className="h-3.5 w-3.5 text-slate-600" />}
-              onClick={() => setIsWorkloadDrawerOpen(true)}
-            >
-              {t('nav.teachers')}
-              <span className="ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 text-slate-700 rounded">
-                {substitutionsList.length}
-              </span>
-            </VFButton>
+            {!isTeacher && (
+              <>
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Clock className="h-3.5 w-3.5 text-slate-600" />}
+                  onClick={() => setIsConfigurePeriodsOpen(true)}
+                >
+                  {t('action.edit') + ' ' + t('timetable.period')}
+                </VFButton>
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />}
+                  onClick={() => setIsConfigureTimetableOpen(true)}
+                >
+                  {t('action.edit') + ' ' + t('nav.timetable')}
+                </VFButton>
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Users className="h-3.5 w-3.5 text-slate-600" />}
+                  onClick={() => setIsWorkloadDrawerOpen(true)}
+                >
+                  {t('nav.teachers')}
+                  <span className="ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 text-slate-700 rounded">
+                    {substitutionsList.length}
+                  </span>
+                </VFButton>
+              </>
+            )}
             <VFButton
               variant="outline"
               size="sm"
@@ -802,9 +814,14 @@ function TimetablePage() {
                   {(scheduleData[day] || []).slice(0, classPeriods.length).map((slot, idx) => (
                     <div key={idx} className="p-1.5 bg-slate-50 flex flex-col min-h-0 h-full">
                       <div
-                        onClick={() => handleOpenSlotEdit(day, idx, slot)}
-                        className="h-full w-full p-2.5 rounded-[4px] bg-white border border-slate-200 flex flex-col justify-between space-y-1.5 transition-all group cursor-pointer shadow-xs select-none hover:bg-slate-50 hover:border-slate-300 hover:shadow-md"
-                        title={`Click to edit or reassign ${slot.subject} (${slot.teacher})`}
+                        onClick={isTeacher ? undefined : () => handleOpenSlotEdit(day, idx, slot)}
+                        className={cn(
+                          "h-full w-full p-2.5 rounded-[4px] bg-white border border-slate-200 flex flex-col justify-between space-y-1.5 transition-all group shadow-xs select-none",
+                          isTeacher
+                            ? "cursor-default"
+                            : "cursor-pointer hover:bg-slate-50 hover:border-slate-300 hover:shadow-md"
+                        )}
+                        title={isTeacher ? `${slot.subject} (${slot.room})` : `Click to edit or reassign ${slot.subject} (${slot.teacher})`}
                       >
                         {/* Top Row: Subject & Lab */}
                         <div className="flex items-start justify-between gap-1.5">

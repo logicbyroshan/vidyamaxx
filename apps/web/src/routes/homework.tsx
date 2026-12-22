@@ -12,6 +12,7 @@ import {
   VFTableHeaderCell,
   VFTableCell,
   VFSelect,
+  VFConfirmDialog,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -30,6 +31,7 @@ import {
   Eye,
   FileText,
   ArrowLeft,
+  Trash2,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -182,6 +184,31 @@ function HomeworkPage() {
   const [detailHW, setDetailHW] = React.useState<HomeworkRecord | null>(null);
   const [liveSubmissions, setLiveSubmissions] = React.useState<StudentSubmission[] | null>(null);
   const [isSubmittingHW, setIsSubmittingHW] = React.useState(false);
+  const [deleteTargetHW, setDeleteTargetHW] = React.useState<HomeworkRecord | null>(null);
+  const [isDeletingHW, setIsDeletingHW] = React.useState(false);
+
+  const handleConfirmDeleteHW = async () => {
+    if (!deleteTargetHW || isDeletingHW) return;
+    setIsDeletingHW(true);
+    try {
+      await apiClient.delete(API_ENDPOINTS.HOMEWORK.ASSIGNMENT_DETAIL(deleteTargetHW.id));
+      addNotification({
+        title: isHindi ? 'होमवर्क हटाया गया' : 'Homework Removed',
+        description: deleteTargetHW.title,
+        type: 'success',
+      });
+      setDeleteTargetHW(null);
+      await loadHomework();
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'हटाने में विफल' : 'Delete Failed',
+        description: err instanceof Error ? err.message : 'Unable to remove homework assignment.',
+        type: 'error',
+      });
+    } finally {
+      setIsDeletingHW(false);
+    }
+  };
 
   React.useEffect(() => {
     if (!detailHW) {
@@ -736,16 +763,28 @@ function HomeworkPage() {
                         </VFBadge>
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
-                        <VFButton
-                          size="icon"
-                          variant="outline"
-                          className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px] mx-auto"
-                          title={isHindi ? 'असाइनमेंट देखें' : 'View Homework Details'}
-                          aria-label={isHindi ? 'असाइनमेंट देखें' : 'View Homework Details'}
-                          onClick={() => setDetailHW(hw)}
-                        >
-                          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-                        </VFButton>
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          <VFButton
+                            size="icon"
+                            variant="outline"
+                            className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
+                            title={isHindi ? 'असाइनमेंट देखें' : 'View Homework Details'}
+                            aria-label={isHindi ? 'असाइनमेंट देखें' : 'View Homework Details'}
+                            onClick={() => setDetailHW(hw)}
+                          >
+                            <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                          </VFButton>
+                          <VFButton
+                            size="icon"
+                            variant="outline"
+                            className="h-7 w-7 border-border hover:border-rose-300 hover:bg-rose-50 rounded-[4px]"
+                            title={isHindi ? 'असाइनमेंट हटाएं' : 'Remove Homework'}
+                            aria-label={isHindi ? 'असाइनमेंट हटाएं' : 'Remove Homework'}
+                            onClick={() => setDeleteTargetHW(hw)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                          </VFButton>
+                        </div>
                       </VFTableCell>
                     </VFTableRow>
                   );
@@ -870,6 +909,26 @@ function HomeworkPage() {
           </VFCard>
         </div>
       )}
+
+      <VFConfirmDialog
+        isOpen={Boolean(deleteTargetHW)}
+        onClose={() => {
+          if (!isDeletingHW) setDeleteTargetHW(null);
+        }}
+        onConfirm={() => void handleConfirmDeleteHW()}
+        variant="danger"
+        isLoading={isDeletingHW}
+        title={isHindi ? 'होमवर्क हटाएं?' : 'Remove Homework?'}
+        description={
+          deleteTargetHW
+            ? (isHindi
+                ? `क्या आप वाकई "${deleteTargetHW.title}" को हटाना चाहते हैं?`
+                : `Are you sure you want to remove "${deleteTargetHW.title}"?`)
+            : ''
+        }
+        confirmLabel={isHindi ? 'हटाएं' : 'Remove'}
+        cancelLabel={isHindi ? 'रद्द करें' : 'Cancel'}
+      />
     </VFPageContainer>
   );
 }
