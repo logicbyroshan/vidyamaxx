@@ -47,10 +47,13 @@ export const Route = createFileRoute('/homework')({
 interface HomeworkRecord {
   id: string;
   code: string;
+  kind: 'Homework' | 'Assignment';
   title: string;
   subject: string;
   class: string;
   dueDate: string;
+  maxMarks: number;
+  submissionType: string;
   instructions: string;
   submitted: number;
   totalStudents: number;
@@ -131,9 +134,12 @@ function HomeworkPage() {
   const [activeTab, setActiveTab] = React.useState<'assign' | 'review'>('assign');
 
   // ── ASSIGN STATE ──────────────────────────────────────────
+  const [assignKind, setAssignKind] = React.useState<'Homework' | 'Assignment'>('Homework');
   const [assignClass, setAssignClass] = React.useState<string>('Class 10-A');
   const [assignSubject, setAssignSubject] = React.useState<string>('Mathematics');
   const [assignDue, setAssignDue] = React.useState<string>('');
+  const [assignMaxMarks, setAssignMaxMarks] = React.useState<string>('20');
+  const [assignSubmissionType, setAssignSubmissionType] = React.useState<string>('Digital PDF / Photo');
   const [assignStatus, setAssignStatus] = React.useState<'Published' | 'Draft'>('Published');
   const editorRef = React.useRef<HTMLDivElement>(null);
 
@@ -151,6 +157,8 @@ function HomeworkPage() {
         subject_name: string;
         class_section_label: string;
         due_date: string;
+        max_marks?: number;
+        submission_type?: string;
         description: string;
         submitted_count: number;
         total_students: number;
@@ -161,10 +169,13 @@ function HomeworkPage() {
         rows.map((r) => ({
           id: r.id,
           code: r.assignment_code,
+          kind: r.assignment_code?.startsWith('ASN-') ? 'Assignment' : 'Homework',
           title: r.title,
           subject: r.subject_name,
           class: r.class_section_label,
           dueDate: r.due_date,
+          maxMarks: r.max_marks ?? 20,
+          submissionType: r.submission_type || 'Digital PDF / Photo',
           instructions: r.description || '',
           submitted: r.submitted_count ?? 0,
           totalStudents: r.total_students ?? 0,
@@ -310,11 +321,13 @@ function HomeworkPage() {
 
     setIsSubmittingHW(true);
     const yr = new Date().getFullYear();
-    const code = `HW-${yr}-${Date.now().toString().slice(-4)}`;
+    const prefix = assignKind === 'Assignment' ? 'ASN' : 'HW';
+    const code = `${prefix}-${yr}-${Date.now().toString().slice(-4)}`;
     const title = textContent
       ? textContent.slice(0, 60) + (textContent.length > 60 ? '…' : '')
-      : `${assignSubject} Board Photo Assignment (${assignClass})`;
+      : `${assignSubject} ${assignKind} (${assignClass})`;
     const safeHtmlContent = sanitizeHtml(htmlContent);
+    const parsedMarks = Math.max(1, parseInt(assignMaxMarks, 10) || 20);
     try {
       await apiClient.post(API_ENDPOINTS.HOMEWORK.ASSIGNMENTS, {
         assignment_code: code,
@@ -322,15 +335,22 @@ function HomeworkPage() {
         description: safeHtmlContent,
         class_section_label: assignClass,
         subject_name: assignSubject,
-        teacher_name: 'Faculty',
+        teacher_name: currentUser?.full_name || 'Faculty',
         due_date: assignDue,
+        max_marks: parsedMarks,
+        submission_type: assignSubmissionType,
         status: assignStatus === 'Draft' ? 'Draft' : 'Active',
       });
       await loadHomework();
       if (editorRef.current) editorRef.current.innerHTML = '';
       setAssignDue('');
       addNotification({
-        title: assignStatus === 'Published' ? (isHindi ? 'होमवर्क सेंड हुआ' : 'Homework Sent') : 'Draft Saved',
+        title:
+          assignStatus === 'Published'
+            ? assignKind === 'Assignment'
+              ? (isHindi ? 'असाइनमेंट सेंड हुआ' : 'Assignment Sent')
+              : (isHindi ? 'होमवर्क सेंड हुआ' : 'Homework Sent')
+            : 'Draft Saved',
         description: `${code} → ${assignClass} · ${assignSubject} saved to database.`,
         type: 'success',
       });
@@ -419,9 +439,29 @@ function HomeworkPage() {
             </button>
           </div>
 
-          {/* Class selector – only in Assign tab */}
+          {/* Type toggle & Class selector – only in Assign tab */}
           {activeTab === 'assign' && (
             <>
+              <div className="h-4 w-[1px] bg-border/70" />
+              <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
+                {(['Homework', 'Assignment'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setAssignKind(k)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer text-xs',
+                      assignKind === k
+                        ? 'bg-primary text-white shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {k === 'Homework'
+                      ? (isHindi ? 'होमवर्क' : 'Homework')
+                      : (isHindi ? 'असाइनमेंट' : 'Assignment')}
+                  </button>
+                ))}
+              </div>
               <div className="h-4 w-[1px] bg-border/70" />
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-semibold text-muted-foreground">Class:</span>
@@ -577,10 +617,50 @@ function HomeworkPage() {
       </div>
 
       {/* ══════════════════════════════════════════
-          TAB 1 — ASSIGN (Rich-text editor)
+          TAB 1 — ASSIGN (Rich-text editor + Assignment Settings)
           ══════════════════════════════════════════ */}
       {activeTab === 'assign' && (
-        <div className="flex-1 min-h-0 flex flex-col">
+        <div className="flex-1 min-h-0 flex flex-col gap-2.5">
+          {/* Assignment Settings Bar (visible when setting an Assignment) */}
+          {assignKind === 'Assignment' && (
+            <div className="px-3 py-2 rounded-[4px] bg-slate-50 border border-border flex flex-wrap items-center gap-3 shrink-0 text-xs">
+              <span className="font-bold text-foreground uppercase tracking-wider text-[11px]">
+                {isHindi ? 'असाइनमेंट सेटिंग्स' : 'Assignment Settings'}
+              </span>
+              <div className="h-4 w-[1px] bg-border/70 hidden sm:block" />
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-muted-foreground">
+                  {isHindi ? 'अधिकतम अंक:' : 'Max Marks:'}
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={assignMaxMarks}
+                  onChange={(e) => setAssignMaxMarks(e.target.value)}
+                  className="h-7 w-16 px-2 rounded-[4px] border border-border bg-white font-mono text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-muted-foreground">
+                  {isHindi ? 'सबमिशन:' : 'Submission:'}
+                </span>
+                <VFSelect
+                  size="sm"
+                  wrapperClassName="w-auto min-w-[170px]"
+                  value={assignSubmissionType}
+                  onChange={(e) => setAssignSubmissionType(String(e.target.value))}
+                  options={[
+                    { label: 'Digital PDF / Photo', value: 'Digital PDF / Photo' },
+                    { label: 'Notebook (Offline)', value: 'Notebook (Offline)' },
+                    { label: 'Worksheet / Sheet', value: 'Worksheet / Sheet' },
+                    { label: 'Project / Chart', value: 'Project / Chart' },
+                  ]}
+                />
+              </div>
+            </div>
+          )}
+
           {/* Rich Text Editor */}
           <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-y-auto no-scrollbar">
             {/* Toolbar */}
@@ -739,7 +819,15 @@ function HomeworkPage() {
                         </span>
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3">
-                        <p className="font-bold text-foreground text-xs leading-tight max-w-[200px] sm:max-w-[260px] truncate" title={hw.title}>{hw.title}</p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-bold text-foreground text-xs leading-tight max-w-[180px] sm:max-w-[240px] truncate" title={hw.title}>{hw.title}</p>
+                          <VFBadge
+                            variant={hw.kind === 'Assignment' ? 'warning' : 'outline'}
+                            className="text-[10px] px-1.5 py-0 rounded-[3px] shrink-0"
+                          >
+                            {hw.kind === 'Assignment' ? `${hw.kind} · ${hw.maxMarks}m` : hw.kind}
+                          </VFBadge>
+                        </div>
                         <p className="text-[11px] text-muted-foreground mt-0.5 max-w-[200px] sm:max-w-[260px] truncate">{hw.subject}</p>
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">

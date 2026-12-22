@@ -50,7 +50,7 @@ export const translations = {
   'nav.library': { en: 'Library', hi: 'पुस्तकालय' },
   'nav.certificates': { en: 'Certificates', hi: 'प्रमाणपत्र' },
   'nav.integrations': { en: 'Integrations', hi: 'एकीकरण' },
-  'nav.online-exams': { en: 'Online exams', hi: 'ऑनलाइन परीक्षा' },
+  'nav.online-exams': { en: 'Tests & Quizzes', hi: 'टेस्ट और क्विज़' },
   'nav.forms': { en: 'Forms', hi: 'फ़ॉर्म' },
   'nav.purchasing': { en: 'Purchasing', hi: 'खरीद' },
   'nav.accounting': { en: 'Accounting', hi: 'लेखांकन' },
