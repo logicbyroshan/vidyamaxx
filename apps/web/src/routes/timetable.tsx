@@ -269,7 +269,9 @@ const INITIAL_ROOM_LOAD: RoomLoad[] = [
 
 function TimetablePage() {
   const { addNotification, activeSession, activeMembership, currentUser } = useGlobalStore();
-  const isTeacher = (activeMembership?.user_type ?? currentUser?.user_type) === 'STAFF';
+  const role = activeMembership?.user_type ?? currentUser?.user_type ?? null;
+  const isTeacher = role === 'STAFF';
+  const canEditTimetable = role === 'SCHOOL_ADMIN';
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.timetable') + ' \u2013 VidyaFloww'; }, [t]);
@@ -279,7 +281,9 @@ function TimetablePage() {
   // Working Days Configuration (5-Day vs 6-Day school week)
   const [workingDaysMode, setWorkingDaysMode] = React.useState<'5days' | '6days'>('5days');
   const [periodConfig, setPeriodConfig] = React.useState<PeriodTiming[]>(DEFAULT_PERIOD_CONFIG);
-  const [scheduleData, setScheduleData] = React.useState<Record<string, PeriodSlot[]>>(INITIAL_SCHEDULE_DATA);
+  const [scheduleData, setScheduleData] = React.useState<Record<string, PeriodSlot[]>>(() =>
+    isTeacher ? {} : INITIAL_SCHEDULE_DATA
+  );
 
   // Configuration Drawers State
   const [isConfigurePeriodsOpen, setIsConfigurePeriodsOpen] = React.useState<boolean>(false);
@@ -296,13 +300,15 @@ function TimetablePage() {
   const loadTimetable = React.useCallback(async () => {
     try {
       const [entRes, subRes] = await Promise.allSettled([
-        apiClient.get(API_ENDPOINTS.TIMETABLE.ENTRIES, {
-          params: { class_section: selectedClass.replace('Class ', '') },
-        }),
+        apiClient.get(
+          API_ENDPOINTS.TIMETABLE.ENTRIES,
+          isTeacher ? undefined : { params: { class_section: selectedClass.replace('Class ', '') } }
+        ),
         apiClient.get(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS),
       ]);
       if (entRes.status === 'fulfilled') {
         const rows = extractApiList<{
+          class_section_label?: string;
           day_of_week: string;
           period_number: number;
           subject_name: string;
@@ -310,7 +316,22 @@ function TimetablePage() {
           room_label: string;
           entry_type: string;
         }>(entRes.value);
-        if (rows.length > 0) {
+        if (isTeacher) {
+          // Strict teacher-only schedule: NO mock/other-teacher periods
+          const ownSchedule: Record<string, PeriodSlot[]> = {};
+          for (const entry of rows) {
+            const day = entry.day_of_week;
+            if (!ownSchedule[day]) ownSchedule[day] = [];
+            const idx = Math.max(0, entry.period_number - 1);
+            ownSchedule[day][idx] = {
+              subject: entry.subject_name,
+              teacher: entry.class_section_label ? `Class ${entry.class_section_label}` : entry.teacher_name,
+              room: entry.room_label,
+              isLab: entry.entry_type === 'Lab',
+            };
+          }
+          setScheduleData(ownSchedule);
+        } else if (rows.length > 0) {
           setScheduleData((prev) => {
             const next = { ...prev };
             for (const entry of rows) {
@@ -360,7 +381,7 @@ function TimetablePage() {
     } catch {
       // Handled gracefully
     }
-  }, [selectedClass]);
+  }, [selectedClass, isTeacher]);
 
   React.useEffect(() => {
     loadTimetable();
@@ -412,6 +433,7 @@ function TimetablePage() {
   };
 
   const handleOpenSlotEdit = (day: string, slotIndex: number, slot: PeriodSlot) => {
+    if (!canEditTimetable) return;
     setEditingSlot({
       day,
       slotIndex,
@@ -721,7 +743,7 @@ function TimetablePage() {
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
-            {!isTeacher && (
+            {canEditTimetable && (
               <>
                 <VFButton
                   variant="outline"
@@ -811,17 +833,28 @@ function TimetablePage() {
                   </div>
 
                   {/* 7 Period Slots: EXACT EQUAL HEIGHT & WIDTH */}
-                  {(scheduleData[day] || []).slice(0, classPeriods.length).map((slot, idx) => (
+                  {classPeriods.map((_, idx) => {
+                    const slot = (scheduleData[day] || [])[idx];
+                    if (!slot) {
+                      return (
+                        <div key={idx} className="p-1.5 bg-slate-50 flex flex-col min-h-0 h-full">
+                          <div className="h-full w-full p-2.5 rounded-[4px] border border-dashed border-slate-200 bg-white/60 flex items-center justify-center text-[11px] font-medium text-slate-400 select-none">
+                            {isHindi ? 'फ्री' : 'Free'}
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
                     <div key={idx} className="p-1.5 bg-slate-50 flex flex-col min-h-0 h-full">
                       <div
-                        onClick={isTeacher ? undefined : () => handleOpenSlotEdit(day, idx, slot)}
+                        onClick={canEditTimetable ? () => handleOpenSlotEdit(day, idx, slot) : undefined}
                         className={cn(
                           "h-full w-full p-2.5 rounded-[4px] bg-white border border-slate-200 flex flex-col justify-between space-y-1.5 transition-all group shadow-xs select-none",
-                          isTeacher
-                            ? "cursor-default"
-                            : "cursor-pointer hover:bg-slate-50 hover:border-slate-300 hover:shadow-md"
+                          canEditTimetable
+                            ? "cursor-pointer hover:bg-slate-50 hover:border-slate-300 hover:shadow-md"
+                            : "cursor-default"
                         )}
-                        title={isTeacher ? `${slot.subject} (${slot.room})` : `Click to edit or reassign ${slot.subject} (${slot.teacher})`}
+                        title={canEditTimetable ? `Click to edit or reassign ${slot.subject} (${slot.teacher})` : `${slot.subject} · ${slot.teacher} (${slot.room})`}
                       >
                         {/* Top Row: Subject & Lab */}
                         <div className="flex items-start justify-between gap-1.5">
@@ -849,13 +882,16 @@ function TimetablePage() {
                             <MapPin className="h-3 w-3 shrink-0 text-primary" />
                             {slot.room}
                           </span>
-                          <span className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground text-[11px] flex items-center gap-1 font-semibold transition-opacity shrink-0">
-                            <Pencil className="h-3 w-3" /> {t('action.edit')}
-                          </span>
+                          {canEditTimetable && (
+                            <span className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground text-[11px] flex items-center gap-1 font-semibold transition-opacity shrink-0">
+                              <Pencil className="h-3 w-3" /> {t('action.edit')}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               );
             })}
