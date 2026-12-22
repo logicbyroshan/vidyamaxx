@@ -3,8 +3,11 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFConfirmDialog,
   VFDatePicker,
+  VFDrawer,
   VFEmptyState,
+  VFFormLabel,
   VFInput,
   VFSelect,
   VFTextarea,
@@ -17,11 +20,14 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
+  Copy,
+  FilePlus2,
   FileText,
+  FolderOpen,
   ImagePlus,
   ListOrdered,
-  Printer,
   Plus,
+  Printer,
   Save,
   Trash2,
 } from 'lucide-react';
@@ -44,12 +50,17 @@ interface PaperQuestion {
 interface PaperFormatOptions {
   fontSize: 'compact' | 'standard' | 'large';
   spacing: 'tight' | 'normal' | 'spacious';
+  imageAlign: 'center' | 'left';
   showRollNo: boolean;
   showInstructions: boolean;
   showSections: boolean;
+  showFooter: boolean;
+  footerText: string;
 }
 
 interface SavedPaperDraft {
+  id: string;
+  updatedAt: string;
   title: string;
   classNameLabel: string;
   subject: string;
@@ -60,7 +71,8 @@ interface SavedPaperDraft {
   format: PaperFormatOptions;
 }
 
-const DRAFT_STORAGE_KEY = 'vidyafloww-exam-paper-draft';
+const LEGACY_DRAFT_KEY = 'vidyafloww-exam-paper-draft';
+const PAPERS_STORAGE_KEY = 'vidyafloww-exam-papers-v2';
 
 const DEFAULT_INSTRUCTIONS =
   '1. All questions are compulsory.\n2. Marks are indicated against each question.\n3. Draw neat labeled diagrams wherever required.';
@@ -68,66 +80,99 @@ const DEFAULT_INSTRUCTIONS =
 const DEFAULT_FORMAT: PaperFormatOptions = {
   fontSize: 'standard',
   spacing: 'normal',
+  imageAlign: 'center',
   showRollNo: true,
   showInstructions: true,
   showSections: true,
+  showFooter: true,
+  footerText: '*** Best of Luck ***',
 };
 
-const DEFAULT_DRAFT: SavedPaperDraft = {
-  title: 'Term 1 Examination',
-  classNameLabel: 'Class 10 - A',
-  subject: 'Mathematics',
-  timeAllowed: '3 Hours',
-  examDate: new Date().toISOString().slice(0, 10),
-  instructions: DEFAULT_INSTRUCTIONS,
-  format: DEFAULT_FORMAT,
-  questions: [
-    {
-      id: 'q-1',
-      section: 'Section A',
-      prompt: 'State and prove the Basic Proportionality Theorem.',
-      marks: 5,
-    },
-    {
-      id: 'q-2',
-      section: 'Section B',
-      prompt: 'In the given right triangle ABC right-angled at B, find sin θ and cos θ.',
-      marks: 3,
-    },
-  ],
-};
-
-function loadDraft(): SavedPaperDraft {
-  try {
-    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-    if (!raw) return DEFAULT_DRAFT;
-    const parsed = JSON.parse(raw) as Partial<SavedPaperDraft>;
-    const rawQuestions = Array.isArray(parsed.questions) ? parsed.questions : DEFAULT_DRAFT.questions;
-    const questions: PaperQuestion[] = rawQuestions.map((q, idx) => ({
-      id: q.id || `q-${idx + 1}`,
-      section: q.section || 'Section A',
-      prompt: q.prompt || '',
-      marks: Math.max(1, Number(q.marks) || 1),
-      imageUrl: q.imageUrl,
-      imageCaption: q.imageCaption,
-      imageWidthPct: q.imageWidthPct,
-    }));
-    return {
-      title: parsed.title || DEFAULT_DRAFT.title,
-      classNameLabel: parsed.classNameLabel || DEFAULT_DRAFT.classNameLabel,
-      subject: parsed.subject || DEFAULT_DRAFT.subject,
-      timeAllowed: parsed.timeAllowed || DEFAULT_DRAFT.timeAllowed,
-      examDate: parsed.examDate || DEFAULT_DRAFT.examDate,
-      instructions: typeof parsed.instructions === 'string' ? parsed.instructions : DEFAULT_INSTRUCTIONS,
-      questions,
-      format: {
-        ...DEFAULT_FORMAT,
-        ...(parsed.format || {}),
+function makeEmptyPaper(): SavedPaperDraft {
+  return {
+    id: `paper-${Date.now()}`,
+    updatedAt: new Date().toISOString(),
+    title: 'Term 1 Examination',
+    classNameLabel: 'Class 10 - A',
+    subject: 'Mathematics',
+    timeAllowed: '3 Hours',
+    examDate: new Date().toISOString().slice(0, 10),
+    instructions: DEFAULT_INSTRUCTIONS,
+    format: { ...DEFAULT_FORMAT },
+    questions: [
+      {
+        id: `q-${Date.now()}-1`,
+        section: 'Section A',
+        prompt: 'State and prove the Basic Proportionality Theorem.',
+        marks: 5,
       },
-    };
+      {
+        id: `q-${Date.now()}-2`,
+        section: 'Section B',
+        prompt: 'In the given right triangle ABC right-angled at B, find sin θ and cos θ.',
+        marks: 3,
+      },
+    ],
+  };
+}
+
+function normalizePaper(raw: Partial<SavedPaperDraft>, fallbackId?: string): SavedPaperDraft {
+  const fallback = makeEmptyPaper();
+  const rawQuestions = Array.isArray(raw.questions) ? raw.questions : fallback.questions;
+  const questions: PaperQuestion[] = rawQuestions.map((q, idx) => ({
+    id: q.id || `q-${idx + 1}`,
+    section: q.section || 'Section A',
+    prompt: q.prompt || '',
+    marks: Math.max(0.5, Number(q.marks) || 1),
+    imageUrl: q.imageUrl,
+    imageCaption: q.imageCaption,
+    imageWidthPct: q.imageWidthPct,
+  }));
+  return {
+    id: raw.id || fallbackId || `paper-${Date.now()}`,
+    updatedAt: raw.updatedAt || new Date().toISOString(),
+    title: typeof raw.title === 'string' ? raw.title : fallback.title,
+    classNameLabel: typeof raw.classNameLabel === 'string' ? raw.classNameLabel : fallback.classNameLabel,
+    subject: typeof raw.subject === 'string' ? raw.subject : fallback.subject,
+    timeAllowed: typeof raw.timeAllowed === 'string' ? raw.timeAllowed : fallback.timeAllowed,
+    examDate: typeof raw.examDate === 'string' ? raw.examDate : fallback.examDate,
+    instructions: typeof raw.instructions === 'string' ? raw.instructions : DEFAULT_INSTRUCTIONS,
+    questions,
+    format: {
+      ...DEFAULT_FORMAT,
+      ...(raw.format || {}),
+    },
+  };
+}
+
+function loadSavedPapers(): SavedPaperDraft[] {
+  try {
+    const rawList = localStorage.getItem(PAPERS_STORAGE_KEY);
+    if (rawList) {
+      const parsed = JSON.parse(rawList) as Partial<SavedPaperDraft>[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((p, idx) => normalizePaper(p, `paper-saved-${idx}`));
+      }
+    }
+    const legacyRaw = localStorage.getItem(LEGACY_DRAFT_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw) as Partial<SavedPaperDraft>;
+      const migrated = normalizePaper(legacy, 'paper-migrated-1');
+      localStorage.setItem(PAPERS_STORAGE_KEY, JSON.stringify([migrated]));
+      return [migrated];
+    }
   } catch {
-    return DEFAULT_DRAFT;
+    // Ignore storage read errors and fall back to default paper
   }
+  return [];
+}
+
+function persistPapers(papers: SavedPaperDraft[]) {
+  localStorage.setItem(PAPERS_STORAGE_KEY, JSON.stringify(papers));
+}
+
+function formatTotalMarks(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
 export function PaperDesigner() {
@@ -135,17 +180,37 @@ export function PaperDesigner() {
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const { schoolProfile, addNotification } = useGlobalStore();
 
+  const [savedPapers, setSavedPapers] = React.useState<SavedPaperDraft[]>(loadSavedPapers);
+  const [draft, setDraft] = React.useState<SavedPaperDraft>(() => {
+    const existing = loadSavedPapers();
+    return existing[0] ? normalizePaper(existing[0]) : makeEmptyPaper();
+  });
   const [step, setStep] = React.useState<DesignerStep>(1);
-  const [draft, setDraft] = React.useState<SavedPaperDraft>(loadDraft);
+  const [isDirty, setIsDirty] = React.useState(false);
+  const [step1Error, setStep1Error] = React.useState<string | null>(null);
   const [diagramTargetId, setDiagramTargetId] = React.useState<string | null>(null);
+  const [isLibraryOpen, setIsLibraryOpen] = React.useState(false);
+  const [deletePaperTarget, setDeletePaperTarget] = React.useState<SavedPaperDraft | null>(null);
 
   const totalMarks = React.useMemo(
     () => draft.questions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0),
     [draft.questions],
   );
 
+  const sectionSummary = React.useMemo(() => {
+    const map = new Map<string, { count: number; marks: number }>();
+    for (const q of draft.questions) {
+      const key = (q.section || 'General').trim() || 'General';
+      const prev = map.get(key) || { count: 0, marks: 0 };
+      map.set(key, { count: prev.count + 1, marks: prev.marks + (Number(q.marks) || 0) });
+    }
+    return Array.from(map.entries());
+  }, [draft.questions]);
+
   const updateField = <K extends keyof SavedPaperDraft>(key: K, value: SavedPaperDraft[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
+    setIsDirty(true);
+    if (step1Error) setStep1Error(null);
   };
 
   const updateFormat = <K extends keyof PaperFormatOptions>(key: K, value: PaperFormatOptions[K]) => {
@@ -153,6 +218,7 @@ export function PaperDesigner() {
       ...prev,
       format: { ...prev.format, [key]: value },
     }));
+    setIsDirty(true);
   };
 
   const updateQuestion = (id: string, patch: Partial<PaperQuestion>) => {
@@ -160,22 +226,40 @@ export function PaperDesigner() {
       ...prev,
       questions: prev.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)),
     }));
+    setIsDirty(true);
   };
 
-  const addQuestion = () => {
-    const lastSection = draft.questions[draft.questions.length - 1]?.section || 'Section A';
+  const addQuestion = (sectionOverride?: string) => {
+    const targetSection =
+      sectionOverride || draft.questions[draft.questions.length - 1]?.section || 'Section A';
     setDraft((prev) => ({
       ...prev,
       questions: [
         ...prev.questions,
         {
-          id: `q-${Date.now()}`,
-          section: lastSection,
+          id: `q-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          section: targetSection,
           prompt: '',
           marks: 3,
         },
       ],
     }));
+    setIsDirty(true);
+  };
+
+  const duplicateQuestion = (index: number) => {
+    setDraft((prev) => {
+      const target = prev.questions[index];
+      if (!target) return prev;
+      const clone: PaperQuestion = {
+        ...target,
+        id: `q-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      };
+      const next = [...prev.questions];
+      next.splice(index + 1, 0, clone);
+      return { ...prev, questions: next };
+    });
+    setIsDirty(true);
   };
 
   const moveQuestion = (index: number, delta: -1 | 1) => {
@@ -187,6 +271,7 @@ export function PaperDesigner() {
       copy.splice(nextIdx, 0, item);
       return { ...prev, questions: copy };
     });
+    setIsDirty(true);
   };
 
   const removeQuestion = (id: string) => {
@@ -194,35 +279,131 @@ export function PaperDesigner() {
       ...prev,
       questions: prev.questions.filter((q) => q.id !== id),
     }));
+    setIsDirty(true);
   };
 
-  const saveDraft = () => {
+  const validateDetails = (): boolean => {
+    if (!draft.title.trim() || !draft.classNameLabel.trim() || !draft.subject.trim()) {
+      setStep1Error(
+        t(
+          'Please fill in Paper Title, Class / Section, and Subject.',
+          'कृपया पेपर शीर्षक, कक्षा / वर्ग, और विषय भरें।',
+        ),
+      );
+      return false;
+    }
+    setStep1Error(null);
+    return true;
+  };
+
+  const goToStep = (target: DesignerStep) => {
+    if (target > 1 && !validateDetails()) {
+      setStep(1);
+      return;
+    }
+    setStep(target);
+  };
+
+  const saveCurrentPaper = (asCopy = false) => {
+    if (!validateDetails()) {
+      setStep(1);
+      return;
+    }
+    const stamp = new Date().toISOString();
+    const record: SavedPaperDraft = {
+      ...draft,
+      id: asCopy ? `paper-${Date.now()}` : draft.id,
+      title: asCopy ? `${draft.title.trim()} (Copy)` : draft.title.trim(),
+      updatedAt: stamp,
+    };
+    const nextList = [
+      record,
+      ...savedPapers.filter((p) => p.id !== record.id),
+    ];
     try {
-      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+      persistPapers(nextList);
+      setSavedPapers(nextList);
+      setDraft(record);
+      setIsDirty(false);
       addNotification({
-        title: t('Paper Draft Saved', 'पेपर ड्राफ्ट सहेजा गया'),
-        description: `${draft.title} (${totalMarks} ${t('marks', 'अंक')})`,
+        title: asCopy
+          ? t('Saved as New Copy', 'नई कॉपी सहेजी गई')
+          : t('Exam Paper Saved', 'परीक्षा पेपर सहेजा गया'),
+        description: `${record.title} · ${formatTotalMarks(totalMarks)} ${t('marks', 'अंक')}`,
         type: 'success',
       });
     } catch {
       addNotification({
         title: t('Save Failed', 'सहेजने में विफल'),
-        description: t('Browser storage is unavailable.', 'ब्राउज़र स्टोरेज उपलब्ध नहीं है।'),
+        description: t('Browser storage is full or unavailable.', 'ब्राउज़र स्टोरेज उपलब्ध नहीं है।'),
         type: 'error',
       });
     }
   };
 
+  const startNewPaper = () => {
+    const fresh: SavedPaperDraft = {
+      id: `paper-${Date.now()}`,
+      updatedAt: new Date().toISOString(),
+      title: '',
+      classNameLabel: draft.classNameLabel || 'Class 10 - A',
+      subject: draft.subject || 'Mathematics',
+      timeAllowed: '3 Hours',
+      examDate: new Date().toISOString().slice(0, 10),
+      instructions: DEFAULT_INSTRUCTIONS,
+      format: { ...DEFAULT_FORMAT },
+      questions: [
+        {
+          id: `q-${Date.now()}-1`,
+          section: 'Section A',
+          prompt: '',
+          marks: 5,
+        },
+      ],
+    };
+    setDraft(fresh);
+    setStep(1);
+    setStep1Error(null);
+    setIsDirty(true);
+  };
+
+  const handleLoadSaved = (paper: SavedPaperDraft) => {
+    setDraft(normalizePaper(paper));
+    setIsDirty(false);
+    setStep1Error(null);
+    setIsLibraryOpen(false);
+    addNotification({
+      title: t('Paper Loaded', 'पेपर लोड हुआ'),
+      description: paper.title,
+      type: 'info',
+    });
+  };
+
+  const handleConfirmDeleteSaved = () => {
+    if (!deletePaperTarget) return;
+    const nextList = savedPapers.filter((p) => p.id !== deletePaperTarget.id);
+    try {
+      persistPapers(nextList);
+      setSavedPapers(nextList);
+      addNotification({
+        title: t('Saved Paper Deleted', 'सहेजा गया पेपर हटाया गया'),
+        description: deletePaperTarget.title,
+        type: 'success',
+      });
+    } catch {
+      // Ignore storage error
+    }
+    setDeletePaperTarget(null);
+  };
+
   const fontPx =
     draft.format.fontSize === 'compact' ? 12 : draft.format.fontSize === 'large' ? 15 : 13.5;
   const questionGapPx =
-    draft.format.spacing === 'tight' ? 10 : draft.format.spacing === 'spacious' ? 22 : 15;
+    draft.format.spacing === 'tight' ? 10 : draft.format.spacing === 'spacious' ? 22 : 16;
 
-  const handlePrint = () => {
-    const win = window.open('', '_blank', 'noopener,noreferrer');
-    if (!win) return;
-
+  const buildPrintHtml = (): string => {
     let currentSec = '';
+    const alignStyle = draft.format.imageAlign === 'left' ? 'left' : 'center';
     const bodyHtml = draft.questions
       .map((q, idx) => {
         const secHtml =
@@ -231,8 +412,8 @@ export function PaperDesigner() {
               `<h3 style="margin:18px 0 10px;padding-bottom:3px;border-bottom:1px solid #888;font-size:${fontPx - 0.5}px;text-transform:uppercase;letter-spacing:.5px;">${escapeHtml(q.section)}</h3>`)
             : '';
         const imgHtml = q.imageUrl
-          ? `<div style="margin:8px 0;text-align:center;">
-              <img src="${escapeHtml(q.imageUrl)}" alt="${escapeHtml(q.imageCaption || '')}" style="max-width:${q.imageWidthPct || 45}%;max-height:200px;object-fit:contain;" />
+          ? `<div style="margin:8px 0;text-align:${alignStyle};">
+              <img src="${escapeHtml(q.imageUrl)}" alt="${escapeHtml(q.imageCaption || '')}" style="max-width:${q.imageWidthPct || 45}%;max-height:210px;object-fit:contain;" />
               ${q.imageCaption ? `<div style="font-size:11px;color:#555;margin-top:2px;">Fig: ${escapeHtml(q.imageCaption)}</div>` : ''}
             </div>`
           : '';
@@ -240,63 +421,128 @@ export function PaperDesigner() {
           <div style="margin-bottom:${questionGapPx}px;page-break-inside:avoid;">
             <div style="display:flex;justify-content:space-between;gap:12px;font-size:${fontPx}px;line-height:1.5;">
               <div><strong>Q${idx + 1}.</strong> ${escapeHtml(q.prompt || '(Question text)')}</div>
-              <strong style="white-space:nowrap;">[${q.marks}]</strong>
+              <strong style="white-space:nowrap;">[${formatTotalMarks(Number(q.marks) || 0)}]</strong>
             </div>
             ${imgHtml}
           </div>`;
       })
       .join('');
 
-    const headerHtml = `<div style="text-align:center;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px;">
-        <div style="font-size:20px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">${escapeHtml(schoolProfile.name || 'VidyaFloww Academy')}</div>
-        <div style="font-size:15px;font-weight:700;margin-top:4px;">${escapeHtml(draft.title)}</div>
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;margin-bottom:8px;">
-        <span>Class: ${escapeHtml(draft.classNameLabel)}</span>
-        <span>Subject: ${escapeHtml(draft.subject)}</span>
-        <span>Time: ${escapeHtml(draft.timeAllowed)}</span>
-        <span>Max Marks: ${totalMarks}</span>
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:10px;">
-        <span>Date: ${escapeHtml(draft.examDate)}</span>
-        ${draft.format.showRollNo ? '<span>Roll No.: _____________</span>' : ''}
-      </div>
-      ${
-        draft.format.showInstructions && draft.instructions.trim()
-          ? `<div style="border:1px solid #888;padding:8px 12px;font-size:11.5px;white-space:pre-wrap;margin-bottom:14px;"><strong>General Instructions:</strong>\n${escapeHtml(draft.instructions)}</div>`
-          : ''
-      }`;
+    const footerHtml =
+      draft.format.showFooter && draft.format.footerText.trim()
+        ? `<div style="margin-top:28px;padding-top:10px;border-top:1px solid #bbb;text-align:center;font-size:12px;font-weight:700;letter-spacing:.5px;">${escapeHtml(draft.format.footerText)}</div>`
+        : '';
 
-    win.document.write(`<!DOCTYPE html>
+    return `<!DOCTYPE html>
       <html>
         <head>
-          <title>${escapeHtml(draft.title)}</title>
+          <meta charset="utf-8" />
+          <title>${escapeHtml(draft.title || 'Exam Paper')}</title>
           <style>
             @page { size: A4; margin: 16mm; }
             body { font-family: "Times New Roman", Georgia, serif; color: #111; max-width: 780px; margin: 0 auto; }
           </style>
         </head>
         <body>
-          ${headerHtml}
+          <div style="text-align:center;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px;">
+            <div style="font-size:20px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">${escapeHtml(schoolProfile.name || 'VidyaFloww Academy')}</div>
+            <div style="font-size:15px;font-weight:700;margin-top:4px;">${escapeHtml(draft.title || 'Examination Paper')}</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <span>Class: ${escapeHtml(draft.classNameLabel)}</span>
+            <span>Subject: ${escapeHtml(draft.subject)}</span>
+            <span>Time: ${escapeHtml(draft.timeAllowed)}</span>
+            <span>Max Marks: ${formatTotalMarks(totalMarks)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:10px;">
+            <span>Date: ${escapeHtml(draft.examDate)}</span>
+            ${draft.format.showRollNo ? '<span>Roll No.: _____________</span>' : ''}
+          </div>
+          ${
+            draft.format.showInstructions && draft.instructions.trim()
+              ? `<div style="border:1px solid #888;padding:8px 12px;font-size:11.5px;white-space:pre-wrap;margin-bottom:14px;"><strong>General Instructions:</strong>\n${escapeHtml(draft.instructions)}</div>`
+              : ''
+          }
           ${bodyHtml}
-          <script>window.onload = function(){ window.print(); };</script>
+          ${footerHtml}
         </body>
-      </html>`);
-    win.document.close();
+      </html>`;
+  };
+
+  const handlePrint = () => {
+    if (!validateDetails()) {
+      setStep(1);
+      return;
+    }
+    if (draft.questions.length === 0) {
+      addNotification({
+        title: t('Add Questions First', 'पहले प्रश्न जोड़ें'),
+        description: t('Add at least one question before printing.', 'प्रिंट करने से पहले कम से कम एक प्रश्न जोड़ें।'),
+        type: 'warning',
+      });
+      setStep(2);
+      return;
+    }
+
+    const html = buildPrintHtml();
+    try {
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (!doc || !iframe.contentWindow) {
+        document.body.removeChild(iframe);
+        throw new Error('iframe unavailable');
+      }
+      doc.open();
+      doc.write(html);
+      doc.close();
+
+      setTimeout(() => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } finally {
+          setTimeout(() => {
+            if (document.body.contains(iframe)) document.body.removeChild(iframe);
+          }, 1500);
+        }
+      }, 250);
+    } catch {
+      const win = window.open('', '_blank', 'noopener,noreferrer');
+      if (!win) {
+        addNotification({
+          title: t('Print Blocked', 'प्रिंट ब्लॉक हुआ'),
+          description: t('Please allow print or popups in your browser.', 'कृपया ब्राउज़र में प्रिंट की अनुमति दें।'),
+          type: 'error',
+        });
+        return;
+      }
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(() => win.print(), 250);
+    }
   };
 
   const steps: Array<{ id: DesignerStep; label: string; icon: React.ReactNode }> = [
-    { id: 1, label: t('1. Paper Details', '1. पेपर विवरण'), icon: <FileText className="h-3.5 w-3.5" /> },
-    { id: 2, label: t('2. Add Questions', '2. प्रश्न जोड़ें'), icon: <ListOrdered className="h-3.5 w-3.5" /> },
+    { id: 1, label: t('1. Details', '1. विवरण'), icon: <FileText className="h-3.5 w-3.5" /> },
+    { id: 2, label: t('2. Questions', '2. प्रश्न'), icon: <ListOrdered className="h-3.5 w-3.5" /> },
     { id: 3, label: t('3. Format & Print', '3. फ़ॉर्मेट और प्रिंट'), icon: <Printer className="h-3.5 w-3.5" /> },
   ];
 
   let previewSection = '';
 
   return (
-    <div className="space-y-3">
-      {/* ── Step-by-Step Progress Bar ── */}
-      <VFCard bodyClassName="p-2.5 flex flex-wrap items-center justify-between gap-2.5">
+    <div className="flex flex-col flex-1 min-h-0 gap-3 overflow-hidden">
+      {/* ── Compact Step & Actions Bar ── */}
+      <div className="bg-white border border-border rounded-[4px] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 flex-wrap">
           {steps.map((s) => {
             const isActive = step === s.id;
@@ -305,9 +551,9 @@ export function PaperDesigner() {
               <button
                 key={s.id}
                 type="button"
-                onClick={() => setStep(s.id)}
+                onClick={() => goToStep(s.id)}
                 className={cn(
-                  'px-3 py-1.5 rounded-[4px] border text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer',
+                  'h-8 px-3 rounded-[4px] border text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer',
                   isActive
                     ? 'bg-primary text-white border-primary shadow-xs'
                     : isDone
@@ -322,507 +568,746 @@ export function PaperDesigner() {
           })}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <VFBadge variant="outline" className="font-mono text-xs px-2.5 py-1">
-            {draft.questions.length} Q · {totalMarks} {t('Marks', 'अंक')}
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <VFBadge variant={isDirty ? 'warning' : 'outline'} className="font-mono text-xs px-2.5 h-7 rounded-[4px]">
+            {draft.questions.length} Q · {formatTotalMarks(totalMarks)} {t('Marks', 'अंक')}
+            {isDirty ? ' *' : ''}
           </VFBadge>
           <VFButton
             size="sm"
             variant="outline"
-            leftIcon={<Save className="h-3.5 w-3.5" />}
-            onClick={saveDraft}
+            className="h-8 rounded-[4px]"
+            leftIcon={<FolderOpen className="h-3.5 w-3.5" />}
+            onClick={() => setIsLibraryOpen(true)}
           >
-            {t('Save Draft', 'ड्राफ्ट सहेजें')}
+            {t('Saved', 'सहेजे गए')} ({savedPapers.length})
+          </VFButton>
+          <VFButton
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-[4px]"
+            leftIcon={<FilePlus2 className="h-3.5 w-3.5" />}
+            onClick={startNewPaper}
+          >
+            {t('New', 'नया')}
+          </VFButton>
+          <VFButton
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-[4px]"
+            leftIcon={<Save className="h-3.5 w-3.5" />}
+            onClick={() => saveCurrentPaper(false)}
+          >
+            {t('Save', 'सहेजें')}
+          </VFButton>
+          <VFButton
+            size="sm"
+            className="h-8 rounded-[4px] font-bold"
+            leftIcon={<Printer className="h-3.5 w-3.5" />}
+            onClick={handlePrint}
+          >
+            {t('Print / PDF', 'प्रिंट / PDF')}
           </VFButton>
         </div>
-      </VFCard>
+      </div>
 
-      {/* ── STEP 1: Paper Details ── */}
-      {step === 1 && (
-        <VFCard bodyClassName="p-4 space-y-4 max-w-4xl">
-          <div className="pb-2 border-b border-border/70">
-            <h3 className="text-sm font-bold text-foreground">
-              {t('Step 1 — Exam Paper Details', 'चरण 1 — परीक्षा पेपर विवरण')}
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {t(
-                'Enter the heading details that will print at the top of your exam paper.',
-                'वे शीर्षक विवरण भरें जो आपके परीक्षा पेपर के ऊपर प्रिंट होंगे।',
-              )}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            <VFInput
-              label={t('Exam Paper Title *', 'परीक्षा पेपर शीर्षक *')}
-              value={draft.title}
-              onChange={(e) => updateField('title', e.target.value)}
-              placeholder="e.g. Term 1 Examination"
-            />
-            <VFInput
-              label={t('Class / Section *', 'कक्षा / वर्ग *')}
-              value={draft.classNameLabel}
-              onChange={(e) => updateField('classNameLabel', e.target.value)}
-              placeholder="e.g. Class 10 - A"
-            />
-            <VFInput
-              label={t('Subject *', 'विषय *')}
-              value={draft.subject}
-              onChange={(e) => updateField('subject', e.target.value)}
-              placeholder="e.g. Mathematics"
-            />
-            <VFInput
-              label={t('Time Allowed', 'कुल समय')}
-              value={draft.timeAllowed}
-              onChange={(e) => updateField('timeAllowed', e.target.value)}
-              placeholder="e.g. 3 Hours"
-            />
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {t('Exam Date', 'परीक्षा तिथि')}
-              </label>
-              <VFDatePicker
-                size="sm"
-                placeholder={t('Select date', 'तिथि चुनें')}
-                value={draft.examDate}
-                onChange={(e) => updateField('examDate', e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {t('School Name (Auto)', 'विद्यालय का नाम (ऑटो)')}
-              </label>
-              <div className="h-9 px-3 rounded-[4px] border border-border bg-slate-50 flex items-center text-xs font-semibold text-foreground truncate">
-                {schoolProfile.name || 'VidyaFloww Academy'}
+      {/* ── Full-Width Split Workspace: Step Editor | Live A4 Preview ── */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 flex-1 min-h-0 overflow-hidden">
+        {/* LEFT COLUMN: Active Step Editor (scrolls independently) */}
+        <div className="xl:col-span-6 min-h-0 overflow-y-auto no-scrollbar pr-0.5 space-y-3 pb-2">
+          {/* STEP 1: Paper Details */}
+          {step === 1 && (
+            <VFCard bodyClassName="p-4 space-y-4">
+              <div className="pb-2.5 border-b border-border/70">
+                <h3 className="text-sm font-bold text-foreground">
+                  {t('Step 1 — Paper Details', 'चरण 1 — पेपर विवरण')}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {t(
+                    'Fill in the heading details — see the live A4 paper update on the right.',
+                    'शीर्षक विवरण भरें — दाईं ओर लाइव A4 पेपर तुरंत अपडेट होगा।',
+                  )}
+                </p>
               </div>
-            </div>
-          </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-bold text-foreground">
-                {t('General Instructions', 'सामान्य निर्देश')}
-              </label>
-              <button
-                type="button"
-                onClick={() => updateField('instructions', DEFAULT_INSTRUCTIONS)}
-                className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
-              >
-                {t('Reset Default', 'डिफ़ॉल्ट रखें')}
-              </button>
-            </div>
-            <VFTextarea
-              rows={3}
-              value={draft.instructions}
-              onChange={(e) => updateField('instructions', e.target.value)}
-              placeholder={t('Write instructions printed below the header...', 'हेडर के नीचे छपने वाले निर्देश लिखें...')}
-            />
-          </div>
-
-          <div className="flex items-center justify-end pt-3 border-t border-border/70">
-            <VFButton
-              size="sm"
-              rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-              onClick={() => setStep(2)}
-            >
-              {t('Next: Add Questions', 'अगला: प्रश्न जोड़ें')}
-            </VFButton>
-          </div>
-        </VFCard>
-      )}
-
-      {/* ── STEP 2: Add Questions ── */}
-      {step === 2 && (
-        <div className="space-y-3 max-w-4xl">
-          <div className="flex items-center justify-between gap-2 flex-wrap bg-white border border-border rounded-[4px] px-3.5 py-2.5">
-            <div>
-              <h3 className="text-sm font-bold text-foreground">
-                {t('Step 2 — Add Questions & Diagrams', 'चरण 2 — प्रश्न और डायग्राम जोड़ें')}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  'Group questions by section, set marks (auto-summed), and attach diagrams if needed.',
-                  'प्रश्नों को सेक्शन में बाँटें, अंक सेट करें (कुल अंक अपने-आप जुड़ेंगे), और ज़रूरत हो तो डायग्राम जोड़ें।',
-                )}
-              </p>
-            </div>
-            <VFButton size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={addQuestion}>
-              {t('Add Question', 'प्रश्न जोड़ें')}
-            </VFButton>
-          </div>
-
-          {draft.questions.length === 0 ? (
-            <VFEmptyState
-              compact
-              icon={<ListOrdered className="h-5 w-5" />}
-              title={t('No questions added yet', 'अभी कोई प्रश्न नहीं जोड़ा गया')}
-              description={t(
-                'Add your first written exam question to build this paper.',
-                'इस पेपर को बनाने के लिए पहला प्रश्न जोड़ें।',
+              {step1Error && (
+                <p
+                  role="alert"
+                  className="text-xs font-medium text-destructive bg-rose-50 border border-rose-200 rounded-[4px] px-3 py-2"
+                >
+                  {step1Error}
+                </p>
               )}
-              primaryAction={{
-                label: t('Add Question', 'प्रश्न जोड़ें'),
-                onClick: addQuestion,
-              }}
-            />
-          ) : (
-            <div className="space-y-2.5">
-              {draft.questions.map((q, idx) => (
-                <VFCard key={q.id} bodyClassName="p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                      <span className="font-mono text-xs font-black px-2 py-0.5 rounded-[3px] bg-slate-100 border border-border">
-                        Q{idx + 1}
-                      </span>
-                      <input
-                        type="text"
-                        value={q.section}
-                        onChange={(e) => updateQuestion(q.id, { section: e.target.value })}
-                        placeholder="Section A"
-                        className="h-7 px-2.5 rounded-[4px] border border-border text-xs font-semibold bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary w-44"
-                      />
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-semibold text-muted-foreground">
-                        {t('Marks:', 'अंक:')}
-                      </span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={q.marks}
-                        onChange={(e) =>
-                          updateQuestion(q.id, { marks: Math.max(1, Number(e.target.value) || 1) })
-                        }
-                        className="h-7 w-14 px-2 rounded-[4px] border border-border font-mono text-xs font-bold text-center"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => moveQuestion(idx, -1)}
-                        disabled={idx === 0}
-                        className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer"
-                        title={t('Move up', 'ऊपर करें')}
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => moveQuestion(idx, 1)}
-                        disabled={idx === draft.questions.length - 1}
-                        className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer"
-                        title={t('Move down', 'नीचे करें')}
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeQuestion(q.id)}
-                        className="h-7 w-7 rounded-[4px] border border-rose-200 text-rose-700 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
-                        title={t('Remove question', 'प्रश्न हटाएं')}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
+                <VFInput
+                  label={t('Exam Paper Title', 'परीक्षा पेपर शीर्षक')}
+                  required
+                  value={draft.title}
+                  onChange={(e) => updateField('title', e.target.value)}
+                  placeholder="e.g. Term 1 Examination"
+                />
+                <VFInput
+                  label={t('Class / Section', 'कक्षा / वर्ग')}
+                  required
+                  value={draft.classNameLabel}
+                  onChange={(e) => updateField('classNameLabel', e.target.value)}
+                  placeholder="e.g. Class 10 - A"
+                />
+                <VFInput
+                  label={t('Subject', 'विषय')}
+                  required
+                  value={draft.subject}
+                  onChange={(e) => updateField('subject', e.target.value)}
+                  placeholder="e.g. Mathematics"
+                />
+                <VFInput
+                  label={t('Time Allowed', 'कुल समय')}
+                  value={draft.timeAllowed}
+                  onChange={(e) => updateField('timeAllowed', e.target.value)}
+                  placeholder="e.g. 3 Hours"
+                />
+                <VFDatePicker
+                  label={t('Exam Date', 'परीक्षा तिथि')}
+                  placeholder={t('Select date', 'तिथि चुनें')}
+                  value={draft.examDate}
+                  onChange={(e) => updateField('examDate', e.target.value)}
+                />
+                <div className="w-full">
+                  <VFFormLabel>{t('School Name (Auto)', 'विद्यालय का नाम (ऑटो)')}</VFFormLabel>
+                  <div className="h-9 px-3 rounded-[4px] border border-border bg-slate-50 flex items-center text-sm font-medium text-slate-700 truncate">
+                    {schoolProfile.name || 'VidyaFloww Academy'}
                   </div>
+                </div>
+              </div>
 
-                  <VFTextarea
-                    rows={2}
-                    value={q.prompt}
-                    onChange={(e) => updateQuestion(q.id, { prompt: e.target.value })}
-                    placeholder={t('Write your question here…', 'यहाँ प्रश्न लिखें…')}
-                  />
+              <div className="w-full">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <VFFormLabel className="mb-0">
+                    {t('General Instructions', 'सामान्य निर्देश')}
+                  </VFFormLabel>
+                  <button
+                    type="button"
+                    onClick={() => updateField('instructions', DEFAULT_INSTRUCTIONS)}
+                    className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    {t('Reset Default', 'डिफ़ॉल्ट रखें')}
+                  </button>
+                </div>
+                <VFTextarea
+                  rows={4}
+                  value={draft.instructions}
+                  onChange={(e) => updateField('instructions', e.target.value)}
+                  placeholder={t('Write instructions printed below the header...', 'हेडर के नीचे छपने वाले निर्देश लिखें...')}
+                />
+              </div>
 
-                  {q.imageUrl && (
-                    <div className="flex items-center gap-3 p-2 rounded-[4px] border border-border bg-slate-50">
-                      <img
-                        src={q.imageUrl}
-                        alt={q.imageCaption || 'Diagram'}
-                        className="h-16 w-24 object-contain bg-white border border-border/60 rounded-[3px] p-0.5 shrink-0"
-                      />
-                      <div className="flex-1 min-w-0 space-y-1.5">
-                        <input
-                          type="text"
-                          value={q.imageCaption || ''}
-                          onChange={(e) => updateQuestion(q.id, { imageCaption: e.target.value })}
-                          placeholder={t('Diagram caption', 'डायग्राम कैप्शन')}
-                          className="h-7 w-full px-2 rounded-[4px] border border-border text-xs bg-white"
-                        />
-                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                          <span>{t('Size:', 'आकार:')}</span>
-                          <VFSelect
-                            size="sm"
-                            wrapperClassName="w-24"
-                            value={String(q.imageWidthPct || 45)}
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-border/70">
+                <button
+                  type="button"
+                  onClick={() => saveCurrentPaper(false)}
+                  className="text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  {isDirty
+                    ? t('Unsaved changes — click to save', 'असहेजे बदलाव — सहेजने के लिए क्लिक करें')
+                    : t('All changes saved', 'सभी बदलाव सहेजे गए')}
+                </button>
+                <VFButton
+                  size="sm"
+                  className="h-8 rounded-[4px] font-bold"
+                  rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                  onClick={() => goToStep(2)}
+                >
+                  {t('Next: Add Questions', 'अगला: प्रश्न जोड़ें')}
+                </VFButton>
+              </div>
+            </VFCard>
+          )}
+
+          {/* STEP 2: Add Questions */}
+          {step === 2 && (
+            <div className="space-y-2.5">
+              <div className="bg-white border border-border rounded-[4px] p-3 flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">
+                    {t('Step 2 — Add Questions & Diagrams', 'चरण 2 — प्रश्न और डायग्राम जोड़ें')}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      'Group by section, set marks (auto-summed), and attach diagrams.',
+                      'सेक्शन में बाँटें, अंक सेट करें (कुल अपने-आप जुड़ेंगे), और डायग्राम जोड़ें।',
+                    )}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {['Section A', 'Section B', 'Section C'].map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => addQuestion(sec)}
+                      className="h-7 px-2 rounded-[4px] border border-border bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-foreground cursor-pointer"
+                    >
+                      + {sec}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {sectionSummary.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap px-0.5">
+                  {sectionSummary.map(([sec, info]) => (
+                    <VFBadge key={sec} variant="default" className="font-mono text-[11px] h-5 px-2 rounded-[3px]">
+                      {sec}: {info.count} Q ({formatTotalMarks(info.marks)}m)
+                    </VFBadge>
+                  ))}
+                </div>
+              )}
+
+              {draft.questions.length === 0 ? (
+                <VFEmptyState
+                  compact
+                  icon={<ListOrdered className="h-5 w-5" />}
+                  title={t('No questions added yet', 'अभी कोई प्रश्न नहीं जोड़ा गया')}
+                  description={t('Add your first exam question to build this paper.', 'पहला प्रश्न जोड़ें।')}
+                  primaryAction={{
+                    label: t('Add Question', 'प्रश्न जोड़ें'),
+                    onClick: () => addQuestion(),
+                  }}
+                />
+              ) : (
+                <div className="space-y-2.5">
+                  {draft.questions.map((q, idx) => (
+                    <VFCard key={q.id} bodyClassName="p-3 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+                          <span className="font-mono text-xs font-black px-2 py-0.5 rounded-[3px] bg-slate-100 border border-border shrink-0">
+                            Q{idx + 1}
+                          </span>
+                          <input
+                            type="text"
+                            value={q.section}
+                            onChange={(e) => updateQuestion(q.id, { section: e.target.value })}
+                            placeholder="Section A"
+                            className="h-7 px-2.5 rounded-[4px] border border-border text-xs font-semibold bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary w-40"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <span className="text-[11px] font-semibold text-muted-foreground mr-0.5">
+                            {t('Marks:', 'अंक:')}
+                          </span>
+                          <input
+                            type="number"
+                            min={0.5}
+                            max={100}
+                            step={0.5}
+                            value={q.marks}
                             onChange={(e) =>
-                              updateQuestion(q.id, { imageWidthPct: Number(e.target.value) })
+                              updateQuestion(q.id, { marks: Math.max(0.5, Number(e.target.value) || 1) })
                             }
-                            options={[
-                              { label: t('Small', 'छोटा'), value: '30' },
-                              { label: t('Medium', 'मध्यम'), value: '45' },
-                              { label: t('Large', 'बड़ा'), value: '70' },
-                            ]}
+                            className="h-7 w-14 px-1.5 rounded-[4px] border border-border font-mono text-xs font-bold text-center"
                           />
                           <button
                             type="button"
-                            onClick={() =>
-                              updateQuestion(q.id, { imageUrl: undefined, imageCaption: undefined })
-                            }
-                            className="text-rose-700 hover:underline font-semibold ml-auto cursor-pointer"
+                            onClick={() => moveQuestion(idx, -1)}
+                            disabled={idx === 0}
+                            className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                            title={t('Move up', 'ऊपर करें')}
                           >
-                            {t('Remove', 'हटाएं')}
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveQuestion(idx, 1)}
+                            disabled={idx === draft.questions.length - 1}
+                            className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                            title={t('Move down', 'नीचे करें')}
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => duplicateQuestion(idx)}
+                            className="h-7 w-7 rounded-[4px] border border-border hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                            title={t('Duplicate question', 'कॉपी बनाएं')}
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeQuestion(q.id)}
+                            className="h-7 w-7 rounded-[4px] border border-rose-200 text-rose-700 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                            title={t('Remove question', 'प्रश्न हटाएं')}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
-                    </div>
-                  )}
 
-                  <div className="flex items-center gap-2">
-                    <VFButton
-                      size="sm"
-                      variant="outline"
-                      className="h-7 px-2.5 text-xs"
-                      leftIcon={<ImagePlus className="h-3.5 w-3.5 text-primary" />}
-                      onClick={() => setDiagramTargetId(q.id)}
-                    >
-                      {q.imageUrl
-                        ? t('Change Diagram', 'डायग्राम बदलें')
-                        : t('Add Diagram / Image', 'डायग्राम / चित्र जोड़ें')}
-                    </VFButton>
-                  </div>
-                </VFCard>
-              ))}
+                      <VFTextarea
+                        rows={2}
+                        value={q.prompt}
+                        onChange={(e) => updateQuestion(q.id, { prompt: e.target.value })}
+                        placeholder={t('Write your question here…', 'यहाँ प्रश्न लिखें…')}
+                      />
+
+                      {q.imageUrl && (
+                        <div className="flex items-center gap-3 p-2 rounded-[4px] border border-border bg-slate-50">
+                          <img
+                            src={q.imageUrl}
+                            alt={q.imageCaption || 'Diagram'}
+                            className="h-14 w-20 object-contain bg-white border border-border/60 rounded-[3px] p-0.5 shrink-0"
+                          />
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <input
+                              type="text"
+                              value={q.imageCaption || ''}
+                              onChange={(e) => updateQuestion(q.id, { imageCaption: e.target.value })}
+                              placeholder={t('Diagram caption', 'डायग्राम कैप्शन')}
+                              className="h-7 w-full px-2 rounded-[4px] border border-border text-xs bg-white"
+                            />
+                            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                              <span>{t('Size:', 'आकार:')}</span>
+                              <VFSelect
+                                size="sm"
+                                wrapperClassName="w-24"
+                                value={String(q.imageWidthPct || 45)}
+                                onChange={(e) =>
+                                  updateQuestion(q.id, { imageWidthPct: Number(e.target.value) })
+                                }
+                                options={[
+                                  { label: t('Small', 'छोटा'), value: '30' },
+                                  { label: t('Medium', 'मध्यम'), value: '45' },
+                                  { label: t('Large', 'बड़ा'), value: '70' },
+                                ]}
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateQuestion(q.id, { imageUrl: undefined, imageCaption: undefined })
+                                }
+                                className="text-rose-700 hover:underline font-semibold ml-auto cursor-pointer"
+                              >
+                                {t('Remove', 'हटाएं')}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-2">
+                        <VFButton
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2.5 text-xs rounded-[4px]"
+                          leftIcon={<ImagePlus className="h-3.5 w-3.5 text-primary" />}
+                          onClick={() => setDiagramTargetId(q.id)}
+                        >
+                          {q.imageUrl
+                            ? t('Change Diagram', 'डायग्राम बदलें')
+                            : t('Add Diagram / Image', 'डायग्राम / चित्र जोड़ें')}
+                        </VFButton>
+                      </div>
+                    </VFCard>
+                  ))}
+                </div>
+              )}
+
+              <div className="bg-white border border-border rounded-[4px] p-2.5 flex items-center justify-between gap-2 flex-wrap">
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px]"
+                  leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                  onClick={() => goToStep(1)}
+                >
+                  {t('Back: Details', 'वापस: विवरण')}
+                </VFButton>
+                <div className="flex items-center gap-2">
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-[4px]"
+                    leftIcon={<Plus className="h-3.5 w-3.5" />}
+                    onClick={() => addQuestion()}
+                  >
+                    {t('Add Question', 'प्रश्न जोड़ें')}
+                  </VFButton>
+                  <VFButton
+                    size="sm"
+                    className="h-8 rounded-[4px] font-bold"
+                    rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                    onClick={() => goToStep(3)}
+                  >
+                    {t('Next: Format & Print', 'अगला: फ़ॉर्मेट और प्रिंट')}
+                  </VFButton>
+                </div>
+              </div>
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <VFButton
-              size="sm"
-              variant="outline"
-              leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-              onClick={() => setStep(1)}
-            >
-              {t('Back: Paper Details', 'वापस: पेपर विवरण')}
-            </VFButton>
-            <div className="flex items-center gap-2">
-              <VFButton
-                size="sm"
-                variant="outline"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
-                onClick={addQuestion}
-              >
-                {t('Add Question', 'प्रश्न जोड़ें')}
-              </VFButton>
-              <VFButton
-                size="sm"
-                rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-                onClick={() => setStep(3)}
-              >
-                {t('Next: Format & Print', 'अगला: फ़ॉर्मेट और प्रिंट')}
-              </VFButton>
-            </div>
-          </div>
+          {/* STEP 3: Format & Print */}
+          {step === 3 && (
+            <VFCard bodyClassName="p-4 space-y-4">
+              <div className="pb-2.5 border-b border-border/70">
+                <h3 className="text-sm font-bold text-foreground">
+                  {t('Step 3 — Format & Print', 'चरण 3 — फ़ॉर्मेट और प्रिंट')}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {t(
+                    'Customize spacing and header elements while checking the live A4 sheet.',
+                    'लाइव A4 शीट देखते हुए स्पेसिंग और हेडर सेटिंग बदलें।',
+                  )}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <VFFormLabel className="mb-0">{t('Text Size', 'टेक्स्ट आकार')}</VFFormLabel>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { id: 'compact', label: t('Compact (12px)', 'छोटा (12px)') },
+                    { id: 'standard', label: t('Standard (13.5px)', 'सामान्य (13.5px)') },
+                    { id: 'large', label: t('Large (15px)', 'बड़ा (15px)') },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateFormat('fontSize', opt.id)}
+                      className={cn(
+                        'h-9 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
+                        draft.format.fontSize === opt.id
+                          ? 'bg-primary text-white border-primary'
+                          : 'bg-white text-foreground border-border hover:bg-slate-50',
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <VFFormLabel className="mb-0">{t('Question Spacing', 'प्रश्नों के बीच दूरी')}</VFFormLabel>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { id: 'tight', label: t('Tight', 'कम') },
+                    { id: 'normal', label: t('Normal', 'सामान्य') },
+                    { id: 'spacious', label: t('Spacious', 'ज़्यादा') },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateFormat('spacing', opt.id)}
+                      className={cn(
+                        'h-9 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
+                        draft.format.spacing === opt.id
+                          ? 'bg-primary text-white border-primary'
+                          : 'bg-white text-foreground border-border hover:bg-slate-50',
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <VFFormLabel className="mb-0">{t('Diagram Alignment', 'डायग्राम संरेखण')}</VFFormLabel>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { id: 'center', label: t('Center', 'केंद्र') },
+                    { id: 'left', label: t('Left', 'बाएँ') },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateFormat('imageAlign', opt.id)}
+                      className={cn(
+                        'h-9 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
+                        draft.format.imageAlign === opt.id
+                          ? 'bg-primary text-white border-primary'
+                          : 'bg-white text-foreground border-border hover:bg-slate-50',
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2.5 pt-3 border-t border-border/70">
+                <label className="flex items-center gap-2.5 text-xs font-semibold text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.format.showRollNo}
+                    onChange={(e) => updateFormat('showRollNo', e.target.checked)}
+                    className="h-4 w-4 rounded-[3px] accent-primary"
+                  />
+                  {t('Show Roll No. line in header', 'हेडर में रोल नं. लाइन दिखाएं')}
+                </label>
+                <label className="flex items-center gap-2.5 text-xs font-semibold text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.format.showInstructions}
+                    onChange={(e) => updateFormat('showInstructions', e.target.checked)}
+                    className="h-4 w-4 rounded-[3px] accent-primary"
+                  />
+                  {t('Show General Instructions box', 'सामान्य निर्देश बॉक्स दिखाएं')}
+                </label>
+                <label className="flex items-center gap-2.5 text-xs font-semibold text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.format.showSections}
+                    onChange={(e) => updateFormat('showSections', e.target.checked)}
+                    className="h-4 w-4 rounded-[3px] accent-primary"
+                  />
+                  {t('Show Section headings', 'सेक्शन शीर्षक दिखाएं')}
+                </label>
+                <label className="flex items-center gap-2.5 text-xs font-semibold text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.format.showFooter}
+                    onChange={(e) => updateFormat('showFooter', e.target.checked)}
+                    className="h-4 w-4 rounded-[3px] accent-primary"
+                  />
+                  {t('Show footer note at bottom', 'नीचे फुटर संदेश दिखाएं')}
+                </label>
+                {draft.format.showFooter && (
+                  <VFInput
+                    value={draft.format.footerText}
+                    onChange={(e) => updateFormat('footerText', e.target.value)}
+                    placeholder="*** Best of Luck ***"
+                  />
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-3 border-t border-border/70">
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px]"
+                  leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                  onClick={() => goToStep(2)}
+                >
+                  {t('Back: Questions', 'वापस: प्रश्न')}
+                </VFButton>
+                <div className="flex items-center gap-2">
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-[4px]"
+                    leftIcon={<Copy className="h-3.5 w-3.5" />}
+                    onClick={() => saveCurrentPaper(true)}
+                  >
+                    {t('Save Copy', 'कॉपी सहेजें')}
+                  </VFButton>
+                  <VFButton
+                    size="sm"
+                    className="h-8 rounded-[4px] font-bold"
+                    leftIcon={<Printer className="h-3.5 w-3.5" />}
+                    onClick={handlePrint}
+                  >
+                    {t('Print / Save PDF', 'प्रिंट / PDF सेव करें')}
+                  </VFButton>
+                </div>
+              </div>
+            </VFCard>
+          )}
         </div>
-      )}
 
-      {/* ── STEP 3: Format & Print ── */}
-      {step === 3 && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
-          {/* Simple Formatting Controls */}
-          <VFCard className="xl:col-span-4" bodyClassName="p-4 space-y-4">
-            <div className="pb-2 border-b border-border/70">
-              <h3 className="text-sm font-bold text-foreground">
-                {t('Step 3 — Format & Print', 'चरण 3 — फ़ॉर्मेट और प्रिंट')}
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {t('Adjust text size, spacing, and print sections before saving PDF.', 'PDF सेव करने से पहले टेक्स्ट आकार, स्पेसिंग और हेडर सेटिंग चुनें।')}
-              </p>
-            </div>
+        {/* RIGHT COLUMN: Always-Visible Live A4 Paper Preview */}
+        <div className="xl:col-span-6 min-h-0 flex flex-col bg-slate-100/80 border border-border rounded-[4px] overflow-hidden">
+          <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between gap-2 text-[11px] text-muted-foreground shrink-0">
+            <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-700">
+              <FileText className="h-3.5 w-3.5 text-primary" />
+              {t('Live A4 Paper Preview', 'लाइव A4 पेपर प्रीव्यू')}
+            </span>
+            <span className="font-mono font-bold text-foreground">
+              {draft.questions.length} Q · {formatTotalMarks(totalMarks)} {t('marks', 'अंक')}
+            </span>
+          </div>
 
-            <div className="space-y-1.5">
-              <span className="text-xs font-bold text-foreground">
-                {t('Text Size', 'टेक्स्ट आकार')}
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {([
-                  { id: 'compact', label: t('Compact', 'छोटा') },
-                  { id: 'standard', label: t('Standard', 'सामान्य') },
-                  { id: 'large', label: t('Large', 'बड़ा') },
-                ] as const).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => updateFormat('fontSize', opt.id)}
-                    className={cn(
-                      'py-1.5 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
-                      draft.format.fontSize === opt.id
-                        ? 'bg-primary text-white border-primary'
-                        : 'bg-white text-foreground border-border hover:bg-slate-50',
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="text-xs font-bold text-foreground">
-                {t('Question Spacing', 'प्रश्नों के बीच दूरी')}
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {([
-                  { id: 'tight', label: t('Tight', 'कम') },
-                  { id: 'normal', label: t('Normal', 'सामान्य') },
-                  { id: 'spacious', label: t('Spacious', 'ज़्यादा') },
-                ] as const).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => updateFormat('spacing', opt.id)}
-                    className={cn(
-                      'py-1.5 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
-                      draft.format.spacing === opt.id
-                        ? 'bg-primary text-white border-primary'
-                        : 'bg-white text-foreground border-border hover:bg-slate-50',
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-1 border-t border-border/70">
-              <label className="flex items-center gap-2 text-xs font-semibold text-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={draft.format.showRollNo}
-                  onChange={(e) => updateFormat('showRollNo', e.target.checked)}
-                />
-                {t('Show Roll No. line in header', 'हेडर में रोल नं. लाइन दिखाएं')}
-              </label>
-              <label className="flex items-center gap-2 text-xs font-semibold text-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={draft.format.showInstructions}
-                  onChange={(e) => updateFormat('showInstructions', e.target.checked)}
-                />
-                {t('Show General Instructions box', 'सामान्य निर्देश बॉक्स दिखाएं')}
-              </label>
-              <label className="flex items-center gap-2 text-xs font-semibold text-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={draft.format.showSections}
-                  onChange={(e) => updateFormat('showSections', e.target.checked)}
-                />
-                {t('Show Section headings', 'सेक्शन शीर्षक दिखाएं')}
-              </label>
-            </div>
-
-            <div className="flex flex-col gap-2 pt-2 border-t border-border/70">
-              <VFButton
-                size="sm"
-                leftIcon={<Printer className="h-3.5 w-3.5" />}
-                disabled={draft.questions.length === 0}
-                onClick={handlePrint}
-              >
-                {t('Print / Save PDF', 'प्रिंट / PDF सेव करें')}
-              </VFButton>
-              <VFButton
-                size="sm"
-                variant="outline"
-                leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-                onClick={() => setStep(2)}
-              >
-                {t('Back: Edit Questions', 'वापस: प्रश्न बदलें')}
-              </VFButton>
-            </div>
-          </VFCard>
-
-          {/* Clean A4 Printable Preview */}
-          <div className="xl:col-span-8 min-w-0">
-            <div className="bg-white border border-border rounded-[4px] shadow-xs p-6 space-y-3 text-slate-900 font-serif max-h-[calc(100vh-195px)] overflow-y-auto no-scrollbar">
-              <div className="flex items-center justify-between text-[11px] font-sans text-muted-foreground pb-2 border-b border-border/60">
-                <span className="flex items-center gap-1 font-semibold uppercase tracking-wider">
-                  <FileText className="h-3.5 w-3.5" />
-                  {t('A4 Print Preview', 'A4 प्रिंट प्रीव्यू')}
-                </span>
-                <span className="font-mono font-bold text-foreground">
-                  {totalMarks} {t('marks', 'अंक')}
-                </span>
-              </div>
-
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4 flex justify-center">
+            <div className="w-full max-w-[680px] min-h-[700px] h-fit bg-white border border-slate-300 shadow-sm rounded-[2px] p-6 sm:p-8 text-slate-900 font-serif space-y-3">
+              {/* Paper Letterhead */}
               <div className="space-y-2 border-b-2 border-slate-900 pb-2.5">
                 <div className="text-center">
-                  <p className="text-base font-black uppercase tracking-wide">
+                  <p className="text-base sm:text-lg font-black uppercase tracking-wide">
                     {schoolProfile.name || 'VidyaFloww Academy'}
                   </p>
-                  <p className="text-sm font-bold mt-0.5">{draft.title}</p>
+                  <p className="text-sm font-bold mt-0.5">
+                    {draft.title || t('Examination Paper', 'परीक्षा प्रश्न पत्र')}
+                  </p>
                 </div>
-                <div className="flex justify-between flex-wrap gap-2 text-xs font-semibold">
-                  <span>Class: {draft.classNameLabel}</span>
-                  <span>Subject: {draft.subject}</span>
-                  <span>Time: {draft.timeAllowed}</span>
-                  <span>Max Marks: {totalMarks}</span>
+                <div className="flex justify-between flex-wrap gap-2 text-xs font-semibold pt-1">
+                  <span>Class: {draft.classNameLabel || '—'}</span>
+                  <span>Subject: {draft.subject || '—'}</span>
+                  <span>Time: {draft.timeAllowed || '—'}</span>
+                  <span>Max Marks: {formatTotalMarks(totalMarks)}</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span>Date: {draft.examDate}</span>
+                  <span>Date: {draft.examDate || '—'}</span>
                   {draft.format.showRollNo && <span>Roll No.: _____________</span>}
                 </div>
               </div>
 
+              {/* Instructions */}
               {draft.format.showInstructions && draft.instructions.trim() && (
-                <div className="border border-slate-300 p-2.5 text-[11.5px] whitespace-pre-wrap leading-relaxed">
-                  <strong>General Instructions:</strong> {draft.instructions}
+                <div className="border border-slate-400 p-2.5 text-[11.5px] whitespace-pre-wrap leading-relaxed">
+                  <strong>General Instructions:</strong>
+                  {'\n'}
+                  {draft.instructions}
                 </div>
               )}
 
+              {/* Questions */}
               <div style={{ fontSize: `${fontPx}px` }} className="pt-1">
-                {draft.questions.map((q, idx) => {
-                  const showSec =
-                    draft.format.showSections && q.section && q.section !== previewSection;
-                  if (showSec) previewSection = q.section;
-                  return (
-                    <div
-                      key={q.id}
-                      style={{ marginBottom: `${questionGapPx}px` }}
-                      className="space-y-1.5"
-                    >
-                      {showSec && (
-                        <p className="font-sans font-bold uppercase tracking-wider text-xs border-b border-slate-300 pb-0.5 pt-2">
-                          {q.section}
-                        </p>
-                      )}
-                      <div className="flex justify-between gap-3 leading-relaxed">
-                        <span>
-                          <strong>Q{idx + 1}.</strong> {q.prompt || '(Question text)'}
-                        </span>
-                        <strong className="shrink-0">[{q.marks}]</strong>
-                      </div>
-                      {q.imageUrl && (
-                        <div className="text-center py-1">
-                          <img
-                            src={q.imageUrl}
-                            alt={q.imageCaption || 'Diagram'}
-                            style={{ maxWidth: `${q.imageWidthPct || 45}%` }}
-                            className="inline-block max-h-40 object-contain"
-                          />
-                          {q.imageCaption && (
-                            <p className="text-[11px] text-slate-600 font-sans mt-0.5">
-                              Fig: {q.imageCaption}
-                            </p>
-                          )}
+                {draft.questions.length === 0 ? (
+                  <p className="text-center text-xs text-slate-400 font-sans py-10">
+                    {t('Add questions in Step 2 to preview them here.', 'प्रीव्यू देखने के लिए चरण 2 में प्रश्न जोड़ें।')}
+                  </p>
+                ) : (
+                  draft.questions.map((q, idx) => {
+                    const showSec =
+                      draft.format.showSections && q.section && q.section !== previewSection;
+                    if (showSec) previewSection = q.section;
+                    return (
+                      <div
+                        key={q.id}
+                        style={{ marginBottom: `${questionGapPx}px` }}
+                        className="space-y-1.5"
+                      >
+                        {showSec && (
+                          <p className="font-sans font-bold uppercase tracking-wider text-xs border-b border-slate-300 pb-0.5 pt-2">
+                            {q.section}
+                          </p>
+                        )}
+                        <div className="flex justify-between gap-3 leading-relaxed">
+                          <span>
+                            <strong>Q{idx + 1}.</strong>{' '}
+                            {q.prompt || (
+                              <span className="text-slate-400 italic font-sans text-xs">
+                                {t('(Enter question text)', '(प्रश्न लिखें)')}
+                              </span>
+                            )}
+                          </span>
+                          <strong className="shrink-0">[{formatTotalMarks(Number(q.marks) || 0)}]</strong>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
+                        {q.imageUrl && (
+                          <div
+                            className={cn(
+                              'py-1',
+                              draft.format.imageAlign === 'left' ? 'text-left' : 'text-center',
+                            )}
+                          >
+                            <img
+                              src={q.imageUrl}
+                              alt={q.imageCaption || 'Diagram'}
+                              style={{ maxWidth: `${q.imageWidthPct || 45}%` }}
+                              className="inline-block max-h-40 object-contain"
+                            />
+                            {q.imageCaption && (
+                              <p className="text-[11px] text-slate-600 font-sans mt-0.5">
+                                Fig: {q.imageCaption}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
+
+              {/* Footer */}
+              {draft.format.showFooter && draft.format.footerText.trim() && (
+                <div className="pt-4 mt-6 border-t border-slate-300 text-center text-xs font-bold tracking-wider">
+                  {draft.format.footerText}
+                </div>
+              )}
             </div>
           </div>
         </div>
-      )}
+      </div>
 
+      {/* ── Saved Papers Drawer ── */}
+      <VFDrawer
+        isOpen={isLibraryOpen}
+        onClose={() => setIsLibraryOpen(false)}
+        title={t('Saved Exam Papers', 'सहेजे गए परीक्षा पेपर')}
+        description={t(
+          'Reopen any saved draft stored on this device.',
+          'इस डिवाइस पर सहेजे गए किसी भी ड्राफ्ट को फिर से खोलें।',
+        )}
+        className="max-w-md"
+        bodyClassName="p-4"
+      >
+        {savedPapers.length === 0 ? (
+          <VFEmptyState
+            compact
+            icon={<FolderOpen className="h-5 w-5" />}
+            title={t('No saved papers yet', 'अभी कोई पेपर सहेजा नहीं गया')}
+            description={t(
+              'Click "Save" to keep multiple exam papers for reuse or printing later.',
+              'बाद में उपयोग या प्रिंट के लिए "सहेजें" पर क्लिक करें।',
+            )}
+          />
+        ) : (
+          <div className="space-y-2.5">
+            {savedPapers.map((p) => {
+              const pMarks = p.questions.reduce((s, q) => s + (Number(q.marks) || 0), 0);
+              const isCurrent = p.id === draft.id;
+              return (
+                <div
+                  key={p.id}
+                  className={cn(
+                    'border rounded-[4px] p-3 space-y-2 transition-colors',
+                    isCurrent ? 'bg-orange-50/50 border-primary/50' : 'bg-white border-border',
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-foreground truncate">{p.title}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {p.classNameLabel} · {p.subject} · {p.questions.length} Q · {formatTotalMarks(pMarks)}m
+                      </p>
+                    </div>
+                    {isCurrent && (
+                      <VFBadge variant="primary" className="text-[10px] h-5 px-1.5 rounded-[3px] shrink-0">
+                        {t('Open', 'खुला')}
+                      </VFBadge>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                    <span className="text-[11px] font-mono text-muted-foreground">
+                      {new Date(p.updatedAt).toLocaleDateString()}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2.5 text-xs rounded-[4px]"
+                        onClick={() => handleLoadSaved(p)}
+                      >
+                        {t('Open', 'खोलें')}
+                      </VFButton>
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-rose-700 border-rose-200 hover:bg-rose-50 rounded-[4px]"
+                        onClick={() => setDeletePaperTarget(p)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </VFButton>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </VFDrawer>
+
+      {/* ── Diagram Library Drawer ── */}
       <DiagramLibraryDrawer
         isOpen={Boolean(diagramTargetId)}
         onClose={() => setDiagramTargetId(null)}
@@ -835,6 +1320,21 @@ export function PaperDesigner() {
             });
           }
         }}
+      />
+
+      {/* ── Delete Saved Paper Confirm Modal ── */}
+      <VFConfirmDialog
+        isOpen={Boolean(deletePaperTarget)}
+        onClose={() => setDeletePaperTarget(null)}
+        onConfirm={handleConfirmDeleteSaved}
+        title={t('Delete Saved Paper?', 'सहेजा गया पेपर हटाएं?')}
+        description={
+          deletePaperTarget
+            ? `"${deletePaperTarget.title}" will be permanently removed from your saved papers.`
+            : ''
+        }
+        confirmLabel={t('Delete', 'हटाएं')}
+        variant="danger"
       />
     </div>
   );
