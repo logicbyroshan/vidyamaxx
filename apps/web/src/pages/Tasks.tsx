@@ -355,7 +355,7 @@ function TasksKanban({ scope }: { scope: string }) {
           {tr('Unable to load tasks. Please try refreshing.', 'कार्य लोड करने में असमर्थ। कृपया पुनः प्रयास करें।')}
         </div>
       ) : tasksQuery.isPending ? (
-        <VFCard className="p-4 flex-1 min-h-0">
+        <VFCard className="flex-1 min-h-0">
           <VFLoadingTable rows={5} cols={4} />
         </VFCard>
       ) : (

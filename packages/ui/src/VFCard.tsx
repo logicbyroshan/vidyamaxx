@@ -73,17 +73,26 @@ export function VFCard({
           {actions && <div className="shrink-0">{actions}</div>}
         </div>
       )}
-      {children && (
-        <div className={cn("relative z-1 p-3.5 sm:p-4 flex-1 min-h-0", bodyClassName)}>
-          {children}
-        </div>
-      )}
+      {children && (() => {
+        const hasCompoundChild = React.Children.toArray(children).some(
+          (child) =>
+            React.isValidElement(child) &&
+            (child.type === VFCardHeader ||
+              child.type === VFCardContent ||
+              child.type === VFCardFooter)
+        );
+        return (
+          <div className={cn("relative z-1 flex-1 min-h-0", hasCompoundChild ? "p-0" : "p-3.5", bodyClassName)}>
+            {children}
+          </div>
+        );
+      })()}
     </div>
   );
 }
 
 export function VFCardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center justify-between p-5 border-b border-border", className)} {...props} />;
+  return <div className={cn("flex items-center justify-between px-3.5 py-2.5 border-b border-border", className)} {...props} />;
 }
 
 export function VFCardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
@@ -99,9 +108,9 @@ export function VFCardDescription({ className, ...props }: React.HTMLAttributes<
 }
 
 export function VFCardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-5 text-sm text-foreground space-y-3", className)} {...props} />;
+  return <div className={cn("p-3.5 text-sm text-foreground space-y-3", className)} {...props} />;
 }
 
 export function VFCardFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center gap-2 p-5 pt-4 border-t border-border bg-muted/20", className)} {...props} />;
+  return <div className={cn("flex items-center gap-2 px-3.5 py-2.5 border-t border-border bg-muted/20", className)} {...props} />;
 }

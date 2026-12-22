@@ -2,6 +2,7 @@ import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import {
   VFPageContainer,
+  VFPageToolbar,
   VFCard,
   VFBadge,
   VFButton,
@@ -1612,11 +1613,11 @@ function AcademicsPage() {
   ];
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer>
       {/* ──────────────────────────────────────────────────────────────────────────
           SINGLE UNIFIED HEADER TOOLBAR
           ────────────────────────────────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-20 p-2.5 sm:p-3 rounded-[4px] bg-white/95 backdrop-blur-md border border-border/80 flex items-center justify-between gap-3 shrink-0 shadow-xs">
+      <VFPageToolbar className="sticky top-0 z-20 bg-white/95 backdrop-blur-md">
         {/* Left: Class Selector + View Switcher */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Class Selector Dropdown */}
@@ -1692,7 +1693,7 @@ function AcademicsPage() {
             )}
           </div>
         )}
-      </div>
+      </VFPageToolbar>
 
       {/* ──────────────────────────────────────────────────────────────────────────
           SUB-VIEW 1: SUBJECTS & CURRICULUM
