@@ -407,7 +407,7 @@ export function AppShell() {
             <Header
               onSearchClick={() => setIsCommandPaletteOpen(true)}
             />
-            <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto no-scrollbar min-w-0 bg-background relative flex flex-col overflow-x-hidden">
+            <main ref={mainRef} className="flex-1 min-h-0 overflow-hidden min-w-0 bg-background relative flex flex-col">
               {!hasRouteAccess ? (
                 <div className="flex-1 flex items-center justify-center p-6">
                   <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-6 text-center space-y-3 shadow-xs">
@@ -435,7 +435,7 @@ export function AppShell() {
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -40 }}
                     transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                    className="w-full flex-1 flex flex-col min-h-full"
+                    className="w-full flex-1 flex flex-col h-full min-h-0 overflow-hidden"
                   >
                     <Outlet />
                   </motion.div>

@@ -187,7 +187,7 @@ function TeachingPage() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer className="overflow-hidden">
       {/* ── SINGLE UNIFIED HEADER (Consistent Standard Padding & Typography) ── */}
       <VFPageToolbar>
         {/* Left: Tab Switcher */}
@@ -239,9 +239,9 @@ function TeachingPage() {
           TAB 1: ASSIGNED CLASSES & WORKLOAD (Standardized Cell Padding & Hierarchy)
           ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'classes' && (
-        <div className="flex-1 min-h-0 flex flex-col space-y-4">
-          <div className="border border-border/80 rounded-[4px] overflow-hidden bg-card w-full min-w-full">
-            <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full">
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="border border-border/80 rounded-[4px] overflow-hidden bg-card w-full min-w-full flex-1 min-h-0 flex flex-col">
+            <div className="flex-1 min-h-0 overflow-auto no-scrollbar w-full min-w-full">
               <table className="w-full min-w-full text-left border-collapse text-xs table-auto">
                 <thead>
                   <tr className="border-b border-border/80 bg-white text-muted-foreground font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
@@ -281,7 +281,7 @@ function TeachingPage() {
           TAB 2: LESSON PLANNER & DAILY ROUTINE (Enhanced Cards & Typography)
           ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'planner' && (
-        <div className="flex-1 min-h-0 flex flex-col space-y-4">
+        <div className="flex-1 min-h-0 flex flex-col overflow-y-auto no-scrollbar space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Left: Saved Plans */}
             <div className="lg:col-span-1 space-y-2.5">

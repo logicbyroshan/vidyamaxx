@@ -50,8 +50,8 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
   });
   const disabled = save.isPending || rows.isFetching || rows.isError;
   return (
-    <VFPageContainer className="space-y-4">
-      <header className="flex justify-between items-center">
+    <VFPageContainer className="overflow-hidden">
+      <header className="flex justify-between items-center shrink-0">
         <h1 className="text-xl font-bold">
           {principal
             ? tr('Staff leave requests', 'कर्मचारी अवकाश आवेदन')
@@ -62,7 +62,7 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
         </VFButton>
       </header>
       {!principal && (
-        <VFCard className="p-4">
+        <VFCard className="p-4 shrink-0">
           <form
             className="flex flex-wrap gap-3 items-end"
             onSubmit={(e) => {
@@ -113,6 +113,7 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
               )}
         </p>
       )}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pr-0.5">
       {rows.isError ? (
         <p role="alert">{tr('Could not load requests', 'आवेदन लोड नहीं हुए')}</p>
       ) : rows.isPending ? (
@@ -170,6 +171,7 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
           </VFCard>
         ))
       )}
+      </div>
     </VFPageContainer>
   );
 }

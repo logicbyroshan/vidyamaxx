@@ -55,6 +55,7 @@ import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS, canAccessRoute, getUserTypeLabel } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { FamilyDashboard } from '../pages/FamilyDashboard';
+import { ALWAYS_ENABLED_MODULE_IDS, useSchoolDisabledModules } from '../lib/schoolModules';
 
 export const Route = createFileRoute('/')({
   component: DashboardPage,
@@ -802,6 +803,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
   const isHindi = lang === 'hi';
   const role = activeMembership?.user_type ?? currentUser?.user_type ?? null;
   const roleLabel = getUserTypeLabel(role);
+  const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || 'platform');
 
   const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
   const [logoError, setLogoError] = React.useState(false);
@@ -940,10 +942,12 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
       .map((id) => FIXED_SHORTCUTS.find((s) => s.id === id))
       .filter((s): s is ShortcutAction => Boolean(s));
     const extras = FIXED_SHORTCUTS.filter((s) => !order.includes(s.id));
-    return [...mapped, ...extras].filter((action) =>
-      canAccessRoute(action.route, role, responsibilities)
+    return [...mapped, ...extras].filter(
+      (action) =>
+        canAccessRoute(action.route, role, responsibilities) &&
+        (ALWAYS_ENABLED_MODULE_IDS.has(action.id) || !disabledModules.includes(action.id))
     );
-  }, [staff, role, responsibilities]);
+  }, [staff, role, responsibilities, disabledModules]);
 
   const unreadNotifCount = React.useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -1052,9 +1056,9 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     : roleLabel;
 
   return (
-    <VFPageContainer>
+    <VFPageContainer className="overflow-hidden">
       {/* ── PERMANENT FIXED-HEIGHT ORANGE HERO CARD WITH CONTINUOUS INNER SCROLLING ── */}
-      <div className="w-full relative">
+      <div className="w-full relative shrink-0">
         <div className="w-full relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 shadow-md shadow-orange-950/20 text-white">
           <div
             className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 z-0"
@@ -1167,19 +1171,22 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
         </div>
       </div>
 
-      {/* ── MAIN CONTENT: QUICK ACTIONS (75%) + FIXED 25% NOTIFICATIONS PANEL ── */}
-      <div className="flex flex-col lg:flex-row gap-2.5 sm:gap-3 items-stretch">
-        {/* LEFT: Quick Actions Hub — 75% width */}
-        <div className="w-full lg:w-[75%] flex-[3] min-w-0">
+      {/* ── MAIN CONTENT: LEFT (75% QUICK ACTIONS + DAILY SNAPSHOT) + RIGHT (25% NOTIFICATIONS) ── */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 sm:gap-3 items-stretch overflow-hidden">
+        {/* LEFT: 75% width — Quick Actions + Today's Schedule / Pending Work (inner scroll only) */}
+        <div className="w-full lg:w-[75%] flex-[3] min-w-0 min-h-0 flex flex-col gap-2.5 sm:gap-3 overflow-hidden">
           <VFCard
             title={
               staff
                 ? (isHindi ? 'त्वरित शिक्षण कार्य (Quick Actions)' : 'Quick Teaching Actions')
                 : (isHindi ? 'प्लेटफ़ॉर्म नियंत्रण (Quick Actions)' : 'Platform Quick Actions')
             }
-            headerClassName="py-2 px-3"
-            className="border-border/80 bg-card shadow-xs rounded-[4px]"
-            bodyClassName="p-2"
+            headerClassName="py-2 px-3 shrink-0"
+            className={cn(
+              'border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0',
+              staff ? 'shrink-0 max-h-[46%]' : 'flex-1'
+            )}
+            bodyClassName="p-2 flex-1 min-h-0 overflow-y-auto no-scrollbar"
             actions={
               canAccessRoute('/shortcuts', role, responsibilities) ? (
                 <Link to="/shortcuts">
@@ -1196,7 +1203,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
               ) : undefined
             }
           >
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
               {visibleShortcuts.map((action) => {
                 const Icon = action.icon;
                 const style = SHORTCUT_ACCENT_STYLES[action.accent];
@@ -1205,7 +1212,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
                     key={action.id}
                     to={action.route}
                     className={cn(
-                      'aspect-square relative overflow-hidden p-2 rounded-[4px] border border-border bg-white hover:bg-slate-50/90 transition-all duration-200 flex flex-col items-center justify-center gap-2 text-center group/shortcut shadow-xs hover:shadow-md cursor-pointer',
+                      'relative overflow-hidden py-2.5 px-2 rounded-[4px] border border-border bg-white hover:bg-slate-50/90 transition-all duration-200 flex flex-col items-center justify-center gap-1.5 text-center group/shortcut shadow-xs hover:shadow-sm cursor-pointer',
                       style.cardHover
                     )}
                   >
@@ -1218,14 +1225,14 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
 
                     <div
                       className={cn(
-                        'relative z-1 w-11 h-11 sm:w-12 sm:h-12 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5 shrink-0',
+                        'relative z-1 w-9 h-9 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5 shrink-0',
                         style.plate
                       )}
                     >
-                      <Icon className={cn('w-5 h-5 sm:w-6 sm:h-6 transition-colors shrink-0', style.icon)} strokeWidth={2} />
+                      <Icon className={cn('w-4 h-4 transition-colors shrink-0', style.icon)} strokeWidth={2} />
                     </div>
 
-                    <p className={cn('relative z-1 w-full text-xs font-extrabold text-foreground transition-colors leading-tight truncate px-1', style.titleHover)}>
+                    <p className={cn('relative z-1 w-full text-[11px] font-bold text-foreground transition-colors leading-tight truncate px-0.5', style.titleHover)}>
                       {isHindi ? action.hindiLabel : action.label}
                     </p>
                   </Link>
@@ -1233,195 +1240,195 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
               })}
             </div>
           </VFCard>
+
+          {/* ── TEACHER DAILY SNAPSHOT: SCHEDULE + PENDING WORK (inner scroll inside each card) ── */}
+          {staff && (
+            <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-2 gap-2.5 sm:gap-3 items-stretch overflow-hidden">
+              {/* My Schedule */}
+              <VFCard
+                title={
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-primary shrink-0" />
+                    <span>
+                      {schedulePreview.isToday
+                        ? (isHindi ? `आज की कक्षाएँ (${todayName})` : `Today's Classes (${todayName})`)
+                        : (isHindi ? 'निर्धारित समय-सारणी' : 'Scheduled Classes')}
+                    </span>
+                  </div>
+                }
+                headerClassName="py-2 px-3 shrink-0"
+                className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0 h-full"
+                bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+                actions={
+                  <Link
+                    to="/timetable"
+                    className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1"
+                  >
+                    {isHindi ? 'टाइमटेबल खोलें' : 'Open Timetable'}
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                }
+              >
+                {loading ? (
+                  <p className="text-xs text-muted-foreground py-6 text-center">
+                    {isHindi ? 'समय-सारणी लोड हो रही है...' : 'Loading schedule...'}
+                  </p>
+                ) : schedulePreview.rows.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-muted-foreground space-y-1">
+                    <Calendar className="h-5 w-5 text-slate-400 mx-auto" />
+                    <p className="font-semibold text-foreground">
+                      {isHindi ? 'कोई कक्षा निर्धारित नहीं' : 'No timetable periods assigned yet'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {schedulePreview.rows.map((row) => (
+                      <div
+                        key={row.id}
+                        className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[4px] border border-border bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="h-8 w-8 rounded-[4px] bg-orange-50 border border-orange-200 text-orange-700 font-bold text-xs flex items-center justify-center shrink-0">
+                            P{row.period_number ?? '—'}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-foreground truncate">
+                              {row.subject_name || row.subject_code || 'Class Period'}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground truncate">
+                              {row.class_section_label ? `Class ${row.class_section_label}` : 'Class'}
+                              {row.room_label ? ` · Room ${row.room_label}` : ''}
+                              {!schedulePreview.isToday && row.day_of_week ? ` · ${row.day_of_week}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                        <VFBadge variant="secondary" className="rounded-[3px] font-mono text-[10px] shrink-0">
+                          {row.time_label || '—'}
+                        </VFBadge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </VFCard>
+
+              {/* Pending Work & Evaluations */}
+              <VFCard
+                title={
+                  <div className="flex items-center gap-2">
+                    <ClipboardCheck className="h-4 w-4 text-primary shrink-0" />
+                    <span>{isHindi ? 'लंबित कार्य एवं समीक्षा' : 'Pending Work & Reviews'}</span>
+                  </div>
+                }
+                headerClassName="py-2 px-3 shrink-0"
+                className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0 h-full"
+                bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+                actions={
+                  <Link
+                    to="/tasks"
+                    className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1"
+                  >
+                    {isHindi ? 'सभी कार्य' : 'All Tasks'}
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                }
+              >
+                {loading ? (
+                  <p className="text-xs text-muted-foreground py-6 text-center">
+                    {isHindi ? 'कार्य लोड हो रहे हैं...' : 'Loading pending items...'}
+                  </p>
+                ) : pendingTasks.length === 0 && activeHomework.length === 0 && pendingLeavesCount === 0 ? (
+                  <div className="py-6 text-center text-xs text-muted-foreground space-y-1">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600 mx-auto" />
+                    <p className="font-semibold text-foreground">
+                      {isHindi ? 'कोई लंबित कार्य नहीं' : 'You are all caught up'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {activeHomework.slice(0, 6).map((hw) => {
+                      const awaiting = Math.max(0, (hw.submitted_count ?? 0) - (hw.evaluated_count ?? 0));
+                      return (
+                        <Link
+                          key={hw.id}
+                          to="/homework"
+                          className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <BookMarked className="h-3.5 w-3.5 text-pink-600 shrink-0" />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-foreground truncate">
+                                {hw.title || hw.assignment_code || 'Homework'}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground truncate">
+                                {hw.class_section_label ? `Class ${hw.class_section_label}` : ''}
+                                {hw.due_date ? ` · Due ${hw.due_date}` : ''}
+                              </p>
+                            </div>
+                          </div>
+                          <VFBadge
+                            variant={awaiting > 0 ? 'warning' : 'success'}
+                            className="rounded-[3px] text-[10px] shrink-0"
+                          >
+                            {awaiting > 0
+                              ? `${awaiting} ${isHindi ? 'समीक्षा' : 'to grade'}`
+                              : `${hw.submitted_count ?? 0}/${hw.total_students ?? 0}`}
+                          </VFBadge>
+                        </Link>
+                      );
+                    })}
+
+                    {pendingTasks.slice(0, 6).map((task) => (
+                      <div
+                        key={task.id}
+                        className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <ListChecks className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-foreground truncate">{task.title}</p>
+                            <p className="text-[11px] text-muted-foreground font-mono">{task.due_date}</p>
+                          </div>
+                        </div>
+                        <VFButton
+                          size="sm"
+                          variant="outline"
+                          disabled={togglingTaskId === task.id}
+                          onClick={() => void handleToggleTask(task)}
+                          className="h-6 px-2 text-[10px] rounded-[3px] shrink-0"
+                        >
+                          {togglingTaskId === task.id
+                            ? '...'
+                            : (isHindi ? 'पूर्ण' : 'Done')}
+                        </VFButton>
+                      </div>
+                    ))}
+
+                    {pendingLeavesCount > 0 && (
+                      <Link
+                        to="/leave"
+                        className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-amber-200 bg-amber-50/70 hover:bg-amber-100/70 transition-colors"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <CalendarOff className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                          <span className="text-xs font-bold text-amber-900 truncate">
+                            {isHindi
+                              ? `${pendingLeavesCount} अवकाश आवेदन स्वीकृति हेतु लंबित`
+                              : `${pendingLeavesCount} leave request${pendingLeavesCount === 1 ? '' : 's'} pending`}
+                          </span>
+                        </div>
+                        <ArrowRight className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </VFCard>
+            </div>
+          )}
         </div>
 
         {/* RIGHT: Permanent Fixed 25% Notifications Panel */}
         <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} />
       </div>
-
-      {/* ── TEACHER DAILY SNAPSHOT: SCHEDULE + PENDING WORK ── */}
-      {staff && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3 items-stretch">
-          {/* My Schedule */}
-          <VFCard
-            title={
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-primary shrink-0" />
-                <span>
-                  {schedulePreview.isToday
-                    ? (isHindi ? `आज की कक्षाएँ (${todayName})` : `Today's Classes (${todayName})`)
-                    : (isHindi ? 'निर्धारित समय-सारणी' : 'Scheduled Classes')}
-                </span>
-              </div>
-            }
-            headerClassName="py-2 px-3"
-            className="border-border/80 bg-card shadow-xs rounded-[4px]"
-            bodyClassName="p-2.5"
-            actions={
-              <Link
-                to="/timetable"
-                className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1"
-              >
-                {isHindi ? 'टाइमटेबल खोलें' : 'Open Timetable'}
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            }
-          >
-            {loading ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">
-                {isHindi ? 'समय-सारणी लोड हो रही है...' : 'Loading schedule...'}
-              </p>
-            ) : schedulePreview.rows.length === 0 ? (
-              <div className="py-6 text-center text-xs text-muted-foreground space-y-1">
-                <Calendar className="h-5 w-5 text-slate-400 mx-auto" />
-                <p className="font-semibold text-foreground">
-                  {isHindi ? 'कोई कक्षा निर्धारित नहीं' : 'No timetable periods assigned yet'}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                {schedulePreview.rows.map((row) => (
-                  <div
-                    key={row.id}
-                    className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[4px] border border-border bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="h-8 w-8 rounded-[4px] bg-orange-50 border border-orange-200 text-orange-700 font-bold text-xs flex items-center justify-center shrink-0">
-                        P{row.period_number ?? '—'}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-foreground truncate">
-                          {row.subject_name || row.subject_code || 'Class Period'}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground truncate">
-                          {row.class_section_label ? `Class ${row.class_section_label}` : 'Class'}
-                          {row.room_label ? ` · Room ${row.room_label}` : ''}
-                          {!schedulePreview.isToday && row.day_of_week ? ` · ${row.day_of_week}` : ''}
-                        </p>
-                      </div>
-                    </div>
-                    <VFBadge variant="secondary" className="rounded-[3px] font-mono text-[10px] shrink-0">
-                      {row.time_label || '—'}
-                    </VFBadge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </VFCard>
-
-          {/* Pending Work & Evaluations */}
-          <VFCard
-            title={
-              <div className="flex items-center gap-2">
-                <ClipboardCheck className="h-4 w-4 text-primary shrink-0" />
-                <span>{isHindi ? 'लंबित कार्य एवं समीक्षा' : 'Pending Work & Reviews'}</span>
-              </div>
-            }
-            headerClassName="py-2 px-3"
-            className="border-border/80 bg-card shadow-xs rounded-[4px]"
-            bodyClassName="p-2.5"
-            actions={
-              <Link
-                to="/tasks"
-                className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1"
-              >
-                {isHindi ? 'सभी कार्य' : 'All Tasks'}
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            }
-          >
-            {loading ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">
-                {isHindi ? 'कार्य लोड हो रहे हैं...' : 'Loading pending items...'}
-              </p>
-            ) : pendingTasks.length === 0 && activeHomework.length === 0 && pendingLeavesCount === 0 ? (
-              <div className="py-6 text-center text-xs text-muted-foreground space-y-1">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 mx-auto" />
-                <p className="font-semibold text-foreground">
-                  {isHindi ? 'कोई लंबित कार्य नहीं' : 'You are all caught up'}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                {activeHomework.slice(0, 3).map((hw) => {
-                  const awaiting = Math.max(0, (hw.submitted_count ?? 0) - (hw.evaluated_count ?? 0));
-                  return (
-                    <Link
-                      key={hw.id}
-                      to="/homework"
-                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <BookMarked className="h-3.5 w-3.5 text-pink-600 shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-foreground truncate">
-                            {hw.title || hw.assignment_code || 'Homework'}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground truncate">
-                            {hw.class_section_label ? `Class ${hw.class_section_label}` : ''}
-                            {hw.due_date ? ` · Due ${hw.due_date}` : ''}
-                          </p>
-                        </div>
-                      </div>
-                      <VFBadge
-                        variant={awaiting > 0 ? 'warning' : 'success'}
-                        className="rounded-[3px] text-[10px] shrink-0"
-                      >
-                        {awaiting > 0
-                          ? `${awaiting} ${isHindi ? 'समीक्षा' : 'to grade'}`
-                          : `${hw.submitted_count ?? 0}/${hw.total_students ?? 0}`}
-                      </VFBadge>
-                    </Link>
-                  );
-                })}
-
-                {pendingTasks.slice(0, 3).map((task) => (
-                  <div
-                    key={task.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <ListChecks className="h-3.5 w-3.5 text-teal-600 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-foreground truncate">{task.title}</p>
-                        <p className="text-[11px] text-muted-foreground font-mono">{task.due_date}</p>
-                      </div>
-                    </div>
-                    <VFButton
-                      size="sm"
-                      variant="outline"
-                      disabled={togglingTaskId === task.id}
-                      onClick={() => void handleToggleTask(task)}
-                      className="h-6 px-2 text-[10px] rounded-[3px] shrink-0"
-                    >
-                      {togglingTaskId === task.id
-                        ? '...'
-                        : (isHindi ? 'पूर्ण' : 'Done')}
-                    </VFButton>
-                  </div>
-                ))}
-
-                {pendingLeavesCount > 0 && (
-                  <Link
-                    to="/leave"
-                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-amber-200 bg-amber-50/70 hover:bg-amber-100/70 transition-colors"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <CalendarOff className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                      <span className="text-xs font-bold text-amber-900 truncate">
-                        {isHindi
-                          ? `${pendingLeavesCount} अवकाश आवेदन स्वीकृति हेतु लंबित`
-                          : `${pendingLeavesCount} leave request${pendingLeavesCount === 1 ? '' : 's'} pending`}
-                      </span>
-                    </div>
-                    <ArrowRight className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                  </Link>
-                )}
-              </div>
-            )}
-          </VFCard>
-        </div>
-      )}
 
       <AllNotificationsDialog
         isOpen={isAllNotifsOpen}
@@ -1541,6 +1548,8 @@ function SchoolDashboard() {
     }));
   }, [dashboardData]);
 
+  const schoolDisabledModules = useSchoolDisabledModules(activeMembership?.school_id || 'platform');
+
   const visibleShortcuts = React.useMemo(() => {
     const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
     const base =
@@ -1552,8 +1561,12 @@ function SchoolDashboard() {
               .filter((s): s is ShortcutAction => Boolean(s));
             return ordered.length > 0 ? ordered : FIXED_SHORTCUTS;
           })();
-    return base.filter((action) => canAccessRoute(action.route, activeUserType, responsibilities));
-  }, [dashboardShortcuts, activeMembership, currentUser, responsibilities]);
+    return base.filter(
+      (action) =>
+        canAccessRoute(action.route, activeUserType, responsibilities) &&
+        (ALWAYS_ENABLED_MODULE_IDS.has(action.id) || !schoolDisabledModules.includes(action.id))
+    );
+  }, [dashboardShortcuts, activeMembership, currentUser, responsibilities, schoolDisabledModules]);
 
   // Render individual KPI Card
   const renderKpiCard = (kpiId: string) => {
@@ -1623,9 +1636,9 @@ function SchoolDashboard() {
   };
 
   return (
-    <VFPageContainer>
+    <VFPageContainer className="overflow-hidden">
       {/* ── PERMANENT FIXED-HEIGHT ORANGE CARD WITH CONTINUOUS INNER SCROLLING ── */}
-      <div className="w-full relative">
+      <div className="w-full relative shrink-0">
         <div className="w-full relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 shadow-md shadow-orange-950/20 text-white">
           {/* Subtle ambient light glow */}
           <div
@@ -1735,14 +1748,14 @@ function SchoolDashboard() {
       </div>
 
       {/* ── MAIN CONTENT: QUICK ACTIONS (75%) + FIXED 25% NOTIFICATIONS PANEL ── */}
-      <div className="flex flex-col lg:flex-row gap-2.5 sm:gap-3 items-stretch">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 sm:gap-3 items-stretch overflow-hidden">
         {/* LEFT: Quick Actions Hub — 75% width */}
-        <div className="w-full lg:w-[75%] flex-[3] min-w-0">
+        <div className="w-full lg:w-[75%] flex-[3] min-w-0 min-h-0 flex flex-col">
           <VFCard
             title={isHindi ? 'क्विक एक्शंस हब (Quick Actions)' : 'Quick Management Actions'}
-            headerClassName="py-2 px-3"
-            className="border-border/80 bg-card shadow-xs rounded-[4px]"
-            bodyClassName="p-2"
+            headerClassName="py-2 px-3 shrink-0"
+            className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col flex-1 min-h-0"
+            bodyClassName="p-2 flex-1 min-h-0 overflow-y-auto no-scrollbar"
             actions={
               <Link to="/shortcuts">
                 <VFButton
