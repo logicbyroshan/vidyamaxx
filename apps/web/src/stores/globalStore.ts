@@ -279,6 +279,8 @@ export const useGlobalStore = create<GlobalState>()(
         }),
       setActiveBranch: (branchId) => {
         const state = get();
+        // Teachers belong to a single assigned campus and cannot switch branches
+        if (state.activeMembership?.user_type === 'STAFF') return;
         const schoolId = state.activeMembership?.school_id ?? state.currentUser?.active_school_id ?? null;
         setTenantHeaders(schoolId, branchId);
         set({ activeBranchId: branchId });
