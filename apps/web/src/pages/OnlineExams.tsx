@@ -341,7 +341,7 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   const isAuthor = AUTHOR_ROLES.has(role);
   const isStudent = role === 'STUDENT';
 
-  const [authorTab, setAuthorTab] = useState<AuthorWorkspaceTab>('exams');
+  const [, setAuthorTab] = useState<AuthorWorkspaceTab>('exams');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [kindFilter, setKindFilter] = useState<'all' | 'test' | 'quiz'>('all');
@@ -510,61 +510,46 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   return (
     <VFPageContainer>
       <VFPageToolbar>
-        {isAuthor ? (
-          <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[4px] border border-border/70">
-            {([
-              {
-                id: 'exams',
-                label: tr('Tests & Quizzes', 'टेस्ट और क्विज़'),
-                icon: <ClipboardCheck className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'question-bank',
-                label: tr('Question Bank', 'प्रश्न बैंक'),
-                icon: <BookOpen className="h-3.5 w-3.5" />,
-              },
-            ] as const).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setAuthorTab(item.id)}
-                className={`px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  authorTab === item.id
-                    ? 'bg-white text-foreground shadow-xs border border-border/80'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {item.icon}
-                {item.label}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div />
-        )}
+        <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
+          {([
+            { id: 'all', label: tr('All', 'सभी') },
+            { id: 'test', label: tr('Tests', 'टेस्ट') },
+            { id: 'quiz', label: tr('Quizzes', 'क्विज़') },
+          ] as const).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setKindFilter(item.id)}
+              className={`px-3 py-1.5 rounded-[3px] font-bold transition-colors cursor-pointer ${
+                kindFilter === item.id
+                  ? 'bg-white text-foreground shadow-xs border border-border/80'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
-          {(!isAuthor || authorTab === 'exams') && (
-            <VFButton
-              variant="outline"
-              size="sm"
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-              isLoading={examsQuery.isFetching}
-              onClick={() => {
-                void examsQuery.refetch();
-              }}
-            >
-              {tr('Refresh', 'रीफ्रेश')}
-            </VFButton>
-          )}
+          <VFButton
+            variant="outline"
+            size="sm"
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            isLoading={examsQuery.isFetching}
+            onClick={() => {
+              void examsQuery.refetch();
+            }}
+          >
+            {tr('Refresh', 'रीफ्रेश')}
+          </VFButton>
           {isAuthor && (
             <>
               <VFButton
-                variant={showCreateForm && authorTab === 'exams' && composerKind === 'quiz' ? 'primary' : 'outline'}
+                variant={showCreateForm && composerKind === 'quiz' ? 'primary' : 'outline'}
                 size="sm"
                 leftIcon={<Plus className="h-3.5 w-3.5" />}
                 onClick={() => {
-                  setAuthorTab('exams');
                   setComposerKind('quiz');
                   setComposerDuration('15');
                   setShowCreateForm(true);
@@ -574,12 +559,11 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
                 {tr('New Quiz', 'नया क्विज़')}
               </VFButton>
               <VFButton
-                variant={showCreateForm && authorTab === 'exams' && composerKind === 'test' ? 'outline' : 'primary'}
+                variant={showCreateForm && composerKind === 'test' ? 'outline' : 'primary'}
                 size="sm"
                 leftIcon={<FilePlus2 className="h-3.5 w-3.5" />}
                 onClick={() => {
-                  if (authorTab !== 'exams' || !showCreateForm || composerKind !== 'test') {
-                    setAuthorTab('exams');
+                  if (!showCreateForm || composerKind !== 'test') {
                     setComposerKind('test');
                     setComposerDuration('30');
                     setShowCreateForm(true);
@@ -589,7 +573,7 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
                   setActionError(null);
                 }}
               >
-                {showCreateForm && authorTab === 'exams' && composerKind === 'test'
+                {showCreateForm && composerKind === 'test'
                   ? tr('Close Builder', 'निर्माता बंद करें')
                   : tr('New Test', 'नया टेस्ट')}
               </VFButton>
@@ -598,7 +582,7 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
         </div>
       </VFPageToolbar>
 
-      {isAuthor && authorTab === 'question-bank' ? (
+      {false ? (
         <QuestionBankPanel
           scopeKey={scopeKey}
           tr={tr}
@@ -1020,7 +1004,7 @@ function CreateExamForm({
   onClassSectionChange,
   onDurationChange,
   onQuestionsChange,
-  onOpenQuestionBank,
+  onOpenQuestionBank: _onOpenQuestionBank,
   isSubmitting,
   onSubmit,
   onCancel,
@@ -1181,15 +1165,6 @@ function CreateExamForm({
                 {tr('Questions', 'प्रश्न')} ({questions.length})
               </h3>
               <div className="flex items-center gap-2">
-                <VFButton
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<BookOpen className="h-3.5 w-3.5" />}
-                  onClick={onOpenQuestionBank}
-                >
-                  {tr('Pick from Question Bank', 'प्रश्न बैंक से चुनें')}
-                </VFButton>
                 <VFButton
                   type="button"
                   variant="outline"
