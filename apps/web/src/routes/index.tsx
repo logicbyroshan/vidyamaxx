@@ -8,6 +8,7 @@ import {
   VFButton,
   VFBadge,
   VFDialog,
+  VFEmptyState,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -183,12 +184,13 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
       >
         <div className="space-y-2 overflow-y-auto flex-1 min-h-0 no-scrollbar">
           {sortedNotifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full py-8 text-center text-xs text-muted-foreground px-2">
-              <Bell className="h-5 w-5 text-primary/60 mb-1.5" />
-              <p className="font-bold text-foreground">
-                {isHindi ? 'कोई नया नोटिफिकेशन नहीं' : 'All Caught Up'}
-              </p>
-            </div>
+            <VFEmptyState
+              compact
+              className="h-full border-0 bg-transparent"
+              icon={<Bell className="h-4 w-4 text-primary" />}
+              title={isHindi ? 'कोई नया नोटिफिकेशन नहीं' : 'All Caught Up'}
+              description={isHindi ? 'नई सूचनाएं यहाँ दिखाई देंगी।' : 'New alerts and updates will appear here.'}
+            />
           ) : (
             sortedNotifications.map((item) => (
               <div
@@ -1072,20 +1074,18 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
             ) : attentionCards.length > 0 ? (
               attentionCards
             ) : (
-              <VFCard className="border-border/80 bg-card shadow-xs rounded-[4px] flex items-center justify-center p-8 text-center">
-                <div className="space-y-2 max-w-sm">
-                  <div className="h-11 w-11 mx-auto rounded-[4px] bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
-                    <CheckCircle2 className="h-5 w-5" />
-                  </div>
-                  <h2 className="text-sm font-black text-foreground">
-                    {isHindi ? 'अभी कोई तात्कालिक कार्य नहीं' : 'All Caught Up'}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {isHindi
+              <VFCard className="border-border/80 bg-card shadow-xs rounded-[4px] flex items-center justify-center p-4 h-full">
+                <VFEmptyState
+                  compact
+                  className="max-w-sm border-0 bg-transparent"
+                  icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" />}
+                  title={isHindi ? 'अभी कोई तात्कालिक कार्य नहीं' : 'All Caught Up'}
+                  description={
+                    isHindi
                       ? 'आज कोई लंबित समीक्षा, कार्य या तात्कालिक सूचना नहीं है।'
-                      : 'Nothing needs your immediate attention right now.'}
-                  </p>
-                </div>
+                      : 'Nothing needs your immediate attention right now.'
+                  }
+                />
               </VFCard>
             )
           ) : (

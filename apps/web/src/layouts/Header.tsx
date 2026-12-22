@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { cn } from '@vidyafloww/ui';
+import { cn, VFBadge } from '@vidyafloww/ui';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 
@@ -63,15 +63,15 @@ export function Header({ onSearchClick }: HeaderProps) {
   }, [isSessionMenuOpen, isBranchMenuOpen]);
 
   return (
-    <header className="h-[72px] border-b border-border bg-card flex items-center justify-between px-2.5 sm:px-3 sticky top-0 z-20 shrink-0 select-none">
-      {/* Left: Sidebar Toggle + Academic Session Dropdown */}
-      <div className="flex items-center gap-2.5">
-        {/* Sidebar Toggle — same square box as Search/Notification buttons */}
+    <header className="h-[72px] border-b border-border bg-card flex items-center justify-between gap-4 px-3 sm:px-4 sticky top-0 z-20 shrink-0 select-none">
+      {/* Left: Sidebar Toggle + Academic Session + Campus Branch */}
+      <div className="flex items-center gap-2 min-w-0">
+        {/* Sidebar Toggle */}
         <button
           onClick={toggleSidebar}
           aria-expanded={sidebarExpanded}
           aria-label={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
-          className="text-slate-600 hover:text-slate-900 rounded-[4px] bg-white hover:bg-slate-50 border border-border transition-all duration-200 active:scale-95 outline-none cursor-pointer h-9 w-9 aspect-square flex items-center justify-center shadow-xs shrink-0"
+          className="text-slate-600 hover:text-slate-900 rounded-[4px] bg-white hover:bg-slate-50 border border-border transition-colors active:scale-95 outline-none cursor-pointer h-9 w-9 aspect-square flex items-center justify-center shadow-xs shrink-0"
           title={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
         >
           {sidebarExpanded
@@ -79,17 +79,19 @@ export function Header({ onSearchClick }: HeaderProps) {
             : <PanelLeftOpen className="h-4 w-4 transition-transform duration-200" />}
         </button>
 
-        <div className="relative" ref={sessionMenuRef}>
+        <div className="h-5 w-px bg-border mx-0.5 shrink-0" />
+
+        <div className="relative shrink-0" ref={sessionMenuRef}>
           <button
             onClick={() => setIsSessionMenuOpen(!isSessionMenuOpen)}
-            className="flex items-center justify-between gap-2 px-3 h-9 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-foreground shadow-xs transition-all cursor-pointer outline-none group"
+            className="flex items-center justify-between gap-2 px-3 h-9 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-foreground shadow-xs transition-colors cursor-pointer outline-none group"
             title={isHindi ? 'एकेडमिक वर्ष बदलें' : 'Switch Academic Year'}
           >
-            <Calendar className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-slate-900 transition-colors" />
-            <span className="text-sm font-bold text-foreground font-mono">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="text-xs font-bold text-foreground font-mono">
               {activeSession}
             </span>
-            <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ml-0.5", isSessionMenuOpen && "rotate-180")} />
+            <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform duration-200", isSessionMenuOpen && "rotate-180")} />
           </button>
 
           {/* Custom Animated Dropdown Menu */}
@@ -129,9 +131,9 @@ export function Header({ onSearchClick }: HeaderProps) {
                       <span className="font-mono text-xs">{session}</span>
                     </div>
                     {!isCurrentAY && (
-                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                      <VFBadge variant="default" className="h-5 px-1.5 text-[10px] rounded-[3px]">
                         {isHindi ? 'आर्काइव्ड' : 'Archived'}
-                      </span>
+                      </VFBadge>
                     )}
                   </button>
                 );
@@ -193,7 +195,7 @@ export function Header({ onSearchClick }: HeaderProps) {
       </div>
 
       {/* Right: AI Copilot, Search & Language */}
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
         {/* VidyaFloww AI Copilot Trigger */}
         {activeMembership?.school_id && ['SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE', 'SUPER_ADMIN', 'SUPER_EXECUTIVE'].includes(userType) && <button
           onClick={toggleAIDrawer}

@@ -6,6 +6,7 @@ import {
   VFButton,
   VFCard,
   VFConfirmDialog,
+  VFDatePicker,
   VFDialog,
   VFEmptyState,
   VFInput,
@@ -239,6 +240,7 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
             <VFLoadingTable rows={4} cols={3} />
           ) : filtered.length === 0 ? (
             <VFEmptyState
+              compact
               title={tr('No leave requests', 'कोई अवकाश आवेदन नहीं')}
               description={
                 principal
@@ -350,17 +352,17 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
         >
           <form onSubmit={handleApply} className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
-              <VFInput
-                type="date"
+              <VFDatePicker
                 label={tr('From', 'से')}
                 required
+                placeholder={tr('Start date', 'आरंभ तिथि')}
                 value={start}
                 onChange={(e) => setStart(e.target.value)}
               />
-              <VFInput
-                type="date"
+              <VFDatePicker
                 label={tr('Through', 'तक')}
                 required
+                placeholder={tr('End date', 'अंत तिथि')}
                 value={end}
                 onChange={(e) => setEnd(e.target.value)}
               />

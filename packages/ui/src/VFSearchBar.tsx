@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { cn } from './utils';
 
-export interface VFSearchBarProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
+export interface VFSearchBarProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'size'> {
   onSearch: (value: string) => void;
   onChange?: (value: string) => void;
   placeholder?: string;
   showShortcut?: boolean;
+  size?: 'sm' | 'md';
 }
 
 export function VFSearchBar({
@@ -13,6 +14,7 @@ export function VFSearchBar({
   onChange,
   placeholder = "Search...",
   showShortcut = true,
+  size = 'md',
   className,
   value: propValue,
   ...props
@@ -53,13 +55,14 @@ export function VFSearchBar({
     if (onSearch) onSearch("");
   };
 
+  const isSm = size === 'sm';
   return (
     <div className={cn(
-      "relative flex items-center w-full max-w-sm rounded-md border border-border bg-card hover:border-border/80 focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20 transition-all duration-150",
+      "relative flex items-center w-full max-w-sm rounded-[4px] border border-border bg-white hover:border-slate-300 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all duration-150 shadow-xs",
       className
     )}>
-      <div className="absolute left-3 text-muted-foreground pointer-events-none">
-        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div className={cn("absolute text-slate-500 pointer-events-none", isSm ? "left-2.5" : "left-3")}>
+        <svg className={cn(isSm ? "h-3.5 w-3.5" : "h-4 w-4")} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
       </div>
@@ -69,7 +72,10 @@ export function VFSearchBar({
         value={value}
         onChange={handleChange}
         placeholder={placeholder}
-        className="w-full h-9 pl-9 pr-10 text-sm bg-transparent border-0 outline-none placeholder:text-muted-foreground text-foreground font-medium"
+        className={cn(
+          "w-full bg-transparent border-0 outline-none placeholder:text-muted-foreground/70 text-foreground font-medium",
+          isSm ? "h-8 pl-8 pr-8 text-xs" : "h-9 pl-9 pr-10 text-sm"
+        )}
         {...props}
       />
       <div className="absolute right-3 flex items-center gap-1">

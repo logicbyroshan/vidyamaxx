@@ -12,6 +12,8 @@ import {
   VFTableHeaderCell,
   VFTableCell,
   VFSelect,
+  VFDatePicker,
+  VFSearchBar,
   VFConfirmDialog,
   cn,
 } from '@vidyafloww/ui';
@@ -24,7 +26,6 @@ import {
   List,
   Quote,
   Image,
-  Search,
   CheckCircle2,
   Clock,
   AlertCircle,
@@ -474,13 +475,15 @@ function HomeworkPage() {
             {/* Due Date */}
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold text-muted-foreground">Due:</span>
-              <input
-                type="date"
-                id="assign-due"
-                value={assignDue}
-                onChange={(e) => setAssignDue(e.target.value)}
-                className="h-8 px-2.5 text-xs bg-slate-100 border border-border rounded-[4px] text-foreground font-mono focus:outline-none focus:border-primary cursor-pointer"
-              />
+              <div className="w-[146px]">
+                <VFDatePicker
+                  id="assign-due"
+                  size="sm"
+                  placeholder="Due date"
+                  value={assignDue}
+                  onChange={(e) => setAssignDue(e.target.value)}
+                />
+              </div>
             </div>
 
             <div className="h-4 w-[1px] bg-border/70 hidden sm:block" />
@@ -521,16 +524,14 @@ function HomeworkPage() {
         {/* Right: Review filters (hidden in detail view since only submission table shown) */}
         {activeTab === 'review' && !detailHW && (
           <div className="flex items-center gap-2 shrink-0">
-            <div className="relative">
-              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 z-10 text-slate-500 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search homework..."
-                value={reviewSearch}
-                onChange={(e) => setReviewSearch(e.target.value)}
-                className="h-8 pl-8 pr-3 text-xs bg-white border border-border rounded-[4px] text-foreground placeholder:text-slate-400 w-40 focus:outline-none focus:border-primary"
-              />
-            </div>
+            <VFSearchBar
+              size="sm"
+              className="w-48"
+              placeholder="Search homework..."
+              showShortcut={false}
+              value={reviewSearch}
+              onSearch={setReviewSearch}
+            />
             <VFSelect
               size="sm"
               wrapperClassName="w-auto min-w-[120px]"
