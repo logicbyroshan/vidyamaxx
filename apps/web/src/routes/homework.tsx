@@ -6,6 +6,8 @@ import {
   VFButton,
   VFBadge,
   VFCard,
+  VFEmptyState,
+  VFInput,
   VFTable,
   VFTableHead,
   VFTableBody,
@@ -24,9 +26,13 @@ import {
   Send,
   Bold,
   Italic,
+  Underline,
   List,
+  ListOrdered,
   Quote,
   Image,
+  Minus,
+  Sparkles,
   CheckCircle2,
   Clock,
   AlertCircle,
@@ -34,6 +40,8 @@ import {
   FileText,
   ArrowLeft,
   Trash2,
+  Calendar,
+  BookOpen,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -48,13 +56,10 @@ export const Route = createFileRoute('/homework')({
 interface HomeworkRecord {
   id: string;
   code: string;
-  kind: 'Homework' | 'Assignment';
   title: string;
   subject: string;
   class: string;
   dueDate: string;
-  maxMarks: number;
-  submissionType: string;
   instructions: string;
   submitted: number;
   totalStudents: number;
@@ -70,7 +75,7 @@ interface StudentSubmission {
   file: string;
 }
 
-const CLASSES = [
+const DEFAULT_CLASSES = [
   { label: 'Class 10 – A', value: 'Class 10-A' },
   { label: 'Class 10 – B', value: 'Class 10-B' },
   { label: 'Class 9 – A', value: 'Class 9-A' },
@@ -78,48 +83,49 @@ const CLASSES = [
   { label: 'Class 12 – Com', value: 'Class 12-Com' },
 ];
 
-const SUBJECTS = [
-  'Mathematics', 'Physics', 'Chemistry', 'English Core',
-  'Computer Science', 'Accountancy', 'Biology', 'Hindi', 'Social Science',
+const DEFAULT_SUBJECTS = [
+  'Mathematics',
+  'Physics',
+  'Chemistry',
+  'English Core',
+  'Computer Science',
+  'Accountancy',
+  'Biology',
+  'Hindi',
+  'Social Science',
 ];
 
-// Per-class mock submissions so detail feels real
 const SUBMISSIONS_BY_CLASS: Record<string, StudentSubmission[]> = {
   'Class 10-A': [
     { roll: '101', name: 'Aditya Verma', status: 'Submitted', submittedAt: 'Yesterday, 04:20 PM', file: 'Aditya_HW.pdf' },
     { roll: '102', name: 'Priya Sharma', status: 'Submitted', submittedAt: 'Yesterday, 07:15 PM', file: 'Priya_HW.pdf' },
     { roll: '103', name: 'Rahul Gupta', status: 'Submitted', submittedAt: 'Today, 09:10 AM', file: 'Rahul_HW.pdf' },
     { roll: '104', name: 'Sneha Rao', status: 'Pending', submittedAt: '—', file: '—' },
-    { roll: '105', name: 'Ishaan Malhotra', status: 'Late', submittedAt: 'Today, 02:30 PM', file: 'Ishaan_HW.jpg' },
-    { roll: '106', name: 'Ananya Iyer', status: 'Submitted', submittedAt: 'Yesterday, 11:59 PM', file: 'Ananya_HW.pdf' },
-    { roll: '107', name: 'Rohan Joshi', status: 'Pending', submittedAt: '—', file: '—' },
-    { roll: '108', name: 'Meera Nair', status: 'Submitted', submittedAt: 'Today, 08:45 AM', file: 'Meera_HW.pdf' },
-  ],
-  'Class 10-B': [
-    { roll: '201', name: 'Karan Singh', status: 'Submitted', submittedAt: 'Today, 10:00 AM', file: 'Karan_HW.pdf' },
-    { roll: '202', name: 'Divya Menon', status: 'Pending', submittedAt: '—', file: '—' },
-    { roll: '203', name: 'Arjun Rao', status: 'Late', submittedAt: 'Today, 03:10 PM', file: 'Arjun_HW.jpg' },
-    { roll: '204', name: 'Nisha Patel', status: 'Submitted', submittedAt: 'Yesterday, 09:00 PM', file: 'Nisha_HW.pdf' },
-  ],
-  'Class 9-A': [
-    { roll: '301', name: 'Vivek Kumar', status: 'Submitted', submittedAt: 'Today, 08:00 AM', file: 'Vivek_HW.pdf' },
-    { roll: '302', name: 'Sonal Tiwari', status: 'Submitted', submittedAt: 'Yesterday, 06:00 PM', file: 'Sonal_HW.pdf' },
-    { roll: '303', name: 'Dev Sharma', status: 'Pending', submittedAt: '—', file: '—' },
-  ],
-  'Class 11-Sci': [
-    { roll: '401', name: 'Riya Das', status: 'Submitted', submittedAt: 'Today, 11:30 AM', file: 'Riya_HW.py' },
-    { roll: '402', name: 'Mohit Kapoor', status: 'Late', submittedAt: 'Today, 04:00 PM', file: 'Mohit_HW.py' },
-    { roll: '403', name: 'Tanvi Bose', status: 'Submitted', submittedAt: 'Yesterday, 05:00 PM', file: 'Tanvi_HW.py' },
-  ],
-  'Class 12-Com': [
-    { roll: '501', name: 'Akash Jain', status: 'Submitted', submittedAt: 'Today, 09:45 AM', file: 'Akash_Ledger.xlsx' },
-    { roll: '502', name: 'Pooja Mehta', status: 'Pending', submittedAt: '—', file: '—' },
-    { roll: '503', name: 'Sahil Roy', status: 'Submitted', submittedAt: 'Yesterday, 08:00 PM', file: 'Sahil_Ledger.xlsx' },
   ],
 };
 
+const FORMATTED_RICH_CLASS = cn(
+  '[&_h2]:text-base [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mt-3 [&_h2]:mb-1',
+  '[&_h3]:text-sm [&_h3]:font-bold [&_h3]:text-slate-800 [&_h3]:mt-2.5 [&_h3]:mb-1',
+  '[&_p]:my-1 [&_p]:leading-relaxed',
+  '[&_blockquote]:border-l-2 [&_blockquote]:border-primary [&_blockquote]:bg-orange-50/60 [&_blockquote]:pl-3 [&_blockquote]:py-1.5 [&_blockquote]:pr-2 [&_blockquote]:my-2 [&_blockquote]:text-slate-700 [&_blockquote]:italic',
+  '[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1.5 [&_ul]:space-y-0.5',
+  '[&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1.5 [&_ol]:space-y-0.5',
+  '[&_hr]:border-border [&_hr]:my-3',
+  '[&_img]:max-w-full [&_img]:max-h-64 [&_img]:object-contain [&_img]:rounded-[4px] [&_img]:border [&_img]:border-border/70 [&_img]:my-2 [&_img]:block',
+);
+
+const HOMEWORK_TEMPLATE_HTML =
+  '<h3>Questions to Solve</h3><ol><li>Solve Exercise 4.2 — Questions 1 to 5 in your notebook.</li><li>Show complete step-by-step working.</li></ol><h3>Reading</h3><ul><li>Revise solved examples on pages 74–76.</li></ul><blockquote><strong>Note:</strong> Bring your notebook neatly completed on the due date.</blockquote>';
+
 function execFormat(cmd: string, value?: string) {
   document.execCommand(cmd, false, value);
+}
+
+function normalizeClassLabel(raw?: string): string {
+  const cleaned = (raw || '').trim();
+  if (!cleaned) return '';
+  return cleaned.toLowerCase().startsWith('class ') ? cleaned : `Class ${cleaned}`;
 }
 
 function HomeworkPage() {
@@ -132,22 +138,70 @@ function HomeworkPage() {
     document.title = (isHindi ? 'होमवर्क' : 'Homework') + ' – VidyaFloww';
   }, [isHindi]);
 
-  const [activeTab, setActiveTab] = React.useState<'assign' | 'review'>('assign');
+  const [activeTab, setActiveTab] = React.useState<'give' | 'review'>('give');
 
-  // ── ASSIGN STATE ──────────────────────────────────────────
-  const [assignKind, setAssignKind] = React.useState<'Homework' | 'Assignment'>('Homework');
-  const [assignClass, setAssignClass] = React.useState<string>('Class 10-A');
-  const [assignSubject, setAssignSubject] = React.useState<string>('Mathematics');
-  const [assignDue, setAssignDue] = React.useState<string>('');
-  const [assignMaxMarks, setAssignMaxMarks] = React.useState<string>('20');
-  const [assignSubmissionType, setAssignSubmissionType] = React.useState<string>('Digital PDF / Photo');
+  // Dynamic class/subject options scoped for teachers from timetable
+  const [assignedClasses, setAssignedClasses] = React.useState<Array<{ label: string; value: string }>>([]);
+  const [assignedSubjects, setAssignedSubjects] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    if (!isTeacher) return;
+    let active = true;
+    apiClient
+      .get(API_ENDPOINTS.TIMETABLE.ENTRIES)
+      .then((res) => {
+        if (!active) return;
+        const rows = extractApiList<{ class_section_label?: string; subject_name?: string }>(res);
+        const clsList = Array.from(new Set(rows.map((r) => normalizeClassLabel(r.class_section_label)).filter(Boolean))).sort();
+        const subjList = Array.from(new Set(rows.map((r) => (r.subject_name || '').trim()).filter(Boolean))).sort();
+        if (clsList.length > 0) setAssignedClasses(clsList.map((c) => ({ label: c, value: c })));
+        if (subjList.length > 0) setAssignedSubjects(subjList);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isTeacher]);
+
+  const classOptions = assignedClasses.length > 0 ? assignedClasses : DEFAULT_CLASSES;
+  const subjectOptions = assignedSubjects.length > 0 ? assignedSubjects : DEFAULT_SUBJECTS;
+
+  // ── COMPOSE HOMEWORK STATE ────────────────────────────────
+  const [hwTitle, setHwTitle] = React.useState<string>('');
+  const [hwTopic, setHwTopic] = React.useState<string>('');
+  const [assignClass, setAssignClass] = React.useState<string>(classOptions[0]?.value || 'Class 10-A');
+  const [assignSubject, setAssignSubject] = React.useState<string>(subjectOptions[0] || 'Mathematics');
+  const [assignDue, setAssignDue] = React.useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().slice(0, 10);
+  });
   const [assignStatus, setAssignStatus] = React.useState<'Published' | 'Draft'>('Published');
+  const [previewHtml, setPreviewHtml] = React.useState<string>('');
   const editorRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (assignedClasses.length > 0 && !assignedClasses.some((c) => c.value === assignClass)) {
+      setAssignClass(assignedClasses[0].value);
+    }
+  }, [assignedClasses, assignClass]);
+
+  React.useEffect(() => {
+    if (assignedSubjects.length > 0 && !assignedSubjects.includes(assignSubject)) {
+      setAssignSubject(assignedSubjects[0]);
+    }
+  }, [assignedSubjects, assignSubject]);
 
   // ── REVIEW STATE ──────────────────────────────────────────
   const [homeworkList, setHomeworkList] = React.useState<HomeworkRecord[]>([]);
+  const [reviewSearch, setReviewSearch] = React.useState<string>('');
+  const [reviewStatusFilter, setReviewStatusFilter] = React.useState<string>('All');
+  const [detailHW, setDetailHW] = React.useState<HomeworkRecord | null>(null);
+  const [liveSubmissions, setLiveSubmissions] = React.useState<StudentSubmission[] | null>(null);
+  const [isSubmittingHW, setIsSubmittingHW] = React.useState(false);
+  const [deleteTargetHW, setDeleteTargetHW] = React.useState<HomeworkRecord | null>(null);
+  const [isDeletingHW, setIsDeletingHW] = React.useState(false);
 
-  // Sync homework assignments from Django backend (/api/v1/homework/assignments/)
   const loadHomework = React.useCallback(async () => {
     try {
       const res = await apiClient.get(API_ENDPOINTS.HOMEWORK.ASSIGNMENTS);
@@ -158,8 +212,6 @@ function HomeworkPage() {
         subject_name: string;
         class_section_label: string;
         due_date: string;
-        max_marks?: number;
-        submission_type?: string;
         description: string;
         submitted_count: number;
         total_students: number;
@@ -170,19 +222,16 @@ function HomeworkPage() {
         rows.map((r) => ({
           id: r.id,
           code: r.assignment_code,
-          kind: r.assignment_code?.startsWith('ASN-') ? 'Assignment' : 'Homework',
           title: r.title,
           subject: r.subject_name,
           class: r.class_section_label,
           dueDate: r.due_date,
-          maxMarks: r.max_marks ?? 20,
-          submissionType: r.submission_type || 'Digital PDF / Photo',
           instructions: r.description || '',
           submitted: r.submitted_count ?? 0,
           totalStudents: r.total_students ?? 0,
           status: r.status === 'Draft' ? 'Draft' : r.status === 'Closed' ? 'Closed' : 'Published',
           createdAt: r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : 'Synced',
-        }))
+        })),
       );
     } catch {
       setHomeworkList([]);
@@ -192,37 +241,6 @@ function HomeworkPage() {
   React.useEffect(() => {
     loadHomework();
   }, [loadHomework]);
-  const [reviewSearch, setReviewSearch] = React.useState<string>('');
-  const [reviewStatusFilter, setReviewStatusFilter] = React.useState<string>('All');
-  // When set, shows the submission detail view for that homework
-  const [detailHW, setDetailHW] = React.useState<HomeworkRecord | null>(null);
-  const [liveSubmissions, setLiveSubmissions] = React.useState<StudentSubmission[] | null>(null);
-  const [isSubmittingHW, setIsSubmittingHW] = React.useState(false);
-  const [deleteTargetHW, setDeleteTargetHW] = React.useState<HomeworkRecord | null>(null);
-  const [isDeletingHW, setIsDeletingHW] = React.useState(false);
-
-  const handleConfirmDeleteHW = async () => {
-    if (!deleteTargetHW || isDeletingHW) return;
-    setIsDeletingHW(true);
-    try {
-      await apiClient.delete(API_ENDPOINTS.HOMEWORK.ASSIGNMENT_DETAIL(deleteTargetHW.id));
-      addNotification({
-        title: isHindi ? 'होमवर्क हटाया गया' : 'Homework Removed',
-        description: deleteTargetHW.title,
-        type: 'success',
-      });
-      setDeleteTargetHW(null);
-      await loadHomework();
-    } catch (err) {
-      addNotification({
-        title: isHindi ? 'हटाने में विफल' : 'Delete Failed',
-        description: err instanceof Error ? err.message : 'Unable to remove homework assignment.',
-        type: 'error',
-      });
-    } finally {
-      setIsDeletingHW(false);
-    }
-  };
 
   React.useEffect(() => {
     if (!detailHW) {
@@ -252,7 +270,7 @@ function HomeworkPage() {
                 r.status === 'Submitted' || r.status === 'Late' || r.status === 'Pending'
                   ? r.status
                   : 'Submitted',
-            }))
+            })),
           );
         } else {
           setLiveSubmissions(null);
@@ -266,99 +284,142 @@ function HomeworkPage() {
     };
   }, [detailHW]);
 
-  // Filtered all-class homework for review list
+  const syncPreview = React.useCallback(() => {
+    setPreviewHtml(editorRef.current?.innerHTML || '');
+  }, []);
+
+  const handleConfirmDeleteHW = async () => {
+    if (!deleteTargetHW || isDeletingHW) return;
+    setIsDeletingHW(true);
+    try {
+      await apiClient.delete(API_ENDPOINTS.HOMEWORK.ASSIGNMENT_DETAIL(deleteTargetHW.id));
+      addNotification({
+        title: isHindi ? 'होमवर्क हटाया गया' : 'Homework Removed',
+        description: deleteTargetHW.title,
+        type: 'success',
+      });
+      setDeleteTargetHW(null);
+      await loadHomework();
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'हटाने में विफल' : 'Delete Failed',
+        description: err instanceof Error ? err.message : 'Unable to remove homework.',
+        type: 'error',
+      });
+    } finally {
+      setIsDeletingHW(false);
+    }
+  };
+
   const filteredHomework = React.useMemo(() => {
     return homeworkList.filter((h) => {
       const matchStatus = reviewStatusFilter === 'All' || h.status === reviewStatusFilter;
       const q = reviewSearch.toLowerCase().trim();
-      const matchSearch = !q
-        || h.title.toLowerCase().includes(q)
-        || h.subject.toLowerCase().includes(q)
-        || h.code.toLowerCase().includes(q)
-        || h.class.toLowerCase().includes(q);
+      const matchSearch =
+        !q ||
+        h.title.toLowerCase().includes(q) ||
+        h.subject.toLowerCase().includes(q) ||
+        h.code.toLowerCase().includes(q) ||
+        h.class.toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
   }, [homeworkList, reviewSearch, reviewStatusFilter]);
 
-  // Submissions for the detail view (prefer live API; no fake mock rows for teachers)
   const detailSubmissions: StudentSubmission[] = detailHW
     ? (liveSubmissions ?? (isTeacher ? [] : (SUBMISSIONS_BY_CLASS[detailHW.class] ?? [])))
     : [];
 
-  // ── IMAGE PASTE HANDLER ───────────────────────────────────
-  const handleEditorPaste = React.useCallback((e: React.ClipboardEvent<HTMLDivElement>) => {
-    const items = Array.from(e.clipboardData.items);
-    const imageItem = items.find((i) => i.type.startsWith('image/'));
-    if (!imageItem) return; // let default text paste proceed
+  const handleEditorPaste = React.useCallback(
+    (e: React.ClipboardEvent<HTMLDivElement>) => {
+      const items = Array.from(e.clipboardData.items);
+      const imageItem = items.find((i) => i.type.startsWith('image/'));
+      if (!imageItem) return;
+      e.preventDefault();
+      const blob = imageItem.getAsFile();
+      if (!blob || !editorRef.current) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target?.result as string;
+        editorRef.current?.focus();
+        execFormat('insertImage', dataUrl);
+        syncPreview();
+      };
+      reader.readAsDataURL(blob);
+    },
+    [syncPreview],
+  );
 
-    e.preventDefault();
-    const blob = imageItem.getAsFile();
-    if (!blob || !editorRef.current) return;
+  const handleInsertTemplate = () => {
+    if (!editorRef.current) return;
+    editorRef.current.innerHTML = HOMEWORK_TEMPLATE_HTML;
+    editorRef.current.focus();
+    syncPreview();
+  };
 
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const dataUrl = ev.target?.result as string;
-      editorRef.current?.focus();
-      execFormat('insertImage', dataUrl);
-    };
-    reader.readAsDataURL(blob);
-  }, []);
-
-  // ── ASSIGN SUBMIT ─────────────────────────────────────────
-  const handleAssignHomework = async () => {
+  const handleSendHomework = async () => {
     if (isSubmittingHW) return;
     const textContent = editorRef.current?.textContent?.trim() || '';
     const htmlContent = editorRef.current?.innerHTML?.trim() || '';
     const hasImage = /<img\b/i.test(htmlContent);
 
-    if (!textContent && !hasImage) {
-      addNotification({ title: 'Empty', description: 'Write the homework or attach a photo before sending.', type: 'warning' });
+    if (!hwTitle.trim() && !textContent && !hasImage) {
+      addNotification({
+        title: isHindi ? 'अधूरा होमवर्क' : 'Empty Homework',
+        description: isHindi
+          ? 'भेजने से पहले शीर्षक और होमवर्क लिखें।'
+          : 'Write a title and homework instructions before sending.',
+        type: 'warning',
+      });
       return;
     }
     if (!assignDue) {
-      addNotification({ title: 'Due date required', description: 'Set a due date.', type: 'warning' });
+      addNotification({
+        title: isHindi ? 'अंतिम तिथि आवश्यक है' : 'Due Date Required',
+        description: isHindi ? 'कृपया अंतिम तिथि चुनें।' : 'Select a due date for students.',
+        type: 'warning',
+      });
       return;
     }
 
     setIsSubmittingHW(true);
     const yr = new Date().getFullYear();
-    const prefix = assignKind === 'Assignment' ? 'ASN' : 'HW';
-    const code = `${prefix}-${yr}-${Date.now().toString().slice(-4)}`;
-    const title = textContent
-      ? textContent.slice(0, 60) + (textContent.length > 60 ? '…' : '')
-      : `${assignSubject} ${assignKind} (${assignClass})`;
-    const safeHtmlContent = sanitizeHtml(htmlContent);
-    const parsedMarks = Math.max(1, parseInt(assignMaxMarks, 10) || 20);
+    const code = `HW-${yr}-${Date.now().toString().slice(-4)}`;
+    const finalTitle =
+      hwTitle.trim() ||
+      (textContent ? textContent.slice(0, 60) + (textContent.length > 60 ? '…' : '') : `${assignSubject} Homework`);
+    const topicHeader = hwTopic.trim()
+      ? `<p><strong>Topic:</strong> ${hwTopic.trim().replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`
+      : '';
+    const safeHtml = sanitizeHtml(`${topicHeader}${htmlContent}`);
+
     try {
       await apiClient.post(API_ENDPOINTS.HOMEWORK.ASSIGNMENTS, {
         assignment_code: code,
-        title,
-        description: safeHtmlContent,
+        title: finalTitle,
+        description: safeHtml,
         class_section_label: assignClass,
         subject_name: assignSubject,
         teacher_name: currentUser?.full_name || 'Faculty',
         due_date: assignDue,
-        max_marks: parsedMarks,
-        submission_type: assignSubmissionType,
         status: assignStatus === 'Draft' ? 'Draft' : 'Active',
       });
       await loadHomework();
+      setHwTitle('');
+      setHwTopic('');
       if (editorRef.current) editorRef.current.innerHTML = '';
-      setAssignDue('');
+      setPreviewHtml('');
       addNotification({
         title:
           assignStatus === 'Published'
-            ? assignKind === 'Assignment'
-              ? (isHindi ? 'असाइनमेंट सेंड हुआ' : 'Assignment Sent')
-              : (isHindi ? 'होमवर्क सेंड हुआ' : 'Homework Sent')
-            : 'Draft Saved',
-        description: `${code} → ${assignClass} · ${assignSubject} saved to database.`,
+            ? isHindi ? 'होमवर्क विद्यार्थियों को भेजा गया' : 'Homework Sent to Students'
+            : isHindi ? 'ड्राफ्ट सहेजा गया' : 'Homework Draft Saved',
+        description: `${code} · ${assignClass} · ${assignSubject}`,
         type: 'success',
       });
     } catch (err) {
       addNotification({
-        title: 'Save Failed',
-        description: err instanceof Error ? err.message : 'Unable to save homework assignment.',
+        title: isHindi ? 'सहेजने में विफल' : 'Save Failed',
+        description: err instanceof Error ? err.message : 'Unable to save homework.',
         type: 'error',
       });
     } finally {
@@ -372,23 +433,20 @@ function HomeworkPage() {
       const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
       return `"${safe.replace(/"/g, '""')}"`;
     };
-    let csvLines: string[];
-    let filename: string;
-    if (detailHW) {
-      csvLines = [
-        ['Roll', 'Student', 'Submitted At', 'File', 'Status'].map(esc).join(','),
-        ...detailSubmissions.map((s) => [s.roll, s.name, s.submittedAt, s.file, s.status].map(esc).join(',')),
-      ];
-      filename = `Homework_${detailHW.code}_Submissions.csv`;
-    } else {
-      csvLines = [
-        ['Code', 'Title', 'Subject', 'Class', 'Due Date', 'Submitted', 'Total Students', 'Status'].map(esc).join(','),
-        ...filteredHomework.map((h) =>
-          [h.code, h.title, h.subject, h.class, h.dueDate, h.submitted, h.totalStudents, h.status].map(esc).join(',')
-        ),
-      ];
-      filename = `Homework_Roster_${new Date().toISOString().slice(0, 10)}.csv`;
-    }
+    const csvLines = detailHW
+      ? [
+          ['Roll', 'Student', 'Submitted At', 'File', 'Status'].map(esc).join(','),
+          ...detailSubmissions.map((s) => [s.roll, s.name, s.submittedAt, s.file, s.status].map(esc).join(',')),
+        ]
+      : [
+          ['Code', 'Title', 'Subject', 'Class', 'Due Date', 'Submitted', 'Total Students', 'Status'].map(esc).join(','),
+          ...filteredHomework.map((h) =>
+            [h.code, h.title, h.subject, h.class, h.dueDate, h.submitted, h.totalStudents, h.status].map(esc).join(','),
+          ),
+        ];
+    const filename = detailHW
+      ? `Homework_${detailHW.code}_Submissions.csv`
+      : `Homework_${new Date().toISOString().slice(0, 10)}.csv`;
     const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -398,41 +456,44 @@ function HomeworkPage() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    addNotification({ title: 'Exported', description: `Downloaded ${filename}.`, type: 'success' });
+    addNotification({ title: isHindi ? 'एक्सपोर्ट हुआ' : 'Exported', description: `Downloaded ${filename}.`, type: 'success' });
   };
 
   return (
     <VFPageContainer className="overflow-hidden">
-
-      {/* ── SINGLE UNIFIED HEADER ──────────────────────────── */}
-      <VFPageToolbar className="lg:flex-row lg:items-center">
-
-        {/* Left: Tab switcher */}
+      {/* ── UNIFIED HEADER TOOLBAR ── */}
+      <VFPageToolbar>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
+          <div className="flex items-center gap-1 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80 text-xs">
             <button
               type="button"
               id="tab-assign"
-              onClick={() => { setActiveTab('assign'); setDetailHW(null); }}
+              onClick={() => {
+                setActiveTab('give');
+                setDetailHW(null);
+              }}
               className={cn(
-                'px-3 py-1.5 font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1.5',
-                activeTab === 'assign'
+                'h-full px-3 font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1.5',
+                activeTab === 'give'
                   ? 'bg-white text-foreground shadow-xs border border-border/70'
-                  : 'text-muted-foreground hover:text-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <Plus className="h-3.5 w-3.5" />
-              {isHindi ? 'असाइन करें' : 'Assign'}
+              {isHindi ? 'होमवर्क दें' : 'Give Homework'}
             </button>
             <button
               type="button"
               id="tab-review"
-              onClick={() => { setActiveTab('review'); setDetailHW(null); }}
+              onClick={() => {
+                setActiveTab('review');
+                setDetailHW(null);
+              }}
               className={cn(
-                'px-3 py-1.5 font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1.5',
+                'h-full px-3 font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1.5',
                 activeTab === 'review'
                   ? 'bg-white text-foreground shadow-xs border border-border/70'
-                  : 'text-muted-foreground hover:text-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <Eye className="h-3.5 w-3.5" />
@@ -440,147 +501,85 @@ function HomeworkPage() {
             </button>
           </div>
 
-          {/* Type toggle & Class selector – only in Assign tab */}
-          {activeTab === 'assign' && (
-            <>
-              <div className="h-4 w-[1px] bg-border/70" />
-              <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
-                {(['Homework', 'Assignment'] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setAssignKind(k)}
-                    className={cn(
-                      'px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer text-xs',
-                      assignKind === k
-                        ? 'bg-primary text-white shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    {k === 'Homework'
-                      ? (isHindi ? 'होमवर्क' : 'Homework')
-                      : (isHindi ? 'असाइनमेंट' : 'Assignment')}
-                  </button>
-                ))}
-              </div>
-              <div className="h-4 w-[1px] bg-border/70" />
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold text-muted-foreground">Class:</span>
-                <VFSelect
-                  id="assign-class"
-                  size="sm"
-                  wrapperClassName="w-auto min-w-[132px]"
-                  value={assignClass}
-                  onChange={(e) => setAssignClass(String(e.target.value))}
-                  options={CLASSES.map((c) => ({ label: c.label, value: c.value }))}
-                />
-              </div>
-            </>
-          )}
-
-          {/* In Review detail view: back breadcrumb */}
           {activeTab === 'review' && detailHW && (
             <>
-              <div className="h-4 w-[1px] bg-border/70" />
+              <div className="h-4 w-[1px] bg-border/80" />
               <button
                 type="button"
                 onClick={() => setDetailHW(null)}
-                className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                All Homework
+                {isHindi ? 'सभी होमवर्क' : 'All Homework'}
               </button>
               <span className="text-muted-foreground text-xs">›</span>
-              <span className="text-xs font-bold text-foreground truncate max-w-[180px]">{detailHW.code}</span>
+              <span className="text-xs font-mono font-bold text-foreground">{detailHW.code}</span>
             </>
           )}
         </div>
 
-        {/* Right side in Assign tab: Subject, Due date, and Publish badges */}
-        {activeTab === 'assign' && (
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {/* Subject Selector */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">Subject:</span>
-              <VFSelect
-                id="assign-subject"
-                size="sm"
-                wrapperClassName="w-auto min-w-[140px]"
-                value={assignSubject}
-                onChange={(e) => setAssignSubject(String(e.target.value))}
-                options={SUBJECTS.map((s) => ({ label: s, value: s }))}
-              />
+        {/* Right Controls */}
+        {activeTab === 'give' && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80 text-xs">
+              <button
+                type="button"
+                onClick={() => setAssignStatus('Published')}
+                className={cn(
+                  'h-full px-2.5 rounded-[3px] font-bold transition-colors cursor-pointer',
+                  assignStatus === 'Published'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {isHindi ? 'अभी भेजें' : 'Publish Now'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssignStatus('Draft')}
+                className={cn(
+                  'h-full px-2.5 rounded-[3px] font-bold transition-colors cursor-pointer',
+                  assignStatus === 'Draft'
+                    ? 'bg-amber-50 text-amber-800 border border-amber-300 shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {isHindi ? 'ड्राफ्ट' : 'Draft'}
+              </button>
             </div>
-
-            <div className="h-4 w-[1px] bg-border/70 hidden sm:block" />
-
-            {/* Due Date */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">Due:</span>
-              <div className="w-[146px]">
-                <VFDatePicker
-                  id="assign-due"
-                  size="sm"
-                  placeholder="Due date"
-                  value={assignDue}
-                  onChange={(e) => setAssignDue(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="h-4 w-[1px] bg-border/70 hidden sm:block" />
-
-            {/* Publish Status Badges */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">Publish:</span>
-              <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setAssignStatus('Published')}
-                  className={cn(
-                    'px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer text-xs',
-                    assignStatus === 'Published'
-                      ? 'bg-emerald-500/20 text-emerald-700 border border-emerald-500/40 shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  Now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAssignStatus('Draft')}
-                  className={cn(
-                    'px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer text-xs',
-                    assignStatus === 'Draft'
-                      ? 'bg-amber-500/20 text-amber-700 border border-amber-500/40 shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  Draft
-                </button>
-              </div>
-            </div>
+            <VFButton
+              size="sm"
+              disabled={isSubmittingHW}
+              onClick={handleSendHomework}
+              className="h-8 px-3.5 text-xs font-bold rounded-[4px]"
+              leftIcon={<Send className="h-3.5 w-3.5" />}
+            >
+              {isSubmittingHW
+                ? isHindi ? 'सहेजा जा रहा है…' : 'Saving…'
+                : assignStatus === 'Published'
+                  ? isHindi ? 'होमवर्क भेजें' : 'Send Homework'
+                  : isHindi ? 'ड्राफ्ट सहेजें' : 'Save Draft'}
+            </VFButton>
           </div>
         )}
 
-        {/* Right: Review filters (hidden in detail view since only submission table shown) */}
         {activeTab === 'review' && !detailHW && (
           <div className="flex items-center gap-2 shrink-0">
             <VFSearchBar
               size="sm"
               className="w-48"
-              placeholder="Search homework..."
+              placeholder={isHindi ? 'होमवर्क खोजें…' : 'Search homework…'}
               showShortcut={false}
               value={reviewSearch}
               onSearch={setReviewSearch}
             />
             <VFSelect
               size="sm"
-              wrapperClassName="w-auto min-w-[120px]"
+              wrapperClassName="w-32"
               value={reviewStatusFilter}
               onChange={(e) => setReviewStatusFilter(String(e.target.value))}
               options={[
-                { label: 'All Status', value: 'All' },
+                { label: isHindi ? 'सभी स्थिति' : 'All Status', value: 'All' },
                 { label: 'Published', value: 'Published' },
                 { label: 'Draft', value: 'Draft' },
                 { label: 'Closed', value: 'Closed' },
@@ -593,15 +592,14 @@ function HomeworkPage() {
               className="h-8 px-2.5 text-xs font-bold rounded-[4px]"
               leftIcon={<Download className="h-3.5 w-3.5" />}
             >
-              Export
+              {isHindi ? 'एक्सपोर्ट' : 'Export'}
             </VFButton>
           </div>
         )}
 
-        {/* Detail view right side: export submissions */}
         {activeTab === 'review' && detailHW && (
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[11px] font-mono text-muted-foreground">
+            <span className="text-xs font-mono text-muted-foreground">
               {detailHW.class} · {detailHW.subject}
             </span>
             <VFButton
@@ -611,110 +609,165 @@ function HomeworkPage() {
               className="h-8 px-2.5 text-xs font-bold rounded-[4px]"
               leftIcon={<Download className="h-3.5 w-3.5" />}
             >
-              Export
+              {isHindi ? 'एक्सपोर्ट' : 'Export'}
             </VFButton>
           </div>
         )}
       </VFPageToolbar>
 
       {/* ══════════════════════════════════════════
-          TAB 1 — ASSIGN (Rich-text editor + Assignment Settings)
+          TAB 1 — GIVE HOMEWORK (Structured Composer | Live Student Preview)
           ══════════════════════════════════════════ */}
-      {activeTab === 'assign' && (
-        <div className="flex-1 min-h-0 flex flex-col gap-2.5">
-          {/* Assignment Settings Bar (visible when setting an Assignment) */}
-          {assignKind === 'Assignment' && (
-            <div className="px-3 py-2 rounded-[4px] bg-slate-50 border border-border flex flex-wrap items-center gap-3 shrink-0 text-xs">
-              <span className="font-bold text-foreground uppercase tracking-wider text-[11px]">
-                {isHindi ? 'असाइनमेंट सेटिंग्स' : 'Assignment Settings'}
-              </span>
-              <div className="h-4 w-[1px] bg-border/70 hidden sm:block" />
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-muted-foreground">
-                  {isHindi ? 'अधिकतम अंक:' : 'Max Marks:'}
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={assignMaxMarks}
-                  onChange={(e) => setAssignMaxMarks(e.target.value)}
-                  className="h-7 w-16 px-2 rounded-[4px] border border-border bg-white font-mono text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+      {activeTab === 'give' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 flex-1 min-h-0 overflow-hidden">
+          {/* LEFT: Structured Composer */}
+          <VFCard
+            className="xl:col-span-7 bg-white border-border/80 min-h-0 flex flex-col overflow-hidden"
+            bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
+          >
+            {/* Metadata Fields */}
+            <div className="p-3.5 border-b border-border/80 bg-slate-50/60 space-y-3 shrink-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <VFInput
+                  label={isHindi ? 'होमवर्क शीर्षक' : 'Homework Title'}
+                  required
+                  value={hwTitle}
+                  onChange={(e) => setHwTitle(e.target.value)}
+                  placeholder="e.g. Quadratic Equations Practice"
+                />
+                <VFInput
+                  label={isHindi ? 'अध्याय / टॉपिक (वैकल्पिक)' : 'Chapter / Topic (Optional)'}
+                  value={hwTopic}
+                  onChange={(e) => setHwTopic(e.target.value)}
+                  placeholder="e.g. Chapter 4 · Exercise 4.2"
                 />
               </div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-muted-foreground">
-                  {isHindi ? 'सबमिशन:' : 'Submission:'}
-                </span>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <VFSelect
-                  size="sm"
-                  wrapperClassName="w-auto min-w-[170px]"
-                  value={assignSubmissionType}
-                  onChange={(e) => setAssignSubmissionType(String(e.target.value))}
-                  options={[
-                    { label: 'Digital PDF / Photo', value: 'Digital PDF / Photo' },
-                    { label: 'Notebook (Offline)', value: 'Notebook (Offline)' },
-                    { label: 'Worksheet / Sheet', value: 'Worksheet / Sheet' },
-                    { label: 'Project / Chart', value: 'Project / Chart' },
-                  ]}
+                  id="assign-class"
+                  label={isHindi ? 'कक्षा' : 'Class'}
+                  value={assignClass}
+                  onChange={(e) => setAssignClass(String(e.target.value))}
+                  options={classOptions}
+                />
+                <VFSelect
+                  id="assign-subject"
+                  label={isHindi ? 'विषय' : 'Subject'}
+                  value={assignSubject}
+                  onChange={(e) => setAssignSubject(String(e.target.value))}
+                  options={subjectOptions.map((s) => ({ label: s, value: s }))}
+                />
+                <VFDatePicker
+                  id="assign-due"
+                  label={isHindi ? 'अंतिम तिथि' : 'Due Date'}
+                  required
+                  placeholder={isHindi ? 'तिथि चुनें' : 'Select due date'}
+                  value={assignDue}
+                  onChange={(e) => setAssignDue(e.target.value)}
                 />
               </div>
             </div>
-          )}
 
-          {/* Rich Text Editor */}
-          <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-y-auto no-scrollbar">
-            {/* Toolbar */}
-            <div className="flex items-center gap-0.5 px-3 py-2 border-b border-border/70 bg-slate-100 shrink-0">
-              <span className="text-[10px] font-semibold text-muted-foreground mr-2 hidden sm:inline">Format</span>
-
+            {/* Formatting Toolbar */}
+            <div className="flex items-center gap-0.5 px-3 py-2 border-b border-border/70 bg-slate-100 shrink-0 flex-wrap">
               {[
                 { icon: <Bold className="h-3.5 w-3.5" />, cmd: 'bold', title: 'Bold' },
                 { icon: <Italic className="h-3.5 w-3.5" />, cmd: 'italic', title: 'Italic' },
+                { icon: <Underline className="h-3.5 w-3.5" />, cmd: 'underline', title: 'Underline' },
               ].map((btn) => (
                 <button
                   key={btn.cmd}
                   type="button"
                   title={btn.title}
-                  onMouseDown={(e) => { e.preventDefault(); execFormat(btn.cmd); }}
-                  className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    execFormat(btn.cmd);
+                    syncPreview();
+                  }}
+                  className="p-1.5 rounded-[3px] text-slate-600 hover:text-foreground hover:bg-white transition-colors cursor-pointer"
                 >
                   {btn.icon}
                 </button>
               ))}
 
-              <div className="w-[1px] h-4 bg-border/70 mx-1" />
+              <div className="w-[1px] h-4 bg-border mx-1" />
 
-              <button type="button" title="Bullet list" onMouseDown={(e) => { e.preventDefault(); execFormat('insertUnorderedList'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer">
-                <List className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" title="Numbered list" onMouseDown={(e) => { e.preventDefault(); execFormat('insertOrderedList'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer">
-                <FileText className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" title="Quote" onMouseDown={(e) => { e.preventDefault(); execFormat('formatBlock', 'blockquote'); }} className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer">
-                <Quote className="h-3.5 w-3.5" />
-              </button>
-
-              <div className="w-[1px] h-4 bg-border/70 mx-1" />
-
-              {['H1', 'H2', 'H3'].map((h) => (
+              {['H2', 'H3'].map((h) => (
                 <button
                   key={h}
                   type="button"
                   title={`Heading ${h.slice(1)}`}
-                  onMouseDown={(e) => { e.preventDefault(); execFormat('formatBlock', h.toLowerCase()); }}
-                  className="px-1.5 py-1 text-[10px] font-black rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    execFormat('formatBlock', h.toLowerCase());
+                    syncPreview();
+                  }}
+                  className="px-2 py-1 text-[11px] font-black rounded-[3px] text-slate-600 hover:text-foreground hover:bg-white transition-colors cursor-pointer"
                 >
                   {h}
                 </button>
               ))}
 
-              <div className="w-[1px] h-4 bg-border/70 mx-1" />
+              <div className="w-[1px] h-4 bg-border mx-1" />
 
-              {/* File-picker attach (for manual pick) */}
-              <label title="Attach photo" className="p-1.5 rounded-[3px] text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors cursor-pointer flex items-center gap-1">
-                <Image className="h-3.5 w-3.5" />
-                <span className="text-[10px] font-semibold hidden sm:inline">Photo</span>
+              <button
+                type="button"
+                title="Bullet list"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  execFormat('insertUnorderedList');
+                  syncPreview();
+                }}
+                className="p-1.5 rounded-[3px] text-slate-600 hover:text-foreground hover:bg-white transition-colors cursor-pointer"
+              >
+                <List className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                title="Numbered list"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  execFormat('insertOrderedList');
+                  syncPreview();
+                }}
+                className="p-1.5 rounded-[3px] text-slate-600 hover:text-foreground hover:bg-white transition-colors cursor-pointer"
+              >
+                <ListOrdered className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                title="Tip / Note box"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  execFormat('formatBlock', 'blockquote');
+                  syncPreview();
+                }}
+                className="p-1.5 rounded-[3px] text-slate-600 hover:text-foreground hover:bg-white transition-colors cursor-pointer"
+              >
+                <Quote className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                title="Divider line"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  execFormat('insertHorizontalRule');
+                  syncPreview();
+                }}
+                className="p-1.5 rounded-[3px] text-slate-600 hover:text-foreground hover:bg-white transition-colors cursor-pointer"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+
+              <div className="w-[1px] h-4 bg-border mx-1" />
+
+              <label
+                title="Attach photo"
+                className="px-2 py-1 rounded-[3px] text-slate-700 hover:text-foreground hover:bg-white transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold"
+              >
+                <Image className="h-3.5 w-3.5 text-primary" />
+                <span className="hidden sm:inline">{isHindi ? 'फ़ोटो' : 'Photo'}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -727,6 +780,7 @@ function HomeworkPage() {
                       const dataUrl = ev.target?.result as string;
                       editorRef.current?.focus();
                       execFormat('insertImage', dataUrl);
+                      syncPreview();
                     };
                     reader.readAsDataURL(file);
                     e.target.value = '';
@@ -734,102 +788,168 @@ function HomeworkPage() {
                 />
               </label>
 
-              <div className="ml-auto flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => { if (editorRef.current) editorRef.current.innerHTML = ''; }}
-                  className="text-[10px] font-semibold text-muted-foreground hover:text-rose-700 transition-colors cursor-pointer px-1.5"
-                >
-                  Clear
-                </button>
-                <VFButton
-                  size="sm"
-                  disabled={isSubmittingHW}
-                  onClick={handleAssignHomework}
-                  className="h-7 px-3 text-[11px] font-bold rounded-[4px] shadow-xs"
-                  leftIcon={<Send className="h-3 w-3" />}
-                >
-                  {isSubmittingHW ? 'Saving...' : assignStatus === 'Published' ? 'Send' : 'Save Draft'}
-                </VFButton>
-              </div>
+              <button
+                type="button"
+                onClick={handleInsertTemplate}
+                className="px-2 py-1 rounded-[3px] text-primary hover:bg-white transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {isHindi ? 'टेम्पलेट' : 'Template'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (editorRef.current) editorRef.current.innerHTML = '';
+                  syncPreview();
+                }}
+                className="ml-auto text-[11px] font-semibold text-muted-foreground hover:text-rose-700 transition-colors cursor-pointer px-1.5"
+              >
+                {isHindi ? 'साफ़ करें' : 'Clear'}
+              </button>
             </div>
 
-            {/* Editable area */}
+            {/* Editable Formatted Body */}
             <div
               ref={editorRef}
               contentEditable
               suppressContentEditableWarning
               id="hw-editor"
-              data-placeholder={isHindi
-                ? 'यहाँ होमवर्क टाइप करें… क्वेश्चंस, निर्देश, या बोर्ड की फ़ोटो पेस्ट करें।'
-                : 'Write homework here… questions, page refs, instructions. Paste a board photo directly.'}
+              data-placeholder={
+                isHindi
+                  ? 'यहाँ साफ़ और फ़ॉर्मेट किया गया होमवर्क लिखें… या "टेम्पलेट" दबाएँ। बोर्ड की फ़ोटो Ctrl+V से पेस्ट करें।'
+                  : 'Write formatted homework instructions here… or click "Template" for a quick structured format. Paste board photos directly with Ctrl+V.'
+              }
+              onInput={syncPreview}
+              onBlur={syncPreview}
               onPaste={handleEditorPaste}
               className={cn(
-                'flex-1 min-h-0 overflow-y-auto p-4 text-sm text-foreground leading-relaxed focus:outline-none',
-                '[&:empty]:before:content-[attr(data-placeholder)] [&:empty]:before:text-muted-foreground [&:empty]:before:pointer-events-none',
-                '[&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_blockquote]:italic',
-                '[&_h1]:text-lg [&_h1]:font-black [&_h1]:text-foreground [&_h1]:mb-1',
-                '[&_h2]:text-base [&_h2]:font-bold [&_h2]:text-foreground [&_h2]:mb-1',
-                '[&_h3]:text-sm [&_h3]:font-bold [&_h3]:text-slate-700 [&_h3]:mb-1',
-                '[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-0.5',
-                '[&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-0.5',
-                '[&_img]:max-w-full [&_img]:max-h-80 [&_img]:object-contain [&_img]:rounded-[4px] [&_img]:border [&_img]:border-border/70 [&_img]:mt-2 [&_img]:block'
+                'flex-1 min-h-[200px] overflow-y-auto no-scrollbar p-4 text-sm text-foreground leading-relaxed focus:outline-none',
+                '[&:empty]:before:content-[attr(data-placeholder)] [&:empty]:before:text-muted-foreground/75 [&:empty]:before:pointer-events-none',
+                FORMATTED_RICH_CLASS,
               )}
             />
-
-            <div className="px-4 py-2 border-t border-border/40 shrink-0 flex items-center gap-2 text-[10px] text-muted-foreground bg-slate-50">
-              <span>💡</span>
-              <span>Paste a photo of the blackboard directly (Ctrl+V) — it will embed inline. Use Bold for question numbers.</span>
-            </div>
           </VFCard>
+
+          {/* RIGHT: Live Student View Preview */}
+          <div className="xl:col-span-5 min-h-0 flex flex-col bg-slate-100/80 border border-border rounded-[4px] overflow-hidden">
+            <div className="px-3.5 py-2 bg-white border-b border-border flex items-center justify-between text-[11px] shrink-0">
+              <span className="font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <BookOpen className="h-3.5 w-3.5 text-primary" />
+                {isHindi ? 'विद्यार्थी व्यू (लाइव प्रीव्यू)' : 'Student View (Live Preview)'}
+              </span>
+              <VFBadge variant={assignStatus === 'Published' ? 'success' : 'warning'} className="text-[10px] h-5 px-2 rounded-[3px]">
+                {assignStatus === 'Published' ? (isHindi ? 'प्रकाशित' : 'Published') : (isHindi ? 'ड्राफ्ट' : 'Draft')}
+              </VFBadge>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4">
+              <div className="bg-white border border-border border-t-2 border-t-primary rounded-[4px] p-5 space-y-3.5 shadow-xs">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <VFBadge variant="primary" className="text-[10px] h-5 px-2 rounded-[3px]">
+                      {assignSubject}
+                    </VFBadge>
+                    <VFBadge variant="outline" className="text-[10px] h-5 px-2 rounded-[3px] font-mono">
+                      {assignClass}
+                    </VFBadge>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-slate-600 bg-slate-50 border border-border px-2 py-0.5 rounded-[3px]">
+                    <Calendar className="h-3 w-3 text-primary" />
+                    {isHindi ? 'अंतिम: ' : 'Due: '}
+                    {assignDue || '—'}
+                  </span>
+                </div>
+
+                <div className="pb-2.5 border-b border-border/70">
+                  <h3 className="text-base font-bold text-slate-900">
+                    {hwTitle.trim() || (
+                      <span className="text-slate-400 font-medium">
+                        {isHindi ? 'होमवर्क शीर्षक यहाँ दिखेगा' : 'Homework title appears here'}
+                      </span>
+                    )}
+                  </h3>
+                  {hwTopic.trim() && (
+                    <p className="text-xs font-semibold text-primary mt-0.5">{hwTopic.trim()}</p>
+                  )}
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {isHindi ? 'द्वारा: ' : 'Assigned by: '}
+                    <span className="font-semibold text-slate-700">{currentUser?.full_name || 'Faculty'}</span>
+                  </p>
+                </div>
+
+                <div className="text-sm text-slate-800">
+                  {previewHtml.trim() ? (
+                    <div
+                      className={FORMATTED_RICH_CLASS}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(previewHtml) }}
+                    />
+                  ) : (
+                    <p className="text-xs text-muted-foreground italic py-6 text-center">
+                      {isHindi
+                        ? 'बाईं ओर होमवर्क लिखें और देखें कि यह विद्यार्थियों को कैसा दिखेगा।'
+                        : 'Type instructions on the left to preview exactly how students see this homework.'}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
       {/* ══════════════════════════════════════════
-          TAB 2 — REVIEW: All classes homework table
+          TAB 2 — REVIEW: Homework List
           ══════════════════════════════════════════ */}
       {activeTab === 'review' && !detailHW && (
-        <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden">
-          <VFTable className="w-full text-xs border-0 rounded-none" containerClassName="border-0 rounded-none flex-1 min-h-0 overflow-y-auto no-scrollbar">
-            <VFTableHead className="bg-slate-100 sticky top-0 z-10">
-              <VFTableRow>
-                <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-28 text-center" align="center">Code</VFTableHeaderCell>
-                <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground">Homework</VFTableHeaderCell>
-                <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-24 text-center" align="center">Class</VFTableHeaderCell>
-                <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-28 text-center" align="center">Due</VFTableHeaderCell>
-                <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-36 text-center" align="center">Submitted</VFTableHeaderCell>
-                <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-24 text-center" align="center">Status</VFTableHeaderCell>
-                <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-20 text-center" align="center">Action</VFTableHeaderCell>
-              </VFTableRow>
-            </VFTableHead>
-            <VFTableBody>
-              {filteredHomework.length === 0 ? (
+        <VFCard
+          className="bg-white border-border/80 flex-1 min-h-0 flex flex-col"
+          bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
+        >
+          {filteredHomework.length === 0 ? (
+            <div className="p-6">
+              <VFEmptyState
+                compact
+                icon={<FileText className="h-5 w-5" />}
+                title={isHindi ? 'कोई होमवर्क नहीं मिला' : 'No homework found'}
+                description={isHindi ? 'नया होमवर्क देने के लिए "होमवर्क दें" टैब पर जाएं।' : 'Switch to "Give Homework" to share formatted homework with your students.'}
+                primaryAction={{
+                  label: isHindi ? 'होमवर्क दें' : 'Give Homework',
+                  onClick: () => setActiveTab('give'),
+                }}
+              />
+            </div>
+          ) : (
+            <VFTable
+              className="w-full text-xs border-0 rounded-none"
+              containerClassName="border-0 rounded-none flex-1 min-h-0 overflow-y-auto no-scrollbar"
+            >
+              <VFTableHead className="bg-slate-100 sticky top-0 z-10">
                 <VFTableRow>
-                  <VFTableCell colSpan={7} className="py-12 text-center text-muted-foreground text-xs">
-                    No assignments found.
-                  </VFTableCell>
+                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-28 text-center" align="center">Code</VFTableHeaderCell>
+                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground">Homework</VFTableHeaderCell>
+                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-28 text-center" align="center">Class</VFTableHeaderCell>
+                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-28 text-center" align="center">Due</VFTableHeaderCell>
+                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-32 text-center" align="center">Submitted</VFTableHeaderCell>
+                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-24 text-center" align="center">Status</VFTableHeaderCell>
+                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-20 text-center" align="center">Action</VFTableHeaderCell>
                 </VFTableRow>
-              ) : (
-                filteredHomework.map((hw) => {
+              </VFTableHead>
+              <VFTableBody>
+                {filteredHomework.map((hw) => {
                   const pct = hw.totalStudents > 0 ? Math.round((hw.submitted / hw.totalStudents) * 100) : 0;
                   return (
-                    <VFTableRow key={hw.id} className="hover:bg-slate-100 transition-colors">
+                    <VFTableRow key={hw.id} className="hover:bg-slate-50 transition-colors">
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
-                        <span className="font-mono font-bold text-[10px] text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-[2px] border border-border/50">
+                        <span className="font-mono font-bold text-[10px] text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-[3px] border border-border/50">
                           {hw.code}
                         </span>
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3">
-                        <div className="flex items-center gap-1.5">
-                          <p className="font-bold text-foreground text-xs leading-tight max-w-[180px] sm:max-w-[240px] truncate" title={hw.title}>{hw.title}</p>
-                          <VFBadge
-                            variant={hw.kind === 'Assignment' ? 'warning' : 'outline'}
-                            className="text-[10px] px-1.5 py-0 rounded-[3px] shrink-0"
-                          >
-                            {hw.kind === 'Assignment' ? `${hw.kind} · ${hw.maxMarks}m` : hw.kind}
-                          </VFBadge>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 max-w-[200px] sm:max-w-[260px] truncate">{hw.subject}</p>
+                        <p className="font-bold text-foreground text-xs leading-tight max-w-[260px] truncate" title={hw.title}>
+                          {hw.title}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{hw.subject}</p>
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
                         <span className="font-bold text-xs text-foreground">{hw.class}</span>
@@ -848,7 +968,7 @@ function HomeworkPage() {
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
                         <VFBadge
                           variant={hw.status === 'Published' ? 'success' : hw.status === 'Draft' ? 'warning' : 'outline'}
-                          className="text-[10px] font-bold"
+                          className="text-[10px] font-bold h-5 px-2 rounded-[3px]"
                         >
                           {hw.status}
                         </VFBadge>
@@ -859,8 +979,7 @@ function HomeworkPage() {
                             size="icon"
                             variant="outline"
                             className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
-                            title={isHindi ? 'असाइनमेंट देखें' : 'View Homework Details'}
-                            aria-label={isHindi ? 'असाइनमेंट देखें' : 'View Homework Details'}
+                            title={isHindi ? 'होमवर्क देखें' : 'View Homework'}
                             onClick={() => setDetailHW(hw)}
                           >
                             <Eye className="h-3.5 w-3.5 text-muted-foreground" />
@@ -869,8 +988,7 @@ function HomeworkPage() {
                             size="icon"
                             variant="outline"
                             className="h-7 w-7 border-border hover:border-rose-300 hover:bg-rose-50 rounded-[4px]"
-                            title={isHindi ? 'असाइनमेंट हटाएं' : 'Remove Homework'}
-                            aria-label={isHindi ? 'असाइनमेंट हटाएं' : 'Remove Homework'}
+                            title={isHindi ? 'होमवर्क हटाएं' : 'Remove Homework'}
                             onClick={() => setDeleteTargetHW(hw)}
                           >
                             <Trash2 className="h-3.5 w-3.5 text-rose-600" />
@@ -879,77 +997,38 @@ function HomeworkPage() {
                       </VFTableCell>
                     </VFTableRow>
                   );
-                })
-              )}
-            </VFTableBody>
-          </VFTable>
+                })}
+              </VFTableBody>
+            </VFTable>
+          )}
         </VFCard>
       )}
 
       {/* ══════════════════════════════════════════
-          TAB 2 — DETAIL: Student submission view
+          TAB 2 — DETAIL: Formatted Homework & Student Submissions
           ══════════════════════════════════════════ */}
       {activeTab === 'review' && detailHW && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          {/* Summary stats */}
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            {(() => {
-              const subs = detailSubmissions;
-              const submitted = subs.filter((s) => s.status === 'Submitted').length;
-              const late = subs.filter((s) => s.status === 'Late').length;
-              const pending = subs.filter((s) => s.status === 'Pending').length;
-              const total = subs.length > 0 ? subs.length : detailHW.totalStudents;
-              const pct = total > 0 ? Math.round(((submitted + late) / total) * 100) : 0;
-              return (
-                <>
-                  <div className="flex-1 min-w-[180px] p-3 rounded-[4px] bg-white border border-border/80 flex items-center justify-between">
-                    <div>
-                      <p className="text-[10px] text-muted-foreground font-semibold">Total Students</p>
-                      <p className="text-xl font-black text-foreground font-mono">{total}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-[10px] text-muted-foreground font-semibold">Turn-in Rate</p>
-                      <p className={cn('text-xl font-black font-mono', pct >= 80 ? 'text-emerald-700' : pct >= 50 ? 'text-amber-700' : 'text-rose-700')}>{pct}%</p>
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-[4px] bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                    <div>
-                      <p className="text-[10px] text-muted-foreground">Submitted</p>
-                      <p className="text-base font-black text-emerald-700 font-mono">{submitted}</p>
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-[4px] bg-amber-500/10 border border-amber-500/30 flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-amber-700" />
-                    <div>
-                      <p className="text-[10px] text-muted-foreground">Late</p>
-                      <p className="text-base font-black text-amber-700 font-mono">{late}</p>
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-[4px] bg-rose-500/10 border border-rose-500/30 flex items-center gap-2">
-                    <AlertCircle className="h-4 w-4 text-rose-700" />
-                    <div>
-                      <p className="text-[10px] text-muted-foreground">Pending</p>
-                      <p className="text-base font-black text-rose-700 font-mono">{pending}</p>
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-
+        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           {detailHW.instructions && (
-            <div className="p-3 rounded-[4px] bg-white border border-border/80 text-xs space-y-1 shrink-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Assignment Instructions</p>
+            <div className="p-4 rounded-[4px] bg-white border border-border border-t-2 border-t-primary space-y-2 shrink-0 max-h-52 overflow-y-auto no-scrollbar">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-sm font-bold text-foreground">{detailHW.title}</p>
+                <span className="text-[11px] font-mono text-muted-foreground">
+                  {isHindi ? 'अंतिम: ' : 'Due: '}
+                  {detailHW.dueDate}
+                </span>
+              </div>
               <div
-                className="text-foreground leading-relaxed [&_img]:max-h-48 [&_img]:rounded-[4px] [&_img]:mt-1"
+                className={cn('text-sm text-slate-800', FORMATTED_RICH_CLASS)}
                 dangerouslySetInnerHTML={{ __html: sanitizeHtml(detailHW.instructions) }}
               />
             </div>
           )}
 
-          {/* Student table */}
-          <VFCard className="bg-white border-border/80 flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 overflow-auto">
+          <VFCard
+            className="bg-white border-border/80 flex-1 min-h-0 flex flex-col overflow-hidden"
+            bodyClassName="p-0 flex-1 min-h-0 overflow-auto no-scrollbar"
+          >
             <VFTable className="w-full text-xs border-0 rounded-none" containerClassName="border-0 rounded-none flex-1 min-h-0">
               <VFTableHead className="bg-slate-100 sticky top-0 z-10">
                 <VFTableRow>
@@ -964,30 +1043,44 @@ function HomeworkPage() {
                 {detailSubmissions.length === 0 ? (
                   <VFTableRow>
                     <VFTableCell colSpan={5} className="py-12 text-center text-muted-foreground text-xs">
-                      No submission data available.
+                      {isHindi ? 'अभी किसी विद्यार्थी ने सबमिट नहीं किया है।' : 'No student submissions yet.'}
                     </VFTableCell>
                   </VFTableRow>
                 ) : (
                   detailSubmissions.map((s) => (
-                    <VFTableRow key={s.roll} className="hover:bg-slate-100 whitespace-nowrap">
+                    <VFTableRow key={s.roll} className="hover:bg-slate-50 whitespace-nowrap">
                       <VFTableCell className="py-2.5 px-3 font-mono font-bold text-muted-foreground text-xs text-center" align="center">{s.roll}</VFTableCell>
                       <VFTableCell className="py-2.5 px-3 font-bold text-foreground text-xs max-w-[180px] truncate" title={s.name}>{s.name}</VFTableCell>
                       <VFTableCell className="py-2.5 px-3 text-xs font-mono text-muted-foreground">
-                        {s.status === 'Pending'
-                          ? <span className="text-rose-700 flex items-center gap-1"><AlertCircle className="h-3 w-3" /> Not submitted</span>
-                          : <span className="flex items-center gap-1"><Clock className="h-3 w-3 text-slate-500" /> {s.submittedAt}</span>
-                        }
+                        {s.status === 'Pending' ? (
+                          <span className="text-rose-700 flex items-center gap-1">
+                            <AlertCircle className="h-3 w-3" /> Not submitted
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1">
+                            {s.status === 'Submitted' ? (
+                              <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                            ) : (
+                              <Clock className="h-3 w-3 text-amber-600" />
+                            )}
+                            {s.submittedAt}
+                          </span>
+                        )}
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3 text-xs max-w-[180px] truncate" title={s.file}>
-                        {s.file === '—'
-                          ? <span className="text-muted-foreground">—</span>
-                          : <span className="flex items-center gap-1 text-slate-700 font-mono truncate"><FileText className="h-3 w-3 shrink-0 text-slate-500" /> <span className="truncate">{s.file}</span></span>
-                        }
+                        {s.file === '—' ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : (
+                          <span className="flex items-center gap-1 text-slate-700 font-mono truncate">
+                            <FileText className="h-3 w-3 shrink-0 text-slate-500" />
+                            <span className="truncate">{s.file}</span>
+                          </span>
+                        )}
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-4 text-center" align="center">
                         <VFBadge
                           variant={s.status === 'Submitted' ? 'success' : s.status === 'Late' ? 'warning' : 'danger'}
-                          className="text-[10px] font-bold"
+                          className="text-[10px] font-bold h-5 px-2 rounded-[3px]"
                         >
                           {s.status}
                         </VFBadge>
@@ -1012,9 +1105,9 @@ function HomeworkPage() {
         title={isHindi ? 'होमवर्क हटाएं?' : 'Remove Homework?'}
         description={
           deleteTargetHW
-            ? (isHindi
-                ? `क्या आप वाकई "${deleteTargetHW.title}" को हटाना चाहते हैं?`
-                : `Are you sure you want to remove "${deleteTargetHW.title}"?`)
+            ? isHindi
+              ? `क्या आप वाकई "${deleteTargetHW.title}" को हटाना चाहते हैं?`
+              : `Are you sure you want to remove "${deleteTargetHW.title}"?`
             : ''
         }
         confirmLabel={isHindi ? 'हटाएं' : 'Remove'}
