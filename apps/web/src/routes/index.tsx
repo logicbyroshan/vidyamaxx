@@ -15,16 +15,9 @@ import {
   GraduationCap,
   CalendarCheck,
   FileText,
-  SlidersHorizontal,
   Calendar,
-  School,
-  BookOpenCheck,
   BookMarked,
-  BarChart3,
   MessageSquareWarning,
-  FileSpreadsheet,
-  Settings,
-  LucideIcon,
   Shield,
   BookOpen,
   Award,
@@ -33,19 +26,13 @@ import {
   CheckCircle2,
   AlertCircle,
   Info,
-  Vote,
   ListChecks,
   CalendarOff,
-  ClipboardCheck,
-  MonitorCheck,
-  Megaphone,
-  Library,
   Wallet,
-  ShoppingCart,
-  Package,
   Clock,
   ArrowRight,
   Key,
+  UserPlus,
 } from 'lucide-react';
 import {
   useGlobalStore,
@@ -60,402 +47,6 @@ import { ALWAYS_ENABLED_MODULE_IDS, useSchoolDisabledModules } from '../lib/scho
 export const Route = createFileRoute('/')({
   component: DashboardPage,
 });
-
-type ShortcutAccent =
-  | 'blue'
-  | 'emerald'
-  | 'violet'
-  | 'cyan'
-  | 'amber'
-  | 'indigo'
-  | 'pink'
-  | 'teal'
-  | 'rose'
-  | 'sky'
-  | 'orange';
-
-const SHORTCUT_ACCENT_STYLES: Record<
-  ShortcutAccent,
-  {
-    glow: string;
-    cardHover: string;
-    plate: string;
-    icon: string;
-    titleHover: string;
-  }
-> = {
-  blue: {
-    glow: 'rgba(59, 130, 246, 0.12)',
-    cardHover: 'hover:border-blue-300',
-    plate:
-      'bg-gradient-to-b from-blue-50 to-blue-100/60 border-blue-200/90 group-hover/shortcut:border-blue-300 group-hover/shortcut:bg-blue-100/80 shadow-xs',
-    icon: 'text-blue-600 group-hover/shortcut:text-blue-700',
-    titleHover: 'group-hover/shortcut:text-blue-700',
-  },
-  emerald: {
-    glow: 'rgba(16, 185, 129, 0.12)',
-    cardHover: 'hover:border-emerald-300',
-    plate:
-      'bg-gradient-to-b from-emerald-50 to-emerald-100/60 border-emerald-200/90 group-hover/shortcut:border-emerald-300 group-hover/shortcut:bg-emerald-100/80 shadow-xs',
-    icon: 'text-emerald-600 group-hover/shortcut:text-emerald-700',
-    titleHover: 'group-hover/shortcut:text-emerald-700',
-  },
-  violet: {
-    glow: 'rgba(139, 92, 246, 0.12)',
-    cardHover: 'hover:border-violet-300',
-    plate:
-      'bg-gradient-to-b from-violet-50 to-violet-100/60 border-violet-200/90 group-hover/shortcut:border-violet-300 group-hover/shortcut:bg-violet-100/80 shadow-xs',
-    icon: 'text-violet-600 group-hover/shortcut:text-violet-700',
-    titleHover: 'group-hover/shortcut:text-violet-700',
-  },
-  cyan: {
-    glow: 'rgba(6, 182, 212, 0.12)',
-    cardHover: 'hover:border-cyan-300',
-    plate:
-      'bg-gradient-to-b from-cyan-50 to-cyan-100/60 border-cyan-200/90 group-hover/shortcut:border-cyan-300 group-hover/shortcut:bg-cyan-100/80 shadow-xs',
-    icon: 'text-cyan-600 group-hover/shortcut:text-cyan-700',
-    titleHover: 'group-hover/shortcut:text-cyan-700',
-  },
-  amber: {
-    glow: 'rgba(245, 158, 11, 0.12)',
-    cardHover: 'hover:border-amber-300',
-    plate:
-      'bg-gradient-to-b from-amber-50 to-amber-100/60 border-amber-200/90 group-hover/shortcut:border-amber-300 group-hover/shortcut:bg-amber-100/80 shadow-xs',
-    icon: 'text-amber-600 group-hover/shortcut:text-amber-700',
-    titleHover: 'group-hover/shortcut:text-amber-700',
-  },
-  indigo: {
-    glow: 'rgba(99, 102, 241, 0.12)',
-    cardHover: 'hover:border-indigo-300',
-    plate:
-      'bg-gradient-to-b from-indigo-50 to-indigo-100/60 border-indigo-200/90 group-hover/shortcut:border-indigo-300 group-hover/shortcut:bg-indigo-100/80 shadow-xs',
-    icon: 'text-indigo-600 group-hover/shortcut:text-indigo-700',
-    titleHover: 'group-hover/shortcut:text-indigo-700',
-  },
-  pink: {
-    glow: 'rgba(236, 72, 153, 0.12)',
-    cardHover: 'hover:border-pink-300',
-    plate:
-      'bg-gradient-to-b from-pink-50 to-pink-100/60 border-pink-200/90 group-hover/shortcut:border-pink-300 group-hover/shortcut:bg-pink-100/80 shadow-xs',
-    icon: 'text-pink-600 group-hover/shortcut:text-pink-700',
-    titleHover: 'group-hover/shortcut:text-pink-700',
-  },
-  teal: {
-    glow: 'rgba(20, 184, 166, 0.12)',
-    cardHover: 'hover:border-teal-300',
-    plate:
-      'bg-gradient-to-b from-teal-50 to-teal-100/60 border-teal-200/90 group-hover/shortcut:border-teal-300 group-hover/shortcut:bg-teal-100/80 shadow-xs',
-    icon: 'text-teal-600 group-hover/shortcut:text-teal-700',
-    titleHover: 'group-hover/shortcut:text-teal-700',
-  },
-  rose: {
-    glow: 'rgba(244, 63, 94, 0.12)',
-    cardHover: 'hover:border-rose-300',
-    plate:
-      'bg-gradient-to-b from-rose-50 to-rose-100/60 border-rose-200/90 group-hover/shortcut:border-rose-300 group-hover/shortcut:bg-rose-100/80 shadow-xs',
-    icon: 'text-rose-600 group-hover/shortcut:text-rose-700',
-    titleHover: 'group-hover/shortcut:text-rose-700',
-  },
-  sky: {
-    glow: 'rgba(14, 165, 233, 0.12)',
-    cardHover: 'hover:border-sky-300',
-    plate:
-      'bg-gradient-to-b from-sky-50 to-sky-100/60 border-sky-200/90 group-hover/shortcut:border-sky-300 group-hover/shortcut:bg-sky-100/80 shadow-xs',
-    icon: 'text-sky-600 group-hover/shortcut:text-sky-700',
-    titleHover: 'group-hover/shortcut:text-sky-700',
-  },
-  orange: {
-    glow: 'rgba(249, 115, 22, 0.12)',
-    cardHover: 'hover:border-orange-300',
-    plate:
-      'bg-gradient-to-b from-orange-50 to-orange-100/60 border-orange-200/90 group-hover/shortcut:border-orange-300 group-hover/shortcut:bg-orange-100/80 shadow-xs',
-    icon: 'text-orange-600 group-hover/shortcut:text-orange-700',
-    titleHover: 'group-hover/shortcut:text-orange-700',
-  },
-};
-
-export interface ShortcutAction {
-  id: string;
-  label: string;
-  hindiLabel: string;
-  desc: string;
-  hindiDesc: string;
-  route: string;
-  icon: LucideIcon;
-  accent: ShortcutAccent;
-}
-
-const FIXED_SHORTCUTS: ShortcutAction[] = [
-  {
-    id: 'students',
-    label: 'Students',
-    hindiLabel: 'स्टूडेंट डायरेक्टरी',
-    desc: 'Directory & Profiles',
-    hindiDesc: 'डॉक्यूमेंट्स & प्रोफाइल्स',
-    route: '/students',
-    icon: GraduationCap,
-    accent: 'blue',
-  },
-  {
-    id: 'attendance',
-    label: 'Attendance',
-    hindiLabel: 'डेली अटेंडेंस',
-    desc: 'Roll Call & Biometrics',
-    hindiDesc: 'बायोमेट्रिक & रजिस्टर',
-    route: '/attendance',
-    icon: CalendarCheck,
-    accent: 'emerald',
-  },
-  {
-    id: 'timetable',
-    label: 'Timetable',
-    hindiLabel: 'टाइमटेबल',
-    desc: 'Schedules & Periods',
-    hindiDesc: 'शेड्यूल्स & पीरियड्स',
-    route: '/timetable',
-    icon: Calendar,
-    accent: 'violet',
-  },
-  {
-    id: 'teachers',
-    label: 'Teachers',
-    hindiLabel: 'टीचर्स & फैकल्टी',
-    desc: 'Faculty & Roster',
-    hindiDesc: 'वर्कलोड & रोस्टर',
-    route: '/teachers',
-    icon: Users,
-    accent: 'cyan',
-  },
-  {
-    id: 'academics',
-    label: 'Academics',
-    hindiLabel: 'अकादमिक्स',
-    desc: 'Curriculum & Classes',
-    hindiDesc: 'करिकुलम & क्लासेज',
-    route: '/academics',
-    icon: School,
-    accent: 'amber',
-  },
-  {
-    id: 'teaching',
-    label: 'Teaching',
-    hindiLabel: 'शिक्षण योजना',
-    desc: 'Lesson Plans & Pacing',
-    hindiDesc: 'पाठ योजना व पेसिंग',
-    route: '/teaching',
-    icon: BookOpenCheck,
-    accent: 'indigo',
-  },
-  {
-    id: 'homework',
-    label: 'Homework',
-    hindiLabel: 'होमवर्क',
-    desc: 'Assignments & Review',
-    hindiDesc: 'असाइनमेंट्स & रिव्यू',
-    route: '/homework',
-    icon: BookMarked,
-    accent: 'pink',
-  },
-  {
-    id: 'statistics',
-    label: 'Statistics',
-    hindiLabel: 'स्टैटिस्टिक्स & एनालिटिक्स',
-    desc: 'Analytics & Insights',
-    hindiDesc: 'एनालिटिक्स & इनसाइट्स',
-    route: '/statistics',
-    icon: BarChart3,
-    accent: 'teal',
-  },
-  {
-    id: 'complaints',
-    label: 'Complaints',
-    hindiLabel: 'शिकायत निवारण',
-    desc: 'Grievance & Tickets',
-    hindiDesc: 'शिकायतें व निवारण',
-    route: '/complaints',
-    icon: MessageSquareWarning,
-    accent: 'rose',
-  },
-  {
-    id: 'surveys',
-    label: 'Surveys',
-    hindiLabel: 'सर्वेक्षण',
-    desc: 'Feedback & Polls',
-    hindiDesc: 'फीडबैक व कम्युनिटी पोल',
-    route: '/surveys',
-    icon: Vote,
-    accent: 'indigo',
-  },
-  {
-    id: 'reports',
-    label: 'Reports',
-    hindiLabel: 'रिपोर्ट्स',
-    desc: 'Analytics & Audits',
-    hindiDesc: 'एनालिटिक्स & ऑडिट्स',
-    route: '/reports',
-    icon: FileSpreadsheet,
-    accent: 'sky',
-  },
-  {
-    id: 'settings',
-    label: 'Settings',
-    hindiLabel: 'सेटिंग्स',
-    desc: 'System & Branding',
-    hindiDesc: 'सिस्टम & ब्रांडिंग',
-    route: '/settings',
-    icon: Settings,
-    accent: 'orange',
-  },
-  {
-    id: 'tasks',
-    label: 'Tasks',
-    hindiLabel: 'कार्य सूची',
-    desc: 'Daily To-Do & Follow-ups',
-    hindiDesc: 'दैनिक कार्य व फॉलो-अप',
-    route: '/tasks',
-    icon: ListChecks,
-    accent: 'teal',
-  },
-  {
-    id: 'leave',
-    label: 'Leave',
-    hindiLabel: 'अवकाश',
-    desc: 'Leave Requests & Status',
-    hindiDesc: 'अवकाश आवेदन व स्थिति',
-    route: '/leave',
-    icon: CalendarOff,
-    accent: 'amber',
-  },
-  {
-    id: 'examinations',
-    label: 'Examinations',
-    hindiLabel: 'परीक्षाएं',
-    desc: 'Cycles & Marks Entry',
-    hindiDesc: 'परीक्षा चक्र व अंक',
-    route: '/examinations',
-    icon: ClipboardCheck,
-    accent: 'violet',
-  },
-  {
-    id: 'online-exams',
-    label: 'Online Exams',
-    hindiLabel: 'ऑनलाइन परीक्षा',
-    desc: 'Tests & Question Bank',
-    hindiDesc: 'टेस्ट व प्रश्न बैंक',
-    route: '/online-exams',
-    icon: MonitorCheck,
-    accent: 'cyan',
-  },
-  {
-    id: 'communication',
-    label: 'Communication',
-    hindiLabel: 'संवाद',
-    desc: 'Circulars & Notices',
-    hindiDesc: 'परिपत्र व सूचनाएं',
-    route: '/communication',
-    icon: Megaphone,
-    accent: 'blue',
-  },
-  {
-    id: 'library',
-    label: 'Library',
-    hindiLabel: 'पुस्तकालय',
-    desc: 'Books & Circulation',
-    hindiDesc: 'पुस्तकें व निर्गम',
-    route: '/library',
-    icon: Library,
-    accent: 'emerald',
-  },
-  {
-    id: 'finance',
-    label: 'Finance',
-    hindiLabel: 'वित्त एवं शुल्क',
-    desc: 'Fees & Receipts',
-    hindiDesc: 'शुल्क व रसीदें',
-    route: '/finance',
-    icon: Wallet,
-    accent: 'orange',
-  },
-  {
-    id: 'purchasing',
-    label: 'Purchasing',
-    hindiLabel: 'खरीद',
-    desc: 'Stock & Indents',
-    hindiDesc: 'स्टॉक व इंडेंट',
-    route: '/purchasing',
-    icon: ShoppingCart,
-    accent: 'rose',
-  },
-  {
-    id: 'operations',
-    label: 'Operations',
-    hindiLabel: 'संचालन',
-    desc: 'Inventory & Campus Ops',
-    hindiDesc: 'इन्वेंटरी व परिसर कार्य',
-    route: '/operations',
-    icon: Package,
-    accent: 'sky',
-  },
-  {
-    id: 'license',
-    label: 'License',
-    hindiLabel: 'लाइसेंस',
-    desc: 'Plan & Billing',
-    hindiDesc: 'प्लान व बिलिंग',
-    route: '/license',
-    icon: Key,
-    accent: 'indigo',
-  },
-  {
-    id: 'security',
-    label: 'Security',
-    hindiLabel: 'सुरक्षा',
-    desc: 'Policies & RBAC',
-    hindiDesc: 'नीतियाँ व अधिकार',
-    route: '/security',
-    icon: Shield,
-    accent: 'rose',
-  },
-  {
-    id: 'audit',
-    label: 'Audit',
-    hindiLabel: 'ऑडिट लॉग',
-    desc: 'Compliance Events',
-    hindiDesc: 'कंप्लायंस इवेंट्स',
-    route: '/audit',
-    icon: FileText,
-    accent: 'sky',
-  },
-];
-
-const STAFF_DEFAULT_SHORTCUT_IDS = [
-  'timetable',
-  'attendance',
-  'teaching',
-  'homework',
-  'tasks',
-  'leave',
-  'students',
-  'academics',
-  'surveys',
-  'examinations',
-  'online-exams',
-  'communication',
-  'library',
-  'finance',
-  'purchasing',
-  'operations',
-];
-
-const PLATFORM_DEFAULT_SHORTCUT_IDS = [
-  'license',
-  'settings',
-  'security',
-  'audit',
-  'statistics',
-  'reports',
-  'shortcuts',
-];
 
 const HERO_WELCOME_DURATION_MS = 4500;
 const HERO_STATS_DURATION_MS = 15 * 60 * 1000;
@@ -504,6 +95,47 @@ function renderSchoolLogoPreset(preset?: string) {
   }
 }
 
+function formatRelativeTime(timestampMs: number, isHindi: boolean): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - timestampMs) / 1000));
+  if (diffSec < 60) return isHindi ? 'अभी' : 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return isHindi ? `${diffMin} मि. पहले` : `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return isHindi ? `${diffHr} घं. पहले` : `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  return isHindi ? `${diffDays} दि. पहले` : `${diffDays}d ago`;
+}
+
+const LiveClock = React.memo(function LiveClock({ isHindi }: { isHindi: boolean }) {
+  const [currentDateTime, setCurrentDateTime] = React.useState(() => new Date());
+  React.useEffect(() => {
+    const timer = setInterval(() => setCurrentDateTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const locale = isHindi ? 'hi-IN' : 'en-US';
+  const dayName = currentDateTime.toLocaleDateString(locale, { weekday: 'long' });
+  const dateFormatted = currentDateTime.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
+  const timeFormatted = currentDateTime.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  });
+
+  return (
+    <div className="flex flex-col md:items-end justify-center shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-white/20">
+      <div className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight tabular-nums leading-none">
+        {timeFormatted}
+      </div>
+      <div className="text-xs sm:text-[13px] font-semibold text-orange-100 mt-1.5 flex items-center gap-1.5">
+        <Calendar className="h-3.5 w-3.5 text-orange-200 shrink-0" />
+        <span>{dayName}, {dateFormatted}</span>
+      </div>
+    </div>
+  );
+});
+
 interface NotificationsPanelProps {
   isHindi: boolean;
   onViewAll: () => void;
@@ -524,96 +156,89 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
   );
 
   return (
-    <div className="w-full lg:w-[25%] flex-[1] min-w-0 relative">
-      <div className="lg:absolute lg:inset-0 flex flex-col">
-        <VFCard
-          title={
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="truncate">
-                {isHindi ? 'नोटिफिकेशन्स' : 'Notifications'}
+    <div className="w-full lg:w-[26%] flex-[1] min-w-0 min-h-0 flex flex-col">
+      <VFCard
+        title={
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="truncate">{isHindi ? 'नोटिफिकेशन्स' : 'Notifications'}</span>
+            {unreadNotifCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-[3px] bg-primary/15 border border-primary/30 text-primary text-[10px] font-bold font-mono leading-none shrink-0">
+                {unreadNotifCount}
               </span>
-              {unreadNotifCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-[3px] bg-primary/15 border border-primary/30 text-primary text-[10px] font-bold font-mono leading-none shrink-0">
-                  {unreadNotifCount}
-                </span>
-              )}
-            </div>
-          }
-          headerClassName="py-2 px-3"
-          className="rounded-[4px] border-border/80 bg-card shadow-xs flex flex-col flex-1 h-full min-h-0 max-h-[500px] lg:max-h-none"
-          bodyClassName="p-2 flex flex-col flex-1 min-h-0 overflow-hidden"
-          actions={
-            <button
-              type="button"
-              onClick={onViewAll}
-              className="h-7 px-2.5 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-[11px] font-bold text-primary hover:text-orange-700 flex items-center justify-center transition-colors cursor-pointer shadow-xs"
-            >
-              {isHindi ? 'सभी देखें' : 'View All'}
-            </button>
-          }
-        >
-          <div
-            className="space-y-2 overflow-y-auto flex-1 min-h-0 lg:h-0 max-h-[380px] lg:max-h-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-          >
-            {sortedNotifications.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full py-10 text-center text-xs text-muted-foreground px-2">
-                <Bell className="h-5 w-5 text-primary/60 mb-1.5" />
-                <p className="font-bold text-foreground">
-                  {isHindi ? 'कोई नया नोटिफिकेशन नहीं' : 'All Caught Up'}
-                </p>
-              </div>
-            ) : (
-              sortedNotifications.map((item) => (
-                <div
-                  key={item.id}
-                  onClick={() => {
-                    if (!item.read) markNotificationRead(item.id);
-                    if (item.actionUrl) {
-                      navigate({ to: item.actionUrl as '/' });
-                    }
-                  }}
-                  className={cn(
-                    'px-2.5 py-2 rounded-[4px] border transition-colors cursor-pointer flex items-center gap-2',
-                    !item.read
-                      ? 'bg-orange-50 border-orange-300 hover:bg-orange-100/70'
-                      : 'bg-slate-50/60 border-border hover:bg-slate-100/70'
-                  )}
-                >
-                  {renderNotifIcon(item.type)}
-                  <p
-                    className={cn(
-                      'text-xs truncate flex-1 min-w-0',
-                      !item.read ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'
-                    )}
-                  >
-                    {item.title}
-                  </p>
-                  <span
-                    className={cn(
-                      'text-[10px] whitespace-nowrap shrink-0',
-                      !item.read ? 'text-orange-700 font-semibold' : 'text-slate-400'
-                    )}
-                  >
-                    {formatRelativeTime(item.createdAt || Date.now(), isHindi)}
-                  </span>
-                </div>
-              ))
             )}
           </div>
-        </VFCard>
-      </div>
+        }
+        headerClassName="py-2 px-3 shrink-0"
+        className="rounded-[4px] border-border/80 bg-card shadow-xs flex flex-col flex-1 h-full min-h-0"
+        bodyClassName="p-2 flex flex-col flex-1 min-h-0 overflow-hidden"
+        actions={
+          <button
+            type="button"
+            onClick={onViewAll}
+            className="h-7 px-2.5 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-[11px] font-bold text-primary hover:text-orange-700 flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+          >
+            {isHindi ? 'सभी देखें' : 'View All'}
+          </button>
+        }
+      >
+        <div className="space-y-2 overflow-y-auto flex-1 min-h-0 no-scrollbar">
+          {sortedNotifications.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full py-8 text-center text-xs text-muted-foreground px-2">
+              <Bell className="h-5 w-5 text-primary/60 mb-1.5" />
+              <p className="font-bold text-foreground">
+                {isHindi ? 'कोई नया नोटिफिकेशन नहीं' : 'All Caught Up'}
+              </p>
+            </div>
+          ) : (
+            sortedNotifications.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => {
+                  if (!item.read) markNotificationRead(item.id);
+                  if (item.actionUrl) navigate({ to: item.actionUrl as '/' });
+                }}
+                className={cn(
+                  'px-2.5 py-2 rounded-[4px] border transition-colors cursor-pointer flex items-center gap-2',
+                  !item.read
+                    ? 'bg-orange-50 border-orange-300 hover:bg-orange-100/70'
+                    : 'bg-slate-50/60 border-border hover:bg-slate-100/70'
+                )}
+              >
+                {renderNotifIcon(item.type)}
+                <p
+                  className={cn(
+                    'text-xs truncate flex-1 min-w-0',
+                    !item.read ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'
+                  )}
+                >
+                  {item.title}
+                </p>
+                <span
+                  className={cn(
+                    'text-[10px] whitespace-nowrap shrink-0',
+                    !item.read ? 'text-orange-700 font-semibold' : 'text-slate-400'
+                  )}
+                >
+                  {formatRelativeTime(item.createdAt || Date.now(), isHindi)}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </VFCard>
     </div>
   );
 }
 
-interface AllNotificationsDialogProps {
+function AllNotificationsDialog({
+  isOpen,
+  onClose,
+  isHindi,
+}: {
   isOpen: boolean;
   onClose: () => void;
   isHindi: boolean;
-}
-
-function AllNotificationsDialog({ isOpen, onClose, isHindi }: AllNotificationsDialogProps) {
+}) {
   const { notifications, markNotificationRead, markAllNotificationsRead } = useGlobalStore();
   const navigate = useNavigate();
 
@@ -713,54 +338,133 @@ function AllNotificationsDialog({ isOpen, onClose, isHindi }: AllNotificationsDi
   );
 }
 
-function formatRelativeTime(timestampMs: number, isHindi: boolean): string {
-  const diffSec = Math.max(0, Math.floor((Date.now() - timestampMs) / 1000));
-  if (diffSec < 60) return isHindi ? 'अभी' : 'Just now';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return isHindi ? `${diffMin} मि. पहले` : `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return isHindi ? `${diffHr} घं. पहले` : `${diffHr}h ago`;
-  const diffDays = Math.floor(diffHr / 24);
-  return isHindi ? `${diffDays} दि. पहले` : `${diffDays}d ago`;
+interface HeroBannerProps {
+  activeSlide: 'welcome' | 'stats';
+  onChangeSlide: (slide: 'welcome' | 'stats') => void;
+  title: string;
+  subtitle: string;
+  logoUrl?: string;
+  logoPreset?: string;
+  showSchoolLogo: boolean;
+  isHindi: boolean;
+  statsContent: React.ReactNode;
 }
 
-const LiveClock = React.memo(function LiveClock({ isHindi }: { isHindi: boolean }) {
-  const [currentDateTime, setCurrentDateTime] = React.useState(() => new Date());
+function HeroBanner({
+  activeSlide,
+  onChangeSlide,
+  title,
+  subtitle,
+  logoUrl,
+  logoPreset,
+  showSchoolLogo,
+  isHindi,
+  statsContent,
+}: HeroBannerProps) {
+  const [logoError, setLogoError] = React.useState(false);
   React.useEffect(() => {
-    const timer = setInterval(() => setCurrentDateTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const locale = isHindi ? 'hi-IN' : 'en-US';
-  const dayName = currentDateTime.toLocaleDateString(locale, { weekday: 'long' });
-  const dateFormatted = currentDateTime.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
-  const timeFormatted = currentDateTime.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
-  });
+    setLogoError(false);
+  }, [logoUrl]);
 
   return (
-    <div className="flex flex-col md:items-end justify-center shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-white/20">
-      <div className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight tabular-nums leading-none">
-        {timeFormatted}
+    <div className="w-full relative shrink-0">
+      <div className="w-full relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 shadow-md shadow-orange-950/20 text-white">
+        <div
+          className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 z-0"
+          style={{
+            background: 'radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, transparent 70%)',
+          }}
+          aria-hidden="true"
+        />
+
+        <div className="relative z-10 w-full h-[80px] overflow-hidden">
+          <AnimatePresence initial={false}>
+            {activeSlide === 'welcome' ? (
+              <motion.div
+                key="welcome-slide"
+                initial={{ x: '100%' }}
+                animate={{ x: '0%' }}
+                exit={{ x: '-100%' }}
+                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-0 w-full h-full flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+                    {showSchoolLogo && logoUrl && !logoError ? (
+                      <img
+                        src={logoUrl}
+                        alt={title}
+                        onError={() => setLogoError(true)}
+                        className="h-full w-full object-contain p-1"
+                      />
+                    ) : (
+                      renderSchoolLogoPreset(showSchoolLogo ? logoPreset : 'shield')
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h1 className="text-lg sm:text-xl lg:text-2xl font-black text-white tracking-tight leading-snug truncate">
+                      {title}
+                    </h1>
+                    <p className="text-xs sm:text-[13px] text-orange-100 font-medium leading-snug truncate mt-0.5">
+                      {subtitle}
+                    </p>
+                  </div>
+                </div>
+                <LiveClock isHindi={isHindi} />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="stats-slide"
+                initial={{ x: '100%' }}
+                animate={{ x: '0%' }}
+                exit={{ x: '-100%' }}
+                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-0 w-full h-full grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 items-stretch"
+              >
+                {statsContent}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
-      <div className="text-xs sm:text-[13px] font-semibold text-orange-100 mt-1.5 flex items-center gap-1.5">
-        <Calendar className="h-3.5 w-3.5 text-orange-200 shrink-0" />
-        <span>{dayName}, {dateFormatted}</span>
+
+      {/* Slider Dots */}
+      <div className="absolute inset-x-0 top-full h-2.5 sm:h-3 flex items-center justify-center gap-1.5 z-10">
+        <button
+          type="button"
+          onClick={() => onChangeSlide('welcome')}
+          aria-label={isHindi ? 'वेलकम बैनर दिखाएं' : 'Show welcome banner'}
+          className={cn(
+            'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
+            activeSlide === 'welcome' ? 'w-5 bg-primary' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+          )}
+        />
+        <button
+          type="button"
+          onClick={() => onChangeSlide('stats')}
+          aria-label={isHindi ? 'लाइव स्टैट्स दिखाएं' : 'Show live stats'}
+          className={cn(
+            'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
+            activeSlide === 'stats' ? 'w-5 bg-primary' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+          )}
+        />
       </div>
     </div>
   );
-});
+}
 
 export function DashboardPage() {
-  const role = useGlobalStore(s => s.activeMembership?.user_type ?? s.currentUser?.user_type);
-  const membership = useGlobalStore(s => s.activeMembership);
-  const branch = useGlobalStore(s => s.activeBranchId);
+  const role = useGlobalStore((s) => s.activeMembership?.user_type ?? s.currentUser?.user_type);
+  const membership = useGlobalStore((s) => s.activeMembership);
+  const branch = useGlobalStore((s) => s.activeBranchId);
   if (role === 'PARENT' || role === 'STUDENT') return <FamilyDashboard key={membership?.id} />;
   if (role === 'STAFF' || !membership?.school_id) {
-    return <WorkspaceDashboard key={`${membership?.id ?? 'anon'}:${branch ?? ''}`} staff={role === 'STAFF'} />;
+    return (
+      <WorkspaceDashboard
+        key={`${membership?.id ?? 'anon'}:${branch ?? ''}`}
+        staff={role === 'STAFF'}
+      />
+    );
   }
   return <SchoolDashboard key={`${membership.id}:${branch ?? ''}`} />;
 }
@@ -775,7 +479,6 @@ interface StaffTimetableRow {
   subject_code?: string;
   teacher_name?: string;
   room_label?: string;
-  entry_type?: string;
 }
 
 interface StaffHomeworkRow {
@@ -800,6 +503,7 @@ interface StaffTaskRow {
 
 interface StaffLeaveRow {
   id: string;
+  name?: string;
   start: string;
   end: string;
   reason: string;
@@ -822,20 +526,16 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
   const role = activeMembership?.user_type ?? currentUser?.user_type ?? null;
   const roleLabel = getUserTypeLabel(role);
   const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || 'platform');
+  const isModuleEnabled = (id: string) =>
+    ALWAYS_ENABLED_MODULE_IDS.has(id) || !disabledModules.includes(id);
 
   const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
-  const [logoError, setLogoError] = React.useState(false);
   const [activeTopSlide, setActiveTopSlide] = useHeroSlideRotation();
 
   React.useEffect(() => {
     document.title = t('page.dashboard') + ' \u2013 VidyaFloww';
   }, [t]);
 
-  React.useEffect(() => {
-    setLogoError(false);
-  }, [schoolProfile.customLogoUrl]);
-
-  // Live backend data for STAFF workspace
   const [loading, setLoading] = React.useState(staff);
   const [timetable, setTimetable] = React.useState<StaffTimetableRow[]>([]);
   const [homework, setHomework] = React.useState<StaffHomeworkRow[]>([]);
@@ -904,17 +604,18 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     []
   );
 
-  const todayPeriods = React.useMemo(() => {
-    const exact = timetable
-      .filter((r) => (r.day_of_week || '').toLowerCase() === todayName.toLowerCase())
-      .sort((a, b) => (a.period_number ?? 99) - (b.period_number ?? 99));
-    return exact;
-  }, [timetable, todayName]);
+  const todayPeriods = React.useMemo(
+    () =>
+      timetable
+        .filter((r) => (r.day_of_week || '').toLowerCase() === todayName.toLowerCase())
+        .sort((a, b) => (a.period_number ?? 99) - (b.period_number ?? 99)),
+    [timetable, todayName]
+  );
 
   const schedulePreview = React.useMemo(() => {
-    if (todayPeriods.length > 0) return { rows: todayPeriods.slice(0, 6), isToday: true };
+    if (todayPeriods.length > 0) return { rows: todayPeriods, isToday: true };
     const sorted = [...timetable].sort((a, b) => (a.period_number ?? 99) - (b.period_number ?? 99));
-    return { rows: sorted.slice(0, 6), isToday: false };
+    return { rows: sorted, isToday: false };
   }, [todayPeriods, timetable]);
 
   const pendingTasks = React.useMemo(() => tasks.filter((item) => !item.done), [tasks]);
@@ -947,488 +648,451 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     [leaves]
   );
 
-  const visibleShortcuts = React.useMemo(() => {
-    const order = staff ? STAFF_DEFAULT_SHORTCUT_IDS : PLATFORM_DEFAULT_SHORTCUT_IDS;
-    const mapped = order
-      .map((id) => FIXED_SHORTCUTS.find((s) => s.id === id))
-      .filter((s): s is ShortcutAction => Boolean(s));
-    const extras = FIXED_SHORTCUTS.filter((s) => !order.includes(s.id));
-    return [...mapped, ...extras].filter(
-      (action) =>
-        canAccessRoute(action.route, role, responsibilities) &&
-        (ALWAYS_ENABLED_MODULE_IDS.has(action.id) || !disabledModules.includes(action.id))
-    );
-  }, [staff, role, responsibilities, disabledModules]);
-
   const unreadNotifCount = React.useMemo(
     () => notifications.filter((n) => !n.read).length,
     [notifications]
   );
 
-  const kpiCards = staff
-    ? [
-        {
-          id: 'periods',
-          title: isHindi ? 'मेरे पीरियड' : 'Scheduled Periods',
-          value: loading ? '—' : String(timetable.length),
-          icon: <Calendar className="h-5 w-5" />,
-          trend: 'up' as const,
-          trendLabel: loading
-            ? (isHindi ? 'लोड हो रहा है...' : 'Loading...')
-            : `${todayPeriods.length} ${isHindi ? 'आज' : 'today'}`,
-          accentColor: 'blue' as const,
-          route: '/timetable',
-        },
-        {
-          id: 'homework',
-          title: isHindi ? 'सक्रिय होमवर्क' : 'Active Homework',
-          value: loading ? '—' : String(activeHomework.length),
-          icon: <BookMarked className="h-5 w-5" />,
-          trend: pendingEvaluations > 0 ? ('neutral' as const) : ('up' as const),
-          trendLabel: loading
-            ? (isHindi ? 'लोड हो रहा है...' : 'Loading...')
-            : `${pendingEvaluations} ${isHindi ? 'समीक्षा बाकी' : 'to evaluate'}`,
-          accentColor: 'cyan' as const,
-          route: '/homework',
-        },
-        {
-          id: 'tasks',
-          title: isHindi ? 'लंबित कार्य' : 'Pending Tasks',
-          value: loading ? '—' : String(pendingTasks.length),
-          icon: <ListChecks className="h-5 w-5" />,
-          trend: pendingTasks.length === 0 ? ('up' as const) : ('neutral' as const),
-          trendLabel: loading
-            ? (isHindi ? 'लोड हो रहा है...' : 'Loading...')
-            : `${completedTasksCount} ${isHindi ? 'पूर्ण' : 'completed'}`,
-          accentColor: 'emerald' as const,
-          route: '/tasks',
-        },
-        {
-          id: 'leave',
-          title: isHindi ? 'अवकाश आवेदन' : 'Leave Requests',
-          value: loading ? '—' : String(pendingLeavesCount),
-          icon: <CalendarOff className="h-5 w-5" />,
-          trend: 'neutral' as const,
-          trendLabel: loading
-            ? (isHindi ? 'लोड हो रहा है...' : 'Loading...')
-            : `${approvedLeavesCount} ${isHindi ? 'स्वीकृत' : 'approved'}`,
-          accentColor: 'purple' as const,
-          route: '/leave',
-        },
-      ]
-    : [
-        {
-          id: 'modules',
-          title: isHindi ? 'उपलब्ध मॉड्यूल' : 'Available Modules',
-          value: String(visibleShortcuts.length),
-          icon: <Shield className="h-5 w-5" />,
-          trend: 'up' as const,
-          trendLabel: roleLabel,
-          accentColor: 'blue' as const,
-          route: '/settings',
-        },
-        {
-          id: 'notifications',
-          title: isHindi ? 'अपठित सूचनाएं' : 'Unread Alerts',
-          value: String(unreadNotifCount),
-          icon: <Bell className="h-5 w-5" />,
-          trend: 'neutral' as const,
-          trendLabel: `${notifications.length} ${isHindi ? 'कुल' : 'total'}`,
-          accentColor: 'cyan' as const,
-          route: '/audit',
-        },
-        {
-          id: 'session',
-          title: isHindi ? 'सक्रिय सत्र' : 'Active Session',
-          value: activeSession,
-          icon: <Calendar className="h-5 w-5" />,
-          trend: 'up' as const,
-          trendLabel: isHindi ? 'लाइव' : 'Current',
-          accentColor: 'emerald' as const,
-          route: '/settings',
-        },
-        {
-          id: 'governance',
-          title: isHindi ? 'सुरक्षा व ऑडिट' : 'Security & Audit',
-          value: isHindi ? 'सक्रिय' : 'Active',
-          icon: <Key className="h-5 w-5" />,
-          trend: 'up' as const,
-          trendLabel: isHindi ? 'मॉनिटरिंग चालू' : 'Monitoring',
-          accentColor: 'purple' as const,
-          route: '/security',
-        },
-      ];
+  const staffSections = [
+    { id: 'timetable', route: '/timetable' },
+    { id: 'homework', route: '/homework' },
+    { id: 'tasks', route: '/tasks' },
+    { id: 'leave', route: '/leave' },
+  ].filter(
+    (s) => canAccessRoute(s.route, role, responsibilities) && isModuleEnabled(s.id)
+  );
+
+  const platformSections = [
+    {
+      id: 'license',
+      title: t('nav.license'),
+      route: '/license',
+      icon: Key,
+      desc: isHindi ? 'सब्सक्रिप्शन व प्लान स्थिति' : 'Subscription plan & billing details',
+      accent: 'text-indigo-600 bg-indigo-50 border-indigo-200',
+    },
+    {
+      id: 'settings',
+      title: t('nav.settings'),
+      route: '/settings',
+      icon: Building2,
+      desc: isHindi ? 'स्कूल प्रोफ़ाइल व ब्रांच नियंत्रण' : 'School identity, branding & campuses',
+      accent: 'text-orange-600 bg-orange-50 border-orange-200',
+    },
+    {
+      id: 'security',
+      title: t('nav.security'),
+      route: '/security',
+      icon: Shield,
+      desc: isHindi ? 'सुरक्षा नीतियाँ व अधिकार मैट्रिक्स' : 'Policies & scoped staff responsibilities',
+      accent: 'text-rose-600 bg-rose-50 border-rose-200',
+    },
+    {
+      id: 'audit',
+      title: t('nav.audit'),
+      route: '/audit',
+      icon: FileText,
+      desc: isHindi ? 'कंप्लायंस व सुरक्षा इवेंट्स' : 'Immutable activity & compliance events',
+      accent: 'text-sky-600 bg-sky-50 border-sky-200',
+    },
+  ].filter((s) => canAccessRoute(s.route, role, responsibilities));
 
   const heroTitle = staff
-    ? (schoolProfile.name || (isHindi ? 'शिक्षक कार्यक्षेत्र' : 'Teacher Workspace'))
+    ? (schoolProfile.name || t('nav.dashboard'))
     : (isHindi ? 'प्लेटफ़ॉर्म डैशबोर्ड' : 'Platform Governance Console');
   const heroSubtitle = currentUser?.full_name
     ? `${currentUser.full_name} · ${roleLabel}${activeMembership?.school_name ? ` · ${activeMembership.school_name}` : ''}`
     : roleLabel;
 
+  const statsContent = staff ? (
+    <>
+      <button type="button" onClick={() => navigate({ to: '/timetable' })} className="relative h-full min-w-0 text-left cursor-pointer">
+        <VFStatCard
+          title={t('nav.timetable')}
+          value={loading ? '—' : String(timetable.length)}
+          icon={<Calendar className="h-5 w-5" />}
+          trend="up"
+          trendLabel={loading ? (isHindi ? 'लोड हो रहा है...' : 'Loading...') : `${todayPeriods.length} ${isHindi ? 'आज' : 'today'}`}
+          accentColor="blue"
+          showTopBar={false}
+          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
+        />
+      </button>
+      <button type="button" onClick={() => navigate({ to: '/homework' })} className="relative h-full min-w-0 text-left cursor-pointer">
+        <VFStatCard
+          title={t('nav.homework')}
+          value={loading ? '—' : String(activeHomework.length)}
+          icon={<BookMarked className="h-5 w-5" />}
+          trend={pendingEvaluations > 0 ? 'neutral' : 'up'}
+          trendLabel={loading ? (isHindi ? 'लोड हो रहा है...' : 'Loading...') : `${pendingEvaluations} ${isHindi ? 'समीक्षा बाकी' : 'to grade'}`}
+          accentColor="cyan"
+          showTopBar={false}
+          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
+        />
+      </button>
+      <button type="button" onClick={() => navigate({ to: '/tasks' })} className="relative h-full min-w-0 text-left cursor-pointer">
+        <VFStatCard
+          title={t('nav.tasks')}
+          value={loading ? '—' : String(pendingTasks.length)}
+          icon={<ListChecks className="h-5 w-5" />}
+          trend={pendingTasks.length === 0 ? 'up' : 'neutral'}
+          trendLabel={loading ? (isHindi ? 'लोड हो रहा है...' : 'Loading...') : `${completedTasksCount} ${isHindi ? 'पूर्ण' : 'completed'}`}
+          accentColor="emerald"
+          showTopBar={false}
+          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
+        />
+      </button>
+      <button type="button" onClick={() => navigate({ to: '/leave' })} className="relative h-full min-w-0 text-left cursor-pointer">
+        <VFStatCard
+          title={t('nav.leave')}
+          value={loading ? '—' : String(pendingLeavesCount)}
+          icon={<CalendarOff className="h-5 w-5" />}
+          trend="neutral"
+          trendLabel={loading ? (isHindi ? 'लोड हो रहा है...' : 'Loading...') : `${approvedLeavesCount} ${isHindi ? 'स्वीकृत' : 'approved'}`}
+          accentColor="purple"
+          showTopBar={false}
+          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
+        />
+      </button>
+    </>
+  ) : (
+    <>
+      <button type="button" onClick={() => navigate({ to: '/settings' })} className="relative h-full min-w-0 text-left cursor-pointer">
+        <VFStatCard
+          title={t('nav.settings')}
+          value={String(platformSections.length)}
+          icon={<Shield className="h-5 w-5" />}
+          trend="up"
+          trendLabel={roleLabel}
+          accentColor="blue"
+          showTopBar={false}
+          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
+        />
+      </button>
+      <button type="button" onClick={() => navigate({ to: '/audit' })} className="relative h-full min-w-0 text-left cursor-pointer">
+        <VFStatCard
+          title={t('nav.audit')}
+          value={String(unreadNotifCount)}
+          icon={<Bell className="h-5 w-5" />}
+          trend="neutral"
+          trendLabel={`${notifications.length} ${isHindi ? 'कुल' : 'total'}`}
+          accentColor="cyan"
+          showTopBar={false}
+          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
+        />
+      </button>
+      <div className="relative h-full min-w-0">
+        <VFStatCard
+          title={isHindi ? 'सक्रिय सत्र' : 'Active Session'}
+          value={activeSession}
+          icon={<Calendar className="h-5 w-5" />}
+          trend="up"
+          trendLabel={isHindi ? 'लाइव' : 'Current'}
+          accentColor="emerald"
+          showTopBar={false}
+          className="h-full bg-white/95 border-white/80 rounded-[4px] shadow-sm"
+        />
+      </div>
+      <button type="button" onClick={() => navigate({ to: '/security' })} className="relative h-full min-w-0 text-left cursor-pointer">
+        <VFStatCard
+          title={t('nav.security')}
+          value={isHindi ? 'सक्रिय' : 'Active'}
+          icon={<Key className="h-5 w-5" />}
+          trend="up"
+          trendLabel={isHindi ? 'मॉनिटरिंग चालू' : 'Monitoring'}
+          accentColor="purple"
+          showTopBar={false}
+          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
+        />
+      </button>
+    </>
+  );
+
+  const leaveBadgeVariant = (status: StaffLeaveRow['status']) =>
+    status === 'approved' ? 'success' : status === 'rejected' ? 'danger' : 'warning';
+
+  const leaveStatusLabel = (status: StaffLeaveRow['status']) =>
+    status === 'approved'
+      ? (isHindi ? 'स्वीकृत' : 'Approved')
+      : status === 'rejected'
+      ? (isHindi ? 'अस्वीकृत' : 'Rejected')
+      : (isHindi ? 'लंबित' : 'Pending');
+
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* ── PERMANENT FIXED-HEIGHT ORANGE HERO CARD WITH CONTINUOUS INNER SCROLLING ── */}
-      <div className="w-full relative shrink-0">
-        <div className="w-full relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 shadow-md shadow-orange-950/20 text-white">
-          <div
-            className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 z-0"
-            style={{
-              background: 'radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, transparent 70%)',
-            }}
-            aria-hidden="true"
-          />
+      <HeroBanner
+        activeSlide={activeTopSlide}
+        onChangeSlide={setActiveTopSlide}
+        title={heroTitle}
+        subtitle={heroSubtitle}
+        logoUrl={schoolProfile.customLogoUrl}
+        logoPreset={schoolProfile.logoPreset}
+        showSchoolLogo={staff}
+        isHindi={isHindi}
+        statsContent={statsContent}
+      />
 
-          <div className="relative z-10 w-full h-[80px] overflow-hidden">
-            <AnimatePresence initial={false}>
-              {activeTopSlide === 'welcome' ? (
-                <motion.div
-                  key="welcome-slide"
-                  initial={{ x: '100%' }}
-                  animate={{ x: '0%' }}
-                  exit={{ x: '-100%' }}
-                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute inset-0 w-full h-full flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-                      {staff && schoolProfile.customLogoUrl && !logoError ? (
-                        <img
-                          src={schoolProfile.customLogoUrl}
-                          alt={heroTitle}
-                          onError={() => setLogoError(true)}
-                          className="h-full w-full object-contain p-1"
-                        />
-                      ) : (
-                        renderSchoolLogoPreset(staff ? schoolProfile.logoPreset : 'shield')
-                      )}
-                    </div>
-
-                    <div className="min-w-0">
-                      <h1 className="text-lg sm:text-xl lg:text-2xl font-black text-white tracking-tight leading-snug truncate">
-                        {heroTitle}
-                      </h1>
-                      <p className="text-xs sm:text-[13px] text-orange-100 font-medium leading-snug truncate mt-0.5">
-                        {heroSubtitle}
-                      </p>
-                    </div>
-                  </div>
-
-                  <LiveClock isHindi={isHindi} />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="stats-slide"
-                  initial={{ x: '100%' }}
-                  animate={{ x: '0%' }}
-                  exit={{ x: '-100%' }}
-                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute inset-0 w-full h-full grid grid-cols-4 gap-2.5 sm:gap-3 items-stretch"
-                >
-                  {kpiCards.map((card) => (
-                    <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => navigate({ to: card.route as '/' })}
-                      className="relative h-full min-w-0 text-left cursor-pointer"
-                    >
-                      <VFStatCard
-                        title={card.title}
-                        value={card.value}
-                        icon={card.icon}
-                        trend={card.trend}
-                        trendLabel={card.trendLabel}
-                        accentColor={card.accentColor}
-                        showTopBar={false}
-                        className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
-                      />
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-
-        {/* Slider Dots */}
-        <div className="absolute inset-x-0 top-full h-2.5 sm:h-3 flex items-center justify-center gap-1.5 z-10">
-          <button
-            type="button"
-            onClick={() => setActiveTopSlide('welcome')}
-            aria-label={isHindi ? 'वेलकम बैनर दिखाएं' : 'Show welcome banner'}
-            className={cn(
-              'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
-              activeTopSlide === 'welcome' ? 'w-5 bg-primary' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-            )}
-          />
-          <button
-            type="button"
-            onClick={() => setActiveTopSlide('stats')}
-            aria-label={isHindi ? 'लाइव स्टैट्स दिखाएं' : 'Show live stats'}
-            className={cn(
-              'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
-              activeTopSlide === 'stats' ? 'w-5 bg-primary' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-            )}
-          />
-        </div>
-      </div>
-
-      {/* ── MAIN CONTENT: LEFT (75% QUICK ACTIONS + DAILY SNAPSHOT) + RIGHT (25% NOTIFICATIONS) ── */}
+      {/* ── MAIN CONTENT: SECTIONS (74%) + NOTIFICATIONS PANEL (26%) ── */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 sm:gap-3 items-stretch overflow-hidden">
-        {/* LEFT: 75% width — Quick Actions + Today's Schedule / Pending Work (inner scroll only) */}
-        <div className="w-full lg:w-[75%] flex-[3] min-w-0 min-h-0 flex flex-col gap-2.5 sm:gap-3 overflow-hidden">
-          <VFCard
-            title={
-              staff
-                ? (isHindi ? 'त्वरित शिक्षण कार्य (Quick Actions)' : 'Quick Teaching Actions')
-                : (isHindi ? 'प्लेटफ़ॉर्म नियंत्रण (Quick Actions)' : 'Platform Quick Actions')
-            }
-            headerClassName="py-2 px-3 shrink-0"
-            className={cn(
-              'border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0',
-              staff ? 'shrink-0 max-h-[46%]' : 'flex-1'
-            )}
-            bodyClassName="p-2 flex-1 min-h-0 overflow-y-auto no-scrollbar"
-            actions={
-              canAccessRoute('/shortcuts', role, responsibilities) ? (
-                <Link to="/shortcuts">
-                  <VFButton
-                    size="icon"
-                    variant="outline"
-                    className="h-7 w-7 bg-white hover:bg-slate-50 text-foreground border-border cursor-pointer shadow-xs rounded-[4px]"
-                    title={t('action.edit')}
-                    aria-label={t('action.edit')}
-                  >
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-foreground" />
-                  </VFButton>
-                </Link>
-              ) : undefined
-            }
-          >
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
-              {visibleShortcuts.map((action) => {
-                const Icon = action.icon;
-                const style = SHORTCUT_ACCENT_STYLES[action.accent];
-                return (
-                  <Link
-                    key={action.id}
-                    to={action.route}
-                    className={cn(
-                      'relative overflow-hidden py-2.5 px-2 rounded-[4px] border border-border bg-white hover:bg-slate-50/90 transition-all duration-200 flex flex-col items-center justify-center gap-1.5 text-center group/shortcut shadow-xs hover:shadow-sm cursor-pointer',
-                      style.cardHover
-                    )}
-                  >
-                    <div
-                      className="absolute inset-0 pointer-events-none transition-opacity duration-300 opacity-35 group-hover/shortcut:opacity-80"
-                      style={{
-                        background: `radial-gradient(circle at 50% 38%, ${style.glow} 0%, rgba(255, 255, 255, 0) 68%)`,
-                      }}
-                    />
-
-                    <div
-                      className={cn(
-                        'relative z-1 w-9 h-9 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5 shrink-0',
-                        style.plate
-                      )}
-                    >
-                      <Icon className={cn('w-4 h-4 transition-colors shrink-0', style.icon)} strokeWidth={2} />
-                    </div>
-
-                    <p className={cn('relative z-1 w-full text-[11px] font-bold text-foreground transition-colors leading-tight truncate px-0.5', style.titleHover)}>
-                      {isHindi ? action.hindiLabel : action.label}
-                    </p>
-                  </Link>
-                );
-              })}
-            </div>
-          </VFCard>
-
-          {/* ── TEACHER DAILY SNAPSHOT: SCHEDULE + PENDING WORK (inner scroll inside each card) ── */}
-          {staff && (
-            <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-2 gap-2.5 sm:gap-3 items-stretch overflow-hidden">
-              {/* My Schedule */}
-              <VFCard
-                title={
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-primary shrink-0" />
-                    <span>
-                      {schedulePreview.isToday
-                        ? (isHindi ? `आज की कक्षाएँ (${todayName})` : `Today's Classes (${todayName})`)
-                        : (isHindi ? 'निर्धारित समय-सारणी' : 'Scheduled Classes')}
-                    </span>
-                  </div>
-                }
-                headerClassName="py-2 px-3 shrink-0"
-                className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0 h-full"
-                bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
-                actions={
-                  <Link
-                    to="/timetable"
-                    className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1"
-                  >
-                    {isHindi ? 'टाइमटेबल खोलें' : 'Open Timetable'}
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
-                }
-              >
-                {loading ? (
-                  <p className="text-xs text-muted-foreground py-6 text-center">
-                    {isHindi ? 'समय-सारणी लोड हो रही है...' : 'Loading schedule...'}
-                  </p>
-                ) : schedulePreview.rows.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-muted-foreground space-y-1">
-                    <Calendar className="h-5 w-5 text-slate-400 mx-auto" />
-                    <p className="font-semibold text-foreground">
-                      {isHindi ? 'कोई कक्षा निर्धारित नहीं' : 'No timetable periods assigned yet'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    {schedulePreview.rows.map((row) => (
-                      <div
-                        key={row.id}
-                        className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[4px] border border-border bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="h-8 w-8 rounded-[4px] bg-orange-50 border border-orange-200 text-orange-700 font-bold text-xs flex items-center justify-center shrink-0">
-                            P{row.period_number ?? '—'}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-foreground truncate">
-                              {row.subject_name || row.subject_code || 'Class Period'}
-                            </p>
-                            <p className="text-[11px] text-muted-foreground truncate">
-                              {row.class_section_label ? `Class ${row.class_section_label}` : 'Class'}
-                              {row.room_label ? ` · Room ${row.room_label}` : ''}
-                              {!schedulePreview.isToday && row.day_of_week ? ` · ${row.day_of_week}` : ''}
-                            </p>
-                          </div>
-                        </div>
-                        <VFBadge variant="secondary" className="rounded-[3px] font-mono text-[10px] shrink-0">
-                          {row.time_label || '—'}
+        <div className="w-full lg:w-[74%] flex-[3] min-w-0 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar">
+          {staff ? (
+            <>
+              {staffSections.some((s) => s.id === 'timetable') && (
+                <VFCard
+                  title={
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Clock className="h-4 w-4 text-primary shrink-0" />
+                      <span className="truncate">{t('nav.timetable')}</span>
+                      {schedulePreview.isToday && (
+                        <VFBadge variant="secondary" className="rounded-[3px] text-[10px] shrink-0">
+                          {todayName}
                         </VFBadge>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </VFCard>
-
-              {/* Pending Work & Evaluations */}
-              <VFCard
-                title={
-                  <div className="flex items-center gap-2">
-                    <ClipboardCheck className="h-4 w-4 text-primary shrink-0" />
-                    <span>{isHindi ? 'लंबित कार्य एवं समीक्षा' : 'Pending Work & Reviews'}</span>
-                  </div>
-                }
-                headerClassName="py-2 px-3 shrink-0"
-                className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0 h-full"
-                bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
-                actions={
-                  <Link
-                    to="/tasks"
-                    className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1"
-                  >
-                    {isHindi ? 'सभी कार्य' : 'All Tasks'}
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
-                }
-              >
-                {loading ? (
-                  <p className="text-xs text-muted-foreground py-6 text-center">
-                    {isHindi ? 'कार्य लोड हो रहे हैं...' : 'Loading pending items...'}
-                  </p>
-                ) : pendingTasks.length === 0 && activeHomework.length === 0 && pendingLeavesCount === 0 ? (
-                  <div className="py-6 text-center text-xs text-muted-foreground space-y-1">
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600 mx-auto" />
-                    <p className="font-semibold text-foreground">
-                      {isHindi ? 'कोई लंबित कार्य नहीं' : 'You are all caught up'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    {activeHomework.slice(0, 6).map((hw) => {
-                      const awaiting = Math.max(0, (hw.submitted_count ?? 0) - (hw.evaluated_count ?? 0));
-                      return (
-                        <Link
-                          key={hw.id}
-                          to="/homework"
-                          className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
+                      )}
+                    </div>
+                  }
+                  headerClassName="py-2 px-3 shrink-0"
+                  className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
+                  bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+                  actions={
+                    <Link to="/timetable" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                      {isHindi ? 'खोलें' : 'Open'}
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  }
+                >
+                  {loading ? (
+                    <p className="text-xs text-muted-foreground py-6 text-center">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
+                  ) : schedulePreview.rows.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground gap-1">
+                      <Calendar className="h-5 w-5 text-slate-400" />
+                      <p className="font-semibold text-foreground">{isHindi ? 'कोई पीरियड निर्धारित नहीं' : 'No timetable periods assigned'}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {schedulePreview.rows.map((row) => (
+                        <div
+                          key={row.id}
+                          className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[4px] border border-border bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
                         >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <BookMarked className="h-3.5 w-3.5 text-pink-600 shrink-0" />
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="h-8 w-8 rounded-[4px] bg-orange-50 border border-orange-200 text-orange-700 font-bold text-xs flex items-center justify-center shrink-0">
+                              P{row.period_number ?? '—'}
+                            </span>
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-foreground truncate">
-                                {hw.title || hw.assignment_code || 'Homework'}
+                                {row.subject_name || row.subject_code || 'Class Period'}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground truncate">
+                                {row.class_section_label ? `Class ${row.class_section_label}` : 'Class'}
+                                {row.room_label ? ` · ${row.room_label}` : ''}
+                                {!schedulePreview.isToday && row.day_of_week ? ` · ${row.day_of_week}` : ''}
+                              </p>
+                            </div>
+                          </div>
+                          <VFBadge variant="secondary" className="rounded-[3px] font-mono text-[10px] shrink-0">
+                            {row.time_label || '—'}
+                          </VFBadge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </VFCard>
+              )}
+
+              {staffSections.some((s) => s.id === 'homework') && (
+                <VFCard
+                  title={
+                    <div className="flex items-center gap-2 min-w-0">
+                      <BookMarked className="h-4 w-4 text-primary shrink-0" />
+                      <span className="truncate">{t('nav.homework')}</span>
+                    </div>
+                  }
+                  headerClassName="py-2 px-3 shrink-0"
+                  className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
+                  bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+                  actions={
+                    <Link to="/homework" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                      {isHindi ? 'खोलें' : 'Open'}
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  }
+                >
+                  {loading ? (
+                    <p className="text-xs text-muted-foreground py-6 text-center">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
+                  ) : activeHomework.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground gap-1">
+                      <BookMarked className="h-5 w-5 text-slate-400" />
+                      <p className="font-semibold text-foreground">{isHindi ? 'कोई सक्रिय होमवर्क नहीं' : 'No active homework'}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {activeHomework.map((hw) => {
+                        const awaiting = Math.max(0, (hw.submitted_count ?? 0) - (hw.evaluated_count ?? 0));
+                        return (
+                          <Link
+                            key={hw.id}
+                            to="/homework"
+                            className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-foreground truncate">
+                                {hw.title || hw.assignment_code || t('nav.homework')}
                               </p>
                               <p className="text-[11px] text-muted-foreground truncate">
                                 {hw.class_section_label ? `Class ${hw.class_section_label}` : ''}
                                 {hw.due_date ? ` · Due ${hw.due_date}` : ''}
                               </p>
                             </div>
-                          </div>
-                          <VFBadge
-                            variant={awaiting > 0 ? 'warning' : 'success'}
-                            className="rounded-[3px] text-[10px] shrink-0"
-                          >
-                            {awaiting > 0
-                              ? `${awaiting} ${isHindi ? 'समीक्षा' : 'to grade'}`
-                              : `${hw.submitted_count ?? 0}/${hw.total_students ?? 0}`}
-                          </VFBadge>
-                        </Link>
-                      );
-                    })}
+                            <VFBadge variant={awaiting > 0 ? 'warning' : 'success'} className="rounded-[3px] text-[10px] shrink-0">
+                              {awaiting > 0
+                                ? `${awaiting} ${isHindi ? 'समीक्षा' : 'to grade'}`
+                                : `${hw.submitted_count ?? 0}/${hw.total_students ?? 0}`}
+                            </VFBadge>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </VFCard>
+              )}
 
-                    {pendingTasks.slice(0, 6).map((task) => (
-                      <div
-                        key={task.id}
-                        className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <ListChecks className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+              {staffSections.some((s) => s.id === 'tasks') && (
+                <VFCard
+                  title={
+                    <div className="flex items-center gap-2 min-w-0">
+                      <ListChecks className="h-4 w-4 text-primary shrink-0" />
+                      <span className="truncate">{t('nav.tasks')}</span>
+                    </div>
+                  }
+                  headerClassName="py-2 px-3 shrink-0"
+                  className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
+                  bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+                  actions={
+                    <Link to="/tasks" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                      {isHindi ? 'खोलें' : 'Open'}
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  }
+                >
+                  {loading ? (
+                    <p className="text-xs text-muted-foreground py-6 text-center">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
+                  ) : pendingTasks.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground gap-1">
+                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                      <p className="font-semibold text-foreground">{isHindi ? 'सभी कार्य पूर्ण हैं' : 'All tasks completed'}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {pendingTasks.map((task) => (
+                        <div
+                          key={task.id}
+                          className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
+                        >
                           <div className="min-w-0">
                             <p className="text-xs font-bold text-foreground truncate">{task.title}</p>
                             <p className="text-[11px] text-muted-foreground font-mono">{task.due_date}</p>
                           </div>
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            disabled={togglingTaskId === task.id}
+                            onClick={() => void handleToggleTask(task)}
+                            className="h-6 px-2 text-[10px] rounded-[3px] shrink-0"
+                          >
+                            {togglingTaskId === task.id ? '...' : (isHindi ? 'पूर्ण' : 'Done')}
+                          </VFButton>
                         </div>
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          disabled={togglingTaskId === task.id}
-                          onClick={() => void handleToggleTask(task)}
-                          className="h-6 px-2 text-[10px] rounded-[3px] shrink-0"
-                        >
-                          {togglingTaskId === task.id
-                            ? '...'
-                            : (isHindi ? 'पूर्ण' : 'Done')}
-                        </VFButton>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                  )}
+                </VFCard>
+              )}
 
-                    {pendingLeavesCount > 0 && (
-                      <Link
-                        to="/leave"
-                        className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-amber-200 bg-amber-50/70 hover:bg-amber-100/70 transition-colors"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <CalendarOff className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                          <span className="text-xs font-bold text-amber-900 truncate">
-                            {isHindi
-                              ? `${pendingLeavesCount} अवकाश आवेदन स्वीकृति हेतु लंबित`
-                              : `${pendingLeavesCount} leave request${pendingLeavesCount === 1 ? '' : 's'} pending`}
-                          </span>
+              {staffSections.some((s) => s.id === 'leave') && (
+                <VFCard
+                  title={
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CalendarOff className="h-4 w-4 text-primary shrink-0" />
+                      <span className="truncate">{t('nav.leave')}</span>
+                    </div>
+                  }
+                  headerClassName="py-2 px-3 shrink-0"
+                  className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
+                  bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+                  actions={
+                    <Link to="/leave" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                      {isHindi ? 'खोलें' : 'Open'}
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  }
+                >
+                  {loading ? (
+                    <p className="text-xs text-muted-foreground py-6 text-center">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
+                  ) : leaves.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground gap-1">
+                      <CalendarOff className="h-5 w-5 text-slate-400" />
+                      <p className="font-semibold text-foreground">{isHindi ? 'कोई अवकाश आवेदन नहीं' : 'No leave requests yet'}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {leaves.map((row) => (
+                        <div
+                          key={row.id}
+                          className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-foreground truncate">{row.reason}</p>
+                            <p className="text-[11px] text-muted-foreground font-mono truncate">
+                              {row.start} – {row.end}
+                            </p>
+                          </div>
+                          <VFBadge variant={leaveBadgeVariant(row.status)} className="rounded-[3px] text-[10px] shrink-0">
+                            {leaveStatusLabel(row.status)}
+                          </VFBadge>
                         </div>
-                        <ArrowRight className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                      </Link>
-                    )}
-                  </div>
-                )}
-              </VFCard>
-            </div>
+                      ))}
+                    </div>
+                  )}
+                </VFCard>
+              )}
+            </>
+          ) : (
+            platformSections.map((section) => {
+              const Icon = section.icon;
+              return (
+                <VFCard
+                  key={section.id}
+                  title={
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={cn('h-7 w-7 rounded-[4px] border flex items-center justify-center shrink-0', section.accent)}>
+                        <Icon className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="truncate">{section.title}</span>
+                    </div>
+                  }
+                  headerClassName="py-2 px-3 shrink-0"
+                  className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[140px] lg:min-h-0 h-full"
+                  bodyClassName="p-3 flex flex-col justify-between flex-1 min-h-0"
+                  actions={
+                    <Link to={section.route} className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                      {isHindi ? 'खोलें' : 'Open'}
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  }
+                >
+                  <p className="text-xs text-muted-foreground leading-relaxed">{section.desc}</p>
+                  <Link
+                    to={section.route}
+                    className="mt-3 inline-flex items-center justify-center h-8 px-3 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-xs font-bold text-foreground transition-colors w-fit"
+                  >
+                    {section.title}
+                  </Link>
+                </VFCard>
+              );
+            })
           )}
         </div>
 
-        {/* RIGHT: Permanent Fixed 25% Notifications Panel */}
         <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} />
       </div>
 
@@ -1444,53 +1108,32 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
 function SchoolDashboard() {
   const {
     dashboardKpiOrder,
-    dashboardShortcuts,
     schoolProfile,
     activeSession,
-    currentUser,
     activeMembership,
     responsibilities,
+    currentUser,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
+  const role = activeMembership?.user_type ?? currentUser?.user_type ?? null;
+  const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || 'platform');
+  const isModuleEnabled = (id: string) =>
+    ALWAYS_ENABLED_MODULE_IDS.has(id) || !disabledModules.includes(id);
+
   const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
+  const [activeTopSlide, setActiveTopSlide] = useHeroSlideRotation();
 
   React.useEffect(() => {
     document.title = t('page.dashboard') + ' \u2013 VidyaFloww';
   }, [t]);
 
-  const [logoError, setLogoError] = React.useState(false);
-  React.useEffect(() => {
-    setLogoError(false);
-  }, [schoolProfile.customLogoUrl]);
-
-  // Fixed-height hero card: brief orange welcome intro on load/15m, calm stats display in between
-  const [activeTopSlide, setActiveTopSlide] = useHeroSlideRotation();
-
-  const renderSchoolLogo = (preset?: string) => {
-    switch (preset) {
-      case 'shield':
-        return <Shield className="h-6 w-6 sm:h-7 sm:w-7 text-white shrink-0" />;
-      case 'graduation':
-        return <GraduationCap className="h-6 w-6 sm:h-7 sm:w-7 text-white shrink-0" />;
-      case 'award':
-        return <Award className="h-6 w-6 sm:h-7 sm:w-7 text-white shrink-0" />;
-      case 'book':
-        return <BookOpen className="h-6 w-6 sm:h-7 sm:w-7 text-white shrink-0" />;
-      case 'building':
-      default:
-        return <Building2 className="h-6 w-6 sm:h-7 sm:w-7 text-white shrink-0" />;
-    }
-  };
-
-  // KPI order array
   const currentKpis = React.useMemo(() => {
     return dashboardKpiOrder && dashboardKpiOrder.length === 4
       ? dashboardKpiOrder
       : DEFAULT_DASHBOARD_KPIS;
   }, [dashboardKpiOrder]);
 
-  // Live executive command dashboard data from Django backend (/api/v1/analytics/dashboard/)
   const [dashboardData, setDashboardData] = React.useState<{
     total_students: number;
     active_students?: number;
@@ -1529,13 +1172,13 @@ function SchoolDashboard() {
   }, [activeSession]);
 
   React.useEffect(() => {
-    fetchDashboardKpis();
+    void fetchDashboardKpis();
   }, [fetchDashboardKpis]);
 
-  // Live attendance exceptions mapped from backend response
   const studentExceptions = React.useMemo(() => {
     const rows = dashboardData?.attendance_exceptions ?? [];
     return rows.map((ex) => ({
+      id: ex.id,
       student: ex.student,
       class: `Class ${ex.class_section}${ex.roll_number ? ` · Roll #${ex.roll_number}` : ''}`,
       alert: ex.remarks,
@@ -1543,27 +1186,6 @@ function SchoolDashboard() {
     }));
   }, [dashboardData]);
 
-  const schoolDisabledModules = useSchoolDisabledModules(activeMembership?.school_id || 'platform');
-
-  const visibleShortcuts = React.useMemo(() => {
-    const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
-    const base =
-      !dashboardShortcuts || dashboardShortcuts.length === 0
-        ? FIXED_SHORTCUTS
-        : (() => {
-            const ordered = dashboardShortcuts
-              .map((id) => FIXED_SHORTCUTS.find((s) => s.id === id))
-              .filter((s): s is ShortcutAction => Boolean(s));
-            return ordered.length > 0 ? ordered : FIXED_SHORTCUTS;
-          })();
-    return base.filter(
-      (action) =>
-        canAccessRoute(action.route, activeUserType, responsibilities) &&
-        (ALWAYS_ENABLED_MODULE_IDS.has(action.id) || !schoolDisabledModules.includes(action.id))
-    );
-  }, [dashboardShortcuts, activeMembership, currentUser, responsibilities, schoolDisabledModules]);
-
-  // Render individual KPI Card
   const renderKpiCard = (kpiId: string) => {
     const fallbackLabel = dashboardError
       ? (isHindi ? 'डेटा लोड नहीं हुआ' : 'Unavailable')
@@ -1578,7 +1200,7 @@ function SchoolDashboard() {
     } | null = null;
     if (kpiId === 'students') {
       kpiProps = {
-        title: t('dashboard.totalStudents'),
+        title: t('nav.students'),
         value: dashboardData ? dashboardData.total_students.toLocaleString('en-IN') : '—',
         icon: <Users className="h-5 w-5" />,
         trend: 'up',
@@ -1590,7 +1212,7 @@ function SchoolDashboard() {
       const activeStaff = dashboardData?.active_staff ?? staffCount;
       const coverage = staffCount > 0 ? `${Math.round((activeStaff / staffCount) * 100)}%` : '0%';
       kpiProps = {
-        title: t('dashboard.totalTeachers'),
+        title: t('nav.teachers'),
         value: dashboardData ? `${staffCount}` : '—',
         icon: <GraduationCap className="h-5 w-5" />,
         trend: 'up',
@@ -1599,20 +1221,20 @@ function SchoolDashboard() {
       };
     } else if (kpiId === 'attendance') {
       kpiProps = {
-        title: t('dashboard.todayAttendance'),
+        title: t('nav.attendance'),
         value: dashboardData?.daily_attendance_pct ?? '—',
         icon: <CalendarCheck className="h-5 w-5" />,
         trend: 'up',
-        trendLabel: dashboardData ? `${studentExceptions.length} exceptions logged` : fallbackLabel,
+        trendLabel: dashboardData ? `${studentExceptions.length} exceptions` : fallbackLabel,
         accentColor: 'emerald',
       };
     } else if (kpiId === 'admissions') {
       kpiProps = {
-        title: t('dashboard.newAdmissions'),
+        title: t('nav.admissions'),
         value: dashboardData ? String(dashboardData.pending_admissions) : '—',
         icon: <FileText className="h-5 w-5" />,
         trend: 'neutral',
-        trendLabel: dashboardData ? `${dashboardData.open_grievances} open grievances` : fallbackLabel,
+        trendLabel: dashboardData ? `${dashboardData.open_grievances} open` : fallbackLabel,
         accentColor: 'purple',
       };
     }
@@ -1632,169 +1254,204 @@ function SchoolDashboard() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* ── PERMANENT FIXED-HEIGHT ORANGE CARD WITH CONTINUOUS INNER SCROLLING ── */}
-      <div className="w-full relative shrink-0">
-        <div className="w-full relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 shadow-md shadow-orange-950/20 text-white">
-          {/* Subtle ambient light glow */}
-          <div
-            className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 z-0"
-            style={{
-              background: 'radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, transparent 70%)',
-            }}
-            aria-hidden="true"
-          />
+      <HeroBanner
+        activeSlide={activeTopSlide}
+        onChangeSlide={setActiveTopSlide}
+        title={schoolProfile.name}
+        subtitle={schoolProfile.tagline || activeSession}
+        logoUrl={schoolProfile.customLogoUrl}
+        logoPreset={schoolProfile.logoPreset}
+        showSchoolLogo={true}
+        isHindi={isHindi}
+        statsContent={currentKpis.map((kpiId) => renderKpiCard(kpiId))}
+      />
 
-          {/* Locked identical height viewport so both slides match pixel-for-pixel */}
-          <div className="relative z-10 w-full h-[80px] overflow-hidden">
-            <AnimatePresence initial={false}>
-              {activeTopSlide === 'welcome' ? (
-                <motion.div
-                  key="welcome-slide"
-                  initial={{ x: '100%' }}
-                  animate={{ x: '0%' }}
-                  exit={{ x: '-100%' }}
-                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute inset-0 w-full h-full flex items-center justify-between gap-3"
-                >
-                  {/* Left: School Logo, Name & Tagline */}
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-                      {schoolProfile.customLogoUrl && !logoError ? (
-                        <img
-                          src={schoolProfile.customLogoUrl}
-                          alt={schoolProfile.name}
-                          onError={() => setLogoError(true)}
-                          className="h-full w-full object-contain p-1"
-                        />
-                      ) : (
-                        renderSchoolLogo(schoolProfile.logoPreset)
-                      )}
-                    </div>
-
-                    <div className="min-w-0">
-                      <h1 className="text-lg sm:text-xl lg:text-2xl font-black text-white tracking-tight leading-snug truncate">
-                        {schoolProfile.name}
-                      </h1>
-
-                      {schoolProfile.tagline && (
-                        <p className="text-xs sm:text-[13px] text-orange-100 font-medium leading-snug truncate mt-0.5">
-                          {schoolProfile.tagline}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Right: Academic Date & Live Time */}
-                  <LiveClock isHindi={isHindi} />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="stats-slide"
-                  initial={{ x: '100%' }}
-                  animate={{ x: '0%' }}
-                  exit={{ x: '-100%' }}
-                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute inset-0 w-full h-full grid grid-cols-4 gap-2.5 sm:gap-3 items-stretch"
-                >
-                  {currentKpis.map((kpiId) => renderKpiCard(kpiId))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-
-        {/* Slider Dots — centered inside the exact 10px/12px section gap */}
-        <div className="absolute inset-x-0 top-full h-2.5 sm:h-3 flex items-center justify-center gap-1.5 z-10">
-          <button
-            type="button"
-            onClick={() => setActiveTopSlide('welcome')}
-            aria-label={isHindi ? 'स्कूल वेलकम बैनर दिखाएं' : 'Show school welcome banner'}
-            title={isHindi ? 'स्कूल वेलकम बैनर' : 'School Welcome Banner'}
-            className={cn(
-              'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
-              activeTopSlide === 'welcome'
-                ? 'w-5 bg-primary'
-                : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-            )}
-          />
-          <button
-            type="button"
-            onClick={() => setActiveTopSlide('stats')}
-            aria-label={isHindi ? 'लाइव स्टैट्स दिखाएं' : 'Show live KPI stats'}
-            title={isHindi ? 'लाइव स्टैट्स' : 'Live KPI Stats'}
-            className={cn(
-              'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
-              activeTopSlide === 'stats'
-                ? 'w-5 bg-primary'
-                : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-            )}
-          />
-        </div>
-      </div>
-
-      {/* ── MAIN CONTENT: QUICK ACTIONS (75%) + FIXED 25% NOTIFICATIONS PANEL ── */}
+      {/* ── MAIN CONTENT: LIVE SECTIONS (74%) + NOTIFICATIONS PANEL (26%) ── */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 sm:gap-3 items-stretch overflow-hidden">
-        {/* LEFT: Quick Actions Hub — 75% width */}
-        <div className="w-full lg:w-[75%] flex-[3] min-w-0 min-h-0 flex flex-col">
-          <VFCard
-            title={isHindi ? 'क्विक एक्शंस हब (Quick Actions)' : 'Quick Management Actions'}
-            headerClassName="py-2 px-3 shrink-0"
-            className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col flex-1 min-h-0"
-            bodyClassName="p-2 flex-1 min-h-0 overflow-y-auto no-scrollbar"
-            actions={
-              <Link to="/shortcuts">
-                <VFButton
-                  size="icon"
-                  variant="outline"
-                  className="h-7 w-7 bg-white hover:bg-slate-50 text-foreground border-border cursor-pointer shadow-xs rounded-[4px]"
-                  title={t('action.edit')}
-                  aria-label={t('action.edit')}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-foreground" />
-                </VFButton>
-              </Link>
-            }
-          >
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-              {visibleShortcuts.map((action) => {
-                const Icon = action.icon;
-                const style = SHORTCUT_ACCENT_STYLES[action.accent];
-                return (
-                  <Link
-                    key={action.id}
-                    to={action.route}
-                    className={cn(
-                      'aspect-square relative overflow-hidden p-2 rounded-[4px] border border-border bg-white hover:bg-slate-50/90 transition-all duration-200 flex flex-col items-center justify-center gap-2 text-center group/shortcut shadow-xs hover:shadow-md cursor-pointer',
-                      style.cardHover
-                    )}
-                  >
+        <div className="w-full lg:w-[74%] flex-[3] min-w-0 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar">
+          {/* Attendance (matches Sidebar label) */}
+          {canAccessRoute('/attendance', role, responsibilities) && isModuleEnabled('attendance') && (
+            <VFCard
+              title={
+                <div className="flex items-center gap-2 min-w-0">
+                  <CalendarCheck className="h-4 w-4 text-primary shrink-0" />
+                  <span className="truncate">{t('nav.attendance')}</span>
+                </div>
+              }
+              headerClassName="py-2 px-3 shrink-0"
+              className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
+              bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"
+              actions={
+                <Link to="/attendance" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                  {isHindi ? 'खोलें' : 'Open'}
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              }
+            >
+              <div className="flex items-center justify-between px-3 py-2 rounded-[4px] border border-emerald-200 bg-emerald-50/70">
+                <span className="text-xs font-semibold text-emerald-900">{isHindi ? 'दैनिक दर' : 'Daily Rate'}</span>
+                <span className="text-sm font-black text-emerald-700 font-mono">
+                  {dashboardData?.daily_attendance_pct ?? '—'}
+                </span>
+              </div>
+              {studentExceptions.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-4">
+                  {isHindi ? 'कोई उपस्थिति अपवाद नहीं' : 'No attendance exceptions logged'}
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {studentExceptions.map((ex) => (
                     <div
-                      className="absolute inset-0 pointer-events-none transition-opacity duration-300 opacity-35 group-hover/shortcut:opacity-80"
-                      style={{
-                        background: `radial-gradient(circle at 50% 38%, ${style.glow} 0%, rgba(255, 255, 255, 0) 68%)`,
-                      }}
-                    />
-
-                    <div
-                      className={cn(
-                        'relative z-1 w-11 h-11 sm:w-12 sm:h-12 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5 shrink-0',
-                        style.plate
-                      )}
+                      key={ex.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
                     >
-                      <Icon className={cn('w-5 h-5 sm:w-6 sm:h-6 transition-colors shrink-0', style.icon)} strokeWidth={2} />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-foreground truncate">{ex.student}</p>
+                        <p className="text-[11px] text-muted-foreground truncate">{ex.class} · {ex.alert}</p>
+                      </div>
+                      <VFBadge variant={ex.severity === 'danger' ? 'danger' : 'warning'} className="rounded-[3px] text-[10px] shrink-0">
+                        {ex.severity === 'danger' ? (isHindi ? 'गंभीर' : 'Alert') : (isHindi ? 'ध्यान' : 'Note')}
+                      </VFBadge>
                     </div>
+                  ))}
+                </div>
+              )}
+            </VFCard>
+          )}
 
-                    <p className={cn('relative z-1 w-full text-xs font-extrabold text-foreground transition-colors leading-tight truncate px-1', style.titleHover)}>
-                      {isHindi ? action.hindiLabel : action.label}
-                    </p>
-                  </Link>
-                );
-              })}
-            </div>
-          </VFCard>
+          {/* Students & Teachers (matches Sidebar labels) */}
+          {canAccessRoute('/students', role, responsibilities) && isModuleEnabled('students') && (
+            <VFCard
+              title={
+                <div className="flex items-center gap-2 min-w-0">
+                  <GraduationCap className="h-4 w-4 text-primary shrink-0" />
+                  <span className="truncate">{t('nav.students')}</span>
+                </div>
+              }
+              headerClassName="py-2 px-3 shrink-0"
+              className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
+              bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"
+              actions={
+                <Link to="/students" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                  {isHindi ? 'खोलें' : 'Open'}
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              }
+            >
+              <div className="grid grid-cols-2 gap-2">
+                <div className="p-3 rounded-[4px] border border-border bg-slate-50/70">
+                  <p className="text-[11px] font-semibold text-muted-foreground">{t('nav.students')}</p>
+                  <p className="text-xl font-black text-foreground font-mono mt-0.5">
+                    {dashboardData ? dashboardData.total_students.toLocaleString('en-IN') : '—'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-[4px] border border-border bg-slate-50/70">
+                  <p className="text-[11px] font-semibold text-muted-foreground">{t('nav.academics')}</p>
+                  <p className="text-xl font-black text-foreground font-mono mt-0.5">
+                    {dashboardData ? dashboardData.total_classes : '—'}
+                  </p>
+                </div>
+              </div>
+              {canAccessRoute('/teachers', role, responsibilities) && isModuleEnabled('teachers') && (
+                <Link
+                  to="/teachers"
+                  className="flex items-center justify-between px-3 py-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Users className="h-4 w-4 text-cyan-600 shrink-0" />
+                    <span className="text-xs font-bold text-foreground truncate">{t('nav.teachers')}</span>
+                  </div>
+                  <VFBadge variant="secondary" className="rounded-[3px] font-mono text-[10px]">
+                    {dashboardData ? `${dashboardData.active_staff ?? dashboardData.total_staff}/${dashboardData.total_staff}` : '—'}
+                  </VFBadge>
+                </Link>
+              )}
+            </VFCard>
+          )}
+
+          {/* Admissions (matches Sidebar label) */}
+          {canAccessRoute('/admissions', role, responsibilities) && isModuleEnabled('admissions') && (
+            <VFCard
+              title={
+                <div className="flex items-center gap-2 min-w-0">
+                  <UserPlus className="h-4 w-4 text-primary shrink-0" />
+                  <span className="truncate">{t('nav.admissions')}</span>
+                </div>
+              }
+              headerClassName="py-2 px-3 shrink-0"
+              className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
+              bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"
+              actions={
+                <Link to="/admissions" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                  {isHindi ? 'खोलें' : 'Open'}
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              }
+            >
+              <div className="flex items-center justify-between px-3 py-2.5 rounded-[4px] border border-border bg-slate-50/70">
+                <span className="text-xs font-semibold text-foreground">{isHindi ? 'लंबित आवेदन' : 'Pending Applications'}</span>
+                <VFBadge variant={(dashboardData?.pending_admissions ?? 0) > 0 ? 'warning' : 'success'} className="rounded-[3px] font-mono text-xs">
+                  {dashboardData ? dashboardData.pending_admissions : '—'}
+                </VFBadge>
+              </div>
+              {canAccessRoute('/complaints', role, responsibilities) && isModuleEnabled('complaints') && (
+                <Link
+                  to="/complaints"
+                  className="flex items-center justify-between px-3 py-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <MessageSquareWarning className="h-4 w-4 text-rose-600 shrink-0" />
+                    <span className="text-xs font-bold text-foreground truncate">{t('nav.complaints')}</span>
+                  </div>
+                  <VFBadge variant={(dashboardData?.open_grievances ?? 0) > 0 ? 'danger' : 'success'} className="rounded-[3px] font-mono text-[10px]">
+                    {dashboardData ? `${dashboardData.open_grievances} open` : '—'}
+                  </VFBadge>
+                </Link>
+              )}
+            </VFCard>
+          )}
+
+          {/* Finance (matches Sidebar label) */}
+          {canAccessRoute('/finance', role, responsibilities) && isModuleEnabled('finance') && (
+            <VFCard
+              title={
+                <div className="flex items-center gap-2 min-w-0">
+                  <Wallet className="h-4 w-4 text-primary shrink-0" />
+                  <span className="truncate">{t('nav.finance')}</span>
+                </div>
+              }
+              headerClassName="py-2 px-3 shrink-0"
+              className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
+              bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"
+              actions={
+                <Link to="/finance" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                  {isHindi ? 'खोलें' : 'Open'}
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              }
+            >
+              <div className="flex items-center justify-between px-3 py-2.5 rounded-[4px] border border-border bg-slate-50/70">
+                <span className="text-xs font-semibold text-foreground">{isHindi ? 'शुल्क संग्रह स्थिति' : 'Collection Status'}</span>
+                <VFBadge variant="secondary" className="rounded-[3px] text-xs font-mono">
+                  {dashboardData?.fee_collection_status || '—'}
+                </VFBadge>
+              </div>
+              {canAccessRoute('/reports', role, responsibilities) && isModuleEnabled('reports') && (
+                <Link
+                  to="/reports"
+                  className="flex items-center justify-between px-3 py-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="h-4 w-4 text-sky-600 shrink-0" />
+                    <span className="text-xs font-bold text-foreground truncate">{t('nav.reports')}</span>
+                  </div>
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                </Link>
+              )}
+            </VFCard>
+          )}
         </div>
 
-        {/* RIGHT: Permanent Fixed 25% Notifications Panel */}
         <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} />
       </div>
 
