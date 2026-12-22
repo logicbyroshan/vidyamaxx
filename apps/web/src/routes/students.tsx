@@ -10,7 +10,6 @@ import {
   VFButton,
   VFDataTable,
   VFDrawer,
-  VFDialog,
   VFSelect,
   cn,
 } from '@vidyafloww/ui';
@@ -3134,9 +3133,10 @@ function StudentsPage() {
         )}
       </VFDrawer>
 
-      <VFDialog
+      <VFDrawer
         isOpen={isCertificateModalOpen}
         onClose={() => setIsCertificateModalOpen(false)}
+        bodyClassName="p-4 sm:p-5 space-y-3"
         title={
           certificateType === 'tc'
             ? 'Official Transfer Certificate (TC)'
@@ -3260,14 +3260,15 @@ function StudentsPage() {
             </div>
           </div>
         )}
-      </VFDialog>
+      </VFDrawer>
 
-      <VFDialog
+      <VFDrawer
         isOpen={isIdCardModalOpen}
         onClose={() => setIsIdCardModalOpen(false)}
         title="Student Identity Card (CR-80 Standard)"
         description="Standard 85.6mm × 54mm physical card badge with 19.5:25 biometric portrait"
         className="max-w-lg"
+        bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
           <>
             <VFButton
@@ -3366,14 +3367,15 @@ function StudentsPage() {
             </div>
           </div>
         )}
-      </VFDialog>
+      </VFDrawer>
 
-      <VFDialog
+      <VFDrawer
         isOpen={isExportModalOpen}
         onClose={() => { if (!isExporting) setIsExportModalOpen(false); }}
         title="Export Student Directory & Media Package"
         description={`Download structured student records, institutional spreadsheets, and high-resolution 19.5 : 25 photo archives for Academic Session ${activeSession}.`}
-        className="max-w-4xl w-full"
+        className="max-w-2xl w-full"
+        bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
           <div className="flex items-center justify-between w-full">
             <div className="text-xs text-muted-foreground font-semibold flex items-center gap-2">
@@ -3722,15 +3724,16 @@ function StudentsPage() {
             </div>
           )}
         </div>
-      </VFDialog>
+      </VFDrawer>
 
       {/* ⚙️ CONFIGURE PROFILE FIELDS MODAL */}
-      <VFDialog
+      <VFDrawer
         isOpen={isFieldConfigOpen}
         onClose={() => setIsFieldConfigOpen(false)}
         title="Configure Student Profile Fields"
         description="Customize, enable, disable, and add custom fields for student profiles."
-        className="max-w-2xl"
+        className="max-w-xl"
+        bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
           <VFButton size="sm" onClick={() => setIsFieldConfigOpen(false)}>
             Done & Apply
@@ -3847,7 +3850,7 @@ function StudentsPage() {
             );
           })}
         </div>
-      </VFDialog>
+      </VFDrawer>
     </VFPageContainer>
   );
 }

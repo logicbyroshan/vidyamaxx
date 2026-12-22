@@ -7,7 +7,6 @@ import {
   VFSelect,
   VFInput,
   VFDrawer,
-  VFDialog,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -1136,12 +1135,13 @@ function TimetablePage() {
       {/* ═══════════════════════════════════════════════════════════════════════
           5. REASSIGN / EDIT PERIOD SLOT MODAL (VFDialog)
           ═══════════════════════════════════════════════════════════════════════ */}
-      <VFDialog
+      <VFDrawer
         isOpen={Boolean(editingSlot)}
         onClose={() => setEditingSlot(null)}
         title={editingSlot ? `Edit Timetable Slot · ${editingSlot.day} (Period ${editingSlot.slotIndex + 1})` : 'Edit Timetable Slot'}
         description={`${selectedClass} · Assigned Lecture Period & Faculty Allocation`}
         className="max-w-lg"
+        bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -1255,7 +1255,7 @@ function TimetablePage() {
             </div>
           </div>
         )}
-      </VFDialog>
+      </VFDrawer>
 
       {/* ═══════════════════════════════════════════════════════════════════════
           6. FACULTY WORKLOAD & SUBSTITUTION MANAGEMENT DRAWER
@@ -1629,12 +1629,13 @@ function TimetablePage() {
       {/* ═══════════════════════════════════════════════════════════════════════
           6. MULTI-FORMAT EXPORT TIMETABLE MODAL
           ═══════════════════════════════════════════════════════════════════════ */}
-      <VFDialog
+      <VFDrawer
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         title="Export Academic Timetable"
         description={`Download weekly period schedules, matrix spreadsheets, and archive packages for ${selectedClass}`}
         className="max-w-lg"
+        bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -1711,7 +1712,7 @@ function TimetablePage() {
             </div>
           )}
         </div>
-      </VFDialog>
+      </VFDrawer>
     </VFPageContainer>
   );
 }

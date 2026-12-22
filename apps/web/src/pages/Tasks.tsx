@@ -7,7 +7,7 @@ import {
   VFCard,
   VFConfirmDialog,
   VFDatePicker,
-  VFDialog,
+  VFDrawer,
   VFEmptyState,
   VFInput,
   VFLoadingTable,
@@ -440,14 +440,15 @@ function TasksKanban({ scope }: { scope: string }) {
         </div>
       )}
 
-      {/* Add Task Dialog */}
-      <VFDialog
+      {/* Add Task Drawer */}
+      <VFDrawer
         isOpen={isAddOpen}
         onClose={() => {
           if (!createMutation.isPending) setIsAddOpen(false);
         }}
         title={tr('Add New Task', 'नया कार्य जोड़ें')}
         className="max-w-md"
+        bodyClassName="p-4 sm:p-5"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -498,7 +499,7 @@ function TasksKanban({ scope }: { scope: string }) {
             </p>
           )}
         </form>
-      </VFDialog>
+      </VFDrawer>
 
       <VFConfirmDialog
         isOpen={Boolean(deleteTarget)}

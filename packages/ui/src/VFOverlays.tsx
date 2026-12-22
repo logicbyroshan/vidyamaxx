@@ -235,11 +235,21 @@ export function VFDrawer({
                           </DialogPrimitive.Description>
                         )}
                       </div>
-                      {headerActions && (
-                        <div className="flex items-center gap-2 shrink-0">
-                          {headerActions}
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {headerActions}
+                        <DialogPrimitive.Close asChild>
+                          <button
+                            type="button"
+                            onClick={onClose}
+                            className="text-muted-foreground hover:text-foreground p-1.5 rounded-[4px] hover:bg-slate-100 border border-transparent hover:border-border transition-colors outline-none cursor-pointer"
+                            aria-label="Close drawer"
+                          >
+                            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                          </button>
+                        </DialogPrimitive.Close>
+                      </div>
                     </div>
                   )}
 

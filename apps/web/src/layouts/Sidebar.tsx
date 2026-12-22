@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
-import { cn, VFAvatar, VFButton, VFCheckbox, VFDialog } from '@vidyafloww/ui';
+import { cn, VFAvatar, VFButton, VFCheckbox, VFDrawer } from '@vidyafloww/ui';
 import {
   BarChart3,
   UserPlus,
@@ -332,7 +332,7 @@ export function Sidebar() {
       </div>
 
       {canManageModules && (
-        <VFDialog
+        <VFDrawer
           isOpen={isModuleDialogOpen}
           onClose={() => setIsModuleDialogOpen(false)}
           title={isHindi ? 'स्कूल मॉड्यूल एक्सेस नियंत्रण' : 'School Module Visibility'}
@@ -341,7 +341,8 @@ export function Sidebar() {
               ? 'चुनें कि इस स्कूल में शिक्षकों, छात्रों और कर्मचारियों को कौन-से मॉड्यूल दिखेंगे।'
               : 'Check or uncheck which modules should be enabled and visible for users in this school.'
           }
-          className="max-w-2xl"
+          className="max-w-xl"
+          bodyClassName="p-4 sm:p-5"
           footerActions={
             <div className="flex items-center justify-between w-full">
               <VFButton
@@ -404,7 +405,7 @@ export function Sidebar() {
               </div>
             ))}
           </div>
-        </VFDialog>
+        </VFDrawer>
       )}
     </aside>
   );

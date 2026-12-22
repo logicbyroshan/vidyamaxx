@@ -9,7 +9,7 @@ import {
   VFPageToolbar,
   VFButton,
   VFBadge,
-  VFDialog,
+  VFDrawer,
   VFSelect,
 } from '@vidyafloww/ui';
 import {
@@ -564,12 +564,13 @@ function ComplaintsWorkspace() {
       )}
 
       {/* ── Lodge Grievance Dialog ── */}
-      <VFDialog
+      <VFDrawer
         isOpen={isLodgeModalOpen}
         onClose={() => setIsLodgeModalOpen(false)}
         title={isHindi ? 'नई शिकायत दर्ज करें' : 'Lodge New Institutional Grievance'}
         description={isHindi ? 'डिपार्टमेंट, प्रायोरिटी और डिटेल्स एंटर करें' : 'Register an official stakeholder grievance with automatic SLA routing'}
-        className="max-w-md rounded-[4px]"
+        className="max-w-md"
+        bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -689,16 +690,17 @@ function ComplaintsWorkspace() {
             />
           </div>
         </form>
-      </VFDialog>
+      </VFDrawer>
 
       {/* ── View Grievance Details Modal ── */}
       {viewingTicket && (
-        <VFDialog
+        <VFDrawer
           isOpen={!!viewingTicket}
           onClose={() => setViewingTicket(null)}
           title={`${viewingTicket.id}: ${viewingTicket.subject}`}
           description={`By ${viewingTicket.complainantName} (${viewingTicket.complainantType}) · ${viewingTicket.category}`}
-          className="max-w-lg rounded-[4px]"
+          className="max-w-lg"
+          bodyClassName="p-4 sm:p-5 space-y-3"
           footerActions={
             <div className="flex items-center justify-between w-full">
               <VFBadge
@@ -755,7 +757,7 @@ function ComplaintsWorkspace() {
               </div>
             )}
           </div>
-        </VFDialog>
+        </VFDrawer>
       )}
     </VFPageContainer>
   );
