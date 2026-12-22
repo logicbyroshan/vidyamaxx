@@ -343,6 +343,9 @@ export function AppShell() {
     }
   }, [isFullScreenPage, addNotification]);
 
+  const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
+  const canUseCopilot = Boolean(activeMembership?.school_id && activeUserType &&
+    ['SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE', 'SUPER_ADMIN', 'SUPER_EXECUTIVE'].includes(activeUserType));
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -353,7 +356,7 @@ export function AppShell() {
         Boolean(target?.isContentEditable);
 
       if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'k') {
-        if (isEditable) return;
+        if (isEditable || !canUseCopilot) return;
         e.preventDefault();
         toggleAIDrawer();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -363,9 +366,8 @@ export function AppShell() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleAIDrawer]);
+  }, [canUseCopilot, toggleAIDrawer]);
 
-  const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
   const destination = isFullScreenPage || authStatus === 'authenticated'
     ? portalRedirect(import.meta.env.VITE_API_URL, window.location.origin, isFullScreenPage, activeUserType, location.pathname)
     : null;
@@ -448,10 +450,10 @@ export function AppShell() {
             isOpen={isCommandPaletteOpen}
             onClose={() => setIsCommandPaletteOpen(false)}
           />
-          <AIChatDrawer
+          {canUseCopilot && <AIChatDrawer
             isOpen={isAIDrawerOpen}
             onClose={() => setAIDrawerOpen(false)}
-          />
+          />}
           <ToastContainer />
         </VFPage>
       </div>

@@ -50,7 +50,7 @@ function Inventory({ scope }: { scope: string }) {
   const locked = save.isPending || beds.isFetching || beds.isError;
   return (
     <>
-      <div className="flex gap-2 px-5 pt-4">
+      <div className="flex gap-2 px-2.5 pt-2.5 sm:px-3 sm:pt-3">
         <VFButton variant={legacy ? 'outline' : 'primary'} onClick={() => setLegacy(false)}>
           {tr('Bed inventory', 'बिस्तर सूची')}
         </VFButton>

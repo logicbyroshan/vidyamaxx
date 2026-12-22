@@ -441,7 +441,7 @@ export default function Integrations() {
       }
     />
   ) : (
-    <VFTable maxHeight={460}>
+    <VFTable>
       <VFTableHead>
         <VFTableRow>
           <VFTableHeaderCell>{hi ? 'रसीद संख्या' : 'Receipt #'}</VFTableHeaderCell>
@@ -508,7 +508,7 @@ export default function Integrations() {
       }
     />
   ) : (
-    <VFTable maxHeight={460}>
+    <VFTable>
       <VFTableHead>
         <VFTableRow>
           <VFTableHeaderCell>{hi ? 'प्रवेश संख्या' : 'Admission #'}</VFTableHeaderCell>
@@ -626,6 +626,7 @@ export default function Integrations() {
 
       <VFTabs
         variant="top-bar"
+        panelClassName="px-0 sm:px-0"
         activeTabId={activeTab}
         onTabChange={setActiveTab}
         items={[

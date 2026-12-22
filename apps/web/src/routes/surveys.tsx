@@ -55,7 +55,8 @@ const ARCHIVED_SURVEYS: HistoricalSurvey[] = [
 
 function SurveysManagementPage() {
   const { t, lang } = useTranslation();
-  const { addNotification } = useGlobalStore();
+  const { addNotification, hasDivisionAccess } = useGlobalStore();
+  const canCreateSurvey = hasDivisionAccess('surveys_forms', 'create');
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
@@ -247,14 +248,14 @@ function SurveysManagementPage() {
 
         {/* Right: Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          <VFButton
+          {canCreateSurvey && <VFButton
             size="sm"
             onClick={() => setIsNewSurveyModalOpen(true)}
             className="h-8 px-3.5 text-xs font-bold shadow-xs rounded-[4px]"
             leftIcon={<Plus className="h-3.5 w-3.5" />}
           >
             {isHindi ? 'न्यू सर्वे क्रिएट करें' : 'Create Survey'}
-          </VFButton>
+          </VFButton>}
         </div>
       </div>
 
@@ -268,19 +269,19 @@ function SurveysManagementPage() {
               <p className="text-sm font-bold text-foreground">
                 {isHindi ? 'कोई एक्टिव सर्वे नहीं है' : 'No Active Surveys Running'}
               </p>
-              <p className="text-xs text-muted-foreground">
+              {canCreateSurvey && <p className="text-xs text-muted-foreground">
                 {isHindi
                   ? 'पेरेंट्स, स्टूडेंट्स या फैकल्टी से फीडबैक लेने के लिए नया सर्वे बनाएं।'
                   : 'Launch a new institutional survey to gather feedback from parents, students, or faculty.'}
-              </p>
-              <VFButton
+              </p>}
+              {canCreateSurvey && <VFButton
                 size="sm"
                 leftIcon={<Plus className="h-3.5 w-3.5" />}
                 onClick={() => setIsNewSurveyModalOpen(true)}
                 className="rounded-[4px]"
               >
                 {isHindi ? 'न्यू सर्वे क्रिएट करें' : 'Create Survey'}
-              </VFButton>
+              </VFButton>}
             </div>
           ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -479,7 +480,7 @@ function SurveysManagementPage() {
 
       {/* ── Create Survey Dialog ── */}
       <VFDialog
-        isOpen={isNewSurveyModalOpen}
+        isOpen={canCreateSurvey && isNewSurveyModalOpen}
         onClose={() => setIsNewSurveyModalOpen(false)}
         title={isHindi ? 'न्यू इंस्टीट्यूशनल सर्वे क्रिएट करें' : 'Create Institutional Survey'}
         description={isHindi ? 'टाइटल, टारगेट ऑडियंस और रिस्पॉन्स टारगेट सेट करें' : 'Configure stakeholder polling audience and deployment parameters'}
