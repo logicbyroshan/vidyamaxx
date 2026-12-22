@@ -368,7 +368,12 @@ function ReportsPage() {
   const [categoryFilter, setCategoryFilter] = React.useState<string>('All');
 
   // Sync generated reports from Django backend (/api/v1/analytics/reports/)
+  // Teachers (STAFF) do not hold REPORTS_ANALYTICS division access, so skip to avoid 403.
   const loadReports = React.useCallback(async () => {
+    if (isTeacher) {
+      setReports(INITIAL_CATALOG.filter((r) => allowedDomains.includes(r.domain)));
+      return;
+    }
     try {
       const res = await apiClient.get(API_ENDPOINTS.ANALYTICS.REPORTS);
       const rows = extractApiList<{
@@ -396,7 +401,7 @@ function ReportsPage() {
     } catch {
       setReports([]);
     }
-  }, []);
+  }, [isTeacher]);
 
   React.useEffect(() => {
     loadReports();
@@ -578,12 +583,13 @@ function ReportsPage() {
     return scoped.filter((r) => r.domain === categoryFilter);
   }, [reports, categoryFilter, isTeacher]);
 
-  const handleTeacherClassExport = async () => {
+  const handleTeacherClassExport = async (domainOverride?: DomainType) => {
+    const targetDomain = domainOverride ?? liveDomain;
     setLivePending(true);
     try {
       let endpoint: string = API_ENDPOINTS.STUDENTS.LIST;
-      if (liveDomain === 'attendance') endpoint = API_ENDPOINTS.ATTENDANCE.RECORDS;
-      else if (liveDomain === 'examinations') endpoint = '/api/v1/examinations/marks/';
+      if (targetDomain === 'attendance') endpoint = API_ENDPOINTS.ATTENDANCE.RECORDS;
+      else if (targetDomain === 'examinations') endpoint = '/api/v1/examinations/marks/';
       const res = await apiClient.get(endpoint);
       const rows = extractApiList<Record<string, unknown>>(res);
       if (rows.length === 0) {
@@ -599,10 +605,10 @@ function ReportsPage() {
         cols.map((c) => escapeCsvCell(c)).join(','),
         ...rows.map((r) => cols.map((c) => escapeCsvCell(String(r[c] ?? ''))).join(',')),
       ].join('\n');
-      downloadBlob(csv, `my-class-${liveDomain}.csv`, 'text/csv;charset=utf-8');
+      downloadBlob(csv, `my-class-${targetDomain}.csv`, 'text/csv;charset=utf-8');
       addNotification({
         title: isHindi ? 'क्लास रिपोर्ट डाउनलोड हुई' : 'Class Report Downloaded',
-        description: `Exported ${rows.length} ${liveDomain} record(s).`,
+        description: `Exported ${rows.length} ${targetDomain} record(s).`,
         type: 'success',
       });
     } catch {
@@ -685,22 +691,24 @@ function ReportsPage() {
             size="icon"
             variant="outline"
             className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-100 border-border text-foreground shadow-xs shrink-0"
-            title={isHindi ? 'नमूना डाउनलोड करें' : 'Download sample'}
-            aria-label={isHindi ? 'नमूना डाउनलोड करें' : 'Download sample'}
-            onClick={() => handleInstantRowExport(r)}
+            title={isTeacher ? (isHindi ? 'लाइव क्लास CSV डाउनलोड करें' : 'Download live class CSV') : (isHindi ? 'नमूना डाउनलोड करें' : 'Download sample')}
+            aria-label={isTeacher ? (isHindi ? 'लाइव क्लास CSV डाउनलोड करें' : 'Download live class CSV') : (isHindi ? 'नमूना डाउनलोड करें' : 'Download sample')}
+            onClick={() => (isTeacher ? void handleTeacherClassExport(r.domain) : handleInstantRowExport(r))}
           >
             <Download className="h-3.5 w-3.5" />
           </VFButton>
-          <VFButton
-            size="icon"
-            variant="outline"
-            className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-100 border-border text-slate-600 hover:text-foreground shadow-xs transition-colors shrink-0 cursor-pointer"
-            onClick={() => handleOpenDrawerWithDomain(r.domain)}
-            title={isHindi ? "कस्टम पैरामीटर कॉन्फ़िगर करें" : "Configure custom criteria"}
-            aria-label={isHindi ? "कस्टम पैरामीटर कॉन्फ़िगर करें" : "Configure custom criteria"}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-          </VFButton>
+          {!isTeacher && (
+            <VFButton
+              size="icon"
+              variant="outline"
+              className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-100 border-border text-slate-600 hover:text-foreground shadow-xs transition-colors shrink-0 cursor-pointer"
+              onClick={() => handleOpenDrawerWithDomain(r.domain)}
+              title={isHindi ? "कस्टम पैरामीटर कॉन्फ़िगर करें" : "Configure custom criteria"}
+              aria-label={isHindi ? "कस्टम पैरामीटर कॉन्फ़िगर करें" : "Configure custom criteria"}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </VFButton>
+          )}
         </div>
       ),
     },
