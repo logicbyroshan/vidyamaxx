@@ -12,6 +12,7 @@ export {
   getAuthToken,
   getTenantHeaders,
   registerAuthFailureHandler,
+  refreshAccessToken,
   setAuthToken,
   setTenantHeaders,
 } from './src/client';
