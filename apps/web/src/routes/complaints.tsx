@@ -10,17 +10,20 @@ import {
   VFButton,
   VFBadge,
   VFDrawer,
+  VFEmptyState,
+  VFInput,
+  VFSearchBar,
   VFSelect,
+  VFTextarea,
 } from '@vidyafloww/ui';
 import {
   MessageSquareWarning,
   CheckCircle2,
   Clock,
   Plus,
-  Search,
   Check,
   Building2,
-  X,
+  RefreshCw,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/complaints')({
@@ -114,7 +117,6 @@ function ComplaintsWorkspace() {
   const [statusFilter, setStatusFilter] = React.useState<'All' | 'Open' | 'In Progress' | 'Resolved'>('All');
   const [categoryFilter, setCategoryFilter] = React.useState<string>('All');
   const [searchGrievance, setSearchGrievance] = React.useState('');
-  const [isSearchOpen, setIsSearchOpen] = React.useState(false);
 
   const [isLodgeModalOpen, setIsLodgeModalOpen] = React.useState(false);
   const [viewingTicket, setViewingTicket] = React.useState<GrievanceTicket | null>(null);
@@ -211,7 +213,7 @@ function ComplaintsWorkspace() {
   };
 
   return (
-    <VFPageContainer>
+    <VFPageContainer className="overflow-hidden">
       {/* ── SINGLE UNIFIED TOOLBAR & HEADER ── */}
       <VFPageToolbar className="flex-wrap items-center justify-between gap-2.5">
         {/* Left: Tabs & Inline Dropdown Filters */}
@@ -285,46 +287,27 @@ function ComplaintsWorkspace() {
           )}
         </div>
 
-        {/* Right: Icon-only / Expandable Search + Single '+' Lodge Grievance Action */}
+        {/* Right: Search + Refresh + Lodge Grievance */}
         <div className="flex items-center gap-2 shrink-0 ml-auto">
           {activeTab === 'registry' && (
-            <div className="flex items-center">
-              {isSearchOpen || searchGrievance ? (
-                <div className="relative flex items-center animate-in fade-in duration-150">
-                  <input
-                    type="text"
-                    autoFocus
-                    value={searchGrievance}
-                    onChange={(e) => setSearchGrievance(e.target.value)}
-                    placeholder={isHindi ? 'खोजें...' : 'Search ticket or name...'}
-                    className="w-44 sm:w-56 h-8 px-2.5 pl-7 pr-7 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none focus:border-primary"
-                  />
-                  <Search className="h-3.5 w-3.5 absolute left-2 z-10 text-slate-500 pointer-events-none" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchGrievance('');
-                      setIsSearchOpen(false);
-                    }}
-                    className="absolute right-2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5"
-                    title="Close search"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <VFButton
-                  size="icon"
-                  variant="outline"
-                  onClick={() => setIsSearchOpen(true)}
-                  className="h-8 w-8 rounded-[4px] text-muted-foreground hover:text-foreground hover:border-slate-300"
-                  title={isHindi ? 'शिकायत खोजें' : 'Search Grievances'}
-                >
-                  <Search className="h-3.5 w-3.5" />
-                </VFButton>
-              )}
-            </div>
+            <VFSearchBar
+              size="sm"
+              className="w-44 sm:w-56"
+              value={searchGrievance}
+              onSearch={setSearchGrievance}
+              placeholder={isHindi ? 'टिकट या विषय खोजें...' : 'Search ticket or subject...'}
+              showShortcut={false}
+            />
           )}
+          <VFButton
+            size="sm"
+            variant="outline"
+            onClick={() => void loadGrievances()}
+            className="h-8 px-2.5 text-xs rounded-[4px]"
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+          >
+            {isHindi ? 'रीफ़्रेश' : 'Refresh'}
+          </VFButton>
 
           <VFButton
             size="sm"
@@ -341,7 +324,7 @@ function ComplaintsWorkspace() {
           TAB 1: GRIEVANCE REGISTRY
           ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'registry' && (
-        <div className="flex-1 min-h-0 flex flex-col space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
 
           {/* Table */}
           <div className="border border-border/80 rounded-[4px] overflow-hidden bg-card w-full min-w-full">
@@ -375,8 +358,17 @@ function ComplaintsWorkspace() {
                     if (filtered.length === 0) {
                       return (
                         <tr>
-                          <td colSpan={8} className="py-10 text-center text-xs text-muted-foreground">
-                            {isHindi ? 'कोई शिकायत रिकॉर्ड नहीं मिला।' : 'No grievance tickets match the current filters.'}
+                          <td colSpan={8} className="p-6">
+                            <VFEmptyState
+                              compact
+                              icon={<MessageSquareWarning className="h-5 w-5" />}
+                              title={isHindi ? 'कोई शिकायत नहीं मिली' : 'No complaints found'}
+                              description={isHindi ? 'नई शिकायत दर्ज करने के लिए "शिकायत दर्ज करें" दबाएं।' : 'Click "Lodge Grievance" to submit feedback or an issue.'}
+                              primaryAction={{
+                                label: isHindi ? 'शिकायत दर्ज करें' : 'Lodge Grievance',
+                                onClick: () => setIsLodgeModalOpen(true),
+                              }}
+                            />
                           </td>
                         </tr>
                       );
@@ -594,13 +586,11 @@ function ComplaintsWorkspace() {
           </div>
         }
       >
-        <form onSubmit={handleLodgeSubmit} className="space-y-3 py-1 text-xs">
-          {!isFamily && <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-muted-foreground font-semibold mb-1">
-                {isHindi ? 'शिकायतकर्ता प्रकार' : 'Complainant Type'}
-              </label>
+        <form onSubmit={handleLodgeSubmit} className="space-y-3 py-1">
+          {!isFamily && (
+            <div className="grid grid-cols-2 gap-3">
               <VFSelect
+                label={isHindi ? 'शिकायतकर्ता प्रकार' : 'Complainant Type'}
                 size="sm"
                 value={complainantType}
                 onChange={(e) => setComplainantType(String(e.target.value) as typeof complainantType)}
@@ -611,84 +601,59 @@ function ComplaintsWorkspace() {
                   { label: 'Staff', value: 'Staff' },
                 ]}
               />
-            </div>
-            <div>
-              <label className="block text-muted-foreground font-semibold mb-1">
-                {isHindi ? 'नाम व संपर्क' : 'Name & Ward'}
-              </label>
-              <input
-                type="text"
+              <VFInput
+                label={isHindi ? 'नाम व संपर्क' : 'Name & Ward'}
                 required
                 value={complainantName}
                 onChange={(e) => setComplainantName(e.target.value)}
                 placeholder="e.g. Ramesh Saxena"
-                className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
               />
             </div>
-          </div>}
+          )}
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-muted-foreground font-semibold mb-1">
-                {isHindi ? 'संबंधित विभाग' : 'Department Category'}
-              </label>
-              <VFSelect
-                size="sm"
-                value={ticketCategory}
-                onChange={(e) => setTicketCategory(String(e.target.value) as typeof ticketCategory)}
-                options={[
-                  { label: 'Transport', value: 'Transport' },
-                  { label: 'Academics', value: 'Academics' },
-                  { label: 'Hostel', value: 'Hostel' },
-                  { label: 'Fees & Accounts', value: 'Fees & Accounts' },
-                  { label: 'Facilities', value: 'Facilities' },
-                ]}
-              />
-            </div>
-            <div>
-              <label className="block text-muted-foreground font-semibold mb-1">
-                {isHindi ? 'प्राथमिकता' : 'Priority Level'}
-              </label>
-              <VFSelect
-                size="sm"
-                value={ticketPriority}
-                onChange={(e) => setTicketPriority(String(e.target.value) as typeof ticketPriority)}
-                options={[
-                  { label: 'Urgent (24h)', value: 'Urgent' },
-                  { label: 'High (48h)', value: 'High' },
-                  { label: 'Medium (72h)', value: 'Medium' },
-                  { label: 'Low (5 Days)', value: 'Low' },
-                ]}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-muted-foreground font-semibold mb-1">
-              {isHindi ? 'शिकायत विषय' : 'Subject Summary'}
-            </label>
-            <input
-              type="text"
-              required
-              value={ticketSubject}
-              onChange={(e) => setTicketSubject(e.target.value)}
-              placeholder="e.g. Bus stop morning delay inquiry"
-              className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
+          <div className="grid grid-cols-2 gap-3">
+            <VFSelect
+              label={isHindi ? 'संबंधित विभाग' : 'Department Category'}
+              size="sm"
+              value={ticketCategory}
+              onChange={(e) => setTicketCategory(String(e.target.value) as typeof ticketCategory)}
+              options={[
+                { label: 'Transport', value: 'Transport' },
+                { label: 'Academics', value: 'Academics' },
+                { label: 'Hostel', value: 'Hostel' },
+                { label: 'Fees & Accounts', value: 'Fees & Accounts' },
+                { label: 'Facilities', value: 'Facilities' },
+              ]}
+            />
+            <VFSelect
+              label={isHindi ? 'प्राथमिकता' : 'Priority Level'}
+              size="sm"
+              value={ticketPriority}
+              onChange={(e) => setTicketPriority(String(e.target.value) as typeof ticketPriority)}
+              options={[
+                { label: 'Urgent (24h)', value: 'Urgent' },
+                { label: 'High (48h)', value: 'High' },
+                { label: 'Medium (72h)', value: 'Medium' },
+                { label: 'Low (5 Days)', value: 'Low' },
+              ]}
             />
           </div>
 
-          <div>
-            <label className="block text-muted-foreground font-semibold mb-1">
-              {isHindi ? 'डिटेल्ड डिस्क्रिप्शन' : 'Detailed Description'}
-            </label>
-            <textarea
-              rows={3}
-              value={ticketDesc}
-              onChange={(e) => setTicketDesc(e.target.value)}
-              placeholder="Provide specific dates, timings, bus numbers, or room numbers..."
-              className="w-full px-3 py-1.5 border border-border rounded-[3px] bg-white text-foreground text-xs focus:outline-none"
-            />
-          </div>
+          <VFInput
+            label={isHindi ? 'शिकायत विषय' : 'Subject Summary'}
+            required
+            value={ticketSubject}
+            onChange={(e) => setTicketSubject(e.target.value)}
+            placeholder="e.g. Classroom projector issue"
+          />
+
+          <VFTextarea
+            label={isHindi ? 'डिटेल्ड डिस्क्रिप्शन' : 'Detailed Description'}
+            rows={4}
+            value={ticketDesc}
+            onChange={(e) => setTicketDesc(e.target.value)}
+            placeholder="Provide specific dates, timings, room numbers, or details..."
+          />
         </form>
       </VFDrawer>
 
