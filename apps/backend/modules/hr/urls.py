@@ -1,5 +1,6 @@
 from django.urls import path
 from .views import (
+    MyStaffProfilePayslipsView,
     PayrollRunAddPayslipView,
     PayrollRunDetailView,
     PayrollRunFinalizeView,
@@ -14,6 +15,7 @@ from .views import (
 
 urlpatterns = [
     path("", StaffListCreateView.as_view(), name="staff-list-create"),
+    path("my-profile/", MyStaffProfilePayslipsView.as_view(), name="staff-my-profile"),
     path("<uuid:pk>/", StaffDetailView.as_view(), name="staff-detail"),
     path("dossier-fields/", StaffDossierFieldListCreateView.as_view(), name="staff-dossier-fields"),
     # ─── Payroll Ledger (School Admin Only) ─────────────────────────────────

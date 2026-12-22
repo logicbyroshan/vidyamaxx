@@ -79,6 +79,7 @@ export const API_ENDPOINTS = {
 
   STAFF: {
     LIST: `${V1}/staff/`,
+    MY_PROFILE: `${V1}/staff/my-profile/`,
     DETAIL: (id: string) => `${V1}/staff/${id}/`,
     DOSSIER_FIELDS: `${V1}/staff/dossier-fields/`,
   },

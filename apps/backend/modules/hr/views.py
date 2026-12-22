@@ -143,6 +143,70 @@ class StaffDetailView(APIView):
         return Response({"success": True, "data": {"id": str(pk), "deleted": True}}, status=status.HTTP_200_OK)
 
 
+class MyStaffProfilePayslipsView(APIView):
+    """
+    Strictly self-scoped profile and released payslip view for the authenticated staff member.
+    Never accepts staff_id overrides and never exposes draft runs or other employees' records.
+    """
+
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+
+    @extend_schema(operation_id="v1_staff_my_profile")
+    def get(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        staff_qs = StaffProfile.objects.for_school(request.school.id).select_related("school", "branch")
+        staff = (
+            staff_qs.filter(Q(membership_id=membership.id) | Q(user_id=request.user.id))
+            .order_by("-created_at")
+            .first()
+        )
+        if staff is None and request.user.email:
+            staff = staff_qs.filter(
+                user__isnull=True,
+                membership__isnull=True,
+                email__iexact=request.user.email,
+            ).first()
+
+        if staff is None:
+            return Response(
+                {
+                    "success": True,
+                    "data": {
+                        "staff_profile": None,
+                        "payslips": [],
+                    },
+                    "staff_profile": None,
+                    "payslips": [],
+                }
+            )
+
+        staff_data = StaffProfileSerializer(staff).data
+        staff_data["school_name"] = staff.school.name if staff.school else ""
+        staff_data["school_short_code"] = getattr(staff.school, "short_code", "") if staff.school else ""
+        staff_data["branch_name"] = staff.branch.name if staff.branch else ""
+        staff_data["branch_code"] = staff.branch.code if staff.branch else ""
+        staff_data["branch_city"] = staff.branch.city if staff.branch else ""
+
+        payslips_qs = (
+            Payslip.objects.for_school(request.school.id)
+            .filter(
+                staff_id=staff.id,
+                status=Payslip.Status.FINALIZED,
+                payroll_run__status=PayrollRun.Status.FINALIZED,
+            )
+            .select_related("payroll_run", "school", "branch")
+            .prefetch_related("line_items")
+            .order_by("-payroll_run__period_year", "-payroll_run__period_month", "-created_at")
+        )
+        payslips_data = PayslipSerializer(payslips_qs, many=True).data
+
+        payload = {
+            "staff_profile": staff_data,
+            "payslips": payslips_data,
+        }
+        return Response({"success": True, "data": payload, **payload})
+
+
 class StaffDossierFieldListCreateView(APIView):
     work_division = WorkDivision.STAFF_HR
     serializer_class = StaffDossierFieldSerializer
