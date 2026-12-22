@@ -108,21 +108,23 @@ export function VFTabs({
           {rightActions && <div className="ml-4 shrink-0 flex items-center gap-2.5 py-1.5">{rightActions}</div>}
         </div>
 
-        {/* Tab Content */}
-        <div className={cn("p-4 sm:p-5 w-full min-w-0 flex-1", panelClassName)} role="tabpanel">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeId}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-              className="space-y-5 w-full"
-            >
-              {activeItem ? activeItem.content : null}
-            </motion.div>
-          </AnimatePresence>
-        </div>
+        {/* Tab Content (only rendered when active tab actually supplies content) */}
+        {activeItem && activeItem.content !== null && activeItem.content !== undefined && (
+          <div className={cn("p-4 sm:p-5 w-full min-w-0 flex-1", panelClassName)} role="tabpanel">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeId}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -3 }}
+                transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                className="space-y-5 w-full"
+              >
+                {activeItem.content}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        )}
       </div>
     );
   }

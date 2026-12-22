@@ -37,6 +37,7 @@ import {
 } from '@vidyafloww/ui';
 import {
   Archive,
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   ClipboardCheck,
@@ -507,43 +508,61 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   return (
     <VFPageContainer>
       <VFPageToolbar>
-        <div className="w-full sm:w-72">
-          <VFSearchBar
-            size="sm"
-            showShortcut={false}
-            value={search}
-            onChange={(val) => setSearch(val)}
-            onSearch={(val) => setSearch(val)}
-            placeholder={tr('Search by title or class...', 'शीर्षक या कक्षा से खोजें...')}
-          />
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
+        {isAuthor && (showCreateForm || Boolean(reviewExam)) ? (
           <VFButton
             variant="outline"
             size="sm"
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            isLoading={examsQuery.isFetching}
+            leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
             onClick={() => {
-              void examsQuery.refetch();
+              setShowCreateForm(false);
+              setReviewExamId(null);
+              setActionError(null);
             }}
           >
-            {tr('Refresh', 'रीफ्रेश')}
+            {tr('Back to List', 'सूची पर वापस जाएँ')}
           </VFButton>
-          {isAuthor && (
-            <VFButton
-              variant={showCreateForm ? 'outline' : 'primary'}
+        ) : (
+          <div className="w-full sm:w-72">
+            <VFSearchBar
               size="sm"
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-              onClick={() => {
-                setShowCreateForm((prev) => !prev);
-                setActionError(null);
-              }}
-            >
-              {showCreateForm
-                ? tr('Close Builder', 'बंद करें')
-                : tr('Create New', 'नया बनाएँ')}
-            </VFButton>
+              showShortcut={false}
+              value={search}
+              onChange={(val) => setSearch(val)}
+              onSearch={(val) => setSearch(val)}
+              placeholder={tr('Search by title or class...', 'शीर्षक या कक्षा से खोजें...')}
+            />
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {!(isAuthor && (showCreateForm || Boolean(reviewExam))) && (
+            <>
+              <VFButton
+                variant="outline"
+                size="sm"
+                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                isLoading={examsQuery.isFetching}
+                onClick={() => {
+                  void examsQuery.refetch();
+                }}
+              >
+                {tr('Refresh', 'रीफ्रेश')}
+              </VFButton>
+              {isAuthor && (
+                <VFButton
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    setShowCreateForm(true);
+                    setReviewExamId(null);
+                    setActionError(null);
+                  }}
+                >
+                  {tr('Create New', 'नया बनाएँ')}
+                </VFButton>
+              )}
+            </>
           )}
         </div>
       </VFPageToolbar>
@@ -628,7 +647,9 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
         />
       )}
 
-      {/* Tests & Quizzes Catalog */}
+      {/* Tests & Quizzes Catalog — hidden while authoring, reviewing, or attempting */}
+      {!(isAuthor && (showCreateForm || Boolean(reviewExam))) &&
+        !(isStudent && activeStudentExam && activeStudentExam.attempt) && (
       <VFCard>
         <VFCardContent className="space-y-3">
           <VFTabs
@@ -671,22 +692,23 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
             <VFLoadingTable rows={4} cols={5} />
           ) : filteredExams.length === 0 ? (
             <VFEmptyState
-              title={tr('No exams found', 'कोई परीक्षा नहीं मिली')}
+              compact
+              title={tr('No tests or quizzes found', 'कोई टेस्ट या क्विज़ नहीं मिला')}
               description={
                 isAuthor
                   ? tr(
-                      'Create a new timed multiple-choice exam to get started.',
-                      'शुरू करने के लिए एक नई समयबद्ध बहुविकल्पीय परीक्षा बनाएँ।',
+                      'Create a new timed test or quiz to get started.',
+                      'शुरू करने के लिए एक नया टेस्ट या क्विज़ बनाएँ।',
                     )
                   : tr(
-                      'No published online exams match your filter.',
-                      'आपके फ़िल्टर से मेल खाने वाली कोई प्रकाशित परीक्षा नहीं है।',
+                      'No published tests or quizzes match your filter.',
+                      'आपके फ़िल्टर से मेल खाने वाला कोई टेस्ट या क्विज़ नहीं है।',
                     )
               }
               primaryAction={
                 isAuthor
                   ? {
-                      label: tr('Create Exam', 'नई परीक्षा बनाएँ'),
+                      label: tr('Create New', 'नया बनाएँ'),
                       onClick: () => setShowCreateForm(true),
                     }
                   : undefined
@@ -879,6 +901,7 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
           )}
         </VFCardContent>
       </VFCard>
+      )}
         </>
       )}
     </VFPageContainer>
@@ -1029,11 +1052,11 @@ function CreateExamForm({
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <VFInput
-              label={tr('Exam Title', 'परीक्षा शीर्षक')}
+              label={tr('Title', 'शीर्षक')}
               required
               value={title}
               onChange={(e) => onTitleChange(e.target.value)}
-              placeholder={tr('e.g. Science Unit Test 1', 'जैसे: विज्ञान इकाई परीक्षा 1')}
+              placeholder={tr('e.g. Science Unit Test 1', 'जैसे: विज्ञान इकाई टेस्ट 1')}
             />
             <VFInput
               label={tr('Class / Section', 'कक्षा / वर्ग')}
