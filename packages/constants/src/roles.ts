@@ -115,7 +115,7 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/teachers': { roles: SCHOOL_ONLY },
   '/admissions': { roles: SCHOOL_ONLY },
   '/finance': { roles: SCHOOL_ONLY },
-  '/communication': { roles: SCHOOL_ONLY },
+  '/communication': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
   '/library': { roles: SCHOOL_ONLY },
   '/transport': { roles: SCHOOL_ONLY },
   '/hostel': { roles: SCHOOL_ONLY },
@@ -130,11 +130,11 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/alumni': { roles: [ROLES.SCHOOL_ADMIN] },
   '/id-cards': { roles: [ROLES.SCHOOL_ADMIN] },
   '/operations': { roles: SCHOOL_ONLY },
-  '/complaints': { roles: [...SCHOOL_ONLY, ROLES.STUDENT, ROLES.PARENT] },
+  '/complaints': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
   '/shortcuts': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY] },
   // Analytics & reporting (Platform + School only)
   '/statistics': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
-  '/reports': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY] },
+  '/reports': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.STAFF] },
   // Platform Tier governance ONLY
   '/license': { roles: PLATFORM_ONLY },
   '/settings': { roles: PLATFORM_ONLY },

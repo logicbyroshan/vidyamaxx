@@ -988,6 +988,49 @@ function AcademicsPage() {
   const [activeView, setActiveView] = React.useState<'subjects' | 'overview' | 'discussions'>('subjects');
   const [classesData, setClassesData] = React.useState<Record<string, ClassProfile>>(INITIAL_CLASSES);
 
+  // ─── SET SYLLABUS & CHAPTER TRACKER (per school / class / subject) ─────────
+  interface SyllabusChapter {
+    id: string;
+    title: string;
+    completed: boolean;
+  }
+  const syllabusStorageKey = `vidyafloww-syllabus-${activeMembership?.school_id || 'default'}`;
+  const [syllabusMap, setSyllabusMap] = React.useState<Record<string, SyllabusChapter[]>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(syllabusStorageKey) || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [syllabusTarget, setSyllabusTarget] = React.useState<ClassSubject | null>(null);
+  const [newChapterTitle, setNewChapterTitle] = React.useState('');
+
+  const getSubjectKey = (sub: ClassSubject) => `${selectedClassId}::${sub.code}`;
+  const getChaptersForSubject = (sub: ClassSubject): SyllabusChapter[] => {
+    const saved = syllabusMap[getSubjectKey(sub)];
+    if (saved) return saved;
+    if (sub.book?.chapters?.length) {
+      return sub.book.chapters.map((ch, idx) => ({ id: `ch-${idx}`, title: ch, completed: false }));
+    }
+    return Array.from({ length: Math.min(sub.syllabusChapters || 5, 12) }, (_, idx) => ({
+      id: `ch-${idx}`,
+      title: `Chapter ${idx + 1}`,
+      completed: false,
+    }));
+  };
+  const persistChapters = (sub: ClassSubject, next: SyllabusChapter[]) => {
+    const key = getSubjectKey(sub);
+    setSyllabusMap((prev) => {
+      const updated = { ...prev, [key]: next };
+      try {
+        localStorage.setItem(syllabusStorageKey, JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      return updated;
+    });
+  };
+
   const classOptions = React.useMemo(() => [
     { label: isHindi ? 'कक्षा 10 (माध्यमिक बोर्ड)' : 'Class 10 (Secondary Board)', value: 'Class 10' },
     { label: isHindi ? 'कक्षा 12 (विज्ञान संकाय)' : 'Class 12 (Science Stream)', value: 'Class 12-Sci' },
@@ -1576,6 +1619,40 @@ function AcademicsPage() {
               {isHindi ? 'ई-लाइब्रेरी ↗' : 'E-Library ↗'}
             </span>
           </a>
+        );
+      },
+    },
+    {
+      header: isHindi ? 'सिलेबस' : 'Syllabus',
+      accessorKey: 'syllabus',
+      align: 'center' as const,
+      sortable: false,
+      className: 'w-44 text-center',
+      cell: (r: ClassSubject) => {
+        const chs = getChaptersForSubject(r);
+        const done = chs.filter((c) => c.completed).length;
+        const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
+        return (
+          <div className="flex flex-col items-center gap-1 min-w-[140px]">
+            <div className="flex items-center justify-between w-full text-[11px] font-mono">
+              <span className="font-bold text-foreground">{done}/{chs.length}</span>
+              <span className="text-muted-foreground">{pct}%</span>
+            </div>
+            <div className="w-full h-1.5 rounded-[2px] bg-slate-200 overflow-hidden">
+              <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+            </div>
+            <VFButton
+              size="sm"
+              variant="outline"
+              className="h-6 px-2 text-[11px] font-bold rounded-[3px] mt-0.5"
+              onClick={() => {
+                setSyllabusTarget(r);
+                setNewChapterTitle('');
+              }}
+            >
+              {isHindi ? 'सिलेबस सेट करें' : 'Set Syllabus'}
+            </VFButton>
+          </div>
         );
       },
     },
@@ -2406,6 +2483,102 @@ function AcademicsPage() {
             />
           </div>
         </form>
+      </VFDrawer>
+
+      {/* ─── SET SYLLABUS & CHAPTER COMPLETION DRAWER ─── */}
+      <VFDrawer
+        isOpen={Boolean(syllabusTarget)}
+        onClose={() => setSyllabusTarget(null)}
+        title={syllabusTarget ? `${isHindi ? 'सिलेबस सेट करें' : 'Set Syllabus'} · ${syllabusTarget.name}` : 'Set Syllabus'}
+        description={syllabusTarget ? `${selectedClassId} · ${syllabusTarget.code}` : ''}
+        className="max-w-lg"
+        bodyClassName="p-4 space-y-3"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton size="sm" variant="outline" onClick={() => setSyllabusTarget(null)}>
+              {isHindi ? 'बंद करें' : 'Done'}
+            </VFButton>
+          </div>
+        }
+      >
+        {syllabusTarget && (() => {
+          const chs = getChaptersForSubject(syllabusTarget);
+          const done = chs.filter((c) => c.completed).length;
+          const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
+          return (
+            <div className="space-y-3">
+              <div className="p-3 rounded-[4px] bg-slate-50 border border-border space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span>{isHindi ? 'प्रगति' : 'Completion Progress'}</span>
+                  <span className="font-mono text-emerald-700">{done} / {chs.length} ({pct}%)</span>
+                </div>
+                <div className="w-full h-2 rounded-[2px] bg-slate-200 overflow-hidden">
+                  <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <VFInput
+                  value={newChapterTitle}
+                  onChange={(e) => setNewChapterTitle(e.target.value)}
+                  placeholder={isHindi ? 'नया चैप्टर / टॉपिक जोड़ें...' : 'Add chapter or topic…'}
+                />
+                <VFButton
+                  size="sm"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  disabled={!newChapterTitle.trim()}
+                  onClick={() => {
+                    const next = [
+                      ...chs,
+                      { id: `ch-${Date.now()}`, title: newChapterTitle.trim(), completed: false },
+                    ];
+                    persistChapters(syllabusTarget, next);
+                    setNewChapterTitle('');
+                  }}
+                >
+                  {isHindi ? 'जोड़ें' : 'Add'}
+                </VFButton>
+              </div>
+
+              <div className="space-y-1.5 max-h-[380px] overflow-y-auto no-scrollbar pr-1">
+                {chs.map((ch) => (
+                  <div
+                    key={ch.id}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50"
+                  >
+                    <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={ch.completed}
+                        onChange={() => {
+                          const next = chs.map((item) =>
+                            item.id === ch.id ? { ...item, completed: !item.completed } : item,
+                          );
+                          persistChapters(syllabusTarget, next);
+                        }}
+                        className="h-4 w-4 accent-emerald-600 rounded-sm shrink-0"
+                      />
+                      <span className={`text-xs font-semibold truncate ${ch.completed ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+                        {ch.title}
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = chs.filter((item) => item.id !== ch.id);
+                        persistChapters(syllabusTarget, next);
+                      }}
+                      className="p-1 rounded-[3px] text-rose-700 hover:bg-rose-50 cursor-pointer shrink-0"
+                      title={isHindi ? 'हटाएँ' : 'Remove'}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </VFDrawer>
     </VFPageContainer>
   );

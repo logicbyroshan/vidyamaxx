@@ -146,15 +146,14 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(canAccessRoute('/students', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
-    // Teacher (STAFF) is strictly teaching-only; operational tasks require switching to SCHOOL_EXECUTIVE
+    // Teacher (STAFF) gets teaching + scoped self-service routes; finance/purchasing require SCHOOL_EXECUTIVE
     expect(canAccessRoute('/teaching', ROLES.STAFF)).toBe(true);
     expect(canAccessRoute('/examinations', ROLES.STAFF)).toBe(true);
+    expect(canAccessRoute('/communication', ROLES.STAFF)).toBe(true);
+    expect(canAccessRoute('/complaints', ROLES.STAFF)).toBe(true);
+    expect(canAccessRoute('/reports', ROLES.STAFF)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.STAFF)).toBe(false);
     expect(canAccessRoute('/purchasing', ROLES.STAFF)).toBe(false);
-    expect(canAccessRoute('/reports', ROLES.STAFF)).toBe(false);
-    expect(
-      canAccessRoute('/reports', ROLES.STAFF, [{ work_division: 'reports_analytics', actions: ['view'] }])
-    ).toBe(false);
     expect(canAccessRoute('/reports', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     // End-User tier isolation
