@@ -6,8 +6,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.permissions import HasWorkDivisionAccess, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
-from core.permissions.models import WorkDivision
+from core.permissions.models import StaffResponsibilityAssignment, WorkDivision
+from core.users.models import UserType
+from django.utils import timezone
 from modules.academics.models import AcademicSession, GradeClass, Section
+from modules.timetable.models import TimetableEntry
 from .models import Student, StudentDossierFieldConfig, StudentLifecycleEvent
 from .serializers import (
     LifecycleActionSerializer,
@@ -24,6 +27,55 @@ from .services import (
 )
 
 
+def _scope_students_for_teacher(qs, request, membership):
+    """Restrict STAFF (Teacher) student visibility strictly to their own assigned classes/sections/students."""
+    teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+    class_labels = set()
+
+    tt_qs = TimetableEntry.objects.for_school(request.school.id)
+    tt_filter = Q(created_by_id=membership.user_id)
+    if teacher_name:
+        tt_filter |= Q(teacher_name__iexact=teacher_name)
+    for lbl in tt_qs.filter(tt_filter).values_list("class_section_label", flat=True):
+        if lbl and lbl.strip():
+            raw = lbl.strip()
+            class_labels.add(raw)
+            if raw.lower().startswith("class "):
+                class_labels.add(raw[6:].strip())
+            else:
+                class_labels.add(f"Class {raw}")
+
+    now = timezone.now()
+    assignments = StaffResponsibilityAssignment.objects.filter(
+        school=request.school,
+        membership=membership,
+        revoked_at__isnull=True,
+    ).filter(Q(valid_from__isnull=True) | Q(valid_from__lte=now)).filter(
+        Q(valid_until__isnull=True) | Q(valid_until__gt=now)
+    )
+    grade_ids = set()
+    section_ids = set()
+    student_ids = set()
+    for a in assignments:
+        grade_ids.update(a.grade_class_ids or [])
+        section_ids.update(a.section_ids or [])
+        student_ids.update(a.student_ids or [])
+
+    scope_q = Q()
+    if teacher_name:
+        scope_q |= Q(class_teacher_name__iexact=teacher_name)
+    for lbl in class_labels:
+        scope_q |= Q(class_section_label__iexact=lbl)
+    if grade_ids:
+        scope_q |= Q(current_grade_class_id__in=list(grade_ids))
+    if section_ids:
+        scope_q |= Q(current_section_id__in=list(section_ids))
+    if student_ids:
+        scope_q |= Q(id__in=list(student_ids))
+
+    return qs.filter(scope_q) if scope_q else qs.none()
+
+
 class StudentListCreateView(APIView):
     work_division = WorkDivision.STUDENTS
     serializer_class = StudentSerializer
@@ -33,8 +85,10 @@ class StudentListCreateView(APIView):
 
     @extend_schema(operation_id="v1_students_list")
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         qs = Student.objects.for_school(request.school.id)
+        if membership.user_type == UserType.STAFF:
+            qs = _scope_students_for_teacher(qs, request, membership)
 
         status_param = request.query_params.get("status")
         if status_param:

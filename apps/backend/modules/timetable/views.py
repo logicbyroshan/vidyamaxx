@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 
 from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
+from core.users.models import UserType
 from .models import ProxySubstitution, TimetableEntry
 from .services import assign_timetable_entry
 
@@ -55,8 +56,14 @@ class TimetableEntryListCreateView(APIView):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         qs = TimetableEntry.objects.for_school(request.school.id)
+        if membership.user_type == UserType.STAFF:
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            if teacher_name:
+                qs = qs.filter(teacher_name__iexact=teacher_name)
+            else:
+                qs = qs.none()
         class_sec = request.query_params.get("class_section")
         if class_sec:
             qs = qs.filter(class_section_label__iexact=class_sec)

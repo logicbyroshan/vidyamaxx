@@ -630,6 +630,21 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     [homework]
   );
 
+  // Attention-only homework: submissions waiting to be graded OR overdue/due within 3 days
+  const attentionHomework = React.useMemo(() => {
+    const todayMs = new Date(new Date().toDateString()).getTime();
+    const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+    return activeHomework.filter((hw) => {
+      const awaitingGrade = (hw.submitted_count ?? 0) > (hw.evaluated_count ?? 0);
+      if (awaitingGrade) return true;
+      if (hw.due_date) {
+        const dueMs = new Date(`${hw.due_date}T00:00:00`).getTime();
+        if (!Number.isNaN(dueMs) && dueMs <= todayMs + threeDaysMs) return true;
+      }
+      return false;
+    });
+  }, [activeHomework]);
+
   const pendingEvaluations = React.useMemo(
     () =>
       homework.reduce(
@@ -639,10 +654,11 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     [homework]
   );
 
-  const pendingLeavesCount = React.useMemo(
-    () => leaves.filter((l) => l.status === 'pending').length,
+  const pendingLeaves = React.useMemo(
+    () => leaves.filter((l) => l.status === 'pending'),
     [leaves]
   );
+  const pendingLeavesCount = pendingLeaves.length;
   const approvedLeavesCount = React.useMemo(
     () => leaves.filter((l) => l.status === 'approved').length,
     [leaves]
@@ -818,6 +834,214 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
       ? (isHindi ? 'अस्वीकृत' : 'Rejected')
       : (isHindi ? 'लंबित' : 'Pending');
 
+  // Build ONLY cards that actually need the teacher's immediate attention right now
+  const attentionCards: React.ReactNode[] = [];
+  if (staff && !loading) {
+    if (staffSections.some((s) => s.id === 'timetable') && todayPeriods.length > 0) {
+      attentionCards.push(
+        <VFCard
+          key="att-timetable"
+          title={
+            <div className="flex items-center gap-2 min-w-0">
+              <Clock className="h-4 w-4 text-primary shrink-0" />
+              <span className="truncate">{t('nav.timetable')}</span>
+              <VFBadge variant="secondary" className="rounded-[3px] text-[10px] shrink-0">
+                {todayName}
+              </VFBadge>
+            </div>
+          }
+          headerClassName="py-2 px-3 shrink-0"
+          className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[160px] lg:min-h-0 h-full"
+          bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+          actions={
+            <Link to="/timetable" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+              {isHindi ? 'खोलें' : 'Open'}
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          }
+        >
+          <div className="space-y-1.5">
+            {schedulePreview.rows.map((row) => (
+              <div
+                key={row.id}
+                className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[4px] border border-border bg-slate-50/70"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="h-8 w-8 rounded-[4px] bg-orange-50 border border-orange-200 text-orange-700 font-bold text-xs flex items-center justify-center shrink-0">
+                    P{row.period_number ?? '—'}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-foreground truncate">
+                      {row.subject_name || row.subject_code || 'Class Period'}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {row.class_section_label ? `Class ${row.class_section_label}` : 'Class'}
+                      {row.room_label ? ` · ${row.room_label}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <VFBadge variant="secondary" className="rounded-[3px] font-mono text-[10px] shrink-0">
+                  {row.time_label || '—'}
+                </VFBadge>
+              </div>
+            ))}
+          </div>
+        </VFCard>
+      );
+    }
+
+    if (staffSections.some((s) => s.id === 'homework') && attentionHomework.length > 0) {
+      attentionCards.push(
+        <VFCard
+          key="att-homework"
+          title={
+            <div className="flex items-center gap-2 min-w-0">
+              <BookMarked className="h-4 w-4 text-primary shrink-0" />
+              <span className="truncate">{t('nav.homework')}</span>
+              <VFBadge variant="warning" className="rounded-[3px] text-[10px] shrink-0">
+                {attentionHomework.length}
+              </VFBadge>
+            </div>
+          }
+          headerClassName="py-2 px-3 shrink-0"
+          className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[160px] lg:min-h-0 h-full"
+          bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+          actions={
+            <Link to="/homework" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+              {isHindi ? 'खोलें' : 'Open'}
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          }
+        >
+          <div className="space-y-1.5">
+            {attentionHomework.map((hw) => {
+              const awaiting = Math.max(0, (hw.submitted_count ?? 0) - (hw.evaluated_count ?? 0));
+              return (
+                <Link
+                  key={hw.id}
+                  to="/homework"
+                  className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-foreground truncate">
+                      {hw.title || hw.assignment_code || t('nav.homework')}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {hw.class_section_label ? `Class ${hw.class_section_label}` : ''}
+                      {hw.due_date ? ` · Due ${hw.due_date}` : ''}
+                    </p>
+                  </div>
+                  <VFBadge variant={awaiting > 0 ? 'warning' : 'secondary'} className="rounded-[3px] text-[10px] shrink-0">
+                    {awaiting > 0
+                      ? `${awaiting} ${isHindi ? 'समीक्षा' : 'to grade'}`
+                      : (isHindi ? 'जल्द देय' : 'Due soon')}
+                  </VFBadge>
+                </Link>
+              );
+            })}
+          </div>
+        </VFCard>
+      );
+    }
+
+    if (staffSections.some((s) => s.id === 'tasks') && pendingTasks.length > 0) {
+      attentionCards.push(
+        <VFCard
+          key="att-tasks"
+          title={
+            <div className="flex items-center gap-2 min-w-0">
+              <ListChecks className="h-4 w-4 text-primary shrink-0" />
+              <span className="truncate">{t('nav.tasks')}</span>
+              <VFBadge variant="warning" className="rounded-[3px] text-[10px] shrink-0">
+                {pendingTasks.length}
+              </VFBadge>
+            </div>
+          }
+          headerClassName="py-2 px-3 shrink-0"
+          className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[160px] lg:min-h-0 h-full"
+          bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+          actions={
+            <Link to="/tasks" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+              {isHindi ? 'खोलें' : 'Open'}
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          }
+        >
+          <div className="space-y-1.5">
+            {pendingTasks.map((task) => (
+              <div
+                key={task.id}
+                className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-foreground truncate">{task.title}</p>
+                  <p className="text-[11px] text-muted-foreground font-mono">{task.due_date}</p>
+                </div>
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  disabled={togglingTaskId === task.id}
+                  onClick={() => void handleToggleTask(task)}
+                  className="h-6 px-2 text-[10px] rounded-[3px] shrink-0"
+                >
+                  {togglingTaskId === task.id ? '...' : (isHindi ? 'पूर्ण' : 'Done')}
+                </VFButton>
+              </div>
+            ))}
+          </div>
+        </VFCard>
+      );
+    }
+
+    if (staffSections.some((s) => s.id === 'leave') && pendingLeaves.length > 0) {
+      attentionCards.push(
+        <VFCard
+          key="att-leave"
+          title={
+            <div className="flex items-center gap-2 min-w-0">
+              <CalendarOff className="h-4 w-4 text-primary shrink-0" />
+              <span className="truncate">{t('nav.leave')}</span>
+              <VFBadge variant="warning" className="rounded-[3px] text-[10px] shrink-0">
+                {pendingLeaves.length}
+              </VFBadge>
+            </div>
+          }
+          headerClassName="py-2 px-3 shrink-0"
+          className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[160px] lg:min-h-0 h-full"
+          bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+          actions={
+            <Link to="/leave" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+              {isHindi ? 'खोलें' : 'Open'}
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          }
+        >
+          <div className="space-y-1.5">
+            {pendingLeaves.map((row) => (
+              <div
+                key={row.id}
+                className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-foreground truncate">{row.reason}</p>
+                  <p className="text-[11px] text-muted-foreground font-mono truncate">
+                    {row.start} – {row.end}
+                  </p>
+                </div>
+                <VFBadge variant={leaveBadgeVariant(row.status)} className="rounded-[3px] text-[10px] shrink-0">
+                  {leaveStatusLabel(row.status)}
+                </VFBadge>
+              </div>
+            ))}
+          </div>
+        </VFCard>
+      );
+    }
+  }
+
+  const gridColsClass =
+    attentionCards.length <= 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2';
+
   return (
     <VFPageContainer className="overflow-hidden">
       <HeroBanner
@@ -832,230 +1056,38 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
         statsContent={statsContent}
       />
 
-      {/* ── MAIN CONTENT: SECTIONS (74%) + NOTIFICATIONS PANEL (26%) ── */}
+      {/* ── MAIN CONTENT: ATTENTION ITEMS ONLY (74%) + NOTIFICATIONS PANEL (26%) ── */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 sm:gap-3 items-stretch overflow-hidden">
-        <div className="w-full lg:w-[74%] flex-[3] min-w-0 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar">
+        <div
+          className={cn(
+            'w-full lg:w-[74%] flex-[3] min-w-0 min-h-0 grid gap-2.5 sm:gap-3 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar',
+            staff ? gridColsClass : 'grid-cols-1 md:grid-cols-2'
+          )}
+        >
           {staff ? (
-            <>
-              {staffSections.some((s) => s.id === 'timetable') && (
-                <VFCard
-                  title={
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Clock className="h-4 w-4 text-primary shrink-0" />
-                      <span className="truncate">{t('nav.timetable')}</span>
-                      {schedulePreview.isToday && (
-                        <VFBadge variant="secondary" className="rounded-[3px] text-[10px] shrink-0">
-                          {todayName}
-                        </VFBadge>
-                      )}
-                    </div>
-                  }
-                  headerClassName="py-2 px-3 shrink-0"
-                  className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
-                  bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
-                  actions={
-                    <Link to="/timetable" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-                      {isHindi ? 'खोलें' : 'Open'}
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  }
-                >
-                  {loading ? (
-                    <p className="text-xs text-muted-foreground py-6 text-center">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
-                  ) : schedulePreview.rows.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground gap-1">
-                      <Calendar className="h-5 w-5 text-slate-400" />
-                      <p className="font-semibold text-foreground">{isHindi ? 'कोई पीरियड निर्धारित नहीं' : 'No timetable periods assigned'}</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {schedulePreview.rows.map((row) => (
-                        <div
-                          key={row.id}
-                          className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[4px] border border-border bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="h-8 w-8 rounded-[4px] bg-orange-50 border border-orange-200 text-orange-700 font-bold text-xs flex items-center justify-center shrink-0">
-                              P{row.period_number ?? '—'}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-foreground truncate">
-                                {row.subject_name || row.subject_code || 'Class Period'}
-                              </p>
-                              <p className="text-[11px] text-muted-foreground truncate">
-                                {row.class_section_label ? `Class ${row.class_section_label}` : 'Class'}
-                                {row.room_label ? ` · ${row.room_label}` : ''}
-                                {!schedulePreview.isToday && row.day_of_week ? ` · ${row.day_of_week}` : ''}
-                              </p>
-                            </div>
-                          </div>
-                          <VFBadge variant="secondary" className="rounded-[3px] font-mono text-[10px] shrink-0">
-                            {row.time_label || '—'}
-                          </VFBadge>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </VFCard>
-              )}
-
-              {staffSections.some((s) => s.id === 'homework') && (
-                <VFCard
-                  title={
-                    <div className="flex items-center gap-2 min-w-0">
-                      <BookMarked className="h-4 w-4 text-primary shrink-0" />
-                      <span className="truncate">{t('nav.homework')}</span>
-                    </div>
-                  }
-                  headerClassName="py-2 px-3 shrink-0"
-                  className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
-                  bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
-                  actions={
-                    <Link to="/homework" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-                      {isHindi ? 'खोलें' : 'Open'}
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  }
-                >
-                  {loading ? (
-                    <p className="text-xs text-muted-foreground py-6 text-center">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
-                  ) : activeHomework.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground gap-1">
-                      <BookMarked className="h-5 w-5 text-slate-400" />
-                      <p className="font-semibold text-foreground">{isHindi ? 'कोई सक्रिय होमवर्क नहीं' : 'No active homework'}</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {activeHomework.map((hw) => {
-                        const awaiting = Math.max(0, (hw.submitted_count ?? 0) - (hw.evaluated_count ?? 0));
-                        return (
-                          <Link
-                            key={hw.id}
-                            to="/homework"
-                            className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
-                          >
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-foreground truncate">
-                                {hw.title || hw.assignment_code || t('nav.homework')}
-                              </p>
-                              <p className="text-[11px] text-muted-foreground truncate">
-                                {hw.class_section_label ? `Class ${hw.class_section_label}` : ''}
-                                {hw.due_date ? ` · Due ${hw.due_date}` : ''}
-                              </p>
-                            </div>
-                            <VFBadge variant={awaiting > 0 ? 'warning' : 'success'} className="rounded-[3px] text-[10px] shrink-0">
-                              {awaiting > 0
-                                ? `${awaiting} ${isHindi ? 'समीक्षा' : 'to grade'}`
-                                : `${hw.submitted_count ?? 0}/${hw.total_students ?? 0}`}
-                            </VFBadge>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  )}
-                </VFCard>
-              )}
-
-              {staffSections.some((s) => s.id === 'tasks') && (
-                <VFCard
-                  title={
-                    <div className="flex items-center gap-2 min-w-0">
-                      <ListChecks className="h-4 w-4 text-primary shrink-0" />
-                      <span className="truncate">{t('nav.tasks')}</span>
-                    </div>
-                  }
-                  headerClassName="py-2 px-3 shrink-0"
-                  className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
-                  bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
-                  actions={
-                    <Link to="/tasks" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-                      {isHindi ? 'खोलें' : 'Open'}
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  }
-                >
-                  {loading ? (
-                    <p className="text-xs text-muted-foreground py-6 text-center">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
-                  ) : pendingTasks.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground gap-1">
-                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                      <p className="font-semibold text-foreground">{isHindi ? 'सभी कार्य पूर्ण हैं' : 'All tasks completed'}</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {pendingTasks.map((task) => (
-                        <div
-                          key={task.id}
-                          className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-foreground truncate">{task.title}</p>
-                            <p className="text-[11px] text-muted-foreground font-mono">{task.due_date}</p>
-                          </div>
-                          <VFButton
-                            size="sm"
-                            variant="outline"
-                            disabled={togglingTaskId === task.id}
-                            onClick={() => void handleToggleTask(task)}
-                            className="h-6 px-2 text-[10px] rounded-[3px] shrink-0"
-                          >
-                            {togglingTaskId === task.id ? '...' : (isHindi ? 'पूर्ण' : 'Done')}
-                          </VFButton>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </VFCard>
-              )}
-
-              {staffSections.some((s) => s.id === 'leave') && (
-                <VFCard
-                  title={
-                    <div className="flex items-center gap-2 min-w-0">
-                      <CalendarOff className="h-4 w-4 text-primary shrink-0" />
-                      <span className="truncate">{t('nav.leave')}</span>
-                    </div>
-                  }
-                  headerClassName="py-2 px-3 shrink-0"
-                  className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
-                  bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
-                  actions={
-                    <Link to="/leave" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-                      {isHindi ? 'खोलें' : 'Open'}
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  }
-                >
-                  {loading ? (
-                    <p className="text-xs text-muted-foreground py-6 text-center">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
-                  ) : leaves.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground gap-1">
-                      <CalendarOff className="h-5 w-5 text-slate-400" />
-                      <p className="font-semibold text-foreground">{isHindi ? 'कोई अवकाश आवेदन नहीं' : 'No leave requests yet'}</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {leaves.map((row) => (
-                        <div
-                          key={row.id}
-                          className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-foreground truncate">{row.reason}</p>
-                            <p className="text-[11px] text-muted-foreground font-mono truncate">
-                              {row.start} – {row.end}
-                            </p>
-                          </div>
-                          <VFBadge variant={leaveBadgeVariant(row.status)} className="rounded-[3px] text-[10px] shrink-0">
-                            {leaveStatusLabel(row.status)}
-                          </VFBadge>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </VFCard>
-              )}
-            </>
+            loading ? (
+              <VFCard className="border-border/80 bg-card shadow-xs rounded-[4px] flex items-center justify-center p-6">
+                <p className="text-xs text-muted-foreground">{isHindi ? 'जाँच हो रही है...' : 'Checking items needing attention...'}</p>
+              </VFCard>
+            ) : attentionCards.length > 0 ? (
+              attentionCards
+            ) : (
+              <VFCard className="border-border/80 bg-card shadow-xs rounded-[4px] flex items-center justify-center p-8 text-center">
+                <div className="space-y-2 max-w-sm">
+                  <div className="h-11 w-11 mx-auto rounded-[4px] bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
+                    <CheckCircle2 className="h-5 w-5" />
+                  </div>
+                  <h2 className="text-sm font-black text-foreground">
+                    {isHindi ? 'अभी कोई तात्कालिक कार्य नहीं' : 'All Caught Up'}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {isHindi
+                      ? 'आज कोई लंबित समीक्षा, कार्य या तात्कालिक सूचना नहीं है।'
+                      : 'Nothing needs your immediate attention right now.'}
+                  </p>
+                </div>
+              </VFCard>
+            )
           ) : (
             platformSections.map((section) => {
               const Icon = section.icon;
