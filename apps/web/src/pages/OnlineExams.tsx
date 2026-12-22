@@ -153,6 +153,20 @@ type StatusFilter = 'all' | ExamStatus;
 
 const ONLINE_EXAMS_URL = '/examinations/online/';
 const QUESTION_BANK_URL = '/examinations/question-bank/';
+const QUIZ_PREFIX = '[Quiz] ';
+
+function isQuizItem(exam: OnlineExam): boolean {
+  const title = (exam.title || '').trim();
+  return (
+    title.toLowerCase().startsWith('[quiz]') ||
+    /\bquiz\b/i.test(title) ||
+    exam.duration_minutes <= 20
+  );
+}
+
+function formatAssessmentTitle(title: string): string {
+  return (title || '').replace(/^\[quiz\]\s*/i, '').trim();
+}
 const AUTHOR_ROLES = new Set([
   'STAFF',
   'SCHOOL_ADMIN',
@@ -310,8 +324,8 @@ export default function OnlineExams() {
       <VFPageContainer>
         <p className="text-sm text-muted-foreground">
           {lang === 'hi'
-            ? 'ऑनलाइन परीक्षाएँ देखने के लिए कृपया एक विद्यालय चुनें।'
-            : 'Please select a school to view online exams.'}
+            ? 'ऑनलाइन टेस्ट और क्विज़ देखने के लिए कृपया एक विद्यालय चुनें।'
+            : 'Please select a school to view tests and quizzes.'}
         </p>
       </VFPageContainer>
     );
@@ -330,7 +344,9 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   const [authorTab, setAuthorTab] = useState<AuthorWorkspaceTab>('exams');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [kindFilter, setKindFilter] = useState<'all' | 'test' | 'quiz'>('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [composerKind, setComposerKind] = useState<'test' | 'quiz'>('test');
   const [composerTitle, setComposerTitle] = useState('');
   const [composerClassSection, setComposerClassSection] = useState('');
   const [composerDuration, setComposerDuration] = useState('30');
@@ -394,21 +410,26 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
     const q = search.trim().toLowerCase();
     return exams.filter((exam) => {
       if (statusFilter !== 'all' && exam.status !== statusFilter) return false;
+      const isQuiz = isQuizItem(exam);
+      if (kindFilter === 'quiz' && !isQuiz) return false;
+      if (kindFilter === 'test' && isQuiz) return false;
       if (!q) return true;
       return (
         exam.title.toLowerCase().includes(q) ||
         exam.class_section.toLowerCase().includes(q)
       );
     });
-  }, [exams, search, statusFilter]);
+  }, [exams, search, statusFilter, kindFilter]);
 
   const stats = useMemo(() => {
     const total = exams.length;
+    const tests = exams.filter((e) => !isQuizItem(e)).length;
+    const quizzes = exams.filter((e) => isQuizItem(e)).length;
     const draft = exams.filter((e) => e.status === 'draft').length;
     const published = exams.filter((e) => e.status === 'published').length;
     const released = exams.filter((e) => e.status === 'released').length;
     const completedByStudent = exams.filter((e) => Boolean(e.attempt?.submitted_at)).length;
-    return { total, draft, published, released, completedByStudent };
+    return { total, tests, quizzes, draft, published, released, completedByStudent };
   }, [exams]);
 
   const createMutation = useMutation({
@@ -496,20 +517,20 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   return (
     <VFPageContainer>
       <VFPageHeader
-        title={tr('Online Exams', 'ऑनलाइन परीक्षाएँ')}
+        title={tr('Tests & Quizzes', 'ऑनलाइन टेस्ट और क्विज़')}
         description={
           isAuthor
             ? tr(
-                'Author timed multiple-choice exams, publish to classes, and release results.',
-                'समयबद्ध बहुविकल्पीय परीक्षाएँ बनाएँ, प्रकाशित करें और परिणाम जारी करें।',
+                'Create timed online tests and quick class quizzes. Formal exam papers live under Examinations.',
+                'समयबद्ध ऑनलाइन टेस्ट और क्विज़ बनाएँ। औपचारिक परीक्षा प्रश्न पत्र परीक्षा अनुभाग में सेट करें।',
               )
             : tr(
-                'Take timed multiple-choice exams and review released scores.',
-                'समयबद्ध बहुविकल्पीय परीक्षाएँ दें और जारी परिणाम देखें।',
+                'Take timed online tests and quick quizzes, and review released scores.',
+                'समयबद्ध ऑनलाइन टेस्ट व क्विज़ दें और जारी परिणाम देखें।',
               )
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {(!isAuthor || authorTab === 'exams') && (
               <VFButton
                 variant="outline"
@@ -524,24 +545,42 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
               </VFButton>
             )}
             {isAuthor && (
-              <VFButton
-                variant={showCreateForm && authorTab === 'exams' ? 'outline' : 'primary'}
-                size="sm"
-                leftIcon={<FilePlus2 className="h-3.5 w-3.5" />}
-                onClick={() => {
-                  if (authorTab !== 'exams') {
+              <>
+                <VFButton
+                  variant={showCreateForm && authorTab === 'exams' && composerKind === 'quiz' ? 'primary' : 'outline'}
+                  size="sm"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={() => {
                     setAuthorTab('exams');
+                    setComposerKind('quiz');
+                    setComposerDuration('15');
                     setShowCreateForm(true);
-                  } else {
-                    setShowCreateForm((prev) => !prev);
-                  }
-                  setActionError(null);
-                }}
-              >
-                {showCreateForm && authorTab === 'exams'
-                  ? tr('Close Builder', 'निर्माता बंद करें')
-                  : tr('Create Exam', 'नई परीक्षा बनाएँ')}
-              </VFButton>
+                    setActionError(null);
+                  }}
+                >
+                  {tr('New Quiz', 'नया क्विज़')}
+                </VFButton>
+                <VFButton
+                  variant={showCreateForm && authorTab === 'exams' && composerKind === 'test' ? 'outline' : 'primary'}
+                  size="sm"
+                  leftIcon={<FilePlus2 className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    if (authorTab !== 'exams' || !showCreateForm || composerKind !== 'test') {
+                      setAuthorTab('exams');
+                      setComposerKind('test');
+                      setComposerDuration('30');
+                      setShowCreateForm(true);
+                    } else {
+                      setShowCreateForm(false);
+                    }
+                    setActionError(null);
+                  }}
+                >
+                  {showCreateForm && authorTab === 'exams' && composerKind === 'test'
+                    ? tr('Close Builder', 'निर्माता बंद करें')
+                    : tr('New Test', 'नया टेस्ट')}
+                </VFButton>
+              </>
             )}
           </div>
         }
@@ -555,7 +594,7 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
           items={[
             {
               id: 'exams',
-              label: tr('Online Exams', 'ऑनलाइन परीक्षाएँ'),
+              label: tr('Tests & Quizzes', 'टेस्ट और क्विज़'),
               icon: <ClipboardCheck className="h-4 w-4" />,
               content: null,
             },
@@ -580,17 +619,29 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
           {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <VFStatCard
-          title={tr('Total Exams', 'कुल परीक्षाएँ')}
+          title={tr('Total', 'कुल')}
           value={stats.total}
           icon={<ClipboardCheck className="h-4 w-4" />}
           accentColor="blue"
         />
+        <VFStatCard
+          title={tr('Online Tests', 'ऑनलाइन टेस्ट')}
+          value={stats.tests}
+          icon={<FilePlus2 className="h-4 w-4" />}
+          accentColor="cyan"
+        />
+        <VFStatCard
+          title={tr('Quizzes', 'क्विज़')}
+          value={stats.quizzes}
+          icon={<Play className="h-4 w-4" />}
+          accentColor="amber"
+        />
         {isAuthor ? (
           <VFStatCard
-            title={tr('Drafts', 'ड्राफ्ट')}
-            value={stats.draft}
-            icon={<FilePlus2 className="h-4 w-4" />}
-            accentColor="amber"
+            title={tr('Results Released', 'परिणाम जारी')}
+            value={stats.released}
+            icon={<Award className="h-4 w-4" />}
+            accentColor="emerald"
           />
         ) : (
           <VFStatCard
@@ -600,18 +651,6 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
             accentColor="emerald"
           />
         )}
-        <VFStatCard
-          title={tr('Published', 'प्रकाशित')}
-          value={stats.published}
-          icon={<Play className="h-4 w-4" />}
-          accentColor="cyan"
-        />
-        <VFStatCard
-          title={tr('Results Released', 'परिणाम जारी')}
-          value={stats.released}
-          icon={<Award className="h-4 w-4" />}
-          accentColor="emerald"
-        />
       </div>
 
       {actionError && (
@@ -651,10 +690,15 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
         />
       )}
 
-      {/* Author Create Exam Form */}
+      {/* Author Create Test / Quiz Form */}
       {isAuthor && showCreateForm && (
         <CreateExamForm
           tr={tr}
+          kind={composerKind}
+          onKindChange={(k) => {
+            setComposerKind(k);
+            setComposerDuration(k === 'quiz' ? '15' : '30');
+          }}
           title={composerTitle}
           classSection={composerClassSection}
           durationMinutes={composerDuration}
@@ -680,14 +724,36 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
         />
       )}
 
-      {/* Exams Catalog */}
+      {/* Tests & Quizzes Catalog */}
       <VFCard>
         <VFCardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <VFCardTitle>
-            {isAuthor
-              ? tr('Manage Online Exams', 'ऑनलाइन परीक्षा प्रबंधन')
-              : tr('Available Exams', 'उपलब्ध परीक्षाएँ')}
-          </VFCardTitle>
+          <div className="flex items-center gap-3 flex-wrap">
+            <VFCardTitle>
+              {isAuthor
+                ? tr('Manage Tests & Quizzes', 'टेस्ट और क्विज़ प्रबंधन')
+                : tr('Available Tests & Quizzes', 'उपलब्ध टेस्ट और क्विज़')}
+            </VFCardTitle>
+            <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
+              {([
+                { id: 'all', label: tr('All', 'सभी') },
+                { id: 'test', label: tr('Tests', 'टेस्ट') },
+                { id: 'quiz', label: tr('Quizzes', 'क्विज़') },
+              ] as const).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setKindFilter(item.id)}
+                  className={`px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer ${
+                    kindFilter === item.id
+                      ? 'bg-white text-foreground shadow-xs border border-border/80'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="w-full sm:w-72">
             <VFSearchBar
               value={search}
@@ -763,7 +829,7 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
             <VFTable>
               <VFTableHead>
                 <VFTableRow>
-                  <VFTableHeaderCell>{tr('Exam Title', 'परीक्षा शीर्षक')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Title', 'शीर्षक')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{tr('Class / Section', 'कक्षा / वर्ग')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{tr('Duration', 'अवधि')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{tr('Status', 'स्थिति')}</VFTableHeaderCell>
@@ -791,7 +857,15 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
                   return (
                     <VFTableRow key={examIdStr}>
                       <VFTableCell className="font-semibold text-foreground">
-                        {exam.title}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span>{formatAssessmentTitle(exam.title)}</span>
+                          <VFBadge
+                            variant={isQuizItem(exam) ? 'warning' : 'outline'}
+                            className="text-[10px] px-1.5 py-0 rounded-[3px]"
+                          >
+                            {isQuizItem(exam) ? tr('Quiz', 'क्विज़') : tr('Test', 'टेस्ट')}
+                          </VFBadge>
+                        </div>
                       </VFTableCell>
                       <VFTableCell>{exam.class_section}</VFTableCell>
                       <VFTableCell>
@@ -946,6 +1020,8 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
 
 function CreateExamForm({
   tr,
+  kind,
+  onKindChange,
   title,
   classSection,
   durationMinutes,
@@ -960,6 +1036,8 @@ function CreateExamForm({
   onCancel,
 }: {
   tr: TranslateFn;
+  kind: 'test' | 'quiz';
+  onKindChange: (val: 'test' | 'quiz') => void;
   title: string;
   classSection: string;
   durationMinutes: string;
@@ -1040,8 +1118,12 @@ function CreateExamForm({
     }
 
     setFormError(null);
+    const finalTitle =
+      kind === 'quiz' && !trimmedTitle.toLowerCase().startsWith('[quiz]')
+        ? `${QUIZ_PREFIX}${trimmedTitle}`
+        : trimmedTitle;
     onSubmit({
-      title: trimmedTitle,
+      title: finalTitle,
       class_section: trimmedClass,
       duration_minutes: parsedDuration,
       questions: cleanedQuestions,
@@ -1050,8 +1132,31 @@ function CreateExamForm({
 
   return (
     <VFCard accentColor="primary">
-      <VFCardHeader>
-        <VFCardTitle>{tr('Create Timed Multiple-Choice Exam', 'नई समयबद्ध MCQ परीक्षा बनाएँ')}</VFCardTitle>
+      <VFCardHeader className="flex flex-row items-center justify-between gap-3 flex-wrap">
+        <VFCardTitle>
+          {kind === 'quiz'
+            ? tr('Create Quick Quiz', 'नया त्वरित क्विज़ बनाएँ')
+            : tr('Create Timed Online Test', 'नया समयबद्ध ऑनलाइन टेस्ट बनाएँ')}
+        </VFCardTitle>
+        <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
+          {([
+            { id: 'test', label: tr('Online Test', 'ऑनलाइन टेस्ट') },
+            { id: 'quiz', label: tr('Quick Quiz', 'क्विज़') },
+          ] as const).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onKindChange(item.id)}
+              className={`px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer ${
+                kind === item.id
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </VFCardHeader>
       <VFCardContent>
         <form onSubmit={handleCreate} className="space-y-4">
