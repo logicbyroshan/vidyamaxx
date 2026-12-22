@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { API_ENDPOINTS } from '@vidyafloww/constants';
 import {
   VFBadge,
   VFButton,
   VFCard,
+  VFConfirmDialog,
   VFEmptyState,
+  VFInput,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
+  VFSelect,
   VFTable,
   VFTableBody,
   VFTableCell,
@@ -17,19 +21,20 @@ import {
   VFTableRow,
   cn,
 } from '@vidyafloww/ui';
-import { ClipboardCheck, FileText } from 'lucide-react';
+import { ClipboardEdit, FileText, Lock, Save, Unlock } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { PaperDesigner } from '../components/examinations/PaperDesigner';
 
-type Student = {
+type StudentRow = {
   id: string;
   admission_number: string;
+  roll_number?: string;
   full_name: string;
   class_section_label: string;
 };
 
-type Row = {
+type ExamCycleRow = {
   id: string;
   code: string;
   name: string;
@@ -42,7 +47,7 @@ type Row = {
   status: string;
 };
 
-type Mark = {
+type SavedMark = {
   id: string;
   student_name: string;
   admission_number: string;
@@ -61,10 +66,46 @@ type Mark = {
   remarks: string;
 };
 
+type TimetableSlot = {
+  class_section_label?: string;
+  subject_name?: string;
+  subject_code?: string;
+};
+
+type DraftMarkEntry = {
+  theory: string;
+  practical: string;
+  isAbsent: boolean;
+  remarks: string;
+};
+
 const base = '/api/v1/examinations/';
-const list = 'cycles/';
-const style =
-  'w-full h-9 border border-border bg-background rounded-[4px] px-3 text-sm font-normal';
+const listPath = 'cycles/';
+
+function normalizeClassLabel(raw?: string): string {
+  const cleaned = (raw || '').trim();
+  if (!cleaned) return '';
+  return cleaned.toLowerCase().startsWith('class ') ? cleaned.slice(6).trim() : cleaned;
+}
+
+function makeSubjectCode(name: string): string {
+  const clean = name.replace(/[^A-Za-z0-9]+/g, '').slice(0, 6).toUpperCase();
+  return `SUB-${clean || 'GEN'}`;
+}
+
+function computeGrade(total: number, maxTotal: number, isAbsent: boolean): string {
+  if (isAbsent) return 'AB';
+  if (maxTotal <= 0) return '—';
+  const pct = (total / maxTotal) * 100;
+  if (pct >= 91) return 'A1';
+  if (pct >= 81) return 'A2';
+  if (pct >= 71) return 'B1';
+  if (pct >= 61) return 'B2';
+  if (pct >= 51) return 'C1';
+  if (pct >= 41) return 'C2';
+  if (pct >= 33) return 'D';
+  return 'E';
+}
 
 export default function Examinations() {
   const { lang } = useTranslation();
@@ -112,8 +153,8 @@ function ExaminationsWorkspace() {
             },
             {
               id: 'marks',
-              label: t('Check & Marks', 'जाँच और अंक'),
-              icon: <ClipboardCheck className="h-3.5 w-3.5" />,
+              label: t('Marks Entry', 'अंक प्रविष्टि'),
+              icon: <ClipboardEdit className="h-3.5 w-3.5" />,
             },
           ] as const).map((item) => (
             <button
@@ -138,24 +179,40 @@ function ExaminationsWorkspace() {
         <PaperDesigner />
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-          <MarksLedger />
+          <MarksEntryWorkspace />
         </div>
       )}
     </VFPageContainer>
   );
 }
 
-function MarksLedger() {
+function MarksEntryWorkspace() {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const queryClient = useQueryClient();
   const scope = useGlobalStore((s) => s.activeMembership);
+  const addNotification = useGlobalStore((s) => s.addNotification);
   const isTeacher = scope?.user_type === 'STAFF';
   const branch = useGlobalStore((s) => s.activeBranchId);
   const key = [base, scope?.tenant_id, scope?.school_id, scope?.id, branch];
 
-  const [selected, select] = useState('');
-  const [search, filter] = useState('');
+  const [selectedCycleId, setSelectedCycleId] = useState('');
+  const [search, setSearch] = useState('');
+  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedSubject, setSelectedSubject] = useState('');
+  const [maxTheory, setMaxTheory] = useState('80');
+  const [maxPractical, setMaxPractical] = useState('20');
+  const [draftMarks, setDraftMarks] = useState<Record<string, DraftMarkEntry>>({});
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+  const [confirmLockOpen, setConfirmLockOpen] = useState(false);
+
+  // Admin create-cycle fields
+  const [cycleCode, setCycleCode] = useState('');
+  const [cycleName, setCycleName] = useState('');
+  const [cycleTerm, setCycleTerm] = useState('Term 1');
+  const [cycleWeightage, setCycleWeightage] = useState('50');
+  const [cycleStart, setCycleStart] = useState('');
+  const [cycleEnd, setCycleEnd] = useState('');
 
   useEffect(() => {
     return () => {
@@ -163,496 +220,724 @@ function MarksLedger() {
     };
   }, [queryClient]);
 
-  const rows = useQuery({
+  const cyclesQuery = useQuery({
     queryKey: key,
     gcTime: 0,
     enabled: Boolean(scope?.school_id),
     queryFn: async ({ signal }) =>
-      extractApiList<Row>(await apiClient.get(base + list, { signal })),
+      extractApiList<ExamCycleRow>(await apiClient.get(base + listPath, { signal })),
   });
-  const current = rows.data?.find((r) => r.id === selected);
 
-  const marks = useQuery({
-    queryKey: [...key, 'marks', selected],
+  const currentCycle = cyclesQuery.data?.find((r) => r.id === selectedCycleId);
+
+  // Fetch teacher's assigned classes & subjects from timetable
+  const timetableQuery = useQuery({
+    queryKey: [API_ENDPOINTS.TIMETABLE.ENTRIES, 'marks-scope', scope?.id, branch],
     gcTime: 0,
-    enabled: Boolean(scope?.school_id && current),
+    enabled: Boolean(scope?.school_id),
     queryFn: async ({ signal }) =>
-      extractApiList<Mark>(
+      extractApiList<TimetableSlot>(await apiClient.get(API_ENDPOINTS.TIMETABLE.ENTRIES, { signal })),
+  });
+
+  // Fetch scoped students roster
+  const studentsQuery = useQuery({
+    queryKey: ['/api/v1/students/', 'marks-roster', scope?.id, branch],
+    gcTime: 0,
+    enabled: Boolean(scope?.school_id),
+    queryFn: async ({ signal }) =>
+      extractApiList<StudentRow>(await apiClient.get('/api/v1/students/', { signal })),
+  });
+
+  // Existing saved marks for selected exam cycle
+  const marksQuery = useQuery({
+    queryKey: [...key, 'marks', selectedCycleId],
+    gcTime: 0,
+    enabled: Boolean(scope?.school_id && currentCycle),
+    queryFn: async ({ signal }) =>
+      extractApiList<SavedMark>(
         await apiClient.get(base + 'marks/', {
           signal,
-          params: { examination: selected },
+          params: { examination: selectedCycleId },
         }),
       ),
   });
 
-  const write = useMutation({
-    retry: false,
-    mutationFn: async ({
-      form,
-      path,
-    }: {
-      form: HTMLFormElement;
-      path: string;
-    }) => {
-      const formData = new FormData(form);
-      const fields = Object.fromEntries(formData) as Record<string, string>;
+  // Build available class & subject pairs strictly scoped for teachers
+  const { classOptions, subjectsByClass, codeBySubject } = useMemo(() => {
+    const classSet = new Set<string>();
+    const subjMap = new Map<string, Set<string>>();
+    const codes = new Map<string, string>();
 
-      if (path === list) {
-        if (fields.end_date < fields.start_date) {
-          throw new Error(
-            t(
-              'End date cannot be earlier than start date.',
-              'समाप्ति तिथि आरंभ तिथि से पहले नहीं हो सकती।',
-            ),
-          );
-        }
-        const weightage = Number(fields.weightage_pct || '50');
-        if (!Number.isFinite(weightage) || weightage < 0 || weightage > 100) {
-          throw new Error(
-            t(
-              'Weightage must be between 0 and 100%.',
-              'भारिता 0 और 100% के बीच होनी चाहिए।',
-            ),
-          );
-        }
-        await apiClient.post(base + list, {
-          code: fields.code.trim(),
-          name: fields.name.trim(),
-          term_label: (fields.term_label || '').trim() || 'Term 1',
-          start_date: fields.start_date,
-          end_date: fields.end_date,
-          weightage_pct: Math.round(weightage),
-        });
-      } else if (path.endsWith('/lock/')) {
-        const nextLocked = fields.locked === 'true';
-        if (
-          !window.confirm(
-            nextLocked
-              ? t(
-                  `Lock marks for "${current?.name}"? Marks cannot be edited while locked.`,
-                  `क्या "${current?.name}" के अंक लॉक करें? लॉक रहने पर अंक बदले नहीं जा सकेंगे।`,
-                )
-              : t(
-                  `Unlock marks for "${current?.name}"?`,
-                  `क्या "${current?.name}" के अंक अनलॉक करें?`,
-                ),
-          )
-        ) {
-          return false;
-        }
-        await apiClient.post(base + path, { locked: nextLocked });
-      } else if (path === 'marks/') {
-        if (!current) {
-          throw new Error(
-            t('Select an examination cycle first.', 'पहले एक परीक्षा चुनें।'),
-          );
-        }
-        if (current.is_marks_locked) {
-          throw new Error(
-            t(
-              'Marks entry for this examination is locked.',
-              'इस परीक्षा के लिए अंक प्रविष्टि लॉक है।',
-            ),
-          );
-        }
-
-        const admission = (fields.admission_number ?? '').trim();
-        const candidates = extractApiList<Student>(
-          await apiClient.get('/api/v1/students/', {
-            params: { search: admission },
-          }),
-        ).filter((s) => s.admission_number.trim() === admission);
-        const student = candidates[0];
-        if (!student || candidates.length !== 1) {
-          throw new Error(
-            t(
-              `Student not found for admission number "${admission}".`,
-              `प्रवेश संख्या "${admission}" के लिए विद्यार्थी नहीं मिला।`,
-            ),
-          );
-        }
-
-        const isAbsent = formData.get('is_absent') === 'on';
-        const maxTheory = Number(fields.max_theory_marks);
-        const maxPractical = Number(fields.max_practical_marks);
-        const theory = isAbsent ? 0 : Number(fields.theory_marks);
-        const practical = isAbsent ? 0 : Number(fields.practical_marks);
-
-        if (
-          !Number.isFinite(maxTheory) ||
-          !Number.isFinite(maxPractical) ||
-          maxTheory + maxPractical <= 0
-        ) {
-          throw new Error(
-            t(
-              'Maximum total marks must be greater than zero.',
-              'कुल पूर्णांक शून्य से अधिक होना चाहिए।',
-            ),
-          );
-        }
-        if (
-          !Number.isFinite(theory) ||
-          !Number.isFinite(practical) ||
-          theory < 0 ||
-          practical < 0 ||
-          theory > maxTheory ||
-          practical > maxPractical
-        ) {
-          throw new Error(
-            t(
-              'Obtained marks must be between 0 and the maximum marks.',
-              'प्राप्तांक 0 और पूर्णांक के बीच होने चाहिए।',
-            ),
-          );
-        }
-
-        const classLabel = student.class_section_label || '10-A';
-        if (
-          !window.confirm(
-            [
-              student.full_name,
-              admission,
-              classLabel,
-              fields.subject_name.trim(),
-              isAbsent
-                ? t('Absent', 'अनुपस्थित')
-                : `${t('Theory', 'लिखित')}: ${theory}/${maxTheory}, ${t('Practical', 'प्रयोगात्मक')}: ${practical}/${maxPractical}`,
-            ].join(' · '),
-          )
-        ) {
-          return false;
-        }
-
-        await apiClient.post(base + 'marks/', {
-          examination: current.id,
-          student: student.id,
-          admission_number: admission,
-          student_name: student.full_name,
-          class_section_label: classLabel,
-          subject_code: fields.subject_code.trim(),
-          subject_name: fields.subject_name.trim(),
-          theory_marks: theory,
-          max_theory_marks: maxTheory,
-          practical_marks: practical,
-          max_practical_marks: maxPractical,
-          grade: isAbsent ? 'AB' : (fields.grade || '').trim() || 'A1',
-          is_absent: isAbsent,
-          remarks: (fields.remarks || '').trim(),
-        });
+    const register = (rawClass?: string, rawSubject?: string, rawCode?: string) => {
+      const cls = normalizeClassLabel(rawClass);
+      const subj = (rawSubject || '').trim();
+      if (cls) classSet.add(cls);
+      if (cls && subj) {
+        if (!subjMap.has(cls)) subjMap.set(cls, new Set());
+        subjMap.get(cls)!.add(subj);
       }
-      return true;
+      if (subj && rawCode && rawCode.trim()) {
+        codes.set(subj.toLowerCase(), rawCode.trim());
+      }
+    };
+
+    for (const slot of timetableQuery.data ?? []) {
+      register(slot.class_section_label, slot.subject_name, slot.subject_code);
+    }
+
+    // For admins (or if teacher has no timetable slots yet), also include student classes
+    if (!isTeacher || classSet.size === 0) {
+      for (const stu of studentsQuery.data ?? []) {
+        register(stu.class_section_label);
+      }
+    }
+
+    // Include subjects already recorded on this exam for admin visibility
+    if (!isTeacher) {
+      for (const m of marksQuery.data ?? []) {
+        register(m.class_section_label, m.subject_name, m.subject_code);
+      }
+    } else {
+      for (const m of marksQuery.data ?? []) {
+        if (m.subject_name && m.subject_code) {
+          codes.set(m.subject_name.trim().toLowerCase(), m.subject_code.trim());
+        }
+      }
+    }
+
+    const sortedClasses = Array.from(classSet).sort();
+    return {
+      classOptions: sortedClasses.map((c) => ({ label: `Class ${c}`, value: c })),
+      subjectsByClass: subjMap,
+      codeBySubject: codes,
+    };
+  }, [timetableQuery.data, studentsQuery.data, marksQuery.data, isTeacher]);
+
+  const subjectOptions = useMemo(() => {
+    const set = subjectsByClass.get(selectedClass);
+    const list = set ? Array.from(set).sort() : [];
+    return list.map((s) => ({ label: s, value: s }));
+  }, [subjectsByClass, selectedClass]);
+
+  // Auto-select first class and subject
+  useEffect(() => {
+    if (!selectedClass && classOptions.length > 0) {
+      setSelectedClass(classOptions[0].value);
+    } else if (selectedClass && classOptions.length > 0 && !classOptions.some((o) => o.value === selectedClass)) {
+      setSelectedClass(classOptions[0].value);
+    }
+  }, [classOptions, selectedClass]);
+
+  useEffect(() => {
+    if (subjectOptions.length === 0) return;
+    if (!selectedSubject || !subjectOptions.some((o) => o.value === selectedSubject)) {
+      setSelectedSubject(subjectOptions[0].value);
+    }
+  }, [subjectOptions, selectedSubject]);
+
+  // Students belonging to selected class
+  const classStudents = useMemo(() => {
+    if (!selectedClass) return [];
+    const targetNorm = normalizeClassLabel(selectedClass).toLowerCase();
+    return (studentsQuery.data ?? [])
+      .filter((s) => normalizeClassLabel(s.class_section_label).toLowerCase() === targetNorm)
+      .sort((a, b) => (a.roll_number || a.admission_number).localeCompare(b.roll_number || b.admission_number, undefined, { numeric: true }));
+  }, [studentsQuery.data, selectedClass]);
+
+  // Sync existing saved marks into draft inputs whenever exam / class / subject changes
+  useEffect(() => {
+    if (!currentCycle || !selectedClass || !selectedSubject) {
+      setDraftMarks({});
+      return;
+    }
+    const targetCls = normalizeClassLabel(selectedClass).toLowerCase();
+    const targetSubj = selectedSubject.trim().toLowerCase();
+    const nextDraft: Record<string, DraftMarkEntry> = {};
+    let loadedMaxTh = '';
+    let loadedMaxPr = '';
+
+    for (const m of marksQuery.data ?? []) {
+      const mCls = normalizeClassLabel(m.class_section_label).toLowerCase();
+      const mSubj = (m.subject_name || '').trim().toLowerCase();
+      if (mCls === targetCls && mSubj === targetSubj) {
+        nextDraft[m.admission_number] = {
+          theory: String(Number(m.theory_marks)),
+          practical: String(Number(m.practical_marks)),
+          isAbsent: Boolean(m.is_absent),
+          remarks: m.remarks || '',
+        };
+        if (!loadedMaxTh && m.max_theory_marks) loadedMaxTh = String(Number(m.max_theory_marks));
+        if (!loadedMaxPr && m.max_practical_marks) loadedMaxPr = String(Number(m.max_practical_marks));
+      }
+    }
+    setDraftMarks(nextDraft);
+    if (loadedMaxTh) setMaxTheory(loadedMaxTh);
+    if (loadedMaxPr) setMaxPractical(loadedMaxPr);
+  }, [currentCycle?.id, selectedClass, selectedSubject, marksQuery.data]);
+
+  const maxThNum = Math.max(0, Number(maxTheory) || 0);
+  const maxPrNum = Math.max(0, Number(maxPractical) || 0);
+  const maxTotalNum = maxThNum + maxPrNum;
+
+  const updateStudentMark = (admissionNo: string, patch: Partial<DraftMarkEntry>) => {
+    setDraftMarks((prev) => {
+      const cur = prev[admissionNo] || { theory: '', practical: '', isAbsent: false, remarks: '' };
+      return {
+        ...prev,
+        [admissionNo]: { ...cur, ...patch },
+      };
+    });
+  };
+
+  const enteredCount = useMemo(
+    () =>
+      classStudents.filter((s) => {
+        const d = draftMarks[s.admission_number];
+        return d && (d.isAbsent || d.theory !== '' || d.practical !== '');
+      }).length,
+    [classStudents, draftMarks],
+  );
+
+  // Admin create exam cycle
+  const createCycleMutation = useMutation({
+    mutationFn: async () => {
+      if (!cycleCode.trim() || !cycleName.trim() || !cycleStart || !cycleEnd) {
+        throw new Error(t('Fill in code, name, start date, and end date.', 'कोड, नाम, आरंभ और समाप्ति तिथि भरें।'));
+      }
+      if (cycleEnd < cycleStart) {
+        throw new Error(t('End date cannot be earlier than start date.', 'समाप्ति तिथि आरंभ तिथि से पहले नहीं हो सकती।'));
+      }
+      await apiClient.post(base + listPath, {
+        code: cycleCode.trim(),
+        name: cycleName.trim(),
+        term_label: cycleTerm.trim() || 'Term 1',
+        start_date: cycleStart,
+        end_date: cycleEnd,
+        weightage_pct: Math.min(100, Math.max(0, Math.round(Number(cycleWeightage) || 50))),
+      });
     },
-    onSuccess: async (changed) => {
-      if (!changed) return;
-      await Promise.all([rows.refetch(), current ? marks.refetch() : null]);
+    onSuccess: async () => {
+      setCycleCode('');
+      setCycleName('');
+      setCycleStart('');
+      setCycleEnd('');
+      await cyclesQuery.refetch();
+      addNotification({
+        title: t('Exam Cycle Created', 'परीक्षा चक्र बना दिया गया'),
+        description: t('Teachers can now enter subject marks.', 'अब शिक्षक विषय अंक दर्ज कर सकते हैं।'),
+        type: 'success',
+      });
+    },
+    onError: (err) => {
+      addNotification({
+        title: t('Create Failed', 'बनाने में विफल'),
+        description: err instanceof Error ? err.message : t('Could not create exam cycle.', 'परीक्षा नहीं बन सकी।'),
+        type: 'error',
+      });
     },
   });
 
-  const field = (
-    name: string,
-    label: string,
-    type = 'text',
-    extra?: {
-      required?: boolean;
-      defaultValue?: string;
-      min?: number;
-      max?: number;
-      step?: number;
+  // Admin lock / unlock cycle
+  const lockMutation = useMutation({
+    mutationFn: async () => {
+      if (!currentCycle) return;
+      await apiClient.post(`${base}cycles/${currentCycle.id}/lock/`, {
+        locked: !currentCycle.is_marks_locked,
+      });
     },
-  ) => (
-    <label className="text-xs font-semibold space-y-1">
-      <span>{label}</span>
-      <input
-        className={style}
-        name={name}
-        type={type}
-        required={extra?.required ?? true}
-        defaultValue={extra?.defaultValue}
-        min={type === 'number' ? (extra?.min ?? 0) : undefined}
-        max={type === 'number' ? extra?.max : undefined}
-        step={type === 'number' ? (extra?.step ?? 0.01) : undefined}
-      />
-    </label>
-  );
+    onSuccess: async () => {
+      setConfirmLockOpen(false);
+      await cyclesQuery.refetch();
+      if (currentCycle) await marksQuery.refetch();
+      addNotification({
+        title: currentCycle?.is_marks_locked
+          ? t('Marks Unlocked', 'अंक अनलॉक हुए')
+          : t('Marks Locked', 'अंक लॉक हुए'),
+        description: currentCycle?.name || '',
+        type: 'success',
+      });
+    },
+  });
 
-  const save = (path: string) => (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!write.isPending) write.mutate({ form: e.currentTarget, path });
-  };
+  // Save marks batch for selected class & subject
+  const saveMarksMutation = useMutation({
+    mutationFn: async () => {
+      if (!currentCycle) throw new Error(t('Select an exam first.', 'पहले एक परीक्षा चुनें।'));
+      if (currentCycle.is_marks_locked) throw new Error(t('Marks entry is locked.', 'अंक प्रविष्टि लॉक है।'));
+      if (!selectedSubject.trim()) throw new Error(t('Select or enter a subject.', 'विषय चुनें।'));
+      if (maxTotalNum <= 0) throw new Error(t('Max marks must be greater than zero.', 'पूर्णांक शून्य से अधिक होना चाहिए।'));
 
-  const cycleStatusLabel = (status: string) => {
-    if (status === 'Draft') return t('Draft', 'ड्राफ्ट');
-    if (status === 'Scheduled') return t('Scheduled', 'निर्धारित');
-    if (status === 'Completed') return t('Completed', 'पूर्ण');
-    if (status === 'Published') return t('Published', 'प्रकाशित');
-    return status;
-  };
+      const subjName = selectedSubject.trim();
+      const subjCode = codeBySubject.get(subjName.toLowerCase()) || makeSubjectCode(subjName);
+      const toSave = classStudents.filter((s) => {
+        const d = draftMarks[s.admission_number];
+        return d && (d.isAbsent || d.theory !== '' || d.practical !== '');
+      });
+      if (toSave.length === 0) {
+        throw new Error(t('Enter marks for at least one student.', 'कम से कम एक विद्यार्थी के अंक दर्ज करें।'));
+      }
 
-  const layout = 'grid grid-cols-2 md:grid-cols-4 gap-3 items-end';
-  const submit = (
-    <VFButton type="submit" disabled={write.isPending}>
-      {t('Save', 'सहेजें')}
-    </VFButton>
-  );
+      for (const stu of toSave) {
+        const d = draftMarks[stu.admission_number];
+        const th = d.isAbsent ? 0 : Number(d.theory || 0);
+        const pr = d.isAbsent ? 0 : Number(d.practical || 0);
+        if (!d.isAbsent && (th < 0 || th > maxThNum || pr < 0 || pr > maxPrNum)) {
+          throw new Error(
+            t(
+              `Invalid marks for ${stu.full_name}. Theory max: ${maxThNum}, Practical max: ${maxPrNum}.`,
+              `${stu.full_name} के अंक मान्य सीमा से बाहर हैं।`,
+            ),
+          );
+        }
+        const total = th + pr;
+        const grade = computeGrade(total, maxTotalNum, d.isAbsent);
+        await apiClient.post(base + 'marks/', {
+          examination: currentCycle.id,
+          student: stu.id,
+          admission_number: stu.admission_number,
+          student_name: stu.full_name,
+          class_section_label: normalizeClassLabel(stu.class_section_label) || selectedClass,
+          subject_code: subjCode,
+          subject_name: subjName,
+          theory_marks: th,
+          max_theory_marks: maxThNum,
+          practical_marks: pr,
+          max_practical_marks: maxPrNum,
+          grade,
+          is_absent: d.isAbsent,
+          remarks: (d.remarks || '').trim(),
+        });
+      }
+      return toSave.length;
+    },
+    onSuccess: async (count) => {
+      setConfirmSaveOpen(false);
+      await marksQuery.refetch();
+      addNotification({
+        title: t('Marks Saved', 'अंक सहेजे गए'),
+        description: t(
+          `Saved ${selectedSubject} marks for ${count} student(s) in Class ${selectedClass}.`,
+          `कक्षा ${selectedClass} के ${count} विद्यार्थी(यों) के ${selectedSubject} अंक सहेजे गए।`,
+        ),
+        type: 'success',
+      });
+    },
+    onError: (err) => {
+      setConfirmSaveOpen(false);
+      addNotification({
+        title: t('Save Failed', 'सहेजने में विफल'),
+        description: err instanceof Error ? err.message : t('Could not save marks.', 'अंक सहेजे नहीं जा सके।'),
+        type: 'error',
+      });
+    },
+  });
 
-  const visible = rows.data?.filter((row) =>
-    [row.name, row.code, row.term_label]
-      .join(' ')
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
+  const visibleCycles = cyclesQuery.data?.filter((row) =>
+    [row.name, row.code, row.term_label].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
   );
 
   return (
     <div className="space-y-3">
+      {/* Admin-only Exam Cycle Creator */}
       {!isTeacher && (
-        <VFCard bodyClassName="space-y-3">
+        <VFCard bodyClassName="p-3.5 space-y-3">
           <h2 className="font-bold text-sm text-foreground">
             {t('New Exam Cycle', 'नई परीक्षा चक्र')}
           </h2>
-          <form className={layout} onSubmit={save(list)}>
-            {field('code', t('Code', 'कोड'))}
-            {field('name', t('Exam Name', 'परीक्षा का नाम'))}
-            {field('term_label', t('Term', 'सत्र'), 'text', {
-              defaultValue: 'Term 1',
-            })}
-            {field('weightage_pct', t('Weightage (%)', 'भारिता (%)'), 'number', {
-              min: 0,
-              max: 100,
-              step: 1,
-              defaultValue: '50',
-            })}
-            {field('start_date', t('Start', 'आरंभ'), 'date')}
-            {field('end_date', t('End', 'समाप्ति'), 'date')}
-            {submit}
+          <form
+            className="grid grid-cols-2 md:grid-cols-6 gap-2.5 items-end"
+            onSubmit={(e) => {
+              e.preventDefault();
+              createCycleMutation.mutate();
+            }}
+          >
+            <VFInput label={t('Code', 'कोड')} value={cycleCode} onChange={(e) => setCycleCode(e.target.value)} placeholder="TERM-1" />
+            <VFInput label={t('Exam Name', 'परीक्षा का नाम')} value={cycleName} onChange={(e) => setCycleName(e.target.value)} placeholder="Term 1 Exam" />
+            <VFInput label={t('Term', 'सत्र')} value={cycleTerm} onChange={(e) => setCycleTerm(e.target.value)} />
+            <VFInput label={t('Weight %', 'भारिता %')} type="number" value={cycleWeightage} onChange={(e) => setCycleWeightage(e.target.value)} />
+            <VFInput label={t('Start', 'आरंभ')} type="date" value={cycleStart} onChange={(e) => setCycleStart(e.target.value)} />
+            <VFInput label={t('End', 'समाप्ति')} type="date" value={cycleEnd} onChange={(e) => setCycleEnd(e.target.value)} />
+            <div className="col-span-2 md:col-span-6 flex justify-end">
+              <VFButton type="submit" size="sm" isLoading={createCycleMutation.isPending}>
+                {t('Create Exam Cycle', 'परीक्षा बनाएं')}
+              </VFButton>
+            </div>
           </form>
         </VFCard>
       )}
 
-      {write.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {write.error instanceof Error && write.error.message
-            ? write.error.message
-            : t(
-                'Could not save. Check the values and your permissions.',
-                'सहेजा नहीं गया। विवरण और अनुमतियाँ जाँचें।',
-              )}
-        </p>
-      )}
-      {!write.isError && write.data && (
-        <p role="status" className="text-sm text-emerald-700">
-          {t('Saved', 'सहेजा गया')}
-        </p>
-      )}
-
-      <VFCard bodyClassName="space-y-3">
-        <VFSearchBar
-          size="sm"
-          showShortcut={false}
-          placeholder={t(
-            'Search by code, name or term',
-            'कोड, नाम या सत्र से खोजें',
+      {/* Exam Cycles List */}
+      <VFCard bodyClassName="p-3.5 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <VFSearchBar
+            size="sm"
+            showShortcut={false}
+            placeholder={t('Search exam by code, name, or term…', 'परीक्षा खोजें…')}
+            value={search}
+            onChange={setSearch}
+            onSearch={setSearch}
+            className="max-w-xs"
+          />
+          {cyclesQuery.data && cyclesQuery.data.length > 0 && (
+            <span className="text-xs text-muted-foreground font-medium">
+              {t('Select an exam below to enter subject marks', 'विषय अंक दर्ज करने के लिए नीचे से परीक्षा चुनें')}
+            </span>
           )}
-          value={search}
-          onChange={(v) => filter(v)}
-          onSearch={(v) => filter(v)}
-        />
-        {rows.isError ? (
-          <VFButton onClick={() => rows.refetch()}>
+        </div>
+
+        {cyclesQuery.isError ? (
+          <VFButton size="sm" variant="outline" onClick={() => cyclesQuery.refetch()}>
             {t('Retry', 'पुनः प्रयास')}
           </VFButton>
-        ) : rows.isPending ? (
-          <p className="text-sm">{t('Loading…', 'लोड हो रहा है…')}</p>
-        ) : !visible?.length ? (
+        ) : cyclesQuery.isPending ? (
+          <p className="text-sm text-muted-foreground py-2">{t('Loading exams…', 'लोड हो रहा है…')}</p>
+        ) : !visibleCycles?.length ? (
           <VFEmptyState
             compact
-            icon={<ClipboardCheck className="h-5 w-5" />}
+            icon={<ClipboardEdit className="h-5 w-5" />}
             title={t('No exams scheduled', 'कोई परीक्षा निर्धारित नहीं है')}
             description={t(
-              'Exams configured by the school admin appear here for checking and marks entry.',
+              'Exams created by the school admin appear here for subject marks entry.',
               'स्कूल एडमिन द्वारा बनाई गई परीक्षाएँ अंक प्रविष्टि के लिए यहाँ दिखेंगी।',
             )}
           />
         ) : (
-          <VFTable maxHeight={280}>
+          <VFTable maxHeight={240}>
             <VFTableHead>
               <VFTableRow>
-                {[
-                  t('Code', 'कोड'),
-                  t('Exam', 'परीक्षा'),
-                  t('Term', 'सत्र'),
-                  t('Dates', 'तिथियाँ'),
-                  t('Lock', 'लॉक'),
-                  t('Details', 'विवरण'),
-                ].map((label) => (
-                  <VFTableHeaderCell key={label}>{label}</VFTableHeaderCell>
-                ))}
+                <VFTableHeaderCell>{t('Code', 'कोड')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Exam', 'परीक्षा')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Term', 'सत्र')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Dates', 'तिथियाँ')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Action', 'कार्य')}</VFTableHeaderCell>
               </VFTableRow>
             </VFTableHead>
             <VFTableBody>
-              {visible.map((r) => (
-                <VFTableRow key={r.id}>
-                  <VFTableCell>{r.code}</VFTableCell>
-                  <VFTableCell>
-                    {r.name} ({cycleStatusLabel(r.status)})
-                  </VFTableCell>
-                  <VFTableCell>{r.term_label}</VFTableCell>
-                  <VFTableCell>
-                    {r.start_date} – {r.end_date}
-                  </VFTableCell>
-                  <VFTableCell>
-                    <VFBadge variant={r.is_marks_locked ? 'danger' : 'success'}>
-                      {r.is_marks_locked
-                        ? t('Locked', 'लॉक')
-                        : t('Open', 'खुला')}
-                    </VFBadge>
-                  </VFTableCell>
-                  <VFTableCell>
-                    <VFButton
-                      disabled={write.isPending}
-                      onClick={() => {
-                        write.reset();
-                        select(r.id);
-                      }}
-                    >
-                      {t('Open', 'खोलें')}
-                    </VFButton>
-                  </VFTableCell>
-                </VFTableRow>
-              ))}
+              {visibleCycles.map((r) => {
+                const active = r.id === selectedCycleId;
+                return (
+                  <VFTableRow key={r.id} className={active ? 'bg-orange-50/60' : undefined}>
+                    <VFTableCell className="font-mono text-xs font-bold">{r.code}</VFTableCell>
+                    <VFTableCell className="font-semibold text-sm">{r.name}</VFTableCell>
+                    <VFTableCell className="text-xs">{r.term_label}</VFTableCell>
+                    <VFTableCell className="font-mono text-xs">
+                      {r.start_date} – {r.end_date}
+                    </VFTableCell>
+                    <VFTableCell>
+                      <VFBadge variant={r.is_marks_locked ? 'danger' : 'success'} className="text-[11px] h-5 px-2 rounded-[3px]">
+                        {r.is_marks_locked ? t('Locked', 'लॉक') : t('Open', 'खुला')}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell>
+                      <VFButton
+                        size="sm"
+                        variant={active ? 'primary' : 'outline'}
+                        className="h-7 px-3 text-xs rounded-[4px]"
+                        onClick={() => setSelectedCycleId(r.id)}
+                      >
+                        {active
+                          ? t('Selected', 'चयनित')
+                          : r.is_marks_locked
+                            ? t('View Marks', 'अंक देखें')
+                            : t('Fill Marks', 'अंक भरें')}
+                      </VFButton>
+                    </VFTableCell>
+                  </VFTableRow>
+                );
+              })}
             </VFTableBody>
           </VFTable>
         )}
       </VFCard>
 
-      {current && (
-        <VFCard key={current.id} bodyClassName="space-y-4">
-          <div className="flex items-center justify-between gap-3">
+      {/* Subject Marks Entry Sheet */}
+      {currentCycle && (
+        <VFCard bodyClassName="p-4 space-y-3.5">
+          {/* Sheet Header */}
+          <div className="flex items-center justify-between gap-3 flex-wrap pb-2.5 border-b border-border/70">
             <div>
-              <h2 className="font-semibold">
-                {current.name} ({current.code})
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {current.term_label} · {current.start_date} –{' '}
-                {current.end_date} · {current.weightage_pct}%
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-bold text-sm text-foreground">
+                  {currentCycle.name} ({currentCycle.code})
+                </h2>
+                <VFBadge variant={currentCycle.is_marks_locked ? 'danger' : 'success'} className="text-[10px] h-5 px-2 rounded-[3px]">
+                  {currentCycle.is_marks_locked ? t('Locked (Read-only)', 'लॉक (केवल देखें)') : t('Open for Entry', 'प्रविष्टि के लिए खुला')}
+                </VFBadge>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {currentCycle.term_label} · {currentCycle.start_date} – {currentCycle.end_date} · {currentCycle.weightage_pct}%
               </p>
             </div>
+
             {!isTeacher && (
-              <form onSubmit={save(`cycles/${current.id}/lock/`)}>
-                <input
-                  type="hidden"
-                  name="locked"
-                  value={String(!current.is_marks_locked)}
-                />
-                <VFButton type="submit" disabled={write.isPending}>
-                  {current.is_marks_locked
-                    ? t('Unlock marks', 'अंक अनलॉक करें')
-                    : t('Lock marks', 'अंक लॉक करें')}
-                </VFButton>
-              </form>
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-[4px]"
+                leftIcon={currentCycle.is_marks_locked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                onClick={() => setConfirmLockOpen(true)}
+              >
+                {currentCycle.is_marks_locked ? t('Unlock Marks', 'अंक अनलॉक करें') : t('Lock Marks', 'अंक लॉक करें')}
+              </VFButton>
             )}
           </div>
 
-          {!current.is_marks_locked && (
-            <form className={layout} onSubmit={save('marks/')}>
-              {field('admission_number', t('Admission number', 'प्रवेश संख्या'))}
-              {field('subject_code', t('Subject code', 'विषय कोड'))}
-              {field('subject_name', t('Subject', 'विषय'))}
-              {field('grade', t('Grade', 'ग्रेड'), 'text', {
-                defaultValue: 'A1',
-              })}
-              {field('theory_marks', t('Theory', 'लिखित'), 'number', {
-                defaultValue: '0',
-              })}
-              {field(
-                'max_theory_marks',
-                t('Theory maximum', 'लिखित पूर्णांक'),
-                'number',
-                { min: 0.01, defaultValue: '80' },
-              )}
-              {field(
-                'practical_marks',
-                t('Practical', 'प्रयोगात्मक'),
-                'number',
-                { defaultValue: '0' },
-              )}
-              {field(
-                'max_practical_marks',
-                t('Practical maximum', 'प्रयोगात्मक पूर्णांक'),
-                'number',
-                { defaultValue: '20' },
-              )}
-              {field('remarks', t('Remarks', 'टिप्पणी'), 'text', {
-                required: false,
-              })}
-              <label className="flex items-center gap-2 text-xs font-semibold h-9">
-                <input type="checkbox" name="is_absent" />
-                {t('Absent', 'अनुपस्थित')}
-              </label>
-              {submit}
-            </form>
-          )}
+          {/* Class, Subject & Max Marks Controls */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+            <VFSelect
+              label={isTeacher ? t('Your Class', 'आपकी कक्षा') : t('Class / Section', 'कक्षा / वर्ग')}
+              size="sm"
+              value={selectedClass}
+              onChange={(e) => setSelectedClass(String(e.target.value))}
+              placeholder={t('Select class', 'कक्षा चुनें')}
+              options={classOptions}
+            />
+            {subjectOptions.length > 0 ? (
+              <VFSelect
+                label={isTeacher ? t('Your Subject', 'आपका विषय') : t('Subject', 'विषय')}
+                size="sm"
+                value={selectedSubject}
+                onChange={(e) => setSelectedSubject(String(e.target.value))}
+                placeholder={t('Select subject', 'विषय चुनें')}
+                options={subjectOptions}
+              />
+            ) : (
+              <VFInput
+                label={t('Subject', 'विषय')}
+                value={selectedSubject}
+                onChange={(e) => setSelectedSubject(e.target.value)}
+                placeholder="e.g. Mathematics"
+              />
+            )}
+            <VFInput
+              label={t('Max Theory', 'लिखित पूर्णांक')}
+              type="number"
+              min="0"
+              disabled={currentCycle.is_marks_locked}
+              value={maxTheory}
+              onChange={(e) => setMaxTheory(e.target.value)}
+            />
+            <VFInput
+              label={t('Max Practical', 'प्रयोगात्मक पूर्णांक')}
+              type="number"
+              min="0"
+              disabled={currentCycle.is_marks_locked}
+              value={maxPractical}
+              onChange={(e) => setMaxPractical(e.target.value)}
+            />
+            <div className="flex items-center justify-between gap-2 h-9 px-3 rounded-[4px] border border-border bg-slate-50 text-xs">
+              <span className="text-muted-foreground font-semibold">{t('Total Max', 'कुल पूर्णांक')}</span>
+              <span className="font-mono font-bold text-foreground">{maxTotalNum}</span>
+            </div>
+          </div>
 
-          {marks.isError ? (
-            <VFButton onClick={() => marks.refetch()}>
-              {t('Retry', 'पुनः प्रयास')}
-            </VFButton>
-          ) : marks.isPending ? (
-            <p className="text-sm">{t('Loading…', 'लोड हो रहा है…')}</p>
-          ) : !marks.data?.length ? (
-            <p className="text-sm text-muted-foreground">
-              {t('No marks recorded yet.', 'अभी तक कोई अंक दर्ज नहीं हैं।')}
-            </p>
+          {/* Student Roster Marks Grid */}
+          {studentsQuery.isPending || marksQuery.isPending ? (
+            <p className="text-sm text-muted-foreground py-4">{t('Loading student list…', 'विद्यार्थी सूची लोड हो रही है…')}</p>
+          ) : !selectedClass ? (
+            <VFEmptyState
+              compact
+              icon={<ClipboardEdit className="h-5 w-5" />}
+              title={t('Select a class', 'कक्षा चुनें')}
+              description={t('Pick one of your assigned classes to fill marks.', 'अंक भरने के लिए अपनी कक्षा चुनें।')}
+            />
+          ) : classStudents.length === 0 ? (
+            <VFEmptyState
+              compact
+              icon={<ClipboardEdit className="h-5 w-5" />}
+              title={t('No students found in this class', 'इस कक्षा में कोई विद्यार्थी नहीं मिला')}
+              description={t(
+                `No students are currently mapped to Class ${selectedClass}.`,
+                `कक्षा ${selectedClass} में अभी कोई विद्यार्थी दर्ज नहीं है।`,
+              )}
+            />
           ) : (
-            <VFTable maxHeight={280}>
-              <VFTableHead>
-                <VFTableRow>
-                  {[
-                    t('Admission', 'प्रवेश संख्या'),
-                    t('Student', 'विद्यार्थी'),
-                    t('Subject', 'विषय'),
-                    t('Theory', 'लिखित'),
-                    t('Practical', 'प्रयोगात्मक'),
-                    t('Total', 'कुल'),
-                    t('Grade', 'ग्रेड'),
-                  ].map((label) => (
-                    <VFTableHeaderCell key={label}>{label}</VFTableHeaderCell>
-                  ))}
-                </VFTableRow>
-              </VFTableHead>
-              <VFTableBody>
-                {marks.data.map((m) => (
-                  <VFTableRow key={m.id}>
-                    <VFTableCell>{m.admission_number}</VFTableCell>
-                    <VFTableCell>
-                      {m.student_name}
-                      {m.class_section_label
-                        ? ` (${m.class_section_label})`
-                        : ''}
-                    </VFTableCell>
-                    <VFTableCell>
-                      {m.subject_name} ({m.subject_code})
-                    </VFTableCell>
-                    <VFTableCell>
-                      {m.theory_marks}/{m.max_theory_marks}
-                    </VFTableCell>
-                    <VFTableCell>
-                      {m.practical_marks}/{m.max_practical_marks}
-                    </VFTableCell>
-                    <VFTableCell>
-                      {m.total_marks}/{m.max_total_marks}
-                    </VFTableCell>
-                    <VFTableCell>
-                      <VFBadge variant={m.is_absent ? 'danger' : 'default'}>
-                        {m.is_absent ? t('Absent', 'अनुपस्थित') : m.grade}
-                      </VFBadge>
-                    </VFTableCell>
+            <>
+              <VFTable maxHeight={380}>
+                <VFTableHead>
+                  <VFTableRow>
+                    <VFTableHeaderCell>{t('Roll / Adm', 'रोल / प्रवेश')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{t('Student Name', 'विद्यार्थी का नाम')}</VFTableHeaderCell>
+                    <VFTableHeaderCell className="text-center">{`${t('Theory', 'लिखित')} (/${maxThNum})`}</VFTableHeaderCell>
+                    <VFTableHeaderCell className="text-center">{`${t('Practical', 'प्रयोगात्मक')} (/${maxPrNum})`}</VFTableHeaderCell>
+                    <VFTableHeaderCell className="text-center">{t('Total', 'कुल')}</VFTableHeaderCell>
+                    <VFTableHeaderCell className="text-center">{t('Grade', 'ग्रेड')}</VFTableHeaderCell>
+                    <VFTableHeaderCell className="text-center">{t('Absent', 'अनुपस्थित')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{t('Remarks', 'टिप्पणी')}</VFTableHeaderCell>
                   </VFTableRow>
-                ))}
-              </VFTableBody>
-            </VFTable>
+                </VFTableHead>
+                <VFTableBody>
+                  {classStudents.map((stu) => {
+                    const entry = draftMarks[stu.admission_number] || {
+                      theory: '',
+                      practical: '',
+                      isAbsent: false,
+                      remarks: '',
+                    };
+                    const thVal = entry.isAbsent ? 0 : Number(entry.theory || 0);
+                    const prVal = entry.isAbsent ? 0 : Number(entry.practical || 0);
+                    const hasAny = entry.isAbsent || entry.theory !== '' || entry.practical !== '';
+                    const totalVal = thVal + prVal;
+                    const gradeVal = hasAny ? computeGrade(totalVal, maxTotalNum, entry.isAbsent) : '—';
+                    const isInvalid =
+                      !entry.isAbsent &&
+                      ((entry.theory !== '' && (thVal < 0 || thVal > maxThNum)) ||
+                        (entry.practical !== '' && (prVal < 0 || prVal > maxPrNum)));
+
+                    return (
+                      <VFTableRow key={stu.id} className={isInvalid ? 'bg-rose-50/60' : undefined}>
+                        <VFTableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                          {stu.roll_number || stu.admission_number}
+                        </VFTableCell>
+                        <VFTableCell className="font-semibold text-sm text-foreground whitespace-nowrap">
+                          {stu.full_name}
+                        </VFTableCell>
+                        <VFTableCell className="text-center">
+                          <input
+                            type="number"
+                            min={0}
+                            max={maxThNum}
+                            step={0.5}
+                            disabled={currentCycle.is_marks_locked || entry.isAbsent}
+                            value={entry.isAbsent ? '0' : entry.theory}
+                            onChange={(e) => updateStudentMark(stu.admission_number, { theory: e.target.value })}
+                            placeholder="—"
+                            className={cn(
+                              'h-8 w-20 rounded-[4px] border bg-white text-center font-mono text-xs font-bold focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50',
+                              !entry.isAbsent && entry.theory !== '' && (thVal < 0 || thVal > maxThNum)
+                                ? 'border-rose-500 text-rose-700'
+                                : 'border-border',
+                            )}
+                          />
+                        </VFTableCell>
+                        <VFTableCell className="text-center">
+                          <input
+                            type="number"
+                            min={0}
+                            max={maxPrNum}
+                            step={0.5}
+                            disabled={currentCycle.is_marks_locked || entry.isAbsent}
+                            value={entry.isAbsent ? '0' : entry.practical}
+                            onChange={(e) => updateStudentMark(stu.admission_number, { practical: e.target.value })}
+                            placeholder="—"
+                            className={cn(
+                              'h-8 w-20 rounded-[4px] border bg-white text-center font-mono text-xs font-bold focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50',
+                              !entry.isAbsent && entry.practical !== '' && (prVal < 0 || prVal > maxPrNum)
+                                ? 'border-rose-500 text-rose-700'
+                                : 'border-border',
+                            )}
+                          />
+                        </VFTableCell>
+                        <VFTableCell className="text-center font-mono text-xs font-bold">
+                          {entry.isAbsent ? 'AB' : hasAny ? `${totalVal}/${maxTotalNum}` : '—'}
+                        </VFTableCell>
+                        <VFTableCell className="text-center">
+                          <VFBadge
+                            variant={entry.isAbsent ? 'danger' : gradeVal === 'E' ? 'warning' : hasAny ? 'success' : 'default'}
+                            className="text-[11px] h-5 px-2 rounded-[3px]"
+                          >
+                            {gradeVal}
+                          </VFBadge>
+                        </VFTableCell>
+                        <VFTableCell className="text-center">
+                          <input
+                            type="checkbox"
+                            disabled={currentCycle.is_marks_locked}
+                            checked={entry.isAbsent}
+                            onChange={(e) =>
+                              updateStudentMark(stu.admission_number, {
+                                isAbsent: e.target.checked,
+                                theory: e.target.checked ? '0' : entry.theory,
+                                practical: e.target.checked ? '0' : entry.practical,
+                              })
+                            }
+                            className="h-4 w-4 accent-rose-600 cursor-pointer disabled:opacity-50"
+                          />
+                        </VFTableCell>
+                        <VFTableCell>
+                          <input
+                            type="text"
+                            disabled={currentCycle.is_marks_locked}
+                            value={entry.remarks}
+                            onChange={(e) => updateStudentMark(stu.admission_number, { remarks: e.target.value })}
+                            placeholder={t('Optional…', 'वैकल्पिक…')}
+                            className="h-8 w-36 rounded-[4px] border border-border bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
+                          />
+                        </VFTableCell>
+                      </VFTableRow>
+                    );
+                  })}
+                </VFTableBody>
+              </VFTable>
+
+              {!currentCycle.is_marks_locked && (
+                <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-border/70">
+                  <span className="text-xs text-muted-foreground font-medium">
+                    {t(
+                      `Filled: ${enteredCount} / ${classStudents.length} students`,
+                      `भरे गए: ${enteredCount} / ${classStudents.length} विद्यार्थी`,
+                    )}
+                  </span>
+                  <VFButton
+                    size="sm"
+                    className="h-8 rounded-[4px] font-bold"
+                    leftIcon={<Save className="h-3.5 w-3.5" />}
+                    disabled={enteredCount === 0 || !selectedSubject.trim() || saveMarksMutation.isPending}
+                    onClick={() => setConfirmSaveOpen(true)}
+                  >
+                    {t(`Save Marks (${enteredCount})`, `अंक सहेजें (${enteredCount})`)}
+                  </VFButton>
+                </div>
+              )}
+            </>
           )}
         </VFCard>
       )}
+
+      {/* Save Marks Confirm Modal */}
+      <VFConfirmDialog
+        isOpen={confirmSaveOpen}
+        onClose={() => setConfirmSaveOpen(false)}
+        onConfirm={() => saveMarksMutation.mutate()}
+        title={t('Save Subject Marks?', 'विषय अंक सहेजें?')}
+        description={
+          currentCycle
+            ? t(
+                `Save ${selectedSubject} marks for ${enteredCount} student(s) in Class ${selectedClass} (${currentCycle.name})?`,
+                `कक्षा ${selectedClass} के ${enteredCount} विद्यार्थी(यों) के ${selectedSubject} अंक (${currentCycle.name}) सहेजें?`,
+              )
+            : ''
+        }
+        confirmLabel={t('Save Marks', 'अंक सहेजें')}
+        isLoading={saveMarksMutation.isPending}
+      />
+
+      {/* Lock / Unlock Confirm Modal */}
+      <VFConfirmDialog
+        isOpen={confirmLockOpen}
+        onClose={() => setConfirmLockOpen(false)}
+        onConfirm={() => lockMutation.mutate()}
+        title={
+          currentCycle?.is_marks_locked
+            ? t('Unlock Exam Marks?', 'परीक्षा अंक अनलॉक करें?')
+            : t('Lock Exam Marks?', 'परीक्षा अंक लॉक करें?')
+        }
+        description={
+          currentCycle?.is_marks_locked
+            ? t(
+                `Allow teachers to edit marks again for "${currentCycle?.name}"?`,
+                `"${currentCycle?.name}" के लिए शिक्षकों को फिर से अंक बदलने की अनुमति दें?`,
+              )
+            : t(
+                `Lock marks for "${currentCycle?.name}"? Teachers will not be able to edit marks while locked.`,
+                `"${currentCycle?.name}" के अंक लॉक करें? लॉक रहने पर अंक बदले नहीं जा सकेंगे।`,
+              )
+        }
+        confirmLabel={currentCycle?.is_marks_locked ? t('Unlock', 'अनलॉक करें') : t('Lock', 'लॉक करें')}
+        variant={currentCycle?.is_marks_locked ? 'primary' : 'danger'}
+        isLoading={lockMutation.isPending}
+      />
     </div>
   );
 }
