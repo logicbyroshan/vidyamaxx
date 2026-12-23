@@ -19,7 +19,6 @@ import {
   Eye,
   Plus,
   Download,
-  FileText,
   BarChart3,
   ChevronLeft,
   ChevronRight,
@@ -43,7 +42,6 @@ import {
   CreditCard,
   Trash2,
   Camera,
-  QrCode,
   CheckCheck,
   TrendingUp,
   BookOpen,
@@ -582,7 +580,7 @@ function StudentsPage() {
   React.useEffect(() => { document.title = t('page.students') + ' \u2013 VidyaFloww'; }, [t]);
   const [selectedStudentIndex, setSelectedStudentIndex] = React.useState<number | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = React.useState<boolean>(false);
-  const [drawerTab, setDrawerTab] = React.useState<'overview' | 'academics' | 'credentials' | 'fees' | 'scholarship'>('overview');
+  const [drawerTab, setDrawerTab] = React.useState<'overview' | 'academics' | 'fees' | 'scholarship'>('overview');
   const [copiedText, setCopiedText] = React.useState<string | null>(null);
 
   // Dynamic Dossier Fields Configuration State
@@ -640,12 +638,7 @@ function StudentsPage() {
 
   // ID Card Preview Modal State
   const [isIdCardModalOpen, setIsIdCardModalOpen] = React.useState<boolean>(false);
-  const [idCardStudent, setIdCardStudent] = React.useState<any>(null);
-
-  const openIdCardModal = (student: any) => {
-    setIdCardStudent(student);
-    setIsIdCardModalOpen(true);
-  };
+  const [idCardStudent] = React.useState<any>(null);
 
   // Export Modal State
   const [isExportModalOpen, setIsExportModalOpen] = React.useState<boolean>(false);
@@ -1195,7 +1188,6 @@ function StudentsPage() {
           if (!isTeacher && tabLower.startsWith('scholarship')) setDrawerTab('scholarship');
           else if (!isTeacher && tabLower.startsWith('fee')) setDrawerTab('fees');
           else if (tabLower.startsWith('academic')) setDrawerTab('academics');
-          else if (!isTeacher && (tabLower.startsWith('cred') || tabLower.startsWith('cert') || tabLower.startsWith('id'))) setDrawerTab('credentials');
           else if (tabLower.startsWith('over')) setDrawerTab('overview');
         }
         setIsDrawerOpen(true);
@@ -1205,16 +1197,10 @@ function StudentsPage() {
 
   // Certificate Modal State (TC, Character, Bonafide)
   const [isCertificateModalOpen, setIsCertificateModalOpen] = React.useState<boolean>(false);
-  const [certificateType, setCertificateType] = React.useState<'tc' | 'character' | 'bonafide'>('tc');
-  const [certificateStudent, setCertificateStudent] = React.useState<any>(null);
+  const [certificateType] = React.useState<'tc' | 'character' | 'bonafide'>('tc');
+  const [certificateStudent] = React.useState<any>(null);
   const [tcReason, setTcReason] = React.useState<string>('Parent Relocation');
   const [destinationSchool, setDestinationSchool] = React.useState<string>('');
-
-  const openCertificateModal = (type: 'tc' | 'character' | 'bonafide', student: any) => {
-    setCertificateType(type);
-    setCertificateStudent(student);
-    setIsCertificateModalOpen(true);
-  };
 
   const [isEditingStudent, setIsEditingStudent] = React.useState<boolean>(false);
   const [studentFormData, setStudentFormData] = React.useState<any>(null);
@@ -1844,13 +1830,12 @@ function StudentsPage() {
         {activeStudent && (
           <div className="flex flex-col flex-1 min-h-0 overflow-hidden animate-fade-in">
             <div className="w-full bg-card/95 backdrop-blur-md border-b border-border shrink-0">
-              <div className={cn('grid w-full', isTeacher ? 'grid-cols-2' : 'grid-cols-5')}>
+              <div className={cn('grid w-full', isTeacher ? 'grid-cols-2' : 'grid-cols-4')}>
                 {[
                   { id: 'overview', label: 'Profile', icon: <UserCheck className="h-4 w-4" /> },
                   { id: 'academics', label: 'Academics', icon: <BarChart3 className="h-4 w-4" /> },
                   ...(!isTeacher
                     ? [
-                        { id: 'credentials', label: 'ID & Certs', icon: <FileText className="h-4 w-4" /> },
                         { id: 'fees', label: 'Fees', icon: <CreditCard className="h-4 w-4" /> },
                         { id: 'scholarship', label: 'Scholarships', icon: <Award className="h-4 w-4" /> },
                       ]
@@ -2337,284 +2322,6 @@ function StudentsPage() {
                   </div>
                   );
                 })()}
-
-                {/* TAB 3: CERTIFICATES & ID CARD (BALANCED & PROPORTIONED) */}
-                {!isTeacher && drawerTab === 'credentials' && (
-                  <div className="animate-fade-in divide-y divide-border/40">
-                    {/* Top Row: Balanced ID Card (Left) & Board Registry (Right) */}
-                    <div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 px-4 py-3">
-                        {/* 1. Student ID Badge Preview Card */}
-                        <div className="p-3.5 rounded-[4px] bg-card border border-border/80 shadow-2xs flex flex-col justify-between space-y-3">
-                          <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                            <h4 className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
-                              <QrCode className="h-4 w-4 text-muted-foreground" />
-                              <span>Student ID Badge</span>
-                            </h4>
-                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                              CR-80 (85×54mm)
-                            </span>
-                          </div>
-
-                          {/* Compact ID Card Preview */}
-                          <div className="w-full bg-gradient-to-br from-card via-card to-muted rounded-md border border-border/90 shadow-sm p-3 flex flex-col justify-between select-none relative overflow-hidden" style={{ aspectRatio: '85 / 54' }}>
-                            <div className="flex items-center justify-between border-b border-border/50 pb-1">
-                              <div className="flex items-center gap-1.5">
-                                <div className="h-3.5 w-3.5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-[8px] font-black">
-                                  V
-                                </div>
-                                <span className="font-extrabold text-[10px] text-foreground tracking-tight">VidyaFloww Academy</span>
-                              </div>
-                              <span className="text-[8px] font-mono font-bold px-1 rounded bg-muted border border-border text-muted-foreground">
-                                {activeSession}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center gap-2.5 my-auto">
-                              <div className="w-11 h-[56px] rounded border border-border/80 bg-muted overflow-hidden shrink-0 shadow-2xs flex items-center justify-center" style={{ aspectRatio: '19.5 / 25' }}>
-                                {activeStudent.avatarUrl ? (
-                                  <img
-                                    src={activeStudent.avatarUrl}
-                                    alt={activeStudent.name}
-                                    style={{ aspectRatio: '19.5 / 25' }}
-                                    className="w-full h-full object-cover"
-                                  />
-                                ) : (
-                                  <div className="w-full h-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">
-                                    {String(activeStudent.name || 'ST').slice(0, 2).toUpperCase()}
-                                  </div>
-                                )}
-                              </div>
-                              <div className="flex-1 min-w-0 space-y-0.5 text-left">
-                                <h5 className="font-extrabold text-[11px] text-foreground truncate">{activeStudent.name}</h5>
-                                <p className="font-mono text-[9px] text-muted-foreground font-semibold">{activeStudent.admNo}</p>
-                                <p className="text-muted-foreground text-[9px]">
-                                  {activeStudent.class} ({activeStudent.section}) · Roll #{activeStudent.roll}
-                                </p>
-                                <div className="flex items-center gap-1.5 text-[8px] text-muted-foreground font-mono">
-                                  <span>Blood: <strong className="text-foreground">{activeStudent.bloodGroup || 'B+'}</strong></span>
-                                  <span>•</span>
-                                  <span>{activeStudent.house}</span>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center justify-between border-t border-border/50 pt-0.5">
-                              <div className="flex items-center gap-0.5 h-2 opacity-60">
-                                <div className="h-full w-0.5 bg-foreground" />
-                                <div className="h-full w-1 bg-foreground" />
-                                <div className="h-full w-0.5 bg-foreground" />
-                                <div className="h-full w-1 bg-foreground" />
-                              </div>
-                              <span className="text-[8px] font-mono text-emerald-700 font-bold">
-                                {activeStudent.idCardStatus || 'ACTIVE'}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1">
-                            <VFButton
-                              size="sm"
-                              variant="outline"
-                              className="flex-1 text-xs"
-                              leftIcon={<Printer className="h-3.5 w-3.5" />}
-                              onClick={() => openIdCardModal(activeStudent)}
-                            >
-                              Print ID Badge
-                            </VFButton>
-                            <VFButton
-                              size="sm"
-                              variant="outline"
-                              className="flex-1 text-xs"
-                              leftIcon={<FileText className="h-3.5 w-3.5 text-muted-foreground" />}
-                              onClick={() => openIdCardModal(activeStudent)}
-                            >
-                              PDF Preview
-                            </VFButton>
-                          </div>
-                        </div>
-
-                        {/* 2. Official CBSE Board & LOC Registry */}
-                        <div className="p-3.5 rounded-[4px] bg-card border border-border/80 shadow-2xs flex flex-col justify-between space-y-3">
-                          <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                            <h4 className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
-                              <Send className="h-4 w-4 text-muted-foreground" />
-                              <span>CBSE Board Examination Registry</span>
-                            </h4>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                              {activeStudent.locStatus || 'Not Submitted'}
-                            </span>
-                          </div>
-
-                          <div className="space-y-2 text-xs">
-                            <div className="p-2.5 rounded-md bg-muted/30 border border-border/70 flex items-center justify-between">
-                              <div>
-                                <span className="text-[9px] text-muted-foreground uppercase font-bold block">Board Roll No</span>
-                                <span className="font-mono text-xs font-bold text-foreground">{activeStudent.examRollNo || '—'}</span>
-                              </div>
-                              {activeStudent.examRollNo && (
-                                <button
-                                  onClick={() => handleCopy(activeStudent.examRollNo, 'rollNo')}
-                                  className="h-7 px-2 rounded bg-muted hover:bg-muted/80 border border-border text-[11px] font-medium text-foreground flex items-center gap-1 cursor-pointer transition-colors"
-                                >
-                                  {copiedText === 'rollNo' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3 text-muted-foreground" />}
-                                  <span>{copiedText === 'rollNo' ? 'Copied' : 'Copy'}</span>
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-2">
-                              <div className="p-2.5 rounded-md bg-muted/30 border border-border/70">
-                                <span className="text-[9px] text-muted-foreground uppercase font-bold block">Center Code</span>
-                                <span className="font-mono text-xs font-bold text-foreground">{activeStudent.centerCode || '—'}</span>
-                              </div>
-                              <div className="p-2.5 rounded-md bg-muted/30 border border-border/70">
-                                <span className="text-[9px] text-muted-foreground uppercase font-bold block">CBSE Affiliation</span>
-                                <span className="font-mono text-xs font-bold text-foreground">2130889</span>
-                              </div>
-                            </div>
-
-                            <div className="p-2.5 rounded-md bg-muted/30 border border-border/70">
-                              <span className="text-[9px] text-muted-foreground uppercase font-bold block">Exam Center Venue</span>
-                              <span className="text-[11px] font-semibold text-foreground truncate block mt-0.5">{activeStudent.examCenter || 'Assigned upon LOC approval'}</span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1">
-                            <VFButton
-                              size="sm"
-                              variant="outline"
-                              className="flex-1 text-xs"
-                              leftIcon={<FileCheck className="h-3.5 w-3.5" />}
-                              onClick={() =>
-                                addNotification({
-                                  title: 'LOC Dossier Opened',
-                                  description: `Viewing CBSE LOC details for ${activeStudent.name}.`,
-                                  type: 'info',
-                                })
-                              }
-                            >
-                              View LOC Form
-                            </VFButton>
-                            <VFButton
-                              size="sm"
-                              variant="outline"
-                              className="flex-1 text-xs"
-                              leftIcon={<Award className="h-3.5 w-3.5" />}
-                              onClick={() =>
-                                addNotification({
-                                  title: 'Admit Card Queued',
-                                  description: `Preparing Board Admit Card for ${activeStudent.name}.`,
-                                  type: 'info',
-                                })
-                              }
-                            >
-                              Download Admit Card
-                            </VFButton>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Bottom Row: 3 Equal Institutional Certificates */}
-                    <div>
-                      <div className="px-4 py-3 space-y-2.5">
-                        <div className="flex items-center justify-between flex-wrap gap-2">
-                          <h4 className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
-                            <Award className="h-4 w-4 text-muted-foreground" />
-                            <span>Institutional Certificates Hub</span>
-                          </h4>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
-                            Digital Seal & Verified
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                          {/* 1. Transfer Certificate */}
-                          <div className="p-3 rounded-[4px] bg-card border border-border/80 shadow-2xs flex flex-col justify-between space-y-2.5 hover:border-foreground/30 transition-colors">
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-1.5 text-foreground font-bold text-xs">
-                                  <FileSpreadsheet className="h-4 w-4 text-primary" />
-                                  <span>Transfer Certificate</span>
-                                </div>
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                                  Clearance OK
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                                Official school leaving & migration certificate with verified accounts clearance.
-                              </p>
-                            </div>
-                            <VFButton
-                              size="sm"
-                              variant="outline"
-                              className="w-full text-xs"
-                              leftIcon={<FileText className="h-3.5 w-3.5" />}
-                              onClick={() => openCertificateModal('tc', activeStudent)}
-                            >
-                              Issue / Print TC
-                            </VFButton>
-                          </div>
-
-                          {/* 2. Character Certificate */}
-                          <div className="p-3 rounded-[4px] bg-card border border-border/80 shadow-2xs flex flex-col justify-between space-y-2.5 hover:border-foreground/30 transition-colors">
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-1.5 text-foreground font-bold text-xs">
-                                  <Award className="h-4 w-4 text-emerald-700" />
-                                  <span>Character Certificate</span>
-                                </div>
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                                  Exemplary
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                                Certifies exemplary moral conduct, behavioral discipline, and academic standing.
-                              </p>
-                            </div>
-                            <VFButton
-                              size="sm"
-                              variant="outline"
-                              className="w-full text-xs"
-                              leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                              onClick={() => openCertificateModal('character', activeStudent)}
-                            >
-                              Character Certificate
-                            </VFButton>
-                          </div>
-
-                          {/* 3. Bonafide Certificate */}
-                          <div className="p-3 rounded-[4px] bg-card border border-border/80 shadow-2xs flex flex-col justify-between space-y-2.5 hover:border-foreground/30 transition-colors">
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-1.5 text-foreground font-bold text-xs">
-                                  <FileCheck className="h-4 w-4 text-blue-700" />
-                                  <span>Bonafide Certificate</span>
-                                </div>
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
-                                  Instant
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                                Formal proof of active enrollment for passport, visa, bus pass, and bank records.
-                              </p>
-                            </div>
-                            <VFButton
-                              size="sm"
-                              variant="outline"
-                              className="w-full text-xs"
-                              leftIcon={<Download className="h-3.5 w-3.5" />}
-                              onClick={() => openCertificateModal('bonafide', activeStudent)}
-                            >
-                              Bonafide Certificate
-                            </VFButton>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
 
                 {/* TAB 4: FEE & CHARGES (ENHANCED PREVIEW & DIRECT REDIRECT) */}
                 {!isTeacher && drawerTab === 'fees' && (() => {

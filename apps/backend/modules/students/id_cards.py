@@ -1,10 +1,23 @@
 from django.db.models import Q
 from rest_framework import serializers
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .alumni import SchoolAdmin
+from common.permissions import resolve_user_tenant_context
+from core.users.models import UserType
 from .models import Student
+from .views import _scope_students_for_membership
+
+
+class SchoolAdminOrExecutive(BasePermission):
+    message = "Only School Administrators or Executives can access student ID cards."
+
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        membership = resolve_user_tenant_context(request, require_school=True)
+        return bool(membership and membership.user_type in (UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE))
 
 
 class CardFilters(serializers.Serializer):
@@ -13,16 +26,21 @@ class CardFilters(serializers.Serializer):
 
 
 class StudentCards(APIView):
-    permission_classes = [SchoolAdmin]
+    permission_classes = [SchoolAdminOrExecutive]
     serializer_class = CardFilters
 
     def get(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
         filters = CardFilters(data=request.query_params)
         filters.is_valid(raise_exception=True)
         query = filters.validated_data.get("search", "")
         start = (filters.validated_data["page"] - 1) * 100
-        students = Student.objects.filter(
-            school=request.school, branch=request.branch, status=Student.Status.ACTIVE
+        students = _scope_students_for_membership(
+            Student.objects.filter(
+                school=request.school, branch=request.branch, status=Student.Status.ACTIVE
+            ),
+            request,
+            membership,
         )
         if query:
             students = students.filter(

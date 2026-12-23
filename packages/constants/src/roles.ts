@@ -137,7 +137,7 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/accounting': { roles: [ROLES.SCHOOL_ADMIN] },
   '/scheduler': { roles: [ROLES.SCHOOL_ADMIN] },
   '/alumni': { roles: [ROLES.SCHOOL_ADMIN] },
-  '/id-cards': { roles: [ROLES.SCHOOL_ADMIN] },
+  '/id-cards': { roles: SCHOOL_ONLY },
   '/statistics': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
   // Platform Tier governance ONLY
   '/license': { roles: PLATFORM_ONLY },
