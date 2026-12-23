@@ -5,6 +5,7 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFConfirmDialog,
   VFPageContainer,
   VFSelect,
   VFTable,
@@ -96,6 +97,14 @@ function Ledger() {
   const [selected, select] = useState('');
   const [search, filter] = useState('');
   const [reversingId, setReversingId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    title: string;
+    description: string;
+    confirmText: string;
+    variant: 'primary' | 'danger';
+    run: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -165,34 +174,31 @@ function Ledger() {
         const netAssessed = (gross - relief).toFixed(2);
         const classLabel = student.class_section_label || '10-A';
 
-        if (
-          !window.confirm(
-            [
-              student.full_name,
-              admission,
-              classLabel,
-              `₹${netAssessed}`,
-              t('Confirm invoice creation?', 'बिल बनाने की पुष्टि करें?'),
-            ].join(' · '),
-          )
-        ) {
-          return false;
-        }
-
-        await apiClient.post(base + list, {
-          invoice_number: fields.invoice_number.trim(),
-          student: student.id,
-          admission_number: admission,
-          student_name: student.full_name,
-          class_section_label: classLabel,
-          payment_plan: fields.payment_plan || 'Monthly Installments',
-          gross_fee_inr: gross.toFixed(2),
-          scholarship_relief_inr: relief.toFixed(2),
-          net_assessed_fee_inr: netAssessed,
-          paid_amount_inr: '0.00',
-          due_amount_inr: netAssessed,
-          status: Number(netAssessed) <= 0 ? 'Cleared' : 'Pending',
+        setPendingAction({
+          title: t('Create Fee Invoice?', 'बिल बनाने की पुष्टि करें?'),
+          description: [student.full_name, admission, classLabel, `₹${netAssessed}`].join(' · '),
+          confirmText: t('Create Invoice', 'बिल बनाएँ'),
+          variant: 'primary',
+          run: async () => {
+            await apiClient.post(base + list, {
+              invoice_number: fields.invoice_number.trim(),
+              student: student.id,
+              admission_number: admission,
+              student_name: student.full_name,
+              class_section_label: classLabel,
+              payment_plan: fields.payment_plan || 'Monthly Installments',
+              gross_fee_inr: gross.toFixed(2),
+              scholarship_relief_inr: relief.toFixed(2),
+              net_assessed_fee_inr: netAssessed,
+              paid_amount_inr: '0.00',
+              due_amount_inr: netAssessed,
+              status: Number(netAssessed) <= 0 ? 'Cleared' : 'Pending',
+            });
+            form.reset();
+            await queryClient.invalidateQueries({ queryKey: key });
+          },
         });
+        return false;
       } else if (path === 'collect/') {
         if (!current) {
           throw new Error(t('Select an invoice first.', 'पहले एक बिल चुनें।'));
@@ -208,28 +214,25 @@ function Ledger() {
           );
         }
         const receiptNo = fields.receipt_number.trim();
-        if (
-          !window.confirm(
-            [
-              current.student_name,
-              current.invoice_number,
-              receiptNo,
-              `₹${amount.toFixed(2)}`,
-              t('Record payment?', 'भुगतान दर्ज करें?'),
-            ].join(' · '),
-          )
-        ) {
-          return false;
-        }
-
-        await apiClient.post(base + 'collect/', {
-          invoice_id: current.id,
-          receipt_number: receiptNo,
-          amount_inr: amount.toFixed(2),
-          payment_mode: fields.payment_mode || 'UPI / QR Code',
-          period_label: (fields.period_label || '').trim() || 'Installment Payment',
-          idempotency_key: `payment:${current.id}:${receiptNo}`,
+        setPendingAction({
+          title: t('Record Payment?', 'भुगतान दर्ज करें?'),
+          description: [current.student_name, current.invoice_number, receiptNo, `₹${amount.toFixed(2)}`].join(' · '),
+          confirmText: t('Record Payment', 'भुगतान दर्ज करें'),
+          variant: 'primary',
+          run: async () => {
+            await apiClient.post(base + 'collect/', {
+              invoice_id: current.id,
+              receipt_number: receiptNo,
+              amount_inr: amount.toFixed(2),
+              payment_mode: fields.payment_mode || 'UPI / QR Code',
+              period_label: (fields.period_label || '').trim() || 'Installment Payment',
+              idempotency_key: `payment:${current.id}:${receiptNo}`,
+            });
+            form.reset();
+            await queryClient.invalidateQueries({ queryKey: key });
+          },
         });
+        return false;
       } else if (path.startsWith('receipts/') && path.endsWith('/reverse/')) {
         const reason = (fields.reason ?? '').trim();
         if (!reason) {
@@ -240,21 +243,19 @@ function Ledger() {
             ),
           );
         }
-        if (
-          !window.confirm(
-            [
-              current?.invoice_number ?? '',
-              reason,
-              t('Reverse this receipt?', 'क्या यह रसीद वापस (रिवर्स) करें?'),
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          )
-        ) {
-          return false;
-        }
-        await apiClient.post(base + path, { reason });
-        setReversingId(null);
+        setPendingAction({
+          title: t('Reverse Receipt?', 'क्या यह रसीद वापस (रिवर्स) करें?'),
+          description: [current?.invoice_number ?? '', reason].filter(Boolean).join(' · '),
+          confirmText: t('Reverse Receipt', 'रसीद वापस करें'),
+          variant: 'danger',
+          run: async () => {
+            await apiClient.post(base + path, { reason });
+            setReversingId(null);
+            form.reset();
+            await queryClient.invalidateQueries({ queryKey: key });
+          },
+        });
+        return false;
       }
 
       form.reset();
@@ -336,8 +337,8 @@ function Ledger() {
   );
 
   return (
-    <VFPageContainer>
-      <div className="space-y-4">
+    <VFPageContainer className="overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
         <h1 className="text-xl font-bold">
           {t('Fees and payments', 'शुल्क और भुगतान')}
         </h1>
@@ -584,6 +585,28 @@ function Ledger() {
           </VFCard>
         )}
       </div>
+      <VFConfirmDialog
+        isOpen={Boolean(pendingAction)}
+        onClose={() => {
+          if (!confirmBusy) setPendingAction(null);
+        }}
+        title={pendingAction?.title || ''}
+        description={pendingAction?.description || ''}
+        confirmLabel={pendingAction?.confirmText || t('Confirm', 'पुष्टि करें')}
+        cancelLabel={t('Cancel', 'रद्द करें')}
+        variant={pendingAction?.variant || 'primary'}
+        isLoading={confirmBusy}
+        onConfirm={async () => {
+          if (!pendingAction) return;
+          setConfirmBusy(true);
+          try {
+            await pendingAction.run();
+            setPendingAction(null);
+          } finally {
+            setConfirmBusy(false);
+          }
+        }}
+      />
     </VFPageContainer>
   );
 }

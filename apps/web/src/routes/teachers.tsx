@@ -1102,7 +1102,8 @@ function StaffPage() {
   const uniqueDeptsCount = new Set(staffList.map((s) => s.department).filter(Boolean)).size;
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer className="overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 sm:space-y-3.5 lg:space-y-4">
       {/* 1. TOP METRIC KPI SUMMARY CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4 shrink-0">
         <VFStatCard
@@ -2807,6 +2808,7 @@ function StaffPage() {
           )}
         </div>
       </VFDrawer>
+      </div>
     </VFPageContainer>
   );
 }

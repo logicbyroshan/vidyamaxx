@@ -256,7 +256,8 @@ function CirculationContent({
   ];
 
   return (
-    <VFPageContainer className="space-y-4">
+    <VFPageContainer className="overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
       <header className="flex items-center gap-3">
         <h1 className="mr-auto text-xl font-bold">{hi ? 'पुस्तक निर्गमन एवं वापसी' : 'Library circulation'}</h1>
         <VFButton
@@ -545,6 +546,7 @@ function CirculationContent({
           </VFTable>
         )}
       </VFCard>
+      </div>
     </VFPageContainer>
   );
 }
@@ -675,7 +677,8 @@ function HoldsContent({
   };
 
   return (
-    <VFPageContainer className="space-y-4">
+    <VFPageContainer className="overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
       <header className="flex items-center gap-3">
         <h1 className="mr-auto text-xl font-bold">{hi ? 'पुस्तक प्रतीक्षा सूची' : 'Library holds queue'}</h1>
         <VFButton
@@ -895,6 +898,7 @@ function HoldsContent({
           </VFTable>
         )}
       </VFCard>
+      </div>
     </VFPageContainer>
   );
 }

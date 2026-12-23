@@ -332,7 +332,8 @@ function CampusOperationsHubPage() {
   };
 
   return (
-    <VFPageContainer className="space-y-4">
+    <VFPageContainer className="overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
       <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-border/80 rounded-[4px] p-3">
         <div>
           <h1 className="text-sm font-extrabold text-foreground">Campus Operations &amp; Student Welfare Hub</h1>
@@ -478,6 +479,7 @@ function CampusOperationsHubPage() {
             </form>
           </VFCard>
         </div>
+      </div>
       </div>
     </VFPageContainer>
   );

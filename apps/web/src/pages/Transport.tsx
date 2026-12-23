@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFConfirmDialog, VFPageContainer } from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import CampusRegister from './CampusRegister';
@@ -11,7 +11,7 @@ export default function Transport() {
   const branch = useGlobalStore((s) => s.activeBranchId);
   const scope = [membership?.id, membership?.school_id, branch, 'transport/routes'].join('/');
   return (
-    <>
+    <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col">
       <CampusRegister
         title={['Transport routes', 'परिवहन मार्ग']}
         path="transport/routes"
@@ -27,7 +27,7 @@ export default function Transport() {
         ]}
       />
       {membership?.school_id && <Passes key={scope} scope={scope} />}
-    </>
+    </div>
   );
 }
 
@@ -48,6 +48,7 @@ function Passes({ scope }: { scope: string }) {
   const [route, select] = useState('');
   const [number, setNumber] = useState('');
   const [stop, setStop] = useState('');
+  const [releaseTarget, setReleaseTarget] = useState<{ id: string; student_name: string } | null>(null);
   const cache = useQueryClient();
   const url = '/api/v1/operations/transport/passes/';
   // Observe the existing register so editing capacity refreshes available seats.
@@ -84,7 +85,7 @@ function Passes({ scope }: { scope: string }) {
   const records = roster.data?.results.filter((r) => r.route === route) ?? [];
   const field = 'rounded-[4px] border border-border bg-background px-3 py-2 text-sm';
   return (
-    <VFPageContainer className="pt-0 sm:pt-0">
+    <VFPageContainer className="pt-0 sm:pt-0 overflow-hidden">
       <VFCard className="p-4 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">
@@ -189,16 +190,32 @@ function Passes({ scope }: { scope: string }) {
               variant="outline"
               size="sm"
               disabled={save.isPending}
-              onClick={() => {
-                if (window.confirm((hi ? 'पास रद्द करें? ' : 'Release pass for ') + r.student_name))
-                  save.mutate(r.id);
-              }}
+              onClick={() => setReleaseTarget({ id: r.id, student_name: r.student_name })}
             >
               {hi ? 'पास रद्द करें' : 'Release seat'}
             </VFButton>
           </div>
         ))}
       </VFCard>
+      <VFConfirmDialog
+        isOpen={Boolean(releaseTarget)}
+        onClose={() => setReleaseTarget(null)}
+        title={hi ? 'पास रद्द करें?' : 'Release Transport Pass?'}
+        description={
+          releaseTarget
+            ? `${hi ? 'क्या आप इस छात्र का पास रद्द करना चाहते हैं?' : 'Release transport seat pass for'} ${releaseTarget.student_name}?`
+            : ''
+        }
+        confirmLabel={hi ? 'रद्द करें' : 'Release Seat'}
+        cancelLabel={hi ? 'नहीं' : 'Cancel'}
+        variant="danger"
+        onConfirm={() => {
+          if (releaseTarget) {
+            save.mutate(releaseTarget.id);
+            setReleaseTarget(null);
+          }
+        }}
+      />
     </VFPageContainer>
   );
 }

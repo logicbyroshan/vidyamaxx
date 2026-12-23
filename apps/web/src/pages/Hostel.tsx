@@ -2,7 +2,7 @@ import CampusRegister from './CampusRegister';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFConfirmDialog, VFPageContainer, VFPageToolbar, cn } from '@vidyafloww/ui';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
@@ -29,6 +29,7 @@ function Inventory({ scope }: { scope: string }) {
   const tr = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const [legacy, setLegacy] = useState(false);
   const [search, setSearch] = useState('');
+  const [releaseTarget, setReleaseTarget] = useState<{ bedId: string; stay: string; name: string } | null>(null);
   const client = useQueryClient();
   const queryKey = ['hostel-beds', scope];
   const beds = useQuery({
@@ -49,30 +50,48 @@ function Inventory({ scope }: { scope: string }) {
   const free = rows.filter((b) => !b.occupant).length;
   const locked = save.isPending || beds.isFetching || beds.isError;
   return (
-    <>
-      <div className="flex gap-2 px-2.5 pt-2.5 sm:px-3 sm:pt-3">
-        <VFButton variant={legacy ? 'outline' : 'primary'} onClick={() => setLegacy(false)}>
-          {tr('Bed inventory', 'बिस्तर सूची')}
-        </VFButton>
-        <VFButton variant={legacy ? 'primary' : 'outline'} onClick={() => setLegacy(true)}>
-          {tr('Legacy register (separate)', 'पुराना रजिस्टर (अलग)')}
-        </VFButton>
-      </div>
-      {legacy ? (
-        <LegacyRegister />
-      ) : (
-        <VFPageContainer className="space-y-4">
-          <header className="flex items-center gap-3">
-            <h1 className="mr-auto text-xl font-bold">{tr('Hostel beds', 'छात्रावास बिस्तर')}</h1>
+    <VFPageContainer className="overflow-hidden">
+      <VFPageToolbar>
+        <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
+          <button
+            type="button"
+            onClick={() => setLegacy(false)}
+            className={cn(
+              'h-7 px-3 rounded-[3px] text-xs font-bold transition-colors cursor-pointer',
+              !legacy ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            {tr('Bed inventory', 'बिस्तर सूची')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLegacy(true)}
+            className={cn(
+              'h-7 px-3 rounded-[3px] text-xs font-bold transition-colors cursor-pointer',
+              legacy ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            {tr('Legacy register', 'पुराना रजिस्टर')}
+          </button>
+        </div>
+        {!legacy && (
+          <div className="flex items-center gap-2">
             {beds.isSuccess && (
-              <span>
+              <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-[4px]">
                 {free} / {rows.length} {tr('available', 'खाली')}
               </span>
             )}
-            <VFButton variant="outline" onClick={() => beds.refetch()}>
+            <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => beds.refetch()}>
               {tr('Refresh', 'रीलोड')}
             </VFButton>
-          </header>
+          </div>
+        )}
+      </VFPageToolbar>
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+      {legacy ? (
+        <LegacyRegister />
+      ) : (
+        <div className="space-y-4 pb-2">
           <VFCard className="p-4">
             <form
               className="flex flex-wrap items-end gap-3"
@@ -154,18 +173,13 @@ function Inventory({ scope }: { scope: string }) {
                           variant="outline"
                           disabled={locked}
                           onClick={() => {
-                            if (
-                              b.occupant &&
-                              window.confirm(
-                                tr('Release this bed for ', 'बिस्तर खाली करें: ') +
-                                  b.occupant.name +
-                                  '?',
-                              )
-                            )
-                              save.mutate({
-                                path: b.id + '/release/',
-                                body: { stay: b.occupant.stay },
+                            if (b.occupant) {
+                              setReleaseTarget({
+                                bedId: b.id,
+                                stay: b.occupant.stay,
+                                name: b.occupant.name,
                               });
+                            }
                           }}
                         >
                           {tr('Release', 'खाली करें')}
@@ -202,9 +216,32 @@ function Inventory({ scope }: { scope: string }) {
                 ))}
             </VFCard>
           )}
-        </VFPageContainer>
+        </div>
       )}
-    </>
+      </div>
+      <VFConfirmDialog
+        isOpen={Boolean(releaseTarget)}
+        onClose={() => setReleaseTarget(null)}
+        title={tr('Release Hostel Bed?', 'बिस्तर खाली करें?')}
+        description={
+          releaseTarget
+            ? `${tr('Release this bed for', 'बिस्तर खाली करें:')} ${releaseTarget.name}?`
+            : ''
+        }
+        confirmLabel={tr('Release Bed', 'खाली करें')}
+        cancelLabel={tr('Cancel', 'रद्द करें')}
+        variant="danger"
+        onConfirm={() => {
+          if (releaseTarget) {
+            save.mutate({
+              path: releaseTarget.bedId + '/release/',
+              body: { stay: releaseTarget.stay },
+            });
+            setReleaseTarget(null);
+          }
+        }}
+      />
+    </VFPageContainer>
   );
 }
 

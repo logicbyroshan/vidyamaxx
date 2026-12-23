@@ -36,7 +36,10 @@ from .services import (
 
 class Principal(IsAuthenticatedTenantMember):
     def has_permission(self, request, view):
-        return super().has_permission(request, view) and request.membership.user_type == UserType.SCHOOL_ADMIN
+        return super().has_permission(request, view) and request.membership.user_type in (
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+        )
 
 
 class HasInventoryLifecycleAccess(BasePermission):
