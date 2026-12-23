@@ -45,7 +45,7 @@ export function VFBreadcrumb({
               ) : item.href ? (
                 <a
                   href={item.href}
-                  className="hover:text-foreground hover:underline transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 rounded-sm"
+                  className="hover:text-foreground hover:underline transition-colors focus-visible:outline-none rounded-sm"
                 >
                   {item.label}
                 </a>
@@ -53,7 +53,7 @@ export function VFBreadcrumb({
                 <button
                   type="button"
                   onClick={item.onClick}
-                  className="hover:text-foreground hover:underline transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 rounded-sm"
+                  className="hover:text-foreground hover:underline transition-colors focus-visible:outline-none rounded-sm"
                 >
                   {item.label}
                 </button>

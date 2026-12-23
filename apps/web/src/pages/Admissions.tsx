@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFBadge,
   VFButton,
+  VFCheckbox,
   VFConfirmDialog,
   VFDatePicker,
   VFDrawer,
@@ -19,7 +20,9 @@ import {
   cn,
 } from '@vidyafloww/ui';
 import {
+  ArrowLeft,
   ArrowRight,
+  Camera,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -27,8 +30,11 @@ import {
   GraduationCap,
   Phone,
   Plus,
+  Printer,
   RefreshCw,
+  RotateCcw,
   SlidersHorizontal,
+  Trash2,
   UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -36,9 +42,11 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import {
   type AdmissionFieldConfig,
+  useAdmissionsDocumentsConfig,
   useAdmissionsFormConfig,
 } from '../lib/admissionsFormConfig';
-import { AdmissionsFieldConfigDrawer } from '../components/admissions/AdmissionsFieldConfigDrawer';
+import { AdmissionsFieldConfigBody } from '../components/admissions/AdmissionsFieldConfigDrawer';
+import { escapeHtml, printHtmlViaIframe } from '../components/profile/types';
 
 type TranslateFn = (en: string, hi: string) => string;
 
@@ -106,6 +114,7 @@ type Candidate = {
 
 type Grade = { id: string; name: string; sections: { id: string; name: string }[] };
 type PipelineColumn = 'pending' | 'approved' | 'enrolled';
+type DrawerMode = 'create' | 'config' | 'detail' | null;
 
 const STAGE_BADGE_MAP: Record<
   string,
@@ -151,21 +160,30 @@ function AdmissionsWorkspace({
   const t = (en: string, h: string) => (hi ? h : en);
   const queryClient = useQueryClient();
   const sessions = useGlobalStore((s) => s.academicSessionRecords);
+  const activeSession = useGlobalStore((s) => s.activeSession) || '2026-27';
+  const activeMembership = useGlobalStore((s) => s.activeMembership);
+  const profileSchoolName = useGlobalStore((s) => s.schoolProfile?.name);
+  const schoolName = activeMembership?.school_name || profileSchoolName || 'VidyaFloww School';
+
   const [formConfig, setFormConfig, resetFormConfig] = useAdmissionsFormConfig(schoolId);
+  const [docConfig, setDocConfig, resetDocConfig] = useAdmissionsDocumentsConfig(schoolId);
 
   const [tab, setTab] = useState<'applications' | 'enquiries'>('applications');
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<'all' | PipelineColumn>('all');
 
-  // Slide-over drawers
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  // SINGLE REUSED DRAWER (zero stacking!)
+  const [drawerMode, setDrawerMode] = useState<DrawerMode>(null);
+  const [returnToMode, setReturnToMode] = useState<'create' | null>(null);
   const [createMode, setCreateMode] = useState<'application' | 'enquiry'>('application');
-  const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Unified dynamic form values map (core + optional backend + custom fields)
+  // Unified dynamic form values + photo + checked documents
   const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [photoPreview, setPhotoPreview] = useState<string>('');
+  const [checkedDocs, setCheckedDocs] = useState<string[]>([]);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Enroll form controlled state (inside detail drawer)
   const [admissionNumber, setAdmissionNumber] = useState('');
@@ -209,13 +227,20 @@ function AdmissionsWorkspace({
     ]);
   };
 
+  const closeDrawer = () => {
+    setDrawerMode(null);
+    setReturnToMode(null);
+    setFormError(null);
+    setActionError(null);
+  };
+
   const createMutation = useMutation({
     mutationFn: async ({ url, payload }: { url: string; payload: Record<string, unknown> }) => {
       await apiClient.post(url, payload);
     },
     onSuccess: async () => {
       setFormError(null);
-      setIsCreateOpen(false);
+      closeDrawer();
       toast.success(
         createMode === 'application'
           ? t('Application submitted', 'आवेदन जमा हो गया')
@@ -235,7 +260,7 @@ function AdmissionsWorkspace({
     onSuccess: async (_d, vars) => {
       setConfirmAction(null);
       setActionError(null);
-      setSelectedCandidate(null);
+      closeDrawer();
       toast.success(
         vars.url.endsWith('/enroll/')
           ? t('Student enrolled successfully', 'छात्र सफलतापूर्वक नामांकित हुआ')
@@ -257,6 +282,7 @@ function AdmissionsWorkspace({
   const openCreateDrawer = (mode: 'application' | 'enquiry', seed?: Candidate) => {
     setCreateMode(mode);
     setFormError(null);
+    setReturnToMode(null);
     const defaultSession = sessions.find((s) => s.is_current)?.id ?? sessions[0]?.id ?? '';
     const matchedClassId =
       seed?.applied_class ||
@@ -280,55 +306,89 @@ function AdmissionsWorkspace({
       primary_guardian_relation: 'father',
       source: 'Walk-In',
     });
-    setIsCreateOpen(true);
+    setPhotoPreview('');
+    setCheckedDocs([]);
+    setDrawerMode('create');
+  };
+
+  const openConfigDrawer = (fromCreate = false) => {
+    setReturnToMode(fromCreate ? 'create' : null);
+    setDrawerMode('config');
   };
 
   const openDetailDrawer = (row: Candidate) => {
     setSelectedCandidate(row);
     setActionError(null);
+    setReturnToMode(null);
     setAdmissionNumber('');
     setHouseName('');
     const matchedGrade = gradesQuery.data?.find(
       (g) => g.id === row.applied_class || g.name === row.applied_grade_label,
     );
     setSectionId(matchedGrade?.sections?.[0]?.id ?? '');
+    setDrawerMode('detail');
+  };
+
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error(t('Photo must be under 2 MB.', 'फ़ोटो 2 MB से कम होनी चाहिए।'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setPhotoPreview(reader.result);
+    };
+    reader.readAsDataURL(file);
   };
 
   const activeFormFields = useMemo(
     () => formConfig.filter((f) => f.target === createMode && f.enabled),
     [formConfig, createMode],
   );
+  const enabledDocuments = useMemo(() => docConfig.filter((d) => d.enabled), [docConfig]);
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
-    // Validate all enabled required fields
     for (const f of activeFormFields) {
+      if (f.type === 'photo') {
+        if (f.required && !photoPreview) {
+          return setFormError(t('Student photograph is required.', 'छात्र फ़ोटो आवश्यक है।'));
+        }
+        continue;
+      }
       const val = (formValues[f.key] ?? '').trim();
       if (f.required && !val) {
-        return setFormError(
-          `${hi ? f.labelHi : f.label} ${t('is required.', 'आवश्यक है।')}`,
-        );
+        return setFormError(`${hi ? f.labelHi : f.label} ${t('is required.', 'आवश्यक है।')}`);
       }
       if (f.type === 'tel' && val && !/^[+\d\s()-]{7,25}$/.test(val)) {
         return setFormError(t('Enter a valid phone number.', 'मान्य फ़ोन नंबर दर्ज करें।'));
       }
     }
 
+    if (createMode === 'application') {
+      const missingDocs = enabledDocuments.filter((d) => d.required && !checkedDocs.includes(d.key));
+      if (missingDocs.length > 0) {
+        return setFormError(
+          `${t('Required document(s) missing:', 'अनिवार्य दस्तावेज़ शेष हैं:')} ${missingDocs
+            .map((d) => (hi ? d.labelHi : d.label))
+            .join(', ')}`,
+        );
+      }
+    }
+
     const payload: Record<string, unknown> = {};
-    const customLines: string[] = [];
+    const extraLines: string[] = [];
 
     for (const f of activeFormFields) {
+      if (f.type === 'photo') continue;
       const raw = (formValues[f.key] ?? '').trim();
       if (!raw) continue;
-      if (f.isCustom) {
-        customLines.push(`${f.label}: ${raw}`);
-      } else if (f.type === 'number') {
-        payload[f.key] = raw;
-      } else {
-        payload[f.key] = raw;
-      }
+      if (f.isCustom) extraLines.push(`${f.label}: ${raw}`);
+      else payload[f.key] = raw;
     }
 
     if (createMode === 'application') {
@@ -336,18 +396,117 @@ function AdmissionsWorkspace({
       if (gradeObj) payload.applied_grade_label = gradeObj.name;
       if (!payload.gender) payload.gender = 'female';
       if (!payload.primary_guardian_relation) payload.primary_guardian_relation = 'father';
-      if (customLines.length > 0) {
+      if (photoPreview) extraLines.push('Photo: Attached');
+      if (checkedDocs.length > 0) {
+        const labels = enabledDocuments
+          .filter((d) => checkedDocs.includes(d.key))
+          .map((d) => d.label);
+        extraLines.push(`Documents Submitted: ${labels.join(', ')}`);
+      }
+      if (extraLines.length > 0) {
         const existing = String(payload.decision_remarks || '').trim();
-        payload.decision_remarks = [existing, ...customLines].filter(Boolean).join('\n');
+        payload.decision_remarks = [existing, ...extraLines].filter(Boolean).join('\n');
       }
       createMutation.mutate({ url: '/admissions/applications/', payload });
     } else {
-      if (customLines.length > 0) {
+      if (extraLines.length > 0) {
         const existing = String(payload.follow_up_notes || '').trim();
-        payload.follow_up_notes = [existing, ...customLines].filter(Boolean).join('\n');
+        payload.follow_up_notes = [existing, ...extraLines].filter(Boolean).join('\n');
       }
       createMutation.mutate({ url: '/admissions/enquiries/', payload });
     }
+  };
+
+  // Official Blank Printable A4 Admission Form generated directly from configured fields & docs
+  const handlePrintAdmissionForm = () => {
+    const appFields = formConfig.filter((f) => f.target === 'application' && f.enabled);
+    const hasPhoto = appFields.some((f) => f.type === 'photo');
+    const secKeys: Array<{ key: AdmissionFieldConfig['section']; title: string }> = [
+      { key: 'candidate', title: '1. Candidate Details' },
+      { key: 'guardian', title: '2. Guardian Contact Details' },
+      { key: 'academic', title: '3. Academic & Intake History' },
+      { key: 'address', title: '4. Residential Address' },
+      { key: 'custom', title: '5. Additional School Details' },
+    ];
+
+    const sectionsHtml = secKeys
+      .map((sec) => {
+        const group = appFields.filter((f) => f.section === sec.key && f.type !== 'photo');
+        if (group.length === 0) return '';
+        const rows = group
+          .map(
+            (f) => `
+            <div class="fld ${f.type === 'textarea' ? 'full' : ''}">
+              <div class="lbl">${escapeHtml(f.label)}${f.required ? ' *' : ''}</div>
+              <div class="line ${f.type === 'textarea' ? 'tall' : ''}"></div>
+            </div>`,
+          )
+          .join('');
+        return `
+          <div class="sec">
+            <div class="sec-t">${escapeHtml(sec.title)}</div>
+            <div class="grid">${rows}</div>
+          </div>`;
+      })
+      .join('');
+
+    const docsHtml =
+      enabledDocuments.length > 0
+        ? `
+        <div class="sec">
+          <div class="sec-t">Documents Checklist (Please tick attached copies)</div>
+          <div class="docs">
+            ${enabledDocuments
+              .map(
+                (d) =>
+                  `<div class="doc"><span class="box"></span>${escapeHtml(d.label)}${d.required ? ' <strong>*</strong>' : ''}</div>`,
+              )
+              .join('')}
+          </div>
+        </div>`
+        : '';
+
+    const html = `
+      <style>
+        @page { size: A4 portrait; margin: 14mm; }
+        body { font-family: Mukta, Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; }
+        .sheet { border: 1.5px solid #0f172a; padding: 20px; border-radius: 3px; }
+        .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 14px; }
+        .school { font-size: 20px; font-weight: 800; line-height: 1.15; }
+        .sub { font-size: 12px; color: #475569; margin-top: 3px; }
+        .title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #c2410c; margin-top: 6px; }
+        .photo { width: 92px; height: 112px; border: 1.5px dashed #64748b; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 9px; color: #64748b; padding: 6px; box-sizing: border-box; flex-shrink: 0; }
+        .sec { margin-bottom: 14px; }
+        .sec-t { font-size: 11px; font-weight: 800; text-transform: uppercase; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 5px 10px; margin-bottom: 8px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+        .fld.full { grid-column: span 2; }
+        .lbl { font-size: 9.5px; font-weight: 700; color: #334155; margin-bottom: 3px; }
+        .line { border-bottom: 1px solid #94a3b8; height: 22px; }
+        .line.tall { height: 42px; }
+        .docs { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 14px; font-size: 10.5px; }
+        .doc { display: flex; align-items: center; gap: 7px; }
+        .box { width: 12px; height: 12px; border: 1.2px solid #0f172a; display: inline-block; flex-shrink: 0; }
+        .sigs { display: flex; justify-content: space-between; margin-top: 34px; font-size: 10px; font-weight: 700; }
+        .sig { width: 180px; border-top: 1px solid #0f172a; padding-top: 4px; text-align: center; }
+      </style>
+      <div class="sheet">
+        <div class="hdr">
+          <div>
+            <div class="school">${escapeHtml(schoolName)}</div>
+            <div class="sub">Academic Session: ${escapeHtml(activeSession)}</div>
+            <div class="title">Official Student Admission Form</div>
+          </div>
+          ${hasPhoto ? '<div class="photo">Paste Recent<br/>Passport Size<br/>Photograph</div>' : ''}
+        </div>
+        ${sectionsHtml}
+        ${docsHtml}
+        <div class="sigs">
+          <div class="sig">Parent / Guardian Signature & Date</div>
+          <div class="sig">Admissions Officer / Principal</div>
+        </div>
+      </div>
+    `;
+    printHtmlViaIframe(html, `Admission Form - ${schoolName}`);
   };
 
   const apps = appsQuery.data ?? [];
@@ -437,6 +596,55 @@ function AdmissionsWorkspace({
   const renderFieldInput = (f: AdmissionFieldConfig) => {
     const label = `${hi ? f.labelHi : f.label}${f.required ? ' *' : ''}`;
     const value = formValues[f.key] ?? '';
+
+    if (f.type === 'photo') {
+      return (
+        <div key={f.key} className="sm:col-span-2 flex items-center gap-4 p-3 rounded-[4px] border border-border bg-slate-50/60">
+          <div className="h-24 w-20 rounded-[4px] border border-dashed border-slate-300 bg-white overflow-hidden flex items-center justify-center shrink-0">
+            {photoPreview ? (
+              <img src={photoPreview} alt="Candidate" className="h-full w-full object-cover" />
+            ) : (
+              <Camera className="h-5 w-5 text-slate-400" />
+            )}
+          </div>
+          <div className="space-y-1.5 min-w-0">
+            <p className="text-xs font-bold text-foreground">{label}</p>
+            <p className="text-[11px] text-muted-foreground">
+              {t('Passport-size photo (JPG/PNG, max 2 MB).', 'पासपोर्ट फ़ोटो (JPG/PNG, अधिकतम 2 MB)।')}
+            </p>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoSelect}
+              className="hidden"
+            />
+            <div className="flex items-center gap-2">
+              <VFButton
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 rounded-[4px] text-[11px]"
+                onClick={() => photoInputRef.current?.click()}
+              >
+                {photoPreview ? t('Change Photo', 'फ़ोटो बदलें') : t('Upload Photo', 'फ़ोटो चुनें')}
+              </VFButton>
+              {photoPreview && (
+                <VFButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 rounded-[4px] text-destructive"
+                  onClick={() => setPhotoPreview('')}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </VFButton>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     if (f.key === 'academic_session') {
       return (
@@ -531,6 +739,25 @@ function AdmissionsWorkspace({
 
   const isLoading = tab === 'applications' ? appsQuery.isPending : enquiriesQuery.isPending;
 
+  // Dynamic single-drawer metadata (NO stacked drawers!)
+  const drawerTitle =
+    drawerMode === 'config'
+      ? t('Configure Form & Documents', 'फ़ॉर्म एवं दस्तावेज़ सेटिंग्स')
+      : drawerMode === 'create'
+        ? createMode === 'application'
+          ? t('New Admission Application', 'नया प्रवेश आवेदन')
+          : t('Log Admission Enquiry', 'नई प्रवेश पूछताछ')
+        : selectedCandidate?.candidate_name || '';
+
+  const drawerDescription =
+    drawerMode === 'config'
+      ? t('Customize fields, photo option, and required admission documents.', 'फ़ील्ड, फ़ोटो विकल्प व अनिवार्य दस्तावेज़ चुनें।')
+      : drawerMode === 'create'
+        ? t('Complete details below and submit into the pipeline.', 'विवरण भरकर पाइपलाइन में जमा करें।')
+        : selectedCandidate
+          ? `${selectedCandidate.application_number || ''} · ${selectedCandidate.applied_grade_label || ''}`
+          : '';
+
   return (
     <VFPageContainer className="overflow-hidden">
       {/* Compact Executive KPI Strip */}
@@ -608,17 +835,26 @@ function AdmissionsWorkspace({
             onChange={(val) => setSearch(val)}
             onSearch={(val) => setSearch(val)}
             placeholder={t('Search candidate, ref no., phone...', 'आवेदक, क्रमांक या फ़ोन खोजें...')}
-            className="w-56 sm:w-64"
+            className="w-52 sm:w-60"
           />
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            leftIcon={<Printer className="h-3.5 w-3.5 text-slate-600" />}
+            onClick={handlePrintAdmissionForm}
+          >
+            {t('Admission Form', 'प्रवेश फ़ॉर्म')}
+          </VFButton>
           <VFButton
             variant="outline"
             size="sm"
             className="h-8 rounded-[4px]"
             leftIcon={<SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />}
-            onClick={() => setIsConfigOpen(true)}
+            onClick={() => openConfigDrawer(false)}
           >
             {t('Configure Fields', 'फ़ील्ड सेट करें')}
           </VFButton>
@@ -654,34 +890,32 @@ function AdmissionsWorkspace({
 
       {/* Funnel Stage Filter Pills (Applications) */}
       {tab === 'applications' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: t('All Stages', 'सभी चरण'), count: counts.total },
-                { id: 'pending', label: t('Pending Review', 'समीक्षाधीन'), count: counts.pending },
-                { id: 'approved', label: t('Approved', 'स्वीकृत'), count: counts.approved },
-                { id: 'enrolled', label: t('Enrolled', 'नामांकित'), count: counts.enrolled },
-              ] as const
-            ).map((pill, idx) => (
-              <div key={pill.id} className="inline-flex items-center gap-1.5">
-                {idx > 1 && <ChevronRight className="h-3.5 w-3.5 text-slate-300" />}
-                <button
-                  type="button"
-                  onClick={() => setStageFilter(pill.id)}
-                  className={cn(
-                    'h-7 px-2.5 rounded-[4px] border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer',
-                    stageFilter === pill.id
-                      ? 'bg-orange-50 border-orange-300 text-orange-800'
-                      : 'bg-white border-border text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <span>{pill.label}</span>
-                  <span className="font-mono text-[10px]">{pill.count}</span>
-                </button>
-              </div>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {(
+            [
+              { id: 'all', label: t('All Stages', 'सभी चरण'), count: counts.total },
+              { id: 'pending', label: t('Pending Review', 'समीक्षाधीन'), count: counts.pending },
+              { id: 'approved', label: t('Approved', 'स्वीकृत'), count: counts.approved },
+              { id: 'enrolled', label: t('Enrolled', 'नामांकित'), count: counts.enrolled },
+            ] as const
+          ).map((pill, idx) => (
+            <div key={pill.id} className="inline-flex items-center gap-1.5">
+              {idx > 1 && <ChevronRight className="h-3.5 w-3.5 text-slate-300" />}
+              <button
+                type="button"
+                onClick={() => setStageFilter(pill.id)}
+                className={cn(
+                  'h-7 px-2.5 rounded-[4px] border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer',
+                  stageFilter === pill.id
+                    ? 'bg-orange-50 border-orange-300 text-orange-800'
+                    : 'bg-white border-border text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <span>{pill.label}</span>
+                <span className="font-mono text-[10px]">{pill.count}</span>
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
@@ -854,116 +1088,96 @@ function AdmissionsWorkspace({
         )}
       </div>
 
-      {/* Create Enquiry / Application Drawer (Dynamic Configured Fields) */}
+      {/* SINGLE REUSED DRAWER (Switches smoothly between Create / Configure / Detail — NEVER stacked!) */}
       <VFDrawer
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        title={
-          createMode === 'application'
-            ? t('New Admission Application', 'नया प्रवेश आवेदन')
-            : t('Log Admission Enquiry', 'नई प्रवेश पूछताछ')
-        }
-        description={t(
-          'Fields shown below are customizable via Configure Fields.',
-          'नीचे दिए गए फ़ील्ड "फ़ील्ड सेट करें" से बदले जा सकते हैं।',
-        )}
-        headerActions={
-          <VFButton
-            variant="outline"
-            size="sm"
-            className="h-7 rounded-[4px] text-[11px]"
-            leftIcon={<SlidersHorizontal className="h-3 w-3" />}
-            onClick={() => setIsConfigOpen(true)}
-          >
-            {t('Fields', 'फ़ील्ड')}
-          </VFButton>
-        }
+        isOpen={drawerMode !== null}
+        onClose={closeDrawer}
+        title={drawerTitle}
+        description={drawerDescription}
         className="max-w-2xl"
         bodyClassName="p-5 bg-slate-50/40"
-        footerActions={
-          <div className="flex items-center justify-end gap-2 w-full">
+        headerActions={
+          drawerMode === 'create' ? (
             <VFButton
               variant="outline"
               size="sm"
-              className="rounded-[4px]"
-              onClick={() => setIsCreateOpen(false)}
+              className="h-7 rounded-[4px] text-[11px]"
+              leftIcon={<SlidersHorizontal className="h-3 w-3" />}
+              onClick={() => openConfigDrawer(true)}
             >
-              {t('Cancel', 'रद्द करें')}
+              {t('Fields & Docs', 'फ़ील्ड सेट करें')}
             </VFButton>
+          ) : drawerMode === 'config' && returnToMode === 'create' ? (
             <VFButton
+              variant="outline"
               size="sm"
-              type="submit"
-              form="admissions-create-form"
-              className="rounded-[4px] font-bold"
-              disabled={createMutation.isPending}
+              className="h-7 rounded-[4px] text-[11px]"
+              leftIcon={<ArrowLeft className="h-3 w-3" />}
+              onClick={() => setDrawerMode('create')}
             >
-              {createMutation.isPending
-                ? t('Saving...', 'सेव हो रहा है...')
-                : createMode === 'application'
-                  ? t('Submit Application', 'आवेदन जमा करें')
-                  : t('Save Enquiry', 'पूछताछ सेव करें')}
+              {t('Back to Form', 'फ़ॉर्म पर लौटें')}
             </VFButton>
-          </div>
+          ) : undefined
         }
-      >
-        <form id="admissions-create-form" onSubmit={handleCreateSubmit} className="space-y-4">
-          {formError && (
-            <div
-              role="alert"
-              className="p-3 rounded-[4px] border border-destructive/30 bg-destructive/10 text-xs text-destructive"
-            >
-              {formError}
-            </div>
-          )}
-
-          {formSections.map((sec) => {
-            const fields = activeFormFields.filter((f) => f.section === sec.key);
-            if (fields.length === 0) return null;
-            return (
-              <div key={sec.key} className="rounded-[4px] border border-border bg-white overflow-hidden">
-                <div className="px-4 py-2 bg-slate-50 border-b border-border text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                  {sec.title}
-                </div>
-                <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {fields.map(renderFieldInput)}
-                </div>
-              </div>
-            );
-          })}
-        </form>
-      </VFDrawer>
-
-      {/* Configure Form Fields Drawer */}
-      <AdmissionsFieldConfigDrawer
-        isOpen={isConfigOpen}
-        onClose={() => setIsConfigOpen(false)}
-        config={formConfig}
-        onSave={setFormConfig}
-        onReset={resetFormConfig}
-        initialTarget={tab === 'applications' ? 'application' : 'enquiry'}
-      />
-
-      {/* Candidate Journey Detail & Stage-Gate Action Drawer */}
-      <VFDrawer
-        isOpen={Boolean(selectedCandidate)}
-        onClose={() => setSelectedCandidate(null)}
-        title={selectedCandidate?.candidate_name || ''}
-        description={
-          selectedCandidate
-            ? `${selectedCandidate.application_number || ''} · ${selectedCandidate.applied_grade_label || ''}`
-            : ''
-        }
-        className="max-w-xl"
-        bodyClassName="p-5 bg-slate-50/40"
         footerActions={
-          selectedCandidate ? (
-            <div className="flex items-center justify-end gap-2 w-full">
+          drawerMode === 'config' ? (
+            <div className="flex items-center justify-between w-full gap-2">
               <VFButton
                 variant="outline"
                 size="sm"
                 className="rounded-[4px]"
-                onClick={() => setSelectedCandidate(null)}
+                leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  resetFormConfig();
+                  resetDocConfig();
+                }}
               >
+                {t('Reset Defaults', 'डिफ़ॉल्ट रीसेट करें')}
+              </VFButton>
+              <div className="flex items-center gap-2">
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  className="rounded-[4px]"
+                  leftIcon={<Printer className="h-3.5 w-3.5" />}
+                  onClick={handlePrintAdmissionForm}
+                >
+                  {t('Print Blank Form', 'फ़ॉर्म प्रिंट करें')}
+                </VFButton>
+                <VFButton
+                  size="sm"
+                  className="rounded-[4px] font-bold"
+                  onClick={() => {
+                    if (returnToMode === 'create') setDrawerMode('create');
+                    else closeDrawer();
+                  }}
+                >
+                  {returnToMode === 'create' ? t('Back to Form', 'फ़ॉर्म पर लौटें') : t('Done', 'पूर्ण')}
+                </VFButton>
+              </div>
+            </div>
+          ) : drawerMode === 'create' ? (
+            <div className="flex items-center justify-end gap-2 w-full">
+              <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={closeDrawer}>
+                {t('Cancel', 'रद्द करें')}
+              </VFButton>
+              <VFButton
+                size="sm"
+                type="submit"
+                form="admissions-create-form"
+                className="rounded-[4px] font-bold"
+                disabled={createMutation.isPending}
+              >
+                {createMutation.isPending
+                  ? t('Saving...', 'सेव हो रहा है...')
+                  : createMode === 'application'
+                    ? t('Submit Application', 'आवेदन जमा करें')
+                    : t('Save Enquiry', 'पूछताछ सेव करें')}
+              </VFButton>
+            </div>
+          ) : drawerMode === 'detail' && selectedCandidate ? (
+            <div className="flex items-center justify-end gap-2 w-full">
+              <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={closeDrawer}>
                 {t('Close', 'बंद करें')}
               </VFButton>
               {toPipelineColumn(selectedCandidate.stage) === 'pending' && (
@@ -990,7 +1204,80 @@ function AdmissionsWorkspace({
           ) : undefined
         }
       >
-        {selectedCandidate && (
+        {drawerMode === 'config' && (
+          <AdmissionsFieldConfigBody
+            config={formConfig}
+            onSave={setFormConfig}
+            documents={docConfig}
+            onSaveDocuments={setDocConfig}
+            initialTarget={tab === 'applications' ? 'application' : 'enquiry'}
+          />
+        )}
+
+        {drawerMode === 'create' && (
+          <form id="admissions-create-form" onSubmit={handleCreateSubmit} className="space-y-4">
+            {formError && (
+              <div
+                role="alert"
+                className="p-3 rounded-[4px] border border-destructive/30 bg-destructive/10 text-xs text-destructive"
+              >
+                {formError}
+              </div>
+            )}
+
+            {formSections.map((sec) => {
+              const fields = activeFormFields.filter((f) => f.section === sec.key);
+              if (fields.length === 0) return null;
+              return (
+                <div key={sec.key} className="rounded-[4px] border border-border bg-white overflow-hidden">
+                  <div className="px-4 py-2 bg-slate-50 border-b border-border text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                    {sec.title}
+                  </div>
+                  <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    {fields.map(renderFieldInput)}
+                  </div>
+                </div>
+              );
+            })}
+
+            {createMode === 'application' && enabledDocuments.length > 0 && (
+              <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                <div className="px-4 py-2 bg-slate-50 border-b border-border flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                  <span>{t('Documents Checklist', 'दस्तावेज़ सूची')}</span>
+                  <span className="font-mono">
+                    {checkedDocs.length} / {enabledDocuments.length}
+                  </span>
+                </div>
+                <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {enabledDocuments.map((d) => {
+                    const checked = checkedDocs.includes(d.key);
+                    return (
+                      <div
+                        key={d.key}
+                        className={cn(
+                          'px-3 py-2 rounded-[4px] border flex items-center justify-between gap-2',
+                          checked ? 'border-emerald-300 bg-emerald-50/50' : 'border-border bg-slate-50/40',
+                        )}
+                      >
+                        <VFCheckbox
+                          label={`${hi ? d.labelHi : d.label}${d.required ? ' *' : ''}`}
+                          checked={checked}
+                          onChange={() =>
+                            setCheckedDocs((prev) =>
+                              prev.includes(d.key) ? prev.filter((x) => x !== d.key) : [...prev, d.key],
+                            )
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </form>
+        )}
+
+        {drawerMode === 'detail' && selectedCandidate && (
           <div className="space-y-4">
             {actionError && (
               <div
@@ -1103,14 +1390,17 @@ function AdmissionsWorkspace({
                 )}
                 {selectedCandidate.decision_remarks && (
                   <div className="col-span-2 pt-2 border-t border-border">
-                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Notes / Custom Fields', 'नोट्स / कस्टम फ़ील्ड्स')}</p>
-                    <p className="text-foreground whitespace-pre-wrap mt-0.5">{selectedCandidate.decision_remarks}</p>
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">
+                      {t('Submitted Documents & Notes', 'जमा दस्तावेज़ एवं नोट्स')}
+                    </p>
+                    <p className="text-foreground whitespace-pre-wrap mt-0.5">
+                      {selectedCandidate.decision_remarks}
+                    </p>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Enrollment Stage-Gate Form */}
             {selectedCandidate.stage === 'approved' && (
               <div className="p-4 rounded-[4px] border border-border bg-white space-y-3">
                 <p className="text-xs font-black uppercase tracking-wider text-foreground">

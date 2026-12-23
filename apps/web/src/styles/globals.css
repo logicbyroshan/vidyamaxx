@@ -68,6 +68,37 @@
     box-sizing: border-box;
   }
 
+  /* Remove extra outer focus/selection rings globally across all interactive controls */
+  button,
+  input,
+  select,
+  textarea,
+  a,
+  [role="button"],
+  [role="tab"],
+  [tabindex] {
+    outline: none !important;
+  }
+  button:focus,
+  button:focus-visible,
+  input:focus,
+  input:focus-visible,
+  select:focus,
+  select:focus-visible,
+  textarea:focus,
+  textarea:focus-visible,
+  a:focus,
+  a:focus-visible,
+  [role="button"]:focus,
+  [role="button"]:focus-visible,
+  [role="tab"]:focus,
+  [role="tab"]:focus-visible {
+    outline: none !important;
+    --tw-ring-offset-width: 0px !important;
+    --tw-ring-offset-shadow: 0 0 #0000 !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+  }
+
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary transition-colors duration-300 text-base;
     font-family: var(--ui-font);
