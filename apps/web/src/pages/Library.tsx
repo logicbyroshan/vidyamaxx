@@ -7,6 +7,7 @@ import {
   VFCard,
   VFPageContainer,
   VFSelect,
+  VFStatCard,
   VFTable,
   VFTableBody,
   VFTableHead,
@@ -258,6 +259,32 @@ function CirculationContent({
   return (
     <VFPageContainer className="overflow-hidden">
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <VFStatCard
+          title={hi ? 'पुस्तक शीर्षक' : 'Catalog Titles'}
+          value={(books.data ?? []).length}
+          accentColor="blue"
+          isLoading={books.isLoading}
+        />
+        <VFStatCard
+          title={hi ? 'सक्रिय निर्गमन' : 'Active Loans'}
+          value={activeCount}
+          accentColor="amber"
+          isLoading={loans.isLoading}
+        />
+        <VFStatCard
+          title={hi ? 'अतिदेय' : 'Overdue'}
+          value={overdueCount}
+          accentColor="purple"
+          isLoading={loans.isLoading}
+        />
+        <VFStatCard
+          title={hi ? 'वापस प्राप्त' : 'Returned'}
+          value={returnedCount}
+          accentColor="emerald"
+          isLoading={loans.isLoading}
+        />
+      </div>
       <div className="flex items-center justify-end gap-2">
         <VFButton
           variant="outline"
