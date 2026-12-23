@@ -1,11 +1,13 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
+from rest_framework import serializers, status
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
-from core.users.models import Membership
+from core.users.models import Membership, UserType
+from modules.academics.models import GradeClass
 from .models import ResponsibilityAssignmentHistory, SecurityPolicy, StaffResponsibilityAssignment, WorkDivision
 from .serializers import (
     CreateResponsibilitySerializer,
@@ -13,7 +15,16 @@ from .serializers import (
     SecurityPolicySerializer,
     StaffResponsibilitySerializer,
 )
-from .services import assign_staff_responsibility, revoke_staff_responsibility, update_security_policy
+from .services import (
+    ASSIGNABLE_TEACHER_MODULE_IDS,
+    assign_staff_responsibility,
+    get_active_class_scope,
+    get_active_teacher_modules,
+    revoke_staff_responsibility,
+    set_delegated_class_scope,
+    set_delegated_teacher_modules,
+    update_security_policy,
+)
 
 
 class ResponsibilityListCreateView(APIView):
@@ -108,3 +119,174 @@ class SecurityPolicyView(APIView):
             validated_data=serializer.validated_data,
         )
         return Response({"success": True, "policy": SecurityPolicySerializer(updated).data})
+
+
+# ─── Class-Scope & Teacher Module Delegation (Admin + Executive) ─────────────
+
+
+class IsSchoolAdminOrExecutive(BasePermission):
+    message = "Only School Administrators or Executives can manage class and module delegation."
+
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        membership = resolve_user_tenant_context(request, require_school=True)
+        return bool(membership and membership.user_type in (UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE))
+
+
+class DelegationUpdateSerializer(serializers.Serializer):
+    all_classes = serializers.BooleanField(required=False)
+    grade_class_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
+    section_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
+    teacher_modules = serializers.ListField(
+        child=serializers.CharField(max_length=40),
+        required=False,
+        allow_null=True,
+    )
+
+
+class DelegationTargetsView(APIView):
+    """
+    Lists delegatable memberships + assignable classes/sections scoped to what the actor can see.
+    - SCHOOL_ADMIN: sees Executives & Teachers + all school classes/sections.
+    - SCHOOL_EXECUTIVE: sees Teachers only + ONLY classes/sections the Executive can view.
+    """
+
+    permission_classes = [IsSchoolAdminOrExecutive]
+
+    def get(self, request):
+        actor = resolve_user_tenant_context(request, require_school=True)
+        is_admin = actor.user_type == UserType.SCHOOL_ADMIN
+
+        target_types = [UserType.SCHOOL_EXECUTIVE, UserType.STAFF] if is_admin else [UserType.STAFF]
+        memberships_qs = (
+            Membership.objects.select_related("user")
+            .filter(school=request.school, user_type__in=target_types, is_active=True)
+            .order_by("user_type", "user__full_name")
+        )
+
+        actor_scope = None if is_admin else get_active_class_scope(request.school.id, actor)
+        allowed_grade_set = set(actor_scope["grade_class_ids"]) if actor_scope is not None else None
+        allowed_sec_set = set(actor_scope["section_ids"]) if actor_scope is not None else None
+
+        classes_qs = (
+            GradeClass.objects.filter(school=request.school)
+            .prefetch_related("sections")
+            .order_by("display_order", "numeric_grade", "name")
+        )
+        assignable_classes = []
+        for gc in classes_qs:
+            gid = str(gc.id)
+            grade_visible = allowed_grade_set is None or gid in allowed_grade_set
+            sections_payload = []
+            for sec in gc.sections.all().order_by("name"):
+                sid = str(sec.id)
+                sec_visible = grade_visible or (allowed_sec_set is not None and sid in allowed_sec_set)
+                if sec_visible:
+                    sections_payload.append({"id": sid, "name": sec.name, "code": sec.code})
+            if grade_visible or sections_payload:
+                assignable_classes.append(
+                    {
+                        "id": gid,
+                        "name": gc.name,
+                        "code": gc.code,
+                        "can_assign_whole_class": grade_visible,
+                        "sections": sections_payload,
+                    }
+                )
+
+        targets = []
+        for m in memberships_qs:
+            scope = get_active_class_scope(request.school.id, m)
+            teacher_mods = (
+                get_active_teacher_modules(request.school.id, m)
+                if m.user_type == UserType.STAFF
+                else None
+            )
+            targets.append(
+                {
+                    "membership_id": str(m.id),
+                    "user_id": str(m.user_id),
+                    "full_name": m.user.full_name,
+                    "email": m.user.email,
+                    "user_type": m.user_type,
+                    "class_scope": (
+                        {
+                            "restricted": False,
+                            "grade_class_ids": [],
+                            "section_ids": [],
+                        }
+                        if scope is None and m.user_type == UserType.SCHOOL_EXECUTIVE
+                        else (
+                            {
+                                "restricted": True,
+                                "grade_class_ids": [],
+                                "section_ids": [],
+                            }
+                            if scope is None
+                            else {
+                                "restricted": True,
+                                "grade_class_ids": scope["grade_class_ids"],
+                                "section_ids": scope["section_ids"],
+                            }
+                        )
+                    ),
+                    "teacher_modules": teacher_mods,
+                }
+            )
+
+        return Response(
+            {
+                "success": True,
+                "actor_role": actor.user_type,
+                "actor_restricted": actor_scope is not None,
+                "targets": targets,
+                "assignable_classes": assignable_classes,
+                "assignable_teacher_modules": list(ASSIGNABLE_TEACHER_MODULE_IDS),
+            }
+        )
+
+
+class DelegationUpdateView(APIView):
+    permission_classes = [IsSchoolAdminOrExecutive]
+    serializer_class = DelegationUpdateSerializer
+
+    def put(self, request, membership_id):
+        actor = resolve_user_tenant_context(request, require_school=True)
+        target = get_object_or_404(Membership, id=membership_id, school=request.school, is_active=True)
+        serializer = DelegationUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        updated_scope = None
+        if any(k in data for k in ("all_classes", "grade_class_ids", "section_ids")):
+            updated_scope = set_delegated_class_scope(
+                school=request.school,
+                actor_membership=actor,
+                target_membership=target,
+                all_classes=bool(data.get("all_classes", False)),
+                grade_class_ids=[str(x) for x in data.get("grade_class_ids", [])],
+                section_ids=[str(x) for x in data.get("section_ids", [])],
+            )
+
+        updated_modules = None
+        if "teacher_modules" in data:
+            updated_modules = set_delegated_teacher_modules(
+                school=request.school,
+                actor_membership=actor,
+                target_membership=target,
+                allowed_modules=data.get("teacher_modules"),
+            )
+
+        return Response(
+            {
+                "success": True,
+                "membership_id": str(target.id),
+                "class_scope": updated_scope
+                if updated_scope is not None
+                else get_active_class_scope(request.school.id, target),
+                "teacher_modules": updated_modules
+                if "teacher_modules" in data
+                else get_active_teacher_modules(request.school.id, target),
+            }
+        )

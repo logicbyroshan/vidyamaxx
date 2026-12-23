@@ -7,10 +7,10 @@ from rest_framework.views import APIView
 
 from common.permissions import HasWorkDivisionAccess, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
 from core.permissions.models import StaffResponsibilityAssignment, WorkDivision
+from core.permissions.services import get_active_class_scope
 from core.users.models import UserType
 from django.utils import timezone
 from modules.academics.models import AcademicSession, GradeClass, Section
-from modules.timetable.models import TimetableEntry
 from .models import Student, StudentDossierFieldConfig, StudentLifecycleEvent
 from .serializers import (
     LifecycleActionSerializer,
@@ -27,53 +27,37 @@ from .services import (
 )
 
 
-def _scope_students_for_teacher(qs, request, membership):
-    """Restrict STAFF (Teacher) student visibility strictly to their own assigned classes/sections/students."""
-    teacher_name = (getattr(request.user, "full_name", "") or "").strip()
-    class_labels = set()
+def _scope_students_for_membership(qs, request, membership):
+    """
+    Strict student class/section visibility:
+      - SCHOOL_ADMIN / Platform: all students in school.
+      - SCHOOL_EXECUTIVE: DEFAULT all students when no class_scope assignment exists;
+        otherwise strictly restricted to assigned grade_class_ids / section_ids.
+      - STAFF (Teacher): DEFAULT NO students when no class_scope assignment exists;
+        otherwise strictly restricted to assigned grade_class_ids / section_ids.
+    """
+    if membership.user_type not in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE):
+        return qs
 
-    tt_qs = TimetableEntry.objects.for_school(request.school.id)
-    tt_filter = Q(created_by_id=membership.user_id)
-    if teacher_name:
-        tt_filter |= Q(teacher_name__iexact=teacher_name)
-    for lbl in tt_qs.filter(tt_filter).values_list("class_section_label", flat=True):
-        if lbl and lbl.strip():
-            raw = lbl.strip()
-            class_labels.add(raw)
-            if raw.lower().startswith("class "):
-                class_labels.add(raw[6:].strip())
-            else:
-                class_labels.add(f"Class {raw}")
+    scope = get_active_class_scope(request.school.id, membership)
+    if scope is None:
+        return qs if membership.user_type == UserType.SCHOOL_EXECUTIVE else qs.none()
 
-    now = timezone.now()
-    assignments = StaffResponsibilityAssignment.objects.filter(
-        school=request.school,
-        membership=membership,
-        revoked_at__isnull=True,
-    ).filter(Q(valid_from__isnull=True) | Q(valid_from__lte=now)).filter(
-        Q(valid_until__isnull=True) | Q(valid_until__gt=now)
-    )
-    grade_ids = set()
-    section_ids = set()
-    student_ids = set()
-    for a in assignments:
-        grade_ids.update(a.grade_class_ids or [])
-        section_ids.update(a.section_ids or [])
-        student_ids.update(a.student_ids or [])
+    grade_ids = scope["grade_class_ids"]
+    section_ids = scope["section_ids"]
+    if not grade_ids and not section_ids:
+        return qs.none()
 
     scope_q = Q()
-    if teacher_name:
-        scope_q |= Q(class_teacher_name__iexact=teacher_name)
-    for lbl in class_labels:
-        scope_q |= Q(class_section_label__iexact=lbl)
     if grade_ids:
-        scope_q |= Q(current_grade_class_id__in=list(grade_ids))
+        scope_q |= Q(current_grade_class_id__in=grade_ids)
     if section_ids:
-        scope_q |= Q(current_section_id__in=list(section_ids))
-    if student_ids:
-        scope_q |= Q(id__in=list(student_ids))
+        scope_q |= Q(current_section_id__in=section_ids)
+    return qs.filter(scope_q)
 
-    return qs.filter(scope_q) if scope_q else qs.none()
+
+# Backwards-compatible alias used by modules.attendance.views
+_scope_students_for_teacher = _scope_students_for_membership
 
 
 class StudentListCreateView(APIView):
@@ -86,9 +70,9 @@ class StudentListCreateView(APIView):
     @extend_schema(operation_id="v1_students_list")
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        qs = Student.objects.for_school(request.school.id)
-        if membership.user_type == UserType.STAFF:
-            qs = _scope_students_for_teacher(qs, request, membership)
+        qs = _scope_students_for_membership(
+            Student.objects.for_school(request.school.id), request, membership
+        )
 
         status_param = request.query_params.get("status")
         if status_param:
@@ -140,9 +124,9 @@ class StudentDetailView(APIView):
     permission_classes = [HasWorkDivisionAccess]
 
     def _get_student(self, request, pk, membership):
-        qs = Student.objects.filter(school=request.school)
-        if membership.user_type == UserType.STAFF:
-            qs = _scope_students_for_teacher(qs, request, membership)
+        qs = _scope_students_for_membership(
+            Student.objects.filter(school=request.school), request, membership
+        )
         return get_object_or_404(qs, id=pk)
 
     def get(self, request, pk):

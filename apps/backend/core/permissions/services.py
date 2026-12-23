@@ -2,7 +2,9 @@
 VidyaFloww Responsibility Assignment & Security Policy Services
 """
 
+import json
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
 
@@ -14,6 +16,27 @@ from .models import (
     ResponsibilityAssignmentHistory,
     SecurityPolicy,
     StaffResponsibilityAssignment,
+    WorkDivision,
+)
+
+CLASS_SCOPE_SUBMODULE = "class_scope"
+TEACHER_MODULES_SUBMODULE = "teacher_modules"
+
+ASSIGNABLE_TEACHER_MODULE_IDS = (
+    "students",
+    "attendance",
+    "timetable",
+    "academics",
+    "teaching",
+    "homework",
+    "examinations",
+    "online-exams",
+    "communication",
+    "leave",
+    "tasks",
+    "complaints",
+    "surveys",
+    "reports",
 )
 
 
@@ -165,3 +188,343 @@ def update_security_policy(*, school, actor_membership: Membership, validated_da
         metadata=validated_data,
     )
     return policy
+
+
+def _active_assignments_qs(school_id, membership_id, *, work_division: str, submodule_code: str):
+    now = timezone.now()
+    return (
+        StaffResponsibilityAssignment.objects.filter(
+            school_id=school_id,
+            membership_id=membership_id,
+            work_division=work_division,
+            submodule_code=submodule_code,
+            revoked_at__isnull=True,
+        )
+        .filter(Q(valid_from__isnull=True) | Q(valid_from__lte=now))
+        .filter(Q(valid_until__isnull=True) | Q(valid_until__gt=now))
+        .order_by("-created_at")
+    )
+
+
+def get_active_class_scope(school_id, membership: Membership) -> dict | None:
+    """
+    Returns None when no explicit class-scope assignment exists:
+      - For SCHOOL_EXECUTIVE: None means DEFAULT ALL STUDENTS.
+      - For STAFF (Teacher): None means DEFAULT NO STUDENTS.
+    When an assignment exists, returns {"grade_class_ids": [...], "section_ids": [...]}.
+    """
+    assignment = _active_assignments_qs(
+        school_id,
+        membership.id,
+        work_division=WorkDivision.STUDENTS,
+        submodule_code=CLASS_SCOPE_SUBMODULE,
+    ).first()
+    if assignment is None:
+        return None
+    return {
+        "grade_class_ids": [str(x) for x in (assignment.grade_class_ids or [])],
+        "section_ids": [str(x) for x in (assignment.section_ids or [])],
+    }
+
+
+def get_active_teacher_modules(school_id, membership: Membership) -> list[str] | None:
+    """
+    Returns None when teacher uses default teacher modules, or an explicit allowlist of module IDs.
+    """
+    assignment = _active_assignments_qs(
+        school_id,
+        membership.id,
+        work_division=WorkDivision.SCHOOL_ADMINISTRATION,
+        submodule_code=TEACHER_MODULES_SUBMODULE,
+    ).first()
+    if assignment is None:
+        return None
+    try:
+        parsed = json.loads(assignment.notes or "{}")
+        mods = parsed.get("allowed_modules")
+        if isinstance(mods, list):
+            allowed_set = set(ASSIGNABLE_TEACHER_MODULE_IDS)
+            return [str(m) for m in mods if str(m) in allowed_set]
+    except (ValueError, TypeError):
+        pass
+    return None
+
+
+@transaction.atomic
+def set_delegated_class_scope(
+    *,
+    school,
+    actor_membership: Membership,
+    target_membership: Membership,
+    all_classes: bool,
+    grade_class_ids: list[str],
+    section_ids: list[str],
+) -> dict:
+    """
+    Assign or reset student class/section visibility with strict anti-escalation guards:
+      - SCHOOL_ADMIN can configure SCHOOL_EXECUTIVE or STAFF (including all_classes=True).
+      - SCHOOL_EXECUTIVE can configure ONLY STAFF, and CANNOT assign classes/sections they cannot see.
+    """
+    from modules.academics.models import GradeClass, Section
+
+    if target_membership.school_id != school.id:
+        raise VidyaFlowError(
+            message="Target membership does not belong to the active school.",
+            code="CROSS_SCHOOL_MEMBERSHIP",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    is_admin = actor_membership.user_type == UserType.SCHOOL_ADMIN
+    is_exec = actor_membership.user_type == UserType.SCHOOL_EXECUTIVE
+    if not (is_admin or is_exec):
+        raise VidyaFlowError(
+            message="Only School Admin or Executive can delegate student class access.",
+            code="PERMISSION_DENIED",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    if is_exec and target_membership.user_type != UserType.STAFF:
+        raise VidyaFlowError(
+            message="Executives can only assign class access to Teachers.",
+            code="PERMISSION_DENIED",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    if target_membership.user_type not in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE):
+        raise VidyaFlowError(
+            message="Class scope can only be configured for Executive or Teacher accounts.",
+            code="INVALID_TARGET_USER_TYPE",
+        )
+
+    # Validate submitted IDs belong to this school
+    clean_grade_ids = sorted(set(str(g) for g in grade_class_ids if g))
+    clean_section_ids = sorted(set(str(s) for s in section_ids if s))
+
+    if clean_grade_ids:
+        valid_grades = set(
+            str(x)
+            for x in GradeClass.objects.filter(school=school, id__in=clean_grade_ids).values_list("id", flat=True)
+        )
+        if valid_grades != set(clean_grade_ids):
+            raise VidyaFlowError(
+                message="One or more classes do not belong to the active school.",
+                code="VALIDATION_ERROR",
+            )
+
+    sec_map: dict[str, str] = {}
+    if clean_section_ids:
+        for sid, gid in Section.objects.filter(school=school, id__in=clean_section_ids).values_list(
+            "id", "grade_class_id"
+        ):
+            sec_map[str(sid)] = str(gid)
+        if set(sec_map.keys()) != set(clean_section_ids):
+            raise VidyaFlowError(
+                message="One or more sections do not belong to the active school.",
+                code="VALIDATION_ERROR",
+            )
+
+    # Anti-escalation: restricted Executive CANNOT grant all_classes or classes/sections outside their own scope
+    if is_exec:
+        actor_scope = get_active_class_scope(school.id, actor_membership)
+        if all_classes and actor_scope is not None:
+            raise VidyaFlowError(
+                message="You cannot grant unrestricted access when your own class scope is restricted.",
+                code="CLASS_SCOPE_ESCALATION",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        if actor_scope is not None:
+            allowed_grades = set(actor_scope["grade_class_ids"])
+            allowed_sections = set(actor_scope["section_ids"])
+            for gid in clean_grade_ids:
+                if gid not in allowed_grades:
+                    raise VidyaFlowError(
+                        message="You cannot assign a class that you do not have access to view.",
+                        code="CLASS_SCOPE_ESCALATION",
+                        status_code=status.HTTP_403_FORBIDDEN,
+                    )
+            for sid in clean_section_ids:
+                parent_gid = sec_map.get(sid)
+                if sid not in allowed_sections and parent_gid not in allowed_grades:
+                    raise VidyaFlowError(
+                        message="You cannot assign a section that you do not have access to view.",
+                        code="CLASS_SCOPE_ESCALATION",
+                        status_code=status.HTTP_403_FORBIDDEN,
+                    )
+
+    # Revoke any previous class_scope assignment(s)
+    prev_qs = StaffResponsibilityAssignment.objects.filter(
+        school=school,
+        membership=target_membership,
+        work_division=WorkDivision.STUDENTS,
+        submodule_code=CLASS_SCOPE_SUBMODULE,
+        revoked_at__isnull=True,
+    )
+    now = timezone.now()
+    for prev in prev_qs:
+        prev.revoked_at = now
+        prev.revoked_by_id = actor_membership.user_id
+        prev.save(update_fields=["revoked_at", "revoked_by_id", "updated_at"])
+
+    if all_classes:
+        if target_membership.user_type == UserType.SCHOOL_EXECUTIVE:
+            # Removing restriction restores Executive's default ALL STUDENTS access
+            result = {"restricted": False, "grade_class_ids": [], "section_ids": []}
+        else:
+            # For STAFF, grant every grade class currently visible to the actor
+            if is_admin:
+                all_gids = [
+                    str(x) for x in GradeClass.objects.filter(school=school).values_list("id", flat=True)
+                ]
+                all_sids = []
+            else:
+                actor_scope = get_active_class_scope(school.id, actor_membership)
+                if actor_scope is None:
+                    all_gids = [
+                        str(x) for x in GradeClass.objects.filter(school=school).values_list("id", flat=True)
+                    ]
+                    all_sids = []
+                else:
+                    all_gids = actor_scope["grade_class_ids"]
+                    all_sids = actor_scope["section_ids"]
+            assignment = StaffResponsibilityAssignment.objects.create(
+                school=school,
+                created_by_id=actor_membership.user_id,
+                granted_by_id=actor_membership.user_id,
+                membership=target_membership,
+                work_division=WorkDivision.STUDENTS,
+                submodule_code=CLASS_SCOPE_SUBMODULE,
+                actions=["view"],
+                grade_class_ids=all_gids,
+                section_ids=all_sids,
+                valid_from=now,
+                notes="Assigned all permitted classes",
+            )
+            ResponsibilityAssignmentHistory.objects.create(
+                school_id=school.id,
+                assignment_id=assignment.id,
+                membership_id=target_membership.id,
+                event_type=ResponsibilityAssignmentHistory.EventType.GRANTED,
+                actor_user_id=actor_membership.user_id,
+                snapshot_json=_snapshot(assignment),
+            )
+            result = {"restricted": True, "grade_class_ids": all_gids, "section_ids": all_sids}
+    else:
+        assignment = StaffResponsibilityAssignment.objects.create(
+            school=school,
+            created_by_id=actor_membership.user_id,
+            granted_by_id=actor_membership.user_id,
+            membership=target_membership,
+            work_division=WorkDivision.STUDENTS,
+            submodule_code=CLASS_SCOPE_SUBMODULE,
+            actions=["view"],
+            grade_class_ids=clean_grade_ids,
+            section_ids=clean_section_ids,
+            valid_from=now,
+            notes="Delegated student class scope",
+        )
+        ResponsibilityAssignmentHistory.objects.create(
+            school_id=school.id,
+            assignment_id=assignment.id,
+            membership_id=target_membership.id,
+            event_type=ResponsibilityAssignmentHistory.EventType.GRANTED,
+            actor_user_id=actor_membership.user_id,
+            snapshot_json=_snapshot(assignment),
+        )
+        result = {"restricted": True, "grade_class_ids": clean_grade_ids, "section_ids": clean_section_ids}
+
+    record_audit_event(
+        school_id=school.id,
+        tenant_id=school.tenant_id,
+        actor_user_id=actor_membership.user_id,
+        actor_name=actor_membership.user.full_name,
+        actor_role_label=actor_membership.user_type,
+        category="Permissions",
+        action="CLASS_SCOPE_UPDATED",
+        target_type="Membership",
+        target_id=str(target_membership.id),
+        metadata={"target_role": target_membership.user_type, "all_classes": all_classes, **result},
+    )
+    return result
+
+
+@transaction.atomic
+def set_delegated_teacher_modules(
+    *,
+    school,
+    actor_membership: Membership,
+    target_membership: Membership,
+    allowed_modules: list[str] | None,
+) -> list[str] | None:
+    """
+    Add or remove Teacher (STAFF) modules. None resets to default teacher modules.
+    Callable by SCHOOL_ADMIN and SCHOOL_EXECUTIVE.
+    """
+    if target_membership.school_id != school.id:
+        raise VidyaFlowError(
+            message="Target membership does not belong to the active school.",
+            code="CROSS_SCHOOL_MEMBERSHIP",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    if actor_membership.user_type not in (UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE):
+        raise VidyaFlowError(
+            message="Only School Admin or Executive can assign teacher modules.",
+            code="PERMISSION_DENIED",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    if target_membership.user_type != UserType.STAFF:
+        raise VidyaFlowError(
+            message="Module assignment overrides apply only to Teacher (STAFF) accounts.",
+            code="INVALID_TARGET_USER_TYPE",
+        )
+
+    prev_qs = StaffResponsibilityAssignment.objects.filter(
+        school=school,
+        membership=target_membership,
+        work_division=WorkDivision.SCHOOL_ADMINISTRATION,
+        submodule_code=TEACHER_MODULES_SUBMODULE,
+        revoked_at__isnull=True,
+    )
+    now = timezone.now()
+    for prev in prev_qs:
+        prev.revoked_at = now
+        prev.revoked_by_id = actor_membership.user_id
+        prev.save(update_fields=["revoked_at", "revoked_by_id", "updated_at"])
+
+    result: list[str] | None = None
+    if allowed_modules is not None:
+        valid_set = set(ASSIGNABLE_TEACHER_MODULE_IDS)
+        clean_mods = sorted(set(str(m) for m in allowed_modules if str(m) in valid_set))
+        assignment = StaffResponsibilityAssignment.objects.create(
+            school=school,
+            created_by_id=actor_membership.user_id,
+            granted_by_id=actor_membership.user_id,
+            membership=target_membership,
+            work_division=WorkDivision.SCHOOL_ADMINISTRATION,
+            submodule_code=TEACHER_MODULES_SUBMODULE,
+            actions=["view"],
+            valid_from=now,
+            notes=json.dumps({"allowed_modules": clean_mods}),
+        )
+        ResponsibilityAssignmentHistory.objects.create(
+            school_id=school.id,
+            assignment_id=assignment.id,
+            membership_id=target_membership.id,
+            event_type=ResponsibilityAssignmentHistory.EventType.GRANTED,
+            actor_user_id=actor_membership.user_id,
+            snapshot_json=_snapshot(assignment),
+        )
+        result = clean_mods
+
+    record_audit_event(
+        school_id=school.id,
+        tenant_id=school.tenant_id,
+        actor_user_id=actor_membership.user_id,
+        actor_name=actor_membership.user.full_name,
+        actor_role_label=actor_membership.user_type,
+        category="Permissions",
+        action="TEACHER_MODULES_UPDATED",
+        target_type="Membership",
+        target_id=str(target_membership.id),
+        metadata={"allowed_modules": result},
+    )
+    return result
