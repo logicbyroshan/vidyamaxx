@@ -420,20 +420,27 @@ export function NotesPanel({
         nextLocal[code] = { mode: 'formatted', body: bodyText };
       } else if (uploadedDataUrl) {
         nextLocal[code] = { mode: 'pdf', fileName: uploadedFileName || `${title.trim()}.pdf`, dataUrl: uploadedDataUrl };
+      } else {
+        delete nextLocal[code];
       }
       setLocalMap(nextLocal);
+      let savedLocally = true;
       try {
         writeLocalNotesMap(schoolId, nextLocal);
       } catch {
-        // Storage quota warning ignored gracefully
+        savedLocally = false;
       }
 
       await loadNotes();
       onCloseDrawer();
       addNotification({
-        title: editingNote ? t('Note Updated', 'नोट अपडेट हुआ') : t('Note Saved & Shared', 'नोट सेव और साझा हुआ'),
-        description: `${title.trim()} (${classLabel})`,
-        type: 'success',
+        title: editingNote ? t('Note Updated', 'नोट अपडेट हुआ') : t('Note Saved', 'नोट सेव हुआ'),
+        description: nextLocal[code]
+          ? savedLocally
+            ? t('The note content is saved in this browser.', 'नोट की सामग्री इस ब्राउज़र में सेव है।')
+            : t('Browser storage is full or unavailable. The note content may be lost on reload.', 'ब्राउज़र स्टोरेज उपलब्ध नहीं है। रीफ़्रेश करने पर सामग्री खो सकती है।')
+          : `${title.trim()} (${classLabel})`,
+        type: savedLocally ? 'success' : 'warning',
       });
       resetForm('create');
     } catch (err) {
@@ -491,8 +498,8 @@ export function NotesPanel({
           icon={<FileText className="h-5 w-5" />}
           title={t('No Study Notes Yet', 'अभी कोई नोट्स नहीं हैं')}
           description={t(
-            'Create formatted study notes & export as PDF, or upload PDF notes to share with your class.',
-            'फ़ॉर्मेट किए गए नोट्स बनाकर PDF एक्सपोर्ट करें, या PDF अपलोड करके साझा करें।',
+            'Create and export formatted notes, keep a PDF on this device, or save a document link.',
+            'नोट्स बनाकर PDF एक्सपोर्ट करें, PDF इस डिवाइस पर रखें, या दस्तावेज़ लिंक सेव करें।',
           )}
           primaryAction={{
             label: t('Create / Upload Note', 'नोट बनाएं / अपलोड करें'),

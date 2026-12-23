@@ -4,7 +4,7 @@ VidyaFloww Teaching Workspace, Lesson Plans, Learning Resources & Online Classes
 
 from django.db import models
 from django.utils import timezone
-from common.models import TenantScopedModel
+from common.models import ActiveTenantManager, SoftDeleteMixin, TenantScopedModel
 
 
 class DiscussionEntry(TenantScopedModel):
@@ -69,7 +69,7 @@ class TeachingDiaryEntry(TenantScopedModel):
         ordering = ["-entry_date", "-created_at"]
 
 
-class LearningResource(TenantScopedModel):
+class LearningResource(SoftDeleteMixin, TenantScopedModel):
     """Digital study material & repository item (Work Division #9 Learning Resources)."""
 
     resource_code = models.CharField(max_length=50)
@@ -79,6 +79,7 @@ class LearningResource(TenantScopedModel):
     resource_type = models.CharField(max_length=40, default="PDF Notes")  # PDF Notes | Video | Worksheet
     file_url = models.URLField(blank=True, default="")
     uploaded_by_name = models.CharField(max_length=150, default="Faculty")
+    objects = ActiveTenantManager()
 
     class Meta:
         db_table = "lms_learning_resource"
