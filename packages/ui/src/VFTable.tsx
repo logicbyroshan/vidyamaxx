@@ -314,7 +314,7 @@ export function VFDataTable<T extends Record<string, any>>({
                 value={globalFilter}
                 onChange={handleFilterChange}
                 placeholder={filterPlaceholder || "Search records..."}
-                className="w-full pl-9 pr-3.5 h-8 border border-border rounded-[4px] bg-white hover:bg-slate-50 focus:bg-white text-xs focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none transition-all text-foreground placeholder:text-slate-400 font-medium"
+                className="w-full pl-9 pr-3.5 h-8 border border-border rounded-[4px] bg-white hover:bg-slate-50 focus:bg-white text-xs focus:border-primary focus:outline-none transition-all text-foreground placeholder:text-slate-400 font-medium"
               />
             </div>
           ) : (
@@ -354,7 +354,7 @@ export function VFDataTable<T extends Record<string, any>>({
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => toggleColumn(key)}
-                              className="rounded-xs border-input text-primary focus:ring-primary h-3.5 w-3.5"
+                              className="rounded-xs border-input text-primary focus:outline-none h-3.5 w-3.5"
                             />
                             <span className="truncate">{c.header}</span>
                           </label>

@@ -53,10 +53,10 @@ export const VFInput = React.forwardRef<HTMLInputElement, VFInputProps>(
             type={type}
             ref={ref}
             className={cn(
-              "flex h-9 w-full rounded-[4px] border border-border bg-white px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
+              "flex h-9 w-full rounded-[4px] border border-border bg-white px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
               leftIcon && "pl-9",
               rightIcon && "pr-9",
-              error && "border-destructive focus-visible:ring-destructive",
+              error && "border-destructive focus-visible:border-destructive",
               className
             )}
             {...props}
@@ -95,8 +95,8 @@ export const VFTextarea = React.forwardRef<HTMLTextAreaElement, VFTextareaProps>
           id={inputId}
           ref={ref}
           className={cn(
-            "flex min-h-[56px] w-full rounded-[4px] border border-border bg-white px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
-            error && "border-destructive focus-visible:ring-destructive",
+            "flex min-h-[56px] w-full rounded-[4px] border border-border bg-white px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
+            error && "border-destructive focus-visible:border-destructive",
             className
           )}
           {...props}
@@ -512,8 +512,8 @@ export const VFCheckbox = React.forwardRef<HTMLInputElement, VFCheckboxProps>(
               type="checkbox"
               ref={ref}
               className={cn(
-                "h-3.5 w-3.5 rounded border-border/70 text-primary focus:ring-primary/20 cursor-pointer transition-colors bg-muted/40",
-                error && "border-destructive focus:ring-destructive",
+                "h-3.5 w-3.5 rounded border-border/70 text-primary cursor-pointer transition-colors bg-muted/40 focus:outline-none",
+                error && "border-destructive",
                 className
               )}
               {...props}
@@ -590,7 +590,7 @@ export const VFSwitch = React.forwardRef<HTMLInputElement, VFSwitchProps>(
               role="switch"
               aria-checked={checked}
               className={cn(
-                "w-8 h-[18px] bg-muted rounded-full transition-colors cursor-pointer relative border border-border/70 outline-none focus-visible:ring-1 focus-visible:ring-primary/40",
+                "w-8 h-[18px] bg-muted rounded-full transition-colors cursor-pointer relative border border-border/70 outline-none",
                 checked && "bg-primary border-primary",
                 error && "border-destructive"
               )}

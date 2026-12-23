@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 export type AdmissionFieldTarget = 'application' | 'enquiry';
-export type AdmissionFieldType = 'text' | 'email' | 'tel' | 'number' | 'date' | 'textarea' | 'select';
+export type AdmissionFieldType = 'text' | 'email' | 'tel' | 'number' | 'date' | 'textarea' | 'select' | 'photo';
 
 export interface AdmissionFieldConfig {
   key: string;
@@ -18,6 +18,25 @@ export interface AdmissionFieldConfig {
   options?: string[];
 }
 
+export interface AdmissionDocumentConfig {
+  key: string;
+  label: string;
+  labelHi: string;
+  enabled: boolean;
+  required: boolean;
+  isCustom?: boolean;
+}
+
+export const DEFAULT_ADMISSION_DOCUMENTS: AdmissionDocumentConfig[] = [
+  { key: 'birth_cert', label: 'Birth Certificate', labelHi: 'जन्म प्रमाण पत्र', enabled: true, required: true },
+  { key: 'photos', label: 'Passport-Size Photographs (2)', labelHi: 'पासपोर्ट फ़ोटो (2)', enabled: true, required: true },
+  { key: 'aadhaar', label: 'Student Aadhaar / ID Proof', labelHi: 'छात्र आधार / पहचान पत्र', enabled: true, required: false },
+  { key: 'tc', label: 'Transfer Certificate (TC)', labelHi: 'स्थानांतरण प्रमाण पत्र (TC)', enabled: true, required: false },
+  { key: 'report_card', label: 'Previous Report Card', labelHi: 'पिछली अंकतालिका', enabled: true, required: false },
+  { key: 'category_cert', label: 'Category / Caste Certificate', labelHi: 'जाति / श्रेणी प्रमाण पत्र', enabled: false, required: false },
+  { key: 'address_proof', label: 'Parent Address Proof', labelHi: 'अभिभावक पता प्रमाण', enabled: true, required: false },
+];
+
 export const DEFAULT_ADMISSION_FIELDS: AdmissionFieldConfig[] = [
   // ── APPLICATION: Core (Locked) ─────────────────────────────────────────────
   { key: 'application_number', label: 'Application Number', labelHi: 'आवेदन क्रमांक', target: 'application', section: 'candidate', type: 'text', enabled: true, required: true, locked: true, placeholder: 'APP-2026-102' },
@@ -27,7 +46,8 @@ export const DEFAULT_ADMISSION_FIELDS: AdmissionFieldConfig[] = [
   { key: 'primary_guardian_name', label: 'Guardian Name', labelHi: 'अभिभावक का नाम', target: 'application', section: 'guardian', type: 'text', enabled: true, required: true, locked: true, placeholder: 'Rajesh Gupta' },
   { key: 'guardian_phone', label: 'Guardian Phone', labelHi: 'अभिभावक फ़ोन', target: 'application', section: 'guardian', type: 'tel', enabled: true, required: true, locked: true, placeholder: '+91 98100 00000' },
 
-  // ── APPLICATION: Configurable Backend Fields ───────────────────────────────
+  // ── APPLICATION: Configurable Backend & Photo Fields ───────────────────────
+  { key: 'candidate_photo', label: 'Student Photograph', labelHi: 'छात्र फ़ोटो', target: 'application', section: 'candidate', type: 'photo', enabled: true, required: false },
   { key: 'date_of_birth', label: 'Date of Birth', labelHi: 'जन्म तिथि', target: 'application', section: 'candidate', type: 'date', enabled: true, required: true },
   { key: 'gender', label: 'Gender', labelHi: 'लिंग', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, options: ['female', 'male', 'other'] },
   { key: 'blood_group', label: 'Blood Group', labelHi: 'रक्त समूह', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, options: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] },
@@ -56,9 +76,14 @@ export const DEFAULT_ADMISSION_FIELDS: AdmissionFieldConfig[] = [
 ];
 
 const EVENT_NAME = 'vidyafloww:admissions-form-config-changed';
+const DOC_EVENT_NAME = 'vidyafloww:admissions-doc-config-changed';
 
 function storageKey(schoolId: string): string {
   return `vidyafloww:admissions-form-config:${schoolId || 'default'}`;
+}
+
+function docsStorageKey(schoolId: string): string {
+  return `vidyafloww:admissions-docs-config:${schoolId || 'default'}`;
 }
 
 export function loadAdmissionsFormConfig(schoolId: string): AdmissionFieldConfig[] {
@@ -69,12 +94,10 @@ export function loadAdmissionsFormConfig(schoolId: string): AdmissionFieldConfig
     const saved = JSON.parse(raw) as AdmissionFieldConfig[];
     if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_ADMISSION_FIELDS;
 
-    // Merge saved preferences over defaults so new built-in fields always appear cleanly
     const savedMap = new Map(saved.map((f) => [`${f.target}:${f.key}`, f]));
     const mergedDefaults = DEFAULT_ADMISSION_FIELDS.map((def) => {
       const override = savedMap.get(`${def.target}:${def.key}`);
-      if (!override) return def;
-      if (def.locked) return def;
+      if (!override || def.locked) return def;
       return {
         ...def,
         enabled: Boolean(override.enabled),
@@ -98,6 +121,36 @@ export function saveAdmissionsFormConfig(schoolId: string, config: AdmissionFiel
   window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { schoolId } }));
 }
 
+export function loadAdmissionsDocumentsConfig(schoolId: string): AdmissionDocumentConfig[] {
+  if (typeof window === 'undefined') return DEFAULT_ADMISSION_DOCUMENTS;
+  try {
+    const raw = window.localStorage.getItem(docsStorageKey(schoolId));
+    if (!raw) return DEFAULT_ADMISSION_DOCUMENTS;
+    const saved = JSON.parse(raw) as AdmissionDocumentConfig[];
+    if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_ADMISSION_DOCUMENTS;
+    const savedMap = new Map(saved.map((d) => [d.key, d]));
+    const merged = DEFAULT_ADMISSION_DOCUMENTS.map((def) => {
+      const override = savedMap.get(def.key);
+      if (!override) return def;
+      return { ...def, enabled: Boolean(override.enabled), required: Boolean(override.enabled && override.required) };
+    });
+    const custom = saved.filter((d) => d.isCustom);
+    return [...merged, ...custom];
+  } catch {
+    return DEFAULT_ADMISSION_DOCUMENTS;
+  }
+}
+
+export function saveAdmissionsDocumentsConfig(schoolId: string, docs: AdmissionDocumentConfig[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(docsStorageKey(schoolId), JSON.stringify(docs));
+  } catch {
+    // Ignore storage quota errors
+  }
+  window.dispatchEvent(new CustomEvent(DOC_EVENT_NAME, { detail: { schoolId } }));
+}
+
 export function useAdmissionsFormConfig(schoolId: string): [
   AdmissionFieldConfig[],
   (next: AdmissionFieldConfig[]) => void,
@@ -117,15 +170,47 @@ export function useAdmissionsFormConfig(schoolId: string): [
     return () => window.removeEventListener(EVENT_NAME, onChanged);
   }, [schoolId]);
 
-  const update = (next: AdmissionFieldConfig[]) => {
-    setConfig(next);
-    saveAdmissionsFormConfig(schoolId, next);
-  };
+  return [
+    config,
+    (next) => {
+      setConfig(next);
+      saveAdmissionsFormConfig(schoolId, next);
+    },
+    () => {
+      setConfig(DEFAULT_ADMISSION_FIELDS);
+      saveAdmissionsFormConfig(schoolId, DEFAULT_ADMISSION_FIELDS);
+    },
+  ];
+}
 
-  const reset = () => {
-    setConfig(DEFAULT_ADMISSION_FIELDS);
-    saveAdmissionsFormConfig(schoolId, DEFAULT_ADMISSION_FIELDS);
-  };
+export function useAdmissionsDocumentsConfig(schoolId: string): [
+  AdmissionDocumentConfig[],
+  (next: AdmissionDocumentConfig[]) => void,
+  () => void,
+] {
+  const [docs, setDocs] = useState<AdmissionDocumentConfig[]>(() => loadAdmissionsDocumentsConfig(schoolId));
 
-  return [config, update, reset];
+  useEffect(() => {
+    setDocs(loadAdmissionsDocumentsConfig(schoolId));
+    const onChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ schoolId: string }>).detail;
+      if (!detail || detail.schoolId === schoolId) {
+        setDocs(loadAdmissionsDocumentsConfig(schoolId));
+      }
+    };
+    window.addEventListener(DOC_EVENT_NAME, onChanged);
+    return () => window.removeEventListener(DOC_EVENT_NAME, onChanged);
+  }, [schoolId]);
+
+  return [
+    docs,
+    (next) => {
+      setDocs(next);
+      saveAdmissionsDocumentsConfig(schoolId, next);
+    },
+    () => {
+      setDocs(DEFAULT_ADMISSION_DOCUMENTS);
+      saveAdmissionsDocumentsConfig(schoolId, DEFAULT_ADMISSION_DOCUMENTS);
+    },
+  ];
 }
