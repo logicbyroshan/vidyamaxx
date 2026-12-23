@@ -1,12 +1,33 @@
-import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
-import { VFButton, VFCard, VFConfirmDialog, VFPageContainer, VFPageToolbar, cn } from '@vidyafloww/ui';
+import {
+  VFBadge,
+  VFButton,
+  VFConfirmDialog,
+  VFDatePicker,
+  VFDrawer,
+  VFEmptyState,
+  VFInput,
+  VFLoadingTable,
+  VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
+  VFSelect,
+  cn,
+} from '@vidyafloww/ui';
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronRight,
+  Phone,
+  Plus,
+  RefreshCw,
+  UserPlus,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-
-const field =
-  'mt-1 block w-full rounded-[4px] border border-border bg-background px-3 py-2 text-sm';
 
 type TranslateFn = (en: string, hi: string) => string;
 
@@ -22,7 +43,9 @@ function formatApiError(error: unknown, t: TranslateFn, fallback: string): strin
       ? Object.entries(error.errors)
           .flatMap(([key, val]) => {
             const msgs = Array.isArray(val) ? val : [String(val)];
-            return msgs.filter(Boolean).map((m) => (key === 'non_field_errors' ? m : `${key}: ${m}`));
+            return msgs
+              .filter(Boolean)
+              .map((m) => (key === 'non_field_errors' ? m : `${key}: ${m}`));
           })
           .join(' · ')
       : '';
@@ -35,14 +58,6 @@ function formatApiError(error: unknown, t: TranslateFn, fallback: string): strin
     return error.message;
   }
   return fallback;
-}
-
-function trimFormData(form: HTMLFormElement): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of new FormData(form).entries()) {
-    if (typeof v === 'string') out[k] = v.trim();
-  }
-  return out;
 }
 
 type Candidate = {
@@ -58,486 +73,935 @@ type Candidate = {
   guardian_phone?: string;
   stage?: string;
   status?: string;
+  source?: string;
+  admission_number?: string;
+  date_of_birth?: string;
+  gender?: string;
+  created_at?: string;
 };
+
 type Grade = { id: string; name: string; sections: { id: string; name: string }[] };
+
+type StageKey = 'submitted' | 'approved' | 'enrolled';
+
+const STAGE_META: Record<
+  StageKey,
+  { labelEn: string; labelHi: string; variant: 'warning' | 'primary' | 'success' }
+> = {
+  submitted: { labelEn: 'Submitted', labelHi: 'जमा', variant: 'warning' },
+  approved: { labelEn: 'Approved', labelHi: 'स्वीकृत', variant: 'primary' },
+  enrolled: { labelEn: 'Enrolled', labelHi: 'नामांकित', variant: 'success' },
+};
 
 export default function Admissions() {
   const membership = useGlobalStore((s) => s.activeMembership);
   const branch = useGlobalStore((s) => s.activeBranchId);
   return membership?.school_id ? (
-    <Register
+    <AdmissionsWorkspace
       key={[membership.id, branch].join('/')}
       scope={[membership.id, membership.school_id, branch]}
     />
   ) : null;
 }
 
-function Register({ scope }: { scope: (string | null)[] }) {
+function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
   const { lang } = useTranslation();
-  const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
+  const hi = lang === 'hi';
+  const t = (en: string, h: string) => (hi ? h : en);
+  const queryClient = useQueryClient();
   const sessions = useGlobalStore((s) => s.academicSessionRecords);
-  const [applications, setApplications] = useState(true);
-  const [seed, setSeed] = useState<Candidate>();
+
+  const [tab, setTab] = useState<'applications' | 'enquiries'>('applications');
   const [search, setSearch] = useState('');
+  const [stageFilter, setStageFilter] = useState<'all' | StageKey>('all');
+
+  // Slide-over drawers
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createMode, setCreateMode] = useState<'application' | 'enquiry'>('application');
+  const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [enrollErrors, setEnrollErrors] = useState<Record<string, string>>({});
+
+  // Create form controlled state
+  const [refNumber, setRefNumber] = useState('');
+  const [candidateName, setCandidateName] = useState('');
+  const [guardianName, setGuardianName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [appliedGradeLabel, setAppliedGradeLabel] = useState('');
+  const [appliedClassId, setAppliedClassId] = useState('');
+  const [sessionId, setSessionId] = useState('');
+  const [dob, setDob] = useState('');
+  const [gender, setGender] = useState('female');
+  const [relation, setRelation] = useState('Parent');
+
+  // Enroll form controlled state (inside detail drawer)
+  const [admissionNumber, setAdmissionNumber] = useState('');
+  const [sectionId, setSectionId] = useState('');
+  const [houseName, setHouseName] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Confirmation modal (Approve / Enroll)
   const [confirmAction, setConfirmAction] = useState<{
-    form: HTMLFormElement;
     url: string;
     payload: Record<string, string>;
     title: string;
     description: string;
-    confirmText: string;
+    confirmLabel: string;
   } | null>(null);
-  const path = applications ? '/admissions/applications/' : '/admissions/enquiries/';
-  const list = useQuery({
-    queryKey: [path, ...scope],
+
+  const appsQuery = useQuery({
+    queryKey: ['/admissions/applications/', ...scope],
     gcTime: 0,
-    queryFn: async ({ signal }) => extractApiList<Candidate>(await apiClient.get(path, { signal })),
+    queryFn: async ({ signal }) =>
+      extractApiList<Candidate>(await apiClient.get('/admissions/applications/', { signal })),
   });
-  const grades = useQuery({
+
+  const enquiriesQuery = useQuery({
+    queryKey: ['/admissions/enquiries/', ...scope],
+    gcTime: 0,
+    queryFn: async ({ signal }) =>
+      extractApiList<Candidate>(await apiClient.get('/admissions/enquiries/', { signal })),
+  });
+
+  const gradesQuery = useQuery({
     queryKey: ['admission-grades', ...scope],
     queryFn: async ({ signal }) =>
       extractApiList<Grade>(await apiClient.get('/academics/classes/', { signal })),
   });
-  const save = useMutation({
-    mutationFn: async ({
-      form,
-      url,
-      payload,
-    }: {
-      form: HTMLFormElement;
-      url: string;
-      payload: Record<string, string>;
-    }) => {
-      const body: Record<string, string> = { ...payload };
-      if (body.applied_class) {
-        const gradeName = grades.data?.find((g) => g.id === body.applied_class)?.name;
-        if (gradeName) body.applied_grade_label = gradeName;
-      }
-      if (url.endsWith('/enroll/')) {
-        if (!body.section_id) delete body.section_id;
-        if (!body.house_name) delete body.house_name;
-      }
-      await apiClient.post(url, body);
-      form.reset();
+
+  const refreshAll = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['/admissions/applications/', ...scope] }),
+      queryClient.invalidateQueries({ queryKey: ['/admissions/enquiries/', ...scope] }),
+    ]);
+  };
+
+  const createMutation = useMutation({
+    mutationFn: async ({ url, payload }: { url: string; payload: Record<string, string> }) => {
+      await apiClient.post(url, payload);
     },
     onSuccess: async () => {
-      setSeed(undefined);
       setFormError(null);
-      setEnrollErrors({});
-      await list.refetch();
+      setIsCreateOpen(false);
+      toast.success(
+        createMode === 'application'
+          ? t('Application submitted', 'आवेदन जमा हो गया')
+          : t('Enquiry recorded', 'पूछताछ दर्ज हो गई'),
+      );
+      await refreshAll();
+    },
+    onError: (err) => {
+      setFormError(formatApiError(err, t, t('Could not save record.', 'रिकॉर्ड सेव नहीं हो सका।')));
     },
   });
-  function switchTab(app: boolean, row?: Candidate) {
-    setApplications(app);
-    setSeed(row);
-    setSearch('');
+
+  const stageMutation = useMutation({
+    mutationFn: async ({ url, payload }: { url: string; payload: Record<string, string> }) => {
+      await apiClient.post(url, payload);
+    },
+    onSuccess: async (_d, vars) => {
+      setConfirmAction(null);
+      setActionError(null);
+      setSelectedCandidate(null);
+      toast.success(
+        vars.url.endsWith('/enroll/')
+          ? t('Student enrolled successfully', 'छात्र सफलतापूर्वक नामांकित हुआ')
+          : t('Application approved', 'आवेदन स्वीकृत हो गया'),
+      );
+      await refreshAll();
+    },
+    onError: (err) => {
+      setConfirmAction(null);
+      setActionError(
+        formatApiError(err, t, t('Stage action failed.', 'यह कार्रवाई पूर्ण नहीं हो सकी।')),
+      );
+    },
+  });
+
+  const openCreateDrawer = (mode: 'application' | 'enquiry', seed?: Candidate) => {
+    setCreateMode(mode);
     setFormError(null);
-    setEnrollErrors({});
-    save.reset();
-  }
-  const input = (
-    name: string,
-    label: string,
-    value = '',
-    maxLength = 150,
-    type = 'text',
-    required = true,
-  ) => (
-    <label className="block">
-      {label}
-      <input
-        className={field}
-        type={type}
-        name={name}
-        required={required}
-        defaultValue={value}
-        maxLength={maxLength}
-      />
-    </label>
-  );
-  function validateMainForm(payload: Record<string, string>): string | null {
-    const refNo = applications ? payload.application_number : payload.enquiry_number;
-    if (!refNo) return t('Reference number is required.', 'क्रमांक आवश्यक है।');
-    if (refNo.length > 50)
-      return t('Reference number must be 50 characters or fewer.', 'क्रमांक 50 अक्षरों से अधिक नहीं होना चाहिए।');
-    if (!payload.candidate_name)
-      return t('Candidate name is required.', 'आवेदक का नाम आवश्यक है।');
-    if (payload.candidate_name.length > 150)
-      return t('Candidate name must be 150 characters or fewer.', 'आवेदक का नाम 150 अक्षरों से अधिक नहीं होना चाहिए।');
-    const guardian = applications ? payload.primary_guardian_name : payload.guardian_name;
-    if (!guardian) return t('Guardian name is required.', 'अभिभावक का नाम आवश्यक है।');
-    if (guardian.length > 150)
-      return t('Guardian name must be 150 characters or fewer.', 'अभिभावक का नाम 150 अक्षरों से अधिक नहीं होना चाहिए।');
-    const phone = applications ? payload.guardian_phone : payload.phone;
-    if (!phone) return t('Phone number is required.', 'फ़ोन नंबर आवश्यक है।');
-    if (!/^[+\d\s()-]{7,25}$/.test(phone))
-      return t('Enter a valid phone number (7–25 characters).', 'मान्य फ़ोन नंबर दर्ज करें (7–25 अक्षर)।');
-    if (applications) {
-      if (!payload.academic_session)
-        return t('Please select an academic session.', 'कृपया शैक्षणिक सत्र चुनें।');
-      if (!payload.applied_class)
-        return t('Please select a class.', 'कृपया कक्षा चुनें।');
-      if (!payload.date_of_birth)
-        return t('Date of birth is required.', 'जन्म तिथि आवश्यक है।');
-      const today = new Date().toISOString().slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.date_of_birth) || payload.date_of_birth > today)
-        return t('Enter a valid date of birth not in the future.', 'भविष्य से पहले की मान्य जन्म तिथि दर्ज करें।');
-      if (!['female', 'male', 'other'].includes(payload.gender))
-        return t('Please select a gender.', 'कृपया लिंग चुनें।');
-      if (!payload.primary_guardian_relation)
-        return t('Relationship is required.', 'संबंध आवश्यक है।');
-      if (payload.primary_guardian_relation.length > 30)
-        return t('Relationship must be 30 characters or fewer.', 'संबंध 30 अक्षरों से अधिक नहीं होना चाहिए।');
-    } else {
-      if (!payload.applied_grade_label)
-        return t('Class is required.', 'कक्षा आवश्यक है।');
-      if (payload.applied_grade_label.length > 60)
-        return t('Class must be 60 characters or fewer.', 'कक्षा 60 अक्षरों से अधिक नहीं होनी चाहिए।');
+    const defaultSession = sessions.find((s) => s.is_current)?.id ?? sessions[0]?.id ?? '';
+    setRefNumber('');
+    setCandidateName(seed?.candidate_name || '');
+    setGuardianName(seed?.guardian_name || seed?.primary_guardian_name || '');
+    setPhone(seed?.phone || seed?.guardian_phone || '');
+    setAppliedGradeLabel(seed?.applied_grade_label || '');
+    setAppliedClassId(
+      seed?.applied_class ||
+        gradesQuery.data?.find((g) => g.name === seed?.applied_grade_label)?.id ||
+        '',
+    );
+    setSessionId(defaultSession);
+    setDob('');
+    setGender('female');
+    setRelation('Parent');
+    setIsCreateOpen(true);
+  };
+
+  const openDetailDrawer = (row: Candidate) => {
+    setSelectedCandidate(row);
+    setActionError(null);
+    setAdmissionNumber('');
+    setHouseName('');
+    const matchedGrade = gradesQuery.data?.find(
+      (g) => g.id === row.applied_class || g.name === row.applied_grade_label,
+    );
+    setSectionId(matchedGrade?.sections?.[0]?.id ?? '');
+  };
+
+  const handleCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    const ref = refNumber.trim();
+    const cname = candidateName.trim();
+    const gname = guardianName.trim();
+    const ph = phone.trim();
+
+    if (!ref) return setFormError(t('Reference number is required.', 'क्रमांक आवश्यक है।'));
+    if (!cname) return setFormError(t('Candidate name is required.', 'आवेदक का नाम आवश्यक है।'));
+    if (!gname) return setFormError(t('Guardian name is required.', 'अभिभावक का नाम आवश्यक है।'));
+    if (!/^[+\d\s()-]{7,25}$/.test(ph)) {
+      return setFormError(t('Enter a valid phone number.', 'मान्य फ़ोन नंबर दर्ज करें।'));
     }
-    return null;
-  }
-  const rows = list.data?.filter((r) =>
-    [r.candidate_name, r.application_number, r.enquiry_number, r.applied_grade_label]
-      .join(' ')
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
-  );
+
+    if (createMode === 'application') {
+      if (!sessionId) return setFormError(t('Select an academic session.', 'शैक्षणिक सत्र चुनें।'));
+      if (!appliedClassId) return setFormError(t('Select a class.', 'कक्षा चुनें।'));
+      if (!dob) return setFormError(t('Date of birth is required.', 'जन्म तिथि आवश्यक है।'));
+      const gradeName = gradesQuery.data?.find((g) => g.id === appliedClassId)?.name || appliedGradeLabel;
+      createMutation.mutate({
+        url: '/admissions/applications/',
+        payload: {
+          application_number: ref,
+          candidate_name: cname,
+          primary_guardian_name: gname,
+          guardian_phone: ph,
+          academic_session: sessionId,
+          applied_class: appliedClassId,
+          applied_grade_label: gradeName,
+          date_of_birth: dob,
+          gender,
+          primary_guardian_relation: relation.trim() || 'Parent',
+        },
+      });
+    } else {
+      if (!appliedGradeLabel.trim()) {
+        return setFormError(t('Class label is required.', 'कक्षा का नाम आवश्यक है।'));
+      }
+      createMutation.mutate({
+        url: '/admissions/enquiries/',
+        payload: {
+          enquiry_number: ref,
+          candidate_name: cname,
+          guardian_name: gname,
+          phone: ph,
+          applied_grade_label: appliedGradeLabel.trim(),
+        },
+      });
+    }
+  };
+
+  const apps = appsQuery.data ?? [];
+  const enquiries = enquiriesQuery.data ?? [];
+
+  const q = search.trim().toLowerCase();
+  const filteredApps = useMemo(() => {
+    return apps.filter((r) => {
+      if (stageFilter !== 'all' && (r.stage || 'submitted') !== stageFilter) return false;
+      if (!q) return true;
+      return [
+        r.candidate_name,
+        r.application_number,
+        r.applied_grade_label,
+        r.primary_guardian_name,
+        r.guardian_phone,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [apps, stageFilter, q]);
+
+  const filteredEnquiries = useMemo(() => {
+    if (!q) return enquiries;
+    return enquiries.filter((r) =>
+      [r.candidate_name, r.enquiry_number, r.applied_grade_label, r.guardian_name, r.phone]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [enquiries, q]);
+
+  const counts = useMemo(() => {
+    const submitted = apps.filter((a) => (a.stage || 'submitted') === 'submitted').length;
+    const approved = apps.filter((a) => a.stage === 'approved').length;
+    const enrolled = apps.filter((a) => a.stage === 'enrolled').length;
+    const conversionPct = apps.length > 0 ? Math.round((enrolled / apps.length) * 100) : 0;
+    return { submitted, approved, enrolled, total: apps.length, conversionPct };
+  }, [apps]);
+
+  const columns: StageKey[] = ['submitted', 'approved', 'enrolled'];
+
+  const selectedGrade = selectedCandidate
+    ? gradesQuery.data?.find(
+        (g) => g.id === selectedCandidate.applied_class || g.name === selectedCandidate.applied_grade_label,
+      )
+    : undefined;
+  const availableSections = selectedGrade?.sections ?? [];
+
+  const triggerApprove = (row: Candidate) => {
+    setActionError(null);
+    setConfirmAction({
+      url: `/admissions/applications/${row.id}/approve/`,
+      payload: {},
+      title: t('Approve Application?', 'आवेदन स्वीकृत करें?'),
+      description: `${row.candidate_name} (${row.application_number || row.applied_grade_label})`,
+      confirmLabel: t('Approve', 'स्वीकृत करें'),
+    });
+  };
+
+  const triggerEnroll = (row: Candidate) => {
+    setActionError(null);
+    const adm = admissionNumber.trim();
+    if (!adm) {
+      setActionError(t('Admission number is required.', 'प्रवेश क्रमांक आवश्यक है।'));
+      return;
+    }
+    if (availableSections.length > 0 && !sectionId) {
+      setActionError(t('Please select a section.', 'कृपया अनुभाग चुनें।'));
+      return;
+    }
+    const payload: Record<string, string> = { admission_number: adm };
+    if (sectionId) payload.section_id = sectionId;
+    if (houseName.trim()) payload.house_name = houseName.trim();
+    setConfirmAction({
+      url: `/admissions/applications/${row.id}/enroll/`,
+      payload,
+      title: t('Confirm Enrollment?', 'नामांकन की पुष्टि करें?'),
+      description: `${row.candidate_name} · ${adm}`,
+      confirmLabel: t('Enroll Student', 'नामांकन करें'),
+    });
+  };
+
+  const isLoading = tab === 'applications' ? appsQuery.isPending : enquiriesQuery.isPending;
+
   return (
     <VFPageContainer className="overflow-hidden">
+      {/* Unified CRM Toolbar */}
       <VFPageToolbar>
-        <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
-          <button
-            type="button"
-            disabled={save.isPending}
-            onClick={() => switchTab(false)}
-            className={cn(
-              'h-7 px-3 rounded-[3px] text-xs font-bold transition-colors cursor-pointer',
-              !applications ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
-            )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
+            <button
+              type="button"
+              onClick={() => setTab('applications')}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
+                tab === 'applications'
+                  ? 'bg-white text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <span>{t('Applications Pipeline', 'आवेदन पाइपलाइन')}</span>
+              <span className="rounded-[3px] bg-slate-100 px-1.5 text-[10px] font-mono text-foreground">
+                {apps.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('enquiries')}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
+                tab === 'enquiries'
+                  ? 'bg-white text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <span>{t('Enquiries', 'पूछताछ')}</span>
+              <span className="rounded-[3px] bg-slate-100 px-1.5 text-[10px] font-mono text-foreground">
+                {enquiries.length}
+              </span>
+            </button>
+          </div>
+
+          <VFSearchBar
+            value={search}
+            onChange={(val) => setSearch(val)}
+            onSearch={(val) => setSearch(val)}
+            placeholder={t('Search candidate, ref no., guardian...', 'आवेदक, क्रमांक या अभिभावक खोजें...')}
+            className="w-60 sm:w-64"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            disabled={appsQuery.isFetching || enquiriesQuery.isFetching}
+            leftIcon={
+              <RefreshCw
+                className={cn(
+                  'h-3.5 w-3.5',
+                  (appsQuery.isFetching || enquiriesQuery.isFetching) && 'animate-spin',
+                )}
+              />
+            }
+            onClick={() => void refreshAll()}
           >
-            {t('Enquiries', 'पूछताछ')}
-          </button>
-          <button
-            type="button"
-            disabled={save.isPending}
-            onClick={() => switchTab(true)}
-            className={cn(
-              'h-7 px-3 rounded-[3px] text-xs font-bold transition-colors cursor-pointer',
-              applications ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
-            )}
+            {t('Refresh', 'रिफ़्रेश')}
+          </VFButton>
+          <VFButton
+            size="sm"
+            className="h-8 rounded-[4px] font-bold"
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+            onClick={() => openCreateDrawer(tab === 'applications' ? 'application' : 'enquiry')}
           >
-            {t('Applications', 'आवेदन')}
-          </button>
+            {tab === 'applications'
+              ? t('New Application', 'नया आवेदन')
+              : t('New Enquiry', 'नई पूछताछ')}
+          </VFButton>
         </div>
       </VFPageToolbar>
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
-      {save.isError && (
-        <p role="alert" className="text-destructive">
-          {formatApiError(
-            save.error,
-            t,
-            t(
-              'Could not save. Check your permissions, fields and reference number.',
-              'सहेजना विफल। अनुमति, विवरण और क्रमांक जाँचें।',
-            ),
-          )}
-        </p>
+
+      {/* Funnel Strip (Applications only) */}
+      {tab === 'applications' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-border bg-white px-3 py-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: t('All Stages', 'सभी चरण'), count: counts.total },
+                { id: 'submitted', label: t('Submitted', 'जमा'), count: counts.submitted },
+                { id: 'approved', label: t('Approved', 'स्वीकृत'), count: counts.approved },
+                { id: 'enrolled', label: t('Enrolled', 'नामांकित'), count: counts.enrolled },
+              ] as const
+            ).map((pill, idx) => (
+              <div key={pill.id} className="inline-flex items-center gap-1.5">
+                {idx > 1 && <ChevronRight className="h-3.5 w-3.5 text-slate-300" />}
+                <button
+                  type="button"
+                  onClick={() => setStageFilter(pill.id)}
+                  className={cn(
+                    'h-7 px-2.5 rounded-[4px] border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer',
+                    stageFilter === pill.id
+                      ? 'bg-orange-50 border-orange-300 text-orange-800'
+                      : 'bg-slate-50 border-border text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <span>{pill.label}</span>
+                  <span className="font-mono text-[10px]">{pill.count}</span>
+                </button>
+              </div>
+            ))}
+          </div>
+          <span className="text-[11px] font-semibold text-muted-foreground">
+            {t('Conversion:', 'नामांकन दर:')}{' '}
+            <strong className="font-mono text-emerald-700">{counts.conversionPct}%</strong>
+          </span>
+        </div>
       )}
-      {save.isSuccess && <p role="status">{t('Record saved', 'विवरण सहेजा गया')}</p>}
-      <div className="grid grid-cols-3 gap-4 items-start">
-        <VFCard
-          title={applications ? t('New application', 'नया आवेदन') : t('New enquiry', 'नई पूछताछ')}
-        >
-          <form
-            noValidate
-            key={seed?.id ?? path}
-            className="space-y-3 text-sm"
-            onChange={() => {
-              if (formError) setFormError(null);
-            }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              const payload = trimFormData(form);
-              const err = validateMainForm(payload);
-              if (err) {
-                setFormError(err);
-                return;
+
+      {/* Main Scrollable Content */}
+      <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+        {isLoading ? (
+          <div className="rounded-[4px] border border-border bg-white p-4">
+            <VFLoadingTable rows={5} cols={4} />
+          </div>
+        ) : tab === 'applications' ? (
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
+            {columns.map((stageKey) => {
+              const meta = STAGE_META[stageKey];
+              const colItems = filteredApps.filter((a) => (a.stage || 'submitted') === stageKey);
+              if (stageFilter !== 'all' && stageFilter !== stageKey) {
+                return null;
               }
-              setFormError(null);
-              save.reset();
-              save.mutate({ form, url: path, payload });
-            }}
-          >
-            {input(
-              applications ? 'application_number' : 'enquiry_number',
-              t('Reference number', 'क्रमांक'),
-              '',
-              50,
-            )}
-            {input('candidate_name', t('Candidate name', 'आवेदक का नाम'), seed?.candidate_name)}
-            {input(
-              applications ? 'primary_guardian_name' : 'guardian_name',
-              t('Guardian name', 'अभिभावक का नाम'),
-              seed?.guardian_name,
-            )}
-            {input(
-              applications ? 'guardian_phone' : 'phone',
-              t('Phone', 'फ़ोन'),
-              seed?.phone,
-              25,
-              'tel',
-            )}
-            {applications ? (
-              <>
-                <label className="block">
-                  {t('Session', 'सत्र')}
-                  <select name="academic_session" className={field} required>
-                    <option value="">—</option>
-                    {sessions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block">
-                  {t('Class', 'कक्षा')}
-                  <select
-                    name="applied_class"
-                    className={field}
-                    required
-                    defaultValue={
-                      grades.data?.find((g) => g.name === seed?.applied_grade_label)?.id ?? ''
-                    }
-                  >
-                    <option value="">—</option>
-                    {grades.data?.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {grades.isError && (
-                  <div className="space-y-1">
-                    <p role="alert" className="text-xs text-destructive">
-                      {formatApiError(
-                        grades.error,
-                        t,
-                        t('Could not load classes.', 'कक्षाएँ लोड नहीं हो सकीं।'),
-                      )}
-                    </p>
-                    <VFButton type="button" onClick={() => grades.refetch()}>
-                      {t('Reload classes', 'कक्षाएँ पुनः लोड करें')}
-                    </VFButton>
+              return (
+                <div
+                  key={stageKey}
+                  className={cn(
+                    'rounded-[4px] border border-border bg-slate-50/70 flex flex-col min-h-0 overflow-hidden',
+                    stageFilter !== 'all' && 'lg:col-span-3',
+                  )}
+                >
+                  <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between shrink-0">
+                    <div className="flex items-center gap-2">
+                      <VFBadge variant={meta.variant} className="rounded-[3px] text-[10px] font-bold">
+                        {hi ? meta.labelHi : meta.labelEn}
+                      </VFBadge>
+                      <span className="text-xs font-mono font-bold text-muted-foreground">
+                        {colItems.length}
+                      </span>
+                    </div>
                   </div>
-                )}
-                {input('date_of_birth', t('Date of birth', 'जन्म तिथि'), '', 10, 'date')}
-                <label className="block">
-                  {t('Gender', 'लिंग')}
-                  <select required name="gender" className={field}>
-                    <option value="">—</option>
-                    <option value="female">{t('Female', 'महिला')}</option>
-                    <option value="male">{t('Male', 'पुरुष')}</option>
-                    <option value="other">{t('Other', 'अन्य')}</option>
-                  </select>
-                </label>
-                {input('primary_guardian_relation', t('Relationship', 'संबंध'), '', 30)}
-                <input type="hidden" name="blood_group" value="" />
-              </>
+                  <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 space-y-2">
+                    {colItems.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-muted-foreground rounded-[4px] border border-dashed border-border bg-white/60">
+                        {t('No candidates in this stage', 'इस चरण में कोई आवेदक नहीं')}
+                      </div>
+                    ) : (
+                      colItems.map((row) => {
+                        const phoneVal = row.guardian_phone || row.phone || '';
+                        const guardianVal = row.primary_guardian_name || row.guardian_name || '—';
+                        return (
+                          <div
+                            key={row.id}
+                            onClick={() => openDetailDrawer(row)}
+                            className="p-3 rounded-[4px] border border-border bg-white hover:border-slate-400 transition-colors cursor-pointer space-y-2 shadow-xs"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-xs font-black text-foreground truncate">
+                                  {row.candidate_name}
+                                </p>
+                                <p className="text-[11px] font-mono text-muted-foreground mt-0.5">
+                                  {row.application_number || '—'}
+                                </p>
+                              </div>
+                              <VFBadge variant="outline" className="rounded-[3px] text-[10px] shrink-0">
+                                {row.applied_grade_label || '—'}
+                              </VFBadge>
+                            </div>
+                            <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2 text-[11px]">
+                              <span className="text-muted-foreground truncate">{guardianVal}</span>
+                              {phoneVal && (
+                                <a
+                                  href={`tel:${phoneVal}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 font-mono font-semibold text-primary hover:underline shrink-0"
+                                >
+                                  <Phone className="h-3 w-3" />
+                                  {phoneVal}
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex-1 min-h-0 rounded-[4px] border border-border bg-white overflow-y-auto no-scrollbar">
+            {filteredEnquiries.length === 0 ? (
+              <div className="p-8">
+                <VFEmptyState
+                  icon={<UserPlus className="h-5 w-5" />}
+                  title={t('No enquiries found', 'कोई पूछताछ नहीं मिली')}
+                  description={t(
+                    'Log walk-in or phone enquiries and convert them directly into applications.',
+                    'वॉक-इन या फ़ोन पूछताछ दर्ज करें और उन्हें सीधे आवेदन में बदलें।',
+                  )}
+                />
+              </div>
             ) : (
-              input('applied_grade_label', t('Class', 'कक्षा'), '', 60)
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 bg-slate-50 border-b border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground z-10">
+                  <tr>
+                    <th className="px-4 py-2.5">{t('Enquiry No.', 'क्रमांक')}</th>
+                    <th className="px-4 py-2.5">{t('Candidate', 'आवेदक')}</th>
+                    <th className="px-4 py-2.5">{t('Class', 'कक्षा')}</th>
+                    <th className="px-4 py-2.5">{t('Guardian', 'अभिभावक')}</th>
+                    <th className="px-4 py-2.5">{t('Phone', 'फ़ोन')}</th>
+                    <th className="px-4 py-2.5">{t('Status', 'स्थिति')}</th>
+                    <th className="px-4 py-2.5 text-right">{t('Action', 'कार्य')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredEnquiries.map((row) => (
+                    <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-4 py-3 font-mono font-semibold text-foreground whitespace-nowrap">
+                        {row.enquiry_number || '—'}
+                      </td>
+                      <td className="px-4 py-3 font-bold text-foreground">{row.candidate_name}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
+                          {row.applied_grade_label || '—'}
+                        </VFBadge>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {row.guardian_name || '—'}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {row.phone ? (
+                          <a
+                            href={`tel:${row.phone}`}
+                            className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
+                          >
+                            <Phone className="h-3 w-3" />
+                            {row.phone}
+                          </a>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <VFBadge variant="warning" className="rounded-[3px] text-[10px]">
+                          {row.status || 'Open'}
+                        </VFBadge>
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <VFButton
+                          size="sm"
+                          variant="outline"
+                          className="h-7 rounded-[4px] text-[11px] font-bold"
+                          rightIcon={<ArrowRight className="h-3 w-3" />}
+                          onClick={() => openCreateDrawer('application', row)}
+                        >
+                          {t('Convert', 'आवेदन बनाएँ')}
+                        </VFButton>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
-            {formError && (
-              <p role="alert" className="text-destructive">
-                {formError}
-              </p>
-            )}
-            <VFButton type="submit" disabled={save.isPending}>
-              {t('Save', 'सहेजें')}
+          </div>
+        )}
+      </div>
+
+      {/* Create Enquiry / Application Drawer */}
+      <VFDrawer
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        title={
+          createMode === 'application'
+            ? t('New Admission Application', 'नया प्रवेश आवेदन')
+            : t('Log Admission Enquiry', 'नई प्रवेश पूछताछ')
+        }
+        description={t(
+          'Enter candidate and guardian details to add to the admissions pipeline.',
+          'पाइपलाइन में जोड़ने के लिए आवेदक व अभिभावक का विवरण दर्ज करें।',
+        )}
+        className="max-w-xl"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton
+              variant="outline"
+              size="sm"
+              className="rounded-[4px]"
+              onClick={() => setIsCreateOpen(false)}
+            >
+              {t('Cancel', 'रद्द करें')}
             </VFButton>
-            {seed && (
-              <VFButton type="button" variant="outline" onClick={() => switchTab(true)}>
-                {t('Clear', 'हटाएँ')}
-              </VFButton>
-            )}
-          </form>
-        </VFCard>
-        <VFCard title={t('Register', 'रजिस्टर')} className="col-span-2">
-          <input
-            className={field}
-            type="search"
-            placeholder={t('Search by name, reference or class', 'नाम, क्रमांक या कक्षा खोजें')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {list.isPending && <p>{t('Loading…', 'लोड हो रहा है…')}</p>}
-          {list.isError && (
-            <div className="space-y-2 py-3">
-              <p role="alert" className="text-sm text-destructive">
-                {formatApiError(
-                  list.error,
-                  t,
-                  t('Could not load records.', 'रिकॉर्ड लोड नहीं हो सके।'),
-                )}
-              </p>
-              <VFButton onClick={() => list.refetch()}>{t('Retry', 'पुनः प्रयास करें')}</VFButton>
+            <VFButton
+              size="sm"
+              type="submit"
+              form="admissions-create-form"
+              className="rounded-[4px] font-bold"
+              disabled={createMutation.isPending}
+            >
+              {createMutation.isPending
+                ? t('Saving...', 'सेव हो रहा है...')
+                : createMode === 'application'
+                  ? t('Submit Application', 'आवेदन जमा करें')
+                  : t('Save Enquiry', 'पूछताछ सेव करें')}
+            </VFButton>
+          </div>
+        }
+      >
+        <form id="admissions-create-form" onSubmit={handleCreateSubmit} className="space-y-4">
+          {formError && (
+            <div
+              role="alert"
+              className="p-3 rounded-[4px] border border-destructive/30 bg-destructive/10 text-xs text-destructive"
+            >
+              {formError}
             </div>
           )}
-          {rows?.length === 0 && (
-            <p className="py-4">{t('No records found', 'कोई रिकॉर्ड नहीं मिला')}</p>
-          )}
-          {rows?.map((r) => {
-            const availableSections =
-              grades.data?.find((g) => g.id === r.applied_class)?.sections ?? [];
-            return (
-              <article className="py-4 border-b border-border space-y-2 text-sm" key={r.id}>
-                <div className="flex gap-3 justify-between">
-                  <h2 className="font-bold">
-                    {r.candidate_name} · {r.applied_grade_label}
-                  </h2>
-                  <span>
-                    {r.application_number ?? r.enquiry_number} · {r.stage ?? r.status}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <VFInput
+              label={
+                createMode === 'application'
+                  ? t('Application Number *', 'आवेदन क्रमांक *')
+                  : t('Enquiry Number *', 'पूछताछ क्रमांक *')
+              }
+              value={refNumber}
+              onChange={(e) => setRefNumber(e.target.value)}
+              placeholder={createMode === 'application' ? 'APP-2026-102' : 'ENQ-2026-102'}
+              required
+            />
+            <VFInput
+              label={t('Candidate Name *', 'आवेदक का नाम *')}
+              value={candidateName}
+              onChange={(e) => setCandidateName(e.target.value)}
+              placeholder="Aarav Gupta"
+              required
+            />
+            <VFInput
+              label={t('Guardian Name *', 'अभिभावक का नाम *')}
+              value={guardianName}
+              onChange={(e) => setGuardianName(e.target.value)}
+              placeholder="Rajesh Gupta"
+              required
+            />
+            <VFInput
+              label={t('Guardian Phone *', 'अभिभावक फ़ोन *')}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+91 98100 00000"
+              required
+            />
+
+            {createMode === 'application' ? (
+              <>
+                <VFSelect
+                  label={t('Academic Session *', 'शैक्षणिक सत्र *')}
+                  value={sessionId}
+                  onChange={(e) => setSessionId(String(e.target.value))}
+                  options={sessions.map((s) => ({ value: s.id, label: s.name }))}
+                />
+                <VFSelect
+                  label={t('Applied Class *', 'आवेदित कक्षा *')}
+                  value={appliedClassId}
+                  onChange={(e) => setAppliedClassId(String(e.target.value))}
+                  options={[
+                    { value: '', label: t('Select class', 'कक्षा चुनें') },
+                    ...(gradesQuery.data ?? []).map((g) => ({ value: g.id, label: g.name })),
+                  ]}
+                />
+                <div className="space-y-1">
+                  <span className="block text-xs font-semibold text-foreground">
+                    {t('Date of Birth *', 'जन्म तिथि *')}
                   </span>
+                  <VFDatePicker value={dob} onChange={(e) => setDob(e.target.value)} />
                 </div>
-                <p>
-                  {r.primary_guardian_name ?? r.guardian_name} · {r.guardian_phone ?? r.phone}
-                </p>
-                {!applications && (
-                  <VFButton size="sm" disabled={save.isPending} onClick={() => switchTab(true, r)}>
-                    {t('Start application', 'आवेदन भरें')}
-                  </VFButton>
-                )}
-                {applications &&
-                  r.stage &&
-                  [
-                    'pending',
-                    'under_review',
-                    'interview_scheduled',
-                    'waitlisted',
-                    'approved',
-                  ].includes(r.stage) && (
-                    <div className="space-y-2">
-                      <form
-                        noValidate
-                        className="flex gap-3 items-end"
-                        onChange={() => {
-                          if (enrollErrors[r.id]) {
-                            setEnrollErrors((prev) => {
-                              const next = { ...prev };
-                              delete next[r.id];
-                              return next;
-                            });
-                          }
-                        }}
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const form = e.currentTarget;
-                          const enroll = r.stage === 'approved';
-                          const payload = trimFormData(form);
-                          if (enroll) {
-                            let err: string | null = null;
-                            if (!payload.admission_number) {
-                              err = t('Admission number is required.', 'प्रवेश क्रमांक आवश्यक है।');
-                            } else if (payload.admission_number.length > 50) {
-                              err = t(
-                                'Admission number must be 50 characters or fewer.',
-                                'प्रवेश क्रमांक 50 अक्षरों से अधिक नहीं होना चाहिए।',
-                              );
-                            } else if (availableSections.length > 0 && !payload.section_id) {
-                              err = t('Please select a section.', 'कृपया अनुभाग चुनें।');
-                            } else if (payload.house_name && payload.house_name.length > 60) {
-                              err = t(
-                                'House name must be 60 characters or fewer.',
-                                'सदन का नाम 60 अक्षरों से अधिक नहीं होना चाहिए।',
-                              );
-                            }
-                            if (err) {
-                              setEnrollErrors((prev) => ({ ...prev, [r.id]: err! }));
-                              return;
-                            }
-                          }
-                          setEnrollErrors((prev) => {
-                            const next = { ...prev };
-                            delete next[r.id];
-                            return next;
-                          });
-                          setConfirmAction({
-                            form,
-                            url: path + r.id + (enroll ? '/enroll/' : '/approve/'),
-                            payload,
-                            title: enroll
-                              ? t('Confirm Enrollment?', 'नामांकन की पुष्टि करें?')
-                              : t('Approve Application?', 'आवेदन स्वीकृत करें?'),
-                            description: `${enroll ? t('Enroll', 'नामांकन करें') : t('Approve', 'स्वीकृत करें')} · ${r.candidate_name}`,
-                            confirmText: enroll ? t('Enroll', 'नामांकन करें') : t('Approve', 'स्वीकृत करें'),
-                          });
-                        }}
-                      >
-                        {r.stage === 'approved' && (
-                          <>
-                            {input(
-                              'admission_number',
-                              t('Admission number', 'प्रवेश क्रमांक'),
-                              '',
-                              50,
-                            )}
-                            <label>
-                              {t('Section', 'अनुभाग')}
-                              <select
-                                name="section_id"
-                                className={field}
-                                required={availableSections.length > 0}
-                              >
-                                <option value="">—</option>
-                                {availableSections.map((s) => (
-                                  <option value={s.id} key={s.id}>
-                                    {s.name}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            {input('house_name', t('House', 'सदन'), '', 60, 'text', false)}
-                          </>
+                <VFSelect
+                  label={t('Gender *', 'लिंग *')}
+                  value={gender}
+                  onChange={(e) => setGender(String(e.target.value))}
+                  options={[
+                    { value: 'female', label: t('Female', 'महिला') },
+                    { value: 'male', label: t('Male', 'पुरुष') },
+                    { value: 'other', label: t('Other', 'अन्य') },
+                  ]}
+                />
+                <VFInput
+                  label={t('Relationship', 'संबंध')}
+                  value={relation}
+                  onChange={(e) => setRelation(e.target.value)}
+                  placeholder="Parent"
+                />
+              </>
+            ) : (
+              <VFInput
+                label={t('Interested Class *', 'इच्छित कक्षा *')}
+                value={appliedGradeLabel}
+                onChange={(e) => setAppliedGradeLabel(e.target.value)}
+                placeholder="Class 10"
+                required
+              />
+            )}
+          </div>
+        </form>
+      </VFDrawer>
+
+      {/* Candidate Journey Detail & Stage-Gate Action Drawer */}
+      <VFDrawer
+        isOpen={Boolean(selectedCandidate)}
+        onClose={() => setSelectedCandidate(null)}
+        title={selectedCandidate?.candidate_name || ''}
+        description={
+          selectedCandidate
+            ? `${selectedCandidate.application_number || ''} · ${selectedCandidate.applied_grade_label || ''}`
+            : ''
+        }
+        className="max-w-lg"
+        footerActions={
+          selectedCandidate ? (
+            <div className="flex items-center justify-end gap-2 w-full">
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="rounded-[4px]"
+                onClick={() => setSelectedCandidate(null)}
+              >
+                {t('Close', 'बंद करें')}
+              </VFButton>
+              {(selectedCandidate.stage || 'submitted') === 'submitted' && (
+                <VFButton
+                  size="sm"
+                  className="rounded-[4px] font-bold"
+                  disabled={stageMutation.isPending}
+                  onClick={() => triggerApprove(selectedCandidate)}
+                >
+                  {t('Approve Application', 'आवेदन स्वीकृत करें')}
+                </VFButton>
+              )}
+              {selectedCandidate.stage === 'approved' && (
+                <VFButton
+                  size="sm"
+                  className="rounded-[4px] font-bold"
+                  disabled={stageMutation.isPending}
+                  onClick={() => triggerEnroll(selectedCandidate)}
+                >
+                  {t('Enroll Student', 'नामांकन करें')}
+                </VFButton>
+              )}
+            </div>
+          ) : undefined
+        }
+      >
+        {selectedCandidate && (
+          <div className="space-y-5">
+            {actionError && (
+              <div
+                role="alert"
+                className="p-3 rounded-[4px] border border-destructive/30 bg-destructive/10 text-xs text-destructive"
+              >
+                {actionError}
+              </div>
+            )}
+
+            {/* Journey Stepper */}
+            <div className="rounded-[4px] border border-border bg-slate-50/70 p-3.5 space-y-2.5">
+              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                {t('Applicant Journey', 'आवेदन यात्रा')}
+              </p>
+              <div className="flex items-center gap-2">
+                {columns.map((st, idx) => {
+                  const currentIdx = columns.indexOf(
+                    (selectedCandidate.stage as StageKey) || 'submitted',
+                  );
+                  const reached = idx <= currentIdx;
+                  return (
+                    <div key={st} className="flex-1 flex items-center gap-1.5">
+                      <div
+                        className={cn(
+                          'h-7 flex-1 rounded-[3px] border text-[11px] font-bold flex items-center justify-center gap-1',
+                          reached
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                            : 'bg-white border-border text-muted-foreground',
                         )}
-                        <VFButton type="submit" size="sm" disabled={save.isPending}>
-                          {r.stage === 'approved'
-                            ? t('Enroll', 'नामांकन करें')
-                            : t('Approve', 'स्वीकृत करें')}
-                        </VFButton>
-                      </form>
-                      {enrollErrors[r.id] && (
-                        <p role="alert" className="text-xs text-destructive">
-                          {enrollErrors[r.id]}
-                        </p>
-                      )}
+                      >
+                        {reached && <CheckCircle2 className="h-3 w-3 shrink-0" />}
+                        <span>{hi ? STAGE_META[st].labelHi : STAGE_META[st].labelEn}</span>
+                      </div>
                     </div>
-                  )}
-              </article>
-            );
-          })}
-        </VFCard>
-      </div>
-      </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Guardian & Candidate Info */}
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-[4px] border border-border bg-white">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {t('Guardian', 'अभिभावक')}
+                </p>
+                <p className="font-bold text-foreground mt-0.5">
+                  {selectedCandidate.primary_guardian_name || selectedCandidate.guardian_name || '—'}
+                </p>
+              </div>
+              <div className="p-3 rounded-[4px] border border-border bg-white">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {t('Phone', 'फ़ोन')}
+                </p>
+                {selectedCandidate.guardian_phone || selectedCandidate.phone ? (
+                  <a
+                    href={`tel:${selectedCandidate.guardian_phone || selectedCandidate.phone}`}
+                    className="inline-flex items-center gap-1 font-mono font-bold text-primary hover:underline mt-0.5"
+                  >
+                    <Phone className="h-3 w-3" />
+                    {selectedCandidate.guardian_phone || selectedCandidate.phone}
+                  </a>
+                ) : (
+                  <p className="text-foreground mt-0.5">—</p>
+                )}
+              </div>
+              <div className="p-3 rounded-[4px] border border-border bg-white">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {t('Class Applied', 'आवेदित कक्षा')}
+                </p>
+                <p className="font-bold text-foreground mt-0.5">
+                  {selectedCandidate.applied_grade_label || '—'}
+                </p>
+              </div>
+              <div className="p-3 rounded-[4px] border border-border bg-white">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {t('Stage', 'चरण')}
+                </p>
+                <VFBadge
+                  variant={
+                    STAGE_META[(selectedCandidate.stage as StageKey) || 'submitted']?.variant ||
+                    'outline'
+                  }
+                  className="rounded-[3px] text-[10px] mt-0.5"
+                >
+                  {hi
+                    ? STAGE_META[(selectedCandidate.stage as StageKey) || 'submitted']?.labelHi
+                    : STAGE_META[(selectedCandidate.stage as StageKey) || 'submitted']?.labelEn}
+                </VFBadge>
+              </div>
+            </div>
+
+            {/* Enrollment Stage-Gate Form */}
+            {selectedCandidate.stage === 'approved' && (
+              <div className="p-4 rounded-[4px] border border-border bg-white space-y-3">
+                <p className="text-xs font-black uppercase tracking-wider text-foreground">
+                  {t('Complete Enrollment Details', 'नामांकन विवरण पूर्ण करें')}
+                </p>
+                <VFInput
+                  label={t('Admission Number *', 'प्रवेश क्रमांक *')}
+                  value={admissionNumber}
+                  onChange={(e) => setAdmissionNumber(e.target.value)}
+                  placeholder="ADM-2026-201"
+                />
+                {availableSections.length > 0 && (
+                  <VFSelect
+                    label={t('Assign Section *', 'अनुभाग चुनें *')}
+                    value={sectionId}
+                    onChange={(e) => setSectionId(String(e.target.value))}
+                    options={[
+                      { value: '', label: t('Select section', 'अनुभाग चुनें') },
+                      ...availableSections.map((s) => ({
+                        value: s.id,
+                        label: `${t('Section', 'सेक्शन')} ${s.name}`,
+                      })),
+                    ]}
+                  />
+                )}
+                <VFInput
+                  label={t('House (Optional)', 'सदन (वैकल्पिक)')}
+                  value={houseName}
+                  onChange={(e) => setHouseName(e.target.value)}
+                  placeholder="Ashoka House"
+                />
+              </div>
+            )}
+
+            {selectedCandidate.stage === 'enrolled' && (
+              <div className="p-3.5 rounded-[4px] border border-emerald-200 bg-emerald-50 text-xs text-emerald-800 flex items-center gap-2 font-semibold">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                {t(
+                  'This candidate has been officially enrolled as a student.',
+                  'यह आवेदक आधिकारिक रूप से छात्र के रूप में नामांकित हो चुका है।',
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </VFDrawer>
+
+      {/* Approve / Enroll Confirmation Modal */}
       <VFConfirmDialog
         isOpen={Boolean(confirmAction)}
-        onClose={() => setConfirmAction(null)}
+        onClose={() => {
+          if (!stageMutation.isPending) setConfirmAction(null);
+        }}
         title={confirmAction?.title || ''}
         description={confirmAction?.description || ''}
-        confirmLabel={confirmAction?.confirmText || t('Confirm', 'पुष्टि करें')}
+        confirmLabel={confirmAction?.confirmLabel || t('Confirm', 'पुष्टि करें')}
         cancelLabel={t('Cancel', 'रद्द करें')}
+        isLoading={stageMutation.isPending}
         onConfirm={() => {
           if (confirmAction) {
-            save.reset();
-            save.mutate({
-              form: confirmAction.form,
-              url: confirmAction.url,
-              payload: confirmAction.payload,
-            });
-            setConfirmAction(null);
+            stageMutation.mutate({ url: confirmAction.url, payload: confirmAction.payload });
           }
         }}
       />

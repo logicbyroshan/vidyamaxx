@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer, VFTable } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFPageContainer, VFPageToolbar, VFTable } from '@vidyafloww/ui';
 import { Plus, RefreshCw } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -67,27 +67,33 @@ function Register({ title, path, fields, scope, limit }: RegisterProps & { scope
   };
 
   return (
-    <VFPageContainer className="space-y-4">
-      <header className="flex items-center gap-3">
-        <h1 className="mr-auto text-xl font-bold">{title[hi ? 1 : 0]}</h1>
-        <VFButton
-          variant="outline"
-          size="sm"
-          disabled={records.isFetching}
-          onClick={() => void records.refetch()}
-          leftIcon={<RefreshCw size={14} />}
-        >
-          {hi ? 'रीफ़्रेश करें' : 'Refresh'}
-        </VFButton>
-        <VFButton
-          size="sm"
-          leftIcon={<Plus size={14} />}
-          disabled={!!draft || !records.isSuccess}
-          onClick={() => edit({})}
-        >
-          {hi ? 'नई प्रविष्टि' : 'Add record'}
-        </VFButton>
-      </header>
+    <VFPageContainer className="space-y-3 overflow-hidden">
+      <VFPageToolbar>
+        <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+          {title[hi ? 1 : 0]}
+        </span>
+        <div className="flex items-center gap-2">
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            disabled={records.isFetching}
+            onClick={() => void records.refetch()}
+            leftIcon={<RefreshCw size={14} />}
+          >
+            {hi ? 'रीफ़्रेश करें' : 'Refresh'}
+          </VFButton>
+          <VFButton
+            size="sm"
+            className="h-8 rounded-[4px] font-bold"
+            leftIcon={<Plus size={14} />}
+            disabled={!!draft || !records.isSuccess}
+            onClick={() => edit({})}
+          >
+            {hi ? 'नई प्रविष्टि' : 'Add record'}
+          </VFButton>
+        </div>
+      </VFPageToolbar>
       {draft && (
         <VFCard
           title={draft.id ? (hi ? 'संपादन' : 'Edit record') : hi ? 'नई प्रविष्टि' : 'New record'}

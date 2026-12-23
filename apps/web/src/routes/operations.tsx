@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { VFPageContainer, VFCard, VFButton, VFBadge } from '@vidyafloww/ui';
+import { VFPageContainer, VFPageToolbar, VFCard, VFButton, VFBadge } from '@vidyafloww/ui';
 import {
   Package,
   Wrench,
@@ -333,37 +333,35 @@ function CampusOperationsHubPage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-border/80 rounded-[4px] p-3">
-        <div>
-          <h1 className="text-sm font-extrabold text-foreground">Campus Operations &amp; Student Welfare Hub</h1>
-          <p className="text-xs text-muted-foreground">
-            Live Django REST workspace covering Inventory, Assets, Front Office, Events, Activities, Infirmary, Confidential Counselling &amp; Documents.
-          </p>
+      <VFPageToolbar>
+        <div className="inline-flex flex-wrap items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
+          {OPS_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`h-7 px-2.5 rounded-[3px] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                activeTab === t.id
+                  ? 'bg-white text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t.icon}
+              <span>{t.label}</span>
+            </button>
+          ))}
         </div>
-        <VFButton size="sm" variant="outline" onClick={loadData} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>
+        <VFButton
+          size="sm"
+          variant="outline"
+          className="h-8 rounded-[4px] shrink-0"
+          onClick={loadData}
+          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+        >
           Refresh
         </VFButton>
-      </div>
-
-      {/* 8 Division Tabs */}
-      <div className="flex flex-wrap gap-1.5 bg-slate-50 p-1.5 rounded-[4px] border border-border/70">
-        {OPS_TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setActiveTab(t.id)}
-            className={`px-3 py-1.5 rounded-[3px] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === t.id
-                ? 'bg-white text-foreground border border-border shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {t.icon}
-            <span>{t.label}</span>
-          </button>
-        ))}
-      </div>
+      </VFPageToolbar>
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Live Table */}

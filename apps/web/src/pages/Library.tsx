@@ -257,12 +257,12 @@ function CirculationContent({
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
-      <header className="flex items-center gap-3">
-        <h1 className="mr-auto text-xl font-bold">{hi ? 'पुस्तक निर्गमन एवं वापसी' : 'Library circulation'}</h1>
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+      <div className="flex items-center justify-end gap-2">
         <VFButton
           variant="outline"
           size="sm"
+          className="h-8 rounded-[4px]"
           disabled={loans.isFetching}
           onClick={() => void loans.refetch()}
           leftIcon={<RefreshCw size={14} />}
@@ -271,13 +271,14 @@ function CirculationContent({
         </VFButton>
         <VFButton
           size="sm"
+          className="h-8 rounded-[4px] font-bold"
           leftIcon={<Plus size={14} />}
           disabled={showIssueForm || books.isLoading}
           onClick={openIssueForm}
         >
           {hi ? 'पुस्तक जारी करें' : 'Issue book'}
         </VFButton>
-      </header>
+      </div>
 
       <BarcodeScannerPanel onCirculationChanged={invalidateAll} />
 
@@ -678,12 +679,12 @@ function HoldsContent({
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
-      <header className="flex items-center gap-3">
-        <h1 className="mr-auto text-xl font-bold">{hi ? 'पुस्तक प्रतीक्षा सूची' : 'Library holds queue'}</h1>
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+      <div className="flex items-center justify-end gap-2">
         <VFButton
           variant="outline"
           size="sm"
+          className="h-8 rounded-[4px]"
           disabled={holds.isFetching}
           onClick={() => void holds.refetch()}
           leftIcon={<RefreshCw size={14} />}
@@ -701,7 +702,7 @@ function HoldsContent({
         >
           {hi ? 'होल्ड जोड़ें' : 'Place hold'}
         </VFButton>
-      </header>
+      </div>
 
       {showHoldForm && (
         <VFCard title={hi ? 'नया होल्ड जोड़ें' : 'Place hold'}>

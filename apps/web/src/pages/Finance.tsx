@@ -339,10 +339,6 @@ function Ledger() {
   return (
     <VFPageContainer className="overflow-hidden">
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
-        <h1 className="text-xl font-bold">
-          {t('Fees and payments', 'शुल्क और भुगतान')}
-        </h1>
-
         <VFCard className="p-4 space-y-3">
           <h2 className="font-semibold">{t('New invoice', 'नया बिल')}</h2>
           <form className={layout} onSubmit={save(list)}>
