@@ -170,23 +170,13 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
     .reduce((acc, o) => acc + o.quantity * Number(o.unit_price), 0);
 
   return (
-    <VFPageContainer className="space-y-4 overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">
-            {t('Purchase orders', 'खरीद आदेश')}
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'Create supplier purchase orders, record partial or full stock deliveries, and cancel untouched orders.',
-              'आपूर्तिकर्ता खरीद आदेश बनाएँ, आंशिक या पूर्ण आपूर्ति दर्ज करें और अप्रयुक्त आदेश रद्द करें।',
-            )}
-          </p>
-        </div>
+    <VFPageContainer className="space-y-3 overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+      <div className="flex items-center justify-end">
         <VFButton
           variant="outline"
           size="sm"
+          className="h-8 rounded-[4px]"
           disabled={orders.isFetching}
           onClick={() => void orders.refetch()}
           leftIcon={<RefreshCw size={14} />}

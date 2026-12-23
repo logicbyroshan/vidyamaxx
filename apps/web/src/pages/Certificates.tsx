@@ -1072,21 +1072,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground">
-            {t('Certificates & Official Credentials', 'प्रमाणपत्र एवं आधिकारिक दस्तावेज़')}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'Manage certificate templates, select students, and issue printable official documents.',
-              'प्रमाणपत्र टेम्पलेट प्रबंधित करें, विद्यार्थी चुनें और प्रिंट योग्य आधिकारिक दस्तावेज़ जारी करें।'
-            )}
-          </p>
-        </div>
-      </header>
-
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
       <VFTabs
         activeTabId={activeTab}
         onTabChange={setActiveTab}
