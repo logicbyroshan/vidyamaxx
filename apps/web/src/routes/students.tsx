@@ -1612,15 +1612,6 @@ function StudentsPage() {
       ),
     },
     {
-      header: t('col.admNo'),
-      accessorKey: 'admNo',
-      cell: (r: any) => (
-        <span className="font-mono font-semibold text-foreground/90 text-sm">
-          {r.admNo}
-        </span>
-      ),
-    },
-    {
       header: t('col.studentName'),
       accessorKey: 'name',
       cell: (r: any) => (
@@ -1631,6 +1622,15 @@ function StudentsPage() {
         >
           {r.name}
         </button>
+      ),
+    },
+    {
+      header: t('col.admNo'),
+      accessorKey: 'admNo',
+      cell: (r: any) => (
+        <span className="font-mono font-semibold text-foreground/90 text-sm">
+          {r.admNo}
+        </span>
       ),
     },
     {

@@ -29,27 +29,21 @@ import {
   FileSpreadsheet,
   Archive,
   Printer,
-  QrCode,
-  CreditCard,
   Camera,
   Calendar,
   Clock,
-  Award,
-  FileText,
   Receipt,
   School,
   ShieldCheck,
-  CheckCircle2,
   Quote,
   CheckCheck,
   TrendingUp,
-  FileCheck,
   CalendarCheck2,
   Fingerprint,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { AccessDelegationDrawer } from '../components/permissions/AccessDelegationDrawer';
+import { TeacherAccessPanel } from '../components/permissions/AccessDelegationDrawer';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 
@@ -644,7 +638,7 @@ function StaffPage() {
     loadStaff();
   }, [loadStaff]);
   const [isDrawerOpen, setIsDrawerOpen] = React.useState<boolean>(false);
-  const [drawerTab, setDrawerTab] = React.useState<'overview' | 'academics' | 'attendance' | 'credentials' | 'payroll'>('overview');
+  const [drawerTab, setDrawerTab] = React.useState<'overview' | 'academics' | 'attendance' | 'access' | 'payroll'>('overview');
   const [isEditingStaff, setIsEditingStaff] = React.useState<boolean>(false);
   const [staffFormData, setStaffFormData] = React.useState<StaffRecord | null>(null);
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
@@ -660,7 +654,6 @@ function StaffPage() {
   const [brokenAvatarIds, setBrokenAvatarIds] = React.useState<Record<string, boolean>>({});
   // Add Staff Member Side Drawer State
   const [isAddStaffDrawerOpen, setIsAddStaffDrawerOpen] = React.useState<boolean>(false);
-  const [isDelegationOpen, setIsDelegationOpen] = React.useState<boolean>(false);
   const [addStaffStep, setAddStaffStep] = React.useState<'personal' | 'academic' | 'payroll'>('personal');
   const buildDefaultNewStaffForm = (count: number) => ({
     name: '',
@@ -944,7 +937,57 @@ function StaffPage() {
     }
   };
 
+  // Standard person-table rule: Photo -> Name -> ID -> Department -> ...
   const staffColumns = [
+    {
+      header: isHindi ? 'फोटो' : 'Photo',
+      accessorKey: 'photo',
+      sortable: false,
+      cell: (r: StaffRecord) => (
+        <div
+          onClick={(e) => {
+            if (r.avatarUrl && !brokenAvatarIds[r.id]) {
+              openPhotoPreview(r, e);
+            } else {
+              e.stopPropagation();
+              openStaffDrawer(r);
+            }
+          }}
+          className="overflow-hidden rounded-md border border-border/80 shadow-xs w-10 h-[50px] bg-white shrink-0 cursor-pointer group relative hover:border-foreground/40 transition-colors flex items-center justify-center"
+          title={r.avatarUrl && !brokenAvatarIds[r.id] ? 'Click to view full photo' : 'Open faculty profile'}
+        >
+          {r.avatarUrl && !brokenAvatarIds[r.id] ? (
+            <>
+              <img
+                src={r.avatarUrl}
+                alt={r.name}
+                onError={() => setBrokenAvatarIds((prev) => ({ ...prev, [r.id]: true }))}
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+              />
+              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                <Eye className="h-3 w-3 text-white" />
+              </div>
+            </>
+          ) : (
+            <div className="w-full h-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">
+              {r.name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s*/i, '').slice(0, 2).toUpperCase()}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      header: isHindi ? 'टीचर / फैकल्टी' : 'Faculty Member',
+      accessorKey: 'name',
+      cell: (r: StaffRecord) => (
+        <div className="min-w-0 max-w-[180px] sm:max-w-[220px]">
+          <p className="font-bold text-slate-900 text-xs sm:text-sm leading-tight hover:underline cursor-pointer truncate" onClick={() => openStaffDrawer(r)} title={r.name}>
+            {r.name}
+          </p>
+          <p className="text-[11px] text-slate-600 font-medium mt-0.5 truncate" title={r.designation}>{r.designation}</p>
+        </div>
+      ),
+    },
     {
       header: isHindi ? 'स्टाफ आईडी' : 'Staff ID',
       accessorKey: 'code',
@@ -961,50 +1004,6 @@ function StaffPage() {
             <Copy className="h-3 w-3 text-slate-500 opacity-50" />
           )}
         </span>
-      ),
-    },
-    {
-      header: isHindi ? 'टीचर / फैकल्टी' : 'Faculty Member',
-      accessorKey: 'name',
-      cell: (r: StaffRecord) => (
-        <div className="flex items-center gap-2.5">
-          <div
-            onClick={(e) => {
-              if (r.avatarUrl && !brokenAvatarIds[r.id]) {
-                openPhotoPreview(r, e);
-              } else {
-                e.stopPropagation();
-                openStaffDrawer(r);
-              }
-            }}
-            className="overflow-hidden rounded-[3px] border border-border/80 shadow-xs w-8 h-[40px] bg-white shrink-0 cursor-pointer group relative hover:border-foreground/40 transition-colors flex items-center justify-center"
-            title={r.avatarUrl && !brokenAvatarIds[r.id] ? 'Click to view full photo' : 'Open faculty profile'}
-          >
-            {r.avatarUrl && !brokenAvatarIds[r.id] ? (
-              <>
-                <img
-                  src={r.avatarUrl}
-                  alt={r.name}
-                  onError={() => setBrokenAvatarIds((prev) => ({ ...prev, [r.id]: true }))}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                />
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                  <Eye className="h-3 w-3 text-white" />
-                </div>
-              </>
-            ) : (
-              <div className="w-full h-full bg-primary/10 text-primary font-black text-[11px] flex items-center justify-center">
-                {r.name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s*/i, '').slice(0, 2).toUpperCase()}
-              </div>
-            )}
-          </div>
-          <div className="min-w-0 max-w-[160px] sm:max-w-[200px]">
-            <p className="font-bold text-slate-900 text-xs sm:text-sm leading-tight hover:text-slate-900 cursor-pointer truncate" onClick={() => openStaffDrawer(r)} title={r.name}>
-              {r.name}
-            </p>
-            <p className="text-[11px] text-slate-600 font-medium mt-0.5 truncate" title={r.designation}>{r.designation}</p>
-          </div>
-        </div>
       ),
     },
     {
@@ -1150,15 +1149,6 @@ function StaffPage() {
             <VFButton
               variant="outline"
               size="sm"
-              className="rounded-[4px]"
-              leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-primary" />}
-              onClick={() => setIsDelegationOpen(true)}
-            >
-              {isHindi ? 'कक्षा एवं मॉड्यूल एक्सेस' : 'Access & Modules'}
-            </VFButton>
-            <VFButton
-              variant="outline"
-              size="sm"
               leftIcon={<Download className="h-3.5 w-3.5 text-slate-600" />}
               onClick={() => setIsExportModalOpen(true)}
             >
@@ -1173,12 +1163,6 @@ function StaffPage() {
             </VFButton>
           </>
         }
-      />
-
-      <AccessDelegationDrawer
-        isOpen={isDelegationOpen}
-        onClose={() => setIsDelegationOpen(false)}
-        defaultFilter="STAFF"
       />
 
       {/* ═══════════════════════════════════════════════════════════════════════
@@ -1283,7 +1267,7 @@ function StaffPage() {
                   { id: 'overview', label: 'Profile', icon: <UserCheck className="h-4 w-4" /> },
                   { id: 'academics', label: 'Academics & Workload', icon: <Calendar className="h-4 w-4" /> },
                   { id: 'attendance', label: 'Attendance & Leaves', icon: <CalendarCheck2 className="h-4 w-4" /> },
-                  { id: 'credentials', label: 'Certificates & ID Card', icon: <CreditCard className="h-4 w-4" /> },
+                  { id: 'access', label: isHindi ? 'एक्सेस व मॉड्यूल' : 'Access & Modules', icon: <ShieldCheck className="h-4 w-4" /> },
                   { id: 'payroll', label: 'Salary & Payroll', icon: <Receipt className="h-4 w-4" /> },
                 ].map((tab) => {
                   const isActive = drawerTab === tab.id;
@@ -1808,303 +1792,12 @@ function StaffPage() {
                 </div>
               )}
 
-              {/* TAB 4: CERTIFICATES & INTEGRATED ID CARD (BUILT-IN PREVIEW) */}
-              {drawerTab === 'credentials' && (
-                <div className="animate-fade-in divide-y divide-slate-200">
-                  {/* Top Row: Integrated ID Badge (Left) & Verification Registry (Right) */}
-                  <div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 px-4 py-3">
-                      {/* 1. Integrated Digital ID Card Preview */}
-                      <div className="p-3.5 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-3">
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                          <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                            <QrCode className="h-4 w-4 text-slate-600" />
-                            <span>Faculty Smart ID Badge</span>
-                          </h4>
-                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                            CR-80 (85×54mm)
-                          </span>
-                        </div>
-
-                        {/* Compact ID Card Preview */}
-                        <div className="w-full bg-white rounded-md border-2 border-slate-200 p-3 flex flex-col justify-between select-none relative overflow-hidden shadow-md" style={{ aspectRatio: '85 / 54' }}>
-                          <div className="flex items-center justify-between border-b border-slate-200 pb-1">
-                            <div className="flex items-center gap-1.5">
-                              <div className="h-4 w-4 rounded-full bg-slate-50 text-slate-900 flex items-center justify-center text-[9px] font-black border border-slate-200">
-                                V
-                              </div>
-                              <span className="font-bold text-[10px] text-slate-900 tracking-tight">VidyaFloww Academy</span>
-                            </div>
-                            <span className="text-[8px] font-mono font-bold px-1 rounded bg-slate-50 border border-slate-200 text-slate-700">
-                              FACULTY PASS
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-2.5 my-auto">
-                            <div className="w-11 h-[56px] rounded border border-slate-200 bg-slate-50 overflow-hidden shrink-0 shadow-xs flex items-center justify-center" style={{ aspectRatio: '19.5 / 25' }}>
-                              {activeStaff.avatarUrl && !brokenAvatarIds[activeStaff.id] ? (
-                                <img
-                                  src={activeStaff.avatarUrl}
-                                  alt={activeStaff.name}
-                                  style={{ aspectRatio: '19.5 / 25' }}
-                                  onError={() => setBrokenAvatarIds((prev) => ({ ...prev, [activeStaff.id]: true }))}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">
-                                  {activeStaff.name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s*/i, '').slice(0, 2).toUpperCase()}
-                                </div>
-                              )}
-                            </div>
-                            <div className="flex-1 min-w-0 space-y-0.5 text-left">
-                              <h5 className="font-bold text-[11px] text-slate-900 truncate">{activeStaff.name}</h5>
-                              <p className="font-mono text-[9px] text-slate-600 font-semibold">{activeStaff.code}</p>
-                              <p className="text-slate-700 text-[9px] truncate">
-                                {activeStaff.designation} · {activeStaff.department}
-                              </p>
-                              <div className="flex items-center gap-1.5 text-[8px] text-slate-600 font-mono">
-                                <span>Blood: <strong className="text-slate-900">{activeStaff.bloodGroup || '—'}</strong></span>
-                                <span>•</span>
-                                <span>Exp: {activeStaff.experience || '—'}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between border-t border-slate-200 pt-0.5">
-                            <div className="flex items-center gap-0.5 h-2 opacity-75">
-                              <div className="h-full w-0.5 bg-slate-900" />
-                              <div className="h-full w-1 bg-slate-900" />
-                              <div className="h-full w-0.5 bg-slate-900" />
-                              <div className="h-full w-1 bg-slate-900" />
-                              <div className="h-full w-0.5 bg-slate-900" />
-                            </div>
-                            <span className="text-[8px] font-mono text-emerald-700 font-bold">
-                              ACTIVE ENROLLMENT
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 pt-1">
-                          <VFButton
-                            size="sm"
-                            variant="outline"
-                            className="flex-1 text-xs"
-                            leftIcon={<Printer className="h-3.5 w-3.5" />}
-                            onClick={() => window.print()}
-                          >
-                            Print ID Badge
-                          </VFButton>
-                          <VFButton
-                            size="sm"
-                            variant="outline"
-                            className="flex-1 text-xs"
-                            leftIcon={<Download className="h-3.5 w-3.5 text-slate-600" />}
-                            onClick={() => {
-                              addNotification({
-                                title: 'Downloading Smart ID Badge',
-                                description: `85×54mm print-ready badge for ${activeStaff.name} compiled.`,
-                                type: 'success',
-                              });
-                            }}
-                          >
-                            Download PNG
-                          </VFButton>
-                        </div>
-                      </div>
-
-                      {/* 2. Official Teacher Registry & Certifications */}
-                      <div className="p-3.5 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-3">
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                          <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                            <ShieldCheck className="h-4 w-4 text-slate-600" />
-                            <span>Institutional Verification & Credentials</span>
-                          </h4>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                            Verified OK
-                          </span>
-                        </div>
-
-                        <div className="space-y-2 text-xs">
-                          <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between">
-                            <div>
-                              <span className="text-[9px] text-slate-600 uppercase font-bold block">TET / CTET Eligibility</span>
-                              <span className="font-mono text-xs font-bold text-slate-900">{activeStaff.tetCertification || 'CTET Paper II Certified'}</span>
-                            </div>
-                            <span className="h-6 px-2 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-bold text-emerald-700 flex items-center gap-1">
-                              <Check className="h-3 w-3" /> Qualified
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
-                              <span className="text-[9px] text-slate-600 uppercase font-bold block">PF / UAN No</span>
-                              <span className="font-mono text-xs font-bold text-slate-900">{activeStaff.pfAccountNo}</span>
-                            </div>
-                            <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
-                              <span className="text-[9px] text-slate-600 uppercase font-bold block">Aadhaar Verified</span>
-                              <span className="font-mono text-xs font-bold text-slate-900">{activeStaff.aadhaarNo}</span>
-                            </div>
-                          </div>
-
-                          <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
-                            <span className="text-[9px] text-slate-600 uppercase font-bold block">Highest Qualification</span>
-                            <span className="text-[11px] font-semibold text-slate-900 truncate block mt-0.5">{activeStaff.qualification}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 pt-1">
-                          <VFButton
-                            size="sm"
-                            variant="outline"
-                            className="flex-1 text-xs"
-                            leftIcon={<FileCheck className="h-3.5 w-3.5" />}
-                            onClick={() =>
-                              addNotification({
-                                title: 'Credentials Verified',
-                                description: `Verification dossier confirmed for ${activeStaff.name}.`,
-                                type: 'success',
-                              })
-                            }
-                          >
-                            Verify Credentials
-                          </VFButton>
-                          <VFButton
-                            size="sm"
-                            variant="outline"
-                            className="flex-1 text-xs"
-                            leftIcon={<Award className="h-3.5 w-3.5" />}
-                            onClick={() => {
-                              addNotification({
-                                title: 'Appointment Letter Ready',
-                                description: `Preparing print view for ${activeStaff.name}.`,
-                                type: 'info',
-                              });
-                              window.print();
-                            }}
-                          >
-                            Appointment Letter
-                          </VFButton>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Bottom Row: 3 Institutional Certificates Hub */}
-                  <div>
-                    <div className="px-4 py-3 space-y-2.5">
-                      <div className="flex items-center justify-between flex-wrap gap-2">
-                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                          <Award className="h-4 w-4 text-slate-600" />
-                          <span>Institutional Faculty Certificates</span>
-                        </h4>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
-                          Digital Seal Ready
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        {/* 1. Experience Certificate */}
-                        <div className="p-3 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-2.5">
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5 text-slate-900 font-bold text-xs">
-                                <FileSpreadsheet className="h-4 w-4 text-slate-700" />
-                                <span>Experience Certificate</span>
-                              </div>
-                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                                Official
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-slate-600 leading-relaxed">
-                              Certified statement of continuous service, tenure duration, and departmental responsibilities.
-                            </p>
-                          </div>
-                          <VFButton
-                            size="sm"
-                            variant="outline"
-                            className="w-full text-xs"
-                            leftIcon={<FileText className="h-3.5 w-3.5" />}
-                            onClick={() =>
-                              addNotification({
-                                title: 'Experience Certificate Issued',
-                                description: `Generated service experience certificate for ${activeStaff.name}.`,
-                                type: 'success',
-                              })
-                            }
-                          >
-                            Issue Certificate
-                          </VFButton>
-                        </div>
-
-                        {/* 2. Service Conduct Certificate */}
-                        <div className="p-3 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-2.5">
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5 text-slate-900 font-bold text-xs">
-                                <Award className="h-4 w-4 text-emerald-700" />
-                                <span>Conduct Certificate</span>
-                              </div>
-                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                                Exemplary
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-slate-600 leading-relaxed">
-                              Certifies professional excellence, institutional integrity, and exemplary code of ethics.
-                            </p>
-                          </div>
-                          <VFButton
-                            size="sm"
-                            variant="outline"
-                            className="w-full text-xs"
-                            leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                            onClick={() =>
-                              addNotification({
-                                title: 'Conduct Certificate Issued',
-                                description: `Generated service conduct certificate for ${activeStaff.name}.`,
-                                type: 'success',
-                              })
-                            }
-                          >
-                            Conduct Certificate
-                          </VFButton>
-                        </div>
-
-                        {/* 3. Bonafide Employment Letter */}
-                        <div className="p-3 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-2.5">
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5 text-slate-900 font-bold text-xs">
-                                <FileCheck className="h-4 w-4 text-blue-700" />
-                                <span>Bonafide Employment</span>
-                              </div>
-                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
-                                Instant
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-slate-600 leading-relaxed">
-                              Official proof of active employment for banking, loan clearance, visa, and passport verification.
-                            </p>
-                          </div>
-                          <VFButton
-                            size="sm"
-                            variant="outline"
-                            className="w-full text-xs"
-                            leftIcon={<Download className="h-3.5 w-3.5" />}
-                            onClick={() =>
-                              addNotification({
-                                title: 'Bonafide Letter Generated',
-                                description: `Prepared bonafide employment letter for ${activeStaff.name}.`,
-                                type: 'success',
-                              })
-                            }
-                          >
-                            Bonafide Letter
-                          </VFButton>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+              {/* TAB 4: PER-TEACHER ACCESS & MODULES */}
+              {drawerTab === 'access' && (
+                <TeacherAccessPanel
+                  teacherEmail={activeStaff.email}
+                  teacherName={activeStaff.name}
+                />
               )}
 
               {/* TAB 5: SALARY & PAYROLL (COMPREHENSIVE LEDGER & PAYSLIPS) */}

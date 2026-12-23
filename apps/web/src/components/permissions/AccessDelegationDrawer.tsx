@@ -597,3 +597,400 @@ export function AccessDelegationDrawer({
     </VFDrawer>
   );
 }
+
+interface TeacherAccessPanelProps {
+  teacherEmail?: string;
+  teacherName: string;
+  onSaved?: () => void;
+}
+
+/**
+ * Embedded per-teacher Access & Modules editor rendered directly inside the Teacher detail drawer.
+ * Avoids stacked drawers and keeps access control tied to each individual teacher record.
+ */
+export function TeacherAccessPanel({
+  teacherEmail,
+  teacherName,
+  onSaved,
+}: TeacherAccessPanelProps) {
+  const { lang } = useTranslation();
+  const isHindi = lang === 'hi';
+  const tr = (en: string, hi: string) => (isHindi ? hi : en);
+  const { addNotification } = useGlobalStore();
+
+  const [loading, setLoading] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [actorRestricted, setActorRestricted] = React.useState(false);
+  const [target, setTarget] = React.useState<DelegationTarget | null>(null);
+  const [assignableClasses, setAssignableClasses] = React.useState<AssignableClassOption[]>([]);
+
+  const [allClassesMode, setAllClassesMode] = React.useState(false);
+  const [selectedGradeIds, setSelectedGradeIds] = React.useState<string[]>([]);
+  const [selectedSectionIds, setSelectedSectionIds] = React.useState<string[]>([]);
+  const [customModulesMode, setCustomModulesMode] = React.useState(false);
+  const [selectedModules, setSelectedModules] = React.useState<string[]>(DEFAULT_TEACHER_MODULE_IDS);
+
+  const loadForTeacher = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiClient.get<{
+        actor_restricted: boolean;
+        targets: DelegationTarget[];
+        assignable_classes: AssignableClassOption[];
+      }>(API_ENDPOINTS.PERMISSIONS.DELEGATION_TARGETS);
+      const data = res.data;
+      setActorRestricted(Boolean(data.actor_restricted));
+      setAssignableClasses(Array.isArray(data.assignable_classes) ? data.assignable_classes : []);
+      const rows = Array.isArray(data.targets) ? data.targets : [];
+
+      const emailNorm = (teacherEmail || '').trim().toLowerCase();
+      const nameNorm = (teacherName || '').trim().toLowerCase();
+      const matched =
+        (emailNorm
+          ? rows.find((r) => (r.email || '').trim().toLowerCase() === emailNorm)
+          : undefined) ??
+        (nameNorm
+          ? rows.find((r) => (r.full_name || '').trim().toLowerCase() === nameNorm)
+          : undefined) ??
+        null;
+
+      setTarget(matched);
+      if (matched) {
+        setAllClassesMode(
+          matched.user_type === 'SCHOOL_EXECUTIVE' && !matched.class_scope.restricted,
+        );
+        setSelectedGradeIds(matched.class_scope.grade_class_ids || []);
+        setSelectedSectionIds(matched.class_scope.section_ids || []);
+        if (matched.teacher_modules !== null) {
+          setCustomModulesMode(true);
+          setSelectedModules(matched.teacher_modules);
+        } else {
+          setCustomModulesMode(false);
+          setSelectedModules(DEFAULT_TEACHER_MODULE_IDS);
+        }
+      }
+    } catch {
+      addNotification({
+        title: tr('Failed to load access settings', 'एक्सेस सेटिंग्स लोड नहीं हुईं'),
+        type: 'error',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [teacherEmail, teacherName, addNotification]);
+
+  React.useEffect(() => {
+    void loadForTeacher();
+  }, [loadForTeacher]);
+
+  const toggleGrade = (gradeId: string, sectionIdsOfGrade: string[]) => {
+    setSelectedGradeIds((prev) => {
+      if (prev.includes(gradeId)) return prev.filter((id) => id !== gradeId);
+      setSelectedSectionIds((sPrev) => sPrev.filter((sid) => !sectionIdsOfGrade.includes(sid)));
+      return [...prev, gradeId];
+    });
+  };
+
+  const toggleSection = (sectionId: string, parentGradeId: string) => {
+    if (selectedGradeIds.includes(parentGradeId)) return;
+    setSelectedSectionIds((prev) =>
+      prev.includes(sectionId) ? prev.filter((id) => id !== sectionId) : [...prev, sectionId],
+    );
+  };
+
+  const toggleModule = (modId: string) => {
+    setSelectedModules((prev) =>
+      prev.includes(modId) ? prev.filter((id) => id !== modId) : [...prev, modId],
+    );
+  };
+
+  const handleSave = async () => {
+    if (!target) return;
+    setSaving(true);
+    try {
+      const payload: Record<string, unknown> = {
+        all_classes: target.user_type === 'SCHOOL_EXECUTIVE' ? allClassesMode : false,
+        grade_class_ids: allClassesMode ? [] : selectedGradeIds,
+        section_ids: allClassesMode ? [] : selectedSectionIds,
+      };
+      if (target.user_type === 'STAFF') {
+        payload.teacher_modules = customModulesMode ? selectedModules : null;
+      }
+
+      await apiClient.put(API_ENDPOINTS.PERMISSIONS.DELEGATION_UPDATE(target.membership_id), payload);
+      addNotification({
+        title: tr('Access & Modules Saved', 'एक्सेस एवं मॉड्यूल सेव हुए'),
+        description: `${target.full_name} — ${tr('updated successfully.', 'सफलतापूर्वक अपडेट किया गया।')}`,
+        type: 'success',
+      });
+      await loadForTeacher();
+      onSaved?.();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        tr('Could not update access permissions.', 'अनुमतियाँ अपडेट नहीं हो सकीं।');
+      addNotification({
+        title: tr('Update Rejected', 'अपडेट अस्वीकृत'),
+        description: msg,
+        type: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading && !target) {
+    return (
+      <div className="p-6 text-center text-xs text-muted-foreground">
+        {tr('Loading access & module permissions...', 'एक्सेस एवं मॉड्यूल अनुमतियाँ लोड हो रही हैं...')}
+      </div>
+    );
+  }
+
+  if (!target) {
+    return (
+      <div className="p-6">
+        <VFEmptyState
+          title={tr('No linked login account found', 'कोई लिंक किया गया लॉगिन खाता नहीं मिला')}
+          description={tr(
+            `No active school membership matches "${teacherEmail || teacherName}". Ensure this faculty member has an active portal login account.`,
+            `"${teacherEmail || teacherName}" से मेल खाने वाला कोई सक्रिय लॉगिन खाता नहीं मिला।`,
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 space-y-4 animate-fade-in">
+      {actorRestricted && (
+        <div className="p-3 rounded-[4px] border border-amber-300 bg-amber-50 flex items-start gap-2.5 text-xs text-amber-900">
+          <AlertCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+          <p>
+            {tr(
+              'Your Executive account is restricted to specific classes by the Principal. You can only assign those same classes/sections.',
+              'आपका एक्जीक्यूटिव खाता प्रधानाचार्य द्वारा सीमित कक्षाओं तक प्रतिबंधित है। आप केवल वही कक्षाएँ दे सकते हैं।',
+            )}
+          </p>
+        </div>
+      )}
+
+      {/* Header Row with Account Info & Save Action */}
+      <div className="p-3.5 rounded-[4px] border border-border bg-white flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <p className="text-xs sm:text-sm font-black text-foreground truncate">{target.full_name}</p>
+            <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
+              {target.user_type === 'SCHOOL_EXECUTIVE' ? tr('Executive', 'एक्जीक्यूटिव') : tr('Teacher', 'शिक्षक')}
+            </VFBadge>
+          </div>
+          <p className="text-[11px] text-muted-foreground truncate mt-0.5">{target.email}</p>
+        </div>
+        <VFButton
+          size="sm"
+          className="h-8 rounded-[4px] font-bold"
+          disabled={saving}
+          leftIcon={<Check className="h-3.5 w-3.5" />}
+          onClick={() => void handleSave()}
+        >
+          {saving ? tr('Saving...', 'सेव हो रहा है...') : tr('Save Access', 'एक्सेस सेव करें')}
+        </VFButton>
+      </div>
+
+      {/* Student Class & Section Scope */}
+      <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+        <div className="px-4 py-2.5 bg-slate-50 border-b border-border flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-primary" />
+            <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
+              {tr('Student Class & Section Access', 'छात्र कक्षा एवं सेक्शन एक्सेस')}
+            </h4>
+          </div>
+          {target.user_type === 'SCHOOL_EXECUTIVE' ? (
+            <div className="inline-flex h-7 items-center gap-0.5 rounded-[4px] border border-border bg-white p-0.5">
+              <button
+                type="button"
+                onClick={() => setAllClassesMode(true)}
+                className={cn(
+                  'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
+                  allClassesMode ? 'bg-slate-900 text-white' : 'text-muted-foreground',
+                )}
+              >
+                {tr('All Students', 'सभी छात्र')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAllClassesMode(false)}
+                className={cn(
+                  'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
+                  !allClassesMode ? 'bg-slate-900 text-white' : 'text-muted-foreground',
+                )}
+              >
+                {tr('Selected Classes', 'चयनित कक्षाएँ')}
+              </button>
+            </div>
+          ) : (
+            <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
+              <Lock className="h-3 w-3 mr-1" />
+              {tr('Default: No Students', 'डिफ़ॉल्ट: कोई छात्र नहीं')}
+            </VFBadge>
+          )}
+        </div>
+
+        <div className="p-4">
+          {target.user_type === 'SCHOOL_EXECUTIVE' && allClassesMode ? (
+            <p className="text-xs text-muted-foreground">
+              {tr(
+                'Can view all students across all classes. Switch to "Selected Classes" to restrict visibility.',
+                'सभी कक्षाओं के सभी छात्र देख सकते हैं। सीमित करने के लिए "चयनित कक्षाएँ" चुनें।',
+              )}
+            </p>
+          ) : assignableClasses.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {tr(
+                'No classes are currently available within your scope to assign.',
+                'आवंटन हेतु आपके दायरे में कोई कक्षा उपलब्ध नहीं है।',
+              )}
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {assignableClasses.map((gc) => {
+                const secIds = gc.sections.map((s) => s.id);
+                const gradeChecked = selectedGradeIds.includes(gc.id);
+                return (
+                  <div
+                    key={gc.id}
+                    className="p-3 rounded-[4px] border border-border bg-slate-50/50 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <VFCheckbox
+                        label={`${gc.name} (${gc.code})`}
+                        checked={gradeChecked}
+                        disabled={!gc.can_assign_whole_class}
+                        onChange={() => toggleGrade(gc.id, secIds)}
+                      />
+                      {gradeChecked && (
+                        <VFBadge variant="success" className="rounded-[3px] text-[10px]">
+                          {tr('All Sections', 'सभी सेक्शन')}
+                        </VFBadge>
+                      )}
+                    </div>
+                    {gc.sections.length > 0 && (
+                      <div className="flex flex-wrap gap-3 pl-6">
+                        {gc.sections.map((sec) => {
+                          const checked = gradeChecked || selectedSectionIds.includes(sec.id);
+                          return (
+                            <VFCheckbox
+                              key={sec.id}
+                              label={`${tr('Section', 'सेक्शन')} ${sec.name}`}
+                              checked={checked}
+                              disabled={gradeChecked}
+                              onChange={() => toggleSection(sec.id, gc.id)}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Teacher Modules */}
+      {target.user_type === 'STAFF' && (
+        <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+          <div className="px-4 py-2.5 bg-slate-50 border-b border-border flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <LayoutGrid className="h-4 w-4 text-primary" />
+              <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
+                {tr('Teacher Modules (Add / Remove)', 'शिक्षक मॉड्यूल (जोड़ें / हटाएं)')}
+              </h4>
+            </div>
+            <div className="inline-flex h-7 items-center gap-0.5 rounded-[4px] border border-border bg-white p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomModulesMode(false);
+                  setSelectedModules(DEFAULT_TEACHER_MODULE_IDS);
+                }}
+                className={cn(
+                  'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
+                  !customModulesMode ? 'bg-slate-900 text-white' : 'text-muted-foreground',
+                )}
+              >
+                {tr('Default All', 'डिफ़ॉल्ट सभी')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCustomModulesMode(true)}
+                className={cn(
+                  'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
+                  customModulesMode ? 'bg-slate-900 text-white' : 'text-muted-foreground',
+                )}
+              >
+                {tr('Custom', 'कस्टम')}
+              </button>
+            </div>
+          </div>
+
+          <div className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span>
+                {tr(
+                  'Dashboard and Profile are always enabled.',
+                  'डैशबोर्ड और प्रोफ़ाइल हमेशा सक्रिय रहेंगे।',
+                )}
+              </span>
+              {customModulesMode && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedModules(DEFAULT_TEACHER_MODULE_IDS)}
+                    className="font-bold text-primary hover:underline cursor-pointer"
+                  >
+                    {tr('Select All', 'सभी चुनें')}
+                  </button>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedModules([])}
+                    className="font-bold text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                  >
+                    {tr('Clear All', 'सभी हटाएं')}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {TEACHER_ASSIGNABLE_MODULES.map((mod) => {
+                const checked = !customModulesMode || selectedModules.includes(mod.id);
+                return (
+                  <div
+                    key={mod.id}
+                    className={cn(
+                      'px-2.5 py-2 rounded-[4px] border flex items-center transition-colors',
+                      checked
+                        ? 'bg-orange-50/50 border-orange-200 text-foreground'
+                        : 'bg-white border-border text-muted-foreground',
+                    )}
+                  >
+                    <VFCheckbox
+                      label={mod.label}
+                      checked={checked}
+                      disabled={!customModulesMode}
+                      onChange={() => toggleModule(mod.id)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
