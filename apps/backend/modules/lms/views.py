@@ -1,4 +1,8 @@
+import base64
+import binascii
+
 from django.db.models import Q
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -57,6 +61,25 @@ class TeachingDiaryEntrySerializer(serializers.ModelSerializer):
 
 
 class LearningResourceSerializer(serializers.ModelSerializer):
+    note_body = serializers.CharField(required=False, allow_blank=True, max_length=128000)
+    pdf_data = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=5592408)
+
+    def validate(self, attrs):
+        encoded = attrs.pop("pdf_data", None)
+        if encoded is not None:
+            try:
+                decoded = base64.b64decode(encoded, validate=True) if encoded else None
+            except (ValueError, binascii.Error) as exc:
+                raise serializers.ValidationError({"pdf_data": "Invalid PDF encoding."}) from exc
+            if decoded and (len(decoded) > 4 * 1024 * 1024 or not decoded.startswith(b"%PDF-")):
+                raise serializers.ValidationError({"pdf_data": "Select a PDF up to 4 MB."})
+            attrs["pdf_bytes"] = decoded
+            if not decoded:
+                attrs["pdf_name"] = ""
+            elif not attrs.get("pdf_name"):
+                attrs["pdf_name"] = "notes.pdf"
+        return attrs
+
     class Meta:
         model = LearningResource
         fields = [
@@ -68,6 +91,9 @@ class LearningResourceSerializer(serializers.ModelSerializer):
             "resource_type",
             "file_url",
             "uploaded_by_name",
+            "note_body",
+            "pdf_name",
+            "pdf_data",
             "created_at",
         ]
         read_only_fields = ["id", "created_at"]
@@ -208,7 +234,7 @@ class LearningResourceListCreateView(APIView):
             if teacher_name:
                 own_q |= Q(created_by_id__isnull=True, uploaded_by_name__iexact=teacher_name)
             qs = qs.filter(own_q)
-        payload = LearningResourceSerializer(qs, many=True).data
+        payload = LearningResourceSerializer(qs.defer("pdf_bytes"), many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
@@ -245,6 +271,16 @@ class LearningResourceDetailView(APIView):
         res_obj = serializer.save(updated_by_id=membership.user_id)
         payload = LearningResourceSerializer(res_obj).data
         return Response({"success": True, "data": payload})
+
+    def get(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        resource = self._get_resource(request, pk, membership)
+        if not resource.pdf_bytes:
+            raise Http404("This note has no stored PDF.")
+        response = HttpResponse(bytes(resource.pdf_bytes), content_type="application/pdf")
+        response["Cache-Control"] = "private, no-store"
+        response["Content-Disposition"] = "attachment"
+        return response
 
     def delete(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)

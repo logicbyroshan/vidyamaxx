@@ -242,6 +242,9 @@ def test_teaching_workspace_homework_and_lockable_examinations(phase3_env):
             "title": "Optics Lab Manual PDF",
             "subject_name": "Physics",
             "class_label": "Class 10",
+            "note_body": "Fixture note",
+            "pdf_name": "fixture.pdf",
+            "pdf_data": "JVBERi0xLjQK",
         },
         format="json",
         **headers,
@@ -249,6 +252,12 @@ def test_teaching_workspace_homework_and_lockable_examinations(phase3_env):
     assert res_obj.status_code == 201
     resource_id = res_obj.data["data"]["id"]
     resource_url = f"/api/v1/teaching/resources/{resource_id}/"
+    resources = client.get("/api/v1/teaching/resources/", **headers)
+    record = next(row for row in resources.data["results"] if row["id"] == resource_id)
+    assert record["note_body"] == "Fixture note"
+    assert record["pdf_name"] == "fixture.pdf"
+    assert "pdf_data" not in record
+    assert client.get(resource_url, **headers).content == b"%PDF-1.4\n"
     assert client.delete(resource_url, **headers).status_code == 200
     resources = client.get("/api/v1/teaching/resources/", **headers)
     assert resources.status_code == 200
