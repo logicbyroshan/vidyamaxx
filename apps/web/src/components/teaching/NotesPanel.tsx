@@ -44,6 +44,8 @@ export interface NoteResourceItem {
   fileUrl: string;
   uploadedByName: string;
   createdAt: string;
+  noteBody?: string;
+  pdfName?: string;
 }
 
 interface LocalNoteContent {
@@ -278,6 +280,8 @@ export function NotesPanel({
         file_url?: string;
         uploaded_by_name?: string;
         created_at?: string;
+        note_body?: string;
+        pdf_name?: string;
       }>(res);
       setNotes(
         rows.map((r) => ({
@@ -290,6 +294,8 @@ export function NotesPanel({
           fileUrl: r.file_url || '',
           uploadedByName: r.uploaded_by_name || 'Faculty',
           createdAt: r.created_at || '',
+          noteBody: r.note_body,
+          pdfName: r.pdf_name,
         })),
       );
     } catch {
@@ -328,13 +334,13 @@ export function NotesPanel({
     setSubjectName(note.subjectName);
     setResourceType(note.resourceType);
     setFileUrl(note.fileUrl);
-    if (local?.mode === 'pdf') {
+    if (note.pdfName || note.fileUrl || local?.mode === 'pdf') {
       setDrawerMode('upload');
-      setUploadedFileName(local.fileName || '');
-      setUploadedDataUrl(local.dataUrl || '');
+      setUploadedFileName(note.pdfName || local?.fileName || '');
+      setUploadedDataUrl(note.pdfName ? '' : local?.dataUrl || '');
     } else {
       setDrawerMode('create');
-      setBodyText(local?.body || '');
+      setBodyText(note.noteBody || local?.body || '');
       setUploadedFileName('');
       setUploadedDataUrl('');
     }
@@ -362,8 +368,12 @@ export function NotesPanel({
 
   const handleFileSelect = (file?: File | null) => {
     if (!file) return;
+    if (!/\.pdf$/i.test(file.name)) {
+      setFormError(t('Select a PDF file.', 'PDF फ़ाइल चुनें।'));
+      return;
+    }
     if (file.size > 4 * 1024 * 1024) {
-      setFormError(t('File must be 4 MB or smaller for local sharing.', 'फ़ाइल 4 MB से छोटी होनी चाहिए।'));
+      setFormError(t('File must be 4 MB or smaller.', 'फ़ाइल अधिकतम 4 MB होनी चाहिए।'));
       return;
     }
     const reader = new FileReader();
@@ -385,7 +395,7 @@ export function NotesPanel({
       setFormError(t('Note title is required.', 'नोट का शीर्षक आवश्यक है।'));
       return;
     }
-    if (drawerMode === 'upload' && !uploadedDataUrl && !fileUrl.trim()) {
+    if (drawerMode === 'upload' && !uploadedDataUrl && !fileUrl.trim() && !editingNote?.pdfName) {
       setFormError(t('Upload a PDF file or paste a valid document link.', 'PDF फ़ाइल अपलोड करें या दस्तावेज़ लिंक पेस्ट करें।'));
       return;
     }
@@ -396,7 +406,7 @@ export function NotesPanel({
     setFormError(null);
     setIsSaving(true);
 
-    const code = editingNote?.resourceCode || `NOTE-${Date.now().toString().slice(-4)}`;
+    const code = editingNote?.resourceCode || `NOTE-${crypto.randomUUID()}`;
     const payload = {
       resource_code: code,
       title: title.trim(),
@@ -405,6 +415,12 @@ export function NotesPanel({
       resource_type: resourceType,
       file_url: drawerMode === 'upload' && fileUrl.trim() ? fileUrl.trim() : '',
       uploaded_by_name: currentUser?.full_name || 'Faculty',
+      note_body: drawerMode === 'create' ? bodyText : '',
+      ...(uploadedDataUrl && drawerMode === 'upload'
+        ? { pdf_data: uploadedDataUrl.split(',', 2)[1], pdf_name: uploadedFileName }
+        : drawerMode === 'create' || fileUrl.trim()
+          ? { pdf_data: '' }
+          : {}),
     };
 
     try {
@@ -414,33 +430,21 @@ export function NotesPanel({
         await apiClient.post(API_ENDPOINTS.TEACHING.RESOURCES, payload);
       }
 
-      // Persist formatted content or uploaded PDF locally so preview/edit/download works instantaneously
       const nextLocal = { ...localMap };
-      if (drawerMode === 'create') {
-        nextLocal[code] = { mode: 'formatted', body: bodyText };
-      } else if (uploadedDataUrl) {
-        nextLocal[code] = { mode: 'pdf', fileName: uploadedFileName || `${title.trim()}.pdf`, dataUrl: uploadedDataUrl };
-      } else {
-        delete nextLocal[code];
-      }
+      delete nextLocal[code];
       setLocalMap(nextLocal);
-      let savedLocally = true;
       try {
         writeLocalNotesMap(schoolId, nextLocal);
       } catch {
-        savedLocally = false;
+        // The server copy is already saved.
       }
 
       await loadNotes();
       onCloseDrawer();
       addNotification({
         title: editingNote ? t('Note Updated', 'नोट अपडेट हुआ') : t('Note Saved', 'नोट सेव हुआ'),
-        description: nextLocal[code]
-          ? savedLocally
-            ? t('The note content is saved in this browser.', 'नोट की सामग्री इस ब्राउज़र में सेव है।')
-            : t('Browser storage is full or unavailable. The note content may be lost on reload.', 'ब्राउज़र स्टोरेज उपलब्ध नहीं है। रीफ़्रेश करने पर सामग्री खो सकती है।')
-          : `${title.trim()} (${classLabel})`,
-        type: savedLocally ? 'success' : 'warning',
+        description: `${title.trim()} (${classLabel})`,
+        type: 'success',
       });
       resetForm('create');
     } catch (err) {
@@ -498,8 +502,8 @@ export function NotesPanel({
           icon={<FileText className="h-5 w-5" />}
           title={t('No Study Notes Yet', 'अभी कोई नोट्स नहीं हैं')}
           description={t(
-            'Create and export formatted notes, keep a PDF on this device, or save a document link.',
-            'नोट्स बनाकर PDF एक्सपोर्ट करें, PDF इस डिवाइस पर रखें, या दस्तावेज़ लिंक सेव करें।',
+            'Create formatted notes, upload a PDF, or save a document link.',
+            'फ़ॉर्मेट किए गए नोट्स बनाएँ, PDF अपलोड करें, या दस्तावेज़ लिंक सेव करें।',
           )}
           primaryAction={{
             label: t('Create / Upload Note', 'नोट बनाएं / अपलोड करें'),
@@ -512,9 +516,11 @@ export function NotesPanel({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           {filteredNotes.map((note) => {
-            const local = localMap[note.resourceCode];
+            const local: LocalNoteContent | undefined = note.noteBody
+              ? { mode: 'formatted', body: note.noteBody }
+              : localMap[note.resourceCode];
             const isFormatted = local?.mode === 'formatted' && Boolean(local.body);
-            const isUploadedPdf = local?.mode === 'pdf' && Boolean(local.dataUrl);
+            const isUploadedPdf = Boolean(note.pdfName) || (local?.mode === 'pdf' && Boolean(local.dataUrl));
             return (
               <div
                 key={note.id}
@@ -541,7 +547,7 @@ export function NotesPanel({
 
                 {isUploadedPdf && (
                   <p className="text-[11px] font-mono text-slate-600 bg-slate-50 border border-border/70 rounded-[4px] px-2.5 py-1.5 truncate">
-                    {local.fileName}
+                    {note.pdfName || local?.fileName}
                   </p>
                 )}
 
@@ -585,10 +591,26 @@ export function NotesPanel({
                         </VFButton>
                       </>
                     )}
-                    {isUploadedPdf && (
+                    {note.pdfName ? (
+                      <VFButton size="sm" leftIcon={<Download className="h-3 w-3" />} onClick={async () => {
+                        try {
+                          const { data } = await apiClient.get<Blob>(API_ENDPOINTS.TEACHING.RESOURCE_DETAIL(note.id), {
+                            responseType: 'blob',
+                          });
+                          const url = URL.createObjectURL(data);
+                          const link = document.createElement('a');
+                          link.href = url;
+                          link.download = note.pdfName || 'notes.pdf';
+                          link.click();
+                          setTimeout(() => URL.revokeObjectURL(url), 1000);
+                        } catch {
+                          addNotification({ title: t('PDF download failed', 'PDF डाउनलोड विफल'), type: 'error' });
+                        }
+                      }}>{t('Download', 'डाउनलोड')}</VFButton>
+                    ) : isUploadedPdf && (
                       <a
-                        href={local.dataUrl}
-                        download={local.fileName || `${note.title}.pdf`}
+                        href={local?.dataUrl}
+                        download={local?.fileName || `${note.title}.pdf`}
                         className="inline-flex items-center gap-1 h-7 px-2.5 text-xs font-bold rounded-[4px] bg-primary text-white hover:bg-primary/90"
                       >
                         <Download className="h-3 w-3" />
@@ -696,7 +718,7 @@ export function NotesPanel({
                   ? t('Saving…', 'सेव हो रहा है…')
                   : editingNote
                     ? t('Update Note', 'अपडेट करें')
-                    : t('Save & Share Note', 'सेव और साझा करें')}
+                    : t('Save Note', 'नोट सेव करें')}
               </VFButton>
             </div>
           </div>
@@ -833,11 +855,11 @@ export function NotesPanel({
                   {uploadedFileName || t('Click to upload a PDF file (max 4 MB)', 'PDF फ़ाइल अपलोड करने के लिए क्लिक करें (अधिकतम 4 MB)')}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {t('Supports PDF, DOC, DOCX, PNG, JPG', 'PDF, DOC, DOCX, PNG, JPG समर्थित')}
+                  {t('PDF files only', 'केवल PDF फ़ाइलें')}
                 </span>
                 <input
                   type="file"
-                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                  accept="application/pdf,.pdf"
                   className="hidden"
                   onChange={(e) => handleFileSelect(e.target.files?.[0])}
                 />
@@ -904,7 +926,7 @@ export function NotesPanel({
                     subjectName: previewNote.subjectName,
                     resourceType: previewNote.resourceType,
                     teacherName: previewNote.uploadedByName,
-                    body: localMap[previewNote.resourceCode]?.body || '',
+                    body: previewNote.noteBody || localMap[previewNote.resourceCode]?.body || '',
                   })
                 }
               >
@@ -919,7 +941,7 @@ export function NotesPanel({
             <div
               className="text-slate-900"
               dangerouslySetInnerHTML={{
-                __html: renderFormattedNoteHtml(localMap[previewNote.resourceCode]?.body || ''),
+                __html: renderFormattedNoteHtml(previewNote.noteBody || localMap[previewNote.resourceCode]?.body || ''),
               }}
             />
           </VFCard>

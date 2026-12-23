@@ -71,6 +71,9 @@ Web paths correspond to files under [routes](../apps/web/src/routes). Backend na
 
 ### Workspace acceptance
 
+- [x] Open all 16 modules in the current Teacher sidebar in a signed-in browser. Save and reopen a formatted note after reload, then upload a synthetic PDF, reload, and download it from the server.
+- [ ] Verify a write and denial scenario in each Teacher module. The route sweep confirms that each module opens.
+
 - [x] Sign in through the local browser as all seven role types. Open their authorized sidebar modules (97 route visits excluding dashboards). No access restriction or error screen appeared during this navigation sweep.
 - [x] Download the principal's live student CSV in the browser. Verify Stock Issues, Maintenance and Disposals show disabled write controls for a synthetic staff account with an inventory view-only grant.
 - [x] Open Reports directly after signing in to confirm that browser session refresh preserves access.

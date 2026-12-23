@@ -79,6 +79,9 @@ class LearningResource(SoftDeleteMixin, TenantScopedModel):
     resource_type = models.CharField(max_length=40, default="PDF Notes")  # PDF Notes | Video | Worksheet
     file_url = models.URLField(blank=True, default="")
     uploaded_by_name = models.CharField(max_length=150, default="Faculty")
+    note_body = models.TextField(blank=True, default="")
+    pdf_name = models.CharField(max_length=200, blank=True, default="")
+    pdf_bytes = models.BinaryField(null=True, blank=True)
     objects = ActiveTenantManager()
 
     class Meta:
