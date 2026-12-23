@@ -172,7 +172,7 @@ class CircularBroadcastListCreateView(APIView):
     serializer_class = CircularBroadcastSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsInstitutionalStaffOrAdmin()]
+        return [IsInstitutionalStaffOrAdmin()]
 
     @staticmethod
     def _normalize_class_label(value: str) -> str:
@@ -185,7 +185,9 @@ class CircularBroadcastListCreateView(APIView):
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        qs = CircularBroadcast.objects.for_school(request.school.id)
+        qs = CircularBroadcast.objects.for_school(request.school.id).for_branch(
+            getattr(request.branch, "id", None)
+        )
         if membership.user_type == UserType.STAFF:
             qs = qs.filter(
                 Q(status__iexact="Published", audience__in=["All", "Teachers", "Staff", "Faculty"])

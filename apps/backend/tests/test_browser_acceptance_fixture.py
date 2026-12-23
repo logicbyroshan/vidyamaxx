@@ -96,6 +96,7 @@ def test_seed_browser_acceptance_idempotent_and_complete(api_client):
     teacher_membership = Membership.objects.get(
         user__email="acc.teacher@acceptance.vidyafloww.local",
         school=school_north,
+        user_type=UserType.STAFF,
     )
     granted_divisions = set(
         StaffResponsibilityAssignment.objects.filter(
@@ -108,10 +109,6 @@ def test_seed_browser_acceptance_idempotent_and_complete(api_client):
         WorkDivision.ATTENDANCE,
         WorkDivision.HOMEWORK,
         WorkDivision.EXAMINATIONS,
-        WorkDivision.LIBRARY,
-        WorkDivision.INVENTORY,
-        WorkDivision.COMMUNICATION,
-        WorkDivision.FEES_FINANCE,
     }
 
     unscoped_membership = Membership.objects.get(

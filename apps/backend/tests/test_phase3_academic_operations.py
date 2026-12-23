@@ -247,6 +247,13 @@ def test_teaching_workspace_homework_and_lockable_examinations(phase3_env):
         **headers,
     )
     assert res_obj.status_code == 201
+    resource_id = res_obj.data["data"]["id"]
+    resource_url = f"/api/v1/teaching/resources/{resource_id}/"
+    assert client.delete(resource_url, **headers).status_code == 200
+    resources = client.get("/api/v1/teaching/resources/", **headers)
+    assert resources.status_code == 200
+    assert resource_id not in {row["id"] for row in resources.data["results"]}
+    assert client.patch(resource_url, {"title": "Archived"}, format="json", **headers).status_code == 404
 
     oc_res = client.post(
         "/api/v1/teaching/online-classes/",

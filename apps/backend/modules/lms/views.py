@@ -195,16 +195,18 @@ class LearningResourceListCreateView(APIView):
     serializer_class = LearningResourceSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsInstitutionalStaffOrAdmin()]
+        return [IsInstitutionalStaffOrAdmin()]
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        qs = LearningResource.objects.for_school(request.school.id)
+        qs = LearningResource.objects.for_school(request.school.id).for_branch(
+            getattr(request.branch, "id", None)
+        )
         if membership.user_type == UserType.STAFF:
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             own_q = Q(created_by_id=membership.user_id)
             if teacher_name:
-                own_q |= Q(uploaded_by_name__iexact=teacher_name)
+                own_q |= Q(created_by_id__isnull=True, uploaded_by_name__iexact=teacher_name)
             qs = qs.filter(own_q)
         payload = LearningResourceSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
@@ -228,13 +230,11 @@ class LearningResourceDetailView(APIView):
     permission_classes = [IsInstitutionalStaffOrAdmin]
 
     def _get_resource(self, request, pk, membership):
-        qs = LearningResource.objects.filter(school=request.school)
+        qs = LearningResource.objects.for_school(request.school.id).for_branch(
+            getattr(request.branch, "id", None)
+        )
         if membership.user_type == UserType.STAFF:
-            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
-            own_q = Q(created_by_id=membership.user_id)
-            if teacher_name:
-                own_q |= Q(uploaded_by_name__iexact=teacher_name)
-            qs = qs.filter(own_q)
+            qs = qs.filter(created_by_id=membership.user_id)
         return get_object_or_404(qs, id=pk)
 
     def patch(self, request, pk):
