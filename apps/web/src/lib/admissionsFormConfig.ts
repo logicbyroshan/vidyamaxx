@@ -1,0 +1,131 @@
+import { useEffect, useState } from 'react';
+
+export type AdmissionFieldTarget = 'application' | 'enquiry';
+export type AdmissionFieldType = 'text' | 'email' | 'tel' | 'number' | 'date' | 'textarea' | 'select';
+
+export interface AdmissionFieldConfig {
+  key: string;
+  label: string;
+  labelHi: string;
+  target: AdmissionFieldTarget;
+  section: 'candidate' | 'guardian' | 'academic' | 'address' | 'custom';
+  type: AdmissionFieldType;
+  enabled: boolean;
+  required: boolean;
+  locked?: boolean;
+  isCustom?: boolean;
+  placeholder?: string;
+  options?: string[];
+}
+
+export const DEFAULT_ADMISSION_FIELDS: AdmissionFieldConfig[] = [
+  // ── APPLICATION: Core (Locked) ─────────────────────────────────────────────
+  { key: 'application_number', label: 'Application Number', labelHi: 'आवेदन क्रमांक', target: 'application', section: 'candidate', type: 'text', enabled: true, required: true, locked: true, placeholder: 'APP-2026-102' },
+  { key: 'candidate_name', label: 'Candidate Name', labelHi: 'आवेदक का नाम', target: 'application', section: 'candidate', type: 'text', enabled: true, required: true, locked: true, placeholder: 'Aarav Gupta' },
+  { key: 'academic_session', label: 'Academic Session', labelHi: 'शैक्षणिक सत्र', target: 'application', section: 'academic', type: 'select', enabled: true, required: true, locked: true },
+  { key: 'applied_class', label: 'Applied Class', labelHi: 'आवेदित कक्षा', target: 'application', section: 'academic', type: 'select', enabled: true, required: true, locked: true },
+  { key: 'primary_guardian_name', label: 'Guardian Name', labelHi: 'अभिभावक का नाम', target: 'application', section: 'guardian', type: 'text', enabled: true, required: true, locked: true, placeholder: 'Rajesh Gupta' },
+  { key: 'guardian_phone', label: 'Guardian Phone', labelHi: 'अभिभावक फ़ोन', target: 'application', section: 'guardian', type: 'tel', enabled: true, required: true, locked: true, placeholder: '+91 98100 00000' },
+
+  // ── APPLICATION: Configurable Backend Fields ───────────────────────────────
+  { key: 'date_of_birth', label: 'Date of Birth', labelHi: 'जन्म तिथि', target: 'application', section: 'candidate', type: 'date', enabled: true, required: true },
+  { key: 'gender', label: 'Gender', labelHi: 'लिंग', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, options: ['female', 'male', 'other'] },
+  { key: 'blood_group', label: 'Blood Group', labelHi: 'रक्त समूह', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, options: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] },
+  { key: 'category_quota', label: 'Category / Quota', labelHi: 'श्रेणी / कोटा', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, options: ['General', 'OBC', 'SC', 'ST', 'EWS', 'RTE'] },
+  { key: 'primary_guardian_relation', label: 'Guardian Relationship', labelHi: 'संबंध', target: 'application', section: 'guardian', type: 'select', enabled: true, required: false, options: ['father', 'mother', 'guardian'] },
+  { key: 'guardian_email', label: 'Guardian Email', labelHi: 'अभिभावक ईमेल', target: 'application', section: 'guardian', type: 'email', enabled: true, required: false, placeholder: 'parent@example.com' },
+  { key: 'guardian_occupation', label: 'Guardian Occupation', labelHi: 'अभिभावक व्यवसाय', target: 'application', section: 'guardian', type: 'text', enabled: false, required: false, placeholder: 'Engineer / Business' },
+  { key: 'previous_school_name', label: 'Previous School', labelHi: 'पिछला विद्यालय', target: 'application', section: 'academic', type: 'text', enabled: true, required: false, placeholder: 'Previous school name' },
+  { key: 'previous_score_pct', label: 'Previous Score (%)', labelHi: 'पिछला प्रतिशत (%)', target: 'application', section: 'academic', type: 'number', enabled: false, required: false, placeholder: '88.5' },
+  { key: 'merit_score', label: 'Entrance / Merit Score', labelHi: 'मेरिट अंक', target: 'application', section: 'academic', type: 'number', enabled: false, required: false, placeholder: '0' },
+  { key: 'city', label: 'City', labelHi: 'शहर', target: 'application', section: 'address', type: 'text', enabled: true, required: false, placeholder: 'New Delhi' },
+  { key: 'address', label: 'Residential Address', labelHi: 'आवासीय पता', target: 'application', section: 'address', type: 'textarea', enabled: true, required: false, placeholder: 'House no., street, locality' },
+
+  // ── ENQUIRY: Core (Locked) ─────────────────────────────────────────────────
+  { key: 'enquiry_number', label: 'Enquiry Number', labelHi: 'पूछताछ क्रमांक', target: 'enquiry', section: 'candidate', type: 'text', enabled: true, required: true, locked: true, placeholder: 'ENQ-2026-102' },
+  { key: 'candidate_name', label: 'Candidate Name', labelHi: 'आवेदक का नाम', target: 'enquiry', section: 'candidate', type: 'text', enabled: true, required: true, locked: true, placeholder: 'Aarav Gupta' },
+  { key: 'applied_grade_label', label: 'Interested Class', labelHi: 'इच्छित कक्षा', target: 'enquiry', section: 'academic', type: 'text', enabled: true, required: true, locked: true, placeholder: 'Class 10' },
+  { key: 'guardian_name', label: 'Guardian Name', labelHi: 'अभिभावक का नाम', target: 'enquiry', section: 'guardian', type: 'text', enabled: true, required: true, locked: true, placeholder: 'Rajesh Gupta' },
+  { key: 'phone', label: 'Phone Number', labelHi: 'फ़ोन नंबर', target: 'enquiry', section: 'guardian', type: 'tel', enabled: true, required: true, locked: true, placeholder: '+91 98100 00000' },
+
+  // ── ENQUIRY: Configurable Backend Fields ───────────────────────────────────
+  { key: 'email', label: 'Parent Email', labelHi: 'अभिभावक ईमेल', target: 'enquiry', section: 'guardian', type: 'email', enabled: true, required: false, placeholder: 'parent@example.com' },
+  { key: 'source', label: 'Enquiry Source', labelHi: 'स्रोत', target: 'enquiry', section: 'academic', type: 'select', enabled: true, required: false, options: ['Walk-In', 'Phone Call', 'Website', 'Referral', 'Social Media', 'Event'] },
+  { key: 'next_follow_up_date', label: 'Next Follow-Up Date', labelHi: 'अगली फ़ॉलो-अप तिथि', target: 'enquiry', section: 'academic', type: 'date', enabled: true, required: false },
+  { key: 'follow_up_notes', label: 'Follow-Up Notes', labelHi: 'नोट्स / टिप्पणी', target: 'enquiry', section: 'academic', type: 'textarea', enabled: true, required: false, placeholder: 'Notes from parent discussion' },
+];
+
+const EVENT_NAME = 'vidyafloww:admissions-form-config-changed';
+
+function storageKey(schoolId: string): string {
+  return `vidyafloww:admissions-form-config:${schoolId || 'default'}`;
+}
+
+export function loadAdmissionsFormConfig(schoolId: string): AdmissionFieldConfig[] {
+  if (typeof window === 'undefined') return DEFAULT_ADMISSION_FIELDS;
+  try {
+    const raw = window.localStorage.getItem(storageKey(schoolId));
+    if (!raw) return DEFAULT_ADMISSION_FIELDS;
+    const saved = JSON.parse(raw) as AdmissionFieldConfig[];
+    if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_ADMISSION_FIELDS;
+
+    // Merge saved preferences over defaults so new built-in fields always appear cleanly
+    const savedMap = new Map(saved.map((f) => [`${f.target}:${f.key}`, f]));
+    const mergedDefaults = DEFAULT_ADMISSION_FIELDS.map((def) => {
+      const override = savedMap.get(`${def.target}:${def.key}`);
+      if (!override) return def;
+      if (def.locked) return def;
+      return {
+        ...def,
+        enabled: Boolean(override.enabled),
+        required: Boolean(override.enabled && override.required),
+      };
+    });
+    const customFields = saved.filter((f) => f.isCustom);
+    return [...mergedDefaults, ...customFields];
+  } catch {
+    return DEFAULT_ADMISSION_FIELDS;
+  }
+}
+
+export function saveAdmissionsFormConfig(schoolId: string, config: AdmissionFieldConfig[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(storageKey(schoolId), JSON.stringify(config));
+  } catch {
+    // Ignore storage quota errors
+  }
+  window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { schoolId } }));
+}
+
+export function useAdmissionsFormConfig(schoolId: string): [
+  AdmissionFieldConfig[],
+  (next: AdmissionFieldConfig[]) => void,
+  () => void,
+] {
+  const [config, setConfig] = useState<AdmissionFieldConfig[]>(() => loadAdmissionsFormConfig(schoolId));
+
+  useEffect(() => {
+    setConfig(loadAdmissionsFormConfig(schoolId));
+    const onChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ schoolId: string }>).detail;
+      if (!detail || detail.schoolId === schoolId) {
+        setConfig(loadAdmissionsFormConfig(schoolId));
+      }
+    };
+    window.addEventListener(EVENT_NAME, onChanged);
+    return () => window.removeEventListener(EVENT_NAME, onChanged);
+  }, [schoolId]);
+
+  const update = (next: AdmissionFieldConfig[]) => {
+    setConfig(next);
+    saveAdmissionsFormConfig(schoolId, next);
+  };
+
+  const reset = () => {
+    setConfig(DEFAULT_ADMISSION_FIELDS);
+    saveAdmissionsFormConfig(schoolId, DEFAULT_ADMISSION_FIELDS);
+  };
+
+  return [config, update, reset];
+}

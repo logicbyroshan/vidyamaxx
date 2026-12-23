@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFConfirmDialog, VFPageContainer } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFConfirmDialog, VFPageContainer, VFStatCard } from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import CampusRegister from './CampusRegister';
@@ -84,8 +84,31 @@ function Passes({ scope }: { scope: string }) {
   const current = roster.data?.routes.find((r) => r.id === route);
   const records = roster.data?.results.filter((r) => r.route === route) ?? [];
   const field = 'rounded-[4px] border border-border bg-background px-3 py-2 text-sm';
+  const totalRoutes = roster.data?.routes.length ?? 0;
+  const totalFreeSeats = roster.data?.routes.reduce((a, r) => a + (r.free || 0), 0) ?? 0;
+  const totalIssuedPasses = roster.data?.results.length ?? 0;
   return (
-    <VFPageContainer className="pt-0 sm:pt-0 overflow-hidden">
+    <VFPageContainer className="pt-0 sm:pt-0 overflow-hidden space-y-3">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <VFStatCard
+          title={hi ? 'सक्रिय मार्ग' : 'Active Routes'}
+          value={totalRoutes}
+          accentColor="blue"
+          isLoading={roster.isLoading}
+        />
+        <VFStatCard
+          title={hi ? 'जारी पास' : 'Issued Passes'}
+          value={totalIssuedPasses}
+          accentColor="purple"
+          isLoading={roster.isLoading}
+        />
+        <VFStatCard
+          title={hi ? 'खाली सीटें' : 'Available Seats'}
+          value={totalFreeSeats}
+          accentColor="emerald"
+          isLoading={roster.isLoading}
+        />
+      </div>
       <VFCard className="p-4 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">

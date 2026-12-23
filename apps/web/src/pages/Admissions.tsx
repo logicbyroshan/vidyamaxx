@@ -14,20 +14,31 @@ import {
   VFPageToolbar,
   VFSearchBar,
   VFSelect,
+  VFStatCard,
+  VFTextarea,
   cn,
 } from '@vidyafloww/ui';
 import {
   ArrowRight,
   CheckCircle2,
   ChevronRight,
+  Clock,
+  FileCheck2,
+  GraduationCap,
   Phone,
   Plus,
   RefreshCw,
+  SlidersHorizontal,
   UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import {
+  type AdmissionFieldConfig,
+  useAdmissionsFormConfig,
+} from '../lib/admissionsFormConfig';
+import { AdmissionsFieldConfigDrawer } from '../components/admissions/AdmissionsFieldConfigDrawer';
 
 type TranslateFn = (en: string, hi: string) => string;
 
@@ -69,29 +80,52 @@ type Candidate = {
   enquiry_number?: string;
   guardian_name?: string;
   primary_guardian_name?: string;
+  primary_guardian_relation?: string;
   phone?: string;
   guardian_phone?: string;
+  email?: string;
+  guardian_email?: string;
+  guardian_occupation?: string;
+  blood_group?: string;
+  category_quota?: string;
+  previous_school_name?: string;
+  previous_score_pct?: string | number | null;
+  merit_score?: string | number | null;
+  city?: string;
+  address?: string;
+  source?: string;
   stage?: string;
   status?: string;
-  source?: string;
-  admission_number?: string;
   date_of_birth?: string;
   gender?: string;
+  decision_remarks?: string;
+  follow_up_notes?: string;
+  next_follow_up_date?: string;
   created_at?: string;
 };
 
 type Grade = { id: string; name: string; sections: { id: string; name: string }[] };
+type PipelineColumn = 'pending' | 'approved' | 'enrolled';
 
-type StageKey = 'submitted' | 'approved' | 'enrolled';
-
-const STAGE_META: Record<
-  StageKey,
-  { labelEn: string; labelHi: string; variant: 'warning' | 'primary' | 'success' }
+const STAGE_BADGE_MAP: Record<
+  string,
+  { labelEn: string; labelHi: string; variant: 'warning' | 'primary' | 'success' | 'danger' | 'outline' }
 > = {
-  submitted: { labelEn: 'Submitted', labelHi: 'जमा', variant: 'warning' },
+  pending: { labelEn: 'Pending', labelHi: 'लंबित', variant: 'warning' },
+  under_review: { labelEn: 'Under Review', labelHi: 'समीक्षाधीन', variant: 'warning' },
+  interview_scheduled: { labelEn: 'Interview', labelHi: 'साक्षात्कार', variant: 'primary' },
+  waitlisted: { labelEn: 'Waitlisted', labelHi: 'प्रतीक्षा सूची', variant: 'outline' },
   approved: { labelEn: 'Approved', labelHi: 'स्वीकृत', variant: 'primary' },
   enrolled: { labelEn: 'Enrolled', labelHi: 'नामांकित', variant: 'success' },
+  rejected: { labelEn: 'Rejected', labelHi: 'अस्वीकृत', variant: 'danger' },
 };
+
+function toPipelineColumn(stage?: string): PipelineColumn | 'rejected' {
+  if (stage === 'approved') return 'approved';
+  if (stage === 'enrolled') return 'enrolled';
+  if (stage === 'rejected') return 'rejected';
+  return 'pending';
+}
 
 export default function Admissions() {
   const membership = useGlobalStore((s) => s.activeMembership);
@@ -99,39 +133,39 @@ export default function Admissions() {
   return membership?.school_id ? (
     <AdmissionsWorkspace
       key={[membership.id, branch].join('/')}
+      schoolId={membership.school_id}
       scope={[membership.id, membership.school_id, branch]}
     />
   ) : null;
 }
 
-function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
+function AdmissionsWorkspace({
+  schoolId,
+  scope,
+}: {
+  schoolId: string;
+  scope: (string | null)[];
+}) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const t = (en: string, h: string) => (hi ? h : en);
   const queryClient = useQueryClient();
   const sessions = useGlobalStore((s) => s.academicSessionRecords);
+  const [formConfig, setFormConfig, resetFormConfig] = useAdmissionsFormConfig(schoolId);
 
   const [tab, setTab] = useState<'applications' | 'enquiries'>('applications');
   const [search, setSearch] = useState('');
-  const [stageFilter, setStageFilter] = useState<'all' | StageKey>('all');
+  const [stageFilter, setStageFilter] = useState<'all' | PipelineColumn>('all');
 
   // Slide-over drawers
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createMode, setCreateMode] = useState<'application' | 'enquiry'>('application');
+  const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Create form controlled state
-  const [refNumber, setRefNumber] = useState('');
-  const [candidateName, setCandidateName] = useState('');
-  const [guardianName, setGuardianName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [appliedGradeLabel, setAppliedGradeLabel] = useState('');
-  const [appliedClassId, setAppliedClassId] = useState('');
-  const [sessionId, setSessionId] = useState('');
-  const [dob, setDob] = useState('');
-  const [gender, setGender] = useState('female');
-  const [relation, setRelation] = useState('Parent');
+  // Unified dynamic form values map (core + optional backend + custom fields)
+  const [formValues, setFormValues] = useState<Record<string, string>>({});
 
   // Enroll form controlled state (inside detail drawer)
   const [admissionNumber, setAdmissionNumber] = useState('');
@@ -176,7 +210,7 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
   };
 
   const createMutation = useMutation({
-    mutationFn: async ({ url, payload }: { url: string; payload: Record<string, string> }) => {
+    mutationFn: async ({ url, payload }: { url: string; payload: Record<string, unknown> }) => {
       await apiClient.post(url, payload);
     },
     onSuccess: async () => {
@@ -217,24 +251,35 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
     },
   });
 
+  const setVal = (key: string, val: string) =>
+    setFormValues((prev) => ({ ...prev, [key]: val }));
+
   const openCreateDrawer = (mode: 'application' | 'enquiry', seed?: Candidate) => {
     setCreateMode(mode);
     setFormError(null);
     const defaultSession = sessions.find((s) => s.is_current)?.id ?? sessions[0]?.id ?? '';
-    setRefNumber('');
-    setCandidateName(seed?.candidate_name || '');
-    setGuardianName(seed?.guardian_name || seed?.primary_guardian_name || '');
-    setPhone(seed?.phone || seed?.guardian_phone || '');
-    setAppliedGradeLabel(seed?.applied_grade_label || '');
-    setAppliedClassId(
+    const matchedClassId =
       seed?.applied_class ||
-        gradesQuery.data?.find((g) => g.name === seed?.applied_grade_label)?.id ||
-        '',
-    );
-    setSessionId(defaultSession);
-    setDob('');
-    setGender('female');
-    setRelation('Parent');
+      gradesQuery.data?.find((g) => g.name === seed?.applied_grade_label)?.id ||
+      gradesQuery.data?.[0]?.id ||
+      '';
+    setFormValues({
+      academic_session: defaultSession,
+      applied_class: matchedClassId,
+      applied_grade_label: seed?.applied_grade_label || '',
+      candidate_name: seed?.candidate_name || '',
+      primary_guardian_name: seed?.guardian_name || seed?.primary_guardian_name || '',
+      guardian_name: seed?.guardian_name || seed?.primary_guardian_name || '',
+      guardian_phone: seed?.phone || seed?.guardian_phone || '',
+      phone: seed?.phone || seed?.guardian_phone || '',
+      guardian_email: seed?.email || seed?.guardian_email || '',
+      email: seed?.email || seed?.guardian_email || '',
+      gender: 'female',
+      blood_group: 'O+',
+      category_quota: 'General',
+      primary_guardian_relation: 'father',
+      source: 'Walk-In',
+    });
     setIsCreateOpen(true);
   };
 
@@ -249,56 +294,59 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
     setSectionId(matchedGrade?.sections?.[0]?.id ?? '');
   };
 
+  const activeFormFields = useMemo(
+    () => formConfig.filter((f) => f.target === createMode && f.enabled),
+    [formConfig, createMode],
+  );
+
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
-    const ref = refNumber.trim();
-    const cname = candidateName.trim();
-    const gname = guardianName.trim();
-    const ph = phone.trim();
+    // Validate all enabled required fields
+    for (const f of activeFormFields) {
+      const val = (formValues[f.key] ?? '').trim();
+      if (f.required && !val) {
+        return setFormError(
+          `${hi ? f.labelHi : f.label} ${t('is required.', 'आवश्यक है।')}`,
+        );
+      }
+      if (f.type === 'tel' && val && !/^[+\d\s()-]{7,25}$/.test(val)) {
+        return setFormError(t('Enter a valid phone number.', 'मान्य फ़ोन नंबर दर्ज करें।'));
+      }
+    }
 
-    if (!ref) return setFormError(t('Reference number is required.', 'क्रमांक आवश्यक है।'));
-    if (!cname) return setFormError(t('Candidate name is required.', 'आवेदक का नाम आवश्यक है।'));
-    if (!gname) return setFormError(t('Guardian name is required.', 'अभिभावक का नाम आवश्यक है।'));
-    if (!/^[+\d\s()-]{7,25}$/.test(ph)) {
-      return setFormError(t('Enter a valid phone number.', 'मान्य फ़ोन नंबर दर्ज करें।'));
+    const payload: Record<string, unknown> = {};
+    const customLines: string[] = [];
+
+    for (const f of activeFormFields) {
+      const raw = (formValues[f.key] ?? '').trim();
+      if (!raw) continue;
+      if (f.isCustom) {
+        customLines.push(`${f.label}: ${raw}`);
+      } else if (f.type === 'number') {
+        payload[f.key] = raw;
+      } else {
+        payload[f.key] = raw;
+      }
     }
 
     if (createMode === 'application') {
-      if (!sessionId) return setFormError(t('Select an academic session.', 'शैक्षणिक सत्र चुनें।'));
-      if (!appliedClassId) return setFormError(t('Select a class.', 'कक्षा चुनें।'));
-      if (!dob) return setFormError(t('Date of birth is required.', 'जन्म तिथि आवश्यक है।'));
-      const gradeName = gradesQuery.data?.find((g) => g.id === appliedClassId)?.name || appliedGradeLabel;
-      createMutation.mutate({
-        url: '/admissions/applications/',
-        payload: {
-          application_number: ref,
-          candidate_name: cname,
-          primary_guardian_name: gname,
-          guardian_phone: ph,
-          academic_session: sessionId,
-          applied_class: appliedClassId,
-          applied_grade_label: gradeName,
-          date_of_birth: dob,
-          gender,
-          primary_guardian_relation: relation.trim() || 'Parent',
-        },
-      });
-    } else {
-      if (!appliedGradeLabel.trim()) {
-        return setFormError(t('Class label is required.', 'कक्षा का नाम आवश्यक है।'));
+      const gradeObj = gradesQuery.data?.find((g) => g.id === formValues.applied_class);
+      if (gradeObj) payload.applied_grade_label = gradeObj.name;
+      if (!payload.gender) payload.gender = 'female';
+      if (!payload.primary_guardian_relation) payload.primary_guardian_relation = 'father';
+      if (customLines.length > 0) {
+        const existing = String(payload.decision_remarks || '').trim();
+        payload.decision_remarks = [existing, ...customLines].filter(Boolean).join('\n');
       }
-      createMutation.mutate({
-        url: '/admissions/enquiries/',
-        payload: {
-          enquiry_number: ref,
-          candidate_name: cname,
-          guardian_name: gname,
-          phone: ph,
-          applied_grade_label: appliedGradeLabel.trim(),
-        },
-      });
+      createMutation.mutate({ url: '/admissions/applications/', payload });
+    } else {
+      if (customLines.length > 0) {
+        const existing = String(payload.follow_up_notes || '').trim();
+        payload.follow_up_notes = [existing, ...customLines].filter(Boolean).join('\n');
+      }
+      createMutation.mutate({ url: '/admissions/enquiries/', payload });
     }
   };
 
@@ -308,7 +356,7 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
   const q = search.trim().toLowerCase();
   const filteredApps = useMemo(() => {
     return apps.filter((r) => {
-      if (stageFilter !== 'all' && (r.stage || 'submitted') !== stageFilter) return false;
+      if (stageFilter !== 'all' && toPipelineColumn(r.stage) !== stageFilter) return false;
       if (!q) return true;
       return [
         r.candidate_name,
@@ -336,14 +384,14 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
   }, [enquiries, q]);
 
   const counts = useMemo(() => {
-    const submitted = apps.filter((a) => (a.stage || 'submitted') === 'submitted').length;
+    const pending = apps.filter((a) => toPipelineColumn(a.stage) === 'pending').length;
     const approved = apps.filter((a) => a.stage === 'approved').length;
     const enrolled = apps.filter((a) => a.stage === 'enrolled').length;
     const conversionPct = apps.length > 0 ? Math.round((enrolled / apps.length) * 100) : 0;
-    return { submitted, approved, enrolled, total: apps.length, conversionPct };
+    return { pending, approved, enrolled, total: apps.length, conversionPct };
   }, [apps]);
 
-  const columns: StageKey[] = ['submitted', 'approved', 'enrolled'];
+  const columns: PipelineColumn[] = ['pending', 'approved', 'enrolled'];
 
   const selectedGrade = selectedCandidate
     ? gradesQuery.data?.find(
@@ -386,10 +434,139 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
     });
   };
 
+  const renderFieldInput = (f: AdmissionFieldConfig) => {
+    const label = `${hi ? f.labelHi : f.label}${f.required ? ' *' : ''}`;
+    const value = formValues[f.key] ?? '';
+
+    if (f.key === 'academic_session') {
+      return (
+        <VFSelect
+          key={f.key}
+          label={label}
+          value={value}
+          onChange={(e) => setVal(f.key, String(e.target.value))}
+          options={[
+            { value: '', label: t('Select session', 'सत्र चुनें') },
+            ...sessions.map((s) => ({ value: s.id, label: s.name })),
+          ]}
+        />
+      );
+    }
+
+    if (f.key === 'applied_class') {
+      return (
+        <VFSelect
+          key={f.key}
+          label={label}
+          value={value}
+          onChange={(e) => setVal(f.key, String(e.target.value))}
+          options={[
+            { value: '', label: t('Select class', 'कक्षा चुनें') },
+            ...(gradesQuery.data ?? []).map((g) => ({ value: g.id, label: g.name })),
+          ]}
+        />
+      );
+    }
+
+    if (f.type === 'select') {
+      return (
+        <VFSelect
+          key={f.key}
+          label={label}
+          value={value}
+          onChange={(e) => setVal(f.key, String(e.target.value))}
+          options={[
+            { value: '', label: t('Select', 'चुनें') },
+            ...(f.options ?? []).map((opt) => ({
+              value: opt,
+              label: opt.charAt(0).toUpperCase() + opt.slice(1),
+            })),
+          ]}
+        />
+      );
+    }
+
+    if (f.type === 'date') {
+      return (
+        <div key={f.key} className="space-y-1">
+          <span className="block text-xs font-semibold text-foreground">{label}</span>
+          <VFDatePicker value={value} onChange={(e) => setVal(f.key, e.target.value)} />
+        </div>
+      );
+    }
+
+    if (f.type === 'textarea') {
+      return (
+        <div key={f.key} className="sm:col-span-2">
+          <VFTextarea
+            label={label}
+            value={value}
+            onChange={(e) => setVal(f.key, e.target.value)}
+            placeholder={f.placeholder}
+            rows={2}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <VFInput
+        key={f.key}
+        type={f.type === 'number' ? 'number' : f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}
+        label={label}
+        value={value}
+        onChange={(e) => setVal(f.key, e.target.value)}
+        placeholder={f.placeholder}
+      />
+    );
+  };
+
+  const formSections: Array<{ key: AdmissionFieldConfig['section']; title: string }> = [
+    { key: 'candidate', title: t('Candidate Details', 'आवेदक विवरण') },
+    { key: 'guardian', title: t('Guardian Contact', 'अभिभावक संपर्क') },
+    { key: 'academic', title: t('Academic & Intake', 'शैक्षणिक विवरण') },
+    { key: 'address', title: t('Address & Location', 'पता एवं शहर') },
+    { key: 'custom', title: t('Custom School Fields', 'कस्टम फ़ील्ड्स') },
+  ];
+
   const isLoading = tab === 'applications' ? appsQuery.isPending : enquiriesQuery.isPending;
 
   return (
     <VFPageContainer className="overflow-hidden">
+      {/* Compact Executive KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+        <VFStatCard
+          title={t('Open Enquiries', 'खुली पूछताछ')}
+          value={enquiries.length}
+          icon={<UserPlus className="h-4 w-4" />}
+          accentColor="blue"
+          isLoading={enquiriesQuery.isLoading}
+        />
+        <VFStatCard
+          title={t('Pending Review', 'समीक्षाधीन')}
+          value={counts.pending}
+          icon={<Clock className="h-4 w-4" />}
+          accentColor="amber"
+          isLoading={appsQuery.isLoading}
+        />
+        <VFStatCard
+          title={t('Approved', 'स्वीकृत')}
+          value={counts.approved}
+          icon={<FileCheck2 className="h-4 w-4" />}
+          accentColor="purple"
+          isLoading={appsQuery.isLoading}
+        />
+        <VFStatCard
+          title={t('Enrolled', 'नामांकित')}
+          value={counts.enrolled}
+          trend="up"
+          trendLabel={`${counts.conversionPct}% ${t('conversion', 'दर')}`}
+          icon={<GraduationCap className="h-4 w-4" />}
+          accentColor="emerald"
+          isLoading={appsQuery.isLoading}
+        />
+      </div>
+
       {/* Unified CRM Toolbar */}
       <VFPageToolbar>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -430,12 +607,21 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
             value={search}
             onChange={(val) => setSearch(val)}
             onSearch={(val) => setSearch(val)}
-            placeholder={t('Search candidate, ref no., guardian...', 'आवेदक, क्रमांक या अभिभावक खोजें...')}
-            className="w-60 sm:w-64"
+            placeholder={t('Search candidate, ref no., phone...', 'आवेदक, क्रमांक या फ़ोन खोजें...')}
+            className="w-56 sm:w-64"
           />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            leftIcon={<SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />}
+            onClick={() => setIsConfigOpen(true)}
+          >
+            {t('Configure Fields', 'फ़ील्ड सेट करें')}
+          </VFButton>
           <VFButton
             variant="outline"
             size="sm"
@@ -466,14 +652,14 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
         </div>
       </VFPageToolbar>
 
-      {/* Funnel Strip (Applications only) */}
+      {/* Funnel Stage Filter Pills (Applications) */}
       {tab === 'applications' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-border bg-white px-3 py-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: 'all', label: t('All Stages', 'सभी चरण'), count: counts.total },
-                { id: 'submitted', label: t('Submitted', 'जमा'), count: counts.submitted },
+                { id: 'pending', label: t('Pending Review', 'समीक्षाधीन'), count: counts.pending },
                 { id: 'approved', label: t('Approved', 'स्वीकृत'), count: counts.approved },
                 { id: 'enrolled', label: t('Enrolled', 'नामांकित'), count: counts.enrolled },
               ] as const
@@ -487,7 +673,7 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
                     'h-7 px-2.5 rounded-[4px] border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer',
                     stageFilter === pill.id
                       ? 'bg-orange-50 border-orange-300 text-orange-800'
-                      : 'bg-slate-50 border-border text-muted-foreground hover:text-foreground',
+                      : 'bg-white border-border text-muted-foreground hover:text-foreground',
                   )}
                 >
                   <span>{pill.label}</span>
@@ -496,14 +682,10 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
               </div>
             ))}
           </div>
-          <span className="text-[11px] font-semibold text-muted-foreground">
-            {t('Conversion:', 'नामांकन दर:')}{' '}
-            <strong className="font-mono text-emerald-700">{counts.conversionPct}%</strong>
-          </span>
         </div>
       )}
 
-      {/* Main Scrollable Content */}
+      {/* Main Content */}
       <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
         {isLoading ? (
           <div className="rounded-[4px] border border-border bg-white p-4">
@@ -511,15 +693,13 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
           </div>
         ) : tab === 'applications' ? (
           <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
-            {columns.map((stageKey) => {
-              const meta = STAGE_META[stageKey];
-              const colItems = filteredApps.filter((a) => (a.stage || 'submitted') === stageKey);
-              if (stageFilter !== 'all' && stageFilter !== stageKey) {
-                return null;
-              }
+            {columns.map((colKey) => {
+              const colItems = filteredApps.filter((a) => toPipelineColumn(a.stage) === colKey);
+              if (stageFilter !== 'all' && stageFilter !== colKey) return null;
+              const colMeta = STAGE_BADGE_MAP[colKey];
               return (
                 <div
-                  key={stageKey}
+                  key={colKey}
                   className={cn(
                     'rounded-[4px] border border-border bg-slate-50/70 flex flex-col min-h-0 overflow-hidden',
                     stageFilter !== 'all' && 'lg:col-span-3',
@@ -527,8 +707,8 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
                 >
                   <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-2">
-                      <VFBadge variant={meta.variant} className="rounded-[3px] text-[10px] font-bold">
-                        {hi ? meta.labelHi : meta.labelEn}
+                      <VFBadge variant={colMeta.variant} className="rounded-[3px] text-[10px] font-bold">
+                        {hi ? colMeta.labelHi : colMeta.labelEn}
                       </VFBadge>
                       <span className="text-xs font-mono font-bold text-muted-foreground">
                         {colItems.length}
@@ -542,6 +722,7 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
                       </div>
                     ) : (
                       colItems.map((row) => {
+                        const badge = STAGE_BADGE_MAP[row.stage || 'pending'] ?? STAGE_BADGE_MAP.pending;
                         const phoneVal = row.guardian_phone || row.phone || '';
                         const guardianVal = row.primary_guardian_name || row.guardian_name || '—';
                         return (
@@ -563,6 +744,11 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
                                 {row.applied_grade_label || '—'}
                               </VFBadge>
                             </div>
+                            {row.stage && row.stage !== colKey && (
+                              <VFBadge variant={badge.variant} className="rounded-[3px] text-[9px]">
+                                {hi ? badge.labelHi : badge.labelEn}
+                              </VFBadge>
+                            )}
                             <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2 text-[11px]">
                               <span className="text-muted-foreground truncate">{guardianVal}</span>
                               {phoneVal && (
@@ -607,6 +793,7 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
                     <th className="px-4 py-2.5">{t('Class', 'कक्षा')}</th>
                     <th className="px-4 py-2.5">{t('Guardian', 'अभिभावक')}</th>
                     <th className="px-4 py-2.5">{t('Phone', 'फ़ोन')}</th>
+                    <th className="px-4 py-2.5">{t('Source', 'स्रोत')}</th>
                     <th className="px-4 py-2.5">{t('Status', 'स्थिति')}</th>
                     <th className="px-4 py-2.5 text-right">{t('Action', 'कार्य')}</th>
                   </tr>
@@ -639,9 +826,12 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
                           '—'
                         )}
                       </td>
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                        {row.source || 'Walk-In'}
+                      </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <VFBadge variant="warning" className="rounded-[3px] text-[10px]">
-                          {row.status || 'Open'}
+                          {row.status || 'OPEN'}
                         </VFBadge>
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -664,7 +854,7 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
         )}
       </div>
 
-      {/* Create Enquiry / Application Drawer */}
+      {/* Create Enquiry / Application Drawer (Dynamic Configured Fields) */}
       <VFDrawer
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
@@ -674,10 +864,22 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
             : t('Log Admission Enquiry', 'नई प्रवेश पूछताछ')
         }
         description={t(
-          'Enter candidate and guardian details to add to the admissions pipeline.',
-          'पाइपलाइन में जोड़ने के लिए आवेदक व अभिभावक का विवरण दर्ज करें।',
+          'Fields shown below are customizable via Configure Fields.',
+          'नीचे दिए गए फ़ील्ड "फ़ील्ड सेट करें" से बदले जा सकते हैं।',
         )}
-        className="max-w-xl"
+        headerActions={
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-7 rounded-[4px] text-[11px]"
+            leftIcon={<SlidersHorizontal className="h-3 w-3" />}
+            onClick={() => setIsConfigOpen(true)}
+          >
+            {t('Fields', 'फ़ील्ड')}
+          </VFButton>
+        }
+        className="max-w-2xl"
+        bodyClassName="p-5 bg-slate-50/40"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -714,92 +916,32 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <VFInput
-              label={
-                createMode === 'application'
-                  ? t('Application Number *', 'आवेदन क्रमांक *')
-                  : t('Enquiry Number *', 'पूछताछ क्रमांक *')
-              }
-              value={refNumber}
-              onChange={(e) => setRefNumber(e.target.value)}
-              placeholder={createMode === 'application' ? 'APP-2026-102' : 'ENQ-2026-102'}
-              required
-            />
-            <VFInput
-              label={t('Candidate Name *', 'आवेदक का नाम *')}
-              value={candidateName}
-              onChange={(e) => setCandidateName(e.target.value)}
-              placeholder="Aarav Gupta"
-              required
-            />
-            <VFInput
-              label={t('Guardian Name *', 'अभिभावक का नाम *')}
-              value={guardianName}
-              onChange={(e) => setGuardianName(e.target.value)}
-              placeholder="Rajesh Gupta"
-              required
-            />
-            <VFInput
-              label={t('Guardian Phone *', 'अभिभावक फ़ोन *')}
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 98100 00000"
-              required
-            />
-
-            {createMode === 'application' ? (
-              <>
-                <VFSelect
-                  label={t('Academic Session *', 'शैक्षणिक सत्र *')}
-                  value={sessionId}
-                  onChange={(e) => setSessionId(String(e.target.value))}
-                  options={sessions.map((s) => ({ value: s.id, label: s.name }))}
-                />
-                <VFSelect
-                  label={t('Applied Class *', 'आवेदित कक्षा *')}
-                  value={appliedClassId}
-                  onChange={(e) => setAppliedClassId(String(e.target.value))}
-                  options={[
-                    { value: '', label: t('Select class', 'कक्षा चुनें') },
-                    ...(gradesQuery.data ?? []).map((g) => ({ value: g.id, label: g.name })),
-                  ]}
-                />
-                <div className="space-y-1">
-                  <span className="block text-xs font-semibold text-foreground">
-                    {t('Date of Birth *', 'जन्म तिथि *')}
-                  </span>
-                  <VFDatePicker value={dob} onChange={(e) => setDob(e.target.value)} />
+          {formSections.map((sec) => {
+            const fields = activeFormFields.filter((f) => f.section === sec.key);
+            if (fields.length === 0) return null;
+            return (
+              <div key={sec.key} className="rounded-[4px] border border-border bg-white overflow-hidden">
+                <div className="px-4 py-2 bg-slate-50 border-b border-border text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                  {sec.title}
                 </div>
-                <VFSelect
-                  label={t('Gender *', 'लिंग *')}
-                  value={gender}
-                  onChange={(e) => setGender(String(e.target.value))}
-                  options={[
-                    { value: 'female', label: t('Female', 'महिला') },
-                    { value: 'male', label: t('Male', 'पुरुष') },
-                    { value: 'other', label: t('Other', 'अन्य') },
-                  ]}
-                />
-                <VFInput
-                  label={t('Relationship', 'संबंध')}
-                  value={relation}
-                  onChange={(e) => setRelation(e.target.value)}
-                  placeholder="Parent"
-                />
-              </>
-            ) : (
-              <VFInput
-                label={t('Interested Class *', 'इच्छित कक्षा *')}
-                value={appliedGradeLabel}
-                onChange={(e) => setAppliedGradeLabel(e.target.value)}
-                placeholder="Class 10"
-                required
-              />
-            )}
-          </div>
+                <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {fields.map(renderFieldInput)}
+                </div>
+              </div>
+            );
+          })}
         </form>
       </VFDrawer>
+
+      {/* Configure Form Fields Drawer */}
+      <AdmissionsFieldConfigDrawer
+        isOpen={isConfigOpen}
+        onClose={() => setIsConfigOpen(false)}
+        config={formConfig}
+        onSave={setFormConfig}
+        onReset={resetFormConfig}
+        initialTarget={tab === 'applications' ? 'application' : 'enquiry'}
+      />
 
       {/* Candidate Journey Detail & Stage-Gate Action Drawer */}
       <VFDrawer
@@ -811,7 +953,8 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
             ? `${selectedCandidate.application_number || ''} · ${selectedCandidate.applied_grade_label || ''}`
             : ''
         }
-        className="max-w-lg"
+        className="max-w-xl"
+        bodyClassName="p-5 bg-slate-50/40"
         footerActions={
           selectedCandidate ? (
             <div className="flex items-center justify-end gap-2 w-full">
@@ -823,7 +966,7 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
               >
                 {t('Close', 'बंद करें')}
               </VFButton>
-              {(selectedCandidate.stage || 'submitted') === 'submitted' && (
+              {toPipelineColumn(selectedCandidate.stage) === 'pending' && (
                 <VFButton
                   size="sm"
                   className="rounded-[4px] font-bold"
@@ -848,7 +991,7 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
         }
       >
         {selectedCandidate && (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {actionError && (
               <div
                 role="alert"
@@ -859,16 +1002,16 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
             )}
 
             {/* Journey Stepper */}
-            <div className="rounded-[4px] border border-border bg-slate-50/70 p-3.5 space-y-2.5">
+            <div className="rounded-[4px] border border-border bg-white p-3.5 space-y-2.5">
               <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                 {t('Applicant Journey', 'आवेदन यात्रा')}
               </p>
               <div className="flex items-center gap-2">
                 {columns.map((st, idx) => {
-                  const currentIdx = columns.indexOf(
-                    (selectedCandidate.stage as StageKey) || 'submitted',
-                  );
+                  const colNow = toPipelineColumn(selectedCandidate.stage);
+                  const currentIdx = colNow === 'rejected' ? -1 : columns.indexOf(colNow);
                   const reached = idx <= currentIdx;
+                  const meta = STAGE_BADGE_MAP[st];
                   return (
                     <div key={st} className="flex-1 flex items-center gap-1.5">
                       <div
@@ -876,11 +1019,11 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
                           'h-7 flex-1 rounded-[3px] border text-[11px] font-bold flex items-center justify-center gap-1',
                           reached
                             ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                            : 'bg-white border-border text-muted-foreground',
+                            : 'bg-slate-50 border-border text-muted-foreground',
                         )}
                       >
                         {reached && <CheckCircle2 className="h-3 w-3 shrink-0" />}
-                        <span>{hi ? STAGE_META[st].labelHi : STAGE_META[st].labelEn}</span>
+                        <span>{hi ? meta.labelHi : meta.labelEn}</span>
                       </div>
                     </div>
                   );
@@ -888,55 +1031,82 @@ function AdmissionsWorkspace({ scope }: { scope: (string | null)[] }) {
               </div>
             </div>
 
-            {/* Guardian & Candidate Info */}
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-[4px] border border-border bg-white">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t('Guardian', 'अभिभावक')}
-                </p>
-                <p className="font-bold text-foreground mt-0.5">
-                  {selectedCandidate.primary_guardian_name || selectedCandidate.guardian_name || '—'}
-                </p>
+            {/* Full Captured Profile */}
+            <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+              <div className="px-4 py-2 bg-slate-50 border-b border-border text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                {t('Candidate & Guardian Dossier', 'आवेदक व अभिभावक विवरण')}
               </div>
-              <div className="p-3 rounded-[4px] border border-border bg-white">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t('Phone', 'फ़ोन')}
-                </p>
-                {selectedCandidate.guardian_phone || selectedCandidate.phone ? (
-                  <a
-                    href={`tel:${selectedCandidate.guardian_phone || selectedCandidate.phone}`}
-                    className="inline-flex items-center gap-1 font-mono font-bold text-primary hover:underline mt-0.5"
-                  >
-                    <Phone className="h-3 w-3" />
-                    {selectedCandidate.guardian_phone || selectedCandidate.phone}
-                  </a>
-                ) : (
-                  <p className="text-foreground mt-0.5">—</p>
+              <div className="p-4 grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Guardian', 'अभिभावक')}</p>
+                  <p className="font-bold text-foreground mt-0.5">
+                    {selectedCandidate.primary_guardian_name || '—'}
+                    {selectedCandidate.primary_guardian_relation
+                      ? ` (${selectedCandidate.primary_guardian_relation})`
+                      : ''}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Phone', 'फ़ोन')}</p>
+                  {selectedCandidate.guardian_phone ? (
+                    <a
+                      href={`tel:${selectedCandidate.guardian_phone}`}
+                      className="inline-flex items-center gap-1 font-mono font-bold text-primary hover:underline mt-0.5"
+                    >
+                      <Phone className="h-3 w-3" />
+                      {selectedCandidate.guardian_phone}
+                    </a>
+                  ) : (
+                    <p className="text-foreground mt-0.5">—</p>
+                  )}
+                </div>
+                {selectedCandidate.guardian_email && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Email', 'ईमेल')}</p>
+                    <p className="font-semibold text-foreground break-all mt-0.5">{selectedCandidate.guardian_email}</p>
+                  </div>
                 )}
-              </div>
-              <div className="p-3 rounded-[4px] border border-border bg-white">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t('Class Applied', 'आवेदित कक्षा')}
-                </p>
-                <p className="font-bold text-foreground mt-0.5">
-                  {selectedCandidate.applied_grade_label || '—'}
-                </p>
-              </div>
-              <div className="p-3 rounded-[4px] border border-border bg-white">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t('Stage', 'चरण')}
-                </p>
-                <VFBadge
-                  variant={
-                    STAGE_META[(selectedCandidate.stage as StageKey) || 'submitted']?.variant ||
-                    'outline'
-                  }
-                  className="rounded-[3px] text-[10px] mt-0.5"
-                >
-                  {hi
-                    ? STAGE_META[(selectedCandidate.stage as StageKey) || 'submitted']?.labelHi
-                    : STAGE_META[(selectedCandidate.stage as StageKey) || 'submitted']?.labelEn}
-                </VFBadge>
+                {selectedCandidate.date_of_birth && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Date of Birth', 'जन्म तिथि')}</p>
+                    <p className="font-semibold text-foreground font-mono mt-0.5">{selectedCandidate.date_of_birth}</p>
+                  </div>
+                )}
+                {selectedCandidate.blood_group && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Blood Group', 'रक्त समूह')}</p>
+                    <p className="font-semibold text-foreground mt-0.5">{selectedCandidate.blood_group}</p>
+                  </div>
+                )}
+                {selectedCandidate.category_quota && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Category', 'श्रेणी')}</p>
+                    <p className="font-semibold text-foreground mt-0.5">{selectedCandidate.category_quota}</p>
+                  </div>
+                )}
+                {selectedCandidate.previous_school_name && (
+                  <div className="col-span-2">
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Previous School', 'पिछला विद्यालय')}</p>
+                    <p className="font-semibold text-foreground mt-0.5">
+                      {selectedCandidate.previous_school_name}
+                      {selectedCandidate.previous_score_pct ? ` · ${selectedCandidate.previous_score_pct}%` : ''}
+                    </p>
+                  </div>
+                )}
+                {(selectedCandidate.address || selectedCandidate.city) && (
+                  <div className="col-span-2">
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Address', 'पता')}</p>
+                    <p className="font-semibold text-foreground mt-0.5">
+                      {[selectedCandidate.address, selectedCandidate.city].filter(Boolean).join(', ')}
+                    </p>
+                  </div>
+                )}
+                {selectedCandidate.decision_remarks && (
+                  <div className="col-span-2 pt-2 border-t border-border">
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Notes / Custom Fields', 'नोट्स / कस्टम फ़ील्ड्स')}</p>
+                    <p className="text-foreground whitespace-pre-wrap mt-0.5">{selectedCandidate.decision_remarks}</p>
+                  </div>
+                )}
               </div>
             </div>
 

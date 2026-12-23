@@ -2,7 +2,7 @@ import CampusRegister from './CampusRegister';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFConfirmDialog, VFPageContainer, VFPageToolbar, cn } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFConfirmDialog, VFPageContainer, VFPageToolbar, VFStatCard, cn } from '@vidyafloww/ui';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
@@ -92,6 +92,32 @@ function Inventory({ scope }: { scope: string }) {
         <LegacyRegister />
       ) : (
         <div className="space-y-4 pb-2">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <VFStatCard
+              title={tr('Total Beds', 'कुल बिस्तर')}
+              value={rows.length}
+              accentColor="blue"
+              isLoading={beds.isLoading}
+            />
+            <VFStatCard
+              title={tr('Occupied', 'भरे हुए')}
+              value={rows.length - free}
+              accentColor="amber"
+              isLoading={beds.isLoading}
+            />
+            <VFStatCard
+              title={tr('Available', 'खाली बिस्तर')}
+              value={free}
+              accentColor="emerald"
+              isLoading={beds.isLoading}
+            />
+            <VFStatCard
+              title={tr('Occupancy', 'उपयोग दर')}
+              value={`${rows.length > 0 ? Math.round(((rows.length - free) / rows.length) * 100) : 0}%`}
+              accentColor="purple"
+              isLoading={beds.isLoading}
+            />
+          </div>
           <VFCard className="p-4">
             <form
               className="flex flex-wrap items-end gap-3"
