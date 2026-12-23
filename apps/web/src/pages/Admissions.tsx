@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
 import {
@@ -23,16 +23,20 @@ import {
   ArrowLeft,
   ArrowRight,
   Camera,
+  Check,
   CheckCircle2,
-  ChevronRight,
   Clock,
+  Copy,
   FileCheck2,
   GraduationCap,
+  LayoutTemplate,
+  Mail,
+  MessageCircle,
   Phone,
   Plus,
   Printer,
-  RefreshCw,
   RotateCcw,
+  Share2,
   SlidersHorizontal,
   Trash2,
   UserPlus,
@@ -44,9 +48,14 @@ import {
   type AdmissionFieldConfig,
   useAdmissionsDocumentsConfig,
   useAdmissionsFormConfig,
+  useAdmissionsFormDesign,
 } from '../lib/admissionsFormConfig';
 import { AdmissionsFieldConfigBody } from '../components/admissions/AdmissionsFieldConfigDrawer';
-import { escapeHtml, printHtmlViaIframe } from '../components/profile/types';
+import {
+  AdmissionFormDesigner,
+  buildAdmissionFormPrintHtml,
+} from '../components/admissions/AdmissionFormDesigner';
+import { printHtmlViaIframe } from '../components/profile/types';
 
 type TranslateFn = (en: string, hi: string) => string;
 
@@ -114,7 +123,7 @@ type Candidate = {
 
 type Grade = { id: string; name: string; sections: { id: string; name: string }[] };
 type PipelineColumn = 'pending' | 'approved' | 'enrolled';
-type DrawerMode = 'create' | 'config' | 'detail' | null;
+type DrawerMode = 'create' | 'config' | 'detail' | 'share' | null;
 
 const STAGE_BADGE_MAP: Record<
   string,
@@ -167,10 +176,13 @@ function AdmissionsWorkspace({
 
   const [formConfig, setFormConfig, resetFormConfig] = useAdmissionsFormConfig(schoolId);
   const [docConfig, setDocConfig, resetDocConfig] = useAdmissionsDocumentsConfig(schoolId);
+  const [formDesign, setFormDesign, resetFormDesign] = useAdmissionsFormDesign(schoolId);
 
   const [tab, setTab] = useState<'applications' | 'enquiries'>('applications');
+  const [viewMode, setViewMode] = useState<'pipeline' | 'designer'>('pipeline');
   const [search, setSearch] = useState('');
-  const [stageFilter, setStageFilter] = useState<'all' | PipelineColumn>('all');
+  const [copiedKey, setCopiedKey] = useState<'link' | 'message' | null>(null);
+  const autoOpenedFromUrlRef = useRef(false);
 
   // SINGLE REUSED DRAWER (zero stacking!)
   const [drawerMode, setDrawerMode] = useState<DrawerMode>(null);
@@ -417,96 +429,74 @@ function AdmissionsWorkspace({
     }
   };
 
-  // Official Blank Printable A4 Admission Form generated directly from configured fields & docs
+  // Support shared direct form URL: /admissions?action=apply
+  useEffect(() => {
+    if (autoOpenedFromUrlRef.current || typeof window === 'undefined') return;
+    if (!gradesQuery.isSuccess) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'apply') {
+      autoOpenedFromUrlRef.current = true;
+      openCreateDrawer('application');
+    }
+  }, [gradesQuery.isSuccess]);
+
+  // Official Blank Printable A4 Admission Form driven by Form Designer templates & 1/2 page mode
   const handlePrintAdmissionForm = () => {
-    const appFields = formConfig.filter((f) => f.target === 'application' && f.enabled);
-    const hasPhoto = appFields.some((f) => f.type === 'photo');
-    const secKeys: Array<{ key: AdmissionFieldConfig['section']; title: string }> = [
-      { key: 'candidate', title: '1. Candidate Details' },
-      { key: 'guardian', title: '2. Guardian Contact Details' },
-      { key: 'academic', title: '3. Academic & Intake History' },
-      { key: 'address', title: '4. Residential Address' },
-      { key: 'custom', title: '5. Additional School Details' },
-    ];
+    const html = buildAdmissionFormPrintHtml({
+      schoolName,
+      sessionLabel: activeSession,
+      design: formDesign,
+      fields: formConfig,
+      documents: docConfig,
+      hi,
+    });
+    printHtmlViaIframe(html, `${formDesign.formTitle || 'Admission Form'} - ${schoolName}`);
+  };
 
-    const sectionsHtml = secKeys
-      .map((sec) => {
-        const group = appFields.filter((f) => f.section === sec.key && f.type !== 'photo');
-        if (group.length === 0) return '';
-        const rows = group
-          .map(
-            (f) => `
-            <div class="fld ${f.type === 'textarea' ? 'full' : ''}">
-              <div class="lbl">${escapeHtml(f.label)}${f.required ? ' *' : ''}</div>
-              <div class="line ${f.type === 'textarea' ? 'tall' : ''}"></div>
-            </div>`,
-          )
-          .join('');
-        return `
-          <div class="sec">
-            <div class="sec-t">${escapeHtml(sec.title)}</div>
-            <div class="grid">${rows}</div>
-          </div>`;
-      })
-      .join('');
+  const shareUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/admissions?action=apply`
+      : '/admissions?action=apply';
 
-    const docsHtml =
-      enabledDocuments.length > 0
-        ? `
-        <div class="sec">
-          <div class="sec-t">Documents Checklist (Please tick attached copies)</div>
-          <div class="docs">
-            ${enabledDocuments
-              .map(
-                (d) =>
-                  `<div class="doc"><span class="box"></span>${escapeHtml(d.label)}${d.required ? ' <strong>*</strong>' : ''}</div>`,
-              )
-              .join('')}
-          </div>
-        </div>`
-        : '';
+  const shareMessage = useMemo(() => {
+    const reqDocs = enabledDocuments
+      .filter((d) => d.required)
+      .map((d) => `- ${hi ? d.labelHi : d.label}`)
+      .join('\n');
+    const optDocs = enabledDocuments
+      .filter((d) => !d.required)
+      .map((d) => `- ${hi ? d.labelHi : d.label}`)
+      .join('\n');
+    return [
+      `${schoolName} — ${formDesign.formTitle} (${activeSession})`,
+      '',
+      formDesign.subtitle ? formDesign.subtitle : null,
+      reqDocs
+        ? `${t('Required Documents:', 'अनिवार्य दस्तावेज़:')}\n${reqDocs}`
+        : null,
+      optDocs
+        ? `${t('Optional Documents:', 'वैकल्पिक दस्तावेज़:')}\n${optDocs}`
+        : null,
+      '',
+      `${t('Admission Form Link:', 'प्रवेश फ़ॉर्म लिंक:')} ${shareUrl}`,
+    ]
+      .filter((x) => x !== null)
+      .join('\n');
+  }, [schoolName, formDesign.formTitle, formDesign.subtitle, activeSession, enabledDocuments, shareUrl, hi]);
 
-    const html = `
-      <style>
-        @page { size: A4 portrait; margin: 14mm; }
-        body { font-family: Mukta, Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; }
-        .sheet { border: 1.5px solid #0f172a; padding: 20px; border-radius: 3px; }
-        .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 14px; }
-        .school { font-size: 20px; font-weight: 800; line-height: 1.15; }
-        .sub { font-size: 12px; color: #475569; margin-top: 3px; }
-        .title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #c2410c; margin-top: 6px; }
-        .photo { width: 92px; height: 112px; border: 1.5px dashed #64748b; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 9px; color: #64748b; padding: 6px; box-sizing: border-box; flex-shrink: 0; }
-        .sec { margin-bottom: 14px; }
-        .sec-t { font-size: 11px; font-weight: 800; text-transform: uppercase; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 5px 10px; margin-bottom: 8px; }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
-        .fld.full { grid-column: span 2; }
-        .lbl { font-size: 9.5px; font-weight: 700; color: #334155; margin-bottom: 3px; }
-        .line { border-bottom: 1px solid #94a3b8; height: 22px; }
-        .line.tall { height: 42px; }
-        .docs { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 14px; font-size: 10.5px; }
-        .doc { display: flex; align-items: center; gap: 7px; }
-        .box { width: 12px; height: 12px; border: 1.2px solid #0f172a; display: inline-block; flex-shrink: 0; }
-        .sigs { display: flex; justify-content: space-between; margin-top: 34px; font-size: 10px; font-weight: 700; }
-        .sig { width: 180px; border-top: 1px solid #0f172a; padding-top: 4px; text-align: center; }
-      </style>
-      <div class="sheet">
-        <div class="hdr">
-          <div>
-            <div class="school">${escapeHtml(schoolName)}</div>
-            <div class="sub">Academic Session: ${escapeHtml(activeSession)}</div>
-            <div class="title">Official Student Admission Form</div>
-          </div>
-          ${hasPhoto ? '<div class="photo">Paste Recent<br/>Passport Size<br/>Photograph</div>' : ''}
-        </div>
-        ${sectionsHtml}
-        ${docsHtml}
-        <div class="sigs">
-          <div class="sig">Parent / Guardian Signature & Date</div>
-          <div class="sig">Admissions Officer / Principal</div>
-        </div>
-      </div>
-    `;
-    printHtmlViaIframe(html, `Admission Form - ${schoolName}`);
+  const handleCopyText = async (text: string, key: 'link' | 'message') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      toast.success(
+        key === 'link'
+          ? t('Form link copied', 'फ़ॉर्म लिंक कॉपी हो गया')
+          : t('Share message copied', 'संदेश कॉपी हो गया'),
+      );
+      window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+    } catch {
+      toast.error(t('Could not copy to clipboard', 'कॉपी नहीं हो सका'));
+    }
   };
 
   const apps = appsQuery.data ?? [];
@@ -515,7 +505,6 @@ function AdmissionsWorkspace({
   const q = search.trim().toLowerCase();
   const filteredApps = useMemo(() => {
     return apps.filter((r) => {
-      if (stageFilter !== 'all' && toPipelineColumn(r.stage) !== stageFilter) return false;
       if (!q) return true;
       return [
         r.candidate_name,
@@ -529,7 +518,7 @@ function AdmissionsWorkspace({
         .toLowerCase()
         .includes(q);
     });
-  }, [apps, stageFilter, q]);
+  }, [apps, q]);
 
   const filteredEnquiries = useMemo(() => {
     if (!q) return enquiries;
@@ -741,204 +730,185 @@ function AdmissionsWorkspace({
 
   // Dynamic single-drawer metadata (NO stacked drawers!)
   const drawerTitle =
-    drawerMode === 'config'
-      ? t('Configure Form & Documents', 'फ़ॉर्म एवं दस्तावेज़ सेटिंग्स')
-      : drawerMode === 'create'
-        ? createMode === 'application'
-          ? t('New Admission Application', 'नया प्रवेश आवेदन')
-          : t('Log Admission Enquiry', 'नई प्रवेश पूछताछ')
-        : selectedCandidate?.candidate_name || '';
+    drawerMode === 'share'
+      ? t('Share Admission Form', 'प्रवेश फ़ॉर्म शेयर करें')
+      : drawerMode === 'config'
+        ? t('Configure Form & Documents', 'फ़ॉर्म एवं दस्तावेज़ सेटिंग्स')
+        : drawerMode === 'create'
+          ? createMode === 'application'
+            ? t('New Admission Application', 'नया प्रवेश आवेदन')
+            : t('Log Admission Enquiry', 'नई प्रवेश पूछताछ')
+          : selectedCandidate?.candidate_name || '';
 
   const drawerDescription =
-    drawerMode === 'config'
-      ? t('Customize fields, photo option, and required admission documents.', 'फ़ील्ड, फ़ोटो विकल्प व अनिवार्य दस्तावेज़ चुनें।')
-      : drawerMode === 'create'
-        ? t('Complete details below and submit into the pipeline.', 'विवरण भरकर पाइपलाइन में जमा करें।')
-        : selectedCandidate
-          ? `${selectedCandidate.application_number || ''} · ${selectedCandidate.applied_grade_label || ''}`
-          : '';
+    drawerMode === 'share'
+      ? t('Copy link, send details via WhatsApp/Email, or print A4 PDF.', 'लिंक कॉपी करें, WhatsApp/ईमेल से भेजें या A4 PDF प्रिंट करें।')
+      : drawerMode === 'config'
+        ? t('Customize fields, photo option, and required admission documents.', 'फ़ील्ड, फ़ोटो विकल्प व अनिवार्य दस्तावेज़ चुनें।')
+        : drawerMode === 'create'
+          ? t('Complete details below and submit into the pipeline.', 'विवरण भरकर पाइपलाइन में जमा करें।')
+          : selectedCandidate
+            ? `${selectedCandidate.application_number || ''} · ${selectedCandidate.applied_grade_label || ''}`
+            : '';
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Compact Executive KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <VFStatCard
-          title={t('Open Enquiries', 'खुली पूछताछ')}
-          value={enquiries.length}
-          icon={<UserPlus className="h-4 w-4" />}
-          accentColor="blue"
-          isLoading={enquiriesQuery.isLoading}
+      {viewMode === 'designer' ? (
+        <AdmissionFormDesigner
+          schoolName={schoolName}
+          sessionLabel={activeSession}
+          design={formDesign}
+          onSaveDesign={setFormDesign}
+          onResetDesign={resetFormDesign}
+          fields={formConfig}
+          onSaveFields={setFormConfig}
+          documents={docConfig}
+          onSaveDocuments={setDocConfig}
+          onResetFieldsAndDocs={() => {
+            resetFormConfig();
+            resetDocConfig();
+          }}
+          onBack={() => setViewMode('pipeline')}
+          onShare={() => setDrawerMode('share')}
         />
-        <VFStatCard
-          title={t('Pending Review', 'समीक्षाधीन')}
-          value={counts.pending}
-          icon={<Clock className="h-4 w-4" />}
-          accentColor="amber"
-          isLoading={appsQuery.isLoading}
-        />
-        <VFStatCard
-          title={t('Approved', 'स्वीकृत')}
-          value={counts.approved}
-          icon={<FileCheck2 className="h-4 w-4" />}
-          accentColor="purple"
-          isLoading={appsQuery.isLoading}
-        />
-        <VFStatCard
-          title={t('Enrolled', 'नामांकित')}
-          value={counts.enrolled}
-          trend="up"
-          trendLabel={`${counts.conversionPct}% ${t('conversion', 'दर')}`}
-          icon={<GraduationCap className="h-4 w-4" />}
-          accentColor="emerald"
-          isLoading={appsQuery.isLoading}
-        />
-      </div>
-
-      {/* Unified CRM Toolbar */}
-      <VFPageToolbar>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
-            <button
-              type="button"
-              onClick={() => setTab('applications')}
-              className={cn(
-                'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
-                tab === 'applications'
-                  ? 'bg-white text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <span>{t('Applications Pipeline', 'आवेदन पाइपलाइन')}</span>
-              <span className="rounded-[3px] bg-slate-100 px-1.5 text-[10px] font-mono text-foreground">
-                {apps.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('enquiries')}
-              className={cn(
-                'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
-                tab === 'enquiries'
-                  ? 'bg-white text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <span>{t('Enquiries', 'पूछताछ')}</span>
-              <span className="rounded-[3px] bg-slate-100 px-1.5 text-[10px] font-mono text-foreground">
-                {enquiries.length}
-              </span>
-            </button>
+      ) : (
+        <>
+          {/* Compact Executive KPI Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+            <VFStatCard
+              title={t('Open Enquiries', 'खुली पूछताछ')}
+              value={enquiries.length}
+              icon={<UserPlus className="h-4 w-4" />}
+              accentColor="blue"
+              isLoading={enquiriesQuery.isLoading}
+            />
+            <VFStatCard
+              title={t('Pending Review', 'समीक्षाधीन')}
+              value={counts.pending}
+              icon={<Clock className="h-4 w-4" />}
+              accentColor="amber"
+              isLoading={appsQuery.isLoading}
+            />
+            <VFStatCard
+              title={t('Approved', 'स्वीकृत')}
+              value={counts.approved}
+              icon={<FileCheck2 className="h-4 w-4" />}
+              accentColor="purple"
+              isLoading={appsQuery.isLoading}
+            />
+            <VFStatCard
+              title={t('Enrolled', 'नामांकित')}
+              value={counts.enrolled}
+              trend="up"
+              trendLabel={`${counts.conversionPct}% ${t('conversion', 'दर')}`}
+              icon={<GraduationCap className="h-4 w-4" />}
+              accentColor="emerald"
+              isLoading={appsQuery.isLoading}
+            />
           </div>
 
-          <VFSearchBar
-            value={search}
-            onChange={(val) => setSearch(val)}
-            onSearch={(val) => setSearch(val)}
-            placeholder={t('Search candidate, ref no., phone...', 'आवेदक, क्रमांक या फ़ोन खोजें...')}
-            className="w-52 sm:w-60"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <VFButton
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-[4px]"
-            leftIcon={<Printer className="h-3.5 w-3.5 text-slate-600" />}
-            onClick={handlePrintAdmissionForm}
-          >
-            {t('Admission Form', 'प्रवेश फ़ॉर्म')}
-          </VFButton>
-          <VFButton
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-[4px]"
-            leftIcon={<SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />}
-            onClick={() => openConfigDrawer(false)}
-          >
-            {t('Configure Fields', 'फ़ील्ड सेट करें')}
-          </VFButton>
-          <VFButton
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-[4px]"
-            disabled={appsQuery.isFetching || enquiriesQuery.isFetching}
-            leftIcon={
-              <RefreshCw
-                className={cn(
-                  'h-3.5 w-3.5',
-                  (appsQuery.isFetching || enquiriesQuery.isFetching) && 'animate-spin',
-                )}
-              />
-            }
-            onClick={() => void refreshAll()}
-          >
-            {t('Refresh', 'रिफ़्रेश')}
-          </VFButton>
-          <VFButton
-            size="sm"
-            className="h-8 rounded-[4px] font-bold"
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-            onClick={() => openCreateDrawer(tab === 'applications' ? 'application' : 'enquiry')}
-          >
-            {tab === 'applications'
-              ? t('New Application', 'नया आवेदन')
-              : t('New Enquiry', 'नई पूछताछ')}
-          </VFButton>
-        </div>
-      </VFPageToolbar>
-
-      {/* Funnel Stage Filter Pills (Applications) */}
-      {tab === 'applications' && (
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          {(
-            [
-              { id: 'all', label: t('All Stages', 'सभी चरण'), count: counts.total },
-              { id: 'pending', label: t('Pending Review', 'समीक्षाधीन'), count: counts.pending },
-              { id: 'approved', label: t('Approved', 'स्वीकृत'), count: counts.approved },
-              { id: 'enrolled', label: t('Enrolled', 'नामांकित'), count: counts.enrolled },
-            ] as const
-          ).map((pill, idx) => (
-            <div key={pill.id} className="inline-flex items-center gap-1.5">
-              {idx > 1 && <ChevronRight className="h-3.5 w-3.5 text-slate-300" />}
-              <button
-                type="button"
-                onClick={() => setStageFilter(pill.id)}
-                className={cn(
-                  'h-7 px-2.5 rounded-[4px] border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer',
-                  stageFilter === pill.id
-                    ? 'bg-orange-50 border-orange-300 text-orange-800'
-                    : 'bg-white border-border text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <span>{pill.label}</span>
-                <span className="font-mono text-[10px]">{pill.count}</span>
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Main Content */}
-      <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
-        {isLoading ? (
-          <div className="rounded-[4px] border border-border bg-white p-4">
-            <VFLoadingTable rows={5} cols={4} />
-          </div>
-        ) : tab === 'applications' ? (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
-            {columns.map((colKey) => {
-              const colItems = filteredApps.filter((a) => toPipelineColumn(a.stage) === colKey);
-              if (stageFilter !== 'all' && stageFilter !== colKey) return null;
-              const colMeta = STAGE_BADGE_MAP[colKey];
-              return (
-                <div
-                  key={colKey}
+          {/* Unified CRM Toolbar */}
+          <VFPageToolbar>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setTab('applications')}
                   className={cn(
-                    'rounded-[4px] border border-border bg-slate-50/70 flex flex-col min-h-0 overflow-hidden',
-                    stageFilter !== 'all' && 'lg:col-span-3',
+                    'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
+                    tab === 'applications'
+                      ? 'bg-white text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
+                  <span>{t('Applications', 'आवेदन')}</span>
+                  <span className="rounded-[3px] bg-slate-100 px-1.5 text-[10px] font-mono text-foreground">
+                    {apps.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('enquiries')}
+                  className={cn(
+                    'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
+                    tab === 'enquiries'
+                      ? 'bg-white text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <span>{t('Enquiries', 'पूछताछ')}</span>
+                  <span className="rounded-[3px] bg-slate-100 px-1.5 text-[10px] font-mono text-foreground">
+                    {enquiries.length}
+                  </span>
+                </button>
+              </div>
+
+              <VFSearchBar
+                value={search}
+                onChange={(val) => setSearch(val)}
+                onSearch={(val) => setSearch(val)}
+                placeholder={t('Search candidate, ref no., phone...', 'आवेदक, क्रमांक या फ़ोन खोजें...')}
+                className="w-52 sm:w-60"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-[4px]"
+                leftIcon={<LayoutTemplate className="h-3.5 w-3.5 text-slate-600" />}
+                onClick={() => setViewMode('designer')}
+              >
+                {t('Design Form', 'फ़ॉर्म डिज़ाइन')}
+              </VFButton>
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-[4px]"
+                leftIcon={<Share2 className="h-3.5 w-3.5 text-slate-600" />}
+                onClick={() => setDrawerMode('share')}
+              >
+                {t('Share Form', 'फ़ॉर्म शेयर')}
+              </VFButton>
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-[4px]"
+                leftIcon={<Printer className="h-3.5 w-3.5 text-slate-600" />}
+                onClick={handlePrintAdmissionForm}
+              >
+                {t('Print Form', 'प्रिंट फ़ॉर्म')}
+              </VFButton>
+              <VFButton
+                size="sm"
+                className="h-8 rounded-[4px] font-bold"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                onClick={() => openCreateDrawer(tab === 'applications' ? 'application' : 'enquiry')}
+              >
+                {tab === 'applications'
+                  ? t('New Application', 'नया आवेदन')
+                  : t('New Enquiry', 'नई पूछताछ')}
+              </VFButton>
+            </div>
+          </VFPageToolbar>
+
+          {/* Main Content */}
+          <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+            {isLoading ? (
+              <div className="rounded-[4px] border border-border bg-white p-4">
+                <VFLoadingTable rows={5} cols={4} />
+              </div>
+            ) : tab === 'applications' ? (
+              <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
+                {columns.map((colKey) => {
+                  const colItems = filteredApps.filter((a) => toPipelineColumn(a.stage) === colKey);
+                  const colMeta = STAGE_BADGE_MAP[colKey];
+                  return (
+                    <div
+                      key={colKey}
+                      className="rounded-[4px] border border-border bg-slate-50/70 flex flex-col min-h-0 overflow-hidden"
+                    >
                   <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-2">
                       <VFBadge variant={colMeta.variant} className="rounded-[3px] text-[10px] font-bold">
@@ -1087,8 +1057,10 @@ function AdmissionsWorkspace({
           </div>
         )}
       </div>
+        </>
+      )}
 
-      {/* SINGLE REUSED DRAWER (Switches smoothly between Create / Configure / Detail — NEVER stacked!) */}
+      {/* SINGLE REUSED DRAWER (Switches smoothly between Create / Configure / Detail / Share — NEVER stacked!) */}
       <VFDrawer
         isOpen={drawerMode !== null}
         onClose={closeDrawer}
@@ -1120,7 +1092,22 @@ function AdmissionsWorkspace({
           ) : undefined
         }
         footerActions={
-          drawerMode === 'config' ? (
+          drawerMode === 'share' ? (
+            <div className="flex items-center justify-between gap-2 w-full">
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="rounded-[4px]"
+                leftIcon={<Printer className="h-3.5 w-3.5" />}
+                onClick={handlePrintAdmissionForm}
+              >
+                {t('Print / Save PDF', 'PDF प्रिंट करें')}
+              </VFButton>
+              <VFButton size="sm" className="rounded-[4px] font-bold" onClick={closeDrawer}>
+                {t('Done', 'पूर्ण')}
+              </VFButton>
+            </div>
+          ) : drawerMode === 'config' ? (
             <div className="flex items-center justify-between w-full gap-2">
               <VFButton
                 variant="outline"
@@ -1204,6 +1191,110 @@ function AdmissionsWorkspace({
           ) : undefined
         }
       >
+        {drawerMode === 'share' && (
+          <div className="space-y-4">
+            <div className="rounded-[4px] border border-border bg-white p-4 space-y-2.5">
+              <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
+                {t('Direct Form Link', 'सीधा फ़ॉर्म लिंक')}
+              </p>
+              <div className="flex items-center gap-2">
+                <VFInput
+                  value={shareUrl}
+                  readOnly
+                  className="font-mono text-xs bg-slate-50"
+                />
+                <VFButton
+                  size="sm"
+                  className="h-9 rounded-[4px] font-bold shrink-0"
+                  leftIcon={
+                    copiedKey === 'link' ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )
+                  }
+                  onClick={() => void handleCopyText(shareUrl, 'link')}
+                >
+                  {copiedKey === 'link' ? t('Copied', 'कॉपी हुआ') : t('Copy Link', 'लिंक कॉपी')}
+                </VFButton>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {t(
+                  'Opens the admission application form directly for authorized staff. For parents/guardians, share the message below or attach the printed A4 PDF.',
+                  'यह लिंक अधिकृत स्टाफ़ के लिए सीधे प्रवेश फ़ॉर्म खोलता है। अभिभावकों के लिए नीचे का संदेश या प्रिंट की गई A4 PDF भेजें।',
+                )}
+              </p>
+            </div>
+
+            <div className="rounded-[4px] border border-border bg-white p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
+                  {t('Shareable Message & Document Checklist', 'संदेश व दस्तावेज़ सूची')}
+                </p>
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  className="h-7 rounded-[4px] text-[11px]"
+                  leftIcon={
+                    copiedKey === 'message' ? (
+                      <Check className="h-3 w-3" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )
+                  }
+                  onClick={() => void handleCopyText(shareMessage, 'message')}
+                >
+                  {copiedKey === 'message' ? t('Copied', 'कॉपी हुआ') : t('Copy Message', 'संदेश कॉपी')}
+                </VFButton>
+              </div>
+              <VFTextarea value={shareMessage} readOnly rows={8} className="text-xs bg-slate-50" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(shareMessage)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-9 px-3 rounded-[4px] border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  {t('Share on WhatsApp', 'WhatsApp पर भेजें')}
+                </a>
+                <a
+                  href={`mailto:?subject=${encodeURIComponent(`${schoolName} - ${formDesign.formTitle}`)}&body=${encodeURIComponent(shareMessage)}`}
+                  className="h-9 px-3 rounded-[4px] border border-border bg-white text-foreground hover:bg-slate-50 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  {t('Share via Email', 'ईमेल द्वारा भेजें')}
+                </a>
+              </div>
+            </div>
+
+            <div className="rounded-[4px] border border-border bg-white p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-foreground">
+                  {t('Printable Blank A4 Form', 'प्रिंट करने योग्य खाली A4 फ़ॉर्म')}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {t('Current layout:', 'वर्तमान लेआउट:')}{' '}
+                  <span className="font-semibold text-foreground uppercase">{formDesign.templateId}</span>{' '}
+                  · {formDesign.pageMode === '1' ? t('1 Full A4 Page', '1 पूर्ण A4 पृष्ठ') : t('2 Full A4 Pages', '2 पूर्ण A4 पृष्ठ')}
+                </p>
+              </div>
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-[4px]"
+                leftIcon={<LayoutTemplate className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  closeDrawer();
+                  setViewMode('designer');
+                }}
+              >
+                {t('Customize Template', 'टेम्पलेट बदलें')}
+              </VFButton>
+            </div>
+          </div>
+        )}
+
         {drawerMode === 'config' && (
           <AdmissionsFieldConfigBody
             config={formConfig}
@@ -1242,11 +1333,26 @@ function AdmissionsWorkspace({
 
             {createMode === 'application' && enabledDocuments.length > 0 && (
               <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                <div className="px-4 py-2 bg-slate-50 border-b border-border flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                  <span>{t('Documents Checklist', 'दस्तावेज़ सूची')}</span>
-                  <span className="font-mono">
-                    {checkedDocs.length} / {enabledDocuments.length}
+                <div className="px-4 py-2 bg-slate-50 border-b border-border flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                  <span>
+                    {t('Documents Checklist', 'दस्तावेज़ सूची')} ({checkedDocs.length}/{enabledDocuments.length})
                   </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="text-[10px] font-bold text-primary hover:underline cursor-pointer normal-case"
+                      onClick={() => setCheckedDocs(enabledDocuments.map((d) => d.key))}
+                    >
+                      {t('Select All', 'सभी चुनें')}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-[10px] font-bold text-muted-foreground hover:text-foreground cursor-pointer normal-case"
+                      onClick={() => setCheckedDocs([])}
+                    >
+                      {t('Clear', 'हटाएँ')}
+                    </button>
+                  </div>
                 </div>
                 <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {enabledDocuments.map((d) => {

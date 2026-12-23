@@ -214,3 +214,167 @@ export function useAdmissionsDocumentsConfig(schoolId: string): [
     },
   ];
 }
+
+// ── Admission Form Templates, Full-A4 Layout & Print Design ──────────────────
+
+export type AdmissionFormTemplateId = 'classic' | 'modern' | 'cbse' | 'compact';
+export type AdmissionFormPageMode = '1' | '2';
+export type AdmissionFormFontFamily = 'sans' | 'serif';
+export type AdmissionFormMargin = 'narrow' | 'normal' | 'wide';
+
+export interface AdmissionFormTemplateMeta {
+  id: AdmissionFormTemplateId;
+  name: string;
+  nameHi: string;
+  tagline: string;
+  taglineHi: string;
+  recommendedPages: AdmissionFormPageMode;
+  fontFamily: AdmissionFormFontFamily;
+}
+
+export const ADMISSION_FORM_TEMPLATES: AdmissionFormTemplateMeta[] = [
+  {
+    id: 'classic',
+    name: 'Classic Institutional',
+    nameHi: 'क्लासिक विद्यालय',
+    tagline: 'Double border, serif letterhead & crisp writing lines',
+    taglineHi: 'डबल बॉर्डर, सेरिफ़ शीर्षक और स्पष्ट लेखन रेखाएँ',
+    recommendedPages: '2',
+    fontFamily: 'serif',
+  },
+  {
+    id: 'modern',
+    name: 'Modern Structured',
+    nameHi: 'मॉडर्न स्ट्रक्चर्ड',
+    tagline: 'Clean accent header with boxed answer cells',
+    taglineHi: 'स्वच्छ रंगीन हेडर और बॉक्स वाले उत्तर खंड',
+    recommendedPages: '2',
+    fontFamily: 'sans',
+  },
+  {
+    id: 'cbse',
+    name: 'Board / Official Dossier',
+    nameHi: 'बोर्ड / आधिकारिक फ़ॉर्म',
+    tagline: 'Formal registration strip & office-use verification block',
+    taglineHi: 'पंजीकरण पट्टी और कार्यालय उपयोग सत्यापन बॉक्स',
+    recommendedPages: '2',
+    fontFamily: 'sans',
+  },
+  {
+    id: 'compact',
+    name: 'Compact One-Page',
+    nameHi: 'संक्षिप्त एक-पृष्ठ',
+    tagline: '3-column tight grid tailored for a single full A4 sheet',
+    taglineHi: 'एक पूर्ण A4 पृष्ठ हेतु 3-कॉलम कॉम्पैक्ट लेआउट',
+    recommendedPages: '1',
+    fontFamily: 'sans',
+  },
+];
+
+export interface AdmissionFormDesign {
+  templateId: AdmissionFormTemplateId;
+  pageMode: AdmissionFormPageMode;
+  fontFamily: AdmissionFormFontFamily;
+  margin: AdmissionFormMargin;
+  formTitle: string;
+  subtitle: string;
+  instructions: string;
+  declaration: string;
+  showFormNoStrip: boolean;
+  showInstructions: boolean;
+  showDocumentsChecklist: boolean;
+  showDeclaration: boolean;
+  showOfficeUseBox: boolean;
+}
+
+export const DEFAULT_ADMISSION_FORM_DESIGN: AdmissionFormDesign = {
+  templateId: 'classic',
+  pageMode: '2',
+  fontFamily: 'serif',
+  margin: 'normal',
+  formTitle: 'Official Student Admission Form',
+  subtitle: 'Affiliated Senior Secondary School · Admissions Office',
+  instructions:
+    '1. Fill all mandatory (*) fields clearly in BLOCK LETTERS using blue or black ink.\n2. Attach self-attested copies of all required documents ticked in the checklist.\n3. Submission of this form does not guarantee admission until verification is completed.',
+  declaration:
+    'I/We hereby declare that all information furnished in this application form is true, complete, and correct to the best of my/our knowledge. I/We agree to abide by the rules, regulations, and fee schedule of the institution.',
+  showFormNoStrip: true,
+  showInstructions: true,
+  showDocumentsChecklist: true,
+  showDeclaration: true,
+  showOfficeUseBox: true,
+};
+
+const DESIGN_EVENT_NAME = 'vidyafloww:admissions-form-design-changed';
+
+function designStorageKey(schoolId: string): string {
+  return `vidyafloww:admissions-form-design:${schoolId || 'default'}`;
+}
+
+export function loadAdmissionsFormDesign(schoolId: string): AdmissionFormDesign {
+  if (typeof window === 'undefined') return DEFAULT_ADMISSION_FORM_DESIGN;
+  try {
+    const raw = window.localStorage.getItem(designStorageKey(schoolId));
+    if (!raw) return DEFAULT_ADMISSION_FORM_DESIGN;
+    const parsed = JSON.parse(raw) as Partial<AdmissionFormDesign>;
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_ADMISSION_FORM_DESIGN;
+    return {
+      ...DEFAULT_ADMISSION_FORM_DESIGN,
+      ...parsed,
+      templateId:
+        parsed.templateId && ['classic', 'modern', 'cbse', 'compact'].includes(parsed.templateId)
+          ? parsed.templateId
+          : DEFAULT_ADMISSION_FORM_DESIGN.templateId,
+      pageMode: parsed.pageMode === '1' || parsed.pageMode === '2' ? parsed.pageMode : '2',
+      fontFamily: parsed.fontFamily === 'serif' || parsed.fontFamily === 'sans' ? parsed.fontFamily : 'serif',
+      margin:
+        parsed.margin === 'narrow' || parsed.margin === 'normal' || parsed.margin === 'wide'
+          ? parsed.margin
+          : 'normal',
+    };
+  } catch {
+    return DEFAULT_ADMISSION_FORM_DESIGN;
+  }
+}
+
+export function saveAdmissionsFormDesign(schoolId: string, design: AdmissionFormDesign): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(designStorageKey(schoolId), JSON.stringify(design));
+  } catch {
+    // Ignore storage quota errors
+  }
+  window.dispatchEvent(new CustomEvent(DESIGN_EVENT_NAME, { detail: { schoolId } }));
+}
+
+export function useAdmissionsFormDesign(schoolId: string): [
+  AdmissionFormDesign,
+  (next: AdmissionFormDesign) => void,
+  () => void,
+] {
+  const [design, setDesign] = useState<AdmissionFormDesign>(() => loadAdmissionsFormDesign(schoolId));
+
+  useEffect(() => {
+    setDesign(loadAdmissionsFormDesign(schoolId));
+    const onChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ schoolId: string }>).detail;
+      if (!detail || detail.schoolId === schoolId) {
+        setDesign(loadAdmissionsFormDesign(schoolId));
+      }
+    };
+    window.addEventListener(DESIGN_EVENT_NAME, onChanged);
+    return () => window.removeEventListener(DESIGN_EVENT_NAME, onChanged);
+  }, [schoolId]);
+
+  return [
+    design,
+    (next) => {
+      setDesign(next);
+      saveAdmissionsFormDesign(schoolId, next);
+    },
+    () => {
+      setDesign(DEFAULT_ADMISSION_FORM_DESIGN);
+      saveAdmissionsFormDesign(schoolId, DEFAULT_ADMISSION_FORM_DESIGN);
+    },
+  ];
+}
