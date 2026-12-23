@@ -130,6 +130,7 @@ export function AppShell() {
     currentUser,
     activeMembership,
     responsibilities,
+    teacherModules,
     setAuthStatus,
     setAuthSession,
     clearAuthSession,
@@ -203,6 +204,8 @@ export function AppShell() {
           activeMembership: activeMem,
           memberships: me.memberships ?? [],
           responsibilities: me.responsibilities ?? [],
+          teacherModules: Array.isArray(me.teacher_modules) ? me.teacher_modules : null,
+          classScope: me.class_scope ?? null,
         });
 
         // Hydrate school branding, branches, academic sessions, and notifications in parallel
@@ -396,8 +399,18 @@ export function AppShell() {
   }
 
   const combinedPlatform = hasCombinedPlatformScope(activeMembership, useGlobalStore.getState().memberships);
-  const hasRouteAccess = canAccessRoute(location.pathname, activeUserType, responsibilities) ||
-    (combinedPlatform && ['/license', '/settings', '/security', '/audit'].includes(location.pathname));
+  const routeSegment = location.pathname.split('/').filter(Boolean)[0] ?? 'dashboard';
+  const teacherModuleAllowed =
+    activeUserType !== 'STAFF' ||
+    teacherModules === null ||
+    location.pathname === '/' ||
+    location.pathname === '/dashboard' ||
+    location.pathname === '/profile' ||
+    teacherModules.includes(routeSegment);
+  const hasRouteAccess =
+    teacherModuleAllowed &&
+    (canAccessRoute(location.pathname, activeUserType, responsibilities) ||
+      (combinedPlatform && ['/license', '/settings', '/security', '/audit'].includes(location.pathname)));
 
   return (
     <div className="w-full bg-background min-h-screen">

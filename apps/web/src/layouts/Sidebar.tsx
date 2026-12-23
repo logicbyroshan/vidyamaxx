@@ -127,7 +127,7 @@ const NAVIGATION_GROUPS: NavGroup[] = [
 ];
 
 export function Sidebar() {
-  const { sidebarExpanded, currentUser, activeMembership, memberships, responsibilities, addNotification } = useGlobalStore();
+  const { sidebarExpanded, currentUser, activeMembership, memberships, responsibilities, teacherModules, addNotification } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const location = useLocation();
@@ -154,14 +154,19 @@ export function Sidebar() {
     ),
   })).filter((group) => group.items.length > 0);
 
-  // Every role sees ALL features allowed for their role (unless disabled for the school by an admin).
-  // Only SCHOOL_ADMIN / SUPER_ADMIN can check/uncheck module visibility.
+  // Every role sees ALL features allowed for their role (unless disabled for the school by an admin
+  // or removed from this teacher's delegated module allowlist).
   const visibleGroups = allowedGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) => ALWAYS_ENABLED_MODULE_IDS.has(item.id) || !disabledModules.includes(item.id)
-      ),
+      items: group.items.filter((item) => {
+        if (ALWAYS_ENABLED_MODULE_IDS.has(item.id)) return true;
+        if (disabledModules.includes(item.id)) return false;
+        if (userType === 'STAFF' && teacherModules !== null) {
+          return teacherModules.includes(item.id);
+        }
+        return true;
+      }),
     }))
     .filter((group) => group.items.length > 0);
 

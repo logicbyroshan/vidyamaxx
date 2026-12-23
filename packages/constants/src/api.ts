@@ -41,6 +41,8 @@ export const API_ENDPOINTS = {
     RESPONSIBILITY_DETAIL: (id: string) => `${V1}/permissions/responsibilities/${id}/`,
     HISTORY: `${V1}/permissions/responsibilities/history/`,
     POLICIES: `${V1}/permissions/policies/`,
+    DELEGATION_TARGETS: `${V1}/permissions/delegation/targets/`,
+    DELEGATION_UPDATE: (membershipId: string) => `${V1}/permissions/delegation/${membershipId}/`,
   },
 
   AUDIT: {

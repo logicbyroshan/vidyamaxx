@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
+import { AccessDelegationDrawer } from '../components/permissions/AccessDelegationDrawer';
 import { SUBSYSTEMS, getSubsystemUrl, API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeHtml } from '@vidyafloww/utils';
@@ -572,7 +573,10 @@ export const Route = createFileRoute('/students')({
 
 function StudentsPage() {
   const { activeSession, addNotification, activeMembership, currentUser } = useGlobalStore();
-  const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
+  const activeRole = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
+  const isTeacher = activeRole === 'STAFF';
+  const canDelegateAccess = activeRole === 'SCHOOL_ADMIN' || activeRole === 'SCHOOL_EXECUTIVE';
+  const [isDelegationOpen, setIsDelegationOpen] = React.useState(false);
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.students') + ' \u2013 VidyaFloww'; }, [t]);
@@ -1712,17 +1716,38 @@ function StudentsPage() {
         filterPlaceholder={t('form.searchStudents')}
         rightActions={
           !isTeacher ? (
-            <VFButton
-              variant="outline"
-              size="sm"
-              leftIcon={<Download className="h-4 w-4" />}
-              onClick={() => setIsExportModalOpen(true)}
-            >
-              {t('action.export')}
-            </VFButton>
+            <div className="flex items-center gap-2">
+              {canDelegateAccess && (
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  className="rounded-[4px]"
+                  leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-primary" />}
+                  onClick={() => setIsDelegationOpen(true)}
+                >
+                  {isHindi ? 'कक्षा एवं मॉड्यूल एक्सेस' : 'Access & Scope'}
+                </VFButton>
+              )}
+              <VFButton
+                variant="outline"
+                size="sm"
+                leftIcon={<Download className="h-4 w-4" />}
+                onClick={() => setIsExportModalOpen(true)}
+              >
+                {t('action.export')}
+              </VFButton>
+            </div>
           ) : undefined
         }
       />
+
+      {canDelegateAccess && (
+        <AccessDelegationDrawer
+          isOpen={isDelegationOpen}
+          onClose={() => setIsDelegationOpen(false)}
+          defaultFilter={activeRole === 'SCHOOL_EXECUTIVE' ? 'STAFF' : 'all'}
+        />
+      )}
 
       {/* 360° STUDENT PROFILE SIDE DRAWER */}
       <VFDrawer

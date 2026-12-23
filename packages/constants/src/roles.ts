@@ -104,13 +104,13 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/profile': { roles: ALL_ROLES },
   // Common school & staff modules
   '/students': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
-  '/attendance': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
   '/communication': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
   '/tasks': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
   '/complaints': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
   '/surveys': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
   '/reports': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.STAFF] },
   // Teacher / classroom-only modules (hidden in Executive mode)
+  '/attendance': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
   '/timetable': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
   '/academics': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT] },
   '/teaching': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF] },
@@ -145,6 +145,36 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/security': { roles: PLATFORM_ONLY },
   '/audit': { roles: PLATFORM_ONLY },
 };
+
+/**
+ * Modules assignable to Teacher (STAFF) accounts by School Admin or Executive.
+ * `dashboard` and `profile` are always enabled so teachers can never lock themselves out.
+ */
+export interface AssignableTeacherModule {
+  id: string;
+  route: string;
+  label: string;
+  group: 'classroom' | 'common';
+}
+
+export const TEACHER_ASSIGNABLE_MODULES: AssignableTeacherModule[] = [
+  { id: 'students', route: '/students', label: 'Students', group: 'classroom' },
+  { id: 'attendance', route: '/attendance', label: 'Attendance', group: 'classroom' },
+  { id: 'timetable', route: '/timetable', label: 'Timetable', group: 'classroom' },
+  { id: 'academics', route: '/academics', label: 'Academics', group: 'classroom' },
+  { id: 'teaching', route: '/teaching', label: 'Teaching', group: 'classroom' },
+  { id: 'homework', route: '/homework', label: 'Homework', group: 'classroom' },
+  { id: 'examinations', route: '/examinations', label: 'Examinations', group: 'classroom' },
+  { id: 'online-exams', route: '/online-exams', label: 'Tests & Quizzes', group: 'classroom' },
+  { id: 'communication', route: '/communication', label: 'Communication', group: 'common' },
+  { id: 'leave', route: '/leave', label: 'Staff Leave', group: 'common' },
+  { id: 'tasks', route: '/tasks', label: 'My Tasks', group: 'common' },
+  { id: 'complaints', route: '/complaints', label: 'Complaints', group: 'common' },
+  { id: 'surveys', route: '/surveys', label: 'Surveys', group: 'common' },
+  { id: 'reports', route: '/reports', label: 'Reports', group: 'common' },
+];
+
+export const DEFAULT_TEACHER_MODULE_IDS: string[] = TEACHER_ASSIGNABLE_MODULES.map((m) => m.id);
 
 /** Normalize any role string to the canonical UserType code if recognized. */
 export function normalizeUserType(userType?: string | null): Role | null {

@@ -300,8 +300,28 @@ class MeView(APIView):
             .filter(user=request.user, is_active=True)
         )
 
+        from core.permissions.services import get_active_class_scope, get_active_teacher_modules
+
         responsibilities = []
+        teacher_modules = None
+        class_scope = None
+        if membership and membership.school_id and membership.user_type in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE):
+            raw_scope = get_active_class_scope(membership.school_id, membership)
+            if raw_scope is None:
+                class_scope = {
+                    "restricted": membership.user_type == UserType.STAFF,
+                    "grade_class_ids": [],
+                    "section_ids": [],
+                }
+            else:
+                class_scope = {
+                    "restricted": True,
+                    "grade_class_ids": raw_scope["grade_class_ids"],
+                    "section_ids": raw_scope["section_ids"],
+                }
+
         if membership and membership.user_type == UserType.STAFF and membership.school_id:
+            teacher_modules = get_active_teacher_modules(membership.school_id, membership)
             now = timezone.now()
             assignments = StaffResponsibilityAssignment.objects.filter(
                 membership=membership,
@@ -338,6 +358,8 @@ class MeView(APIView):
                 "active_membership": _serialize_membership(membership) if membership else None,
                 "memberships": [_serialize_membership(m) for m in memberships],
                 "responsibilities": responsibilities,
+                "teacher_modules": teacher_modules,
+                "class_scope": class_scope,
             },
             status=status.HTTP_200_OK,
         )

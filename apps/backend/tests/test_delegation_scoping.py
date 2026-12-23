@@ -1,0 +1,202 @@
+"""
+End-to-End Class-Scope & Teacher Module Delegation Tests:
+- SCHOOL_EXECUTIVE defaults to ALL students in the school.
+- STAFF (Teacher) defaults to NO students in the school.
+- SCHOOL_ADMIN can restrict SCHOOL_EXECUTIVE to specific classes/sections (enforced on list & detail).
+- Restricted SCHOOL_EXECUTIVE CANNOT assign classes/sections they cannot see (403 CLASS_SCOPE_ESCALATION).
+- Restricted SCHOOL_EXECUTIVE CANNOT grant all_classes=True (403).
+- SCHOOL_EXECUTIVE CANNOT delegate to another SCHOOL_EXECUTIVE or SCHOOL_ADMIN (403).
+- SCHOOL_EXECUTIVE and SCHOOL_ADMIN can assign permitted classes and add/remove Teacher modules.
+- GET /api/v1/auth/me/ exposes teacher_modules & class_scope accurately.
+"""
+
+import pytest
+from rest_framework.test import APIClient
+
+from core.accounts.models import User
+from core.users.models import Membership, UserType
+from modules.academics.models import AcademicSession, GradeClass, Section
+from modules.students.models import Student
+
+
+def _headers(school, branch):
+    return {
+        "HTTP_X_SCHOOL_ID": str(school.id),
+        "HTTP_X_BRANCH_ID": str(branch.id),
+    }
+
+
+@pytest.fixture
+def delegation_env(saas_ecosystem):
+    school = saas_ecosystem["school_a"]
+    branch = saas_ecosystem["branch_a1"]
+    tenant = saas_ecosystem["tenant"]
+
+    exec_user = User.objects.create(
+        email="exec.del@example.invalid",
+        full_name="Executive Delegate",
+        is_verified=True,
+    )
+    m_exec = Membership.objects.create(
+        user=exec_user,
+        tenant=tenant,
+        school=school,
+        default_branch=branch,
+        user_type=UserType.SCHOOL_EXECUTIVE,
+    )
+
+    session = AcademicSession.objects.create(
+        school=school,
+        branch=branch,
+        name="2026-27",
+        code="2026-27",
+        start_date="2026-04-01",
+        end_date="2027-03-31",
+        is_current=True,
+    )
+    gc_10 = GradeClass.objects.create(school=school, branch=branch, code="CLS-10", name="Class 10", numeric_grade=10)
+    sec_10a = Section.objects.create(school=school, branch=branch, grade_class=gc_10, name="A", code="10-A")
+    gc_9 = GradeClass.objects.create(school=school, branch=branch, code="CLS-9", name="Class 9", numeric_grade=9)
+    sec_9a = Section.objects.create(school=school, branch=branch, grade_class=gc_9, name="A", code="9-A")
+
+    stu_10 = Student.objects.create(
+        school=school,
+        branch=branch,
+        admission_number="DEL-10-01",
+        full_name="Student Ten",
+        current_academic_session=session,
+        current_grade_class=gc_10,
+        current_section=sec_10a,
+        class_section_label="10-A",
+    )
+    stu_9 = Student.objects.create(
+        school=school,
+        branch=branch,
+        admission_number="DEL-9-01",
+        full_name="Student Nine",
+        current_academic_session=session,
+        current_grade_class=gc_9,
+        current_section=sec_9a,
+        class_section_label="9-A",
+    )
+
+    return {
+        "school": school,
+        "branch": branch,
+        "admin": saas_ecosystem["school_admin_a"],
+        "exec_user": exec_user,
+        "m_exec": m_exec,
+        "teacher": saas_ecosystem["staff_a"],
+        "m_teacher": saas_ecosystem["m_staff_a"],
+        "gc_10": gc_10,
+        "sec_10a": sec_10a,
+        "gc_9": gc_9,
+        "sec_9a": sec_9a,
+        "stu_10": stu_10,
+        "stu_9": stu_9,
+    }
+
+
+@pytest.mark.django_db
+def test_student_defaults_and_anti_escalation_delegation(delegation_env):
+    e = delegation_env
+    h = _headers(e["school"], e["branch"])
+
+    c_admin = APIClient()
+    c_admin.force_authenticate(user=e["admin"])
+    c_exec = APIClient()
+    c_exec.force_authenticate(user=e["exec_user"])
+    c_teacher = APIClient()
+    c_teacher.force_authenticate(user=e["teacher"])
+
+    # 1. Defaults: Executive sees ALL students; Teacher sees NO students
+    exec_default = c_exec.get("/api/v1/students/", **h)
+    assert exec_default.status_code == 200
+    assert {r["admission_number"] for r in exec_default.data["results"]} == {"DEL-10-01", "DEL-9-01"}
+
+    teacher_default = c_teacher.get("/api/v1/students/", **h)
+    assert teacher_default.status_code == 200
+    assert teacher_default.data["results"] == []
+
+    # 2. Principal restricts Executive to Class 10 only
+    restrict_exec = c_admin.put(
+        f"/api/v1/permissions/delegation/{e['m_exec'].id}/",
+        {"all_classes": False, "grade_class_ids": [str(e["gc_10"].id)], "section_ids": []},
+        format="json",
+        **h,
+    )
+    assert restrict_exec.status_code == 200
+
+    exec_restricted = c_exec.get("/api/v1/students/", **h)
+    assert [r["admission_number"] for r in exec_restricted.data["results"]] == ["DEL-10-01"]
+    # Detail endpoint enforces restriction (404 on Class 9 student)
+    assert c_exec.get(f"/api/v1/students/{e['stu_9'].id}/", **h).status_code == 404
+
+    # 3. Delegation targets list for restricted Executive shows ONLY Class 10 and ONLY Teachers
+    targets_res = c_exec.get("/api/v1/permissions/delegation/targets/", **h)
+    assert targets_res.status_code == 200
+    assert targets_res.data["actor_restricted"] is True
+    assert {c["id"] for c in targets_res.data["assignable_classes"]} == {str(e["gc_10"].id)}
+    assert all(t["user_type"] == UserType.STAFF for t in targets_res.data["targets"])
+
+    # 4. Restricted Executive CANNOT assign Class 9 (403)
+    bad_class = c_exec.put(
+        f"/api/v1/permissions/delegation/{e['m_teacher'].id}/",
+        {"all_classes": False, "grade_class_ids": [str(e["gc_9"].id)], "section_ids": []},
+        format="json",
+        **h,
+    )
+    assert bad_class.status_code == 403
+
+    # 5. Restricted Executive CANNOT grant all_classes=True (403)
+    bad_all = c_exec.put(
+        f"/api/v1/permissions/delegation/{e['m_teacher'].id}/",
+        {"all_classes": True},
+        format="json",
+        **h,
+    )
+    assert bad_all.status_code == 403
+
+    # 6. Executive CANNOT modify another Executive (self) (403)
+    bad_target = c_exec.put(
+        f"/api/v1/permissions/delegation/{e['m_exec'].id}/",
+        {"all_classes": True},
+        format="json",
+        **h,
+    )
+    assert bad_target.status_code == 403
+
+    # 7. Restricted Executive assigns Class 10 + custom modules to Teacher
+    ok_assign = c_exec.put(
+        f"/api/v1/permissions/delegation/{e['m_teacher'].id}/",
+        {
+            "all_classes": False,
+            "grade_class_ids": [str(e["gc_10"].id)],
+            "section_ids": [],
+            "teacher_modules": ["students", "homework", "timetable"],
+        },
+        format="json",
+        **h,
+    )
+    assert ok_assign.status_code == 200
+
+    # Teacher now sees ONLY Class 10 students
+    teacher_scoped = c_teacher.get("/api/v1/students/", **h)
+    assert [r["admission_number"] for r in teacher_scoped.data["results"]] == ["DEL-10-01"]
+
+    # /auth/me/ reflects teacher_modules & class_scope accurately
+    me_res = c_teacher.get("/api/v1/auth/me/", **h)
+    assert me_res.status_code == 200
+    assert me_res.data["teacher_modules"] == ["homework", "students", "timetable"]
+    assert me_res.data["class_scope"]["grade_class_ids"] == [str(e["gc_10"].id)]
+
+    # 8. Principal resets Executive back to default ALL STUDENTS
+    reset_exec = c_admin.put(
+        f"/api/v1/permissions/delegation/{e['m_exec'].id}/",
+        {"all_classes": True},
+        format="json",
+        **h,
+    )
+    assert reset_exec.status_code == 200
+    exec_all_again = c_exec.get("/api/v1/students/", **h)
+    assert {r["admission_number"] for r in exec_all_again.data["results"]} == {"DEL-10-01", "DEL-9-01"}

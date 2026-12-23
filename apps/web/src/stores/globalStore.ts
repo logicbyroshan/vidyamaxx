@@ -137,6 +137,12 @@ interface GlobalState {
   activeMembership: UserMembership | null;
   memberships: UserMembership[];
   responsibilities: StaffResponsibilityScope[];
+  teacherModules: string[] | null;
+  classScope: {
+    restricted: boolean;
+    grade_class_ids: string[];
+    section_ids: string[];
+  } | null;
   branches: BranchSummary[];
   activeBranchId: string | null;
   academicSessionRecords: AcademicSessionSummary[];
@@ -146,6 +152,12 @@ interface GlobalState {
     activeMembership: UserMembership | null;
     memberships: UserMembership[];
     responsibilities?: StaffResponsibilityScope[];
+    teacherModules?: string[] | null;
+    classScope?: {
+      restricted: boolean;
+      grade_class_ids: string[];
+      section_ids: string[];
+    } | null;
   }) => void;
   clearAuthSession: () => void;
   setBranches: (branches: BranchSummary[]) => void;
@@ -221,12 +233,21 @@ export const useGlobalStore = create<GlobalState>()(
       activeMembership: null,
       memberships: [],
       responsibilities: [],
+      teacherModules: null,
+      classScope: null,
       branches: [],
       activeBranchId: null,
       academicSessionRecords: [],
 
       setAuthStatus: (authStatus) => set({ authStatus }),
-      setAuthSession: ({ user, activeMembership, memberships, responsibilities = [] }) => {
+      setAuthSession: ({
+        user,
+        activeMembership,
+        memberships,
+        responsibilities = [],
+        teacherModules = null,
+        classScope = null,
+      }) => {
         const schoolId = activeMembership?.school_id ?? user.active_school_id ?? null;
         const branchId = activeMembership?.default_branch_id ?? null;
         setTenantHeaders(schoolId, branchId);
@@ -237,6 +258,8 @@ export const useGlobalStore = create<GlobalState>()(
           activeMembership,
           memberships,
           responsibilities,
+          teacherModules,
+          classScope,
           activeBranchId: branchId,
           dashboardShortcuts: DEFAULT_DASHBOARD_SHORTCUTS,
           dashboardKpiOrder: DEFAULT_DASHBOARD_KPIS,
@@ -264,6 +287,8 @@ export const useGlobalStore = create<GlobalState>()(
           activeMembership: null,
           memberships: [],
           responsibilities: [],
+          teacherModules: null,
+          classScope: null,
           branches: [],
           activeBranchId: null,
         });

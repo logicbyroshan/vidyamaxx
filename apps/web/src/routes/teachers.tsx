@@ -49,6 +49,7 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { AccessDelegationDrawer } from '../components/permissions/AccessDelegationDrawer';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 
@@ -659,6 +660,7 @@ function StaffPage() {
   const [brokenAvatarIds, setBrokenAvatarIds] = React.useState<Record<string, boolean>>({});
   // Add Staff Member Side Drawer State
   const [isAddStaffDrawerOpen, setIsAddStaffDrawerOpen] = React.useState<boolean>(false);
+  const [isDelegationOpen, setIsDelegationOpen] = React.useState<boolean>(false);
   const [addStaffStep, setAddStaffStep] = React.useState<'personal' | 'academic' | 'payroll'>('personal');
   const buildDefaultNewStaffForm = (count: number) => ({
     name: '',
@@ -1147,6 +1149,15 @@ function StaffPage() {
             <VFButton
               variant="outline"
               size="sm"
+              className="rounded-[4px]"
+              leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-primary" />}
+              onClick={() => setIsDelegationOpen(true)}
+            >
+              {isHindi ? 'कक्षा एवं मॉड्यूल एक्सेस' : 'Access & Modules'}
+            </VFButton>
+            <VFButton
+              variant="outline"
+              size="sm"
               leftIcon={<Download className="h-3.5 w-3.5 text-slate-600" />}
               onClick={() => setIsExportModalOpen(true)}
             >
@@ -1161,6 +1172,12 @@ function StaffPage() {
             </VFButton>
           </>
         }
+      />
+
+      <AccessDelegationDrawer
+        isOpen={isDelegationOpen}
+        onClose={() => setIsDelegationOpen(false)}
+        defaultFilter="STAFF"
       />
 
       {/* ═══════════════════════════════════════════════════════════════════════

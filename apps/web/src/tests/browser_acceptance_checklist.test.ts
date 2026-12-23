@@ -109,7 +109,6 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/dashboard', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/profile', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/students', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/attendance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/communication', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/tasks', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/complaints', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
@@ -129,6 +128,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     // Teacher / classroom-only modules hidden in Executive mode
+    expect(canAccessRoute('/attendance', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/timetable', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/academics', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
