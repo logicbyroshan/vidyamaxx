@@ -549,7 +549,8 @@ export default function Integrations() {
   );
 
   return (
-    <VFPageContainer className="space-y-6">
+    <VFPageContainer className="overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
       <VFPageHeader
         title={t('nav.integrations')}
         description={
@@ -679,6 +680,7 @@ export default function Integrations() {
           },
         ]}
       />
+      </div>
     </VFPageContainer>
   );
 }

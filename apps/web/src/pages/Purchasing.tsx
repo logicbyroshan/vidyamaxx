@@ -5,6 +5,7 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFConfirmDialog,
   VFEmptyState,
   VFLoadingTable,
   VFPageContainer,
@@ -115,6 +116,15 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
   const locale = t('en-IN', 'hi-IN');
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+  const [confirmPo, setConfirmPo] = useState<{
+    title: string;
+    description: string;
+    confirmText: string;
+    variant: 'primary' | 'danger';
+    path: string;
+    form?: HTMLFormElement;
+    body: object;
+  } | null>(null);
 
   const orders = useQuery({
     queryKey: ['purchasing', scope],
@@ -160,7 +170,8 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
     .reduce((acc, o) => acc + o.quantity * Number(o.unit_price), 0);
 
   return (
-    <VFPageContainer className="space-y-4">
+    <VFPageContainer className="space-y-4 overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-foreground">
@@ -392,24 +403,19 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
                             e.preventDefault();
                             const form = e.currentTarget;
                             const quantity = Number(new FormData(form).get('amount'));
-                            if (
-                              window.confirm(
-                                t(
-                                  'Add received units to stock?',
-                                  'प्राप्त मात्रा स्टॉक में जोड़ें?',
-                                ),
-                              )
-                            ) {
-                              save.mutate({
-                                path,
-                                form,
-                                body: {
-                                  action: 'receive',
-                                  expected_received: row.received,
-                                  quantity,
-                                },
-                              });
-                            }
+                            setConfirmPo({
+                              title: t('Receive Stock Delivery?', 'स्टॉक प्राप्ति की पुष्टि करें?'),
+                              description: `${row.reference} · +${quantity} ${t('units into stock', 'इकाइयाँ स्टॉक में जोड़ें')}`,
+                              confirmText: t('Receive', 'प्राप्त करें'),
+                              variant: 'primary',
+                              path,
+                              form,
+                              body: {
+                                action: 'receive',
+                                expected_received: row.received,
+                                quantity,
+                              },
+                            });
                           }}
                         >
                           <input
@@ -430,18 +436,16 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
                               type="button"
                               size="sm"
                               disabled={busy}
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    t('Cancel this order?', 'यह आदेश रद्द करें?'),
-                                  )
-                                ) {
-                                  save.mutate({
-                                    path,
-                                    body: { action: 'cancel', expected_received: 0 },
-                                  });
-                                }
-                              }}
+                              onClick={() =>
+                                setConfirmPo({
+                                  title: t('Cancel Purchase Order?', 'यह आदेश रद्द करें?'),
+                                  description: `${row.reference} · ${row.supplier}`,
+                                  confirmText: t('Cancel Order', 'आदेश रद्द करें'),
+                                  variant: 'danger',
+                                  path,
+                                  body: { action: 'cancel', expected_received: 0 },
+                                })
+                              }
                             >
                               {t('Cancel', 'रद्द करें')}
                             </VFButton>
@@ -456,6 +460,26 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
           </VFTable>
         )}
       </VFCard>
+      </div>
+      <VFConfirmDialog
+        isOpen={Boolean(confirmPo)}
+        onClose={() => setConfirmPo(null)}
+        title={confirmPo?.title || ''}
+        description={confirmPo?.description || ''}
+        confirmLabel={confirmPo?.confirmText || t('Confirm', 'पुष्टि करें')}
+        cancelLabel={t('Back', 'वापस')}
+        variant={confirmPo?.variant || 'primary'}
+        onConfirm={() => {
+          if (confirmPo) {
+            save.mutate({
+              path: confirmPo.path,
+              form: confirmPo.form,
+              body: confirmPo.body,
+            });
+            setConfirmPo(null);
+          }
+        }}
+      />
     </VFPageContainer>
   );
 }

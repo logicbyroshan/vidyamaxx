@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFConfirmDialog, VFPageContainer, VFPageToolbar, cn } from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 
@@ -81,6 +81,14 @@ function Register({ scope }: { scope: (string | null)[] }) {
   const [search, setSearch] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [enrollErrors, setEnrollErrors] = useState<Record<string, string>>({});
+  const [confirmAction, setConfirmAction] = useState<{
+    form: HTMLFormElement;
+    url: string;
+    payload: Record<string, string>;
+    title: string;
+    description: string;
+    confirmText: string;
+  } | null>(null);
   const path = applications ? '/admissions/applications/' : '/admissions/enquiries/';
   const list = useQuery({
     queryKey: [path, ...scope],
@@ -197,16 +205,34 @@ function Register({ scope }: { scope: (string | null)[] }) {
       .includes(search.trim().toLowerCase()),
   );
   return (
-    <VFPageContainer className="space-y-4">
-      <div className="flex items-center gap-3">
-        <h1 className="mr-auto text-xl font-bold">{t('Admissions', 'प्रवेश')}</h1>
-        <VFButton disabled={!applications || save.isPending} onClick={() => switchTab(false)}>
-          {t('Enquiries', 'पूछताछ')}
-        </VFButton>
-        <VFButton disabled={applications || save.isPending} onClick={() => switchTab(true)}>
-          {t('Applications', 'आवेदन')}
-        </VFButton>
-      </div>
+    <VFPageContainer className="overflow-hidden">
+      <VFPageToolbar>
+        <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
+          <button
+            type="button"
+            disabled={save.isPending}
+            onClick={() => switchTab(false)}
+            className={cn(
+              'h-7 px-3 rounded-[3px] text-xs font-bold transition-colors cursor-pointer',
+              !applications ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            {t('Enquiries', 'पूछताछ')}
+          </button>
+          <button
+            type="button"
+            disabled={save.isPending}
+            onClick={() => switchTab(true)}
+            className={cn(
+              'h-7 px-3 rounded-[3px] text-xs font-bold transition-colors cursor-pointer',
+              applications ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            {t('Applications', 'आवेदन')}
+          </button>
+        </div>
+      </VFPageToolbar>
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
       {save.isError && (
         <p role="alert" className="text-destructive">
           {formatApiError(
@@ -439,21 +465,16 @@ function Register({ scope }: { scope: (string | null)[] }) {
                             delete next[r.id];
                             return next;
                           });
-                          if (
-                            window.confirm(
-                              (enroll ? t('Enroll', 'नामांकन करें') : t('Approve', 'स्वीकृत करें')) +
-                                ' · ' +
-                                r.candidate_name +
-                                '?',
-                            )
-                          ) {
-                            save.reset();
-                            save.mutate({
-                              form,
-                              url: path + r.id + (enroll ? '/enroll/' : '/approve/'),
-                              payload,
-                            });
-                          }
+                          setConfirmAction({
+                            form,
+                            url: path + r.id + (enroll ? '/enroll/' : '/approve/'),
+                            payload,
+                            title: enroll
+                              ? t('Confirm Enrollment?', 'नामांकन की पुष्टि करें?')
+                              : t('Approve Application?', 'आवेदन स्वीकृत करें?'),
+                            description: `${enroll ? t('Enroll', 'नामांकन करें') : t('Approve', 'स्वीकृत करें')} · ${r.candidate_name}`,
+                            confirmText: enroll ? t('Enroll', 'नामांकन करें') : t('Approve', 'स्वीकृत करें'),
+                          });
                         }}
                       >
                         {r.stage === 'approved' && (
@@ -500,6 +521,26 @@ function Register({ scope }: { scope: (string | null)[] }) {
           })}
         </VFCard>
       </div>
+      </div>
+      <VFConfirmDialog
+        isOpen={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.title || ''}
+        description={confirmAction?.description || ''}
+        confirmLabel={confirmAction?.confirmText || t('Confirm', 'पुष्टि करें')}
+        cancelLabel={t('Cancel', 'रद्द करें')}
+        onConfirm={() => {
+          if (confirmAction) {
+            save.reset();
+            save.mutate({
+              form: confirmAction.form,
+              url: confirmAction.url,
+              payload: confirmAction.payload,
+            });
+            setConfirmAction(null);
+          }
+        }}
+      />
     </VFPageContainer>
   );
 }

@@ -1071,7 +1071,8 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   );
 
   return (
-    <VFPageContainer className="space-y-4">
+    <VFPageContainer className="overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-foreground">
@@ -1203,6 +1204,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
           </div>
         )}
       </VFDrawer>
+      </div>
     </VFPageContainer>
   );
 }
