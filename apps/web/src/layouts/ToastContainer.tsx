@@ -7,27 +7,28 @@ export function ToastContainer() {
   const { notifications } = useGlobalStore();
   const processedToastsRef = React.useRef<Set<string>>(new Set());
 
-  // Listen to unread notifications from global store and trigger Sonner toasts
+  // Listen to unread local action notifications and show compact, aligned Sonner toasts.
+  // Historical server notifications (fromServer) remain in the Dashboard Notifications panel.
   React.useEffect(() => {
     notifications.forEach((n) => {
-      if (!n.read && !processedToastsRef.current.has(n.id)) {
+      if (!n.fromServer && !n.read && !processedToastsRef.current.has(n.id)) {
         processedToastsRef.current.add(n.id);
 
         const iconMap = {
-          success: <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />,
-          error: <AlertCircle className="h-4 w-4 text-destructive shrink-0" />,
-          warning: <AlertCircle className="h-4 w-4 text-amber-500 shrink-0" />,
-          info: <Info className="h-4 w-4 text-primary shrink-0" />,
+          success: <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />,
+          error: <AlertCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />,
+          warning: <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />,
+          info: <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />,
         };
 
         toast.custom(
           () => (
-            <div className="w-full flex items-start gap-3 p-3.5 bg-card/95 backdrop-blur-md border border-border shadow-xl rounded-md text-xs">
+            <div className="w-[340px] max-w-[calc(100vw-2rem)] flex items-start gap-2.5 px-3 py-2.5 bg-white border border-border shadow-md rounded-[4px] text-xs">
               {iconMap[n.type as keyof typeof iconMap] || iconMap.info}
               <div className="flex-1 space-y-0.5 min-w-0">
-                <p className="font-bold text-foreground truncate">{n.title}</p>
+                <p className="font-bold text-foreground leading-snug truncate">{n.title}</p>
                 {n.description && (
-                  <p className="text-xs text-muted-foreground leading-relaxed">{n.description}</p>
+                  <p className="text-[11px] text-muted-foreground leading-snug">{n.description}</p>
                 )}
               </div>
             </div>
@@ -44,8 +45,10 @@ export function ToastContainer() {
   return (
     <Toaster
       position="bottom-right"
+      gap={6}
+      visibleToasts={4}
       toastOptions={{
-        className: 'font-sans border-0 bg-transparent p-0 shadow-none',
+        className: 'font-sans border-0 bg-transparent p-0 shadow-none w-[340px] max-w-[calc(100vw-2rem)]',
       }}
     />
   );
