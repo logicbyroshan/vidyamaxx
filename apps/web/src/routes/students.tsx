@@ -30,26 +30,16 @@ import {
   CheckCircle2,
   Loader2,
   Settings,
-  Send,
-  Award,
-  FileCheck,
   Check,
   Copy,
-  Receipt,
   GraduationCap,
   Users,
   Image as ImageIcon,
   CreditCard,
   Trash2,
   Camera,
-  CheckCheck,
-  TrendingUp,
-  BookOpen,
-  Quote,
   ShieldCheck,
-  Clock,
   ExternalLink,
-  Calendar,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -1745,7 +1735,7 @@ function StudentsPage() {
         }}
         hideHeader={true}
         title={activeStudent ? activeStudent.name : 'Student Profile'}
-        className="w-[850px] min-w-[320px] sm:min-w-[850px] max-w-[95vw]"
+        className="max-w-2xl"
         bodyClassName="p-0 flex flex-col overflow-hidden"
         footerActions={
           <div className="flex items-center justify-between w-full gap-3 flex-wrap">
@@ -1829,1046 +1819,394 @@ function StudentsPage() {
       >
         {activeStudent && (
           <div className="flex flex-col flex-1 min-h-0 overflow-hidden animate-fade-in">
-            <div className="w-full bg-card/95 backdrop-blur-md border-b border-border shrink-0">
-              <div className={cn('grid w-full', isTeacher ? 'grid-cols-2' : 'grid-cols-4')}>
+            <div className="w-full bg-slate-50 border-b border-border shrink-0">
+              <div className={cn('grid w-full', isTeacher ? 'grid-cols-2' : 'grid-cols-3')}>
                 {[
-                  { id: 'overview', label: 'Profile', icon: <UserCheck className="h-4 w-4" /> },
-                  { id: 'academics', label: 'Academics', icon: <BarChart3 className="h-4 w-4" /> },
+                  { id: 'overview', label: isHindi ? 'प्रोफ़ाइल' : 'Profile', icon: <UserCheck className="h-3.5 w-3.5" /> },
+                  { id: 'academics', label: isHindi ? 'अकादमिक' : 'Academics', icon: <BarChart3 className="h-3.5 w-3.5" /> },
                   ...(!isTeacher
-                    ? [
-                        { id: 'fees', label: 'Fees', icon: <CreditCard className="h-4 w-4" /> },
-                        { id: 'scholarship', label: 'Scholarships', icon: <Award className="h-4 w-4" /> },
-                      ]
+                    ? [{ id: 'fees', label: isHindi ? 'शुल्क' : 'Fees', icon: <CreditCard className="h-3.5 w-3.5" /> }]
                     : []),
                 ].map((tab) => {
                   const isActive = drawerTab === tab.id;
                   return (
                     <button
                       key={tab.id}
+                      type="button"
                       onClick={() => setDrawerTab(tab.id as any)}
                       className={cn(
-                        "flex items-center justify-center gap-1.5 py-3 text-xs font-bold transition-all cursor-pointer outline-none select-none border-b-2",
+                        'flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold transition-colors cursor-pointer select-none border-b-2',
                         isActive
-                          ? "bg-primary/10 text-primary border-primary"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/40 border-transparent"
+                          ? 'bg-white text-foreground border-primary'
+                          : 'text-muted-foreground hover:text-foreground border-transparent',
                       )}
                     >
                       {tab.icon}
-                      <span className="hidden sm:inline">{tab.label}</span>
+                      <span>{tab.label}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4 space-y-4">
               {drawerTab === 'overview' && (
-                <div className="animate-fade-in divide-y divide-border/40">
-                  <div>
-                    <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4 px-4 py-3">
-                      <div className="relative shrink-0 mx-auto sm:mx-0">
-                        <input
-                          type="file"
-                          ref={avatarFileInputRef}
-                          onChange={handleAvatarFileChange}
-                          accept="image/*"
-                          className="hidden"
-                        />
-                        <div
-                          onClick={() => {
-                            if (isEditingStudent && avatarFileInputRef.current) {
-                              avatarFileInputRef.current.click();
-                            }
-                          }}
-                          className={cn(
-                            "relative overflow-hidden rounded-md border border-border/90 shadow-sm w-24 sm:w-28 bg-muted flex items-center justify-center transition-all group",
-                            isEditingStudent ? "cursor-pointer hover:ring-2 hover:ring-primary/60" : ""
-                          )}
-                          style={{ aspectRatio: '19.5 / 25' }}
-                        >
-                          <img
-                            src={isEditingStudent && studentFormData?.avatarUrl ? studentFormData.avatarUrl : activeStudent.avatarUrl}
-                            alt={isEditingStudent && studentFormData?.name ? studentFormData.name : activeStudent.name}
-                            style={{ aspectRatio: '19.5 / 25' }}
-                            className="w-full h-full object-cover"
-                            onError={(e: any) => {
-                              e.target.style.display = 'none';
-                              if (e.target.nextSibling) e.target.nextSibling.style.display = 'flex';
-                            }}
-                          />
-                          <div
-                            style={{ aspectRatio: '19.5 / 25' }}
-                            className="w-full h-full bg-muted text-muted-foreground font-black text-2xl hidden items-center justify-center"
-                          >
-                            {(isEditingStudent && studentFormData?.name ? studentFormData.name : activeStudent.name).split(' ').map((n: string) => n[0]).join('')}
-                          </div>
-
-                          {isEditingStudent && (
-                            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1 transition-opacity text-white">
-                              <Camera className="h-5 w-5 text-white" />
-                              <span className="text-[10px] font-bold tracking-tight">Upload</span>
-                            </div>
-                          )}
-                        </div>
-                        {isEditingStudent ? (
-                          <button
-                            type="button"
-                            onClick={() => avatarFileInputRef.current?.click()}
-                            className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-[4px] bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:scale-105 transition-transform cursor-pointer border-2 border-card"
-                            title="Change Student Photo"
-                          >
-                            <Camera className="h-3 w-3" />
-                          </button>
-                        ) : (
-                          <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-card ring-2 ring-emerald-500/20" title="Active Enrollment" />
+                <div className="space-y-4 animate-fade-in">
+                  {/* Photo + Core Identity */}
+                  <div className="flex flex-col sm:flex-row items-start gap-4 p-3.5 rounded-[4px] border border-border bg-white">
+                    <div className="relative shrink-0">
+                      <input
+                        type="file"
+                        ref={avatarFileInputRef}
+                        onChange={handleAvatarFileChange}
+                        accept="image/*"
+                        className="hidden"
+                      />
+                      <div
+                        onClick={() => isEditingStudent && avatarFileInputRef.current?.click()}
+                        className={cn(
+                          'relative overflow-hidden rounded-[4px] border border-border w-20 bg-muted flex items-center justify-center',
+                          isEditingStudent ? 'cursor-pointer hover:border-primary' : '',
                         )}
+                        style={{ aspectRatio: '4 / 5' }}
+                      >
+                        <img
+                          src={isEditingStudent && studentFormData?.avatarUrl ? studentFormData.avatarUrl : activeStudent.avatarUrl}
+                          alt={activeStudent.name}
+                          className="w-full h-full object-cover"
+                          onError={(e: any) => {
+                            e.target.style.display = 'none';
+                            if (e.target.nextSibling) e.target.nextSibling.style.display = 'flex';
+                          }}
+                        />
+                        <div className="w-full h-full bg-primary/10 text-primary font-black text-lg hidden items-center justify-center">
+                          {String(activeStudent.name || 'ST').split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
+                        </div>
                       </div>
+                      {isEditingStudent && (
+                        <button
+                          type="button"
+                          onClick={() => avatarFileInputRef.current?.click()}
+                          className="mt-1.5 w-full h-6 rounded-[3px] border border-border bg-slate-50 text-[10px] font-bold text-foreground hover:bg-slate-100 flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <Camera className="h-3 w-3" />
+                          {isHindi ? 'बदलें' : 'Photo'}
+                        </button>
+                      )}
+                    </div>
 
-                      <div className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-3 gap-2 w-full">
-                        {dossierFields
-                          .filter((f) => f.category === 'personal' && f.isVisible)
-                          .map((f) => {
-                            const val = isEditingStudent && studentFormData
-                              ? (studentFormData[f.key] ?? '')
-                              : getFieldValue(activeStudent, f.key);
-                            return (
-                              <div key={f.key} className={f.key === 'name' ? 'col-span-2 sm:col-span-2' : ''}>
-                                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">
-                                  {f.label}
-                                </label>
-                                <input
-                                  type="text"
-                                  readOnly={!isEditingStudent}
-                                  value={val}
-                                  onChange={(e) => {
-                                    if (isEditingStudent && studentFormData) {
-                                      setStudentFormData({ ...studentFormData, [f.key]: e.target.value });
-                                    }
-                                  }}
-                                  className={cn(
-                                    "w-full h-9 px-3 text-xs rounded-md outline-none transition-all",
-                                    isEditingStudent
-                                      ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground font-semibold shadow-2xs"
-                                      : "bg-muted/30 border border-border/70 text-foreground",
-                                    f.key === 'name' ? "font-bold text-foreground" : "font-semibold text-foreground",
-                                    f.key === 'admNo' || f.key === 'roll' || f.key === 'bloodGroup' || f.key === 'aadhaarNo' ? "font-mono" : ""
-                                  )}
-                                />
-                              </div>
-                            );
-                          })}
-                      </div>
+                    <div className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full">
+                      {[
+                        { key: 'name', label: isHindi ? 'नाम' : 'Name', span: 'col-span-2 sm:col-span-2' },
+                        { key: 'admNo', label: isHindi ? 'प्रवेश क्र.' : 'Adm No.', mono: true },
+                        { key: 'classSection', label: isHindi ? 'कक्षा / सेक्शन' : 'Class / Sec' },
+                        { key: 'roll', label: isHindi ? 'रोल नं.' : 'Roll No.', mono: true },
+                        { key: 'dob', label: isHindi ? 'जन्म तिथि' : 'DOB', mono: true },
+                        { key: 'bloodGroup', label: isHindi ? 'रक्त समूह' : 'Blood', mono: true },
+                      ].map((f) => {
+                        const val = isEditingStudent && studentFormData
+                          ? (studentFormData[f.key] ?? '')
+                          : getFieldValue(activeStudent, f.key);
+                        return (
+                          <div key={f.key} className={f.span || ''}>
+                            <label className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground block mb-1">
+                              {f.label}
+                            </label>
+                            <input
+                              type="text"
+                              readOnly={!isEditingStudent}
+                              value={val}
+                              onChange={(e) =>
+                                isEditingStudent &&
+                                studentFormData &&
+                                setStudentFormData({ ...studentFormData, [f.key]: e.target.value })
+                              }
+                              className={cn(
+                                'w-full h-8 px-2.5 text-xs rounded-[4px] border border-border text-foreground',
+                                isEditingStudent ? 'bg-white font-semibold' : 'bg-slate-50 font-medium',
+                                f.mono ? 'font-mono' : '',
+                                f.key === 'name' ? 'font-bold' : '',
+                              )}
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  <div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 px-4 py-3">
+                  {/* Family & Contact */}
+                  <div className="p-3.5 rounded-[4px] border border-border bg-white space-y-2.5">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                      {isHindi ? 'संपर्क विवरण' : 'Contact Details'}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">Father / Primary Guardian Name</label>
+                        <label className="text-[10px] font-bold uppercase text-muted-foreground block mb-1">
+                          {isHindi ? 'अभिभावक' : 'Guardian'}
+                        </label>
                         <input
                           type="text"
                           readOnly={!isEditingStudent}
                           value={isEditingStudent && studentFormData ? (studentFormData.guardian ?? '') : (activeStudent.guardian ?? '')}
                           onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, guardian: e.target.value })}
-                          className={cn(
-                            "w-full h-9 px-3 text-xs font-semibold rounded-md outline-none transition-all",
-                            isEditingStudent
-                              ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground font-semibold shadow-2xs"
-                              : "bg-muted/30 border border-border/70 text-foreground"
-                          )}
+                          className={cn('w-full h-8 px-2.5 text-xs rounded-[4px] border border-border', isEditingStudent ? 'bg-white font-semibold' : 'bg-slate-50')}
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">Mother's Full Legal Name</label>
+                        <label className="text-[10px] font-bold uppercase text-muted-foreground block mb-1">
+                          {isHindi ? 'माता का नाम' : 'Mother'}
+                        </label>
                         <input
                           type="text"
                           readOnly={!isEditingStudent}
                           value={isEditingStudent && studentFormData ? (studentFormData.motherName ?? '') : (activeStudent.motherName ?? '')}
                           onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, motherName: e.target.value })}
-                          className={cn(
-                            "w-full h-9 px-3 text-xs font-semibold rounded-md outline-none transition-all",
-                            isEditingStudent
-                              ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground font-semibold shadow-2xs"
-                              : "bg-muted/30 border border-border/70 text-foreground"
-                          )}
+                          className={cn('w-full h-8 px-2.5 text-xs rounded-[4px] border border-border', isEditingStudent ? 'bg-white font-semibold' : 'bg-slate-50')}
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">Primary Emergency Contact Number</label>
+                        <label className="text-[10px] font-bold uppercase text-muted-foreground block mb-1">
+                          {isHindi ? 'फ़ोन' : 'Phone'}
+                        </label>
                         <div className="flex items-center gap-2">
                           <input
                             type="text"
                             readOnly={!isEditingStudent}
                             value={isEditingStudent && studentFormData ? (studentFormData.phone ?? '') : (activeStudent.phone ?? '')}
                             onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, phone: e.target.value })}
-                            className={cn(
-                              "flex-1 h-9 px-3 text-xs font-mono font-bold rounded-md outline-none transition-all",
-                              isEditingStudent
-                                ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground shadow-2xs"
-                                : "bg-muted/30 border border-border/70 text-foreground"
-                            )}
+                            className={cn('flex-1 h-8 px-2.5 text-xs font-mono font-bold rounded-[4px] border border-border', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
                           />
                           {!isEditingStudent && activeStudent.phone && String(activeStudent.phone).replace(/[^0-9]/g, '').length > 0 && (
                             <>
                               <button
+                                type="button"
                                 onClick={() => window.open(`https://wa.me/${String(activeStudent.phone).replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
-                                className="h-9 px-3 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                                className="h-8 px-2.5 rounded-[4px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                               >
                                 <MessageSquare className="h-3.5 w-3.5" />
-                                <span>WhatsApp</span>
+                                WhatsApp
                               </button>
                               <button
+                                type="button"
                                 onClick={() => handleCopy(activeStudent.phone, 'phone')}
-                                className="h-9 px-2.5 rounded-md bg-muted hover:bg-muted/80 border border-border text-foreground text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                                className="h-8 px-2.5 rounded-[4px] bg-slate-50 hover:bg-slate-100 border border-border text-foreground text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                               >
                                 {copiedText === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
-                                <span>{copiedText === 'phone' ? 'Copied' : 'Copy'}</span>
                               </button>
                             </>
                           )}
                         </div>
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">Institutional Email Address</label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            readOnly={!isEditingStudent}
-                            value={isEditingStudent && studentFormData ? (studentFormData.email ?? '') : (activeStudent.email ?? '')}
-                            onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, email: e.target.value })}
-                            className={cn(
-                              "flex-1 h-9 px-3 text-xs font-mono font-semibold rounded-md outline-none truncate transition-all",
-                              isEditingStudent
-                                ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground shadow-2xs"
-                                : "bg-muted/30 border border-border/70 text-foreground"
-                            )}
-                          />
-                          {!isEditingStudent && (
-                            <button
-                              onClick={() => handleCopy(activeStudent.email, 'email')}
-                              className="h-9 px-2 rounded-md bg-muted hover:bg-muted/80 border border-border text-foreground text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors shrink-0"
-                            >
-                              {copiedText === 'email' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
-                            </button>
-                          )}
-                        </div>
+                        <label className="text-[10px] font-bold uppercase text-muted-foreground block mb-1">
+                          {isHindi ? 'ईमेल' : 'Email'}
+                        </label>
+                        <input
+                          type="text"
+                          readOnly={!isEditingStudent}
+                          value={isEditingStudent && studentFormData ? (studentFormData.email ?? '') : (activeStudent.email ?? '')}
+                          onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, email: e.target.value })}
+                          className={cn('w-full h-8 px-2.5 text-xs font-mono rounded-[4px] border border-border truncate', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
+                        />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">Residential Home Address</label>
+                        <label className="text-[10px] font-bold uppercase text-muted-foreground block mb-1">
+                          {isHindi ? 'पता' : 'Address'}
+                        </label>
                         <input
                           type="text"
                           readOnly={!isEditingStudent}
                           value={isEditingStudent && studentFormData ? (studentFormData.address ?? '') : (activeStudent.address ?? '')}
                           onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, address: e.target.value })}
-                          className={cn(
-                            "w-full h-9 px-3 text-xs font-semibold rounded-md outline-none truncate transition-all",
-                            isEditingStudent
-                              ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground font-semibold shadow-2xs"
-                              : "bg-muted/30 border border-border/70 text-foreground"
-                          )}
+                          className={cn('w-full h-8 px-2.5 text-xs rounded-[4px] border border-border truncate', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
                         />
                       </div>
                     </div>
                   </div>
 
-                  <div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 py-3">
-                      <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">Assigned Class Teacher</label>
-                        <input
-                          type="text"
-                          readOnly={!isEditingStudent}
-                          value={isEditingStudent && studentFormData ? (studentFormData.classTeacher ?? '') : (activeStudent.classTeacher ?? '')}
-                          onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, classTeacher: e.target.value })}
-                          className={cn(
-                            "w-full h-9 px-3 text-xs font-semibold rounded-md outline-none transition-all",
-                            isEditingStudent
-                              ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground font-semibold shadow-2xs"
-                              : "bg-muted/30 border border-border/70 text-foreground"
-                          )}
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">Commute / Transport Route</label>
-                        <input
-                          type="text"
-                          readOnly={!isEditingStudent}
-                          value={isEditingStudent && studentFormData ? (studentFormData.transport ?? '') : (activeStudent.transport ?? '')}
-                          onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, transport: e.target.value })}
-                          className={cn(
-                            "w-full h-9 px-3 text-xs font-semibold rounded-md outline-none transition-all",
-                            isEditingStudent
-                              ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground font-semibold shadow-2xs"
-                              : "bg-muted/30 border border-border/70 text-foreground"
-                          )}
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">Fee Clearance Status</label>
-                        <input
-                          type="text"
-                          readOnly={!isEditingStudent}
-                          value={isEditingStudent && studentFormData ? (studentFormData.feeStatus ?? 'Paid') : (activeStudent.feeStatus || 'Paid (No Dues Pending)')}
-                          onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, feeStatus: e.target.value })}
-                          className={cn(
-                            "w-full h-9 px-3 text-xs font-bold rounded-md outline-none transition-all",
-                            isEditingStudent
-                              ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground shadow-2xs"
-                              : "bg-muted/30 border border-border/70 text-emerald-700"
-                          )}
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">Medical Remarks</label>
-                        <input
-                          type="text"
-                          readOnly={!isEditingStudent}
-                          value={isEditingStudent && studentFormData ? (studentFormData.medical ?? '') : (activeStudent.medical ?? '')}
-                          onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, medical: e.target.value })}
-                          className={cn(
-                            "w-full h-9 px-3 text-xs font-semibold rounded-md outline-none transition-all",
-                            isEditingStudent
-                              ? "bg-background border border-border/90 hover:border-foreground/40 focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground font-semibold shadow-2xs"
-                              : "bg-muted/30 border border-border/70 text-foreground"
-                          )}
-                        />
-                      </div>
+                  {/* School Details */}
+                  <div className="p-3.5 rounded-[4px] border border-border bg-white">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {[
+                        { key: 'house', label: isHindi ? 'सदन' : 'House' },
+                        { key: 'classTeacher', label: isHindi ? 'कक्षा शिक्षक' : 'Class Teacher' },
+                        { key: 'transport', label: isHindi ? 'परिवहन' : 'Transport' },
+                        { key: 'medical', label: isHindi ? 'चिकित्सा नोट' : 'Medical Note' },
+                      ].map((f) => (
+                        <div key={f.key}>
+                          <label className="text-[10px] font-bold uppercase text-muted-foreground block mb-1">{f.label}</label>
+                          <input
+                            type="text"
+                            readOnly={!isEditingStudent}
+                            value={isEditingStudent && studentFormData ? (studentFormData[f.key] ?? '') : (activeStudent[f.key] ?? '—')}
+                            onChange={(e) => isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, [f.key]: e.target.value })}
+                            className={cn('w-full h-8 px-2.5 text-xs rounded-[4px] border border-border truncate', isEditingStudent ? 'bg-white font-semibold' : 'bg-slate-50')}
+                          />
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
               )}
 
-                {/* TAB 2: ACADEMICS & EXAMS */}
-                {drawerTab === 'academics' && (() => {
-                  const testRows: Array<{ subject: string; code: string; max: number; score: number; grade: string; pct: string }> =
-                    Array.isArray(activeStudent.recentTestScores) && activeStudent.recentTestScores.length > 0
-                      ? activeStudent.recentTestScores.map((ts: any, i: number) => {
-                          const max = Number(ts.max) || 100;
-                          const score = Number(ts.score) || 0;
-                          const pctVal = max > 0 ? Math.round((score / max) * 100) : 0;
-                          const grade = pctVal >= 91 ? 'A1' : pctVal >= 81 ? 'A2' : pctVal >= 71 ? 'B1' : pctVal >= 61 ? 'B2' : 'C1';
-                          return {
-                            subject: ts.subject || `Subject ${i + 1}`,
-                            code: ts.code || `SUB-${i + 101}`,
-                            max,
-                            score,
-                            grade: ts.grade || grade,
-                            pct: `${pctVal}%`,
-                          };
-                        })
-                      : [];
-                  const totalObtained = testRows.reduce((s, r) => s + r.score, 0);
-                  const totalMax = testRows.reduce((s, r) => s + r.max, 0);
-                  const aggPct = totalMax > 0 ? ((totalObtained / totalMax) * 100).toFixed(1) : null;
-                  const aggGrade =
-                    aggPct === null
-                      ? '—'
-                      : Number(aggPct) >= 91
-                      ? 'Grade A1'
-                      : Number(aggPct) >= 81
-                      ? 'Grade A2'
-                      : Number(aggPct) >= 71
-                      ? 'Grade B1'
-                      : 'Grade B2';
-                  return (
-                  <div className="animate-fade-in divide-y divide-border/40">
-                    {/* KPI Score Overview Strip */}
-                    <div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 py-3">
-                        <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Aggregate Score</span>
-                          <span className="text-xl font-black text-foreground mt-0.5 block font-mono">
-                            {totalMax > 0 ? `${totalObtained} / ${totalMax}` : '—'}
-                          </span>
-                          <span className="text-[10px] text-emerald-700 mt-0.5 font-bold flex items-center gap-1">
-                            <TrendingUp className="h-3 w-3" /> {aggPct !== null ? `${aggPct}% (${aggGrade})` : 'No Marks Published'}
-                          </span>
-                        </div>
-                        <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Class Rank</span>
-                          <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">{activeStudent.rank || '—'}</span>
-                          <span className="text-[10px] text-muted-foreground mt-0.5 block">{activeStudent.class} · Sec {activeStudent.section}</span>
-                        </div>
-                        <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">GPA / CGPA</span>
-                          <span className="text-xl font-black text-foreground mt-0.5 block font-mono">{activeStudent.gpa || '—'}</span>
-                          <span className="text-[10px] text-muted-foreground mt-0.5 block">Scale 4.0</span>
-                        </div>
-                        <div className="p-3 rounded-md bg-muted/30 border border-border/70 flex flex-col justify-between">
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Attendance</span>
-                          <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">{activeStudent.attendance || '—'}</span>
-                          <span className="text-[10px] text-emerald-700 mt-0.5 block font-medium">
-                            {testRows.length > 0 ? `${testRows.length} Subjects Assessed` : 'Session Record'}
-                          </span>
-                        </div>
+              {drawerTab === 'academics' && (() => {
+                const testRows: Array<{ subject: string; max: number; score: number; grade: string }> =
+                  Array.isArray(activeStudent.recentTestScores)
+                    ? activeStudent.recentTestScores.map((ts: any, i: number) => {
+                        const max = Number(ts.max) || 100;
+                        const score = Number(ts.score) || 0;
+                        const pctVal = max > 0 ? Math.round((score / max) * 100) : 0;
+                        const grade = pctVal >= 91 ? 'A1' : pctVal >= 81 ? 'A2' : pctVal >= 71 ? 'B1' : pctVal >= 61 ? 'B2' : 'C1';
+                        return { subject: ts.subject || `Subject ${i + 1}`, max, score, grade: ts.grade || grade };
+                      })
+                    : [];
+                const totalObtained = testRows.reduce((s, r) => s + r.score, 0);
+                const totalMax = testRows.reduce((s, r) => s + r.max, 0);
+                const aggPct = totalMax > 0 ? `${((totalObtained / totalMax) * 100).toFixed(1)}%` : '—';
+
+                return (
+                  <div className="space-y-4 animate-fade-in">
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="p-3 rounded-[4px] border border-border bg-white">
+                        <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'प्राप्तांक' : 'Score'}</p>
+                        <p className="text-lg font-black font-mono text-foreground mt-0.5">{aggPct}</p>
+                      </div>
+                      <div className="p-3 rounded-[4px] border border-border bg-white">
+                        <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'रैंक' : 'Rank'}</p>
+                        <p className="text-lg font-black font-mono text-foreground mt-0.5">{activeStudent.rank || '—'}</p>
+                      </div>
+                      <div className="p-3 rounded-[4px] border border-border bg-white">
+                        <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
+                        <p className="text-lg font-black font-mono text-emerald-700 mt-0.5">{activeStudent.attendance || '—'}</p>
                       </div>
                     </div>
 
-                    {/* Assessment Scorecard Table */}
-                    <div>
-                      <div className="px-4 py-3 space-y-2.5">
-                        <div className="flex items-center justify-between flex-wrap gap-2">
-                          <div>
-                            <h4 className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
-                              <BookOpen className="h-4 w-4 text-muted-foreground" />
-                              <span>Term 1 Summative Assessment Scorecard</span>
-                            </h4>
-                            <span className="text-[11px] text-muted-foreground">CBSE Standard Curriculum · Session {activeSession}</span>
-                          </div>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                            {testRows.length > 0 ? 'Published & Verified' : 'Awaiting Marks'}
-                          </span>
-                        </div>
-
-                        <div className="border border-border/70 rounded-md overflow-hidden bg-card text-xs shadow-2xs">
-                          <table className="w-full">
-                            <thead>
-                              <tr className="bg-muted/40 text-muted-foreground font-bold text-[10px] uppercase tracking-wider border-b border-border/60">
-                                <th className="py-2.5 px-3 text-left">Subject & Code</th>
-                                <th className="py-2.5 px-3 text-center">Max</th>
-                                <th className="py-2.5 px-3 text-center">Obtained</th>
-                                <th className="py-2.5 px-3 text-center">Percent</th>
-                                <th className="py-2.5 px-3 text-center">Grade</th>
-                                <th className="py-2.5 px-3 text-right">Result</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border/40 font-mono">
-                              {testRows.length === 0 ? (
-                                <tr>
-                                  <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground font-sans">
-                                    No assessment marks recorded for {activeStudent.name} in {activeSession} yet.
-                                  </td>
-                                </tr>
-                              ) : (
-                                testRows.map((row, idx) => (
-                                <tr key={idx} className="hover:bg-muted/20 transition-colors">
-                                  <td className="py-2.5 px-3 font-sans">
-                                    <span className="font-semibold text-foreground block">{row.subject}</span>
-                                    <span className="text-[10px] text-muted-foreground font-mono">CODE: {row.code}</span>
-                                  </td>
-                                  <td className="py-2.5 px-3 text-center text-muted-foreground">{row.max}</td>
-                                  <td className="py-2.5 px-3 text-center font-bold text-foreground text-sm">{row.score}</td>
-                                  <td className="py-2.5 px-3 text-center text-muted-foreground text-xs">{row.pct}</td>
-                                  <td className="py-2.5 px-3 text-center">
-                                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-[10px] font-bold">
-                                      {row.grade}
-                                    </span>
-                                  </td>
-                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700 text-xs">
-                                    {row.score >= row.max * 0.33 ? 'Passed' : 'Needs Review'}
-                                  </td>
-                                </tr>
-                              ))
-                              )}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Faculty Remark Card */}
-                    <div>
-                      <div className="px-4 py-3">
-                        <div className="p-3.5 rounded-[4px] bg-card border border-border/80 shadow-2xs space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wide flex items-center gap-1.5">
-                              <Quote className="h-3 w-3 text-primary" />
-                              <span>Principal & Class Mentor Evaluation</span>
-                            </span>
-                            <span className="text-[10px] text-muted-foreground font-medium">Session {activeSession}</span>
-                          </div>
-                          <p className="text-foreground text-xs italic leading-relaxed">
-                            {activeStudent.mentorRemarks
-                              ? `"${activeStudent.mentorRemarks}"`
-                              : `${activeStudent.name} (${activeStudent.class} · Sec ${activeStudent.section}) maintains ${activeStudent.attendance || 'regular'} attendance under ${activeStudent.classTeacher || 'the assigned class mentor'}.`}
-                          </p>
-                          <div className="pt-1 flex items-center justify-between text-[11px] text-muted-foreground border-t border-border/40 flex-wrap gap-2">
-                            <span>Evaluator: <strong>{activeStudent.classTeacher || 'Assigned Class Mentor'}</strong></span>
-                            <span>Assessment: <strong>{aggGrade}</strong></span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Tab Action Footer */}
-                    <div>
-                      <div className="px-4 py-3 flex items-center gap-2.5">
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          className="flex-1 text-xs"
-                          leftIcon={<Download className="h-3.5 w-3.5" />}
-                          onClick={() =>
-                            addNotification({
-                              title: 'Report Card Prepared',
-                              description: `Generating Term 1 Report Card for ${activeStudent.name}.`,
-                              type: 'info',
-                            })
-                          }
-                        >
-                          Download Report Card (PDF)
-                        </VFButton>
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          className="flex-1 text-xs"
-                          leftIcon={<Printer className="h-3.5 w-3.5" />}
-                          onClick={() => window.print()}
-                        >
-                          Print Official Transcript
-                        </VFButton>
-                      </div>
-                    </div>
-                  </div>
-                  );
-                })()}
-
-                {/* TAB 4: FEE & CHARGES (ENHANCED PREVIEW & DIRECT REDIRECT) */}
-                {!isTeacher && drawerTab === 'fees' && (() => {
-                  const feeData = getStudentFeeDetails(activeStudent);
-                  const isFullyPaid = feeData.dueAmount === 0;
-
-                  return (
-                    <div className="animate-fade-in divide-y divide-border/40 text-xs">
-                      {/* 1. Header with Direct Deep-Link Action Button */}
-                      <div className="px-4 py-3 bg-muted/20 flex items-center justify-between gap-3 flex-wrap">
-                        <div className="flex items-center gap-2.5">
-                          <div className="h-8 w-8 rounded-md bg-primary/10 text-primary flex items-center justify-center border border-primary/20 shrink-0">
-                            <CreditCard className="h-4 w-4" />
-                          </div>
-                          <div>
-                            <h4 className="font-extrabold text-foreground text-sm">Fee Ledger & Payment Profile</h4>
-                            <p className="text-[11px] text-muted-foreground">Session {activeSession} · {activeStudent.name} ({activeStudent.admNo})</p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <VFButton
-                            size="sm"
-                            className="h-8 px-3 text-xs font-bold rounded-md bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs flex items-center gap-1.5"
-                            onClick={() => {
-                              window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`), '_blank', 'noopener,noreferrer');
-                            }}
-                          >
-                            <span>Open in Fees Module</span>
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </VFButton>
-                        </div>
-                      </div>
-
-                      {/* 2. Key Financial KPI Metrics Strip */}
-                      <div className="p-4">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                          <div className="p-3 rounded-md bg-white border border-border/80 flex flex-col justify-between shadow-2xs">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Gross Assessed Fee</span>
-                            <span className="text-xl font-black text-foreground mt-0.5 block font-mono">
-                              ₹{feeData.grossFee.toLocaleString('en-IN')}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground mt-0.5 block">Standard Fee AY {activeSession}</span>
-                          </div>
-
-                          <div className="p-3 rounded-md bg-white border border-border/80 flex flex-col justify-between shadow-2xs">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Scholarship Relief</span>
-                            <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">
-                              {feeData.scholarshipRelief > 0 ? `- ₹${feeData.scholarshipRelief.toLocaleString('en-IN')}` : '₹ 0.00'}
-                            </span>
-                            <span className="text-[10px] text-emerald-700 mt-0.5 font-semibold block">
-                              {feeData.scholarshipRelief > 0 ? 'Sanctioned Grant Waiver' : 'No Concession Applied'}
-                            </span>
-                          </div>
-
-                          <div className="p-3 rounded-md bg-white border border-border/80 flex flex-col justify-between shadow-2xs">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Realized / Paid</span>
-                            <span className="text-xl font-black text-emerald-700 mt-0.5 block font-mono">
-                              ₹{feeData.paidAmount.toLocaleString('en-IN')}
-                            </span>
-                            <span className="text-[10px] text-emerald-700 mt-0.5 font-bold flex items-center gap-1">
-                              <CheckCheck className="h-3 w-3" />
-                              {feeData.netAssessedFee > 0
-                                ? Math.round((feeData.paidAmount / feeData.netAssessedFee) * 100)
-                                : 100}% Realized
-                            </span>
-                          </div>
-
-                          <div className="p-3 rounded-md bg-white border border-border/80 flex flex-col justify-between shadow-2xs">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block">Outstanding Due</span>
-                            <span className={cn(
-                              "text-xl font-black mt-0.5 block font-mono",
-                              isFullyPaid ? "text-foreground" : "text-amber-700"
-                            )}>
-                              ₹{feeData.dueAmount.toLocaleString('en-IN')}
-                            </span>
-                            <span className={cn(
-                              "text-[10px] mt-0.5 font-bold",
-                              isFullyPaid ? "text-emerald-700" : "text-amber-700"
-                            )}>
-                              {isFullyPaid ? 'Zero Dues Pending' : `${feeData.status} Balance`}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 3. Payment Plan & Due Cycle Summary Card */}
-                      <div className="px-4 py-3">
-                        <div className="p-3.5 rounded-md bg-white border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-extrabold text-foreground text-xs uppercase tracking-wider">Payment Schedule:</span>
-                              <VFBadge variant="primary" className="text-[10px] font-bold rounded-md">
-                                {feeData.paymentPlan}
-                              </VFBadge>
-                              {feeData.paymentPlan === 'Monthly Installments' && (
-                                <span className="text-[11px] font-mono text-slate-600">
-                                  (Due on {feeData.installmentDueDay}th of each month · ₹{feeData.monthlyFee.toLocaleString('en-IN')}/mo)
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                              <Calendar className="h-3.5 w-3.5 text-slate-600 shrink-0" />
-                              <span>Next Billing Due Date: <strong className="text-foreground">{feeData.nextDueDate}</strong></span>
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            {!isFullyPaid && (
-                              <VFButton
-                                size="sm"
-                                variant="outline"
-                                className="h-7 text-xs font-bold rounded-md"
-                                leftIcon={<Send className="h-3 w-3 text-amber-700" />}
-                                onClick={() => addNotification({
-                                  title: 'Payment Reminder Dispatched',
-                                  description: `SMS & WhatsApp fee reminder sent to guardian of ${activeStudent.name}.`,
-                                  type: 'success',
-                                })}
-                              >
-                                Send Due Reminder
-                              </VFButton>
-                            )}
-                            <VFButton
-                              size="sm"
-                              className="h-7 px-3 text-xs font-bold rounded-md"
-                              onClick={() => {
-                                window.open(
-                                  getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`),
-                                  '_blank',
-                                  'noopener,noreferrer'
-                                );
-                              }}
-                            >
-                              {isFullyPaid ? 'View In Fees' : 'Collect Fee ↗'}
-                            </VFButton>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 4. 12-Month Installment Cycle Visual Progress Tracker */}
-                      <div className="p-4 space-y-2.5">
-                        <div className="flex items-center justify-between pb-1 border-b border-border/60">
-                          <h4 className="text-xs font-extrabold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                            <Clock className="h-4 w-4 text-primary" />
-                            <span>12-Month Installment Cycle Track (AY {activeSession})</span>
-                          </h4>
-                          <span className="text-[10px] font-mono font-bold text-emerald-700">
-                            {feeData.monthsPaidCount} of {feeData.totalMonthsCount} Months Paid
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-                          {feeData.installments.map((inst, idx) => (
-                            <div
-                              key={idx}
-                              className={cn(
-                                "p-2 rounded-md border text-center transition-all flex flex-col justify-between",
-                                inst.isPaid
-                                  ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                                  : idx === feeData.monthsPaidCount
-                                  ? "bg-amber-50 border-amber-200 text-amber-700"
-                                  : "bg-white border-border/60 text-slate-500 opacity-70"
-                              )}
-                            >
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="font-bold text-[11px] truncate">{inst.month.split(' ')[0]}</span>
-                                {inst.isPaid ? (
-                                  <Check className="h-3 w-3 text-emerald-700 shrink-0" />
-                                ) : idx === feeData.monthsPaidCount ? (
-                                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0 animate-pulse" />
-                                ) : null}
-                              </div>
-                              <span className="font-mono text-[10px] font-semibold mt-1 block">
-                                ₹{inst.amount.toLocaleString('en-IN')}
-                              </span>
-                              <span className="text-[9px] font-bold uppercase mt-0.5 block truncate">
-                                {inst.isPaid ? 'Paid' : idx === feeData.monthsPaidCount ? 'Current Due' : 'Upcoming'}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* 5. Fee Component Breakdown Table */}
-                      <div className="p-4 space-y-2.5">
-                        <div className="flex items-center justify-between pb-1 border-b border-border/60">
-                          <h4 className="text-xs font-extrabold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                            <CreditCard className="h-4 w-4 text-primary" />
-                            <span>Institutional Fee Breakdown & Structure</span>
-                          </h4>
-                          <span className="text-[10px] font-mono text-muted-foreground">CBSE Enrolled</span>
-                        </div>
-
-                        <div className="border border-border/70 rounded-md overflow-hidden bg-card text-xs shadow-2xs">
-                          <table className="w-full">
-                            <thead>
-                              <tr className="bg-muted/40 text-muted-foreground font-bold text-[10px] uppercase tracking-wider border-b border-border/60">
-                                <th className="py-2.5 px-3 text-left">Fee Head / Component</th>
-                                <th className="py-2.5 px-3 text-left">Billing Frequency</th>
-                                <th className="py-2.5 px-3 text-right">Assessed Amount</th>
-                                <th className="py-2.5 px-3 text-right">Status</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border/40 font-mono">
-                              <tr className="hover:bg-muted/20 transition-colors">
-                                <td className="py-2.5 px-3 font-sans font-semibold text-foreground">Base Academic Tuition Fee</td>
-                                <td className="py-2.5 px-3 font-sans text-muted-foreground text-[11px]">{feeData.paymentPlan}</td>
-                                <td className="py-2.5 px-3 text-right font-bold text-foreground">₹{feeData.baseTuition.toLocaleString('en-IN')}</td>
-                                <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700">Assessed</td>
-                              </tr>
-                              {feeData.labTechFee > 0 && (
-                                <tr className="hover:bg-muted/20 transition-colors">
-                                  <td className="py-2.5 px-3 font-sans font-semibold text-foreground">Science & Computing Labs</td>
-                                  <td className="py-2.5 px-3 font-sans text-muted-foreground text-[11px]">Annual</td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-foreground">₹{feeData.labTechFee.toLocaleString('en-IN')}</td>
-                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700">Assessed</td>
-                                </tr>
-                              )}
-                              {feeData.transportFee > 0 && (
-                                <tr className="hover:bg-muted/20 transition-colors">
-                                  <td className="py-2.5 px-3 font-sans font-semibold text-foreground">Transport Commute (Bus Route)</td>
-                                  <td className="py-2.5 px-3 font-sans text-muted-foreground text-[11px]">Quarterly Cycle</td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-foreground">₹{feeData.transportFee.toLocaleString('en-IN')}</td>
-                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700">Assessed</td>
-                                </tr>
-                              )}
-                              {feeData.libraryFee > 0 && (
-                                <tr className="hover:bg-muted/20 transition-colors">
-                                  <td className="py-2.5 px-3 font-sans font-semibold text-foreground">Digital Library & Portals</td>
-                                  <td className="py-2.5 px-3 font-sans text-muted-foreground text-[11px]">Annual</td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-foreground">₹{feeData.libraryFee.toLocaleString('en-IN')}</td>
-                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700">Assessed</td>
-                                </tr>
-                              )}
-                              {feeData.scholarshipRelief > 0 && (
-                                <tr className="bg-emerald-50 text-emerald-700 font-semibold">
-                                  <td className="py-2.5 px-3 font-sans">Less: Active Scholarship / Fee Concession</td>
-                                  <td className="py-2.5 px-3 font-sans text-[11px]">Annual Deduction</td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-emerald-700">- ₹{feeData.scholarshipRelief.toLocaleString('en-IN')}</td>
-                                  <td className="py-2.5 px-3 text-right font-sans font-bold text-emerald-700">Waiver Applied</td>
-                                </tr>
-                              )}
-                              <tr className="bg-muted/30 font-bold border-t border-border/80">
-                                <td className="py-2.5 px-3 font-sans text-foreground">Net Assessed Annual Payable</td>
-                                <td className="py-2.5 px-3 font-sans text-muted-foreground text-[11px]">AY {activeSession}</td>
-                                <td className="py-2.5 px-3 text-right text-foreground font-black text-sm">₹{feeData.netAssessedFee.toLocaleString('en-IN')}</td>
-                                <td className="py-2.5 px-3 text-right font-sans">
-                                  <VFBadge variant={isFullyPaid ? 'success' : 'warning'} className="text-[10px] rounded-md">
-                                    {feeData.status}
-                                  </VFBadge>
+                    <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="bg-slate-50 border-b border-border text-[10px] font-bold uppercase text-muted-foreground">
+                            <th className="py-2 px-3 text-left">{isHindi ? 'विषय' : 'Subject'}</th>
+                            <th className="py-2 px-3 text-center">{isHindi ? 'अंक' : 'Marks'}</th>
+                            <th className="py-2 px-3 text-right">{isHindi ? 'ग्रेड' : 'Grade'}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {testRows.length === 0 ? (
+                            <tr>
+                              <td colSpan={3} className="py-8 text-center text-xs text-muted-foreground">
+                                {isHindi ? 'इस सत्र के लिए अभी कोई अंक दर्ज नहीं हैं।' : `No marks recorded for ${activeSession} yet.`}
+                              </td>
+                            </tr>
+                          ) : (
+                            testRows.map((row, idx) => (
+                              <tr key={idx}>
+                                <td className="py-2 px-3 font-semibold text-foreground">{row.subject}</td>
+                                <td className="py-2 px-3 text-center font-mono font-bold text-foreground">
+                                  {row.score} / {row.max}
+                                </td>
+                                <td className="py-2 px-3 text-right">
+                                  <VFBadge variant="success" className="rounded-[3px] text-[10px]">{row.grade}</VFBadge>
                                 </td>
                               </tr>
-                            </tbody>
-                          </table>
-                        </div>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="rounded-[4px]"
+                        leftIcon={<Printer className="h-3.5 w-3.5" />}
+                        onClick={() => window.print()}
+                      >
+                        {isHindi ? 'प्रिंट करें' : 'Print Report'}
+                      </VFButton>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {!isTeacher && drawerTab === 'fees' && (() => {
+                const feeData = getStudentFeeDetails(activeStudent);
+                const activeScholarship = ACTIVE_STUDENT_SCHOLARSHIPS[activeStudent.admNo];
+                return (
+                  <div className="space-y-4 animate-fade-in">
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="p-3 rounded-[4px] border border-border bg-white">
+                        <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'कुल शुल्क' : 'Total Fee'}</p>
+                        <p className="text-base font-black font-mono text-foreground mt-0.5">₹{feeData.netAssessedFee.toLocaleString('en-IN')}</p>
                       </div>
-
-                      {/* 6. Recent Payment Receipts Ledger */}
-                      <div className="p-4 space-y-2.5">
-                        <div className="flex items-center justify-between pb-1 border-b border-border/60">
-                          <h4 className="text-xs font-extrabold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                            <Receipt className="h-4 w-4 text-primary" />
-                            <span>Recent Payment Receipts & Transactions</span>
-                          </h4>
-                          <span className="text-[10px] font-mono text-muted-foreground">
-                            {feeData.recentReceipts.length} Recorded
-                          </span>
-                        </div>
-
-                        <div className="space-y-2">
-                          {feeData.recentReceipts.map((tx, idx) => (
-                            <div
-                              key={idx}
-                              className="p-3 rounded-[4px] bg-card border border-border/80 shadow-2xs flex items-center justify-between gap-3 flex-wrap text-xs hover:border-slate-300 transition-colors"
-                            >
-                              <div className="min-w-0">
-                                <span className="font-bold text-foreground block">{tx.period}</span>
-                                <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono mt-0.5">
-                                  <span className="text-primary font-semibold">{tx.receiptNo}</span>
-                                  <span>•</span>
-                                  <span>{tx.date}</span>
-                                  <span>•</span>
-                                  <span>{tx.mode}</span>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-3">
-                                <span className="font-mono font-black text-emerald-700 text-sm">
-                                  ₹{tx.amount.toLocaleString('en-IN')}
-                                </span>
-                                <VFButton
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-7 px-2.5 text-[11px] font-bold rounded-md"
-                                  leftIcon={<Receipt className="h-3 w-3" />}
-                                  onClick={() => addNotification({
-                                    title: 'Receipt Downloaded',
-                                    description: `Downloaded receipt #${tx.receiptNo} for ${activeStudent.name}.`,
-                                    type: 'info',
-                                  })}
-                                >
-                                  Receipt (PDF)
-                                </VFButton>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
+                      <div className="p-3 rounded-[4px] border border-border bg-white">
+                        <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'जमा' : 'Paid'}</p>
+                        <p className="text-base font-black font-mono text-emerald-700 mt-0.5">₹{feeData.paidAmount.toLocaleString('en-IN')}</p>
                       </div>
-
-                      {/* 7. Consolidated Bottom Actions */}
-                      <div className="px-4 py-3 bg-muted/10 flex items-center gap-2.5 flex-wrap">
-                        <VFButton
-                          size="sm"
-                          className="flex-1 text-xs font-bold rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
-                          leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
-                          onClick={() => {
-                            window.open(
-                              getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`),
-                              '_blank',
-                              'noopener,noreferrer'
-                            );
-                          }}
-                        >
-                          Manage in Fees Module
-                        </VFButton>
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          className="flex-1 text-xs font-bold rounded-md"
-                          leftIcon={<Download className="h-3.5 w-3.5" />}
-                          onClick={() => addNotification({
-                            title: 'Certificate Generated',
-                            description: `Annual Fee Clearance Certificate generated for ${activeStudent.name}.`,
-                            type: 'success',
-                          })}
-                        >
-                          Fee Clearance Certificate
-                        </VFButton>
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          className="flex-1 text-xs font-bold rounded-md"
-                          leftIcon={<Printer className="h-3.5 w-3.5" />}
-                          onClick={() => addNotification({
-                            title: 'Account Statement Printed',
-                            description: `Consolidated statement printed for ${activeStudent.name}.`,
-                            type: 'info',
-                          })}
-                        >
-                          Print Statement
-                        </VFButton>
+                      <div className="p-3 rounded-[4px] border border-border bg-white">
+                        <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'बकाया' : 'Due'}</p>
+                        <p className={cn('text-base font-black font-mono mt-0.5', feeData.dueAmount > 0 ? 'text-destructive' : 'text-emerald-700')}>
+                          ₹{feeData.dueAmount.toLocaleString('en-IN')}
+                        </p>
                       </div>
                     </div>
-                  );
-                })()}
 
-                {/* TAB 5: SCHOLARSHIPS & AID */}
-                {!isTeacher && drawerTab === 'scholarship' && (() => {
-                  const activeScholarship = ACTIVE_STUDENT_SCHOLARSHIPS[activeStudent.admNo];
-
-                  return (
-                    <div className="animate-fade-in divide-y divide-border/40 text-xs">
-                      {/* 1. Grant Summary Header */}
-                      <div className="px-4 py-3 bg-muted/20 flex items-center justify-between gap-3 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <div className={cn(
-                            "h-8 w-8 rounded-md flex items-center justify-center border shrink-0",
-                            activeScholarship ? "bg-amber-500/15 text-amber-700 border-amber-500/30" : "bg-muted/40 text-muted-foreground border-border"
-                          )}>
-                            <Award className="h-4 w-4" />
-                          </div>
-                          <div>
-                            <h4 className="font-bold text-foreground text-sm">Scholarship & Fee Relief Records</h4>
-                            <p className="text-[11px] text-muted-foreground">Session {activeSession} · {activeStudent.name} ({activeStudent.admNo})</p>
-                          </div>
+                    {activeScholarship && (
+                      <div className="p-3 rounded-[4px] border border-amber-300 bg-amber-50 flex items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-bold text-amber-900 truncate">{activeScholarship.schemeName}</p>
+                          <p className="text-[11px] text-amber-800">{activeScholarship.category}</p>
                         </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          {activeScholarship ? (
-                            <VFBadge variant="success" className="text-xs font-bold rounded-md">
-                              Active Fee Concession
-                            </VFBadge>
-                          ) : (
-                            <VFBadge variant="outline" className="text-xs font-bold rounded-md text-slate-600 border-slate-200 bg-white">
-                              No Active Scholarship
-                            </VFBadge>
-                          )}
-                          <VFButton
-                            size="sm"
-                            className="h-8 px-3 text-xs font-bold rounded-md bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs flex items-center gap-1.5"
-                            onClick={() => {
-                              window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}&name=${encodeURIComponent(activeStudent.name)}${activeScholarship ? '' : '&apply=true'}`), '_blank', 'noopener,noreferrer');
-                            }}
-                          >
-                            <span>{activeScholarship ? 'Open in Scholarships' : 'Apply in Scholarships'}</span>
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </VFButton>
-                        </div>
+                        <VFBadge variant="warning" className="rounded-[3px] text-[10px] shrink-0">
+                          {activeScholarship.waiverPercentage}% OFF
+                        </VFBadge>
                       </div>
+                    )}
 
-                      {/* 2. If Active Grant: Sanction Order Details ONLY (No other schemes shown) */}
-                      {activeScholarship ? (
-                        <div className="p-4 space-y-3">
-                          <div className="p-4 rounded-md bg-card border border-border/80 space-y-2.5 shadow-2xs">
-                            <div className="flex items-center justify-between pb-2 border-b border-border/50">
-                              <div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Sanctioned Scheme</span>
-                                <h4 className="text-sm font-extrabold text-foreground mt-0.5">
-                                  {activeScholarship.schemeName}
-                                </h4>
-                              </div>
-                              <div className="text-right">
-                                <span className="text-base font-black text-emerald-700 font-mono block">{activeScholarship.waiverPercentage}% Tuition Waiver</span>
-                                <span className="text-[10px] text-muted-foreground font-semibold">₹{activeScholarship.waiverAmount.toLocaleString('en-IN')} / AY Saved</span>
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-[11px]">
-                              <div>
-                                <span className="text-muted-foreground block text-[10px]">Funding Agency:</span>
-                                <span className="font-semibold text-foreground">{activeScholarship.fundingAgency}</span>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground block text-[10px]">Disbursal Mode:</span>
-                                <span className="font-mono text-foreground font-medium">{activeScholarship.disbursalMode}</span>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground block text-[10px]">Sanction Ref ID:</span>
-                                <span className="font-mono font-bold text-primary">{activeScholarship.sanctionRef}</span>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground block text-[10px]">Sanction Date:</span>
-                                <span className="font-medium text-foreground">{activeScholarship.sanctionDate}</span>
-                              </div>
-                            </div>
-
-                            <div className="p-2.5 rounded bg-muted/40 border border-border/60 text-[11px] text-muted-foreground">
-                              <span className="font-bold text-foreground">Verification Note: </span>
-                              {activeScholarship.notes}
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div className="p-3 rounded-md bg-muted/30 border border-border/70">
-                              <span className="text-[10px] font-bold text-muted-foreground uppercase block">Total Assessed Fee</span>
-                              <span className="text-lg font-black text-foreground font-mono mt-0.5 block">₹ 42,000</span>
-                            </div>
-                            <div className="p-3 rounded-md bg-muted/30 border border-border/70">
-                              <span className="text-[10px] font-bold text-muted-foreground uppercase block">Scholarship Relief</span>
-                              <span className="text-lg font-black text-emerald-700 font-mono mt-0.5 block">- ₹{activeScholarship.waiverAmount.toLocaleString('en-IN')}</span>
-                            </div>
-                            <div className="p-3 rounded-md bg-muted/30 border border-border/70">
-                              <span className="text-[10px] font-bold text-muted-foreground uppercase block">Net Due by Guardian</span>
-                              <span className="text-lg font-black text-foreground font-mono mt-0.5 block">₹{(42000 - activeScholarship.waiverAmount).toLocaleString('en-IN')}</span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1 flex-wrap">
-                            <VFButton
-                              size="sm"
-                              className="flex-1 text-xs font-bold rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
-                              leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
-                              onClick={() => {
-                                window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`), '_blank', 'noopener,noreferrer');
-                              }}
-                            >
-                              Manage in Scholarships Module
-                            </VFButton>
-                            <VFButton
-                              size="sm"
-                              variant="outline"
-                              className="flex-1 text-xs font-bold rounded-md"
-                              leftIcon={<Download className="h-3.5 w-3.5" />}
-                              onClick={() => addNotification({ title: 'Sanction Order Downloaded', description: `Sanction certificate downloaded for ${activeStudent.name}.`, type: 'info' })}
-                            >
-                              Sanction Order (PDF)
-                            </VFButton>
-                            <VFButton
-                              size="sm"
-                              variant="outline"
-                              className="flex-1 text-xs font-bold rounded-md"
-                              leftIcon={<FileCheck className="h-3.5 w-3.5" />}
-                              onClick={() => addNotification({ title: 'Renewal Verified', description: `Scholarship renewal verified on NSP portal.`, type: 'success' })}
-                            >
-                              Verify Status
-                            </VFButton>
-                          </div>
-                        </div>
-                      ) : (
-                        /* 3. If No Active Grant: Available Schemes & Eligibility with Direct Apply into Scholarships Module */
-                        <div className="p-4 space-y-2.5">
-                          <div className="flex items-center justify-between pb-1 border-b border-border/60">
-                            <h4 className="font-extrabold text-foreground text-xs uppercase tracking-wider flex items-center gap-1.5">
-                              <ShieldCheck className="h-4 w-4 text-primary" />
-                              <span>Scholarship Schemes & Eligibility</span>
-                            </h4>
-                            <span className="text-[10px] text-muted-foreground font-mono">Limit: 1 per student</span>
-                          </div>
-
-                          <div className="space-y-1.5">
-                            {AVAILABLE_SCHOLARSHIP_SCHEMES.map((scheme) => {
-                              const eligibility = scheme.checkEligibility(activeStudent);
-
-                              return (
-                                <div
-                                  key={scheme.id}
-                                  className="p-2.5 rounded-md bg-white border border-border/70 flex items-center justify-between gap-3 transition-colors hover:border-slate-300"
-                                >
-                                  <div className="min-w-0 flex items-center gap-2">
-                                    <span className="font-bold text-foreground truncate text-xs">{scheme.name}</span>
-                                    <span className="text-[11px] font-mono font-semibold text-emerald-700 shrink-0">
-                                      {scheme.benefit.split('(')[1] ? `(${scheme.benefit.split('(')[1]}` : `(${scheme.benefit})`}
-                                    </span>
-                                  </div>
-
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    {eligibility.isEligible ? (
-                                      <>
-                                        <VFBadge variant="primary" className="text-[10px] font-bold rounded-md">
-                                          Eligible
-                                        </VFBadge>
-                                        <VFButton
-                                          size="sm"
-                                          className="h-6 px-2.5 text-[10px] font-bold rounded-md bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1"
-                                          onClick={() => {
-                                            window.open(getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}&scheme=${encodeURIComponent(scheme.id)}&apply=true`), '_blank', 'noopener,noreferrer');
-                                          }}
-                                        >
-                                          <span>Apply</span>
-                                          <ExternalLink className="h-3 w-3" />
-                                        </VFButton>
-                                      </>
-                                    ) : (
-                                      <VFBadge variant="danger" className="text-[10px] font-bold rounded-md">
-                                        Not Eligible
-                                      </VFBadge>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
+                    <div className="rounded-[4px] border border-border bg-white divide-y divide-border text-xs">
+                      <div className="px-3.5 py-2 flex justify-between">
+                        <span className="text-muted-foreground">{isHindi ? 'शिक्षण शुल्क' : 'Tuition Fee'}</span>
+                        <span className="font-mono font-semibold">₹{feeData.baseTuition.toLocaleString('en-IN')}</span>
+                      </div>
+                      <div className="px-3.5 py-2 flex justify-between">
+                        <span className="text-muted-foreground">{isHindi ? 'लैब एवं तकनीक' : 'Lab & Tech'}</span>
+                        <span className="font-mono font-semibold">₹{feeData.labTechFee.toLocaleString('en-IN')}</span>
+                      </div>
+                      <div className="px-3.5 py-2 flex justify-between">
+                        <span className="text-muted-foreground">{isHindi ? 'परिवहन' : 'Transport'}</span>
+                        <span className="font-mono font-semibold">₹{feeData.transportFee.toLocaleString('en-IN')}</span>
+                      </div>
+                      {feeData.scholarshipRelief > 0 && (
+                        <div className="px-3.5 py-2 flex justify-between text-emerald-700 font-semibold">
+                          <span>{isHindi ? 'छात्रवृत्ति छूट' : 'Scholarship Relief'}</span>
+                          <span className="font-mono">-₹{feeData.scholarshipRelief.toLocaleString('en-IN')}</span>
                         </div>
                       )}
+                      <div className="px-3.5 py-2.5 flex justify-between font-black bg-slate-50">
+                        <span>{isHindi ? 'स्थिति' : 'Status'}</span>
+                        <span className={feeData.dueAmount === 0 ? 'text-emerald-700' : 'text-amber-700'}>{feeData.status}</span>
+                      </div>
                     </div>
-                  );
-                })()}
+
+                    <div className="flex justify-end">
+                      <VFButton
+                        size="sm"
+                        className="rounded-[4px] font-bold"
+                        rightIcon={<ExternalLink className="h-3.5 w-3.5" />}
+                        onClick={() =>
+                          window.open(
+                            getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`),
+                            '_blank',
+                            'noopener,noreferrer',
+                          )
+                        }
+                      >
+                        {isHindi ? 'फ़ीस मॉड्यूल खोलें' : 'Open Fees Module'}
+                      </VFButton>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
