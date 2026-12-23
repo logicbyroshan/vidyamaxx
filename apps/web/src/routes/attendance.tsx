@@ -927,7 +927,7 @@ function AttendancePage() {
   const attendanceRate =
     studentRoster.length > 0 ? ((presentCount / studentRoster.length) * 100).toFixed(1) : '0.0';
 
-  // Clean attendance columns: Photo, Roll No., Student Name, Class & Section, and Present/Absent toggle
+  // Standard person-table rule: Photo -> Name -> ID/Roll No. -> Class -> Status
   const attendanceColumns = [
     {
       header: isHindi ? 'फोटो' : 'Photo',
@@ -961,19 +961,6 @@ function AttendancePage() {
       ),
     },
     {
-      header: t('col.roll'),
-      accessorKey: 'rollNo',
-      headerClassName: 'w-24 text-center',
-      className: 'w-24 text-center px-3',
-      cell: (r: StudentAttendanceRecord) => (
-        <div className="flex items-center justify-center">
-          <span className="h-8 min-w-10 px-2.5 rounded-[4px] border border-border bg-muted/60 text-foreground font-mono font-bold text-xs flex items-center justify-center">
-            {r.rollNo}
-          </span>
-        </div>
-      ),
-    },
-    {
       header: isHindi ? 'स्टूडेंट का नाम' : 'Student Name',
       accessorKey: 'name',
       headerClassName: 'w-[34%] min-w-[220px]',
@@ -986,6 +973,19 @@ function AttendancePage() {
         >
           {r.name}
         </button>
+      ),
+    },
+    {
+      header: t('col.roll'),
+      accessorKey: 'rollNo',
+      headerClassName: 'w-24 text-center',
+      className: 'w-24 text-center px-3',
+      cell: (r: StudentAttendanceRecord) => (
+        <div className="flex items-center justify-center">
+          <span className="h-8 min-w-10 px-2.5 rounded-[4px] border border-border bg-muted/60 text-foreground font-mono font-bold text-xs flex items-center justify-center">
+            {r.rollNo}
+          </span>
+        </div>
       ),
     },
     {
