@@ -69,6 +69,7 @@ const NAVIGATION_GROUPS: NavGroup[] = [
   },
   {
     id: 'core',
+    labelKey: 'navGroup.core',
     items: [
       { id: 'students', labelKey: 'nav.students', route: '/students', icon: GraduationCap },
       { id: 'attendance', labelKey: 'nav.attendance', route: '/attendance', icon: CalendarCheck },
@@ -77,7 +78,8 @@ const NAVIGATION_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'academics-group',
+    id: 'academics',
+    labelKey: 'navGroup.academics',
     items: [
       { id: 'academics', labelKey: 'nav.academics', route: '/academics', icon: School },
       { id: 'teaching', labelKey: 'nav.teaching', route: '/teaching', icon: BookOpenCheck },
@@ -85,37 +87,75 @@ const NAVIGATION_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'school-modules',
+    id: 'assessments',
+    labelKey: 'navGroup.assessments',
     items: [
-      { id: 'admissions', labelKey: 'nav.admissions', route: '/admissions', icon: UserPlus },
-      { id: 'finance', labelKey: 'nav.finance', route: '/finance', icon: Wallet },
       { id: 'examinations', labelKey: 'nav.examinations', route: '/examinations', icon: ClipboardCheck },
-      { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone },
-      { id: 'messages', labelKey: 'nav.messages', route: '/messages', icon: MessageSquare },
-      { id: 'transport', labelKey: 'nav.transport', route: '/transport', icon: Bus },
-      { id: 'certificates', labelKey: 'nav.certificates', route: '/certificates', icon: Award },
-      { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
-      { id: 'payroll', labelKey: 'nav.payroll', route: '/payroll', icon: Banknote },
       { id: 'online-exams', labelKey: 'nav.online-exams', route: '/online-exams', icon: MonitorCheck },
-      { id: 'forms', labelKey: 'nav.forms', route: '/forms', icon: ListPlus },
-      { id: 'purchasing', labelKey: 'nav.purchasing', route: '/purchasing', icon: ShoppingCart },
-      { id: 'accounting', labelKey: 'nav.accounting', route: '/accounting', icon: BookOpen },
       { id: 'scheduler', labelKey: 'nav.scheduler', route: '/scheduler', icon: CalendarRange },
-      { id: 'leave', labelKey: 'nav.leave', route: '/leave', icon: CalendarOff },
-      { id: 'tasks', labelKey: 'nav.tasks', route: '/tasks', icon: ListChecks },
-      { id: 'alumni', labelKey: 'nav.alumni', route: '/alumni', icon: Contact },
-      { id: 'id-cards', labelKey: 'nav.id-cards', route: '/id-cards', icon: IdCard },
-      { id: 'report-cards', labelKey: 'nav.report-cards', route: '/report-cards', icon: ClipboardList },
     ],
   },
   {
-    id: 'admin-group',
+    id: 'admissions',
+    labelKey: 'navGroup.admissions',
+    items: [
+      { id: 'admissions', labelKey: 'nav.admissions', route: '/admissions', icon: UserPlus },
+      { id: 'alumni', labelKey: 'nav.alumni', route: '/alumni', icon: Contact },
+    ],
+  },
+  {
+    id: 'documents',
+    labelKey: 'navGroup.documents',
+    items: [
+      { id: 'certificates', labelKey: 'nav.certificates', route: '/certificates', icon: Award },
+      { id: 'id-cards', labelKey: 'nav.id-cards', route: '/id-cards', icon: IdCard },
+      { id: 'report-cards', labelKey: 'nav.report-cards', route: '/report-cards', icon: ClipboardList },
+      { id: 'forms', labelKey: 'nav.forms', route: '/forms', icon: ListPlus },
+    ],
+  },
+  {
+    id: 'finance',
+    labelKey: 'navGroup.finance',
+    items: [
+      { id: 'finance', labelKey: 'nav.finance', route: '/finance', icon: Wallet },
+      { id: 'accounting', labelKey: 'nav.accounting', route: '/accounting', icon: BookOpen },
+      { id: 'payroll', labelKey: 'nav.payroll', route: '/payroll', icon: Banknote },
+      { id: 'purchasing', labelKey: 'nav.purchasing', route: '/purchasing', icon: ShoppingCart },
+    ],
+  },
+  {
+    id: 'campus',
+    labelKey: 'navGroup.campus',
+    items: [
+      { id: 'transport', labelKey: 'nav.transport', route: '/transport', icon: Bus },
+      { id: 'operations', labelKey: 'nav.operations', route: '/operations', icon: BookOpenCheck },
+      { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
+    ],
+  },
+  {
+    id: 'communication',
+    labelKey: 'navGroup.communication',
+    items: [
+      { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone },
+      { id: 'messages', labelKey: 'nav.messages', route: '/messages', icon: MessageSquare },
+      { id: 'leave', labelKey: 'nav.leave', route: '/leave', icon: CalendarOff },
+      { id: 'tasks', labelKey: 'nav.tasks', route: '/tasks', icon: ListChecks },
+    ],
+  },
+  {
+    id: 'insights',
+    labelKey: 'navGroup.insights',
     items: [
       { id: 'statistics', labelKey: 'nav.statistics', route: '/statistics', icon: BarChart3 },
-      { id: 'operations', labelKey: 'nav.operations', route: '/operations', icon: BookOpenCheck },
       { id: 'complaints', labelKey: 'nav.complaints', route: '/complaints', icon: MessageSquareWarning },
       { id: 'surveys', labelKey: 'nav.surveys', route: '/surveys', icon: Vote },
       { id: 'reports', labelKey: 'nav.reports', route: '/reports', icon: FileSpreadsheet },
+    ],
+  },
+  {
+    id: 'platform',
+    labelKey: 'navGroup.platform',
+    items: [
       { id: 'license', labelKey: 'nav.license', route: '/license', icon: Key },
       { id: 'security', labelKey: 'nav.security', route: '/security', icon: Key },
       { id: 'audit', labelKey: 'nav.audit', route: '/audit', icon: FileSpreadsheet },
@@ -233,10 +273,17 @@ export function Sidebar() {
       {/* ── NAV LIST ── px-2.5 (10px) left & right + 36px (h-9) square item = 56px interior */}
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar py-2.5 px-2.5">
         {visibleGroups.map((group, groupIdx) => (
-          <div key={groupIdx}>
-            {/* Divider between navigation groups */}
+          <div key={group.id}>
+            {/* Divider between operation groups */}
             {groupIdx > 0 && (
               <div className="h-[1px] bg-border my-2 -mx-2.5" />
+            )}
+
+            {/* Operation group heading (shown when expanded only) */}
+            {group.labelKey && sidebarExpanded && (
+              <p className="px-2 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap truncate">
+                {t(group.labelKey)}
+              </p>
             )}
 
             <div className="flex flex-col gap-1">
@@ -380,7 +427,7 @@ export function Sidebar() {
             {configurableGroups.map((group) => (
               <div key={group.id} className="space-y-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border pb-1">
-                  {group.id.replace(/-/g, ' ')}
+                  {group.labelKey ? t(group.labelKey) : group.id.replace(/-/g, ' ')}
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {group.items.map((item) => {

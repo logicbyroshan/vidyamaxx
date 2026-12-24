@@ -62,6 +62,16 @@ export const translations = {
   'nav.id-cards': { en: 'Student ID cards', hi: 'छात्र पहचान पत्र' },
   'nav.report-cards': { en: 'Report cards', hi: 'रिपोर्ट कार्ड' },
   'nav.operations':       { en: 'Operations Hub',    hi: 'कैंपस ऑपरेशन्स' },
+  'navGroup.core':            { en: 'People & Daily',     hi: 'लोग व दैनिक कार्य' },
+  'navGroup.academics':       { en: 'Academics',          hi: 'एकेडमिक्स' },
+  'navGroup.assessments':     { en: 'Exams & Tests',      hi: 'परीक्षा व टेस्ट' },
+  'navGroup.admissions':      { en: 'Admissions',         hi: 'एडमिशन' },
+  'navGroup.documents':       { en: 'Documents & Cards',  hi: 'दस्तावेज़ व कार्ड' },
+  'navGroup.finance':         { en: 'Finance & Store',    hi: 'वित्त व खरीद' },
+  'navGroup.campus':          { en: 'Campus Operations',  hi: 'कैंपस संचालन' },
+  'navGroup.communication':   { en: 'Communication',      hi: 'संचार व कार्य' },
+  'navGroup.insights':        { en: 'Feedback & Reports', hi: 'फीडबैक व रिपोर्ट्स' },
+  'navGroup.platform':        { en: 'Platform',           hi: 'प्लेटफ़ॉर्म' },
 
   // ─── COMMON ACTIONS ───────────────────────────────────────────────────────
   'action.save':          { en: 'Save',              hi: 'सेव करें' },
