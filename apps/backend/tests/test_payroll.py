@@ -172,13 +172,12 @@ def test_payroll_school_admin_only_rbac_enforcement(payroll_env):
     anon_client = APIClient()
     assert anon_client.get("/api/v1/staff/payroll/runs/", **hdrs).status_code == 401
 
-    # Non-School-Admin users -> 403 on both GET and POST
+    # Non-School-Tier users -> 403 on both GET and POST
     blocked_users = [
         payroll_env["staff_a"],        # STAFF even with STAFF_HR + FEES_FINANCE manage rights
-        payroll_env["school_exec_a"],  # SCHOOL_EXECUTIVE
         payroll_env["student_a"],      # STUDENT
         payroll_env["parent_a"],       # PARENT
-        payroll_env["super_admin"],    # SUPER_ADMIN (strictly School Admin only)
+        payroll_env["super_admin"],    # SUPER_ADMIN (strictly School tier only)
         payroll_env["super_exec"],     # SUPER_EXECUTIVE
     ]
     for user in blocked_users:
@@ -194,12 +193,13 @@ def test_payroll_school_admin_only_rbac_enforcement(payroll_env):
         )
         assert post_res.status_code == 403, f"Expected 403 POST for {user.email}, got {post_res.status_code}"
 
-    # SCHOOL_ADMIN -> 200
-    admin_client = APIClient()
-    admin_client.force_authenticate(user=payroll_env["school_admin_a"])
-    ok_res = admin_client.get("/api/v1/staff/payroll/runs/", **hdrs)
-    assert ok_res.status_code == 200
-    assert ok_res.json()["success"] is True
+    # SCHOOL_ADMIN and SCHOOL_EXECUTIVE -> 200
+    for allowed_user in (payroll_env["school_admin_a"], payroll_env["school_exec_a"]):
+        client = APIClient()
+        client.force_authenticate(user=allowed_user)
+        ok_res = client.get("/api/v1/staff/payroll/runs/", **hdrs)
+        assert ok_res.status_code == 200, f"Expected 200 GET for {allowed_user.email}, got {ok_res.status_code}"
+        assert ok_res.json()["success"] is True
 
 
 def test_payroll_end_to_end_ledger_earnings_deductions_and_finalize(payroll_env):

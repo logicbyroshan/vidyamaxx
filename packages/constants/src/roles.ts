@@ -93,7 +93,7 @@ const SCHOOL_ONLY: Role[] = [
  * - Platform Tier (Super Admin, Super Executive): Governance, Licensing, Settings, Security, Audit, Statistics, Reports
  * - School Tier:
  *   - Principal (SCHOOL_ADMIN): Full school management, oversight, accounting & operations (no License, Settings, Security, or Audit)
- *   - Executive (SCHOOL_EXECUTIVE): Common workspace modules + Executive operational modules only (no teaching-only classroom tools, accounting, payroll, or platform governance)
+ *   - Executive (SCHOOL_EXECUTIVE): Common workspace modules + Executive operational & HR modules (Teachers, Staff Leave, Payroll) — no teaching-only classroom tools, accounting, or platform governance
  * - Staff Tier (Teacher): Teaching & classroom modules + common self-service ONLY — extra operational tasks require switching role to Executive
  * - End-User Tier (Student, Parent): Self-service portal modules only
  */
@@ -117,7 +117,7 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/homework': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
   '/examinations': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF] },
   '/online-exams': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT] },
-  '/leave': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF] },
+  '/leave': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
   // School operational modules (Executive / Principal ONLY — Teacher must switch role to Executive)
   '/teachers': { roles: SCHOOL_ONLY },
   '/admissions': { roles: SCHOOL_ONLY },
@@ -134,7 +134,7 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/operations': { roles: SCHOOL_ONLY },
   '/shortcuts': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY] },
   // Principal-only school administration & accounting
-  '/payroll': { roles: [ROLES.SCHOOL_ADMIN] },
+  '/payroll': { roles: SCHOOL_ONLY },
   '/forms': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STUDENT, ROLES.PARENT] },
   '/messages': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STUDENT, ROLES.PARENT] },
   '/accounting': { roles: [ROLES.SCHOOL_ADMIN] },

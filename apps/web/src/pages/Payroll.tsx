@@ -176,7 +176,7 @@ export default function Payroll() {
     );
   }
 
-  if (membership.user_type !== 'SCHOOL_ADMIN') {
+  if (membership.user_type !== 'SCHOOL_ADMIN' && membership.user_type !== 'SCHOOL_EXECUTIVE') {
     return (
       <VFPageContainer>
         <VFCard className="p-6 border-rose-200/70">
@@ -188,8 +188,8 @@ export default function Payroll() {
               </h2>
               <p className="text-sm text-muted-foreground">
                 {t(
-                  'Payroll ledger management and payslip finalization are restricted strictly to School Administrators.',
-                  'वेतन लेजर प्रबंधन और पेस्लिप को अंतिम रूप देना केवल विद्यालय प्रशासकों (School Admin) तक सीमित है।',
+                  'Payroll ledger management and payslip finalization are restricted to School Administrators and Executives.',
+                  'वेतन लेजर प्रबंधन और पेस्लिप को अंतिम रूप देना केवल विद्यालय प्रशासकों (School Admin) और एग्जीक्यूटिव तक सीमित है।',
                 )}
               </p>
             </div>

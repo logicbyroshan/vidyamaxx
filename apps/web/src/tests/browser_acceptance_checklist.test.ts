@@ -139,11 +139,11 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/homework', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/examinations', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/online-exams', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
-    expect(canAccessRoute('/leave', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/leave', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     // Principal-only & platform governance hidden
     expect(canAccessRoute('/accounting', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
-    expect(canAccessRoute('/payroll', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/payroll', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/license', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/audit', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
   });
