@@ -1,5 +1,19 @@
 # School ERP module coverage
 
+## Portal workflow and licensing update
+
+| Area | Implemented | Acceptance still required |
+| --- | --- | --- |
+| Library | Catalogue, circulation, reservations and fines in the standalone portal using existing APIs. Principal browser save and reload passed | Staff circulation walkthrough, physical scanner, and branch reconciliation |
+| Hostel | Bed register, occupancy, check-in and checkout in the standalone portal. Principal browser bed save and reload passed | Check-in and checkout browser verification and reconciliation with the legacy room allocation register |
+| Academics | Branch- and assignment-scoped syllabus progress and private class-teacher notes | Browser save and reload. Prior browser-only entries need review before any manual migration because their keys lack teacher and branch scope |
+| Payroll and Alumni | Shared toolbars, drawer forms, and confirmations for consequential actions | Browser acceptance |
+| Finance, Accounting, Communication, Purchasing, Online Exams, Operations | Shared control, drawer, scroll and confirmation improvements. Principal page navigation passed for all except Online Exams, which requires its own role walkthrough | Verify action dialogs, long-table scrolling and translations in browser |
+| Module Control | Platform owner controls mapped modules per school. API permissions apply the school and license policy as well as the existing role checks | Verify in each deployment and role; audit API aliases and other aggregate surfaces before claiming full entitlement coverage |
+
+Apply the Organizations and Academics migrations before deploying these changes.
+For a managed plan, configure `SubscriptionPlan.features_json.modules` as an array of supported IDs from `core/organizations/entitlements.py`. Provision the tenant's current subscription with a Django password hash of its license key, then activate it in **License** as the platform owner. Keep raw keys outside the repository. Existing plans without a `modules` key retain their current access during rollout. A managed subscription must be active or in trial, in its current period, and activated before its mapped feature APIs are available. School-level switches can only reduce access. Existing role, branch and data-scope checks still apply.
+
 The table records the baseline after PR 73. The following changes supersede the matching baseline entries. A route alone does not establish production readiness, a deployed subdomain or full equivalence to another product.
 
 ## Campus workflow updates

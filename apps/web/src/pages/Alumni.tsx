@@ -1,7 +1,20 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFDatePicker, VFInput, VFPageContainer, VFPageToolbar, VFSelect, VFTable } from '@vidyafloww/ui';
+import {
+  VFButton,
+  VFConfirmDialog,
+  VFDataTable,
+  VFDatePicker,
+  VFDrawer,
+  VFInput,
+  VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
+  VFSelect,
+  type ColumnDef,
+} from '@vidyafloww/ui';
+import { Plus } from 'lucide-react';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
@@ -22,7 +35,6 @@ type Row = {
   position: string;
 };
 const url = '/api/v1/students/alumni/';
-const input = 'rounded-[4px] border border-border bg-background p-2 text-sm';
 
 export default function Alumni() {
   const member = useGlobalStore((s) => s.activeMembership);
@@ -35,9 +47,12 @@ export default function Alumni() {
 
 function Directory({ scope }: { scope: string }) {
   const hi = useTranslation().lang === 'hi';
+  const t = (en: string, hindi: string) => (hi ? hindi : en);
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<Row | 'graduate' | null>(null);
   const [graduatedOn, setGraduatedOn] = useState('');
+  const [graduation, setGraduation] = useState<Record<string, FormDataEntryValue> | null>(null);
+  const [validation, setValidation] = useState('');
   const cache = useQueryClient();
   const queryKey = ['alumni', scope];
   const list = useQuery({
@@ -48,16 +63,43 @@ function Directory({ scope }: { scope: string }) {
       (await apiClient.get<{ results: Row[] }>(url, { signal })).data.results,
   });
   const save = useMutation({
-    mutationFn: async (data: FormData) => {
-      if (draft === 'graduate') await apiClient.post(url, Object.fromEntries(data));
-      else if (draft) await apiClient.patch(url + draft.id + '/', Object.fromEntries(data));
+    mutationFn: async ({ id, data }: { id?: string; data: Record<string, FormDataEntryValue> }) => {
+      if (id) await apiClient.patch(url + id + '/', data);
+      else await apiClient.post(url, data);
     },
     onSuccess: async () => {
       setDraft(null);
-      setSearch('');
       await cache.invalidateQueries({ queryKey });
     },
   });
+
+  const open = (row: Row | 'graduate') => {
+    setGraduatedOn('');
+    setValidation('');
+    save.reset();
+    setDraft(row);
+  };
+  const close = () => {
+    if (!save.isPending) setDraft(null);
+  };
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!draft || save.isPending) return;
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    setValidation('');
+    if (draft === 'graduate') {
+      const admission = String(data.admission_number ?? '').trim();
+      if (!admission || !graduatedOn) {
+        setValidation(t('Enter an admission number and date.', 'प्रवेश संख्या और तिथि दर्ज करें।'));
+        return;
+      }
+      setGraduation({ admission_number: admission, graduated_on: graduatedOn });
+    } else {
+      save.mutate({ id: draft.id, data });
+    }
+  };
+
+  const label = (outcome: Row['outcome']) => outcomes[outcome]?.[hi ? 1 : 0] ?? '—';
   const rows =
     list.data?.filter((row) =>
       [
@@ -67,66 +109,148 @@ function Directory({ scope }: { scope: string }) {
         row.graduated_on,
         row.organization,
         row.position,
-        outcomes[row.outcome][hi ? 1 : 0],
+        label(row.outcome),
       ]
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
     ) ?? [];
-  const affiliated =
-    draft && draft !== 'graduate' && ['placed', 'studying'].includes(draft.outcome);
+  const columns: ColumnDef<Row>[] = [
+    {
+      header: t('Graduate', 'छात्र'),
+      accessorKey: 'full_name',
+      cell: (row) => (
+        <div>
+          <div className="font-medium">{row.full_name}</div>
+          <div className="text-xs text-muted-foreground">{row.admission_number}</div>
+        </div>
+      ),
+    },
+    { header: t('Class', 'कक्षा'), accessorKey: 'final_class' },
+    { header: t('Graduation date', 'स्नातक तिथि'), accessorKey: 'graduated_on' },
+    { header: t('Outcome', 'स्थिति'), accessorKey: 'outcome', cell: (row) => label(row.outcome) },
+    {
+      header: t('Organization', 'संस्था'),
+      accessorKey: 'organization',
+      cell: (row) => row.organization || '—',
+    },
+    {
+      header: t('Role or course', 'पद या पाठ्यक्रम'),
+      accessorKey: 'position',
+      cell: (row) => row.position || '—',
+    },
+    {
+      header: t('Action', 'कार्रवाई'),
+      accessorKey: 'actions',
+      align: 'right',
+      cell: (row) => (
+        <VFButton size="sm" variant="outline" onClick={() => open(row)}>
+          {t('Edit outcome', 'स्थिति बदलें')}
+        </VFButton>
+      ),
+    },
+  ];
+  const graduateLabel = t('Record graduation', 'स्नातक दर्ज करें');
+  const cancel = t('Cancel', 'रद्द करें');
+  const searchLabel = t('Search by name, year or organization', 'नाम, वर्ष या संस्था खोजें');
+
   return (
-    <VFPageContainer className="space-y-3">
+    <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        <div />
+        <VFSearchBar
+          value={search}
+          onSearch={setSearch}
+          aria-label={searchLabel}
+          placeholder={searchLabel}
+        />
         <VFButton
           size="sm"
-          className="h-8 rounded-[4px] font-bold"
-          disabled={!!draft || !list.isSuccess}
-          onClick={() => setDraft('graduate')}
+          leftIcon={<Plus className="h-3.5 w-3.5" />}
+          disabled={!list.isSuccess}
+          onClick={() => open('graduate')}
         >
-          {hi ? 'स्नातक दर्ज करें' : 'Record graduation'}
+          {graduateLabel}
         </VFButton>
       </VFPageToolbar>
-      {draft && (
-        <VFCard className="p-4">
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (
-                draft === 'graduate' &&
-                !window.confirm(
-                  hi
-                    ? 'सक्रिय नामांकन बंद करके छात्र को पूर्व छात्र के रूप में दर्ज करें?'
-                    : 'Close active enrolments and record this student as a graduate?',
+
+      {list.isError ? (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-[4px] border border-border bg-card p-3 text-sm"
+        >
+          {t('Could not load the alumni directory.', 'पूर्व छात्र निर्देशिका लोड नहीं हुई।')}
+          <VFButton size="sm" variant="outline" onClick={() => void list.refetch()}>
+            {t('Retry', 'फिर कोशिश करें')}
+          </VFButton>
+        </div>
+      ) : (
+        <VFDataTable
+          columns={columns}
+          data={rows}
+          showSearch={false}
+          showColumnToggle={false}
+          isLoading={list.isPending}
+          emptyTitle={
+            search.trim()
+              ? t('No matching graduates', 'कोई मिलता रिकॉर्ड नहीं')
+              : t('No graduates recorded', 'कोई स्नातक दर्ज नहीं है')
+          }
+          emptyDescription={
+            search.trim()
+              ? t('Try a different search.', 'अलग खोज शब्द आज़माएँ।')
+              : t(
+                  'Record a graduation to add a student to this directory.',
+                  'छात्र को जोड़ने के लिए स्नातक दर्ज करें।',
                 )
-              )
-                return;
-              save.mutate(new FormData(e.currentTarget));
-            }}
+          }
+        />
+      )}
+
+      <VFDrawer
+        isOpen={Boolean(draft)}
+        onClose={close}
+        title={
+          draft === 'graduate'
+            ? graduateLabel
+            : t('Edit placement outcome', 'रोज़गार की स्थिति बदलें')
+        }
+        description={draft && draft !== 'graduate' ? draft.full_name : undefined}
+        footerActions={
+          <>
+            <VFButton size="sm" variant="outline" disabled={save.isPending} onClick={close}>
+              {cancel}
+            </VFButton>
+            <VFButton size="sm" type="submit" form="alumni-form" isLoading={save.isPending}>
+              {draft === 'graduate' ? t('Continue', 'आगे बढ़ें') : t('Save', 'सहेजें')}
+            </VFButton>
+          </>
+        }
+      >
+        {draft && (
+          <form
+            key={draft === 'graduate' ? 'graduate' : draft.id}
+            id="alumni-form"
+            className="space-y-3"
+            onSubmit={submit}
           >
             {draft === 'graduate' ? (
               <>
                 <VFInput
-                  label={hi ? 'प्रवेश क्रमांक' : 'Admission number'}
+                  label={t('Admission number', 'प्रवेश क्रमांक')}
                   required
                   name="admission_number"
                   maxLength={50}
                 />
-                <div className="space-y-1">
-                  <span className="block text-xs font-semibold text-foreground">
-                    {hi ? 'स्नातक तिथि' : 'Graduation date'}
-                  </span>
-                  <input type="hidden" name="graduated_on" value={graduatedOn} required />
-                  <VFDatePicker value={graduatedOn} onChange={(e) => setGraduatedOn(e.target.value)} />
-                </div>
+                <VFDatePicker
+                  label={t('Graduation date', 'स्नातक तिथि')}
+                  value={graduatedOn}
+                  onChange={(e) => setGraduatedOn(e.target.value)}
+                />
               </>
             ) : (
               <>
-                <strong>{draft.full_name}</strong>
                 <VFSelect
-                  label={hi ? 'स्थिति' : 'Outcome'}
+                  label={t('Outcome', 'स्थिति')}
                   name="outcome"
                   value={draft.outcome}
                   onChange={(e) =>
@@ -137,128 +261,54 @@ function Directory({ scope }: { scope: string }) {
                     label: labels[hi ? 1 : 0],
                   }))}
                 />
-                {affiliated && (
+                {['placed', 'studying'].includes(draft.outcome) && (
                   <>
-                    <label>
-                      {hi ? 'संस्था' : 'Organization'}{' '}
-                      <input
-                        className={input}
-                        required
-                        maxLength={150}
-                        name="organization"
-                        defaultValue={draft.organization}
-                      />
-                    </label>
-                    <label>
-                      {hi ? 'पद या पाठ्यक्रम' : 'Role or course'}{' '}
-                      <input
-                        className={input}
-                        maxLength={120}
-                        name="position"
-                        defaultValue={draft.position}
-                      />
-                    </label>
+                    <VFInput
+                      label={t('Organization', 'संस्था')}
+                      required
+                      maxLength={150}
+                      name="organization"
+                      defaultValue={draft.organization}
+                    />
+                    <VFInput
+                      label={t('Role or course', 'पद या पाठ्यक्रम')}
+                      maxLength={120}
+                      name="position"
+                      defaultValue={draft.position}
+                    />
                   </>
                 )}
               </>
             )}
-            <VFButton type="submit" disabled={save.isPending}>
-              {hi ? 'सहेजें' : 'Save'}
-            </VFButton>
-            <VFButton
-              type="button"
-              variant="outline"
-              disabled={save.isPending}
-              onClick={() => {
-                setDraft(null);
-                save.reset();
-              }}
-            >
-              {hi ? 'रद्द करें' : 'Cancel'}
-            </VFButton>
-            {save.isError && (
-              <p role="alert" className="text-destructive">
-                {hi
-                  ? 'विवरण और छात्र की स्थिति जाँचें।'
-                  : 'Could not save. Check the details and enrolment status.'}
+            {(validation || save.isError) && (
+              <p role="alert" className="text-sm text-destructive">
+                {validation ||
+                  t(
+                    'Could not save. Check the details and enrolment status.',
+                    'विवरण और छात्र की नामांकन स्थिति जाँचें।',
+                  )}
               </p>
             )}
           </form>
-        </VFCard>
-      )}
-      <VFCard className="space-y-3 p-4">
-        <input
-          type="search"
-          className={input + ' w-full'}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={hi ? 'नाम, वर्ष या संस्था खोजें' : 'Search by name, year or organization'}
-        />
-        {list.isPending ? (
-          <p>{hi ? 'लोड हो रहा है…' : 'Loading…'}</p>
-        ) : list.isError ? (
-          <VFButton onClick={() => void list.refetch()}>
-            {hi ? 'पुनः प्रयास करें' : 'Retry loading directory'}
-          </VFButton>
-        ) : !rows.length ? (
-          <p>{hi ? 'कोई रिकॉर्ड नहीं' : 'No matching graduates'}</p>
-        ) : (
-          <VFTable>
-            <thead>
-              <tr>
-                {(hi
-                  ? [
-                      'छात्र',
-                      'कक्षा',
-                      'स्नातक तिथि',
-                      'स्थिति',
-                      'संस्था',
-                      'पद या पाठ्यक्रम',
-                      'कार्रवाई',
-                    ]
-                  : [
-                      'Graduate',
-                      'Class',
-                      'Graduation date',
-                      'Outcome',
-                      'Organization',
-                      'Role or course',
-                      'Actions',
-                    ]
-                ).map((label) => (
-                  <th className="p-2 text-left" key={label}>
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-t border-border [&>td]:p-2">
-                  <td>
-                    {row.full_name} · {row.admission_number}
-                  </td>
-                  <td>{row.final_class}</td>
-                  <td>{row.graduated_on}</td>
-                  <td>{outcomes[row.outcome][hi ? 1 : 0]}</td>
-                  <td>{row.organization || '—'}</td>
-                  <td>{row.position || '—'}</td>
-                  <td>
-                    <VFButton
-                      size="sm"
-                      variant="outline"
-                      disabled={!!draft}
-                      onClick={() => setDraft(row)}
-                    >
-                      {hi ? 'बदलें' : 'Edit'}
-                    </VFButton>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </VFTable>
         )}
-      </VFCard>
+      </VFDrawer>
+      <VFConfirmDialog
+        isOpen={Boolean(graduation)}
+        title={t('Confirm graduation', 'स्नातक की पुष्टि करें')}
+        description={t(
+          'This will close active enrolments and add the student to the alumni directory.',
+          'इससे सक्रिय नामांकन बंद होगा और छात्र पूर्व छात्र निर्देशिका में जुड़ जाएगा।',
+        )}
+        confirmLabel={graduateLabel}
+        cancelLabel={cancel}
+        variant="warning"
+        onClose={() => setGraduation(null)}
+        onConfirm={() => {
+          if (!graduation || save.isPending) return;
+          save.mutate({ data: graduation });
+          setGraduation(null);
+        }}
+      />
     </VFPageContainer>
   );
 }

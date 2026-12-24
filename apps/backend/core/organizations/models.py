@@ -71,6 +71,7 @@ class CustomerSubscription(TimestampedModel):
     plan = models.ForeignKey(SubscriptionPlan, on_delete=models.PROTECT, related_name="subscriptions")
     license_key_prefix = models.CharField(max_length=20, db_index=True)
     license_key_hash = models.CharField(max_length=128)
+    license_activated_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     current_period_start = models.DateField(default=timezone.localdate)
     current_period_end = models.DateField()
@@ -151,6 +152,7 @@ class School(TimestampedModel):
     timezone = models.CharField(max_length=64, default="Asia/Kolkata")
     currency = models.CharField(max_length=10, default="INR")
     active_academic_session_label = models.CharField(max_length=30, default="2026-2027")
+    disabled_modules = models.JSONField(default=list, blank=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:

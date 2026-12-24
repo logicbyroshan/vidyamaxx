@@ -51,6 +51,11 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     plan_name = serializers.CharField(source="plan.name", read_only=True)
     plan_code = serializers.CharField(source="plan.code", read_only=True)
     invoices = PlatformInvoiceSerializer(many=True, read_only=True)
+    requires_activation = serializers.SerializerMethodField()
+
+    def get_requires_activation(self, subscription) -> bool:
+        features = subscription.plan.features_json
+        return isinstance(features, dict) and "modules" in features
 
     class Meta:
         model = CustomerSubscription
@@ -60,6 +65,8 @@ class SubscriptionSerializer(serializers.ModelSerializer):
             "plan_code",
             "plan_name",
             "license_key_prefix",
+            "license_activated_at",
+            "requires_activation",
             "status",
             "current_period_start",
             "current_period_end",

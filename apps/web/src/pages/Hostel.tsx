@@ -1,33 +1,382 @@
-import { VFBadge, VFPageContainer } from '@vidyafloww/ui';
-import { Building2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, apiClient } from '@vidyafloww/api';
+import {
+  VFBadge,
+  VFButton,
+  VFConfirmDialog,
+  VFDataTable,
+  VFDrawer,
+  VFInput,
+  VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
+  type ColumnDef,
+} from '@vidyafloww/ui';
+import { Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
+import { useGlobalStore } from '../stores/globalStore';
+
+const BEDS_URL = '/api/v1/operations/hostel/beds/';
+const EMPTY_BED = { block: '', room: '', label: '' };
+
+type BedFields = typeof EMPTY_BED;
+type Bed = BedFields & {
+  id: string;
+  occupant: { stay: string; name: string; admission_number: string; since: string } | null;
+};
+
+type BedAction =
+  | { type: 'add'; fields: BedFields }
+  | { type: 'assign'; id: string; admissionNumber: string }
+  | { type: 'release'; id: string; stay: string };
+
+async function saveBed(action: BedAction) {
+  switch (action.type) {
+    case 'add':
+      await apiClient.post(BEDS_URL, action.fields);
+      break;
+    case 'assign':
+      await apiClient.post(BEDS_URL + action.id + '/assign/', {
+        admission_number: action.admissionNumber,
+      });
+      break;
+    case 'release':
+      await apiClient.post(BEDS_URL + action.id + '/release/', { stay: action.stay });
+      break;
+  }
+}
 
 export default function Hostel() {
+  const membership = useGlobalStore((state) => state.activeMembership);
+  const branchId = useGlobalStore((state) => state.activeBranchId);
+  const scope = [membership?.id, membership?.school_id, branchId].join('/');
+  return membership?.school_id ? <HostelWorkspace key={scope} scope={scope} /> : null;
+}
+
+function HostelWorkspace({ scope }: { scope: string }) {
   const { lang } = useTranslation();
-  const hi = lang === 'hi';
+  const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
+  const canCreate = useGlobalStore((state) => state.hasDivisionAccess('hostel', 'create'));
+  const canRelease = useGlobalStore((state) => state.hasDivisionAccess('hostel', 'edit'));
+  const queryClient = useQueryClient();
+  const queryKey = ['hostel-beds', scope];
+  const [search, setSearch] = useState('');
+  const [drawer, setDrawer] = useState<'add' | Bed | null>(null);
+  const [fields, setFields] = useState(EMPTY_BED);
+  const [admissionNumber, setAdmissionNumber] = useState('');
+  const [checkout, setCheckout] = useState<Bed | null>(null);
+  const bedsQuery = useQuery({
+    queryKey,
+    gcTime: 0,
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<{ results: Bed[] }>(BEDS_URL, { signal })).data.results,
+  });
+
+  const save = useMutation({
+    mutationFn: saveBed,
+    onSuccess: async (_, action) => {
+      await queryClient.invalidateQueries({ queryKey });
+      setDrawer(null);
+      setCheckout(null);
+      const messages = {
+        add: t('Bed added.', 'बिस्तर जोड़ा गया।'),
+        assign: t('Student checked in.', 'छात्र का प्रवेश दर्ज हुआ।'),
+        release: t('Student checked out.', 'छात्र का प्रस्थान दर्ज हुआ।'),
+      };
+      toast.success(messages[action.type]);
+    },
+    onError: (error, action) => {
+      const status = error instanceof ApiError ? error.status : undefined;
+      const message =
+        status === 403
+          ? t('You do not have permission for this action.', 'आपको इस कार्रवाई की अनुमति नहीं है।')
+          : status === 409
+            ? action.type === 'add'
+              ? t('This bed already exists.', 'यह बिस्तर पहले से दर्ज है।')
+              : t(
+                  'The bed or student already has an active assignment.',
+                  'बिस्तर या छात्र का आवंटन पहले से सक्रिय है।',
+                )
+            : status === 404
+              ? action.type === 'assign'
+                ? t(
+                    'Check the admission number and active branch.',
+                    'प्रवेश संख्या और सक्रिय शाखा जाँचें।',
+                  )
+                : t(
+                    'The assignment has changed. Check the updated register.',
+                    'आवंटन बदल गया है। नया रजिस्टर देखें।',
+                  )
+              : t('Could not save the change. Try again.', 'बदलाव सेव नहीं हुआ। फिर कोशिश करें।');
+      if (action.type === 'release' && status === 404) setCheckout(null);
+      if (status === 404 || status === 409) void queryClient.invalidateQueries({ queryKey });
+      toast.error(message);
+    },
+  });
+
+  const beds = bedsQuery.data ?? [];
+  const occupied = beds.filter((bed) => bed.occupant).length;
+  const term = search.trim().toLowerCase();
+  const visibleBeds = beds.filter((bed) =>
+    [bed.block, bed.room, bed.label, bed.occupant?.name, bed.occupant?.admission_number].some(
+      (value) => value?.toLowerCase().includes(term),
+    ),
+  );
+  const columns: ColumnDef<Bed>[] = [
+    { header: t('Block', 'ब्लॉक'), accessorKey: 'block' },
+    { header: t('Room', 'कमरा'), accessorKey: 'room' },
+    { header: t('Bed', 'बिस्तर'), accessorKey: 'label' },
+    {
+      header: t('Status', 'स्थिति'),
+      accessorKey: 'occupancy',
+      cell: (bed) => (
+        <VFBadge variant={bed.occupant ? 'outline' : 'success'}>
+          {bed.occupant ? t('Occupied', 'भरा हुआ') : t('Available', 'उपलब्ध')}
+        </VFBadge>
+      ),
+    },
+    {
+      header: t('Student', 'छात्र'),
+      accessorKey: 'occupant',
+      cell: ({ occupant }) =>
+        occupant ? (
+          <div>
+            <div className="font-medium">{occupant.name}</div>
+            <div className="text-xs text-muted-foreground">{occupant.admission_number}</div>
+          </div>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      header: t('Checked in', 'प्रवेश की तारीख'),
+      accessorKey: 'since',
+      cell: ({ occupant }) =>
+        occupant
+          ? new Date(occupant.since).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN')
+          : '—',
+    },
+  ];
+
+  if (canCreate || canRelease) {
+    columns.push({
+      header: t('Action', 'कार्रवाई'),
+      accessorKey: 'actions',
+      align: 'right',
+      cell: (bed) => {
+        if (bed.occupant ? !canRelease : !canCreate) return null;
+        return (
+          <VFButton
+            size="sm"
+            variant="outline"
+            disabled={save.isPending || bedsQuery.isError}
+            onClick={() => {
+              if (bed.occupant) {
+                setCheckout(bed);
+              } else {
+                setAdmissionNumber('');
+                setDrawer(bed);
+              }
+            }}
+          >
+            {bed.occupant
+              ? t('Check out', 'प्रस्थान दर्ज करें')
+              : t('Check in', 'प्रवेश दर्ज करें')}
+          </VFButton>
+        );
+      },
+    });
+  }
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!drawer || !canCreate || save.isPending) return;
+    if (drawer === 'add') {
+      const trimmed = {
+        block: fields.block.trim(),
+        room: fields.room.trim(),
+        label: fields.label.trim(),
+      };
+      if (!trimmed.block || !trimmed.room || !trimmed.label) {
+        toast.error(
+          t('Enter a block, room and bed label.', 'ब्लॉक, कमरा और बिस्तर का नाम दर्ज करें।'),
+        );
+        return;
+      }
+      save.mutate({ type: 'add', fields: trimmed });
+      return;
+    }
+    const number = admissionNumber.trim();
+    if (!number) {
+      toast.error(t('Enter an admission number.', 'प्रवेश संख्या दर्ज करें।'));
+      return;
+    }
+    save.mutate({ type: 'assign', id: drawer.id, admissionNumber: number });
+  };
+
+  const searchLabel = t('Search beds or students', 'बिस्तर या छात्र खोजें');
+  const cancel = t('Cancel', 'रद्द करें');
+  const drawerTitle =
+    drawer === 'add' ? t('Add bed', 'बिस्तर जोड़ें') : t('Check in', 'प्रवेश दर्ज करें');
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-8 text-center space-y-3">
-          <div className="mx-auto h-11 w-11 rounded-[4px] border border-border bg-slate-50 flex items-center justify-center text-slate-600">
-            <Building2 className="h-5 w-5" />
-          </div>
-          <div className="flex justify-center">
-            <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-bold uppercase tracking-wider">
-              {hi ? 'अलग मॉड्यूल' : 'Separate Module'}
-            </VFBadge>
-          </div>
-          <h2 className="text-base font-bold text-slate-900">
-            {hi ? 'छात्रावास मॉड्यूल बाद में बनाया जाएगा' : 'Hostel Module Coming Later'}
-          </h2>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {hi
-              ? 'छात्रावास को एक अलग स्वतंत्र सिस्टम के रूप में बाद में तैयार किया जाएगा।'
-              : 'Hostel management will be built as a separate standalone module in a future release.'}
-          </p>
+      <VFPageToolbar>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <VFSearchBar
+            value={search}
+            onSearch={setSearch}
+            aria-label={searchLabel}
+            placeholder={searchLabel}
+          />
+          {bedsQuery.isSuccess && (
+            <span className="whitespace-nowrap text-xs text-muted-foreground">
+              {t('Available', 'उपलब्ध')} {beds.length - occupied}
+              <span aria-hidden="true"> · </span>
+              {t('Occupied', 'भरा हुआ')} {occupied}
+            </span>
+          )}
         </div>
-      </div>
+        {canCreate && bedsQuery.isSuccess && (
+          <VFButton
+            size="sm"
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+            disabled={save.isPending}
+            onClick={() => {
+              setFields(EMPTY_BED);
+              setDrawer('add');
+            }}
+          >
+            {t('Add bed', 'बिस्तर जोड़ें')}
+          </VFButton>
+        )}
+      </VFPageToolbar>
+
+      {bedsQuery.isError ? (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-[4px] border border-border bg-card p-3 text-sm"
+        >
+          {t('Could not load the bed register.', 'बिस्तर रजिस्टर लोड नहीं हुआ।')}
+          <VFButton size="sm" variant="outline" onClick={() => void bedsQuery.refetch()}>
+            {t('Retry', 'फिर कोशिश करें')}
+          </VFButton>
+        </div>
+      ) : (
+        <VFDataTable
+          columns={columns}
+          data={visibleBeds}
+          isLoading={bedsQuery.isPending}
+          showSearch={false}
+          showColumnToggle={false}
+          emptyTitle={
+            search.trim()
+              ? t('No matching beds', 'कोई मिलता बिस्तर नहीं')
+              : t('No beds registered', 'कोई बिस्तर दर्ज नहीं है')
+          }
+          emptyDescription={
+            search.trim()
+              ? t('Try a different search.', 'अलग खोज शब्द आज़माएँ।')
+              : t(
+                  'Beds for the active branch will appear here.',
+                  'सक्रिय शाखा के बिस्तर यहाँ दिखेंगे।',
+                )
+          }
+        />
+      )}
+
+      <VFDrawer
+        isOpen={Boolean(drawer)}
+        onClose={() => {
+          if (!save.isPending) setDrawer(null);
+        }}
+        title={drawerTitle}
+        description={
+          drawer && drawer !== 'add'
+            ? [drawer.block, drawer.room, drawer.label].join(' / ')
+            : undefined
+        }
+        footerActions={
+          <>
+            <VFButton
+              size="sm"
+              variant="outline"
+              disabled={save.isPending}
+              onClick={() => setDrawer(null)}
+            >
+              {cancel}
+            </VFButton>
+            <VFButton
+              size="sm"
+              type="submit"
+              form="hostel-bed-form"
+              isLoading={save.isPending}
+              disabled={!canCreate}
+            >
+              {drawerTitle}
+            </VFButton>
+          </>
+        }
+      >
+        <form id="hostel-bed-form" className="space-y-3" onSubmit={submit}>
+          {drawer === 'add' ? (
+            <>
+              <VFInput
+                label={t('Block', 'ब्लॉक')}
+                value={fields.block}
+                maxLength={80}
+                required
+                onChange={(e) => setFields({ ...fields, block: e.target.value })}
+              />
+              <VFInput
+                label={t('Room', 'कमरा')}
+                value={fields.room}
+                maxLength={30}
+                required
+                onChange={(e) => setFields({ ...fields, room: e.target.value })}
+              />
+              <VFInput
+                label={t('Bed label', 'बिस्तर का नाम')}
+                value={fields.label}
+                maxLength={30}
+                required
+                onChange={(e) => setFields({ ...fields, label: e.target.value })}
+              />
+            </>
+          ) : (
+            <VFInput
+              label={t('Admission number', 'प्रवेश संख्या')}
+              value={admissionNumber}
+              maxLength={50}
+              required
+              onChange={(e) => setAdmissionNumber(e.target.value)}
+            />
+          )}
+        </form>
+      </VFDrawer>
+
+      <VFConfirmDialog
+        isOpen={Boolean(checkout)}
+        onClose={() => {
+          if (!save.isPending) setCheckout(null);
+        }}
+        title={t('Confirm checkout', 'प्रस्थान की पुष्टि करें')}
+        description={t(
+          'This will end the current stay and make the bed available.',
+          'इससे मौजूदा आवास समाप्त होगा और बिस्तर उपलब्ध हो जाएगा।',
+        )}
+        confirmLabel={t('Check out', 'प्रस्थान दर्ज करें')}
+        cancelLabel={cancel}
+        variant="warning"
+        isLoading={save.isPending}
+        onConfirm={() => {
+          if (canRelease && !save.isPending && checkout?.occupant) {
+            save.mutate({ type: 'release', id: checkout.id, stay: checkout.occupant.stay });
+          }
+        }}
+      />
     </VFPageContainer>
   );
 }

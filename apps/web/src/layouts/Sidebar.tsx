@@ -179,7 +179,7 @@ export function Sidebar() {
   const roleLabel = getUserTypeLabel(userType);
 
   const combined = hasCombinedPlatformScope(activeMembership, memberships);
-  const moduleScopeId = activeMembership?.school_id || 'platform';
+  const moduleScopeId = activeMembership?.school_id || currentUser?.active_school_id || 'platform';
   const disabledModules = useSchoolDisabledModules(moduleScopeId);
 
   const allowedGroups = NAVIGATION_GROUPS.map((group) => ({

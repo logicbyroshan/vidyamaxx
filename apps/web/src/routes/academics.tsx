@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -57,6 +59,7 @@ export interface PrescribedBook {
 }
 
 export interface ClassSubject {
+  mappingId?: string;
   code: string;
   name: string;
   type: 'Core Compulsory' | 'Core Science' | 'Language & Comms' | 'Commerce Core' | 'Skill & IT' | 'Humanities Core' | 'Elective';
@@ -77,6 +80,7 @@ export interface ClassSectionInfo {
 }
 
 export interface ClassProfile {
+  serverId?: string;
   classId: string;
   className: string;
   hindiClassName: string;
@@ -988,7 +992,37 @@ const INITIAL_CLASSES: Record<string, ClassProfile> = {
   },
 };
 
+const CURRICULUM_URL = '/api/v1/academics/curriculum/';
+
+interface ClassTeacherNotes {
+  monitors: string;
+  roomNote: string;
+  ptmNote: string;
+  remarks: string;
+}
+
+interface SyllabusChapter {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
+interface CurriculumSnapshot {
+  chapters: Record<string, SyllabusChapter[]>;
+  notes: Record<string, ClassTeacherNotes>;
+  editable_subjects: string[];
+  class_teacher_grades: string[];
+}
+
 function AcademicsPage() {
+  const school = useGlobalStore((s) => s.activeMembership?.school_id ?? s.currentUser?.active_school_id);
+  const branch = useGlobalStore((s) => s.activeBranchId);
+  const membership = useGlobalStore((s) => s.activeMembership?.id);
+  const scope = JSON.stringify([school, branch, membership]);
+  return <AcademicsWorkspace key={scope} scope={scope} />;
+}
+
+function AcademicsWorkspace({ scope }: { scope: string }) {
   const { addNotification, activeMembership, currentUser } = useGlobalStore();
   const navigate = useNavigate();
   const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
@@ -1011,20 +1045,11 @@ function AcademicsPage() {
   const [teacherSubjectsByClass, setTeacherSubjectsByClass] = React.useState<Record<string, string[]>>({});
   const [loadedBackendClassKeys, setLoadedBackendClassKeys] = React.useState<string[]>([]);
 
-  // ─── CLASS TEACHER NOTES (per school / class) ──────────────────────────────
-  interface ClassTeacherNotes {
-    monitors: string;
-    roomNote: string;
-    ptmNote: string;
-    remarks: string;
-  }
-  const ctNotesStorageKey = `vidyafloww-class-teacher-notes-${activeMembership?.school_id || 'default'}`;
-  const [ctNotesMap, setCtNotesMap] = React.useState<Record<string, ClassTeacherNotes>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(ctNotesStorageKey) || '{}');
-    } catch {
-      return {};
-    }
+  const queryClient = useQueryClient();
+  const curriculumKey = ['academics-curriculum', scope] as const;
+  const curriculum = useQuery({
+    queryKey: curriculumKey,
+    queryFn: async ({ signal }) => (await apiClient.get<CurriculumSnapshot>(CURRICULUM_URL, { signal })).data,
   });
   const [isCtNotesDrawerOpen, setIsCtNotesDrawerOpen] = React.useState(false);
   const [ctNotesForm, setCtNotesForm] = React.useState<ClassTeacherNotes>({
@@ -1033,27 +1058,33 @@ function AcademicsPage() {
     ptmNote: '',
     remarks: '',
   });
-
-  // ─── SET SYLLABUS & CHAPTER TRACKER (per school / class / subject) ─────────
-  interface SyllabusChapter {
-    id: string;
-    title: string;
-    completed: boolean;
-  }
-  const syllabusStorageKey = `vidyafloww-syllabus-${activeMembership?.school_id || 'default'}`;
-  const [syllabusMap, setSyllabusMap] = React.useState<Record<string, SyllabusChapter[]>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(syllabusStorageKey) || '{}');
-    } catch {
-      return {};
-    }
-  });
   const [syllabusTarget, setSyllabusTarget] = React.useState<ClassSubject | null>(null);
   const [newChapterTitle, setNewChapterTitle] = React.useState('');
+  const chapterSave = useMutation({
+    mutationFn: async ({ id, chapters }: { id: string; chapters: SyllabusChapter[] }) =>
+      (await apiClient.put<{ chapters: SyllabusChapter[] }>(`${CURRICULUM_URL}subjects/${id}/`, { chapters })).data,
+    onSuccess: ({ chapters }, { id }) => {
+      queryClient.setQueryData<CurriculumSnapshot>(curriculumKey, (previous) =>
+        previous && { ...previous, chapters: { ...previous.chapters, [id]: chapters } },
+      );
+    },
+    onError: () => toast.error(isHindi ? 'पाठ्यक्रम सहेजा नहीं जा सका।' : 'Could not save syllabus progress.'),
+  });
+  const noteSave = useMutation({
+    mutationFn: async ({ id, content }: { id: string; content: ClassTeacherNotes }) =>
+      (await apiClient.put<ClassTeacherNotes>(`${CURRICULUM_URL}class-notes/${id}/`, content)).data,
+    onSuccess: (content, { id }) => {
+      queryClient.setQueryData<CurriculumSnapshot>(curriculumKey, (previous) =>
+        previous && { ...previous, notes: { ...previous.notes, [id]: content } },
+      );
+      setIsCtNotesDrawerOpen(false);
+      toast.success(isHindi ? 'क्लास टीचर नोट्स सहेजे गए' : 'Class Teacher Notes Saved');
+    },
+    onError: () => toast.error(isHindi ? 'नोट्स सहेजे नहीं जा सके।' : 'Could not save class teacher notes.'),
+  });
 
-  const getSubjectKey = (sub: ClassSubject) => `${selectedClassId}::${sub.code}`;
   const getChaptersForSubject = (sub: ClassSubject): SyllabusChapter[] => {
-    const saved = syllabusMap[getSubjectKey(sub)];
+    const saved = sub.mappingId ? curriculum.data?.chapters[sub.mappingId] : undefined;
     if (saved) return saved;
     if (sub.book?.chapters?.length) {
       return sub.book.chapters.map((ch, idx) => ({ id: `ch-${idx}`, title: ch, completed: false }));
@@ -1064,16 +1095,10 @@ function AcademicsPage() {
       completed: false,
     }));
   };
-  const persistChapters = (sub: ClassSubject, next: SyllabusChapter[]) => {
-    const key = getSubjectKey(sub);
-    setSyllabusMap((prev) => {
-      const updated = { ...prev, [key]: next };
-      try {
-        localStorage.setItem(syllabusStorageKey, JSON.stringify(updated));
-      } catch {
-        // Ignore storage errors
-      }
-      return updated;
+  const persistChapters = (sub: ClassSubject, chapters: SyllabusChapter[], clearTitle = false) => {
+    if (!sub.mappingId || chapterSave.isPending) return;
+    chapterSave.mutate({ id: sub.mappingId, chapters }, {
+      onSuccess: () => { if (clearTitle) setNewChapterTitle(''); },
     });
   };
 
@@ -1088,44 +1113,20 @@ function AcademicsPage() {
   }, []);
 
   const isClassTeacherForProfile = React.useCallback(
-    (cls: ClassProfile): boolean => {
-      if (!isTeacher) return false;
-      const mentorMatches =
-        Boolean(currentTeacherName) &&
-        (cls.classMentor || '').trim().toLowerCase() === currentTeacherName;
-      const sectionMatches =
-        Boolean(currentTeacherId) &&
-        Boolean(cls.sectionDetails?.some((s) => s.class_teacher_id && String(s.class_teacher_id) === currentTeacherId));
-      return mentorMatches || sectionMatches;
-    },
-    [isTeacher, currentTeacherName, currentTeacherId],
+    (cls: ClassProfile) => Boolean(cls.serverId && curriculum.data?.class_teacher_grades.includes(cls.serverId)),
+    [curriculum.data],
   );
 
   const getOwnedSectionLabels = React.useCallback(
-    (cls: ClassProfile): string[] => {
-      const byId = (cls.sectionDetails || [])
-        .filter((s) => currentTeacherId && s.class_teacher_id && String(s.class_teacher_id) === currentTeacherId)
-        .map((s) => `${cls.className}-${s.name}`);
-      if (byId.length > 0) return byId;
-      if (currentTeacherName && (cls.classMentor || '').trim().toLowerCase() === currentTeacherName) {
-        return cls.sections;
-      }
-      return [];
-    },
-    [currentTeacherId, currentTeacherName],
+    (cls: ClassProfile): string[] => (cls.sectionDetails || [])
+      .filter((section) => currentTeacherId && section.class_teacher_id === currentTeacherId)
+      .map((section) => `${cls.className}-${section.name}`),
+    [currentTeacherId],
   );
 
   const canTeacherEditSubject = React.useCallback(
-    (sub: ClassSubject, clsKey: string): boolean => {
-      if (!isTeacher) return true;
-      if (currentTeacherName && (sub.teacherInCharge || '').trim().toLowerCase() === currentTeacherName) {
-        return true;
-      }
-      const ttSubjects = teacherSubjectsByClass[clsKey] || [];
-      const subNorm = (sub.name || '').trim().toLowerCase();
-      return ttSubjects.some((tSub) => tSub === subNorm || subNorm.includes(tSub) || tSub.includes(subNorm));
-    },
-    [isTeacher, currentTeacherName, teacherSubjectsByClass],
+    (sub: ClassSubject): boolean => Boolean(sub.mappingId && curriculum.data?.editable_subjects.includes(sub.mappingId)),
+    [curriculum.data],
   );
 
   const baseClassOptions = React.useMemo(() => {
@@ -1141,6 +1142,7 @@ function AcademicsPage() {
 
   const classOptions = React.useMemo(() => {
     if (!isTeacher) {
+      if (loadedBackendClassKeys.length) return baseClassOptions.filter((option) => loadedBackendClassKeys.includes(option.value));
       return [
         { label: isHindi ? 'कक्षा 10 (माध्यमिक बोर्ड)' : 'Class 10 (Secondary Board)', value: 'Class 10' },
         { label: isHindi ? 'कक्षा 12 (विज्ञान संकाय)' : 'Class 12 (Science Stream)', value: 'Class 12-Sci' },
@@ -1203,7 +1205,7 @@ function AcademicsPage() {
   const subjects = currentClassProfile.subjects;
   const isClassTeacherOfSelected = isClassTeacherForProfile(currentClassProfile);
   const ownedSections = getOwnedSectionLabels(currentClassProfile);
-  const currentCtNotes: ClassTeacherNotes = ctNotesMap[selectedClassId] || {
+  const currentCtNotes: ClassTeacherNotes = (currentClassProfile.serverId && curriculum.data?.notes[currentClassProfile.serverId]) || {
     monitors: '',
     roomNote: currentClassProfile.room || '',
     ptmNote: '',
@@ -1223,24 +1225,10 @@ function AcademicsPage() {
   };
 
   const saveCtNotes = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setCtNotesMap((prev) => {
-      const updated = { ...prev, [selectedClassId]: ctNotesForm };
-      try {
-        localStorage.setItem(ctNotesStorageKey, JSON.stringify(updated));
-      } catch {
-        // Ignore storage errors
-      }
-      return updated;
-    });
-    setIsCtNotesDrawerOpen(false);
-    addNotification({
-      title: isHindi ? 'क्लास टीचर नोट्स सहेजे गए' : 'Class Teacher Notes Saved',
-      description: `${currentClassProfile.className}`,
-      type: 'success',
-    });
+    e?.preventDefault();
+    if (!currentClassProfile.serverId || !isClassTeacherOfSelected || noteSave.isPending) return;
+    noteSave.mutate({ id: currentClassProfile.serverId, content: ctNotesForm });
   };
-
 
   // ─── 1. SUBJECT DRAWER STATE (ADD / EDIT) ──────────────────────────────────
   const [isSubjectDrawerOpen, setIsSubjectDrawerOpen] = React.useState(false);
@@ -1285,6 +1273,7 @@ function AcademicsPage() {
           room_number?: string;
           sections?: Array<{ id?: string; name: string; room_number?: string; class_teacher_id?: string | null }>;
           subject_mappings?: Array<{
+            id: string;
             subject_code: string;
             subject_name: string;
             curriculum_tier: ClassSubject['type'];
@@ -1305,6 +1294,7 @@ function AcademicsPage() {
               loadedKeys.push(key);
               next[key] = {
                 ...(next[key] || INITIAL_CLASSES['Class 10']),
+                serverId: c.id,
                 classId: key,
                 className: c.name,
                 hindiClassName: c.hindi_name || c.name,
@@ -1316,6 +1306,7 @@ function AcademicsPage() {
                   ? c.sections.map((s) => `${c.name}-${s.name}`)
                   : next[key]?.sections || [`${c.name}-A`],
                 subjects: (c.subject_mappings ?? []).map((m) => ({
+                  mappingId: m.id,
                   code: m.subject_code,
                   name: m.subject_name,
                   type: m.curriculum_tier || 'Core Compulsory',
@@ -1573,7 +1564,8 @@ function AcademicsPage() {
     }
 
     apiClient
-      .post(API_ENDPOINTS.ACADEMICS.CLASS_SUBJECTS, {
+      .post<{ mapping: { id: string } }>(API_ENDPOINTS.ACADEMICS.CLASS_SUBJECTS, {
+        grade_class_id: currentClassProfile.serverId,
         class_code: selectedClassId === 'Class 10' ? 'CLS-10' : selectedClassId,
         subject_code: code,
         subject_name: subjectForm.name.trim(),
@@ -1584,7 +1576,23 @@ function AcademicsPage() {
         teacher_in_charge: subjectForm.teacherInCharge.trim() || currentClassProfile.classMentor,
         syllabus_chapters: Number(subjectForm.syllabusChapters) || 12,
       })
-      .catch(() => {});
+      .then(({ data }) => {
+        setClassesData((previous) => {
+          const profile = previous[selectedClassId];
+          if (!profile) return previous;
+          return {
+            ...previous,
+            [selectedClassId]: {
+              ...profile,
+              subjects: profile.subjects.map((subject) =>
+                subject.code === code ? { ...subject, mappingId: data.mapping.id } : subject,
+              ),
+            },
+          };
+        });
+        void queryClient.invalidateQueries({ queryKey: curriculumKey });
+      })
+      .catch(() => toast.error(isHindi ? 'विषय सर्वर पर सहेजा नहीं जा सका।' : 'Could not save the subject to the server.'));
 
     setIsSubjectDrawerOpen(false);
   };
@@ -1851,7 +1859,7 @@ function AcademicsPage() {
         const chs = getChaptersForSubject(r);
         const done = chs.filter((c) => c.completed).length;
         const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
-        const canEdit = canTeacherEditSubject(r, selectedClassId);
+        const canEdit = canTeacherEditSubject(r);
         return (
           <div className="flex flex-col items-center gap-1 min-w-[132px]">
             <div className="flex items-center justify-between w-full text-[11px] font-mono">
@@ -1927,20 +1935,11 @@ function AcademicsPage() {
     setActiveView(initialTab);
   };
 
-  const getClassOverallProgress = (cls: ClassProfile, clsId: string): { done: number; total: number; pct: number } => {
+  const getClassOverallProgress = (cls: ClassProfile): { done: number; total: number; pct: number } => {
     let done = 0;
     let total = 0;
     for (const sub of cls.subjects) {
-      const saved = syllabusMap[`${clsId}::${sub.code}`];
-      const chs = saved
-        ? saved
-        : sub.book?.chapters?.length
-          ? sub.book.chapters.map((ch, idx) => ({ id: `ch-${idx}`, title: ch, completed: false }))
-          : Array.from({ length: Math.min(sub.syllabusChapters || 5, 12) }, (_, idx) => ({
-              id: `ch-${idx}`,
-              title: `Chapter ${idx + 1}`,
-              completed: false,
-            }));
+      const chs = getChaptersForSubject(sub);
       done += chs.filter((c) => c.completed).length;
       total += chs.length;
     }
@@ -2033,9 +2032,9 @@ function AcademicsPage() {
                 {filteredClassCards.map(({ opt, profile }) => {
                   const isCt = isClassTeacherForProfile(profile);
                   const owned = getOwnedSectionLabels(profile);
-                  const prog = getClassOverallProgress(profile, opt.value);
+                  const prog = getClassOverallProgress(profile);
                   const mineCount = isTeacher
-                    ? profile.subjects.filter((s) => canTeacherEditSubject(s, opt.value)).length
+                    ? profile.subjects.filter((s) => canTeacherEditSubject(s)).length
                     : profile.subjects.length;
 
                   return (
@@ -2621,7 +2620,7 @@ function AcademicsPage() {
                   const chs = getChaptersForSubject(sub);
                   const done = chs.filter((c) => c.completed).length;
                   const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
-                  const mine = canTeacherEditSubject(sub, selectedClassId);
+                  const mine = canTeacherEditSubject(sub);
                   return (
                     <div
                       key={sub.code}
@@ -3176,7 +3175,7 @@ function AcademicsPage() {
             <VFButton size="sm" variant="outline" onClick={() => setIsCtNotesDrawerOpen(false)}>
               {t('action.cancel')}
             </VFButton>
-            <VFButton size="sm" onClick={() => saveCtNotes()}>
+            <VFButton size="sm" disabled={noteSave.isPending} onClick={() => saveCtNotes()}>
               {isHindi ? 'नोट्स सहेजें' : 'Save Notes'}
             </VFButton>
           </div>
@@ -3219,7 +3218,7 @@ function AcademicsPage() {
         title={syllabusTarget ? `${isHindi ? 'सिलेबस' : 'Syllabus'} · ${syllabusTarget.name}` : 'Syllabus'}
         description={
           syllabusTarget
-            ? `${selectedClassId} · ${syllabusTarget.code}${!canTeacherEditSubject(syllabusTarget, selectedClassId) ? (isHindi ? ' (केवल देखने के लिए)' : ' (Read-only)') : ''}`
+            ? `${selectedClassId} · ${syllabusTarget.code}${!canTeacherEditSubject(syllabusTarget) ? (isHindi ? ' (केवल देखने के लिए)' : ' (Read-only)') : ''}`
             : ''
         }
         className="max-w-lg"
@@ -3233,7 +3232,21 @@ function AcademicsPage() {
         }
       >
         {syllabusTarget && (() => {
-          const canEdit = canTeacherEditSubject(syllabusTarget, selectedClassId);
+          const canEdit = canTeacherEditSubject(syllabusTarget);
+          if (!curriculum.data) {
+            return (
+              <div role="status" className="space-y-2 text-xs text-muted-foreground">
+                <p>{curriculum.isError
+                  ? (isHindi ? 'पाठ्यक्रम लोड नहीं हो सका।' : 'Could not load the syllabus.')
+                  : (isHindi ? 'पाठ्यक्रम लोड हो रहा है…' : 'Loading syllabus…')}</p>
+                {curriculum.isError && (
+                  <VFButton size="sm" variant="outline" onClick={() => void curriculum.refetch()}>
+                    {isHindi ? 'फिर से कोशिश करें' : 'Try again'}
+                  </VFButton>
+                )}
+              </div>
+            );
+          }
           const chs = getChaptersForSubject(syllabusTarget);
           const done = chs.filter((c) => c.completed).length;
           const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
@@ -3266,14 +3279,13 @@ function AcademicsPage() {
                   <VFButton
                     size="sm"
                     leftIcon={<Plus className="h-3.5 w-3.5" />}
-                    disabled={!newChapterTitle.trim()}
+                    disabled={!newChapterTitle.trim() || chapterSave.isPending}
                     onClick={() => {
                       const next = [
                         ...chs,
                         { id: `ch-${Date.now()}`, title: newChapterTitle.trim(), completed: false },
                       ];
-                      persistChapters(syllabusTarget, next);
-                      setNewChapterTitle('');
+                      persistChapters(syllabusTarget, next, true);
                     }}
                   >
                     {isHindi ? 'जोड़ें' : 'Add'}
@@ -3291,7 +3303,7 @@ function AcademicsPage() {
                       <input
                         type="checkbox"
                         checked={ch.completed}
-                        disabled={!canEdit}
+                        disabled={!canEdit || chapterSave.isPending}
                         onChange={() => {
                           if (!canEdit) return;
                           const next = chs.map((item) =>
@@ -3308,6 +3320,7 @@ function AcademicsPage() {
                     {canEdit && (
                       <button
                         type="button"
+                        disabled={chapterSave.isPending}
                         onClick={() => {
                           const next = chs.filter((item) => item.id !== ch.id);
                           persistChapters(syllabusTarget, next);

@@ -14,7 +14,7 @@ TESTING = True
 PAYMENT_SANDBOX_ENABLED = True
 SECRET_KEY = "test-secret-key-not-for-production"
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
-REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"anon": "10000/hour", "user": "10000/hour"}  # noqa: F405
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"anon": "10000/hour", "user": "10000/hour", "license_activation": "10000/hour"}  # noqa: F405
 
 # ─── Database ─────────────────────────────────────────────────────────────────
 

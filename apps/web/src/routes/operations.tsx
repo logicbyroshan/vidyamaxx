@@ -1,7 +1,16 @@
 import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { VFPageContainer, VFPageToolbar, VFCard, VFButton, VFBadge } from '@vidyafloww/ui';
+import {
+  VFPageContainer,
+  VFPageToolbar,
+  VFCard,
+  VFButton,
+  VFBadge,
+  VFSearchBar,
+  VFDrawer,
+  VFConfirmDialog,
+} from '@vidyafloww/ui';
 import {
   Package,
   Wrench,
@@ -232,7 +241,10 @@ function CampusOperationsHubPage() {
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [formValues, setFormValues] = React.useState<Record<string, string>>({});
   const [submitting, setSubmitting] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [isCreateOpen, setIsCreateOpen] = React.useState(false);
   const requestSeqRef = React.useRef(0);
 
   React.useEffect(() => {
@@ -272,8 +284,22 @@ function CampusOperationsHubPage() {
   React.useEffect(() => {
     setFormValues(getTabDefaults(tabCfg));
     setPendingDeleteId(null);
+    setIsCreateOpen(false);
+    setSearchQuery('');
     loadData();
   }, [tabCfg, getTabDefaults, loadData]);
+
+  const filteredRows = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((row) =>
+      tabCfg.columns.some((col) => {
+        const val = row[col.key];
+        if (val === null || val === undefined) return false;
+        return String(val).toLowerCase().includes(q);
+      }),
+    );
+  }, [rows, searchQuery, tabCfg.columns]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -299,6 +325,7 @@ function CampusOperationsHubPage() {
       });
       await apiClient.post(tabCfg.endpoint, payload);
       setFormValues(getTabDefaults(tabCfg));
+      setIsCreateOpen(false);
       addNotification({
         title: `${tabCfg.label} Saved`,
         description: 'Record persisted to VidyaFloww database.',
@@ -317,6 +344,7 @@ function CampusOperationsHubPage() {
   };
 
   const handleDelete = async (id: string) => {
+    setDeleting(true);
     try {
       await apiClient.delete(`${tabCfg.endpoint}${id}/`);
       setRows((prev) => prev.filter((r) => String(r.id) !== id));
@@ -328,6 +356,8 @@ function CampusOperationsHubPage() {
         description: err instanceof Error ? err.message : 'Insufficient permission.',
         type: 'error',
       });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -351,134 +381,186 @@ function CampusOperationsHubPage() {
             </button>
           ))}
         </div>
-        <VFButton
-          size="sm"
-          variant="outline"
-          className="h-8 rounded-[4px] shrink-0"
-          onClick={loadData}
-          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-        >
-          Refresh
-        </VFButton>
-      </VFPageToolbar>
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Live Table */}
-        <div className="lg:col-span-8">
-          <VFCard
-            title={
-              <div className="flex items-center gap-2">
-                {tabCfg.icon}
-                <span>{tabCfg.label}</span>
-                <VFBadge variant="outline" className="text-[10px] font-mono">{tabCfg.division}</VFBadge>
-              </div>
-            }
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <div className="w-full sm:w-56">
+            <VFSearchBar
+              size="sm"
+              showShortcut={false}
+              value={searchQuery}
+              onChange={(val) => setSearchQuery(val)}
+              onSearch={(val) => setSearchQuery(val)}
+              placeholder={`Search ${tabCfg.label}...`}
+            />
+          </div>
+          <VFButton
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-[4px] shrink-0"
+            onClick={loadData}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
-            {errorMsg ? (
-              <div className="p-4 rounded bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700">
-                <strong>Access / Server Notice:</strong> {errorMsg}
-              </div>
-            ) : loading ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">Loading live records...</p>
-            ) : rows.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">
-                No records found in database for {tabCfg.label}. Add a record using the form on the right.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-border/80 text-muted-foreground">
-                      {tabCfg.columns.map((c) => (
-                        <th key={c.key} className="py-2 px-3 font-semibold">{c.label}</th>
-                      ))}
-                      {tabCfg.canDelete && <th className="py-2 px-3 text-right">Action</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/50">
-                    {rows.map((r) => (
-                      <tr key={String(r.id)} className="hover:bg-slate-100">
-                        {tabCfg.columns.map((c) => {
-                          const raw = r[c.key];
-                          const display =
-                            raw !== null && raw !== undefined && String(raw).trim() !== ''
-                              ? String(raw)
-                              : '—';
-                          return (
-                            <td key={c.key} className="py-2 px-3 text-foreground max-w-[220px] truncate" title={display}>
-                              {display}
-                            </td>
-                          );
-                        })}
-                        {tabCfg.canDelete && (
-                          <td className="py-2 px-3 text-right">
-                            {pendingDeleteId === String(r.id) ? (
-                              <div className="inline-flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleDelete(String(r.id))}
-                                  className="px-2 py-0.5 rounded-[3px] bg-rose-600 text-white text-[10px] font-bold hover:bg-rose-700 cursor-pointer"
-                                >
-                                  Confirm
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setPendingDeleteId(null)}
-                                  className="px-2 py-0.5 rounded-[3px] bg-slate-100 text-slate-700 text-[10px] font-bold hover:bg-slate-200 cursor-pointer"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setPendingDeleteId(String(r.id))}
-                                className="text-rose-700 hover:bg-rose-50 hover:text-rose-800 p-1 rounded-[3px] cursor-pointer transition-colors"
-                                title="Delete record"
-                                aria-label="Delete record"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </td>
-                        )}
-                      </tr>
+            Refresh
+          </VFButton>
+          {tabCfg.fields.length > 0 && (
+            <VFButton
+              size="sm"
+              variant="primary"
+              className="h-8 rounded-[4px] font-bold shrink-0"
+              onClick={() => setIsCreateOpen(true)}
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              New Entry
+            </VFButton>
+          )}
+        </div>
+      </VFPageToolbar>
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+        <VFCard
+          title={
+            <div className="flex items-center gap-2">
+              {tabCfg.icon}
+              <span>{tabCfg.label}</span>
+              <VFBadge variant="outline" className="text-[10px] font-mono">{tabCfg.division}</VFBadge>
+            </div>
+          }
+        >
+          {errorMsg ? (
+            <div className="p-4 rounded-[4px] bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700">
+              <strong>Access / Server Notice:</strong> {errorMsg}
+            </div>
+          ) : loading ? (
+            <p className="text-xs text-muted-foreground py-6 text-center">Loading live records...</p>
+          ) : filteredRows.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-6 text-center">
+              {rows.length === 0
+                ? `No records found in database for ${tabCfg.label}. Click "New Entry" to add a record.`
+                : `No ${tabCfg.label} records match "${searchQuery.trim()}".`}
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-border/80 text-muted-foreground">
+                    {tabCfg.columns.map((c) => (
+                      <th key={c.key} className="py-2 px-3 font-semibold">{c.label}</th>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </VFCard>
-        </div>
+                    {tabCfg.canDelete && <th className="py-2 px-3 text-right">Action</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50">
+                  {filteredRows.map((r) => (
+                    <tr key={String(r.id)} className="hover:bg-slate-100">
+                      {tabCfg.columns.map((c) => {
+                        const raw = r[c.key];
+                        const display =
+                          raw !== null && raw !== undefined && String(raw).trim() !== ''
+                            ? String(raw)
+                            : '—';
+                        return (
+                          <td key={c.key} className="py-2 px-3 text-foreground max-w-[220px] truncate" title={display}>
+                            {display}
+                          </td>
+                        );
+                      })}
+                      {tabCfg.canDelete && (
+                        <td className="py-2 px-3 text-right">
+                          <VFButton
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 rounded-[4px] text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                            onClick={() => setPendingDeleteId(String(r.id))}
+                            title="Delete record"
+                            aria-label="Delete record"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </VFButton>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </VFCard>
+      </div>
 
-        {/* Live Create Form */}
-        <div className="lg:col-span-4">
-          <VFCard title={`New ${tabCfg.label} Entry`}>
-            <form onSubmit={handleCreate} className="space-y-3 text-xs">
-              {tabCfg.fields.map((f) => (
-                <div key={f.name}>
-                  <label className="block text-muted-foreground font-semibold mb-1">{f.label}</label>
-                  <input
-                    type={f.type ?? 'text'}
-                    min={f.type === 'number' ? 0 : undefined}
-                    step={f.name === 'purchase_value_inr' ? '0.01' : undefined}
-                    required
-                    value={formValues[f.name] ?? ''}
-                    onChange={(e) => setFormValues((prev) => ({ ...prev, [f.name]: e.target.value }))}
-                    placeholder={f.placeholder}
-                    className="w-full h-8 px-2.5 rounded-[3px] bg-white border border-border text-foreground focus:outline-none focus:border-primary"
-                  />
-                </div>
-              ))}
-              <VFButton type="submit" size="sm" className="w-full" disabled={submitting} leftIcon={<Plus className="h-3.5 w-3.5" />}>
-                {submitting ? 'Saving...' : `Create ${tabCfg.label}`}
-              </VFButton>
-            </form>
-          </VFCard>
-        </div>
-      </div>
-      </div>
+      <VFDrawer
+        isOpen={isCreateOpen}
+        onClose={() => {
+          if (!submitting) {
+            setIsCreateOpen(false);
+          }
+        }}
+        title={`New ${tabCfg.label} Entry`}
+        description={tabCfg.division}
+        className="max-w-lg"
+        bodyClassName="p-4"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-[4px]"
+              disabled={submitting}
+              onClick={() => setIsCreateOpen(false)}
+            >
+              Cancel
+            </VFButton>
+            <VFButton
+              type="submit"
+              form="ops-create-form"
+              variant="primary"
+              size="sm"
+              className="rounded-[4px]"
+              isLoading={submitting}
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              {submitting ? 'Saving...' : 'Create'}
+            </VFButton>
+          </div>
+        }
+      >
+        <form id="ops-create-form" onSubmit={handleCreate} className="space-y-3 text-xs">
+          {tabCfg.fields.map((f) => (
+            <div key={f.name}>
+              <label className="block text-muted-foreground font-semibold mb-1">{f.label}</label>
+              <input
+                type={f.type ?? 'text'}
+                min={f.type === 'number' ? 0 : undefined}
+                step={f.name === 'purchase_value_inr' ? '0.01' : undefined}
+                required
+                value={formValues[f.name] ?? ''}
+                onChange={(e) => setFormValues((prev) => ({ ...prev, [f.name]: e.target.value }))}
+                placeholder={f.placeholder}
+                className="w-full h-8 px-2.5 rounded-[4px] bg-white border border-border text-foreground focus:outline-none focus:border-primary"
+              />
+            </div>
+          ))}
+        </form>
+      </VFDrawer>
+
+      <VFConfirmDialog
+        isOpen={Boolean(pendingDeleteId)}
+        onClose={() => {
+          if (!deleting) {
+            setPendingDeleteId(null);
+          }
+        }}
+        onConfirm={() => {
+          if (pendingDeleteId) {
+            void handleDelete(pendingDeleteId);
+          }
+        }}
+        title={`Delete ${tabCfg.label} Record?`}
+        description="This will permanently remove the selected record from the database."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        variant="danger"
+        isLoading={deleting}
+      />
     </VFPageContainer>
   );
 }

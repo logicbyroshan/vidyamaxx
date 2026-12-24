@@ -83,3 +83,26 @@ def create_or_update_class_subject(
         },
     )
     return mapping
+
+
+def save_syllabus_progress(*, school, branch, mapping, actor, chapters):
+    from .models import SyllabusProgress
+
+    return SyllabusProgress.objects.update_or_create(
+        school=school,
+        branch=branch,
+        mapping=mapping,
+        defaults={"chapters": chapters, "updated_by_id": actor.user_id},
+    )[0]
+
+
+def save_class_teacher_note(*, school, branch, grade_class, actor, content):
+    from .models import ClassTeacherNote
+
+    return ClassTeacherNote.objects.update_or_create(
+        school=school,
+        branch=branch,
+        grade_class=grade_class,
+        owner=actor,
+        defaults={"content": content, "updated_by_id": actor.user_id},
+    )[0]

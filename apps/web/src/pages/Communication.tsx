@@ -486,6 +486,7 @@ function CircularsBoard({
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
+              type="button"
               variant="outline"
               size="sm"
               className="rounded-[4px]"
@@ -497,18 +498,19 @@ function CircularsBoard({
               {t('Cancel', 'रद्द करें')}
             </VFButton>
             <VFButton
+              type="submit"
+              form="compose-circular-form"
               variant="primary"
               size="sm"
               className="rounded-[4px] font-bold"
               disabled={publish.isPending || (isTeacher && teacherAudienceOptions.length === 0)}
-              onClick={() => handleRequestPublish()}
             >
               {isTeacher ? t('Send to Students', 'विद्यार्थियों को भेजें') : t('Publish Circular', 'प्रकाशित करें')}
             </VFButton>
           </div>
         }
       >
-        <form noValidate onSubmit={handleRequestPublish} className="space-y-3.5">
+        <form id="compose-circular-form" noValidate onSubmit={handleRequestPublish} className="space-y-3.5">
           <VFInput
             label={t('Notice Number *', 'सूचना क्रमांक *')}
             value={circularNumber}

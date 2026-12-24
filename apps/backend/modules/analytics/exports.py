@@ -7,6 +7,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.views import APIView
 
 from common.permissions import IsAuthenticatedTenantMember
+from core.organizations.entitlements import require_school_module
 from core.users.models import UserType
 from modules.attendance.models import StudentAttendanceRecord
 from modules.examinations.models import StudentExamMark
@@ -25,6 +26,13 @@ REPORTS = {
     "compliance": (StatutoryComplianceFiling, ("filing_code", "authority_name", "title", "academic_session_label", "submission_status", "valid_until")),
 }
 MAX_EXPORT_ROWS = 10000
+REPORT_SOURCE_MODULES = {
+    "students": "students",
+    "fees": "finance",
+    "attendance": "attendance",
+    "examinations": "examinations",
+    "faculty": "teachers",
+}
 
 
 def csv_cell(value):
@@ -45,6 +53,8 @@ class SchoolReportExport(APIView):
         domain = request.query_params.get("domain")
         if domain not in REPORTS:
             raise ValidationError({"domain": "Select a supported export domain."})
+        if domain in REPORT_SOURCE_MODULES:
+            require_school_module(request.school, REPORT_SOURCE_MODULES[domain])
         model, fields = REPORTS[domain]
         branch_id = getattr(request.branch, "id", None)
         rows = list(

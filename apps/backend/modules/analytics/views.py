@@ -620,12 +620,17 @@ class PortalOverviewView(APIView):
     serializer_class = GeneratedReportSerializer
 
     def get(self, request):
+        from core.organizations.entitlements import enabled_school_modules
+
         membership = resolve_user_tenant_context(request, require_school=True)
         school = request.school
+        modules = enabled_school_modules(school)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         user = request.user
 
         students_qs = Student.objects.for_school(school.id).for_branch(branch_id)
+        if "students" not in modules:
+            students_qs = students_qs.none()
         if membership.user_type == UserType.PARENT:
             students_qs = students_qs.filter(
                 guardian_links__school=school,
@@ -646,18 +651,20 @@ class PortalOverviewView(APIView):
         inv_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
         marks_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
         if adm_numbers:
-            for a in (
+            attendance_qs = (
                 StudentAttendanceRecord.objects.for_school(school.id)
                 .for_branch(branch_id)
                 .filter(admission_number__in=adm_numbers)
-            ):
+            )
+            for a in (attendance_qs if "attendance" in modules else []):
                 if len(att_by_adm[a.admission_number]) < 15:
                     att_by_adm[a.admission_number].append(a)
-            for inv in (
+            invoices_qs = (
                 StudentFeeInvoice.objects.for_school(school.id)
                 .for_branch(branch_id)
                 .filter(admission_number__in=adm_numbers)
-            ):
+            )
+            for inv in (invoices_qs if "finance" in modules else []):
                 inv_by_adm[inv.admission_number].append(inv)
             marks_qs = (
                 StudentExamMark.objects.for_school(school.id)
@@ -671,7 +678,7 @@ class PortalOverviewView(APIView):
                     Q(examination__is_published=True)
                     | Q(examination__status=ExaminationCycle.Status.PUBLISHED)
                 )
-            for m in marks_qs:
+            for m in (marks_qs if "examinations" in modules else []):
                 if len(marks_by_adm[m.admission_number]) < 15:
                     marks_by_adm[m.admission_number].append(m)
 
@@ -687,16 +694,19 @@ class PortalOverviewView(APIView):
             marks_qs = marks_by_adm.get(s.admission_number, [])
             children_payload.append(
                 {
-                    **campus.get(s.pk, {}),
+                    **{
+                        key: value for key, value in campus.get(s.pk, {}).items()
+                        if ("library" if key == "library_loans" else key) in modules
+                    },
                     "id": str(s.id),
                     "admission_number": s.admission_number,
                     "full_name": s.full_name,
                     "class_section": s.class_section_label,
                     "roll_number": s.current_roll_number,
                     "house_name": s.house_name,
-                    "attendance_pct": str(s.attendance_pct),
-                    "gpa": str(s.gpa),
-                    "fee_status": s.fee_status,
+                    "attendance_pct": str(s.attendance_pct) if "attendance" in modules else None,
+                    "gpa": str(s.gpa) if "examinations" in modules else None,
+                    "fee_status": s.fee_status if "finance" in modules else None,
                     "recent_attendance": [
                         {
                             "date": a.attendance_date.isoformat(),
@@ -769,7 +779,7 @@ class PortalOverviewView(APIView):
                 "due_date": h.due_date.isoformat() if h.due_date else None,
                 "status": h.status,
             }
-            for h in hw_qs[:20]
+            for h in (hw_qs[:20] if "homework" in modules else [])
         ]
 
         circulars = [
@@ -781,7 +791,7 @@ class PortalOverviewView(APIView):
                 "message_body": c.message_body,
                 "created_at": c.created_at.isoformat(),
             }
-            for c in circular_qs[:15]
+            for c in (circular_qs[:15] if "communication" in modules else [])
         ]
         events = [
             {
@@ -792,7 +802,10 @@ class PortalOverviewView(APIView):
                 "end_date": ev.end_date.isoformat() if ev.end_date else None,
                 "venue": ev.venue,
             }
-            for ev in SchoolCalendarEvent.objects.for_school(school.id).for_branch(branch_id)[:15]
+            for ev in (
+                SchoolCalendarEvent.objects.for_school(school.id).for_branch(branch_id)[:15]
+                if "operations" in modules else []
+            )
         ]
 
         payload = {

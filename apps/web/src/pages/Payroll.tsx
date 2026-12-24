@@ -18,9 +18,14 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFConfirmDialog,
+  VFDrawer,
   VFEmptyState,
+  VFInput,
   VFPageContainer,
   VFPageToolbar,
+  VFSearchBar,
+  VFSelect,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -222,6 +227,12 @@ function PayrollLedger() {
   const [periodMonth, setPeriodMonth] = useState<number>(now.getMonth() + 1);
   const [periodYear, setPeriodYear] = useState<number>(now.getFullYear());
   const [runNotes, setRunNotes] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState<
+    | { type: 'finalize'; run: PayrollRunSummary }
+    | { type: 'remove'; payslipId: string; item: LineItem }
+    | null
+  >(null);
   const [selectedRunId, setSelectedRunId] = useState<string>('');
   const [selectedPayslipId, setSelectedPayslipId] = useState<string>('');
   const [staffSearch, setStaffSearch] = useState('');
@@ -355,7 +366,9 @@ function PayrollLedger() {
       return res.data.data;
     },
     onSuccess: async (created) => {
+      setCreateOpen(false);
       setRunNotes('');
+      await invalidatePayroll();
       setSelectedRunId(created.id);
       setFeedback({
         type: 'success',
@@ -364,7 +377,6 @@ function PayrollLedger() {
           `${created.period_label} के लिए ड्राफ्ट वेतन रन बनाया गया (${created.total_staff_count} पेस्लिप)।`,
         ),
       });
-      await invalidatePayroll();
     },
     onError: (err) => {
       setFeedback({
@@ -494,9 +506,8 @@ function PayrollLedger() {
 
   const finalizeRunMutation = useMutation({
     retry: false,
-    mutationFn: async () => {
-      if (!activeRun) return;
-      await apiClient.post(`${PAYROLL_BASE}runs/${activeRun.id}/finalize/`, {});
+    mutationFn: async (runId: string) => {
+      await apiClient.post(`${PAYROLL_BASE}runs/${runId}/finalize/`, {});
     },
     onSuccess: async () => {
       setFeedback({
@@ -521,6 +532,7 @@ function PayrollLedger() {
 
   const handleCreateRun = (e: FormEvent) => {
     e.preventDefault();
+    if (createRunMutation.isPending) return;
     setFeedback(null);
     createRunMutation.mutate();
   };
@@ -539,15 +551,29 @@ function PayrollLedger() {
 
   const handleFinalize = () => {
     if (!activeRun || activeRun.status !== 'DRAFT') return;
-    const confirmed = window.confirm(
-      t(
-        `Finalize ${activeRun.period_label} payroll ledger (${activeRun.total_staff_count} payslips, Net Payable ${formatInr(activeRun.total_net_pay_inr)})? This locks all payslips permanently and does not execute bank transfers.`,
-        `क्या आप ${activeRun.period_label} का वेतन लेजर (${activeRun.total_staff_count} पेस्लिप, कुल शुद्ध वेतन ${formatInr(activeRun.total_net_pay_inr)}) अंतिम रूप से लॉक करना चाहते हैं? इसके बाद बदलाव संभव नहीं होंगे और कोई बैंक ट्रांसफर नहीं होगा।`,
-      ),
-    );
-    if (!confirmed) return;
+    setConfirmation({ type: 'finalize', run: activeRun });
+  };
+
+  const confirmAction = () => {
+    if (!confirmation || finalizeRunMutation.isPending || deleteLineItemMutation.isPending) return;
     setFeedback(null);
-    finalizeRunMutation.mutate();
+    if (confirmation.type === 'finalize') finalizeRunMutation.mutate(confirmation.run.id);
+    else deleteLineItemMutation.mutate({ payslipId: confirmation.payslipId, itemId: confirmation.item.id });
+    setConfirmation(null);
+  };
+
+  const confirmationDescription = confirmation?.type === 'finalize'
+    ? t(
+        `${confirmation.run.period_label} · ${confirmation.run.total_staff_count} payslips · ${formatInr(confirmation.run.total_net_pay_inr)} net payable. Finalizing locks all payslips permanently.`,
+        `${confirmation.run.period_label} · ${confirmation.run.total_staff_count} पेस्लिप · ${formatInr(confirmation.run.total_net_pay_inr)} शुद्ध देय। अंतिम रूप देने पर सभी पेस्लिप स्थायी रूप से लॉक होंगी।`,
+      )
+    : confirmation?.type === 'remove'
+      ? t(`Remove “${confirmation.item.label}” and recalculate this payslip?`, `“${confirmation.item.label}” हटाकर पेस्लिप की पुनर्गणना करें?`)
+      : '';
+  const closeCreateDrawer = () => {
+    if (createRunMutation.isPending) return;
+    setCreateOpen(false);
+    setFeedback(null);
   };
 
   const isDraftRun = activeRun?.status === 'DRAFT';
@@ -619,13 +645,26 @@ function PayrollLedger() {
   return (
     <VFPageContainer className="space-y-3">
       <VFPageToolbar>
-        <VFBadge variant="info" className="rounded-[3px] text-[10px]">
-          {t('Ledger Only · No Bank Transfers', 'केवल लेजर · कोई बैंक ट्रांसफर नहीं')}
-        </VFBadge>
+        <span className="text-xs text-muted-foreground">
+          {runsQuery.isSuccess && t(
+            `${runsQuery.data.length} branch payroll runs`,
+            `${runsQuery.data.length} शाखा वेतन रन`,
+          )}
+        </span>
+        <VFButton
+          size="sm"
+          leftIcon={<Plus className="h-3.5 w-3.5" />}
+          onClick={() => {
+            setFeedback(null);
+            setCreateOpen(true);
+          }}
+        >
+          {t('Create Draft Run', 'ड्राफ्ट रन बनाएं')}
+        </VFButton>
       </VFPageToolbar>
 
       {/* Status Feedback Banner */}
-      {feedback && (
+      {feedback && !createOpen && (
         <div
           className={`flex items-center justify-between gap-3 rounded-[4px] border px-4 py-2.5 text-sm ${
             feedback.type === 'error'
@@ -655,65 +694,6 @@ function PayrollLedger() {
           </p>
         </VFCard>
       )}
-
-      {/* Create New Payroll Run Bar */}
-      <VFCard className="p-4">
-        <form onSubmit={handleCreateRun} className="grid grid-cols-12 gap-3 items-end">
-          <div className="col-span-3">
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">
-              {t('Payroll Month', 'वेतन माह')}
-            </label>
-            <select
-              value={periodMonth}
-              onChange={(e) => setPeriodMonth(Number(e.target.value))}
-              className={INPUT_CLASS}
-            >
-              {MONTHS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {lang === 'hi' ? m.hi : m.en}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-span-2">
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">
-              {t('Year', 'वर्ष')}
-            </label>
-            <input
-              type="number"
-              min={2000}
-              max={2100}
-              value={periodYear}
-              onChange={(e) => setPeriodYear(Number(e.target.value))}
-              className={INPUT_CLASS}
-              required
-            />
-          </div>
-          <div className="col-span-4">
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">
-              {t('Ledger Notes (Optional)', 'लेजर टिप्पणी (वैकल्पिक)')}
-            </label>
-            <input
-              type="text"
-              value={runNotes}
-              onChange={(e) => setRunNotes(e.target.value)}
-              placeholder={t('e.g. Monthly faculty & staff cycle', 'उदा. मासिक शिक्षक एवं स्टाफ वेतन चक्र')}
-              className={INPUT_CLASS}
-            />
-          </div>
-          <div className="col-span-3 flex justify-end">
-            <VFButton
-              type="submit"
-              variant="primary"
-              isLoading={createRunMutation.isPending}
-              leftIcon={<Plus className="h-4 w-4" />}
-              className="w-full"
-            >
-              {t('Create Draft Run', 'ड्राफ्ट रन बनाएं')}
-            </VFButton>
-          </div>
-        </form>
-      </VFCard>
 
       {/* KPI Strip for Selected Run */}
       {activeRun && (
@@ -747,21 +727,12 @@ function PayrollLedger() {
 
       {/* Payroll Runs Table */}
       <VFCard className="p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-foreground">
-            {t('Branch Payroll Runs', 'शाखा वेतन रन')}
-          </h2>
-          <span className="text-xs text-muted-foreground">
-            {(runsQuery.data ?? []).length} {t('runs', 'रन')}
-          </span>
-        </div>
-
         {(runsQuery.data ?? []).length === 0 ? (
           <VFEmptyState
             title={t('No payroll runs yet', 'अभी तक कोई वेतन रन नहीं')}
             description={t(
-              'Create a monthly draft run above to auto-generate payslips for active branch staff.',
-              'सक्रिय शाखा स्टाफ के लिए पेस्लिप बनाने हेतु ऊपर से मासिक ड्राफ्ट रन बनाएं।',
+              'Create a monthly draft run to generate payslips for active branch staff.',
+              'सक्रिय शाखा स्टाफ के लिए पेस्लिप बनाने हेतु मासिक ड्राफ्ट रन बनाएं।',
             )}
           />
         ) : (
@@ -881,12 +852,13 @@ function PayrollLedger() {
 
             {/* Search & Add Missing Staff (Draft only) */}
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
+              <VFSearchBar
                 value={staffSearch}
-                onChange={(e) => setStaffSearch(e.target.value)}
+                onSearch={setStaffSearch}
+                showShortcut={false}
+                aria-label={t('Filter staff', 'स्टाफ खोजें')}
                 placeholder={t('Filter staff by name, code, or dept...', 'नाम, कोड या विभाग से खोजें...')}
-                className={`${INPUT_CLASS} max-w-xs`}
+                className="max-w-xs"
               />
 
               {isDraftRun && unaddedStaff.length > 0 && (
@@ -1170,11 +1142,9 @@ function PayrollLedger() {
                                 variant="ghost"
                                 size="icon"
                                 aria-label={t('Remove item', 'आइटम हटाएं')}
+                                disabled={deleteLineItemMutation.isPending}
                                 onClick={() =>
-                                  deleteLineItemMutation.mutate({
-                                    payslipId: selectedPayslip.id,
-                                    itemId: item.id,
-                                  })
+                                  setConfirmation({ type: 'remove', payslipId: selectedPayslip.id, item })
                                 }
                               >
                                 <Trash2 className="h-3.5 w-3.5 text-destructive" />
@@ -1273,6 +1243,62 @@ function PayrollLedger() {
           </VFCard>
         </div>
       )}
+
+      <VFDrawer
+        isOpen={createOpen}
+        onClose={closeCreateDrawer}
+        title={t('Create Draft Run', 'ड्राफ्ट रन बनाएं')}
+        footerActions={
+          <>
+            <VFButton
+              size="sm"
+              variant="outline"
+              disabled={createRunMutation.isPending}
+              onClick={closeCreateDrawer}
+            >
+              {t('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton size="sm" type="submit" form="payroll-run-form" isLoading={createRunMutation.isPending}>
+              {t('Create draft', 'ड्राफ्ट बनाएं')}
+            </VFButton>
+          </>
+        }
+      >
+        <form id="payroll-run-form" onSubmit={handleCreateRun} className="space-y-3">
+          <VFSelect
+            label={t('Payroll month', 'वेतन माह')}
+            value={String(periodMonth)}
+            onChange={(e) => setPeriodMonth(Number(e.target.value))}
+            options={MONTHS.map((month) => ({ value: String(month.value), label: lang === 'hi' ? month.hi : month.en }))}
+          />
+          <VFInput
+            label={t('Year', 'वर्ष')}
+            type="number"
+            min={2000}
+            max={2100}
+            value={periodYear}
+            onChange={(e) => setPeriodYear(Number(e.target.value))}
+          />
+          <VFInput
+            label={t('Ledger notes (optional)', 'लेजर टिप्पणी (वैकल्पिक)')}
+            value={runNotes}
+            onChange={(e) => setRunNotes(e.target.value)}
+          />
+          {feedback?.type === 'error' && <p role="alert" className="text-sm text-destructive">{feedback.message}</p>}
+        </form>
+      </VFDrawer>
+      <VFConfirmDialog
+        isOpen={Boolean(confirmation)}
+        title={confirmation?.type === 'finalize'
+          ? t('Finalize payroll run', 'वेतन रन अंतिम करें')
+          : t('Remove adjustment', 'समायोजन हटाएं')}
+        description={confirmationDescription}
+        confirmLabel={confirmation?.type === 'finalize' ? t('Finalize', 'अंतिम करें') : t('Remove', 'हटाएं')}
+        cancelLabel={t('Cancel', 'रद्द करें')}
+        variant={confirmation?.type === 'finalize' ? 'warning' : 'danger'}
+        onClose={() => setConfirmation(null)}
+        onConfirm={confirmAction}
+      />
     </VFPageContainer>
   );
 }

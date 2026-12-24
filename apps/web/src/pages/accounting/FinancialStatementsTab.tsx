@@ -7,6 +7,7 @@ import {
   VFCard,
   VFEmptyState,
   VFLoadingTable,
+  VFPageToolbar,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -25,7 +26,6 @@ import {
 } from 'lucide-react';
 import {
   ACCOUNTING_BASE_URL,
-  ACCOUNTING_INPUT_CLASS,
   type AccountingPeriod,
   type BalanceSheetResponse,
   type IncomeStatementResponse,
@@ -33,6 +33,9 @@ import {
   extractAccountingError,
   formatAccountingInr,
 } from './types';
+
+const FILTER_INPUT_CLASS =
+  'h-8 w-full rounded-[4px] border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
 
 type StatementViewMode = 'income' | 'balance-sheet';
 
@@ -241,14 +244,14 @@ export function FinancialStatementsTab({
     : '0.00';
 
   return (
-    <div className="space-y-5 pt-4">
+    <div className="space-y-4">
       {/* Controls & Statement Switcher */}
-      <VFCard className="p-4 space-y-4">
+      <VFPageToolbar className="sm:flex-col sm:items-stretch gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
           <div
             role="tablist"
             aria-label={tr('Financial Statement View', 'वित्तीय विवरण चुनें')}
-            className="inline-flex rounded-[4px] border border-border bg-muted/40 p-0.5"
+            className="inline-flex h-8 items-center rounded-[4px] border border-border bg-muted/40 p-0.5"
           >
             <button
               type="button"
@@ -257,8 +260,8 @@ export function FinancialStatementsTab({
               onClick={() => setStatementMode('income')}
               className={
                 statementMode === 'income'
-                  ? 'inline-flex items-center gap-1.5 rounded-[4px] bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors'
-                  : 'inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors'
+                  ? 'inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-primary px-3 text-xs font-bold text-primary-foreground transition-colors'
+                  : 'inline-flex h-7 items-center gap-1.5 rounded-[4px] px-3 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors'
               }
             >
               <BarChart3 className="h-3.5 w-3.5" />
@@ -271,8 +274,8 @@ export function FinancialStatementsTab({
               onClick={() => setStatementMode('balance-sheet')}
               className={
                 statementMode === 'balance-sheet'
-                  ? 'inline-flex items-center gap-1.5 rounded-[4px] bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors'
-                  : 'inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors'
+                  ? 'inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-primary px-3 text-xs font-bold text-primary-foreground transition-colors'
+                  : 'inline-flex h-7 items-center gap-1.5 rounded-[4px] px-3 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors'
               }
             >
               <Scale className="h-3.5 w-3.5" />
@@ -309,7 +312,7 @@ export function FinancialStatementsTab({
             <select
               value={selectedPeriodId}
               onChange={(e) => onSelectPeriodId(e.target.value)}
-              className={ACCOUNTING_INPUT_CLASS}
+              className={FILTER_INPUT_CLASS}
             >
               <option value="">
                 {tr('Custom Date Range / All Dates', 'कस्टम तिथि सीमा / सभी तिथियाँ')}
@@ -331,7 +334,7 @@ export function FinancialStatementsTab({
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className={ACCOUNTING_INPUT_CLASS}
+                  className={FILTER_INPUT_CLASS}
                 />
               </label>
               <label className="grid gap-1 text-xs font-medium text-foreground">
@@ -340,7 +343,7 @@ export function FinancialStatementsTab({
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className={ACCOUNTING_INPUT_CLASS}
+                  className={FILTER_INPUT_CLASS}
                 />
               </label>
             </>
@@ -354,7 +357,7 @@ export function FinancialStatementsTab({
                   type="date"
                   value={asOfDate}
                   onChange={(e) => setAsOfDate(e.target.value)}
-                  className={ACCOUNTING_INPUT_CLASS}
+                  className={FILTER_INPUT_CLASS}
                 />
               </label>
               {asOfDate && (
@@ -371,20 +374,22 @@ export function FinancialStatementsTab({
           )}
 
           {selectedPeriodId && (
-            <div className="md:col-span-2 flex items-center justify-between gap-2 rounded-[4px] border border-border bg-muted/30 px-3 h-9 text-xs text-muted-foreground">
+            <div className="md:col-span-2 flex items-center justify-between gap-2 rounded-[4px] border border-border bg-muted/30 px-3 h-8 text-xs text-muted-foreground">
               <span>
                 {tr(
                   'Statement dates locked to selected period.',
                   'विवरण तिथियाँ चयनित अवधि के अनुसार निर्धारित हैं।',
                 )}
               </span>
-              <button
+              <VFButton
                 type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs text-primary"
                 onClick={() => onSelectPeriodId('')}
-                className="font-semibold text-primary hover:underline"
               >
                 {tr('Clear', 'हटाएँ')}
-              </button>
+              </VFButton>
             </div>
           )}
         </div>
@@ -403,7 +408,7 @@ export function FinancialStatementsTab({
             </span>
           </div>
         )}
-      </VFCard>
+      </VFPageToolbar>
 
       {/* VIEW 1: INCOME & EXPENDITURE STATEMENT */}
       {statementMode === 'income' && (

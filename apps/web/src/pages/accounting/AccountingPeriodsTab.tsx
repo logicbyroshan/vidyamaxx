@@ -6,8 +6,10 @@ import {
   VFButton,
   VFCard,
   VFDialog,
+  VFDrawer,
   VFEmptyState,
   VFLoadingTable,
+  VFPageToolbar,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -55,7 +57,8 @@ export function AccountingPeriodsTab({
 }: AccountingPeriodsTabProps) {
   const tr = (en: string, hi: string) => (lang === 'hi' ? hi : en);
 
-  // Create period form state
+  // Create period drawer & form state
+  const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const [periodName, setPeriodName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -95,6 +98,7 @@ export function AccountingPeriodsTab({
       setStartDate('');
       setEndDate('');
       setFormError(null);
+      setIsCreateDrawerOpen(false);
       onFeedback({
         kind: 'success',
         message: tr(
@@ -200,7 +204,30 @@ export function AccountingPeriodsTab({
   };
 
   return (
-    <div className="space-y-5 pt-4">
+    <div className="space-y-4">
+      <VFPageToolbar>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-bold text-foreground">
+            {tr('Accounting Periods', 'लेखांकन अवधियाँ')}
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            ({periods.length} {tr('periods', 'अवधियाँ')})
+          </span>
+        </div>
+        <VFButton
+          type="button"
+          variant="primary"
+          size="sm"
+          leftIcon={<Plus className="h-3.5 w-3.5" />}
+          onClick={() => {
+            setFormError(null);
+            setIsCreateDrawerOpen(true);
+          }}
+        >
+          {tr('Create Period', 'अवधि बनाएँ')}
+        </VFButton>
+      </VFPageToolbar>
+
       {/* KPI Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <VFStatCard
@@ -226,20 +253,48 @@ export function AccountingPeriodsTab({
         />
       </div>
 
-      {/* Create Period Form */}
-      <VFCard className="p-5 space-y-3">
-        <div className="border-b border-border pb-3">
-          <h2 className="text-base font-bold text-foreground">
-            {tr('Create Accounting Period', 'नई लेखांकन अवधि बनाएँ')}
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {tr(
-              'Define non-overlapping fiscal quarters or months. Closing a period freezes all journal postings and reversals inside its date range.',
-              'गैर-ओवरलैपिंग वित्तीय तिमाही या माह निर्धारित करें। अवधि बंद करने पर उस अवधि की सभी जर्नल प्रविष्टियाँ और प्रति-प्रविष्टियाँ लॉक हो जाती हैं।',
-            )}
-          </p>
-        </div>
-
+      {/* Create Period Drawer */}
+      <VFDrawer
+        isOpen={isCreateDrawerOpen}
+        onClose={() => {
+          if (createPeriodMutation.isPending) return;
+          setIsCreateDrawerOpen(false);
+          setFormError(null);
+        }}
+        title={tr('Create Accounting Period', 'नई लेखांकन अवधि बनाएँ')}
+        description={tr(
+          'Define non-overlapping fiscal quarters or months. Closing a period freezes all journal postings and reversals inside its date range.',
+          'गैर-ओवरलैपिंग वित्तीय तिमाही या माह निर्धारित करें। अवधि बंद करने पर उस अवधि की सभी जर्नल प्रविष्टियाँ और प्रति-प्रविष्टियाँ लॉक हो जाती हैं।',
+        )}
+        className="max-w-lg"
+        bodyClassName="p-4 space-y-4"
+        footerActions={
+          <>
+            <VFButton
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={createPeriodMutation.isPending}
+              onClick={() => {
+                setIsCreateDrawerOpen(false);
+                setFormError(null);
+              }}
+            >
+              {tr('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton
+              type="submit"
+              form="create-period-form"
+              variant="primary"
+              size="sm"
+              isLoading={createPeriodMutation.isPending}
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              {tr('Create Period', 'अवधि बनाएँ')}
+            </VFButton>
+          </>
+        }
+      >
         {formError && (
           <div
             role="alert"
@@ -251,7 +306,8 @@ export function AccountingPeriodsTab({
         )}
 
         <form
-          className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
+          id="create-period-form"
+          className="space-y-4"
           onSubmit={handleCreateSubmit}
           noValidate
         >
@@ -297,16 +353,8 @@ export function AccountingPeriodsTab({
               className={ACCOUNTING_INPUT_CLASS}
             />
           </label>
-          <VFButton
-            type="submit"
-            variant="primary"
-            isLoading={createPeriodMutation.isPending}
-            leftIcon={<Plus className="h-4 w-4" />}
-          >
-            {tr('Create Period', 'अवधि बनाएँ')}
-          </VFButton>
         </form>
-      </VFCard>
+      </VFDrawer>
 
       {/* Error State */}
       {isError && (

@@ -5,16 +5,19 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFDrawer,
   VFEmptyState,
   VFLoadingTable,
   VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
   VFStatCard,
   VFTable,
   VFTableBody,
   VFTableHead,
   VFTableRow,
 } from '@vidyafloww/ui';
-import { ArrowDownLeft, ArrowUpRight, Boxes, PackageOpen, RefreshCw } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Boxes, PackageOpen, Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import {
   FIELD_CLASS,
@@ -32,6 +35,7 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
   const t = (en: string, h: string) => (hi ? h : en);
   const queryClient = useQueryClient();
 
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [itemId, setItemId] = useState('');
   const [issuedTo, setIssuedTo] = useState('');
   const [purpose, setPurpose] = useState('');
@@ -79,6 +83,7 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
       setQuantityIssued('1');
       setIssuedOn(localIsoDate(0));
       setValidationError(null);
+      setIsCreateOpen(false);
       await invalidateRelated();
     },
   });
@@ -159,58 +164,241 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
   ];
 
   return (
-    <VFPageContainer className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">
-            {t('Stock Issues & Returns Ledger', 'स्टॉक निर्गमन एवं वापसी खाता')}
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'Issue consumable store items to departments or labs and record unused returns with live on-hand stock updates.',
-              'विभागों या प्रयोगशालाओं को उपभोज्य सामग्री जारी करें और लाइव स्टॉक अपडेट के साथ वापसी दर्ज करें।',
-            )}
-          </p>
+    <VFPageContainer className="overflow-hidden">
+      <VFPageToolbar>
+        <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0">
+          <VFSearchBar
+            size="sm"
+            showShortcut={false}
+            className="sm:w-64 lg:w-72"
+            value={search}
+            onSearch={setSearch}
+            aria-label={t('Search stock issues', 'स्टॉक निर्गमन खोजें')}
+            placeholder={t('Search SKU, item, department, or purpose', 'SKU, सामग्री, विभाग या उद्देश्य खोजें')}
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {filterButtons.map((btn) => (
+              <VFButton
+                key={btn.id}
+                size="sm"
+                className="h-8 rounded-[4px]"
+                variant={statusFilter === btn.id ? 'primary' : 'outline'}
+                onClick={() => setStatusFilter(btn.id)}
+              >
+                {btn.label}
+              </VFButton>
+            ))}
+          </div>
         </div>
-        <VFButton
-          variant="outline"
-          size="sm"
-          disabled={issuesQuery.isFetching}
-          onClick={() => void issuesQuery.refetch()}
-          leftIcon={<RefreshCw size={14} />}
-        >
-          {t('Refresh', 'रीफ़्रेश करें')}
-        </VFButton>
-      </header>
+        <div className="flex items-center gap-2 shrink-0">
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            disabled={issuesQuery.isFetching}
+            onClick={() => void issuesQuery.refetch()}
+            leftIcon={<RefreshCw size={14} />}
+          >
+            {t('Refresh', 'रीफ़्रेश करें')}
+          </VFButton>
+          {canCreate && (
+            <VFButton
+              variant="primary"
+              size="sm"
+              className="h-8 rounded-[4px] font-bold"
+              leftIcon={<Plus size={14} />}
+              onClick={() => {
+                setValidationError(null);
+                issueMutation.reset();
+                setIsCreateOpen(true);
+              }}
+            >
+              {t('Issue Stock', 'स्टॉक जारी करें')}
+            </VFButton>
+          )}
+        </div>
+      </VFPageToolbar>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <VFStatCard
-          title={t('Active Issues', 'सक्रिय निर्गमन')}
-          value={summary?.active_issues ?? 0}
-          accentColor="blue"
-          showTopBar
-          isLoading={issuesQuery.isLoading}
-          icon={<ArrowUpRight size={18} />}
-        />
-        <VFStatCard
-          title={t('Total Units Issued', 'कुल जारी इकाइयाँ')}
-          value={summary?.total_units_issued ?? 0}
-          accentColor="primary"
-          showTopBar
-          isLoading={issuesQuery.isLoading}
-          icon={<Boxes size={18} />}
-        />
-        <VFStatCard
-          title={t('Outstanding Unreturned', 'शेष अवापस इकाइयाँ')}
-          value={summary?.total_units_outstanding ?? 0}
-          accentColor="amber"
-          showTopBar
-          isLoading={issuesQuery.isLoading}
-          icon={<PackageOpen size={18} />}
-        />
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <VFStatCard
+            title={t('Active Issues', 'सक्रिय निर्गमन')}
+            value={summary?.active_issues ?? 0}
+            accentColor="blue"
+            showTopBar
+            isLoading={issuesQuery.isLoading}
+            icon={<ArrowUpRight size={18} />}
+          />
+          <VFStatCard
+            title={t('Total Units Issued', 'कुल जारी इकाइयाँ')}
+            value={summary?.total_units_issued ?? 0}
+            accentColor="primary"
+            showTopBar
+            isLoading={issuesQuery.isLoading}
+            icon={<Boxes size={18} />}
+          />
+          <VFStatCard
+            title={t('Outstanding Unreturned', 'शेष अवापस इकाइयाँ')}
+            value={summary?.total_units_outstanding ?? 0}
+            accentColor="amber"
+            showTopBar
+            isLoading={issuesQuery.isLoading}
+            icon={<PackageOpen size={18} />}
+          />
+        </div>
+
+        <VFCard>
+          {returnMutation.isError && (
+            <p role="alert" className="mb-3 text-xs font-medium text-destructive">
+              {extractApiError(
+                returnMutation.error,
+                t('Unable to record stock return.', 'स्टॉक वापसी दर्ज नहीं हो सकी।'),
+              )}
+            </p>
+          )}
+
+          {issuesQuery.isError ? (
+            <p role="alert" className="p-3 text-sm text-destructive">
+              {t('Could not load stock issue records.', 'स्टॉक निर्गमन खाता लोड नहीं हुआ।')}
+            </p>
+          ) : issuesQuery.isLoading ? (
+            <VFLoadingTable rows={5} cols={6} />
+          ) : !visibleRows.length ? (
+            <VFEmptyState
+              icon={<PackageOpen size={22} />}
+              title={t('No stock issues recorded', 'कोई स्टॉक निर्गमन दर्ज नहीं')}
+              description={t(
+                'Issued consumable stock records for this branch will appear here.',
+                'इस शाखा के लिए जारी उपभोज्य सामग्री के अभिलेख यहाँ दिखाई देंगे।',
+              )}
+            />
+          ) : (
+            <VFTable>
+              <VFTableHead>
+                <tr>
+                  <th className="p-3">{t('Item', 'सामग्री')}</th>
+                  <th className="p-3">{t('Issued To', 'प्राप्तकर्ता')}</th>
+                  <th className="p-3">{t('Issued On', 'तिथि')}</th>
+                  <th className="p-3">{t('Issued / Returned', 'जारी / वापस')}</th>
+                  <th className="p-3">{t('Status', 'स्थिति')}</th>
+                  <th className="p-3 text-right">{t('Record Return', 'वापसी दर्ज करें')}</th>
+                </tr>
+              </VFTableHead>
+              <VFTableBody>
+                {visibleRows.map((row) => {
+                  const inputVal = returnInputs[row.id] ?? String(row.quantity_remaining || 1);
+                  const returningThis = returnMutation.isPending && returnMutation.variables?.id === row.id;
+                  return (
+                    <VFTableRow key={row.id}>
+                      <td className="p-3">
+                        <div className="font-semibold text-foreground">{row.item_name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {row.sku_code} · {t('On hand', 'उपलब्ध')}: {row.item_quantity_on_hand} {row.unit_label}
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <div className="font-medium">{row.issued_to}</div>
+                        {row.purpose && <div className="text-xs text-muted-foreground">{row.purpose}</div>}
+                      </td>
+                      <td className="p-3 text-xs">{row.issued_on}</td>
+                      <td className="p-3">
+                        <span className="font-semibold">
+                          {row.quantity_issued} / {row.quantity_returned} {row.unit_label}
+                        </span>
+                        {row.quantity_remaining > 0 && (
+                          <div className="text-xs text-muted-foreground">
+                            {t('Remaining', 'शेष')}: {row.quantity_remaining}
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-3">{statusBadge(row.status)}</td>
+                      <td className="p-2 text-right">
+                        {row.quantity_remaining > 0 ? (
+                          <form
+                            className="inline-flex items-center gap-1.5"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const qty = Number(inputVal);
+                              if (Number.isInteger(qty) && qty >= 1 && qty <= row.quantity_remaining) {
+                                returnMutation.mutate({ id: row.id, quantity: qty });
+                              }
+                            }}
+                          >
+                            <input
+                              type="number"
+                              min={1}
+                              max={row.quantity_remaining}
+                              required
+                              aria-label={t('Return quantity', 'वापसी मात्रा')}
+                              className={`${FIELD_CLASS} w-20`}
+                              value={inputVal}
+                              onChange={(e) =>
+                                setReturnInputs((prev) => ({ ...prev, [row.id]: e.target.value }))
+                              }
+                            />
+                            <VFButton
+                              type="submit"
+                              size="sm"
+                              variant="outline"
+                              isLoading={returningThis}
+                              disabled={!canEdit || returnMutation.isPending}
+                              leftIcon={<ArrowDownLeft size={13} />}
+                            >
+                              {t('Return', 'वापस')}
+                            </VFButton>
+                          </form>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            {row.returned_at ? row.returned_at.slice(0, 10) : t('Closed', 'पूर्ण')}
+                          </span>
+                        )}
+                      </td>
+                    </VFTableRow>
+                  );
+                })}
+              </VFTableBody>
+            </VFTable>
+          )}
+        </VFCard>
       </div>
 
-      <VFCard title={t('Issue Consumable Stock', 'उपभोज्य स्टॉक जारी करें')}>
+      <VFDrawer
+        isOpen={isCreateOpen}
+        onClose={() => {
+          if (!issueMutation.isPending) setIsCreateOpen(false);
+        }}
+        title={t('Issue Consumable Stock', 'उपभोज्य स्टॉक जारी करें')}
+        description={t(
+          'Issue consumable store items to departments or labs with live on-hand stock updates.',
+          'विभागों या प्रयोगशालाओं को लाइव स्टॉक अपडेट के साथ उपभोज्य सामग्री जारी करें।',
+        )}
+        className="max-w-lg"
+        bodyClassName="p-5"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={issueMutation.isPending}
+              onClick={() => setIsCreateOpen(false)}
+            >
+              {t('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton
+              type="submit"
+              form="stock-issue-form"
+              variant="primary"
+              size="sm"
+              disabled={!canCreate || issueMutation.isPending || !stock.length}
+              isLoading={issueMutation.isPending}
+              leftIcon={<ArrowUpRight size={14} />}
+            >
+              {t('Issue Stock', 'स्टॉक जारी करें')}
+            </VFButton>
+          </div>
+        }
+      >
         {issuesQuery.isSuccess && !stock.length ? (
           <p className="text-sm text-muted-foreground">
             {t(
@@ -219,12 +407,12 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
             )}
           </p>
         ) : (
-          <form onSubmit={handleIssueSubmit} className="space-y-3">
+          <form id="stock-issue-form" onSubmit={handleIssueSubmit} className="space-y-4">
             <fieldset
               disabled={!canCreate || issueMutation.isPending || !stock.length}
-              className="grid grid-cols-1 gap-3 md:grid-cols-12"
+              className="grid grid-cols-1 gap-3.5 sm:grid-cols-2"
             >
-              <label className="grid gap-1 text-xs font-semibold md:col-span-4">
+              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
                 <span>{t('Stock item & available balance *', 'सामग्री और उपलब्ध स्टॉक *')}</span>
                 <select
                   className={FIELD_CLASS}
@@ -244,7 +432,7 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
                 </select>
               </label>
 
-              <label className="grid gap-1 text-xs font-semibold md:col-span-3">
+              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
                 <span>{t('Issued to (Dept / Lab / Staff) *', 'किसे जारी (विभाग / लैब / कर्मचारी) *')}</span>
                 <input
                   className={FIELD_CLASS}
@@ -256,7 +444,7 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
                 />
               </label>
 
-              <label className="grid gap-1 text-xs font-semibold md:col-span-2">
+              <label className="grid gap-1 text-xs font-semibold">
                 <span>
                   {t('Quantity *', 'मात्रा *')}
                   {selectedStock ? ` (max ${selectedStock.quantity_on_hand})` : ''}
@@ -272,7 +460,7 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
                 />
               </label>
 
-              <label className="grid gap-1 text-xs font-semibold md:col-span-3">
+              <label className="grid gap-1 text-xs font-semibold">
                 <span>{t('Issued on', 'जारी तिथि')}</span>
                 <input
                   type="date"
@@ -282,7 +470,7 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
                 />
               </label>
 
-              <label className="grid gap-1 text-xs font-semibold md:col-span-9">
+              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
                 <span>{t('Purpose / Notes', 'उद्देश्य / टिप्पणी')}</span>
                 <input
                   className={FIELD_CLASS}
@@ -292,17 +480,6 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
                   placeholder={t('e.g. Term-2 practical examination supplies', 'जैसे टर्म-2 प्रायोगिक परीक्षा सामग्री')}
                 />
               </label>
-
-              <div className="flex items-end md:col-span-3">
-                <VFButton
-                  type="submit"
-                  className="w-full"
-                  isLoading={issueMutation.isPending}
-                  leftIcon={<ArrowUpRight size={14} />}
-                >
-                  {t('Issue Stock', 'स्टॉक जारी करें')}
-                </VFButton>
-              </div>
             </fieldset>
 
             {(validationError || issueMutation.isError) && (
@@ -316,144 +493,7 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
             )}
           </form>
         )}
-      </VFCard>
-
-      <VFCard>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <input
-            type="search"
-            className={`${FIELD_CLASS} max-w-sm`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label={t('Search stock issues', 'स्टॉक निर्गमन खोजें')}
-            placeholder={t('Search SKU, item, department, or purpose', 'SKU, सामग्री, विभाग या उद्देश्य खोजें')}
-          />
-          <div className="flex flex-wrap items-center gap-1.5">
-            {filterButtons.map((btn) => (
-              <VFButton
-                key={btn.id}
-                size="sm"
-                variant={statusFilter === btn.id ? 'primary' : 'outline'}
-                onClick={() => setStatusFilter(btn.id)}
-              >
-                {btn.label}
-              </VFButton>
-            ))}
-          </div>
-        </div>
-
-        {returnMutation.isError && (
-          <p role="alert" className="mb-3 text-xs font-medium text-destructive">
-            {extractApiError(
-              returnMutation.error,
-              t('Unable to record stock return.', 'स्टॉक वापसी दर्ज नहीं हो सकी।'),
-            )}
-          </p>
-        )}
-
-        {issuesQuery.isError ? (
-          <p role="alert" className="p-3 text-sm text-destructive">
-            {t('Could not load stock issue records.', 'स्टॉक निर्गमन खाता लोड नहीं हुआ।')}
-          </p>
-        ) : issuesQuery.isLoading ? (
-          <VFLoadingTable rows={5} cols={6} />
-        ) : !visibleRows.length ? (
-          <VFEmptyState
-            icon={<PackageOpen size={22} />}
-            title={t('No stock issues recorded', 'कोई स्टॉक निर्गमन दर्ज नहीं')}
-            description={t(
-              'Issued consumable stock records for this branch will appear here.',
-              'इस शाखा के लिए जारी उपभोज्य सामग्री के अभिलेख यहाँ दिखाई देंगे।',
-            )}
-          />
-        ) : (
-          <VFTable>
-            <VFTableHead>
-              <tr>
-                <th className="p-3">{t('Item', 'सामग्री')}</th>
-                <th className="p-3">{t('Issued To', 'प्राप्तकर्ता')}</th>
-                <th className="p-3">{t('Issued On', 'तिथि')}</th>
-                <th className="p-3">{t('Issued / Returned', 'जारी / वापस')}</th>
-                <th className="p-3">{t('Status', 'स्थिति')}</th>
-                <th className="p-3 text-right">{t('Record Return', 'वापसी दर्ज करें')}</th>
-              </tr>
-            </VFTableHead>
-            <VFTableBody>
-              {visibleRows.map((row) => {
-                const inputVal = returnInputs[row.id] ?? String(row.quantity_remaining || 1);
-                const returningThis = returnMutation.isPending && returnMutation.variables?.id === row.id;
-                return (
-                  <VFTableRow key={row.id}>
-                    <td className="p-3">
-                      <div className="font-semibold text-foreground">{row.item_name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {row.sku_code} · {t('On hand', 'उपलब्ध')}: {row.item_quantity_on_hand} {row.unit_label}
-                      </div>
-                    </td>
-                    <td className="p-3">
-                      <div className="font-medium">{row.issued_to}</div>
-                      {row.purpose && <div className="text-xs text-muted-foreground">{row.purpose}</div>}
-                    </td>
-                    <td className="p-3 text-xs">{row.issued_on}</td>
-                    <td className="p-3">
-                      <span className="font-semibold">
-                        {row.quantity_issued} / {row.quantity_returned} {row.unit_label}
-                      </span>
-                      {row.quantity_remaining > 0 && (
-                        <div className="text-xs text-muted-foreground">
-                          {t('Remaining', 'शेष')}: {row.quantity_remaining}
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-3">{statusBadge(row.status)}</td>
-                    <td className="p-2 text-right">
-                      {row.quantity_remaining > 0 ? (
-                        <form
-                          className="inline-flex items-center gap-1.5"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const qty = Number(inputVal);
-                            if (Number.isInteger(qty) && qty >= 1 && qty <= row.quantity_remaining) {
-                              returnMutation.mutate({ id: row.id, quantity: qty });
-                            }
-                          }}
-                        >
-                          <input
-                            type="number"
-                            min={1}
-                            max={row.quantity_remaining}
-                            required
-                            aria-label={t('Return quantity', 'वापसी मात्रा')}
-                            className={`${FIELD_CLASS} w-20`}
-                            value={inputVal}
-                            onChange={(e) =>
-                              setReturnInputs((prev) => ({ ...prev, [row.id]: e.target.value }))
-                            }
-                          />
-                          <VFButton
-                            type="submit"
-                            size="sm"
-                            variant="outline"
-                            isLoading={returningThis}
-                            disabled={!canEdit || returnMutation.isPending}
-                            leftIcon={<ArrowDownLeft size={13} />}
-                          >
-                            {t('Return', 'वापस')}
-                          </VFButton>
-                        </form>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          {row.returned_at ? row.returned_at.slice(0, 10) : t('Closed', 'पूर्ण')}
-                        </span>
-                      )}
-                    </td>
-                  </VFTableRow>
-                );
-              })}
-            </VFTableBody>
-          </VFTable>
-        )}
-      </VFCard>
+      </VFDrawer>
     </VFPageContainer>
   );
 }
