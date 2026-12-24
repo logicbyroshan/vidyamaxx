@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFDatePicker, VFInput, VFPageContainer, VFSelect, VFTable } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFDatePicker, VFInput, VFPageContainer, VFPageToolbar, VFSelect, VFTable } from '@vidyafloww/ui';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
@@ -76,15 +76,18 @@ function Directory({ scope }: { scope: string }) {
   const affiliated =
     draft && draft !== 'graduate' && ['placed', 'studying'].includes(draft.outcome);
   return (
-    <VFPageContainer className="space-y-4">
-      <header className="flex items-center gap-3">
-        <h1 className="mr-auto text-xl font-bold">
-          {hi ? 'पूर्व छात्र और रोज़गार' : 'Alumni and placements'}
-        </h1>
-        <VFButton disabled={!!draft || !list.isSuccess} onClick={() => setDraft('graduate')}>
+    <VFPageContainer className="space-y-3">
+      <VFPageToolbar>
+        <div />
+        <VFButton
+          size="sm"
+          className="h-8 rounded-[4px] font-bold"
+          disabled={!!draft || !list.isSuccess}
+          onClick={() => setDraft('graduate')}
+        >
           {hi ? 'स्नातक दर्ज करें' : 'Record graduation'}
         </VFButton>
-      </header>
+      </VFPageToolbar>
       {draft && (
         <VFCard className="p-4">
           <form

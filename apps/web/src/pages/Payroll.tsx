@@ -20,6 +20,7 @@ import {
   VFCard,
   VFEmptyState,
   VFPageContainer,
+  VFPageToolbar,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -616,26 +617,12 @@ function PayrollLedger() {
   };
 
   return (
-    <VFPageContainer className="space-y-5">
-      {/* Page Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
-              {t('Payroll Ledger', 'वेतन लेजर')}
-            </h1>
-            <VFBadge variant="info">
-              {t('Ledger Only · No Bank Transfers', 'केवल लेजर · कोई बैंक ट्रांसफर नहीं')}
-            </VFBadge>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'Generate monthly branch payslips, record manual earnings and deductions, and finalize locked payroll records.',
-              'मासिक शाखा पेस्लिप तैयार करें, मैनुअल आय और कटौतियाँ दर्ज करें, और वेतन रिकॉर्ड को अंतिम रूप से लॉक करें।',
-            )}
-          </p>
-        </div>
-      </div>
+    <VFPageContainer className="space-y-3">
+      <VFPageToolbar>
+        <VFBadge variant="info" className="rounded-[3px] text-[10px]">
+          {t('Ledger Only · No Bank Transfers', 'केवल लेजर · कोई बैंक ट्रांसफर नहीं')}
+        </VFBadge>
+      </VFPageToolbar>
 
       {/* Status Feedback Banner */}
       {feedback && (

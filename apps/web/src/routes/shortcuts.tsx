@@ -2,6 +2,7 @@ import * as React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
   VFPageContainer,
+  VFPageToolbar,
   VFCard,
   VFButton,
   VFBadge,
@@ -233,55 +234,45 @@ function ShortcutsConfigPage() {
   return (
     <VFPageContainer className="overflow-hidden">
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-      {/* Top Header & Navigation Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-[4px] border border-border/80 bg-white shadow-xs shrink-0">
-        <div className="flex items-center gap-3">
+      {/* Compact h-8 Toolbar */}
+      <VFPageToolbar>
+        <div className="flex items-center gap-2">
           <Link to="/">
             <VFButton
               size="sm"
               variant="outline"
-              className="h-9 px-3 bg-white hover:bg-slate-100 text-foreground border-border cursor-pointer shadow-xs"
-              leftIcon={<ArrowLeft className="h-4 w-4" />}
+              className="h-8 rounded-[4px] bg-white hover:bg-slate-100 text-foreground border-border cursor-pointer"
+              leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
             >
               {t('nav.dashboard')}
             </VFButton>
           </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight">
-                {isHindi ? 'क्विक एक्शन शॉर्टकट्स कस्टमाइज़ करें' : 'Configure Quick Actions'}
-              </h2>
-              <VFBadge variant="primary" className="text-xs font-bold font-mono">
-                {selectedIds.length} / {MAX_SHORTCUTS} {isHindi ? 'एक्टिव' : 'Active'}
-              </VFBadge>
-            </div>
-            <p className="text-xs text-muted-foreground font-medium mt-0.5">
-              {isHindi
-                ? 'अपने मेन डैशबोर्ड के लिए मैक्सिमम 12 क्विक एक्शन शॉर्टकट्स सेलेक्ट और अरेंज करें।'
-                : 'Select and arrange up to 12 quick action shortcuts for your institutional home launchpad.'}
-            </p>
-          </div>
+          <VFBadge variant="primary" className="rounded-[3px] text-[10px] font-bold font-mono">
+            {selectedIds.length} / {MAX_SHORTCUTS} {isHindi ? 'एक्टिव' : 'Active'}
+          </VFBadge>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
+        <div className="flex items-center gap-2 shrink-0">
+          <VFButton
+            size="sm"
+            variant="outline"
             onClick={handleReset}
-            className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1.5 px-3 py-2 rounded-md hover:bg-muted/40 transition-colors border border-transparent hover:border-border cursor-pointer"
+            className="h-8 rounded-[4px]"
+            leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {isHindi ? 'डिफ़ॉल्ट रीसेट करें (12)' : 'Reset Defaults (12)'}
-          </button>
+            {isHindi ? 'डिफ़ॉल्ट रीसेट करें' : 'Reset Defaults'}
+          </VFButton>
           <VFButton
             size="sm"
             onClick={handleSave}
             disabled={isSaving || selectedIds.length === 0}
-            className="h-9 px-4 text-xs font-bold cursor-pointer"
-            leftIcon={<Check className="h-4 w-4" />}
+            className="h-8 rounded-[4px] px-4 text-xs font-bold cursor-pointer"
+            leftIcon={<Check className="h-3.5 w-3.5" />}
           >
             {isSaving ? (isHindi ? 'सेव हो रहा है...' : 'Saving...') : t('action.saveChanges')}
           </VFButton>
         </div>
-      </div>
+      </VFPageToolbar>
 
       {/* Save Notification Banner */}
       {saveToast && (

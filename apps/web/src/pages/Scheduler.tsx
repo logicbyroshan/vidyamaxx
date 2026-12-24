@@ -41,8 +41,7 @@ function Planner({ scope }: { scope: string }) {
   const columns = hi ? ['दिन', 'पीरियड', 'समय', 'विषय', 'शिक्षक', 'कक्ष'] :
     ['Day', 'Period', 'Time', 'Subject', 'Teacher', 'Room'];
   return (
-    <VFPageContainer className="space-y-4">
-      <h1 className="text-xl font-bold">{hi ? 'स्वचालित समय सारणी' : 'Timetable generator'}</h1>
+    <VFPageContainer className="space-y-3">
       <VFCard className="p-4">
         <form onSubmit={(e) => { e.preventDefault(); plan.mutate(undefined); }}>
           <fieldset disabled={plan.isPending} className="space-y-4">
