@@ -43,7 +43,13 @@ export default function Leave() {
   const branch = useGlobalStore((s) => s.activeBranchId);
   const scope = [membership?.id, membership?.school_id, branch, membership?.user_type].join('/');
   return membership?.school_id ? (
-    <Requests key={scope} scope={scope} principal={membership.user_type === 'SCHOOL_ADMIN'} />
+    <Requests
+      key={scope}
+      scope={scope}
+      principal={
+        membership.user_type === 'SCHOOL_ADMIN' || membership.user_type === 'SCHOOL_EXECUTIVE'
+      }
+    />
   ) : null;
 }
 

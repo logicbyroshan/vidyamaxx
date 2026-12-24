@@ -13,7 +13,11 @@ class LeaveRequests(APIView):
     serializer_class = Application
 
     def get(self, request):
-        if request.membership.user_type not in (UserType.STAFF, UserType.SCHOOL_ADMIN):
+        if request.membership.user_type not in (
+            UserType.STAFF,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+        ):
             raise PermissionDenied()
         rows = selectors.visible_leave(request).select_related("employee__user")
         return Response({"results": Application(rows, many=True).data})
@@ -32,7 +36,10 @@ class PrincipalDecision(APIView):
     serializer_class = Decision
 
     def post(self, request, pk):
-        if request.membership.user_type != UserType.SCHOOL_ADMIN:
+        if request.membership.user_type not in (
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+        ):
             raise PermissionDenied()
         payload = Decision(data=request.data)
         payload.is_valid(raise_exception=True)

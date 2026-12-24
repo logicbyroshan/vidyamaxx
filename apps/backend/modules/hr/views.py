@@ -237,15 +237,18 @@ class StaffDossierFieldListCreateView(APIView):
 
 
 class IsSchoolAdminOnly(BasePermission):
-    """Strictly requires an active SCHOOL_ADMIN membership for the active school context."""
+    """Requires an active SCHOOL_ADMIN or SCHOOL_EXECUTIVE membership for the active school context."""
 
-    message = "Only School Administrators can access payroll ledger endpoints."
+    message = "Only School Administrators and Executives can access payroll ledger endpoints."
 
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
         membership = resolve_user_tenant_context(request, require_school=True)
-        return bool(membership and membership.user_type == UserType.SCHOOL_ADMIN)
+        return bool(
+            membership
+            and membership.user_type in (UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE)
+        )
 
 
 def _scope_payroll_queryset(queryset, request):
