@@ -244,7 +244,7 @@ export default function IdCards() {
     if (list.length === 0) return;
     printHtmlViaIframe(
       renderCr80PrintHtml(list, schoolName, activeSession, themeId),
-      `Student ID Cards - Adarsh Pro Panel`,
+      `Identity Cards - Adarsh Pro Panel`,
     );
     if (markPrinted) {
       moveCardsToStage(
@@ -313,7 +313,7 @@ export default function IdCards() {
       const json = await resp.json();
       const mapped = mapAdarshApiPayload(json);
       if (mapped.length === 0) {
-        toast.error(tr('API returned no student ID card records.', 'API से कोई रिकॉर्ड नहीं मिला।'));
+        toast.error(tr('API returned no ID card records.', 'API से कोई रिकॉर्ड नहीं मिला।'));
         return;
       }
       setCards(mapped);
@@ -657,8 +657,8 @@ export default function IdCards() {
         emptyDescription={
           cards.length === 0
             ? tr(
-                'Connect Adarsh Pro Panel API or import its CSV export to load student ID card records.',
-                'छात्र पहचान पत्र लोड करने के लिए Adarsh Pro Panel API जोड़ें या CSV इम्पोर्ट करें।',
+                'Connect Adarsh Pro Panel API or import its CSV export to load identity card records.',
+                'पहचान पत्र लोड करने के लिए Adarsh Pro Panel API जोड़ें या CSV इम्पोर्ट करें।',
               )
             : tr('Move cards into this stage from the previous tab.', 'पिछले चरण से कार्ड इस सूची में स्थानांतरित करें।')
         }
