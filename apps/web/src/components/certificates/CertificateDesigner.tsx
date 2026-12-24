@@ -147,7 +147,6 @@ export function CertificateDesigner({
 
   const showLogo = getEl('el-logo')?.visible ?? true;
   const showMeta = (getEl('el-serial')?.visible ?? true) || (getEl('el-date-top')?.visible ?? true);
-  const showQr = getEl('el-qr')?.visible ?? true;
   const showSign = getEl('el-sign')?.visible ?? true;
 
   const sampleValues: CertificateRenderValues = React.useMemo(
@@ -199,7 +198,11 @@ export function CertificateDesigner({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setDesign((prev) => ({ ...prev, [field]: reader.result }));
+        setDesign((prev) => ({
+          ...prev,
+          [field]: reader.result,
+          ...(field === 'backgroundImage' ? { borderStyle: 'none' as const, presetId: 'custom_image' as const } : {}),
+        }));
       }
     };
     reader.readAsDataURL(file);
@@ -226,20 +229,25 @@ export function CertificateDesigner({
     dragRef.current = null;
   };
 
+  const stripQr = (d: CertificateDesignSchema): CertificateDesignSchema => ({
+    ...d,
+    elements: d.elements.map((el) => (el.kind === 'qr' ? { ...el, visible: false } : el)),
+  });
+
   const handleSave = () => {
     const cleanTitle = title.trim() || `${certType} Certificate`;
     const cleanCode =
       code.trim() ||
       `TMPL-${certType.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8)}-${Date.now().toString().slice(-3)}`;
-    // Persist custom school name inside el-school if changed
-    const nextDesign: CertificateDesignSchema = {
+    // Persist custom school name inside el-school if changed, with QR hidden
+    const nextDesign: CertificateDesignSchema = stripQr({
       ...design,
       elements: design.elements.map((el) =>
         el.id === 'el-school'
           ? { ...el, content: customSchoolName.trim() || '{{school_name}}' }
           : el,
       ),
-    };
+    });
     onSaveTemplate({
       id: activeTemplateId ?? undefined,
       code: cleanCode,
@@ -253,7 +261,7 @@ export function CertificateDesigner({
   const handleExportPng = async () => {
     setExporting(true);
     try {
-      const url = await renderCertificateToPngDataUrl(design, sampleValues, 2);
+      const url = await renderCertificateToPngDataUrl(stripQr(design), sampleValues, 2);
       triggerDataUrlDownload(url, `${(title || certType).replace(/\s+/g, '_')}.png`);
       toast.success(t('PNG downloaded', 'PNG डाउनलोड हो गई'));
     } catch {
@@ -266,7 +274,7 @@ export function CertificateDesigner({
   const handlePrintPdf = async () => {
     setExporting(true);
     try {
-      const url = await renderCertificateToPngDataUrl(design, sampleValues, 2);
+      const url = await renderCertificateToPngDataUrl(stripQr(design), sampleValues, 2);
       const isLand = design.orientation === 'landscape';
       printHtmlViaIframe(
         `<style>@page{size:A4 ${isLand ? 'landscape' : 'portrait'};margin:0;}html,body{margin:0;padding:0;background:#fff;}img{width:100vw;height:100vh;object-fit:contain;display:block;}</style><img src="${url}" alt="${escapeHtml(title || certType)}" />`,
@@ -365,8 +373,60 @@ export function CertificateDesigner({
 
       {/* Simple Form | Drag-to-Move Live Preview */}
       <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-3 overflow-hidden">
-        {/* LEFT: Clean Form Only */}
+        {/* LEFT: Upload Template + Simple Form Only */}
         <div className="xl:col-span-4 min-h-0 overflow-y-auto no-scrollbar rounded-[4px] border border-border bg-white p-4 space-y-3">
+          {/* Primary Action: Upload Own Certificate Template */}
+          <div className="p-3 rounded-[4px] border border-dashed border-slate-300 bg-slate-50/70 space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              {t('Certificate Template Image', 'प्रमाणपत्र टेम्पलेट अपलोड करें')}
+            </p>
+            {design.backgroundImage ? (
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={design.backgroundImage}
+                  alt="Uploaded template"
+                  className="h-12 w-16 rounded-[3px] border border-border object-cover shrink-0 bg-white"
+                />
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <VFButton
+                    variant="outline"
+                    size="sm"
+                    className="h-7 rounded-[3px] text-xs"
+                    leftIcon={<ImagePlus className="h-3 w-3" />}
+                    onClick={() => bgInputRef.current?.click()}
+                  >
+                    {t('Replace', 'बदलें')}
+                  </VFButton>
+                  <VFButton
+                    variant="outline"
+                    size="sm"
+                    className="h-7 rounded-[3px] text-xs text-destructive"
+                    onClick={() =>
+                      setDesign((prev) => ({
+                        ...prev,
+                        backgroundImage: undefined,
+                        borderStyle: 'double',
+                        presetId: 'classic_gold',
+                      }))
+                    }
+                  >
+                    {t('Remove', 'हटाएँ')}
+                  </VFButton>
+                </div>
+              </div>
+            ) : (
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="w-full h-8 rounded-[4px] font-semibold"
+                leftIcon={<ImagePlus className="h-3.5 w-3.5" />}
+                onClick={() => bgInputRef.current?.click()}
+              >
+                {t('Upload Template (PNG / JPG)', 'टेम्पलेट अपलोड करें (PNG / JPG)')}
+              </VFButton>
+            )}
+          </div>
+
           <VFInput
             label={t('School Name', 'विद्यालय का नाम')}
             value={customSchoolName}
@@ -451,23 +511,33 @@ export function CertificateDesigner({
             onChange={(e) => updateEl('el-sign', { content: e.target.value })}
           />
 
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
+          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-border">
             <VFCheckbox label={t('Logo', 'लोगो')} checked={showLogo} onChange={() => updateEl('el-logo', { visible: !showLogo })} />
             <VFCheckbox label={t('Serial & Date', 'सीरियल व तिथि')} checked={showMeta} onChange={toggleMeta} />
-            <VFCheckbox label={t('Verify Code', 'सत्यापन कोड')} checked={showQr} onChange={() => updateEl('el-qr', { visible: !showQr })} />
             <VFCheckbox label={t('Signature', 'हस्ताक्षर')} checked={showSign} onChange={() => updateEl('el-sign', { visible: !showSign })} />
           </div>
 
-          <div className="grid grid-cols-3 gap-2 pt-1">
-            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px] text-xs px-2" leftIcon={<Upload className="h-3 w-3" />} onClick={() => logoInputRef.current?.click()}>
-              {t('Logo', 'लोगो')}
-            </VFButton>
-            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px] text-xs px-2" leftIcon={<Upload className="h-3 w-3" />} onClick={() => sigInputRef.current?.click()}>
-              {t('Sign', 'हस्ताक्षर')}
-            </VFButton>
-            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px] text-xs px-2" leftIcon={<ImagePlus className="h-3 w-3" />} onClick={() => bgInputRef.current?.click()}>
-              {t('BG', 'बैकग्राउंड')}
-            </VFButton>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="flex gap-1">
+              <VFButton variant="outline" size="sm" className="flex-1 h-8 rounded-[4px] text-xs px-2" leftIcon={<Upload className="h-3 w-3" />} onClick={() => logoInputRef.current?.click()}>
+                {design.logoImage ? t('Change Logo', 'लोगो बदलें') : t('Upload Logo', 'लोगो अपलोड')}
+              </VFButton>
+              {design.logoImage && (
+                <VFButton variant="outline" size="sm" className="h-8 w-8 p-0 rounded-[4px] text-destructive" onClick={() => setDesign((p) => ({ ...p, logoImage: undefined }))}>
+                  <Trash2 className="h-3 w-3" />
+                </VFButton>
+              )}
+            </div>
+            <div className="flex gap-1">
+              <VFButton variant="outline" size="sm" className="flex-1 h-8 rounded-[4px] text-xs px-2" leftIcon={<Upload className="h-3 w-3" />} onClick={() => sigInputRef.current?.click()}>
+                {design.signatureImage ? t('Change Sign', 'हस्ताक्षर बदलें') : t('Upload Sign', 'हस्ताक्षर अपलोड')}
+              </VFButton>
+              {design.signatureImage && (
+                <VFButton variant="outline" size="sm" className="h-8 w-8 p-0 rounded-[4px] text-destructive" onClick={() => setDesign((p) => ({ ...p, signatureImage: undefined }))}>
+                  <Trash2 className="h-3 w-3" />
+                </VFButton>
+              )}
+            </div>
           </div>
         </div>
 
@@ -497,11 +567,13 @@ export function CertificateDesigner({
                 <img src={design.backgroundImage} alt="Background" className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
               )}
 
-              {/* Subtle formal border */}
-              <div className="absolute inset-[3%] border-4 border-double pointer-events-none" style={{ borderColor: design.primaryColor }} />
+              {/* Subtle formal border (hidden automatically when a custom template image is uploaded) */}
+              {!design.backgroundImage && (
+                <div className="absolute inset-[3%] border-4 border-double pointer-events-none" style={{ borderColor: design.primaryColor }} />
+              )}
 
               {design.elements
-                .filter((el) => el.visible)
+                .filter((el) => el.visible && el.kind !== 'qr')
                 .map((el) => {
                   const text = interpolateCertText(el.content, sampleValues);
                   return (
