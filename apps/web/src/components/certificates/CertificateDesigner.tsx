@@ -8,10 +8,10 @@ import {
   cn,
 } from '@vidyafloww/ui';
 import {
-  Check,
   Download,
   FilePlus2,
   ImagePlus,
+  Move,
   Printer,
   Save,
   Trash2,
@@ -20,11 +20,9 @@ import {
 import { toast } from 'sonner';
 import {
   buildVerificationMatrix,
-  CERTIFICATE_PRESETS,
   type CertificateDesignSchema,
-  type CertificatePresetId,
+  type CertificateFontFamily,
   type CertificateRenderValues,
-  createDefaultDesign,
   getFontCss,
   interpolateCertText,
   PLACEHOLDER_TOKENS,
@@ -58,8 +56,6 @@ interface CertificateDesignerProps {
   onDeleteTemplate?: (id: string) => void;
 }
 
-const COLOR_SWATCHES = ['#b45309', '#c2410c', '#1d4ed8', '#0f766e', '#0f172a', '#7c3aed', '#be123c'];
-
 export function VerificationCodeSvg({
   code,
   size = 64,
@@ -89,9 +85,8 @@ export function VerificationCodeSvg({
 }
 
 /**
- * Ready-to-use Certificate Template Studio:
- * Pick a polished template -> edit simple wording, logo & signature -> Save / PNG / Print A4.
- * No complicated drag-and-drop canvas or pixel sliders needed.
+ * Simple Certificate Form + Gentle Drag-to-Move Preview.
+ * Fill school name, title, wording, font, logo & signature -> drag items directly on the preview.
  */
 export function CertificateDesigner({
   schoolName,
@@ -114,7 +109,7 @@ export function CertificateDesigner({
   const [title, setTitle] = React.useState(initialMeta.title);
   const [code, setCode] = React.useState(initialMeta.code);
   const [certType, setCertType] = React.useState(initialMeta.certificate_type);
-  const [showPlaceholders, setShowPlaceholders] = React.useState(false);
+  const [customSchoolName, setCustomSchoolName] = React.useState(schoolName);
   const [exporting, setExporting] = React.useState(false);
 
   React.useEffect(() => {
@@ -122,20 +117,30 @@ export function CertificateDesigner({
     setTitle(initialMeta.title);
     setCode(initialMeta.code);
     setCertType(initialMeta.certificate_type);
-  }, [activeTemplateId, initialDesign, initialMeta.title, initialMeta.code, initialMeta.certificate_type]);
+    setCustomSchoolName(schoolName);
+  }, [activeTemplateId, initialDesign, initialMeta.title, initialMeta.code, initialMeta.certificate_type, schoolName]);
 
+  const previewRef = React.useRef<HTMLDivElement | null>(null);
   const bgInputRef = React.useRef<HTMLInputElement | null>(null);
   const logoInputRef = React.useRef<HTMLInputElement | null>(null);
   const sigInputRef = React.useRef<HTMLInputElement | null>(null);
+  const dragRef = React.useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    origXPct: number;
+    origYPct: number;
+  } | null>(null);
 
   const getEl = (id: string) => design.elements.find((e) => e.id === id);
-  const updateEl = (id: string, patch: { content?: string; visible?: boolean }) => {
+  const updateEl = (id: string, patch: { content?: string; visible?: boolean; xPct?: number; yPct?: number }) => {
     setDesign((prev) => ({
       ...prev,
       elements: prev.elements.map((el) => (el.id === id ? { ...el, ...patch } : el)),
     }));
   };
 
+  const mainFont: CertificateFontFamily = getEl('el-body')?.fontFamily ?? 'georgia';
   const subtitleText = getEl('el-subtitle')?.content ?? 'This is proudly presented to';
   const bodyText = getEl('el-body')?.content ?? '';
   const signText = getEl('el-sign')?.content ?? 'Principal / Authorized Signatory';
@@ -147,7 +152,7 @@ export function CertificateDesigner({
 
   const sampleValues: CertificateRenderValues = React.useMemo(
     () => ({
-      school_name: schoolName,
+      school_name: customSchoolName || schoolName,
       certificate_type: certType,
       recipient_name: 'Aarav Sharma',
       recipient_code: 'ADM-2026-101',
@@ -157,39 +162,21 @@ export function CertificateDesigner({
       reason: 'Academic Excellence & Good Conduct',
       verification_hash: 'VF-9A4C2F18B0',
     }),
-    [schoolName, certType],
+    [customSchoolName, schoolName, certType],
   );
 
-  const applyPreset = (presetId: CertificatePresetId) => {
-    const fresh = createDefaultDesign(presetId, design.orientation);
-    setDesign((prev) => ({
-      ...fresh,
-      backgroundImage: presetId === 'custom_image' ? prev.backgroundImage : undefined,
-      logoImage: prev.logoImage,
-      signatureImage: prev.signatureImage,
-      elements: fresh.elements.map((el) => {
-        const old = prev.elements.find((o) => o.id === el.id);
-        if (!old) return el;
-        // Preserve user's edited wording & visibility when switching templates
-        if (['el-subtitle', 'el-body', 'el-sign'].includes(el.id)) {
-          return { ...el, content: old.content, visible: old.visible };
-        }
-        return { ...el, visible: old.visible };
-      }),
-    }));
-  };
-
-  const applyAccentColor = (hex: string) => {
+  const applyFontAll = (fontFamily: CertificateFontFamily) => {
     setDesign((prev) => ({
       ...prev,
-      accentColor: hex,
       elements: prev.elements.map((el) =>
-        el.id === 'el-title' || el.id === 'el-logo' ? { ...el, color: hex } : el,
+        el.kind === 'qr' || el.id === 'el-serial' || el.id === 'el-date-top'
+          ? el
+          : { ...el, fontFamily },
       ),
     }));
   };
 
-  const toggleMetaVisibility = () => {
+  const toggleMeta = () => {
     const next = !showMeta;
     setDesign((prev) => ({
       ...prev,
@@ -212,16 +199,31 @@ export function CertificateDesigner({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setDesign((prev) => ({
-          ...prev,
-          [field]: reader.result,
-          ...(field === 'backgroundImage'
-            ? { presetId: 'custom_image' as const, borderStyle: 'none' as const }
-            : {}),
-        }));
+        setDesign((prev) => ({ ...prev, [field]: reader.result }));
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const onDragStart = (e: React.PointerEvent, id: string, origXPct: number, origYPct: number) => {
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragRef.current = { id, startX: e.clientX, startY: e.clientY, origXPct, origYPct };
+  };
+
+  const onDragMove = (e: React.PointerEvent) => {
+    const dr = dragRef.current;
+    const rect = previewRef.current?.getBoundingClientRect();
+    if (!dr || !rect) return;
+    const dxPct = ((e.clientX - dr.startX) / rect.width) * 100;
+    const dyPct = ((e.clientY - dr.startY) / rect.height) * 100;
+    const xPct = Math.max(0, Math.min(92, Math.round((dr.origXPct + dxPct) * 2) / 2));
+    const yPct = Math.max(0, Math.min(92, Math.round((dr.origYPct + dyPct) * 2) / 2));
+    updateEl(dr.id, { xPct, yPct });
+  };
+
+  const onDragEnd = () => {
+    dragRef.current = null;
   };
 
   const handleSave = () => {
@@ -229,12 +231,21 @@ export function CertificateDesigner({
     const cleanCode =
       code.trim() ||
       `TMPL-${certType.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8)}-${Date.now().toString().slice(-3)}`;
+    // Persist custom school name inside el-school if changed
+    const nextDesign: CertificateDesignSchema = {
+      ...design,
+      elements: design.elements.map((el) =>
+        el.id === 'el-school'
+          ? { ...el, content: customSchoolName.trim() || '{{school_name}}' }
+          : el,
+      ),
+    };
     onSaveTemplate({
       id: activeTemplateId ?? undefined,
       code: cleanCode,
       title: cleanTitle,
       certificate_type: certType,
-      template_html: serializeTemplateDesign(design),
+      template_html: serializeTemplateDesign(nextDesign),
       design_lab_template_id: design.presetId,
     });
   };
@@ -259,7 +270,7 @@ export function CertificateDesigner({
       const isLand = design.orientation === 'landscape';
       printHtmlViaIframe(
         `<style>@page{size:A4 ${isLand ? 'landscape' : 'portrait'};margin:0;}html,body{margin:0;padding:0;background:#fff;}img{width:100vw;height:100vh;object-fit:contain;display:block;}</style><img src="${url}" alt="${escapeHtml(title || certType)}" />`,
-        `${title || certType} - ${schoolName}`,
+        `${title || certType} - ${sampleValues.school_name}`,
       );
     } catch {
       toast.error(t('Could not prepare print.', 'प्रिंट तैयार नहीं हो सका।'));
@@ -272,7 +283,7 @@ export function CertificateDesigner({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-      {/* Clean Top Bar */}
+      {/* Simple Top Bar — every control locked to h-8 */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[4px] border border-border bg-white shrink-0">
         <div className="flex flex-wrap items-center gap-2">
           <VFSelect
@@ -285,7 +296,7 @@ export function CertificateDesigner({
             className="w-[220px] h-8 text-xs"
             wrapperClassName="w-[220px]"
             options={[
-              { value: '', label: t('New Unsaved Template', 'नया असहेजा टेम्पलेट') },
+              { value: '', label: t('New Certificate', 'नया प्रमाणपत्र') },
               ...templates.map((tmpl) => ({
                 value: tmpl.id || '',
                 label: `${tmpl.title} (${tmpl.certificate_type})`,
@@ -305,7 +316,7 @@ export function CertificateDesigner({
             <VFButton
               variant="outline"
               size="sm"
-              className="h-8 px-2 rounded-[4px] text-destructive"
+              className="h-8 w-8 p-0 rounded-[4px] text-destructive"
               onClick={() => onDeleteTemplate(activeTemplateId)}
               aria-label={t('Delete template', 'टेम्पलेट हटाएँ')}
             >
@@ -342,374 +353,212 @@ export function CertificateDesigner({
             leftIcon={<Save className="h-3.5 w-3.5" />}
             onClick={handleSave}
           >
-            {saving ? t('Saving...', 'सेव हो रहा है...') : t('Save Template', 'टेम्पलेट सेव करें')}
+            {saving ? t('Saving...', 'सेव हो रहा है...') : t('Save', 'सेव करें')}
           </VFButton>
         </div>
       </div>
 
-      {/* Hidden upload inputs */}
+      {/* Hidden uploaders */}
       <input ref={bgInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => readImageFile(e, 'backgroundImage')} />
       <input ref={logoInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => readImageFile(e, 'logoImage')} />
       <input ref={sigInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => readImageFile(e, 'signatureImage')} />
 
-      {/* Simple Split Workspace: Ready Template Form | Live A4 Preview */}
+      {/* Simple Form | Drag-to-Move Live Preview */}
       <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-3 overflow-hidden">
-        {/* LEFT: Simple Form */}
-        <div className="xl:col-span-5 min-h-0 overflow-y-auto no-scrollbar rounded-[4px] border border-border bg-white p-4 space-y-4">
-          {/* 1. Pick Ready Template */}
-          <div className="space-y-2">
-            <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
-              {t('1. Choose a Template', '1. टेम्पलेट चुनें')}
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {CERTIFICATE_PRESETS.map((preset) => {
-                const active = design.presetId === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => applyPreset(preset.id)}
-                    className={cn(
-                      'text-left p-2.5 rounded-[4px] border flex items-center gap-2.5 cursor-pointer transition-colors',
-                      active
-                        ? 'border-orange-400 bg-orange-50/70'
-                        : 'border-border bg-white hover:border-slate-400',
-                    )}
-                  >
-                    <div
-                      className="h-9 w-12 rounded-[2px] border border-slate-300 shrink-0"
-                      style={{
-                        backgroundColor: preset.backgroundColor,
-                        borderTop: `4px solid ${preset.accentColor}`,
-                      }}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-foreground truncate flex items-center justify-between gap-1">
-                        <span className="truncate">{hi ? preset.nameHi : preset.name}</span>
-                        {active && <Check className="h-3.5 w-3.5 text-orange-700 shrink-0" />}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground truncate">{preset.tagline}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+        {/* LEFT: Clean Form Only */}
+        <div className="xl:col-span-4 min-h-0 overflow-y-auto no-scrollbar rounded-[4px] border border-border bg-white p-4 space-y-3">
+          <VFInput
+            label={t('School Name', 'विद्यालय का नाम')}
+            value={customSchoolName}
+            onChange={(e) => setCustomSchoolName(e.target.value)}
+            placeholder="VidyaFloww Academy"
+          />
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="inline-flex h-8 rounded-[4px] border border-border bg-slate-100 p-0.5 gap-0.5">
-                {(['landscape', 'portrait'] as const).map((o) => (
-                  <button
-                    key={o}
-                    type="button"
-                    onClick={() => setDesign((prev) => ({ ...prev, orientation: o }))}
-                    className={cn(
-                      'h-7 px-3 rounded-[3px] text-xs font-bold cursor-pointer',
-                      design.orientation === o
-                        ? 'bg-white text-foreground shadow-xs'
-                        : 'text-muted-foreground',
-                    )}
-                  >
-                    {o === 'landscape' ? t('Landscape', 'क्षैतिज') : t('Portrait', 'लंबवत')}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                {COLOR_SWATCHES.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    onClick={() => applyAccentColor(hex)}
-                    style={{ backgroundColor: hex }}
-                    className={cn(
-                      'h-5 w-5 rounded-[3px] border cursor-pointer',
-                      design.accentColor === hex ? 'border-slate-900 scale-110' : 'border-white',
-                    )}
-                    aria-label={`Accent ${hex}`}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Edit Certificate Wording */}
-          <div className="space-y-3 pt-3 border-t border-border">
-            <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
-              {t('2. Certificate Content', '2. प्रमाणपत्र विवरण')}
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <VFInput
-                label={t('Template Name', 'टेम्पलेट का नाम')}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Classic Bonafide Certificate"
-              />
-              <VFSelect
-                label={t('Certificate Type', 'प्रकार')}
-                value={certType}
-                onChange={(e) => setCertType(String(e.target.value))}
-                options={certificateTypes.map((ct) => ({ value: ct, label: ct }))}
-              />
-            </div>
-
+          <div className="grid grid-cols-2 gap-2.5">
             <VFInput
-              label={t('Heading Line', 'शीर्षक पंक्ति')}
-              value={subtitleText}
-              onChange={(e) => updateEl('el-subtitle', { content: e.target.value })}
-              placeholder="This is proudly presented to"
+              label={t('Template Name', 'टेम्पलेट नाम')}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Bonafide Form"
             />
-
-            <div className="space-y-1.5">
-              <VFTextarea
-                label={t('Body Wording', 'मुख्य संदेश')}
-                value={bodyText}
-                onChange={(e) => updateEl('el-body', { content: e.target.value })}
-                rows={3}
-                className="text-xs"
-              />
-              <div className="flex flex-wrap gap-1">
-                {PLACEHOLDER_TOKENS.slice(0, 6).map((tok) => (
-                  <button
-                    key={tok.token}
-                    type="button"
-                    onClick={() => updateEl('el-body', { content: `${bodyText} ${tok.token}`.trim() })}
-                    className="px-1.5 py-0.5 rounded-[3px] border border-border bg-slate-50 hover:bg-slate-100 text-[10px] font-mono text-foreground cursor-pointer"
-                  >
-                    {tok.token}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <VFInput
-              label={t('Signatory Title', 'हस्ताक्षरकर्ता पद')}
-              value={signText}
-              onChange={(e) => updateEl('el-sign', { content: e.target.value })}
-              placeholder="Principal / Authorized Signatory"
+            <VFSelect
+              label={t('Type', 'प्रकार')}
+              value={certType}
+              onChange={(e) => setCertType(String(e.target.value))}
+              options={certificateTypes.map((ct) => ({ value: ct, label: ct }))}
             />
           </div>
 
-          {/* 3. Display Options & Uploads */}
-          <div className="space-y-3 pt-3 border-t border-border">
-            <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
-              {t('3. Logo, Signature & Options', '3. लोगो, हस्ताक्षर व विकल्प')}
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <VFCheckbox
-                label={t('Show School Logo', 'लोगो दिखाएँ')}
-                checked={showLogo}
-                onChange={() => updateEl('el-logo', { visible: !showLogo })}
-              />
-              <VFCheckbox
-                label={t('Serial & Issue Date', 'सीरियल व तिथि')}
-                checked={showMeta}
-                onChange={toggleMetaVisibility}
-              />
-              <VFCheckbox
-                label={t('Verification Code', 'सत्यापन कोड')}
-                checked={showQr}
-                onChange={() => updateEl('el-qr', { visible: !showQr })}
-              />
-              <VFCheckbox
-                label={t('Signature Line', 'हस्ताक्षर रेखा')}
-                checked={showSign}
-                onChange={() => updateEl('el-sign', { visible: !showSign })}
-              />
-            </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <VFSelect
+              label={t('Font Style', 'फ़ॉन्ट')}
+              value={mainFont}
+              onChange={(e) => applyFontAll(String(e.target.value) as CertificateFontFamily)}
+              options={[
+                { value: 'georgia', label: 'Classic Georgia' },
+                { value: 'serif', label: 'Times Serif' },
+                { value: 'sans', label: 'Modern Mukta' },
+                { value: 'mono', label: 'Monospace' },
+              ]}
+            />
+            <VFSelect
+              label={t('Page Orientation', 'पृष्ठ दिशा')}
+              value={design.orientation}
+              onChange={(e) =>
+                setDesign((p) => ({
+                  ...p,
+                  orientation: String(e.target.value) as 'landscape' | 'portrait',
+                }))
+              }
+              options={[
+                { value: 'landscape', label: t('Landscape A4', 'क्षैतिज A4') },
+                { value: 'portrait', label: t('Portrait A4', 'लंबवत A4') },
+              ]}
+            />
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <VFButton
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-[4px] text-xs"
-                leftIcon={<Upload className="h-3.5 w-3.5" />}
-                onClick={() => logoInputRef.current?.click()}
-              >
-                {design.logoImage ? t('Change Logo', 'लोगो बदलें') : t('School Logo', 'स्कूल लोगो')}
-              </VFButton>
-              <VFButton
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-[4px] text-xs"
-                leftIcon={<Upload className="h-3.5 w-3.5" />}
-                onClick={() => sigInputRef.current?.click()}
-              >
-                {design.signatureImage ? t('Change Sign', 'हस्ताक्षर बदलें') : t('Signature', 'हस्ताक्षर')}
-              </VFButton>
-              <VFButton
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-[4px] text-xs"
-                leftIcon={<ImagePlus className="h-3.5 w-3.5" />}
-                onClick={() => bgInputRef.current?.click()}
-              >
-                {design.backgroundImage ? t('Change BG', 'BG बदलें') : t('Custom BG', 'कस्टम BG')}
-              </VFButton>
+          <VFInput
+            label={t('Heading Line', 'शीर्षक पंक्ति')}
+            value={subtitleText}
+            onChange={(e) => updateEl('el-subtitle', { content: e.target.value })}
+          />
+
+          <div className="space-y-1.5">
+            <VFTextarea
+              label={t('Certificate Wording', 'प्रमाणपत्र संदेश')}
+              value={bodyText}
+              onChange={(e) => updateEl('el-body', { content: e.target.value })}
+              rows={3}
+              className="text-xs"
+            />
+            <div className="flex flex-wrap gap-1">
+              {PLACEHOLDER_TOKENS.slice(0, 5).map((tok) => (
+                <button
+                  key={tok.token}
+                  type="button"
+                  onClick={() => updateEl('el-body', { content: `${bodyText} ${tok.token}`.trim() })}
+                  className="px-1.5 py-0.5 rounded-[3px] border border-border bg-slate-50 hover:bg-slate-100 text-[10px] font-mono text-foreground cursor-pointer"
+                >
+                  {tok.token}
+                </button>
+              ))}
             </div>
+          </div>
+
+          <VFInput
+            label={t('Signatory Title', 'हस्ताक्षरकर्ता')}
+            value={signText}
+            onChange={(e) => updateEl('el-sign', { content: e.target.value })}
+          />
+
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
+            <VFCheckbox label={t('Logo', 'लोगो')} checked={showLogo} onChange={() => updateEl('el-logo', { visible: !showLogo })} />
+            <VFCheckbox label={t('Serial & Date', 'सीरियल व तिथि')} checked={showMeta} onChange={toggleMeta} />
+            <VFCheckbox label={t('Verify Code', 'सत्यापन कोड')} checked={showQr} onChange={() => updateEl('el-qr', { visible: !showQr })} />
+            <VFCheckbox label={t('Signature', 'हस्ताक्षर')} checked={showSign} onChange={() => updateEl('el-sign', { visible: !showSign })} />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px] text-xs px-2" leftIcon={<Upload className="h-3 w-3" />} onClick={() => logoInputRef.current?.click()}>
+              {t('Logo', 'लोगो')}
+            </VFButton>
+            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px] text-xs px-2" leftIcon={<Upload className="h-3 w-3" />} onClick={() => sigInputRef.current?.click()}>
+              {t('Sign', 'हस्ताक्षर')}
+            </VFButton>
+            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px] text-xs px-2" leftIcon={<ImagePlus className="h-3 w-3" />} onClick={() => bgInputRef.current?.click()}>
+              {t('BG', 'बैकग्राउंड')}
+            </VFButton>
           </div>
         </div>
 
-        {/* RIGHT: Clean Live Ready-to-Print A4 Certificate Preview */}
-        <div className="xl:col-span-7 min-h-0 flex flex-col rounded-[4px] border border-border bg-slate-100/90 overflow-hidden">
-          <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between gap-2 text-[11px] shrink-0">
-            <span className="font-bold uppercase tracking-wider text-slate-700">
-              {t('Live Certificate Preview', 'लाइव प्रमाणपत्र प्रीव्यू')} · A4 {isLandscape ? t('Landscape', 'क्षैतिज') : t('Portrait', 'लंबवत')}
+        {/* RIGHT: Live Preview — drag logo, text, QR, or signature directly to move */}
+        <div className="xl:col-span-8 min-h-0 flex flex-col rounded-[4px] border border-border bg-slate-100/90 overflow-hidden">
+          <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between text-[11px] shrink-0">
+            <span className="flex items-center gap-1.5 font-bold text-slate-700">
+              <Move className="h-3.5 w-3.5 text-primary" />
+              {t('Drag logo, text, or signature to adjust position', 'लोगो, टेक्स्ट या हस्ताक्षर को खींचकर व्यवस्थित करें')}
             </span>
-            <button
-              type="button"
-              onClick={() => setShowPlaceholders((p) => !p)}
-              className={cn(
-                'h-6 px-2.5 rounded-[3px] border text-[10px] font-bold cursor-pointer',
-                showPlaceholders
-                  ? 'bg-orange-50 border-orange-300 text-orange-800'
-                  : 'bg-white border-border text-muted-foreground',
-              )}
-            >
-              {showPlaceholders ? t('Showing Placeholders', 'प्लेसहोल्डर दिख रहे') : t('Sample Student Preview', 'उदाहरण प्रीव्यू')}
-            </button>
+            <span className="font-mono text-muted-foreground">A4 {isLandscape ? 'Landscape' : 'Portrait'}</span>
           </div>
 
           <div className="flex-1 min-h-0 overflow-auto no-scrollbar p-5 flex items-center justify-center">
             <div
+              ref={previewRef}
               style={{
                 backgroundColor: design.backgroundColor,
                 aspectRatio: isLandscape ? '1123 / 794' : '794 / 1123',
               }}
               className={cn(
-                'relative w-full shadow-md overflow-hidden select-none',
-                isLandscape ? 'max-w-[760px]' : 'max-w-[490px]',
+                'relative w-full shadow-md select-none overflow-hidden',
+                isLandscape ? 'max-w-[780px]' : 'max-w-[500px]',
               )}
             >
               {design.backgroundImage && (
-                <img
-                  src={design.backgroundImage}
-                  alt="Background"
-                  className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-                />
+                <img src={design.backgroundImage} alt="Background" className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
               )}
 
-              {/* Borders matching canvas renderer */}
-              {design.borderStyle === 'ornate' && (
-                <>
-                  <div className="absolute inset-[2.5%] pointer-events-none" style={{ border: `4px solid ${design.accentColor}` }} />
-                  <div className="absolute inset-[4%] pointer-events-none" style={{ border: `1.5px solid ${design.primaryColor}` }} />
-                </>
-              )}
-              {design.borderStyle === 'double' && (
-                <div className="absolute inset-[3%] pointer-events-none border-4 border-double" style={{ borderColor: design.primaryColor }} />
-              )}
-              {design.borderStyle === 'solid' && (
-                <>
-                  <div className="absolute top-0 left-0 right-0 h-[2.2%] pointer-events-none" style={{ backgroundColor: design.primaryColor }} />
-                  <div className="absolute top-[2.2%] left-0 right-0 h-[0.7%] pointer-events-none" style={{ backgroundColor: design.accentColor }} />
-                  <div className="absolute top-[4.5%] left-[2.2%] right-[2.2%] bottom-[3%] border border-slate-300 pointer-events-none" />
-                </>
-              )}
-              {design.borderStyle === 'minimal' && (
-                <div className="absolute inset-[3.5%] pointer-events-none border" style={{ borderColor: design.accentColor }} />
-              )}
+              {/* Subtle formal border */}
+              <div className="absolute inset-[3%] border-4 border-double pointer-events-none" style={{ borderColor: design.primaryColor }} />
 
-              {/* Balanced Ready-Made Content */}
-              <div className="relative z-10 h-full w-full flex flex-col justify-between p-[8%]">
-                {/* Top Meta Row */}
-                <div className="flex items-start justify-between gap-2 text-[10px] font-mono font-bold text-slate-600 min-h-[16px]">
-                  {showMeta ? (
-                    <>
-                      <span>Serial: {showPlaceholders ? '{{serial_number}}' : sampleValues.serial_number}</span>
-                      <span>Date: {showPlaceholders ? '{{issue_date}}' : sampleValues.issue_date}</span>
-                    </>
-                  ) : null}
-                </div>
-
-                {/* Center Body */}
-                <div className="text-center space-y-2 my-auto px-4">
-                  {showLogo && (
-                    <div className="flex justify-center mb-1">
-                      {design.logoImage ? (
-                        <img src={design.logoImage} alt="Logo" className="h-10 object-contain" />
-                      ) : (
-                        <div
-                          className="h-9 w-12 border-2 font-black text-xs tracking-widest flex items-center justify-center"
-                          style={{ borderColor: design.accentColor, color: design.accentColor }}
-                        >
-                          {schoolName.slice(0, 2).toUpperCase()}
+              {design.elements
+                .filter((el) => el.visible)
+                .map((el) => {
+                  const text = interpolateCertText(el.content, sampleValues);
+                  return (
+                    <div
+                      key={el.id}
+                      onPointerDown={(e) => onDragStart(e, el.id, el.xPct, el.yPct)}
+                      onPointerMove={onDragMove}
+                      onPointerUp={onDragEnd}
+                      style={{
+                        left: `${el.xPct}%`,
+                        top: `${el.yPct}%`,
+                        width: `${el.widthPct}%`,
+                        transform: el.kind === 'logo' ? 'translateX(-50%)' : undefined,
+                        fontFamily: getFontCss(el.fontFamily),
+                        color: el.color,
+                        fontWeight: el.fontWeight,
+                        fontStyle: el.fontStyle,
+                        textAlign: el.align,
+                        fontSize: `${Math.max(8, el.fontSize * (isLandscape ? 0.72 : 0.65))}px`,
+                      }}
+                      className="absolute cursor-move hover:border hover:border-dashed hover:border-slate-400 leading-snug"
+                    >
+                      {el.kind === 'logo' ? (
+                        design.logoImage ? (
+                          <img src={design.logoImage} alt="Logo" className="w-full h-10 object-contain mx-auto pointer-events-none" />
+                        ) : (
+                          <div
+                            className="w-full py-1.5 border font-black text-[10px] tracking-widest flex items-center justify-center"
+                            style={{ borderColor: design.accentColor, color: design.accentColor }}
+                          >
+                            {sampleValues.school_name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )
+                      ) : el.kind === 'qr' ? (
+                        <div className="inline-flex flex-col items-center">
+                          <VerificationCodeSvg code={sampleValues.verification_hash} size={isLandscape ? 58 : 50} />
+                          <span className="font-mono text-[8px] font-bold text-slate-700 mt-0.5">
+                            {sampleValues.verification_hash}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                  )}
-
-                  <p
-                    style={{
-                      fontFamily: getFontCss(design.presetId === 'classic_gold' || design.presetId === 'minimal_ivory' ? 'georgia' : 'sans'),
-                      color: design.primaryColor,
-                    }}
-                    className={cn('font-black uppercase tracking-wide leading-tight', isLandscape ? 'text-xl' : 'text-lg')}
-                  >
-                    {schoolName}
-                  </p>
-
-                  <p
-                    style={{ color: design.accentColor }}
-                    className="text-xs font-extrabold uppercase tracking-[0.2em]"
-                  >
-                    {certType} Certificate
-                  </p>
-
-                  <p
-                    style={{ fontFamily: getFontCss('georgia') }}
-                    className="text-xs italic text-slate-600 pt-2"
-                  >
-                    {subtitleText}
-                  </p>
-
-                  <p
-                    style={{ fontFamily: getFontCss('georgia'), color: design.primaryColor }}
-                    className={cn('font-black leading-tight pt-0.5', isLandscape ? 'text-2xl sm:text-3xl' : 'text-2xl')}
-                  >
-                    {showPlaceholders ? '{{recipient_name}}' : sampleValues.recipient_name}
-                  </p>
-
-                  <p
-                    style={{ fontFamily: getFontCss(design.presetId === 'classic_gold' ? 'georgia' : 'sans') }}
-                    className="text-[11px] sm:text-xs text-slate-700 leading-relaxed max-w-[85%] mx-auto pt-1"
-                  >
-                    {showPlaceholders ? bodyText : interpolateCertText(bodyText, sampleValues)}
-                  </p>
-                </div>
-
-                {/* Bottom Footer */}
-                <div className="flex items-end justify-between gap-4 pt-2">
-                  <div>
-                    {showQr && (
-                      <div className="inline-flex flex-col items-center">
-                        <VerificationCodeSvg
-                          code={showPlaceholders ? 'VF-SAMPLE' : sampleValues.verification_hash}
-                          size={isLandscape ? 54 : 48}
-                        />
-                        <span className="font-mono text-[8px] font-bold text-slate-600 mt-0.5">
-                          {showPlaceholders ? '{{hash}}' : sampleValues.verification_hash}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {showSign && (
-                    <div className="text-center min-w-[160px]">
-                      {design.signatureImage ? (
-                        <img src={design.signatureImage} alt="Signature" className="h-8 object-contain mx-auto mb-0.5" />
+                      ) : el.kind === 'signature' ? (
+                        <div className="flex flex-col items-center">
+                          {design.signatureImage ? (
+                            <img src={design.signatureImage} alt="Signature" className="h-8 object-contain mb-0.5 pointer-events-none" />
+                          ) : (
+                            <div className="h-6" />
+                          )}
+                          <div className="w-full border-t pt-0.5 text-[9px] font-bold" style={{ borderColor: el.color }}>
+                            {text}
+                          </div>
+                        </div>
                       ) : (
-                        <div className="h-6" />
+                        <span>{text}</span>
                       )}
-                      <div
-                        className="border-t pt-1 text-[10px] font-bold"
-                        style={{ borderColor: design.primaryColor, color: design.primaryColor }}
-                      >
-                        {signText}
-                      </div>
                     </div>
-                  )}
-                </div>
-              </div>
+                  );
+                })}
             </div>
           </div>
         </div>

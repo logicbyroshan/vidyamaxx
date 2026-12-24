@@ -810,12 +810,12 @@ function AdmissionsWorkspace({
           {/* Unified CRM Toolbar */}
           <VFPageToolbar>
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
+              <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setTab('applications')}
                   className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
+                    'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none transition-colors cursor-pointer whitespace-nowrap',
                     tab === 'applications'
                       ? 'bg-white text-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground',
@@ -830,7 +830,7 @@ function AdmissionsWorkspace({
                   type="button"
                   onClick={() => setTab('enquiries')}
                   className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
+                    'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none transition-colors cursor-pointer whitespace-nowrap',
                     tab === 'enquiries'
                       ? 'bg-white text-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground',

@@ -39,52 +39,51 @@ export const ROUTE_COLORS = [
   '#0891b2', // cyan
 ];
 
-export const DEFAULT_CAMPUS_CENTER = { lat: 28.6139, lng: 77.209 };
+// Bhopal, Madhya Pradesh (School Campus near TT Nagar / New Market)
+export const DEFAULT_CAMPUS_CENTER = { lat: 23.2367, lng: 77.4008 };
 
 const EVENT_NAME = 'vidyafloww:transport-meta-changed';
 
 function storageKey(schoolId: string): string {
-  return `vidyafloww:transport-meta:${schoolId || 'default'}`;
+  return `vidyafloww:transport-meta-v2:${schoolId || 'default'}`;
 }
 
-export function buildDefaultMetaForRoute(routeId: string, index = 0): TransportRouteMeta {
-  // Deterministic gentle spread around campus so multiple routes never stack on identical pins
-  const offsetLat = ((index % 3) - 1) * 0.012;
-  const offsetLng = (Math.floor(index / 3) - 0.5) * 0.018;
-  const baseLat = DEFAULT_CAMPUS_CENTER.lat + offsetLat;
-  const baseLng = DEFAULT_CAMPUS_CENTER.lng + offsetLng;
+const BHOPAL_CORRIDORS: Array<Array<{ name: string; morningTime: string; afternoonTime: string; lat: number; lng: number }>> = [
+  [
+    { name: 'Rani Kamlapati (Habibganj)', morningTime: '06:50', afternoonTime: '14:50', lat: 23.2215, lng: 77.4398 },
+    { name: 'MP Nagar Zone 1 (DB Mall)', morningTime: '07:02', afternoonTime: '14:38', lat: 23.2332, lng: 77.4344 },
+    { name: 'Arera Colony E-4', morningTime: '07:12', afternoonTime: '14:28', lat: 23.2141, lng: 77.4307 },
+    { name: 'School Campus (TT Nagar)', morningTime: '07:28', afternoonTime: '14:15', lat: 23.2367, lng: 77.4008 },
+  ],
+  [
+    { name: 'Kolar Road (Bima Kunj)', morningTime: '06:48', afternoonTime: '14:55', lat: 23.1731, lng: 77.4196 },
+    { name: 'Chuna Bhatti Square', morningTime: '07:00', afternoonTime: '14:42', lat: 23.1972, lng: 77.4092 },
+    { name: 'New Market (TT Nagar)', morningTime: '07:16', afternoonTime: '14:26', lat: 23.2337, lng: 77.4017 },
+    { name: 'School Campus (TT Nagar)', morningTime: '07:28', afternoonTime: '14:15', lat: 23.2367, lng: 77.4008 },
+  ],
+  [
+    { name: 'Lalghati Circle', morningTime: '06:52', afternoonTime: '14:52', lat: 23.2842, lng: 77.3679 },
+    { name: 'VIP Road (Upper Lake)', morningTime: '07:05', afternoonTime: '14:39', lat: 23.2649, lng: 77.3863 },
+    { name: 'Polytechnic Square', morningTime: '07:18', afternoonTime: '14:25', lat: 23.2533, lng: 77.3976 },
+    { name: 'School Campus (TT Nagar)', morningTime: '07:28', afternoonTime: '14:15', lat: 23.2367, lng: 77.4008 },
+  ],
+];
 
+export function buildDefaultMetaForRoute(routeId: string, index = 0): TransportRouteMeta {
+  const corridor = BHOPAL_CORRIDORS[index % BHOPAL_CORRIDORS.length];
   return {
-    morningDeparture: '06:50',
+    morningDeparture: corridor[0].morningTime,
     afternoonDeparture: '14:15',
     status: 'Active',
     notes: '',
-    stops: [
-      {
-        id: `${routeId}-s1`,
-        name: index % 2 === 0 ? 'Sector 12 Main Chowk' : 'City Centre Crossing',
-        morningTime: '06:55',
-        afternoonTime: '14:48',
-        lat: Number((baseLat + 0.018).toFixed(5)),
-        lng: Number((baseLng - 0.022).toFixed(5)),
-      },
-      {
-        id: `${routeId}-s2`,
-        name: index % 2 === 0 ? 'Green Park Gate' : 'Civil Lines Market',
-        morningTime: '07:10',
-        afternoonTime: '14:35',
-        lat: Number((baseLat + 0.008).toFixed(5)),
-        lng: Number((baseLng - 0.009).toFixed(5)),
-      },
-      {
-        id: `${routeId}-s3`,
-        name: 'School Campus Gate',
-        morningTime: '07:25',
-        afternoonTime: '14:15',
-        lat: Number(DEFAULT_CAMPUS_CENTER.lat.toFixed(5)),
-        lng: Number(DEFAULT_CAMPUS_CENTER.lng.toFixed(5)),
-      },
-    ],
+    stops: corridor.map((st, sIdx) => ({
+      id: `${routeId}-s${sIdx + 1}`,
+      name: st.name,
+      morningTime: st.morningTime,
+      afternoonTime: st.afternoonTime,
+      lat: st.lat,
+      lng: st.lng,
+    })),
   };
 }
 

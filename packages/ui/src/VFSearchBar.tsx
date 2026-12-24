@@ -14,7 +14,7 @@ export function VFSearchBar({
   onChange,
   placeholder = "Search...",
   showShortcut = true,
-  size = 'md',
+  size = 'sm',
   className,
   value: propValue,
   ...props
@@ -58,10 +58,11 @@ export function VFSearchBar({
   const isSm = size === 'sm';
   return (
     <div className={cn(
-      "relative flex items-center w-full max-w-sm rounded-[4px] border border-border bg-white hover:border-slate-300 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all duration-150 shadow-xs",
+      "relative flex items-center w-full max-w-sm rounded-[4px] border border-border bg-white hover:border-slate-300 focus-within:border-primary transition-colors duration-150 shadow-xs box-border",
+      isSm ? "h-8" : "h-9",
       className
     )}>
-      <div className={cn("absolute text-slate-500 pointer-events-none", isSm ? "left-2.5" : "left-3")}>
+      <div className={cn("absolute text-slate-500 pointer-events-none flex items-center", isSm ? "left-2.5" : "left-3")}>
         <svg className={cn(isSm ? "h-3.5 w-3.5" : "h-4 w-4")} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
@@ -73,17 +74,17 @@ export function VFSearchBar({
         onChange={handleChange}
         placeholder={placeholder}
         className={cn(
-          "w-full bg-transparent border-0 outline-none placeholder:text-muted-foreground/70 text-foreground font-medium",
-          isSm ? "h-8 pl-8 pr-8 text-xs" : "h-9 pl-9 pr-10 text-sm"
+          "w-full h-full bg-transparent border-0 outline-none placeholder:text-muted-foreground/70 text-foreground font-medium",
+          isSm ? "pl-8 pr-8 text-xs" : "pl-9 pr-10 text-sm"
         )}
         {...props}
       />
-      <div className="absolute right-3 flex items-center gap-1">
+      <div className={cn("absolute flex items-center gap-1", isSm ? "right-2" : "right-2.5")}>
         {value && (
           <button
             type="button"
             onClick={handleClear}
-            className="text-muted-foreground hover:text-foreground p-1 rounded transition-colors"
+            className="text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors cursor-pointer"
           >
             <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
@@ -91,7 +92,7 @@ export function VFSearchBar({
           </button>
         )}
         {showShortcut && !value && (
-          <kbd className="hidden sm:inline-flex h-5 select-none items-center rounded border border-border bg-muted px-1.5 font-mono text-xs font-bold text-muted-foreground">
+          <kbd className="hidden sm:inline-flex h-5 select-none items-center rounded-[3px] border border-border bg-muted px-1.5 font-mono text-[10px] font-bold text-muted-foreground leading-none">
             /
           </kbd>
         )}

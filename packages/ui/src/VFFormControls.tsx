@@ -212,8 +212,8 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
           <SelectPrimitive.Trigger
             id={selectId}
             className={cn(
-              "flex w-full items-center justify-between rounded-[4px] border border-border bg-white text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:bg-slate-50 hover:border-slate-300 data-[state=open]:border-primary shadow-xs",
-              computedSize === 'sm' ? "h-8 min-h-[32px] px-2.5 py-1 text-xs" : computedSize === 'lg' ? "h-10 min-h-[40px] px-3.5 py-2 text-base" : "h-9 min-h-[36px] px-3 py-1.5 text-sm",
+              "flex w-full items-center justify-between rounded-[4px] border border-border bg-white text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:bg-slate-50 hover:border-slate-300 data-[state=open]:border-primary shadow-xs box-border",
+              computedSize === 'sm' ? "h-8 min-h-0 px-2.5 text-xs leading-none" : computedSize === 'lg' ? "h-10 min-h-0 px-3.5 text-base leading-none" : "h-9 min-h-0 px-3 text-sm leading-none",
               error && "border-destructive",
               disabled && "opacity-50 cursor-not-allowed",
               className
