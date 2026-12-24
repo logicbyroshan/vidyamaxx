@@ -279,13 +279,6 @@ export function Sidebar() {
               <div className="h-[1px] bg-border my-2 -mx-2.5" />
             )}
 
-            {/* Operation group heading (shown when expanded only) */}
-            {group.labelKey && sidebarExpanded && (
-              <p className="px-2 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap truncate">
-                {t(group.labelKey)}
-              </p>
-            )}
-
             <div className="flex flex-col gap-1">
               {group.items.map((item) => {
                 const Icon = item.icon;
