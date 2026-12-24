@@ -120,6 +120,9 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
         branch_id=branch.id if branch else None,
     )
     if school:
+        from core.organizations.entitlements import enforce_school_module
+
+        enforce_school_module(request, school)
         bind_postgres_rls_school(school.id)
 
     return getattr(request, "membership", None)

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@vidyafloww/api';
 import {
   VFBadge,
   VFButton,
@@ -6,17 +8,17 @@ import {
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
+  VFSelect,
   cn,
 } from '@vidyafloww/ui';
 import { Check, Lock, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
-import { useGlobalStore } from '../stores/globalStore';
+import { hasCombinedPlatformScope, useGlobalStore } from '../stores/globalStore';
 import { NAVIGATION_GROUPS } from '../layouts/Sidebar';
 import {
-  ALWAYS_ENABLED_MODULE_IDS,
-  setDisabledModules,
-  useSchoolDisabledModules,
+  platformModuleSchoolsPath,
+  useSchoolModuleSettings,
 } from '../lib/schoolModules';
 
 export default function ModuleControl() {
@@ -25,15 +27,30 @@ export default function ModuleControl() {
   const tr = (en: string, h: string) => (hi ? h : en);
 
   const activeMembership = useGlobalStore((s) => s.activeMembership);
-  const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || activeMembership?.school_name;
-  const moduleScopeId = activeMembership?.school_id || 'platform';
-  const savedDisabled = useSchoolDisabledModules(moduleScopeId);
+  const memberships = useGlobalStore((s) => s.memberships);
+  const canManage = activeMembership?.user_type === 'SUPER_ADMIN' ||
+    hasCombinedPlatformScope(activeMembership, memberships);
+  const activeSchoolId = useGlobalStore((s) => s.currentUser?.active_school_id);
+  const [selectedSchool, setSelectedSchool] = useState('');
+  const queryClient = useQueryClient();
+  const schoolsQuery = useQuery({
+    queryKey: ['platform-module-schools', activeMembership?.id],
+    queryFn: async ({ signal }) => (await apiClient.get<{ schools: { id: string; name: string }[] }>(
+      platformModuleSchoolsPath, { signal }
+    )).data.schools,
+  });
+  const schools = schoolsQuery.data ?? [];
+  const preferredSchool = selectedSchool || activeMembership?.school_id || activeSchoolId;
+  const moduleScopeId = schools.find((school) => school.id === preferredSchool)?.id || schools[0]?.id || 'platform';
+  const { data: settings, isError } = useSchoolModuleSettings(moduleScopeId, true);
+  const savedDisabled = settings?.configured_disabled;
 
-  const [draftDisabled, setDraftDisabled] = useState<string[]>(savedDisabled);
+  const [draftDisabled, setDraftDisabled] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    setDraftDisabled(savedDisabled);
+    setDraftDisabled(savedDisabled ?? []);
   }, [savedDisabled]);
 
   const groups = useMemo(() => {
@@ -50,31 +67,43 @@ export default function ModuleControl() {
   const configurableIds = useMemo(
     () =>
       NAVIGATION_GROUPS.flatMap((g) => g.items)
-        .filter((i) => !ALWAYS_ENABLED_MODULE_IDS.has(i.id))
+        .filter((i) => settings?.included.includes(i.id))
         .map((i) => i.id),
-    [],
+    [settings],
   );
 
   const totalConfigurable = configurableIds.length;
   const enabledCount = configurableIds.filter((id) => !draftDisabled.includes(id)).length;
   const isDirty = useMemo(() => {
-    const a = [...savedDisabled].sort().join(',');
-    const b = [...draftDisabled].sort().join(',');
+    const a = configurableIds.filter((id) => savedDisabled?.includes(id)).join(',');
+    const b = configurableIds.filter((id) => draftDisabled.includes(id)).join(',');
     return a !== b;
-  }, [savedDisabled, draftDisabled]);
+  }, [savedDisabled, draftDisabled, configurableIds]);
 
   const toggleModule = (id: string) => {
-    if (ALWAYS_ENABLED_MODULE_IDS.has(id)) return;
+    if (!canManage || !configurableIds.includes(id)) return;
     setDraftDisabled((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
 
-  const handleSave = () => {
-    setDisabledModules(moduleScopeId, draftDisabled);
-    toast.success(
-      tr('Module access updated for this workspace.', 'इस कार्यक्षेत्र के लिए मॉड्यूल एक्सेस अपडेट किया गया।'),
-    );
+  const handleSave = async () => {
+    if (!canManage || !settings || !isDirty) return;
+    setSaving(true);
+    try {
+      await apiClient.patch(`${platformModuleSchoolsPath}${moduleScopeId}/`, {
+        disabled: [
+          ...draftDisabled.filter((id) => configurableIds.includes(id)),
+          ...(savedDisabled ?? []).filter((id) => !configurableIds.includes(id)),
+        ],
+      });
+      await queryClient.invalidateQueries({ queryKey: ['school-module-settings'] });
+      toast.success(tr('School module access updated.', 'विद्यालय की मॉड्यूल पहुँच अपडेट हुई।'));
+    } catch {
+      toast.error(tr('Could not save module access.', 'मॉड्यूल पहुँच सहेजी नहीं जा सकी।'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -93,14 +122,18 @@ export default function ModuleControl() {
           <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-mono font-bold">
             {`${enabledCount} / ${totalConfigurable} ${tr('Enabled', 'सक्रिय')}`}
           </VFBadge>
-          {schoolName && (
-            <span className="text-xs font-medium text-muted-foreground truncate">
-              {schoolName}
-            </span>
-          )}
+          <VFSelect
+            value={moduleScopeId === 'platform' ? '' : moduleScopeId}
+            options={schools.map((school) => ({ value: school.id, label: school.name }))}
+            onChange={(event) => setSelectedSchool(String(event.target.value))}
+            size="sm"
+            wrapperClassName="w-52"
+            placeholder={tr('Select school', 'विद्यालय चुनें')}
+            disabled={saving || schoolsQuery.isPending}
+          />
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        {canManage && <div className="flex items-center gap-2 shrink-0">
           <VFButton
             variant="outline"
             size="sm"
@@ -113,17 +146,28 @@ export default function ModuleControl() {
           <VFButton
             size="sm"
             className="h-8 rounded-[4px] font-bold"
-            disabled={!isDirty}
+            disabled={!isDirty || saving}
             leftIcon={<Check className="h-3.5 w-3.5" />}
             onClick={handleSave}
           >
             {tr('Save Changes', 'बदलाव सेव करें')}
           </VFButton>
-        </div>
+        </div>}
       </VFPageToolbar>
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-3">
-        {groups.map((group) => (
+        {(!settings || isError) && (
+          <p className="p-3 text-xs text-muted-foreground">
+            {schoolsQuery.isError
+              ? tr('Could not load schools.', 'विद्यालय लोड नहीं हो सके।')
+              : moduleScopeId === 'platform'
+              ? tr('Select a school to manage module access.', 'मॉड्यूल पहुँच प्रबंधित करने के लिए विद्यालय चुनें।')
+              : isError
+                ? tr('Could not load school module access.', 'विद्यालय की मॉड्यूल पहुँच लोड नहीं हुई।')
+                : tr('Loading school module access…', 'विद्यालय की मॉड्यूल पहुँच लोड हो रही है…')}
+          </p>
+        )}
+        {settings && groups.map((group) => (
           <div key={group.id} className="rounded-[4px] border border-border bg-white overflow-hidden">
             <div className="px-3.5 py-2 bg-slate-50 border-b border-border flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
@@ -135,8 +179,9 @@ export default function ModuleControl() {
             </div>
             <div className="p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
               {group.items.map((item) => {
-                const locked = ALWAYS_ENABLED_MODULE_IDS.has(item.id);
-                const checked = locked || !draftDisabled.includes(item.id);
+                const locked = !configurableIds.includes(item.id);
+                const checked = !settings.controlled.includes(item.id) ||
+                  (locked ? !settings.disabled.includes(item.id) : !draftDisabled.includes(item.id));
                 const Icon = item.icon;
                 return (
                   <div
@@ -153,7 +198,7 @@ export default function ModuleControl() {
                     <VFCheckbox
                       label={t(item.labelKey)}
                       checked={checked}
-                      disabled={locked}
+                      disabled={locked || !canManage || saving}
                       onChange={() => toggleModule(item.id)}
                     />
                     {locked ? (

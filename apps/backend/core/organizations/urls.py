@@ -1,12 +1,20 @@
 ﻿from django.urls import path
 from .views import (
     CurrentSchoolView,
+    LicenseActivationView,
+    PlatformModuleSchoolsView,
+    PlatformSchoolModuleSettingsView,
+    SchoolModuleSettingsView,
     PlatformSubscriptionView,
     SubscriptionCancelView,
     SubscriptionPaymentMethodView,
 )
 
 urlpatterns = [
+    path("schools/module-settings/", SchoolModuleSettingsView.as_view(), name="school-module-settings"),
+    path("platform/module-schools/", PlatformModuleSchoolsView.as_view(), name="platform-module-schools"),
+    path("platform/module-schools/<uuid:school_id>/", PlatformSchoolModuleSettingsView.as_view(), name="platform-school-module-settings"),
+    path("platform/subscription/activate/", LicenseActivationView.as_view(), name="subscription-activate"),
     path("schools/current/", CurrentSchoolView.as_view(), name="school-current"),
     path("platform/subscription/", PlatformSubscriptionView.as_view(), name="platform-subscription"),
     path("platform/subscription/payment-method/", SubscriptionPaymentMethodView.as_view(), name="subscription-payment-method"),

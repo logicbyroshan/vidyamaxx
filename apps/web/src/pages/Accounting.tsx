@@ -5,6 +5,9 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFConfirmDialog,
+  VFDialog,
+  VFDrawer,
   VFPageContainer,
   VFPageToolbar,
   VFStatCard,
@@ -150,6 +153,8 @@ type DraftLine = {
 const BASE_URL = '/api/v1/accounting/';
 const INPUT_CLASS =
   'h-9 w-full rounded-[4px] border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
+const FILTER_INPUT_CLASS =
+  'h-8 w-full rounded-[4px] border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
 
 const ACCOUNT_TYPES: AccountType[] = ['ASSET', 'LIABILITY', 'INCOME', 'EXPENSE', 'EQUITY'];
 
@@ -249,10 +254,16 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
   const [activeTab, setActiveTab] = useState<string>('journal');
   const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
 
-  // Reversal inline state
-  const [reversingEntryId, setReversingEntryId] = useState<string | null>(null);
+  // Drawer states
+  const [isJournalDrawerOpen, setIsJournalDrawerOpen] = useState(false);
+  const [isAccountDrawerOpen, setIsAccountDrawerOpen] = useState(false);
+
+  // Reversal modal & confirmation state
+  const [reversingEntry, setReversingEntry] = useState<JournalEntry | null>(null);
   const [reversalReason, setReversalReason] = useState('');
   const [reversalDate, setReversalDate] = useState('');
+  const [reversalFormError, setReversalFormError] = useState<string | null>(null);
+  const [isReversalConfirmOpen, setIsReversalConfirmOpen] = useState(false);
 
   // Account creation form state
   const [accountCode, setAccountCode] = useState('');
@@ -376,6 +387,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
     onSuccess: (created) => {
       setAccountCode('');
       setAccountName('');
+      setIsAccountDrawerOpen(false);
       setFeedback({
         kind: 'success',
         message: tr(
@@ -420,6 +432,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
         { key: `line-${Date.now()}-1`, account_id: '', description: '', debit_inr: '', credit_inr: '' },
         { key: `line-${Date.now()}-2`, account_id: '', description: '', debit_inr: '', credit_inr: '' },
       ]);
+      setIsJournalDrawerOpen(false);
       setFeedback({
         kind: 'success',
         message: tr(
@@ -452,9 +465,11 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
       ).data;
     },
     onSuccess: (res) => {
-      setReversingEntryId(null);
+      setIsReversalConfirmOpen(false);
+      setReversingEntry(null);
       setReversalReason('');
       setReversalDate('');
+      setReversalFormError(null);
       setFeedback({
         kind: 'success',
         message: tr(
@@ -465,12 +480,15 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
       invalidateAll();
     },
     onError: (err) => {
+      const msg = extractErrorMessage(
+        err,
+        tr('Unable to reverse journal entry.', 'जर्नल प्रविष्टि उलटने में त्रुटि हुई।'),
+      );
+      setIsReversalConfirmOpen(false);
+      setReversalFormError(msg);
       setFeedback({
         kind: 'error',
-        message: extractErrorMessage(
-          err,
-          tr('Unable to reverse journal entry.', 'जर्नल प्रविष्टि उलटने में त्रुटि हुई।'),
-        ),
+        message: msg,
       });
     },
   });
@@ -561,875 +579,1083 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
       label: tr('Journal Entries', 'जर्नल प्रविष्टियाँ'),
       icon: <BookOpen className="h-4 w-4" />,
       badge: entries.length,
-      content: (
-        <div className="space-y-5 pt-4">
-          <VFCard className="p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-              <div>
-                <h2 className="text-base font-bold text-foreground">
-                  {tr('Post Balanced Journal Entry', 'संतुलित जर्नल प्रविष्टि दर्ज करें')}
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  {tr(
-                    'Total debits must equal total credits across at least two distinct accounts.',
-                    'कम से कम दो अलग खातों में कुल डेबिट और कुल क्रेडिट बराबर होना चाहिए।',
-                  )}
-                </p>
-              </div>
-              <VFBadge variant={draftTotals.isBalanced ? 'success' : 'warning'}>
-                {draftTotals.isBalanced
-                  ? tr('Balanced', 'संतुलित')
-                  : tr(
-                      `Out of balance by ${formatInr(draftTotals.difference)}`,
-                      `असंतुलन: ${formatInr(draftTotals.difference)}`,
-                    )}
-              </VFBadge>
-            </div>
-
-            {accounts.length < 2 && (
-              <div className="rounded-[4px] border border-amber-300 bg-amber-50/70 px-3 py-2 text-xs text-amber-800">
-                {tr(
-                  'Create at least two accounts in Chart of Accounts before posting a journal entry.',
-                  'जर्नल प्रविष्टि दर्ज करने से पहले खाता सूची में कम से कम दो खाते बनाएँ।',
-                )}
-              </div>
-            )}
-
-            <form
-              className="space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!draftTotals.canSubmit) return;
-                setFeedback(null);
-                postEntryMutation.mutate();
-              }}
-            >
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <label className="grid gap-1 text-xs font-medium text-foreground">
-                  {tr('Entry Date', 'प्रविष्टि तिथि')}
-                  <input
-                    type="date"
-                    required
-                    value={entryDate}
-                    onChange={(e) => setEntryDate(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-foreground">
-                  {tr('Description', 'विवरण')}
-                  <input
-                    type="text"
-                    required
-                    maxLength={255}
-                    placeholder={tr('e.g. Monthly fee collection', 'उदा. मासिक शुल्क संग्रह')}
-                    value={entryDescription}
-                    onChange={(e) => setEntryDescription(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-foreground">
-                  {tr('Reference (Optional)', 'संदर्भ (वैकल्पिक)')}
-                  <input
-                    type="text"
-                    maxLength={100}
-                    placeholder={tr('Voucher / Receipt #', 'वाउचर / रसीद संख्या')}
-                    value={entryReference}
-                    onChange={(e) => setEntryReference(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </label>
-              </div>
-
-              <div className="border border-border rounded-[4px] overflow-hidden">
-                <VFTable>
-                  <VFTableHead>
-                    <VFTableRow>
-                      <VFTableHeaderCell>{tr('Account', 'खाता')}</VFTableHeaderCell>
-                      <VFTableHeaderCell>{tr('Line Memo', 'टिप्पणी')}</VFTableHeaderCell>
-                      <VFTableHeaderCell className="w-36">{tr('Debit (₹)', 'डेबिट (₹)')}</VFTableHeaderCell>
-                      <VFTableHeaderCell className="w-36">{tr('Credit (₹)', 'क्रेडिट (₹)')}</VFTableHeaderCell>
-                      <VFTableHeaderCell className="w-12" />
-                    </VFTableRow>
-                  </VFTableHead>
-                  <VFTableBody>
-                    {draftLines.map((line) => (
-                      <VFTableRow key={line.key}>
-                        <VFTableCell>
-                          <select
-                            required
-                            value={line.account_id}
-                            onChange={(e) => updateDraftLine(line.key, 'account_id', e.target.value)}
-                            className={INPUT_CLASS}
-                          >
-                            <option value="">{tr('Select account...', 'खाता चुनें...')}</option>
-                            {accounts.map((acc) => (
-                              <option key={acc.id} value={acc.id}>
-                                {acc.account_code} — {acc.account_name} ({accountTypeLabel(acc.account_type)})
-                              </option>
-                            ))}
-                          </select>
-                        </VFTableCell>
-                        <VFTableCell>
-                          <input
-                            type="text"
-                            maxLength={255}
-                            value={line.description}
-                            onChange={(e) => updateDraftLine(line.key, 'description', e.target.value)}
-                            placeholder={tr('Optional line note', 'वैकल्पिक टिप्पणी')}
-                            className={INPUT_CLASS}
-                          />
-                        </VFTableCell>
-                        <VFTableCell>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={line.debit_inr}
-                            onChange={(e) => updateDraftLine(line.key, 'debit_inr', e.target.value)}
-                            placeholder="0.00"
-                            className={INPUT_CLASS + ' text-right font-mono'}
-                          />
-                        </VFTableCell>
-                        <VFTableCell>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={line.credit_inr}
-                            onChange={(e) => updateDraftLine(line.key, 'credit_inr', e.target.value)}
-                            placeholder="0.00"
-                            className={INPUT_CLASS + ' text-right font-mono'}
-                          />
-                        </VFTableCell>
-                        <VFTableCell>
-                          <VFButton
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            disabled={draftLines.length <= 2}
-                            onClick={() => removeDraftLine(line.key)}
-                            aria-label={tr('Remove line', 'पंक्ति हटाएँ')}
-                          >
-                            <Trash2 className="h-4 w-4 text-muted-foreground" />
-                          </VFButton>
-                        </VFTableCell>
-                      </VFTableRow>
-                    ))}
-                  </VFTableBody>
-                </VFTable>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <VFButton
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Plus className="h-3.5 w-3.5" />}
-                  onClick={addDraftLine}
-                >
-                  {tr('Add Line', 'पंक्ति जोड़ें')}
-                </VFButton>
-
-                <div className="flex flex-wrap items-center gap-4 text-sm">
-                  <span className="font-mono">
-                    {tr('Total Debit:', 'कुल डेबिट:')}{' '}
-                    <strong>{formatInr(draftTotals.debit)}</strong>
-                  </span>
-                  <span className="font-mono">
-                    {tr('Total Credit:', 'कुल क्रेडिट:')}{' '}
-                    <strong>{formatInr(draftTotals.credit)}</strong>
-                  </span>
-                  <VFButton
-                    type="submit"
-                    variant="primary"
-                    disabled={!draftTotals.canSubmit}
-                    isLoading={postEntryMutation.isPending}
-                  >
-                    {tr('Post Journal Entry', 'जर्नल दर्ज करें')}
-                  </VFButton>
-                </div>
-              </div>
-            </form>
-          </VFCard>
-
-          <VFCard className="p-0 overflow-hidden">
-            <div className="px-5 py-3 border-b border-border flex items-center justify-between">
-              <h3 className="text-sm font-bold text-foreground">
-                {tr('Posted Journal Entries', 'दर्ज जर्नल प्रविष्टियाँ')}
-              </h3>
-              <span className="text-xs text-muted-foreground">
-                {entries.length} {tr('entries', 'प्रविष्टियाँ')}
-              </span>
-            </div>
-            {entriesQuery.isLoading ? (
-              <div className="p-6 text-sm text-muted-foreground">
-                {tr('Loading journal entries...', 'जर्नल प्रविष्टियाँ लोड हो रही हैं...')}
-              </div>
-            ) : entries.length === 0 ? (
-              <div className="p-6 text-sm text-muted-foreground">
-                {tr('No journal entries posted for this branch yet.', 'इस शाखा के लिए अभी कोई जर्नल प्रविष्टि नहीं है।')}
-              </div>
-            ) : (
-              <VFTable>
-                <VFTableHead>
-                  <VFTableRow>
-                    <VFTableHeaderCell>{tr('Entry #', 'संख्या')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{tr('Date', 'तिथि')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{tr('Description', 'विवरण')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{tr('Status', 'स्थिति')}</VFTableHeaderCell>
-                    <VFTableHeaderCell className="text-right">{tr('Amount', 'राशि')}</VFTableHeaderCell>
-                    <VFTableHeaderCell className="text-right">{tr('Actions', 'कार्य')}</VFTableHeaderCell>
-                  </VFTableRow>
-                </VFTableHead>
-                <VFTableBody>
-                  {entries.map((entry) => {
-                    const isExpanded = expandedEntryId === entry.id;
-                    const isReversing = reversingEntryId === entry.id;
-                    const canReverse = entry.status === 'POSTED' && !entry.is_reversal;
-                    return (
-                      <Fragment key={entry.id}>
-                        <VFTableRow>
-                          <VFTableCell className="font-mono text-xs font-semibold">
-                            {entry.entry_number}
-                          </VFTableCell>
-                          <VFTableCell className="text-xs">{entry.entry_date}</VFTableCell>
-                          <VFTableCell>
-                            <div className="text-sm font-medium text-foreground">
-                              {entry.description}
-                            </div>
-                            {entry.reference && (
-                              <div className="text-xs text-muted-foreground">
-                                {tr('Ref:', 'संदर्भ:')} {entry.reference}
-                              </div>
-                            )}
-                            {entry.reversal_reason && (
-                              <div className="text-xs text-amber-700">
-                                {tr('Reversed:', 'उलटा गया:')} {entry.reversal_reason}
-                              </div>
-                            )}
-                          </VFTableCell>
-                          <VFTableCell>
-                            <div className="flex items-center gap-1.5">
-                              <VFBadge variant={entry.status === 'POSTED' ? 'success' : 'warning'}>
-                                {entry.status === 'POSTED'
-                                  ? tr('Posted', 'दर्ज')
-                                  : tr('Reversed', 'उलटा हुआ')}
-                              </VFBadge>
-                              {entry.is_reversal && (
-                                <VFBadge variant="secondary">
-                                  {tr('Reversal', 'प्रति-प्रविष्टि')}
-                                </VFBadge>
-                              )}
-                            </div>
-                          </VFTableCell>
-                          <VFTableCell className="text-right font-mono text-sm">
-                            {formatInr(entry.total_debit_inr)}
-                          </VFTableCell>
-                          <VFTableCell className="text-right">
-                            <div className="inline-flex items-center gap-2">
-                              <VFButton
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  setExpandedEntryId(isExpanded ? null : entry.id)
-                                }
-                              >
-                                {isExpanded ? tr('Hide', 'छिपाएँ') : tr('Lines', 'पंक्तियाँ')}
-                              </VFButton>
-                              {canReverse && (
-                                <VFButton
-                                  variant="danger"
-                                  size="sm"
-                                  leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-                                  onClick={() => {
-                                    setReversingEntryId(isReversing ? null : entry.id);
-                                    setReversalReason('');
-                                    setReversalDate(todayIso());
-                                  }}
-                                >
-                                  {tr('Reverse', 'उलटें')}
-                                </VFButton>
-                              )}
-                            </div>
-                          </VFTableCell>
-                        </VFTableRow>
-
-                        {isReversing && (
-                          <VFTableRow key={`${entry.id}-reverse`}>
-                            <VFTableCell colSpan={6} className="bg-muted/40 p-4">
-                              <form
-                                className="flex flex-wrap items-end gap-3"
-                                onSubmit={(e) => {
-                                  e.preventDefault();
-                                  if (!reversalReason.trim()) return;
-                                  setFeedback(null);
-                                  reverseEntryMutation.mutate({
-                                    id: entry.id,
-                                    reason: reversalReason,
-                                    date: reversalDate,
-                                  });
-                                }}
-                              >
-                                <label className="grid gap-1 text-xs font-medium flex-1 min-w-[240px]">
-                                  {tr('Reversal Reason', 'उलटने का कारण')}
-                                  <input
-                                    type="text"
-                                    required
-                                    maxLength={255}
-                                    value={reversalReason}
-                                    onChange={(e) => setReversalReason(e.target.value)}
-                                    placeholder={tr('Explain why this entry is being reversed', 'प्रविष्टि उलटने का कारण लिखें')}
-                                    className={INPUT_CLASS}
-                                  />
-                                </label>
-                                <label className="grid gap-1 text-xs font-medium w-44">
-                                  {tr('Reversal Date', 'उलटने की तिथि')}
-                                  <input
-                                    type="date"
-                                    min={entry.entry_date}
-                                    value={reversalDate}
-                                    onChange={(e) => setReversalDate(e.target.value)}
-                                    className={INPUT_CLASS}
-                                  />
-                                </label>
-                                <VFButton
-                                  type="submit"
-                                  variant="danger"
-                                  size="sm"
-                                  isLoading={reverseEntryMutation.isPending}
-                                >
-                                  {tr('Confirm Reversal', 'पुष्टि करें')}
-                                </VFButton>
-                                <VFButton
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => setReversingEntryId(null)}
-                                >
-                                  {tr('Cancel', 'रद्द करें')}
-                                </VFButton>
-                              </form>
-                            </VFTableCell>
-                          </VFTableRow>
-                        )}
-
-                        {isExpanded && (
-                          <VFTableRow key={`${entry.id}-lines`}>
-                            <VFTableCell colSpan={6} className="bg-muted/20 p-4">
-                              <div className="border border-border rounded-[4px] overflow-hidden bg-background">
-                                <VFTable>
-                                  <VFTableHead>
-                                    <VFTableRow>
-                                      <VFTableHeaderCell>#</VFTableHeaderCell>
-                                      <VFTableHeaderCell>{tr('Account', 'खाता')}</VFTableHeaderCell>
-                                      <VFTableHeaderCell>{tr('Memo', 'टिप्पणी')}</VFTableHeaderCell>
-                                      <VFTableHeaderCell className="text-right">{tr('Debit', 'डेबिट')}</VFTableHeaderCell>
-                                      <VFTableHeaderCell className="text-right">{tr('Credit', 'क्रेडिट')}</VFTableHeaderCell>
-                                    </VFTableRow>
-                                  </VFTableHead>
-                                  <VFTableBody>
-                                    {entry.lines.map((line) => (
-                                      <VFTableRow key={line.id}>
-                                        <VFTableCell className="text-xs font-mono">{line.line_number}</VFTableCell>
-                                        <VFTableCell className="text-xs">
-                                          <span className="font-mono font-semibold">{line.account_code}</span>{' '}
-                                          {line.account_name}
-                                        </VFTableCell>
-                                        <VFTableCell className="text-xs text-muted-foreground">
-                                          {line.description || '—'}
-                                        </VFTableCell>
-                                        <VFTableCell className="text-right font-mono text-xs">
-                                          {Number(line.debit_inr) > 0 ? formatInr(line.debit_inr) : '—'}
-                                        </VFTableCell>
-                                        <VFTableCell className="text-right font-mono text-xs">
-                                          {Number(line.credit_inr) > 0 ? formatInr(line.credit_inr) : '—'}
-                                        </VFTableCell>
-                                      </VFTableRow>
-                                    ))}
-                                  </VFTableBody>
-                                </VFTable>
-                              </div>
-                            </VFTableCell>
-                          </VFTableRow>
-                        )}
-                      </Fragment>
-                    );
-                  })}
-                </VFTableBody>
-              </VFTable>
-            )}
-          </VFCard>
-        </div>
-      ),
+      content: null,
     },
     {
       id: 'ledger',
       label: tr('General Ledger', 'खाता बही'),
       icon: <FileSpreadsheet className="h-4 w-4" />,
-      content: (
-        <div className="space-y-4 pt-4">
-          <VFCard className="p-4">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-              <label className="grid gap-1 text-xs font-medium md:col-span-2">
-                {tr('Account', 'खाता')}
-                <select
-                  value={effectiveLedgerAccountId}
-                  onChange={(e) => setSelectedLedgerAccountId(e.target.value)}
-                  className={INPUT_CLASS}
-                >
-                  {accounts.length === 0 && (
-                    <option value="">{tr('No accounts available', 'कोई खाता उपलब्ध नहीं')}</option>
-                  )}
-                  {accounts.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.account_code} — {acc.account_name} ({accountTypeLabel(acc.account_type)})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-xs font-medium">
-                {tr('From Date', 'आरंभ तिथि')}
-                <input
-                  type="date"
-                  value={ledgerDateFrom}
-                  onChange={(e) => setLedgerDateFrom(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </label>
-              <label className="grid gap-1 text-xs font-medium">
-                {tr('To Date', 'अंतिम तिथि')}
-                <input
-                  type="date"
-                  value={ledgerDateTo}
-                  onChange={(e) => setLedgerDateTo(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </label>
-            </div>
-          </VFCard>
-
-          {ledgerQuery.data && (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <VFStatCard
-                  title={tr('Opening Balance', 'प्रारंभिक शेष')}
-                  value={formatInr(ledgerQuery.data.opening_balance_inr)}
-                  accentColor="blue"
-                />
-                <VFStatCard
-                  title={tr('Period Debits', 'अवधि डेबिट')}
-                  value={formatInr(ledgerQuery.data.total_debit_inr)}
-                  accentColor="emerald"
-                />
-                <VFStatCard
-                  title={tr('Period Credits', 'अवधि क्रेडिट')}
-                  value={formatInr(ledgerQuery.data.total_credit_inr)}
-                  accentColor="amber"
-                />
-                <VFStatCard
-                  title={tr('Closing Balance', 'अंतिम शेष')}
-                  value={formatInr(ledgerQuery.data.closing_balance_inr)}
-                  accentColor="indigo"
-                />
-              </div>
-
-              <VFCard className="p-0 overflow-hidden">
-                <div className="px-5 py-3 border-b border-border flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold">
-                      {ledgerQuery.data.account.account_code}
-                    </span>
-                    <span className="text-sm font-bold">
-                      {ledgerQuery.data.account.account_name}
-                    </span>
-                    <VFBadge variant={accountTypeBadgeVariant(ledgerQuery.data.account.account_type)}>
-                      {accountTypeLabel(ledgerQuery.data.account.account_type)}
-                    </VFBadge>
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {tr('Normal Side:', 'सामान्य पक्ष:')} {ledgerQuery.data.account.normal_side}
-                  </span>
-                </div>
-
-                {ledgerQuery.data.entries.length === 0 ? (
-                  <div className="p-6 text-sm text-muted-foreground">
-                    {tr('No ledger postings for this period.', 'इस अवधि के लिए कोई खाता बही प्रविष्टि नहीं है।')}
-                  </div>
-                ) : (
-                  <VFTable>
-                    <VFTableHead>
-                      <VFTableRow>
-                        <VFTableHeaderCell>{tr('Date', 'तिथि')}</VFTableHeaderCell>
-                        <VFTableHeaderCell>{tr('Entry #', 'संख्या')}</VFTableHeaderCell>
-                        <VFTableHeaderCell>{tr('Description', 'विवरण')}</VFTableHeaderCell>
-                        <VFTableHeaderCell className="text-right">{tr('Debit', 'डेबिट')}</VFTableHeaderCell>
-                        <VFTableHeaderCell className="text-right">{tr('Credit', 'क्रेडिट')}</VFTableHeaderCell>
-                        <VFTableHeaderCell className="text-right">{tr('Running Balance', 'चालू शेष')}</VFTableHeaderCell>
-                      </VFTableRow>
-                    </VFTableHead>
-                    <VFTableBody>
-                      {ledgerQuery.data.entries.map((row) => (
-                        <VFTableRow key={row.line_id}>
-                          <VFTableCell className="text-xs">{row.entry_date}</VFTableCell>
-                          <VFTableCell className="font-mono text-xs">{row.entry_number}</VFTableCell>
-                          <VFTableCell className="text-sm">
-                            {row.description}
-                            {row.is_reversal && (
-                              <VFBadge variant="secondary" className="ml-2">
-                                {tr('Reversal', 'प्रति-प्रविष्टि')}
-                              </VFBadge>
-                            )}
-                          </VFTableCell>
-                          <VFTableCell className="text-right font-mono text-xs">
-                            {Number(row.debit_inr) > 0 ? formatInr(row.debit_inr) : '—'}
-                          </VFTableCell>
-                          <VFTableCell className="text-right font-mono text-xs">
-                            {Number(row.credit_inr) > 0 ? formatInr(row.credit_inr) : '—'}
-                          </VFTableCell>
-                          <VFTableCell className="text-right font-mono text-xs font-semibold">
-                            {formatInr(row.running_balance_inr)}
-                          </VFTableCell>
-                        </VFTableRow>
-                      ))}
-                    </VFTableBody>
-                  </VFTable>
-                )}
-              </VFCard>
-            </>
-          )}
-        </div>
-      ),
+      content: null,
     },
     {
       id: 'trial-balance',
       label: tr('Trial Balance', 'तलपट'),
       icon: <Scale className="h-4 w-4" />,
-      content: (
-        <div className="space-y-4 pt-4">
-          <VFCard className="p-4 flex flex-wrap items-end justify-between gap-3">
-            <label className="grid gap-1 text-xs font-medium w-52">
-              {tr('As Of Date', 'तिथि तक')}
-              <input
-                type="date"
-                value={tbAsOf}
-                onChange={(e) => setTbAsOf(e.target.value)}
-                className={INPUT_CLASS}
-              />
-            </label>
-            <div className="flex items-center gap-3">
-              {trialBalanceQuery.data && (
-                <VFBadge
-                  variant={trialBalanceQuery.data.totals.is_balanced ? 'success' : 'danger'}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                  {trialBalanceQuery.data.totals.is_balanced
-                    ? tr('Trial Balance Balanced', 'तलपट संतुलित है')
-                    : tr('Out of Balance', 'असंतुलित')}
-                </VFBadge>
-              )}
-              {tbAsOf && (
-                <VFButton variant="outline" size="sm" onClick={() => setTbAsOf('')}>
-                  {tr('Clear Date', 'तिथि हटाएँ')}
-                </VFButton>
-              )}
-            </div>
-          </VFCard>
-
-          {trialBalanceQuery.data && (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <VFStatCard
-                  title={tr('Total Debits', 'कुल डेबिट')}
-                  value={formatInr(trialBalanceQuery.data.totals.total_debit_inr)}
-                  accentColor="blue"
-                />
-                <VFStatCard
-                  title={tr('Total Credits', 'कुल क्रेडिट')}
-                  value={formatInr(trialBalanceQuery.data.totals.total_credit_inr)}
-                  accentColor="emerald"
-                />
-                <VFStatCard
-                  title={tr('Net Debit Column', 'शुद्ध डेबिट')}
-                  value={formatInr(trialBalanceQuery.data.totals.net_debit_inr)}
-                  accentColor="indigo"
-                />
-                <VFStatCard
-                  title={tr('Net Credit Column', 'शुद्ध क्रेडिट')}
-                  value={formatInr(trialBalanceQuery.data.totals.net_credit_inr)}
-                  accentColor="purple"
-                />
-              </div>
-
-              <VFCard className="p-0 overflow-hidden">
-                <VFTable>
-                  <VFTableHead>
-                    <VFTableRow>
-                      <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>
-                      <VFTableHeaderCell>{tr('Account Name', 'खाता नाम')}</VFTableHeaderCell>
-                      <VFTableHeaderCell>{tr('Type', 'प्रकार')}</VFTableHeaderCell>
-                      <VFTableHeaderCell className="text-right">{tr('Total Debit', 'कुल डेबिट')}</VFTableHeaderCell>
-                      <VFTableHeaderCell className="text-right">{tr('Total Credit', 'कुल क्रेडिट')}</VFTableHeaderCell>
-                      <VFTableHeaderCell className="text-right">{tr('Net Debit', 'शुद्ध डेबिट')}</VFTableHeaderCell>
-                      <VFTableHeaderCell className="text-right">{tr('Net Credit', 'शुद्ध क्रेडिट')}</VFTableHeaderCell>
-                    </VFTableRow>
-                  </VFTableHead>
-                  <VFTableBody>
-                    {trialBalanceQuery.data.accounts.map((row) => (
-                      <VFTableRow key={row.account_id}>
-                        <VFTableCell className="font-mono text-xs font-semibold">
-                          {row.account_code}
-                        </VFTableCell>
-                        <VFTableCell className="text-sm">{row.account_name}</VFTableCell>
-                        <VFTableCell>
-                          <VFBadge variant={accountTypeBadgeVariant(row.account_type)}>
-                            {accountTypeLabel(row.account_type)}
-                          </VFBadge>
-                        </VFTableCell>
-                        <VFTableCell className="text-right font-mono text-xs">
-                          {formatInr(row.total_debit_inr)}
-                        </VFTableCell>
-                        <VFTableCell className="text-right font-mono text-xs">
-                          {formatInr(row.total_credit_inr)}
-                        </VFTableCell>
-                        <VFTableCell className="text-right font-mono text-xs font-semibold">
-                          {Number(row.net_debit_inr) > 0 ? formatInr(row.net_debit_inr) : '—'}
-                        </VFTableCell>
-                        <VFTableCell className="text-right font-mono text-xs font-semibold">
-                          {Number(row.net_credit_inr) > 0 ? formatInr(row.net_credit_inr) : '—'}
-                        </VFTableCell>
-                      </VFTableRow>
-                    ))}
-                    <VFTableRow className="bg-muted/40 font-bold">
-                      <VFTableCell colSpan={3} className="text-sm font-bold">
-                        {tr('Grand Totals', 'महायोग')}
-                      </VFTableCell>
-                      <VFTableCell className="text-right font-mono text-xs font-bold">
-                        {formatInr(trialBalanceQuery.data.totals.total_debit_inr)}
-                      </VFTableCell>
-                      <VFTableCell className="text-right font-mono text-xs font-bold">
-                        {formatInr(trialBalanceQuery.data.totals.total_credit_inr)}
-                      </VFTableCell>
-                      <VFTableCell className="text-right font-mono text-xs font-bold">
-                        {formatInr(trialBalanceQuery.data.totals.net_debit_inr)}
-                      </VFTableCell>
-                      <VFTableCell className="text-right font-mono text-xs font-bold">
-                        {formatInr(trialBalanceQuery.data.totals.net_credit_inr)}
-                      </VFTableCell>
-                    </VFTableRow>
-                  </VFTableBody>
-                </VFTable>
-              </VFCard>
-            </>
-          )}
-        </div>
-      ),
+      content: null,
     },
     {
       id: 'accounts',
       label: tr('Chart of Accounts', 'खाता सूची'),
       badge: accounts.length,
-      content: (
-        <div className="space-y-4 pt-4">
-          <VFCard className="p-5">
-            <h2 className="text-sm font-bold text-foreground mb-3">
-              {tr('Add Ledger Account', 'नया खाता जोड़ें')}
-            </h2>
-            <form
-              className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!accountCode.trim() || !accountName.trim()) return;
-                setFeedback(null);
-                createAccountMutation.mutate();
-              }}
-            >
-              <label className="grid gap-1 text-xs font-medium">
-                {tr('Account Code', 'खाता कोड')}
-                <input
-                  type="text"
-                  required
-                  maxLength={50}
-                  placeholder="1001"
-                  value={accountCode}
-                  onChange={(e) => setAccountCode(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </label>
-              <label className="grid gap-1 text-xs font-medium">
-                {tr('Account Name', 'खाता नाम')}
-                <input
-                  type="text"
-                  required
-                  maxLength={150}
-                  placeholder={tr('Cash in Hand', 'नकद खाता')}
-                  value={accountName}
-                  onChange={(e) => setAccountName(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </label>
-              <label className="grid gap-1 text-xs font-medium">
-                {tr('Account Type', 'खाता प्रकार')}
-                <select
-                  value={accountType}
-                  onChange={(e) => setAccountType(e.target.value as AccountType)}
-                  className={INPUT_CLASS}
-                >
-                  {ACCOUNT_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {accountTypeLabel(type)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <VFButton
-                type="submit"
-                variant="primary"
-                isLoading={createAccountMutation.isPending}
-                leftIcon={<Plus className="h-4 w-4" />}
-              >
-                {tr('Create Account', 'खाता बनाएँ')}
-              </VFButton>
-            </form>
-          </VFCard>
-
-          <VFCard className="p-0 overflow-hidden">
-            {accounts.length === 0 ? (
-              <div className="p-6 text-sm text-muted-foreground">
-                {tr('No accounts configured for this branch yet.', 'इस शाखा के लिए अभी कोई खाता नहीं बनाया गया है।')}
-              </div>
-            ) : (
-              <VFTable>
-                <VFTableHead>
-                  <VFTableRow>
-                    <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{tr('Account Name', 'खाता नाम')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{tr('Type', 'प्रकार')}</VFTableHeaderCell>
-                    <VFTableHeaderCell className="text-right">{tr('Current Balance', 'वर्तमान शेष')}</VFTableHeaderCell>
-                    <VFTableHeaderCell className="text-right">{tr('Ledger', 'खाता बही')}</VFTableHeaderCell>
-                  </VFTableRow>
-                </VFTableHead>
-                <VFTableBody>
-                  {accounts.map((acc) => (
-                    <VFTableRow key={acc.id}>
-                      <VFTableCell className="font-mono text-xs font-semibold">
-                        {acc.account_code}
-                      </VFTableCell>
-                      <VFTableCell className="text-sm font-medium">{acc.account_name}</VFTableCell>
-                      <VFTableCell>
-                        <VFBadge variant={accountTypeBadgeVariant(acc.account_type)}>
-                          {accountTypeLabel(acc.account_type)}
-                        </VFBadge>
-                      </VFTableCell>
-                      <VFTableCell className="text-right font-mono text-sm">
-                        {formatInr(acc.balance_inr)}
-                      </VFTableCell>
-                      <VFTableCell className="text-right">
-                        <VFButton
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedLedgerAccountId(acc.id);
-                            setActiveTab('ledger');
-                          }}
-                        >
-                          {tr('View Ledger', 'बही देखें')}
-                        </VFButton>
-                      </VFTableCell>
-                    </VFTableRow>
-                  ))}
-                </VFTableBody>
-              </VFTable>
-            )}
-          </VFCard>
-        </div>
-      ),
+      content: null,
     },
     {
       id: 'periods',
       label: tr('Accounting Periods', 'लेखांकन अवधियाँ'),
       icon: <Calendar className="h-4 w-4" />,
       badge: periods.length,
-      content: (
-        <AccountingPeriodsTab
-          lang={lang}
-          periods={periods}
-          isLoading={periodsQuery.isLoading}
-          isError={periodsQuery.isError}
-          error={periodsQuery.error}
-          onRefresh={invalidateAll}
-          onFeedback={setFeedback}
-          onOpenStatements={(periodId) => {
-            setSelectedStatementPeriodId(periodId);
-            setActiveTab('statements');
-          }}
-        />
-      ),
+      content: null,
     },
     {
       id: 'statements',
       label: tr('Financial Statements', 'वित्तीय विवरण'),
       icon: <BarChart3 className="h-4 w-4" />,
-      content: (
-        <FinancialStatementsTab
-          scopeKey={scopeKey}
-          lang={lang}
-          periods={periods}
-          selectedPeriodId={selectedStatementPeriodId}
-          onSelectPeriodId={setSelectedStatementPeriodId}
-        />
-      ),
+      content: null,
     },
   ];
 
+  const hasQueryError =
+    accountsQuery.isError || entriesQuery.isError || trialBalanceQuery.isError;
+
   return (
-    <VFPageContainer className="space-y-3">
-      <VFPageToolbar>
-        <div />
-        <VFButton
-          variant="outline"
-          size="sm"
-          className="h-8 rounded-[4px]"
-          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-          onClick={invalidateAll}
-        >
-          {tr('Refresh', 'रीलोड')}
-        </VFButton>
-      </VFPageToolbar>
-
-      {feedback && (
-        <div
-          role={feedback.kind === 'error' ? 'alert' : 'status'}
-          className={
-            feedback.kind === 'error'
-              ? 'rounded-[4px] border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive'
-              : 'rounded-[4px] border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm text-primary'
-          }
-        >
-          {feedback.message}
-        </div>
-      )}
-
-      {(accountsQuery.isError || entriesQuery.isError || trialBalanceQuery.isError) && (
-        <div
-          role="alert"
-          className="rounded-[4px] border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
-        >
-          {extractErrorMessage(
-            accountsQuery.error || entriesQuery.error || trialBalanceQuery.error,
-            tr(
-              'Failed to load accounting data. Verify School Admin access and branch selection.',
-              'लेखांकन डेटा लोड करने में विफल। विद्यालय प्रशासक अनुमति और शाखा चयन जाँचें।',
-            ),
-          )}
-        </div>
-      )}
-
+    <VFPageContainer className="overflow-hidden p-0 space-y-0">
       <VFTabs
         items={tabItems}
         activeTabId={activeTab}
         onTabChange={setActiveTab}
         variant="top-bar"
-        panelClassName="px-0 sm:px-0"
+        className="shrink-0"
+        rightActions={
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            onClick={invalidateAll}
+          >
+            {tr('Refresh', 'रीलोड')}
+          </VFButton>
+        }
+      />
+
+      {(feedback || hasQueryError) && (
+        <div className="shrink-0 px-3 pt-3 space-y-2">
+          {feedback && (
+            <div
+              role={feedback.kind === 'error' ? 'alert' : 'status'}
+              className={
+                feedback.kind === 'error'
+                  ? 'rounded-[4px] border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive'
+                  : 'rounded-[4px] border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm text-primary'
+              }
+            >
+              {feedback.message}
+            </div>
+          )}
+
+          {hasQueryError && (
+            <div
+              role="alert"
+              className="rounded-[4px] border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+            >
+              {extractErrorMessage(
+                accountsQuery.error || entriesQuery.error || trialBalanceQuery.error,
+                tr(
+                  'Failed to load accounting data. Verify School Admin access and branch selection.',
+                  'लेखांकन डेटा लोड करने में विफल। विद्यालय प्रशासक अनुमति और शाखा चयन जाँचें।',
+                ),
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-3 space-y-3" role="tabpanel">
+        {activeTab === 'journal' && (
+          <div className="space-y-3">
+            <VFPageToolbar>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold text-foreground">
+                  {tr('Posted Journal Entries', 'दर्ज जर्नल प्रविष्टियाँ')}
+                </h2>
+                <span className="text-xs text-muted-foreground">
+                  ({entries.length} {tr('entries', 'प्रविष्टियाँ')})
+                </span>
+              </div>
+              <VFButton
+                type="button"
+                variant="primary"
+                size="sm"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  setFeedback(null);
+                  setIsJournalDrawerOpen(true);
+                }}
+              >
+                {tr('New Journal Entry', 'नई जर्नल प्रविष्टि')}
+              </VFButton>
+            </VFPageToolbar>
+
+            <VFCard className="p-0 overflow-hidden">
+              {entriesQuery.isLoading ? (
+                <div className="p-6 text-sm text-muted-foreground">
+                  {tr('Loading journal entries...', 'जर्नल प्रविष्टियाँ लोड हो रही हैं...')}
+                </div>
+              ) : entries.length === 0 ? (
+                <div className="p-6 text-sm text-muted-foreground">
+                  {tr('No journal entries posted for this branch yet.', 'इस शाखा के लिए अभी कोई जर्नल प्रविष्टि नहीं है।')}
+                </div>
+              ) : (
+                <VFTable>
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell>{tr('Entry #', 'संख्या')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Date', 'तिथि')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Description', 'विवरण')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Status', 'स्थिति')}</VFTableHeaderCell>
+                      <VFTableHeaderCell className="text-right">{tr('Amount', 'राशि')}</VFTableHeaderCell>
+                      <VFTableHeaderCell className="text-right">{tr('Actions', 'कार्य')}</VFTableHeaderCell>
+                    </VFTableRow>
+                  </VFTableHead>
+                  <VFTableBody>
+                    {entries.map((entry) => {
+                      const isExpanded = expandedEntryId === entry.id;
+                      const canReverse = entry.status === 'POSTED' && !entry.is_reversal;
+                      return (
+                        <Fragment key={entry.id}>
+                          <VFTableRow>
+                            <VFTableCell className="font-mono text-xs font-semibold">
+                              {entry.entry_number}
+                            </VFTableCell>
+                            <VFTableCell className="text-xs">{entry.entry_date}</VFTableCell>
+                            <VFTableCell>
+                              <div className="text-sm font-medium text-foreground">
+                                {entry.description}
+                              </div>
+                              {entry.reference && (
+                                <div className="text-xs text-muted-foreground">
+                                  {tr('Ref:', 'संदर्भ:')} {entry.reference}
+                                </div>
+                              )}
+                              {entry.reversal_reason && (
+                                <div className="text-xs text-amber-700">
+                                  {tr('Reversed:', 'उलटा गया:')} {entry.reversal_reason}
+                                </div>
+                              )}
+                            </VFTableCell>
+                            <VFTableCell>
+                              <div className="flex items-center gap-1.5">
+                                <VFBadge variant={entry.status === 'POSTED' ? 'success' : 'warning'}>
+                                  {entry.status === 'POSTED'
+                                    ? tr('Posted', 'दर्ज')
+                                    : tr('Reversed', 'उलटा हुआ')}
+                                </VFBadge>
+                                {entry.is_reversal && (
+                                  <VFBadge variant="secondary">
+                                    {tr('Reversal', 'प्रति-प्रविष्टि')}
+                                  </VFBadge>
+                                )}
+                              </div>
+                            </VFTableCell>
+                            <VFTableCell className="text-right font-mono text-sm">
+                              {formatInr(entry.total_debit_inr)}
+                            </VFTableCell>
+                            <VFTableCell className="text-right">
+                              <div className="inline-flex items-center gap-2">
+                                <VFButton
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() =>
+                                    setExpandedEntryId(isExpanded ? null : entry.id)
+                                  }
+                                >
+                                  {isExpanded ? tr('Hide', 'छिपाएँ') : tr('Lines', 'पंक्तियाँ')}
+                                </VFButton>
+                                {canReverse && (
+                                  <VFButton
+                                    variant="danger"
+                                    size="sm"
+                                    leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                                    onClick={() => {
+                                      setReversingEntry(entry);
+                                      setReversalReason('');
+                                      setReversalDate(todayIso());
+                                      setReversalFormError(null);
+                                      setIsReversalConfirmOpen(false);
+                                    }}
+                                  >
+                                    {tr('Reverse', 'उलटें')}
+                                  </VFButton>
+                                )}
+                              </div>
+                            </VFTableCell>
+                          </VFTableRow>
+
+                          {isExpanded && (
+                            <VFTableRow key={`${entry.id}-lines`}>
+                              <VFTableCell colSpan={6} className="bg-muted/20 p-4">
+                                <div className="border border-border rounded-[4px] overflow-hidden bg-background">
+                                  <VFTable>
+                                    <VFTableHead>
+                                      <VFTableRow>
+                                        <VFTableHeaderCell>#</VFTableHeaderCell>
+                                        <VFTableHeaderCell>{tr('Account', 'खाता')}</VFTableHeaderCell>
+                                        <VFTableHeaderCell>{tr('Memo', 'टिप्पणी')}</VFTableHeaderCell>
+                                        <VFTableHeaderCell className="text-right">{tr('Debit', 'डेबिट')}</VFTableHeaderCell>
+                                        <VFTableHeaderCell className="text-right">{tr('Credit', 'क्रेडिट')}</VFTableHeaderCell>
+                                      </VFTableRow>
+                                    </VFTableHead>
+                                    <VFTableBody>
+                                      {entry.lines.map((line) => (
+                                        <VFTableRow key={line.id}>
+                                          <VFTableCell className="text-xs font-mono">{line.line_number}</VFTableCell>
+                                          <VFTableCell className="text-xs">
+                                            <span className="font-mono font-semibold">{line.account_code}</span>{' '}
+                                            {line.account_name}
+                                          </VFTableCell>
+                                          <VFTableCell className="text-xs text-muted-foreground">
+                                            {line.description || '—'}
+                                          </VFTableCell>
+                                          <VFTableCell className="text-right font-mono text-xs">
+                                            {Number(line.debit_inr) > 0 ? formatInr(line.debit_inr) : '—'}
+                                          </VFTableCell>
+                                          <VFTableCell className="text-right font-mono text-xs">
+                                            {Number(line.credit_inr) > 0 ? formatInr(line.credit_inr) : '—'}
+                                          </VFTableCell>
+                                        </VFTableRow>
+                                      ))}
+                                    </VFTableBody>
+                                  </VFTable>
+                                </div>
+                              </VFTableCell>
+                            </VFTableRow>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </VFTableBody>
+                </VFTable>
+              )}
+            </VFCard>
+          </div>
+        )}
+
+        {activeTab === 'ledger' && (
+          <div className="space-y-4">
+            <VFPageToolbar className="sm:items-end">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end w-full">
+                <label className="grid gap-1 text-xs font-medium md:col-span-2">
+                  {tr('Account', 'खाता')}
+                  <select
+                    value={effectiveLedgerAccountId}
+                    onChange={(e) => setSelectedLedgerAccountId(e.target.value)}
+                    className={FILTER_INPUT_CLASS}
+                  >
+                    {accounts.length === 0 && (
+                      <option value="">{tr('No accounts available', 'कोई खाता उपलब्ध नहीं')}</option>
+                    )}
+                    {accounts.map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.account_code} — {acc.account_name} ({accountTypeLabel(acc.account_type)})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs font-medium">
+                  {tr('From Date', 'आरंभ तिथि')}
+                  <input
+                    type="date"
+                    value={ledgerDateFrom}
+                    onChange={(e) => setLedgerDateFrom(e.target.value)}
+                    className={FILTER_INPUT_CLASS}
+                  />
+                </label>
+                <div className="flex items-end gap-2">
+                  <label className="grid gap-1 text-xs font-medium flex-1 min-w-0">
+                    {tr('To Date', 'अंतिम तिथि')}
+                    <input
+                      type="date"
+                      value={ledgerDateTo}
+                      onChange={(e) => setLedgerDateTo(e.target.value)}
+                      className={FILTER_INPUT_CLASS}
+                    />
+                  </label>
+                  {(ledgerDateFrom || ledgerDateTo) && (
+                    <VFButton
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setLedgerDateFrom('');
+                        setLedgerDateTo('');
+                      }}
+                    >
+                      {tr('Clear', 'हटाएँ')}
+                    </VFButton>
+                  )}
+                </div>
+              </div>
+            </VFPageToolbar>
+
+            {ledgerQuery.data && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <VFStatCard
+                    title={tr('Opening Balance', 'प्रारंभिक शेष')}
+                    value={formatInr(ledgerQuery.data.opening_balance_inr)}
+                    accentColor="blue"
+                  />
+                  <VFStatCard
+                    title={tr('Period Debits', 'अवधि डेबिट')}
+                    value={formatInr(ledgerQuery.data.total_debit_inr)}
+                    accentColor="emerald"
+                  />
+                  <VFStatCard
+                    title={tr('Period Credits', 'अवधि क्रेडिट')}
+                    value={formatInr(ledgerQuery.data.total_credit_inr)}
+                    accentColor="amber"
+                  />
+                  <VFStatCard
+                    title={tr('Closing Balance', 'अंतिम शेष')}
+                    value={formatInr(ledgerQuery.data.closing_balance_inr)}
+                    accentColor="indigo"
+                  />
+                </div>
+
+                <VFCard className="p-0 overflow-hidden">
+                  <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-bold">
+                        {ledgerQuery.data.account.account_code}
+                      </span>
+                      <span className="text-sm font-bold">
+                        {ledgerQuery.data.account.account_name}
+                      </span>
+                      <VFBadge variant={accountTypeBadgeVariant(ledgerQuery.data.account.account_type)}>
+                        {accountTypeLabel(ledgerQuery.data.account.account_type)}
+                      </VFBadge>
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {tr('Normal Side:', 'सामान्य पक्ष:')} {ledgerQuery.data.account.normal_side}
+                    </span>
+                  </div>
+
+                  {ledgerQuery.data.entries.length === 0 ? (
+                    <div className="p-6 text-sm text-muted-foreground">
+                      {tr('No ledger postings for this period.', 'इस अवधि के लिए कोई खाता बही प्रविष्टि नहीं है।')}
+                    </div>
+                  ) : (
+                    <VFTable>
+                      <VFTableHead>
+                        <VFTableRow>
+                          <VFTableHeaderCell>{tr('Date', 'तिथि')}</VFTableHeaderCell>
+                          <VFTableHeaderCell>{tr('Entry #', 'संख्या')}</VFTableHeaderCell>
+                          <VFTableHeaderCell>{tr('Description', 'विवरण')}</VFTableHeaderCell>
+                          <VFTableHeaderCell className="text-right">{tr('Debit', 'डेबिट')}</VFTableHeaderCell>
+                          <VFTableHeaderCell className="text-right">{tr('Credit', 'क्रेडिट')}</VFTableHeaderCell>
+                          <VFTableHeaderCell className="text-right">{tr('Running Balance', 'चालू शेष')}</VFTableHeaderCell>
+                        </VFTableRow>
+                      </VFTableHead>
+                      <VFTableBody>
+                        {ledgerQuery.data.entries.map((row) => (
+                          <VFTableRow key={row.line_id}>
+                            <VFTableCell className="text-xs">{row.entry_date}</VFTableCell>
+                            <VFTableCell className="font-mono text-xs">{row.entry_number}</VFTableCell>
+                            <VFTableCell className="text-sm">
+                              {row.description}
+                              {row.is_reversal && (
+                                <VFBadge variant="secondary" className="ml-2">
+                                  {tr('Reversal', 'प्रति-प्रविष्टि')}
+                                </VFBadge>
+                              )}
+                            </VFTableCell>
+                            <VFTableCell className="text-right font-mono text-xs">
+                              {Number(row.debit_inr) > 0 ? formatInr(row.debit_inr) : '—'}
+                            </VFTableCell>
+                            <VFTableCell className="text-right font-mono text-xs">
+                              {Number(row.credit_inr) > 0 ? formatInr(row.credit_inr) : '—'}
+                            </VFTableCell>
+                            <VFTableCell className="text-right font-mono text-xs font-semibold">
+                              {formatInr(row.running_balance_inr)}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ))}
+                      </VFTableBody>
+                    </VFTable>
+                  )}
+                </VFCard>
+              </>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'trial-balance' && (
+          <div className="space-y-4">
+            <VFPageToolbar className="sm:items-end">
+              <label className="grid gap-1 text-xs font-medium w-52">
+                {tr('As Of Date', 'तिथि तक')}
+                <input
+                  type="date"
+                  value={tbAsOf}
+                  onChange={(e) => setTbAsOf(e.target.value)}
+                  className={FILTER_INPUT_CLASS}
+                />
+              </label>
+              <div className="flex items-center gap-3">
+                {trialBalanceQuery.data && (
+                  <VFBadge
+                    variant={trialBalanceQuery.data.totals.is_balanced ? 'success' : 'danger'}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                    {trialBalanceQuery.data.totals.is_balanced
+                      ? tr('Trial Balance Balanced', 'तलपट संतुलित है')
+                      : tr('Out of Balance', 'असंतुलित')}
+                  </VFBadge>
+                )}
+                {tbAsOf && (
+                  <VFButton variant="outline" size="sm" onClick={() => setTbAsOf('')}>
+                    {tr('Clear Date', 'तिथि हटाएँ')}
+                  </VFButton>
+                )}
+              </div>
+            </VFPageToolbar>
+
+            {trialBalanceQuery.data && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <VFStatCard
+                    title={tr('Total Debits', 'कुल डेबिट')}
+                    value={formatInr(trialBalanceQuery.data.totals.total_debit_inr)}
+                    accentColor="blue"
+                  />
+                  <VFStatCard
+                    title={tr('Total Credits', 'कुल क्रेडिट')}
+                    value={formatInr(trialBalanceQuery.data.totals.total_credit_inr)}
+                    accentColor="emerald"
+                  />
+                  <VFStatCard
+                    title={tr('Net Debit Column', 'शुद्ध डेबिट')}
+                    value={formatInr(trialBalanceQuery.data.totals.net_debit_inr)}
+                    accentColor="indigo"
+                  />
+                  <VFStatCard
+                    title={tr('Net Credit Column', 'शुद्ध क्रेडिट')}
+                    value={formatInr(trialBalanceQuery.data.totals.net_credit_inr)}
+                    accentColor="purple"
+                  />
+                </div>
+
+                <VFCard className="p-0 overflow-hidden">
+                  <VFTable>
+                    <VFTableHead>
+                      <VFTableRow>
+                        <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>
+                        <VFTableHeaderCell>{tr('Account Name', 'खाता नाम')}</VFTableHeaderCell>
+                        <VFTableHeaderCell>{tr('Type', 'प्रकार')}</VFTableHeaderCell>
+                        <VFTableHeaderCell className="text-right">{tr('Total Debit', 'कुल डेबिट')}</VFTableHeaderCell>
+                        <VFTableHeaderCell className="text-right">{tr('Total Credit', 'कुल क्रेडिट')}</VFTableHeaderCell>
+                        <VFTableHeaderCell className="text-right">{tr('Net Debit', 'शुद्ध डेबिट')}</VFTableHeaderCell>
+                        <VFTableHeaderCell className="text-right">{tr('Net Credit', 'शुद्ध क्रेडिट')}</VFTableHeaderCell>
+                      </VFTableRow>
+                    </VFTableHead>
+                    <VFTableBody>
+                      {trialBalanceQuery.data.accounts.map((row) => (
+                        <VFTableRow key={row.account_id}>
+                          <VFTableCell className="font-mono text-xs font-semibold">
+                            {row.account_code}
+                          </VFTableCell>
+                          <VFTableCell className="text-sm">{row.account_name}</VFTableCell>
+                          <VFTableCell>
+                            <VFBadge variant={accountTypeBadgeVariant(row.account_type)}>
+                              {accountTypeLabel(row.account_type)}
+                            </VFBadge>
+                          </VFTableCell>
+                          <VFTableCell className="text-right font-mono text-xs">
+                            {formatInr(row.total_debit_inr)}
+                          </VFTableCell>
+                          <VFTableCell className="text-right font-mono text-xs">
+                            {formatInr(row.total_credit_inr)}
+                          </VFTableCell>
+                          <VFTableCell className="text-right font-mono text-xs font-semibold">
+                            {Number(row.net_debit_inr) > 0 ? formatInr(row.net_debit_inr) : '—'}
+                          </VFTableCell>
+                          <VFTableCell className="text-right font-mono text-xs font-semibold">
+                            {Number(row.net_credit_inr) > 0 ? formatInr(row.net_credit_inr) : '—'}
+                          </VFTableCell>
+                        </VFTableRow>
+                      ))}
+                      <VFTableRow className="bg-muted/40 font-bold">
+                        <VFTableCell colSpan={3} className="text-sm font-bold">
+                          {tr('Grand Totals', 'महायोग')}
+                        </VFTableCell>
+                        <VFTableCell className="text-right font-mono text-xs font-bold">
+                          {formatInr(trialBalanceQuery.data.totals.total_debit_inr)}
+                        </VFTableCell>
+                        <VFTableCell className="text-right font-mono text-xs font-bold">
+                          {formatInr(trialBalanceQuery.data.totals.total_credit_inr)}
+                        </VFTableCell>
+                        <VFTableCell className="text-right font-mono text-xs font-bold">
+                          {formatInr(trialBalanceQuery.data.totals.net_debit_inr)}
+                        </VFTableCell>
+                        <VFTableCell className="text-right font-mono text-xs font-bold">
+                          {formatInr(trialBalanceQuery.data.totals.net_credit_inr)}
+                        </VFTableCell>
+                      </VFTableRow>
+                    </VFTableBody>
+                  </VFTable>
+                </VFCard>
+              </>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'accounts' && (
+          <div className="space-y-3">
+            <VFPageToolbar>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold text-foreground">
+                  {tr('Chart of Accounts', 'खाता सूची')}
+                </h2>
+                <span className="text-xs text-muted-foreground">
+                  ({accounts.length} {tr('accounts', 'खाते')})
+                </span>
+              </div>
+              <VFButton
+                type="button"
+                variant="primary"
+                size="sm"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  setFeedback(null);
+                  setIsAccountDrawerOpen(true);
+                }}
+              >
+                {tr('Add Account', 'खाता जोड़ें')}
+              </VFButton>
+            </VFPageToolbar>
+
+            <VFCard className="p-0 overflow-hidden">
+              {accounts.length === 0 ? (
+                <div className="p-6 text-sm text-muted-foreground">
+                  {tr('No accounts configured for this branch yet.', 'इस शाखा के लिए अभी कोई खाता नहीं बनाया गया है।')}
+                </div>
+              ) : (
+                <VFTable>
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Account Name', 'खाता नाम')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Type', 'प्रकार')}</VFTableHeaderCell>
+                      <VFTableHeaderCell className="text-right">{tr('Current Balance', 'वर्तमान शेष')}</VFTableHeaderCell>
+                      <VFTableHeaderCell className="text-right">{tr('Ledger', 'खाता बही')}</VFTableHeaderCell>
+                    </VFTableRow>
+                  </VFTableHead>
+                  <VFTableBody>
+                    {accounts.map((acc) => (
+                      <VFTableRow key={acc.id}>
+                        <VFTableCell className="font-mono text-xs font-semibold">
+                          {acc.account_code}
+                        </VFTableCell>
+                        <VFTableCell className="text-sm font-medium">{acc.account_name}</VFTableCell>
+                        <VFTableCell>
+                          <VFBadge variant={accountTypeBadgeVariant(acc.account_type)}>
+                            {accountTypeLabel(acc.account_type)}
+                          </VFBadge>
+                        </VFTableCell>
+                        <VFTableCell className="text-right font-mono text-sm">
+                          {formatInr(acc.balance_inr)}
+                        </VFTableCell>
+                        <VFTableCell className="text-right">
+                          <VFButton
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedLedgerAccountId(acc.id);
+                              setActiveTab('ledger');
+                            }}
+                          >
+                            {tr('View Ledger', 'बही देखें')}
+                          </VFButton>
+                        </VFTableCell>
+                      </VFTableRow>
+                    ))}
+                  </VFTableBody>
+                </VFTable>
+              )}
+            </VFCard>
+          </div>
+        )}
+
+        {activeTab === 'periods' && (
+          <AccountingPeriodsTab
+            lang={lang}
+            periods={periods}
+            isLoading={periodsQuery.isLoading}
+            isError={periodsQuery.isError}
+            error={periodsQuery.error}
+            onRefresh={invalidateAll}
+            onFeedback={setFeedback}
+            onOpenStatements={(periodId) => {
+              setSelectedStatementPeriodId(periodId);
+              setActiveTab('statements');
+            }}
+          />
+        )}
+
+        {activeTab === 'statements' && (
+          <FinancialStatementsTab
+            scopeKey={scopeKey}
+            lang={lang}
+            periods={periods}
+            selectedPeriodId={selectedStatementPeriodId}
+            onSelectPeriodId={setSelectedStatementPeriodId}
+          />
+        )}
+      </div>
+
+      {/* Journal Entry Composer Drawer */}
+      <VFDrawer
+        isOpen={isJournalDrawerOpen}
+        onClose={() => {
+          if (postEntryMutation.isPending) return;
+          setIsJournalDrawerOpen(false);
+        }}
+        title={tr('Post Balanced Journal Entry', 'संतुलित जर्नल प्रविष्टि दर्ज करें')}
+        description={tr(
+          'Total debits must equal total credits across at least two distinct accounts.',
+          'कम से कम दो अलग खातों में कुल डेबिट और कुल क्रेडिट बराबर होना चाहिए।',
+        )}
+        className="max-w-2xl"
+        bodyClassName="p-4 space-y-4"
+        headerActions={
+          <VFBadge variant={draftTotals.isBalanced ? 'success' : 'warning'}>
+            {draftTotals.isBalanced
+              ? tr('Balanced', 'संतुलित')
+              : tr(
+                  `Out of balance by ${formatInr(draftTotals.difference)}`,
+                  `असंतुलन: ${formatInr(draftTotals.difference)}`,
+                )}
+          </VFBadge>
+        }
+        footerActions={
+          <>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="font-mono">
+                {tr('Total Debit:', 'कुल डेबिट:')}{' '}
+                <strong>{formatInr(draftTotals.debit)}</strong>
+              </span>
+              <span className="font-mono">
+                {tr('Total Credit:', 'कुल क्रेडिट:')}{' '}
+                <strong>{formatInr(draftTotals.credit)}</strong>
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <VFButton
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={postEntryMutation.isPending}
+                onClick={() => setIsJournalDrawerOpen(false)}
+              >
+                {tr('Cancel', 'रद्द करें')}
+              </VFButton>
+              <VFButton
+                type="submit"
+                form="journal-entry-form"
+                variant="primary"
+                size="sm"
+                disabled={!draftTotals.canSubmit}
+                isLoading={postEntryMutation.isPending}
+              >
+                {tr('Post Journal Entry', 'जर्नल दर्ज करें')}
+              </VFButton>
+            </div>
+          </>
+        }
+      >
+        {accounts.length < 2 && (
+          <div className="rounded-[4px] border border-amber-300 bg-amber-50/70 px-3 py-2 text-xs text-amber-800">
+            {tr(
+              'Create at least two accounts in Chart of Accounts before posting a journal entry.',
+              'जर्नल प्रविष्टि दर्ज करने से पहले खाता सूची में कम से कम दो खाते बनाएँ।',
+            )}
+          </div>
+        )}
+
+        <form
+          id="journal-entry-form"
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!draftTotals.canSubmit) return;
+            setFeedback(null);
+            postEntryMutation.mutate();
+          }}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <label className="grid gap-1 text-xs font-medium text-foreground">
+              {tr('Entry Date', 'प्रविष्टि तिथि')}
+              <input
+                type="date"
+                required
+                value={entryDate}
+                onChange={(e) => setEntryDate(e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-foreground">
+              {tr('Description', 'विवरण')}
+              <input
+                type="text"
+                required
+                maxLength={255}
+                placeholder={tr('e.g. Monthly fee collection', 'उदा. मासिक शुल्क संग्रह')}
+                value={entryDescription}
+                onChange={(e) => setEntryDescription(e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-foreground">
+              {tr('Reference (Optional)', 'संदर्भ (वैकल्पिक)')}
+              <input
+                type="text"
+                maxLength={100}
+                placeholder={tr('Voucher / Receipt #', 'वाउचर / रसीद संख्या')}
+                value={entryReference}
+                onChange={(e) => setEntryReference(e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </label>
+          </div>
+
+          <div className="border border-border rounded-[4px] overflow-x-auto">
+            <VFTable>
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell>{tr('Account', 'खाता')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Line Memo', 'टिप्पणी')}</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-32">{tr('Debit (₹)', 'डेबिट (₹)')}</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-32">{tr('Credit (₹)', 'क्रेडिट (₹)')}</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-10" />
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {draftLines.map((line) => (
+                  <VFTableRow key={line.key}>
+                    <VFTableCell>
+                      <select
+                        required
+                        value={line.account_id}
+                        onChange={(e) => updateDraftLine(line.key, 'account_id', e.target.value)}
+                        className={INPUT_CLASS}
+                      >
+                        <option value="">{tr('Select account...', 'खाता चुनें...')}</option>
+                        {accounts.map((acc) => (
+                          <option key={acc.id} value={acc.id}>
+                            {acc.account_code} — {acc.account_name} ({accountTypeLabel(acc.account_type)})
+                          </option>
+                        ))}
+                      </select>
+                    </VFTableCell>
+                    <VFTableCell>
+                      <input
+                        type="text"
+                        maxLength={255}
+                        value={line.description}
+                        onChange={(e) => updateDraftLine(line.key, 'description', e.target.value)}
+                        placeholder={tr('Optional line note', 'वैकल्पिक टिप्पणी')}
+                        className={INPUT_CLASS}
+                      />
+                    </VFTableCell>
+                    <VFTableCell>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={line.debit_inr}
+                        onChange={(e) => updateDraftLine(line.key, 'debit_inr', e.target.value)}
+                        placeholder="0.00"
+                        className={INPUT_CLASS + ' text-right font-mono'}
+                      />
+                    </VFTableCell>
+                    <VFTableCell>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={line.credit_inr}
+                        onChange={(e) => updateDraftLine(line.key, 'credit_inr', e.target.value)}
+                        placeholder="0.00"
+                        className={INPUT_CLASS + ' text-right font-mono'}
+                      />
+                    </VFTableCell>
+                    <VFTableCell>
+                      <VFButton
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={draftLines.length <= 2}
+                        onClick={() => removeDraftLine(line.key)}
+                        aria-label={tr('Remove line', 'पंक्ति हटाएँ')}
+                      >
+                        <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      </VFButton>
+                    </VFTableCell>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          </div>
+
+          <div className="flex items-center justify-between pt-1">
+            <VFButton
+              type="button"
+              variant="outline"
+              size="sm"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={addDraftLine}
+            >
+              {tr('Add Line', 'पंक्ति जोड़ें')}
+            </VFButton>
+          </div>
+        </form>
+      </VFDrawer>
+
+      {/* Add Ledger Account Drawer */}
+      <VFDrawer
+        isOpen={isAccountDrawerOpen}
+        onClose={() => {
+          if (createAccountMutation.isPending) return;
+          setIsAccountDrawerOpen(false);
+        }}
+        title={tr('Add Ledger Account', 'नया खाता जोड़ें')}
+        description={tr(
+          'Create a new account in your branch chart of accounts.',
+          'अपनी शाखा की खाता सूची में नया खाता बनाएँ।',
+        )}
+        className="max-w-lg"
+        bodyClassName="p-4 space-y-4"
+        footerActions={
+          <>
+            <VFButton
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={createAccountMutation.isPending}
+              onClick={() => setIsAccountDrawerOpen(false)}
+            >
+              {tr('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton
+              type="submit"
+              form="account-create-form"
+              variant="primary"
+              size="sm"
+              isLoading={createAccountMutation.isPending}
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              {tr('Create Account', 'खाता बनाएँ')}
+            </VFButton>
+          </>
+        }
+      >
+        <form
+          id="account-create-form"
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!accountCode.trim() || !accountName.trim()) return;
+            setFeedback(null);
+            createAccountMutation.mutate();
+          }}
+        >
+          <label className="grid gap-1 text-xs font-medium text-foreground">
+            {tr('Account Code', 'खाता कोड')}
+            <input
+              type="text"
+              required
+              maxLength={50}
+              placeholder="1001"
+              value={accountCode}
+              onChange={(e) => setAccountCode(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-foreground">
+            {tr('Account Name', 'खाता नाम')}
+            <input
+              type="text"
+              required
+              maxLength={150}
+              placeholder={tr('Cash in Hand', 'नकद खाता')}
+              value={accountName}
+              onChange={(e) => setAccountName(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-foreground">
+            {tr('Account Type', 'खाता प्रकार')}
+            <select
+              value={accountType}
+              onChange={(e) => setAccountType(e.target.value as AccountType)}
+              className={INPUT_CLASS}
+            >
+              {ACCOUNT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {accountTypeLabel(type)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </form>
+      </VFDrawer>
+
+      {/* Journal Entry Reversal Details Dialog */}
+      <VFDialog
+        isOpen={Boolean(reversingEntry) && !isReversalConfirmOpen}
+        onClose={() => {
+          if (reverseEntryMutation.isPending) return;
+          setReversingEntry(null);
+          setReversalFormError(null);
+        }}
+        title={tr('Reverse Journal Entry', 'जर्नल प्रविष्टि उलटें')}
+        description={
+          reversingEntry
+            ? tr(
+                `Create a counter-balancing reversal for ${reversingEntry.entry_number} (${formatInr(reversingEntry.total_debit_inr)}).`,
+                `${reversingEntry.entry_number} (${formatInr(reversingEntry.total_debit_inr)}) के लिए प्रति-प्रविष्टि बनाएँ।`,
+              )
+            : undefined
+        }
+        footerActions={
+          <>
+            <VFButton
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={reverseEntryMutation.isPending}
+              onClick={() => {
+                setReversingEntry(null);
+                setReversalFormError(null);
+              }}
+            >
+              {tr('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton
+              type="submit"
+              form="journal-reversal-form"
+              variant="danger"
+              size="sm"
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+            >
+              {tr('Reverse Entry', 'प्रविष्टि उलटें')}
+            </VFButton>
+          </>
+        }
+      >
+        <form
+          id="journal-reversal-form"
+          className="space-y-3"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!reversingEntry) return;
+            if (!reversalReason.trim()) {
+              setReversalFormError(
+                tr('A reversal reason is required.', 'उलटने का कारण अनिवार्य है।'),
+              );
+              return;
+            }
+            if (reversalDate && reversalDate < reversingEntry.entry_date) {
+              setReversalFormError(
+                tr(
+                  'Reversal date cannot be earlier than the original entry date.',
+                  'उलटने की तिथि मूल प्रविष्टि तिथि से पहले नहीं हो सकती।',
+                ),
+              );
+              return;
+            }
+            setReversalFormError(null);
+            setIsReversalConfirmOpen(true);
+          }}
+        >
+          {reversalFormError && (
+            <div
+              role="alert"
+              className="rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              {reversalFormError}
+            </div>
+          )}
+          <div className="rounded-[4px] border border-amber-300 bg-amber-50/70 p-3 text-xs text-amber-800">
+            {tr(
+              'Reversing a posted journal entry permanently marks it as REVERSED and posts an equal-and-opposite entry.',
+              'दर्ज जर्नल प्रविष्टि को उलटने पर यह स्थायी रूप से उलटा हुआ चिह्नित हो जाती है और समान विपरीत प्रविष्टि दर्ज होती है।',
+            )}
+          </div>
+          <label className="grid gap-1 text-xs font-medium text-foreground">
+            {tr('Reversal Reason (Required)', 'उलटने का कारण (अनिवार्य)')}
+            <input
+              type="text"
+              required
+              maxLength={255}
+              value={reversalReason}
+              onChange={(e) => {
+                setReversalReason(e.target.value);
+                if (reversalFormError) setReversalFormError(null);
+              }}
+              placeholder={tr(
+                'Explain why this entry is being reversed',
+                'प्रविष्टि उलटने का कारण लिखें',
+              )}
+              className={INPUT_CLASS}
+            />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-foreground">
+            {tr('Reversal Date', 'उलटने की तिथि')}
+            <input
+              type="date"
+              min={reversingEntry?.entry_date}
+              value={reversalDate}
+              onChange={(e) => {
+                setReversalDate(e.target.value);
+                if (reversalFormError) setReversalFormError(null);
+              }}
+              className={INPUT_CLASS}
+            />
+          </label>
+        </form>
+      </VFDialog>
+
+      {/* Irreversible Journal Entry Reversal Confirmation Dialog */}
+      <VFConfirmDialog
+        isOpen={Boolean(reversingEntry) && isReversalConfirmOpen}
+        onClose={() => {
+          if (reverseEntryMutation.isPending) return;
+          setIsReversalConfirmOpen(false);
+        }}
+        onConfirm={() => {
+          if (!reversingEntry || !reversalReason.trim()) return;
+          setFeedback(null);
+          reverseEntryMutation.mutate({
+            id: reversingEntry.id,
+            reason: reversalReason,
+            date: reversalDate,
+          });
+        }}
+        title={tr('Confirm Journal Entry Reversal', 'जर्नल प्रविष्टि उलटने की पुष्टि करें')}
+        description={
+          reversingEntry
+            ? tr(
+                `Permanently reverse ${reversingEntry.entry_number} (${formatInr(reversingEntry.total_debit_inr)}) with reason "${reversalReason.trim()}"?`,
+                `क्या आप "${reversalReason.trim()}" कारण के साथ ${reversingEntry.entry_number} (${formatInr(reversingEntry.total_debit_inr)}) को स्थायी रूप से उलटना चाहते हैं?`,
+              )
+            : ''
+        }
+        confirmLabel={tr('Confirm Reversal', 'पुष्टि करें')}
+        cancelLabel={tr('Back', 'वापस')}
+        variant="danger"
+        isLoading={reverseEntryMutation.isPending}
       />
     </VFPageContainer>
   );

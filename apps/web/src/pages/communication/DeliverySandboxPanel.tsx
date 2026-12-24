@@ -594,7 +594,8 @@ export function DeliverySandboxPanel({
 
             <VFButton
               type="submit"
-              className="w-full"
+              size="sm"
+              className="w-full h-9 rounded-[4px] font-bold"
               isLoading={dispatchMutation.isPending}
               leftIcon={<Send className="h-3.5 w-3.5" />}
             >
@@ -614,6 +615,7 @@ export function DeliverySandboxPanel({
             <VFButton
               variant="outline"
               size="sm"
+              className="h-8 rounded-[4px]"
               onClick={() => deliveriesQuery.refetch()}
               isLoading={deliveriesQuery.isFetching}
               leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
@@ -677,14 +679,14 @@ export function DeliverySandboxPanel({
             />
           ) : (
             <VFTable>
-              <VFTableHead>
+              <VFTableHead className="static">
                 <VFTableRow>
-                  <VFTableHeaderCell>{t('Recipient & Subject', 'प्राप्तकर्ता व विषय')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Channel', 'माध्यम')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Status', 'स्थिति')}</VFTableHeaderCell>
-                  <VFTableHeaderCell align="center">{t('Attempts', 'प्रयास')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Reference / Error', 'संदर्भ / त्रुटि')}</VFTableHeaderCell>
-                  <VFTableHeaderCell align="right">{t('Actions', 'कार्रवाई')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{t('Recipient & Subject', 'प्राप्तकर्ता व विषय')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{t('Channel', 'माध्यम')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="center">{t('Attempts', 'प्रयास')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{t('Reference / Error', 'संदर्भ / त्रुटि')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="right">{t('Actions', 'कार्रवाई')}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
@@ -693,7 +695,7 @@ export function DeliverySandboxPanel({
                   return (
                     <VFTableRow key={row.id}>
                       <VFTableCell className="whitespace-normal max-w-[220px]">
-                        <div className="space-y-0.5">
+                        <div className="space-y-0.5 max-w-[220px] min-w-0">
                           <p className="font-bold text-foreground truncate" title={row.recipient_name}>
                             {row.recipient_name}
                           </p>

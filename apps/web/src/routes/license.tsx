@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   VFPageContainer,
   VFCard,
@@ -8,15 +9,11 @@ import {
   VFDialog,
   VFDrawer,
   VFInput,
-  cn,
 } from '@vidyafloww/ui';
 import {
   ShieldCheck,
   Key,
-  Copy,
   Check,
-  Eye,
-  EyeOff,
   Download,
   CreditCard,
   Receipt,
@@ -24,7 +21,7 @@ import {
   Sparkles,
   Lock,
 } from 'lucide-react';
-import { useGlobalStore } from '../stores/globalStore';
+import { hasCombinedPlatformScope, useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 
@@ -44,16 +41,28 @@ interface InvoiceRecord {
 }
 
 function LicenseManagementPage() {
-  const { schoolProfile, addNotification } = useGlobalStore();
+  const { activeMembership } = useGlobalStore();
+  const scope = [activeMembership?.id, activeMembership?.tenant_id, activeMembership?.school_id].join('/');
+  return <LicenseManagement key={scope} />;
+}
+
+function LicenseManagement() {
+  const { schoolProfile, addNotification, activeMembership, memberships } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
+  const queryClient = useQueryClient();
+  const canActivate = activeMembership?.user_type === 'SUPER_ADMIN' ||
+    hasCombinedPlatformScope(activeMembership, memberships);
+  const activateLabel = isHindi ? 'लाइसेंस सक्रिय करें' : 'Activate license';
 
   React.useEffect(() => {
     document.title = t('nav.license') + ' – VidyaFloww';
   }, [t]);
 
-  const [copied, setCopied] = React.useState(false);
-  const [showKey, setShowKey] = React.useState(false);
+  const [isActivationOpen, setIsActivationOpen] = React.useState(false);
+  const [activationKey, setActivationKey] = React.useState('');
+  const [isActivating, setIsActivating] = React.useState(false);
+  const [activationError, setActivationError] = React.useState(false);
   const [isUpdateCardModalOpen, setIsUpdateCardModalOpen] = React.useState(false);
   const [isPayEarlyModalOpen, setIsPayEarlyModalOpen] = React.useState(false);
   const [isProcessingPayment, setIsProcessingPayment] = React.useState(false);
@@ -63,6 +72,8 @@ function LicenseManagementPage() {
   const [expiryDate, setExpiryDate] = React.useState('08/29');
   const [subscriptionData, setSubscriptionData] = React.useState<{
     license_key_prefix?: string;
+    license_activated_at?: string | null;
+    requires_activation?: boolean;
     plan_name?: string;
     status?: string;
     current_period_end?: string;
@@ -123,10 +134,15 @@ function LicenseManagementPage() {
     });
   }, [subscriptionData]);
 
-  const hasLicenseKey = Boolean(subscriptionData?.license_key_prefix);
-  const licenseKey = hasLicenseKey
-    ? `${subscriptionData!.license_key_prefix}-VERIFIED`
-    : '';
+  const subscriptionStatus = subscriptionData?.status?.toUpperCase();
+  const today = new Intl.DateTimeFormat('sv-SE').format(new Date());
+  const isExpired = Boolean(subscriptionData?.current_period_end && subscriptionData.current_period_end < today);
+  const activationRequired = Boolean(subscriptionData?.requires_activation && !subscriptionData.license_activated_at);
+  const isUsableSubscription = !isExpired && (subscriptionStatus === 'ACTIVE' || subscriptionStatus === 'TRIAL');
+  const isActive = isUsableSubscription && !activationRequired;
+  const statusLabel = isExpired ? (isHindi ? 'समाप्त' : 'Expired') : activationRequired
+    ? (isHindi ? 'सक्रियण आवश्यक' : 'Activation required')
+    : subscriptionData?.status || (isHindi ? 'सदस्यता उपलब्ध नहीं' : 'Subscription unavailable');
   const paymentBrand = (subscriptionData?.payment_method_brand || 'VISA').toUpperCase();
   const paymentLast4 = subscriptionData?.payment_method_last4 || '4242';
   const validUntilDate = subscriptionData?.current_period_end
@@ -135,29 +151,42 @@ function LicenseManagementPage() {
   const validUntilLabel =
     validUntilDate && !Number.isNaN(validUntilDate.getTime())
       ? validUntilDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-      : 'March 31, 2027';
+      : '—';
   const remainingDays =
     validUntilDate && !Number.isNaN(validUntilDate.getTime())
       ? Math.max(0, Math.ceil((validUntilDate.getTime() - Date.now()) / 86400000))
       : null;
 
-  const handleCopyKey = async () => {
-    if (!hasLicenseKey) return;
+  const closeActivation = () => {
+    if (isActivating) return;
+    setActivationKey('');
+    setActivationError(false);
+    setIsActivationOpen(false);
+  };
+
+  const handleActivate = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const key = activationKey.trim();
+    if (!key || !canActivate || isActivating) return;
+    setIsActivating(true);
+    setActivationError(false);
     try {
-      await navigator.clipboard.writeText(licenseKey);
-      setCopied(true);
+      await apiClient.post('/platform/subscription/activate/', { license_key: key });
+      setActivationKey('');
+      setIsActivationOpen(false);
+      await Promise.all([
+        loadSubscription(),
+        queryClient.invalidateQueries({ queryKey: ['school-module-settings'] }),
+      ]);
       addNotification({
-        title: 'License Key Copied',
-        description: 'Master enterprise key copied to clipboard.',
+        title: isHindi ? 'लाइसेंस सक्रिय हुआ' : 'License activated',
+        description: isHindi ? 'प्लान के मॉड्यूल अपडेट हो गए हैं।' : 'The plan’s module access has been refreshed.',
         type: 'success',
       });
-      setTimeout(() => setCopied(false), 2500);
     } catch {
-      addNotification({
-        title: 'Copy Failed',
-        description: 'Clipboard permission denied by browser.',
-        type: 'warning',
-      });
+      setActivationError(true);
+    } finally {
+      setIsActivating(false);
     }
   };
 
@@ -269,10 +298,10 @@ function LicenseManagementPage() {
                 <h2 className="text-sm sm:text-base font-extrabold text-foreground tracking-tight">
                   {schoolProfile.name}
                 </h2>
-                <VFBadge variant="success" className="text-[10px] font-bold font-mono py-0.5 rounded-[3px]">
+                <VFBadge variant={isActive ? 'success' : 'outline'} className="text-[10px] font-bold font-mono py-0.5 rounded-[3px]">
                   {subscriptionData?.plan_name
-                    ? `${subscriptionData.plan_name} · ${subscriptionData.status || 'Active'}`
-                    : 'Enterprise Active'}
+                    ? `${subscriptionData.plan_name} · ${statusLabel}`
+                    : statusLabel}
                 </VFBadge>
               </div>
               <p className="text-xs text-muted-foreground font-medium mt-0.5">
@@ -341,18 +370,18 @@ function LicenseManagementPage() {
 
       {/* 2. License Key & Corporate Payment Method (2-Col Grid) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
-        {/* Cryptographic Master License Key */}
+        {/* License activation */}
         <VFCard
           title={
             <div className="flex items-center gap-2">
               <Key className="h-4 w-4 text-primary" />
-              <span>{isHindi ? 'मास्टर लाइसेंस की' : 'Master License Key'}</span>
+              <span>{isHindi ? 'लाइसेंस' : 'License'}</span>
             </div>
           }
           description={
             isHindi
-              ? 'संस्थागत प्रमाणीकरण व क्लस्टर सत्यापन के लिए उपयोग की जाने वाली क्रिप्टोग्राफिक की'
-              : 'Institutional cryptographic key for cluster sync and offline node validation'
+              ? 'लाइसेंस सक्रिय होने पर प्लान में शामिल मॉड्यूल उपलब्ध होते हैं।'
+              : 'Activating a license enables the modules included in its plan.'
           }
           className="bg-slate-50 border-border/90"
           bodyClassName="p-3 sm:p-3.5 space-y-3"
@@ -360,42 +389,22 @@ function LicenseManagementPage() {
           <div className="p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-                Enterprise Key Serial
+                {isHindi ? 'लाइसेंस का उपसर्ग' : 'License prefix'}
               </span>
               <span className="text-xs sm:text-sm font-mono font-extrabold text-foreground tracking-wider">
-                {!hasLicenseKey
-                  ? 'Not Provisioned'
-                  : showKey
-                  ? licenseKey
-                  : `${subscriptionData!.license_key_prefix!.slice(0, 4)}-••••-••••-••••`}
+                {subscriptionData?.license_key_prefix ?? '—'}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            {canActivate && activationRequired && isUsableSubscription && (
               <VFButton
                 size="sm"
-                variant="outline"
-                disabled={!hasLicenseKey}
-                onClick={() => setShowKey(!showKey)}
-                className="h-8 px-2.5 text-xs font-bold rounded-[4px]"
-                leftIcon={showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                onClick={() => setIsActivationOpen(true)}
+                leftIcon={<Key className="h-3.5 w-3.5" />}
               >
-                {showKey ? 'Hide' : 'Reveal'}
+                {activateLabel}
               </VFButton>
-              <VFButton
-                size="sm"
-                variant={copied ? "success" : "outline"}
-                disabled={!hasLicenseKey}
-                onClick={handleCopyKey}
-                className={cn(
-                  "h-8 px-3 text-xs font-bold rounded-[4px]",
-                  copied ? "" : "border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary"
-                )}
-                leftIcon={copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              >
-                {copied ? 'Copied' : 'Copy'}
-              </VFButton>
-            </div>
+            )}
           </div>
         </VFCard>
 
@@ -593,6 +602,40 @@ function LicenseManagementPage() {
           </div>
         </div>
       </VFDialog>
+
+      {canActivate && <VFDrawer
+        isOpen={isActivationOpen}
+        onClose={closeActivation}
+        title={activateLabel}
+        className="max-w-md"
+        bodyClassName="p-4"
+        footerActions={
+          <>
+            <VFButton variant="outline" size="sm" onClick={closeActivation} disabled={isActivating}>
+              {isHindi ? 'रद्द करें' : 'Cancel'}
+            </VFButton>
+            <VFButton type="submit" form="license-activation" size="sm" isLoading={isActivating} disabled={!activationKey.trim()}>
+              {activateLabel}
+            </VFButton>
+          </>
+        }
+      >
+        <form id="license-activation" onSubmit={handleActivate} className="space-y-3">
+          <VFInput
+            label={isHindi ? 'लाइसेंस की' : 'License key'}
+            type="password"
+            autoComplete="off"
+            required
+            maxLength={128}
+            value={activationKey}
+            disabled={isActivating}
+            onChange={(event) => setActivationKey(event.target.value)}
+          />
+          {activationError && <p role="alert" className="text-sm text-destructive">
+            {isHindi ? 'लाइसेंस सक्रिय नहीं हुआ। की और प्लान की स्थिति जाँचें।' : 'Could not activate the license. Check the key and the plan status.'}
+          </p>}
+        </form>
+      </VFDrawer>}
 
       {/* 5. Update Corporate Payment Method Modal */}
       <VFDrawer

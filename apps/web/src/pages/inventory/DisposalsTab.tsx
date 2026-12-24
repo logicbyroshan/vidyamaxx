@@ -5,16 +5,20 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFConfirmDialog,
+  VFDrawer,
   VFEmptyState,
   VFLoadingTable,
   VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
   VFStatCard,
   VFTable,
   VFTableBody,
   VFTableHead,
   VFTableRow,
 } from '@vidyafloww/ui';
-import { ArchiveX, IndianRupee, PackageMinus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArchiveX, IndianRupee, PackageMinus, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import {
   DisposalMethod,
@@ -34,6 +38,9 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
   const locale = hi ? 'hi-IN' : 'en-IN';
   const t = (en: string, h: string) => (hi ? h : en);
   const queryClient = useQueryClient();
+
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [confirmDisposeOpen, setConfirmDisposeOpen] = useState(false);
 
   const [targetMode, setTargetMode] = useState<TargetMode>('asset');
   const [assetId, setAssetId] = useState('');
@@ -98,7 +105,12 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
       setApprovedBy('');
       setReason('');
       setFormError(null);
+      setConfirmDisposeOpen(false);
+      setIsCreateOpen(false);
       await invalidateRelated();
+    },
+    onError: () => {
+      setConfirmDisposeOpen(false);
     },
   });
 
@@ -106,6 +118,7 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
   const stock = disposalsQuery.data?.stock ?? [];
   const allRecords = disposalsQuery.data?.results ?? [];
   const summary = disposalsQuery.data?.summary;
+  const selectedAsset = assets.find((a) => a.id === assetId);
   const selectedStock = stock.find((s) => s.id === stockItemId);
 
   const q = search.trim().toLowerCase();
@@ -160,7 +173,7 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
       );
       return;
     }
-    disposeMutation.mutate();
+    setConfirmDisposeOpen(true);
   };
 
   const methodBadge = (method: DisposalMethod) => {
@@ -176,73 +189,220 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
   };
 
   return (
-    <VFPageContainer className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">
-            {t('Disposals & Write-Offs Ledger', 'निपटान एवं राइट-ऑफ़ खाता')}
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'Retire fixed assets or write off damaged/expired consumable stock with approval reference and salvage tracking.',
-              'अनुमोदन संदर्भ और अवशेष मूल्य के साथ स्थायी संपत्तियों को सेवानिवृत्त करें या क्षतिग्रस्त स्टॉक राइट-ऑफ़ करें।',
-            )}
-          </p>
+    <VFPageContainer className="overflow-hidden">
+      <VFPageToolbar>
+        <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0">
+          <VFSearchBar
+            size="sm"
+            showShortcut={false}
+            className="sm:w-64 lg:w-72"
+            value={search}
+            onSearch={setSearch}
+            aria-label={t('Search disposals', 'निपटान खोजें')}
+            placeholder={t('Search reference, asset, SKU, approver, or reason', 'संदर्भ, संपत्ति, SKU या कारण खोजें')}
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['all', 'asset', 'stock'] as TargetFilter[]).map((ft) => (
+              <VFButton
+                key={ft}
+                size="sm"
+                className="h-8 rounded-[4px]"
+                variant={targetFilter === ft ? 'primary' : 'outline'}
+                onClick={() => setTargetFilter(ft)}
+              >
+                {ft === 'all'
+                  ? t('All', 'सभी')
+                  : ft === 'asset'
+                    ? t('Fixed Assets', 'स्थायी संपत्तियाँ')
+                    : t('Stock Write-Offs', 'स्टॉक राइट-ऑफ़')}
+              </VFButton>
+            ))}
+          </div>
         </div>
-        <VFButton
-          variant="outline"
-          size="sm"
-          disabled={disposalsQuery.isFetching}
-          onClick={() => void disposalsQuery.refetch()}
-          leftIcon={<RefreshCw size={14} />}
-        >
-          {t('Refresh', 'रीफ़्रेश करें')}
-        </VFButton>
-      </header>
+        <div className="flex items-center gap-2 shrink-0">
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            disabled={disposalsQuery.isFetching}
+            onClick={() => void disposalsQuery.refetch()}
+            leftIcon={<RefreshCw size={14} />}
+          >
+            {t('Refresh', 'रीफ़्रेश करें')}
+          </VFButton>
+          {canCreate && (
+            <VFButton
+              variant="primary"
+              size="sm"
+              className="h-8 rounded-[4px] font-bold"
+              leftIcon={<Plus size={14} />}
+              onClick={() => {
+                setFormError(null);
+                disposeMutation.reset();
+                setIsCreateOpen(true);
+              }}
+            >
+              {t('New Disposal / Write-Off', 'नया निपटान / राइट-ऑफ़')}
+            </VFButton>
+          )}
+        </div>
+      </VFPageToolbar>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <VFStatCard
-          title={t('Total Disposals', 'कुल निपटान')}
-          value={summary?.total_records ?? 0}
-          accentColor="rose"
-          showTopBar
-          isLoading={disposalsQuery.isLoading}
-          icon={<Trash2 size={18} />}
-        />
-        <VFStatCard
-          title={t('Assets Retired', 'सेवानिवृत्त संपत्तियाँ')}
-          value={summary?.assets_retired ?? 0}
-          accentColor="amber"
-          showTopBar
-          isLoading={disposalsQuery.isLoading}
-          icon={<ArchiveX size={18} />}
-        />
-        <VFStatCard
-          title={t('Stock Written Off', 'स्टॉक राइट-ऑफ़ इकाइयाँ')}
-          value={summary?.stock_units_written_off ?? 0}
-          accentColor="primary"
-          showTopBar
-          isLoading={disposalsQuery.isLoading}
-          icon={<PackageMinus size={18} />}
-        />
-        <VFStatCard
-          title={t('Salvage Recovered', 'प्राप्त अवशेष मूल्य')}
-          value={formatInr(summary?.total_salvage_inr ?? '0.00', locale)}
-          accentColor="emerald"
-          showTopBar
-          isLoading={disposalsQuery.isLoading}
-          icon={<IndianRupee size={18} />}
-        />
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <VFStatCard
+            title={t('Total Disposals', 'कुल निपटान')}
+            value={summary?.total_records ?? 0}
+            accentColor="rose"
+            showTopBar
+            isLoading={disposalsQuery.isLoading}
+            icon={<Trash2 size={18} />}
+          />
+          <VFStatCard
+            title={t('Assets Retired', 'सेवानिवृत्त संपत्तियाँ')}
+            value={summary?.assets_retired ?? 0}
+            accentColor="amber"
+            showTopBar
+            isLoading={disposalsQuery.isLoading}
+            icon={<ArchiveX size={18} />}
+          />
+          <VFStatCard
+            title={t('Stock Written Off', 'स्टॉक राइट-ऑफ़ इकाइयाँ')}
+            value={summary?.stock_units_written_off ?? 0}
+            accentColor="primary"
+            showTopBar
+            isLoading={disposalsQuery.isLoading}
+            icon={<PackageMinus size={18} />}
+          />
+          <VFStatCard
+            title={t('Salvage Recovered', 'प्राप्त अवशेष मूल्य')}
+            value={formatInr(summary?.total_salvage_inr ?? '0.00', locale)}
+            accentColor="emerald"
+            showTopBar
+            isLoading={disposalsQuery.isLoading}
+            icon={<IndianRupee size={18} />}
+          />
+        </div>
+
+        <VFCard>
+          {disposalsQuery.isError ? (
+            <p role="alert" className="p-3 text-sm text-destructive">
+              {t('Could not load disposal records.', 'निपटान खाता लोड नहीं हुआ।')}
+            </p>
+          ) : disposalsQuery.isLoading ? (
+            <VFLoadingTable rows={5} cols={7} />
+          ) : !visibleRecords.length ? (
+            <VFEmptyState
+              icon={<ArchiveX size={22} />}
+              title={t('No disposal records yet', 'कोई निपटान अभिलेख नहीं')}
+              description={t(
+                'Retired assets and stock write-offs for this branch will be tracked in this ledger.',
+                'इस शाखा के सेवानिवृत्त संसाधन और स्टॉक राइट-ऑफ़ यहाँ दर्ज होंगे।',
+              )}
+            />
+          ) : (
+            <VFTable>
+              <VFTableHead>
+                <tr>
+                  <th className="p-3">{t('Reference', 'संदर्भ')}</th>
+                  <th className="p-3">{t('Item / Asset', 'सामग्री / संपत्ति')}</th>
+                  <th className="p-3">{t('Qty', 'मात्रा')}</th>
+                  <th className="p-3">{t('Method', 'विधि')}</th>
+                  <th className="p-3">{t('Salvage (₹)', 'अवशेष (₹)')}</th>
+                  <th className="p-3">{t('Approved By', 'अनुमोदक')}</th>
+                  <th className="p-3">{t('Reason', 'कारण')}</th>
+                </tr>
+              </VFTableHead>
+              <VFTableBody>
+                {visibleRecords.map((rec) => (
+                  <VFTableRow key={rec.id}>
+                    <td className="p-3">
+                      <div className="font-bold font-mono text-foreground">{rec.reference_code}</div>
+                      <div className="text-xs text-muted-foreground">{rec.disposal_date}</div>
+                    </td>
+                    <td className="p-3">
+                      {rec.target_type === 'asset' ? (
+                        <>
+                          <div className="font-semibold text-foreground">{rec.asset_name}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {t('Asset', 'संपत्ति')}: {rec.asset_tag}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="font-semibold text-foreground">{rec.stock_item_name}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {t('Stock', 'स्टॉक')}: {rec.sku_code}
+                          </div>
+                        </>
+                      )}
+                    </td>
+                    <td className="p-3 font-semibold">
+                      {rec.quantity} {rec.unit_label || (rec.target_type === 'asset' ? t('Asset', 'संपत्ति') : '')}
+                    </td>
+                    <td className="p-3">{methodBadge(rec.disposal_method)}</td>
+                    <td className="p-3 font-semibold">{formatInr(rec.salvage_value_inr, locale)}</td>
+                    <td className="p-3">{rec.approved_by_name}</td>
+                    <td className="p-3 max-w-[240px]">
+                      <div className="truncate text-xs text-muted-foreground" title={rec.reason}>
+                        {rec.reason}
+                      </div>
+                    </td>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          )}
+        </VFCard>
       </div>
 
-      <VFCard
-        title={t('Record Disposal or Write-Off', 'निपटान या राइट-ऑफ़ दर्ज करें')}
-        actions={
-          <div className="flex items-center gap-1.5" role="group" aria-label={t('Disposal target', 'निपटान लक्ष्य')}>
+      <VFDrawer
+        isOpen={isCreateOpen}
+        onClose={() => {
+          if (!disposeMutation.isPending) setIsCreateOpen(false);
+        }}
+        title={t('New Disposal / Write-Off', 'निपटान या राइट-ऑफ़ दर्ज करें')}
+        description={t(
+          'Retire fixed assets or write off damaged/expired consumable stock with approval tracking.',
+          'अनुमोदन संदर्भ के साथ स्थायी संपत्तियों को सेवानिवृत्त करें या क्षतिग्रस्त स्टॉक राइट-ऑफ़ करें।',
+        )}
+        className="max-w-lg"
+        bodyClassName="p-5"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disposeMutation.isPending}
+              onClick={() => setIsCreateOpen(false)}
+            >
+              {t('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton
+              type="submit"
+              form="disposal-create-form"
+              variant="danger"
+              size="sm"
+              disabled={!canCreate || disposeMutation.isPending}
+              isLoading={disposeMutation.isPending}
+              leftIcon={<Trash2 size={14} />}
+            >
+              {targetMode === 'asset'
+                ? t('Retire Asset', 'संपत्ति सेवानिवृत्त करें')
+                : t('Write Off Stock', 'स्टॉक राइट-ऑफ़ करें')}
+            </VFButton>
+          </div>
+        }
+      >
+        <form id="disposal-create-form" onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Disposal target', 'निपटान लक्ष्य')}>
             <VFButton
               type="button"
               size="sm"
+              className="h-8 rounded-[4px]"
               variant={targetMode === 'asset' ? 'primary' : 'outline'}
+              disabled={disposeMutation.isPending}
               onClick={() => {
                 setTargetMode('asset');
                 setDisposalMethod('scrap');
@@ -255,7 +415,9 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
             <VFButton
               type="button"
               size="sm"
+              className="h-8 rounded-[4px]"
               variant={targetMode === 'stock' ? 'primary' : 'outline'}
+              disabled={disposeMutation.isPending}
               onClick={() => {
                 setTargetMode('stock');
                 setDisposalMethod('write_off');
@@ -266,12 +428,10 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
               {t('Write Off Stock', 'स्टॉक राइट-ऑफ़')}
             </VFButton>
           </div>
-        }
-      >
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <fieldset disabled={!canCreate || disposeMutation.isPending} className="grid grid-cols-1 gap-3 md:grid-cols-12">
+
+          <fieldset disabled={!canCreate || disposeMutation.isPending} className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             {targetMode === 'asset' ? (
-              <label className="grid gap-1 text-xs font-semibold md:col-span-5">
+              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
                 <span>{t('Fixed Asset *', 'स्थायी संपत्ति *')}</span>
                 <select
                   className={FIELD_CLASS}
@@ -293,7 +453,7 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
               </label>
             ) : (
               <>
-                <label className="grid gap-1 text-xs font-semibold md:col-span-4">
+                <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
                   <span>{t('Consumable Stock Item *', 'उपभोज्य स्टॉक सामग्री *')}</span>
                   <select
                     className={FIELD_CLASS}
@@ -309,7 +469,7 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
                     ))}
                   </select>
                 </label>
-                <label className="grid gap-1 text-xs font-semibold md:col-span-2">
+                <label className="grid gap-1 text-xs font-semibold">
                   <span>
                     {t('Quantity *', 'मात्रा *')}
                     {selectedStock ? ` (max ${selectedStock.quantity_on_hand})` : ''}
@@ -327,11 +487,7 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
               </>
             )}
 
-            <label
-              className={`grid gap-1 text-xs font-semibold ${
-                targetMode === 'asset' ? 'md:col-span-2' : 'md:col-span-2'
-              }`}
-            >
+            <label className="grid gap-1 text-xs font-semibold">
               <span>{t('Disposal Method', 'निपटान विधि')}</span>
               <select
                 className={FIELD_CLASS}
@@ -346,11 +502,7 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
               </select>
             </label>
 
-            <label
-              className={`grid gap-1 text-xs font-semibold ${
-                targetMode === 'asset' ? 'md:col-span-2' : 'md:col-span-2'
-              }`}
-            >
+            <label className="grid gap-1 text-xs font-semibold">
               <span>{t('Reference Code *', 'संदर्भ कोड *')}</span>
               <input
                 className={FIELD_CLASS}
@@ -363,11 +515,7 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
               />
             </label>
 
-            <label
-              className={`grid gap-1 text-xs font-semibold ${
-                targetMode === 'asset' ? 'md:col-span-3' : 'md:col-span-2'
-              }`}
-            >
+            <label className="grid gap-1 text-xs font-semibold">
               <span>{t('Disposal Date', 'निपटान तिथि')}</span>
               <input
                 type="date"
@@ -377,7 +525,7 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
               />
             </label>
 
-            <label className="grid gap-1 text-xs font-semibold md:col-span-2">
+            <label className="grid gap-1 text-xs font-semibold">
               <span>{t('Salvage Value (₹)', 'अवशेष मूल्य (₹)')}</span>
               <input
                 type="number"
@@ -389,7 +537,7 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
               />
             </label>
 
-            <label className="grid gap-1 text-xs font-semibold md:col-span-3">
+            <label className="grid gap-1 text-xs font-semibold">
               <span>{t('Approved By *', 'अनुमोदक *')}</span>
               <input
                 className={FIELD_CLASS}
@@ -401,7 +549,7 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
               />
             </label>
 
-            <label className="grid gap-1 text-xs font-semibold md:col-span-4">
+            <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
               <span>{t('Reason *', 'कारण *')}</span>
               <input
                 className={FIELD_CLASS}
@@ -412,20 +560,6 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
                 placeholder={t('e.g. Beyond economical repair / Expired reagent', 'जैसे मरम्मत योग्य नहीं / अवधि समाप्त')}
               />
             </label>
-
-            <div className="flex items-end md:col-span-3">
-              <VFButton
-                type="submit"
-                variant="danger"
-                className="w-full"
-                isLoading={disposeMutation.isPending}
-                leftIcon={<Trash2 size={14} />}
-              >
-                {targetMode === 'asset'
-                  ? t('Retire Asset', 'संपत्ति सेवानिवृत्त करें')
-                  : t('Write Off Stock', 'स्टॉक राइट-ऑफ़ करें')}
-              </VFButton>
-            </div>
           </fieldset>
 
           {(formError || disposeMutation.isError) && (
@@ -438,105 +572,35 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
             </p>
           )}
         </form>
-      </VFCard>
+      </VFDrawer>
 
-      <VFCard>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <input
-            type="search"
-            className={`${FIELD_CLASS} max-w-sm`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label={t('Search disposals', 'निपटान खोजें')}
-            placeholder={t('Search reference, asset, SKU, approver, or reason', 'संदर्भ, संपत्ति, SKU या कारण खोजें')}
-          />
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', 'asset', 'stock'] as TargetFilter[]).map((ft) => (
-              <VFButton
-                key={ft}
-                size="sm"
-                variant={targetFilter === ft ? 'primary' : 'outline'}
-                onClick={() => setTargetFilter(ft)}
-              >
-                {ft === 'all'
-                  ? t('All', 'सभी')
-                  : ft === 'asset'
-                    ? t('Fixed Assets', 'स्थायी संपत्तियाँ')
-                    : t('Stock Write-Offs', 'स्टॉक राइट-ऑफ़')}
-              </VFButton>
-            ))}
-          </div>
-        </div>
-
-        {disposalsQuery.isError ? (
-          <p role="alert" className="p-3 text-sm text-destructive">
-            {t('Could not load disposal records.', 'निपटान खाता लोड नहीं हुआ।')}
-          </p>
-        ) : disposalsQuery.isLoading ? (
-          <VFLoadingTable rows={5} cols={7} />
-        ) : !visibleRecords.length ? (
-          <VFEmptyState
-            icon={<ArchiveX size={22} />}
-            title={t('No disposal records yet', 'कोई निपटान अभिलेख नहीं')}
-            description={t(
-              'Retired assets and stock write-offs for this branch will be tracked in this ledger.',
-              'इस शाखा के सेवानिवृत्त संसाधन और स्टॉक राइट-ऑफ़ यहाँ दर्ज होंगे।',
-            )}
-          />
-        ) : (
-          <VFTable>
-            <VFTableHead>
-              <tr>
-                <th className="p-3">{t('Reference', 'संदर्भ')}</th>
-                <th className="p-3">{t('Item / Asset', 'सामग्री / संपत्ति')}</th>
-                <th className="p-3">{t('Qty', 'मात्रा')}</th>
-                <th className="p-3">{t('Method', 'विधि')}</th>
-                <th className="p-3">{t('Salvage (₹)', 'अवशेष (₹)')}</th>
-                <th className="p-3">{t('Approved By', 'अनुमोदक')}</th>
-                <th className="p-3">{t('Reason', 'कारण')}</th>
-              </tr>
-            </VFTableHead>
-            <VFTableBody>
-              {visibleRecords.map((rec) => (
-                <VFTableRow key={rec.id}>
-                  <td className="p-3">
-                    <div className="font-bold font-mono text-foreground">{rec.reference_code}</div>
-                    <div className="text-xs text-muted-foreground">{rec.disposal_date}</div>
-                  </td>
-                  <td className="p-3">
-                    {rec.target_type === 'asset' ? (
-                      <>
-                        <div className="font-semibold text-foreground">{rec.asset_name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {t('Asset', 'संपत्ति')}: {rec.asset_tag}
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="font-semibold text-foreground">{rec.stock_item_name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {t('Stock', 'स्टॉक')}: {rec.sku_code}
-                        </div>
-                      </>
-                    )}
-                  </td>
-                  <td className="p-3 font-semibold">
-                    {rec.quantity} {rec.unit_label || (rec.target_type === 'asset' ? t('Asset', 'संपत्ति') : '')}
-                  </td>
-                  <td className="p-3">{methodBadge(rec.disposal_method)}</td>
-                  <td className="p-3 font-semibold">{formatInr(rec.salvage_value_inr, locale)}</td>
-                  <td className="p-3">{rec.approved_by_name}</td>
-                  <td className="p-3 max-w-[240px]">
-                    <div className="truncate text-xs text-muted-foreground" title={rec.reason}>
-                      {rec.reason}
-                    </div>
-                  </td>
-                </VFTableRow>
-              ))}
-            </VFTableBody>
-          </VFTable>
-        )}
-      </VFCard>
+      <VFConfirmDialog
+        isOpen={confirmDisposeOpen}
+        onClose={() => {
+          if (!disposeMutation.isPending) setConfirmDisposeOpen(false);
+        }}
+        title={
+          targetMode === 'asset'
+            ? t('Retire Fixed Asset?', 'स्थायी संपत्ति सेवानिवृत्त करें?')
+            : t('Write Off Consumable Stock?', 'स्टॉक राइट-ऑफ़ की पुष्टि करें?')
+        }
+        description={
+          targetMode === 'asset'
+            ? `${selectedAsset?.asset_tag ?? ''} · ${selectedAsset?.asset_name ?? ''} (${referenceCode.trim()})`
+            : `${selectedStock?.sku_code ?? ''} · ${selectedStock?.item_name ?? ''} · -${quantity} ${selectedStock?.unit_label ?? ''} (${referenceCode.trim()})`
+        }
+        confirmLabel={
+          targetMode === 'asset'
+            ? t('Retire Asset', 'संपत्ति सेवानिवृत्त करें')
+            : t('Write Off Stock', 'स्टॉक राइट-ऑफ़ करें')
+        }
+        cancelLabel={t('Back', 'वापस')}
+        variant="danger"
+        isLoading={disposeMutation.isPending}
+        onConfirm={() => {
+          disposeMutation.mutate();
+        }}
+      />
     </VFPageContainer>
   );
 }

@@ -121,3 +121,26 @@ class SubjectSerializer(serializers.ModelSerializer):
         model = Subject
         fields = ["id", "code", "name", "department", "curriculum_tier", "is_elective"]
         read_only_fields = ["id"]
+
+
+class SyllabusChapterSerializer(serializers.Serializer):
+    id = serializers.CharField(max_length=80)
+    title = serializers.CharField(max_length=250)
+    completed = serializers.BooleanField()
+
+
+class SyllabusProgressSerializer(serializers.Serializer):
+    chapters = SyllabusChapterSerializer(many=True, max_length=250)
+
+    def validate_chapters(self, chapters):
+        ids = {chapter["id"] for chapter in chapters}
+        if len(ids) != len(chapters):
+            raise serializers.ValidationError("Chapter IDs must be unique.")
+        return chapters
+
+
+class ClassTeacherNoteSerializer(serializers.Serializer):
+    monitors = serializers.CharField(max_length=1000, allow_blank=True)
+    roomNote = serializers.CharField(max_length=1000, allow_blank=True)
+    ptmNote = serializers.CharField(max_length=2000, allow_blank=True)
+    remarks = serializers.CharField(max_length=4000, allow_blank=True)

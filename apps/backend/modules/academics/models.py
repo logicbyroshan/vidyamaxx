@@ -219,3 +219,29 @@ class AcademicMilestone(TenantScopedModel):
                 name="chk_milestone_coverage_pct",
             )
         ]
+
+class SyllabusProgress(TenantScopedModel):
+    """Server-side chapter tracker for a class subject in a branch."""
+
+    mapping = models.ForeignKey(ClassSubjectMapping, on_delete=models.CASCADE)
+    chapters = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["mapping", "branch"], condition=Q(branch__isnull=False), name="uq_acad_syllabus_branch"),
+            models.UniqueConstraint(fields=["mapping"], condition=Q(branch__isnull=True), name="uq_acad_syllabus_school"),
+        ]
+
+
+class ClassTeacherNote(TenantScopedModel):
+    """Private class notes belonging to an assigned class teacher."""
+
+    grade_class = models.ForeignKey(GradeClass, on_delete=models.CASCADE)
+    owner = models.ForeignKey("core_users.Membership", on_delete=models.CASCADE)
+    content = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["grade_class", "owner", "branch"], condition=Q(branch__isnull=False), name="uq_acad_teacher_note_branch"),
+            models.UniqueConstraint(fields=["grade_class", "owner"], condition=Q(branch__isnull=True), name="uq_acad_teacher_note_school"),
+        ]

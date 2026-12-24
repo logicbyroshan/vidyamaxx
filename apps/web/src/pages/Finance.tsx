@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient, extractApiList } from '@vidyafloww/api';
+import { Plus, RefreshCw } from 'lucide-react';
+import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFBadge,
   VFButton,
   VFCard,
   VFConfirmDialog,
+  VFDrawer,
   VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
   VFSelect,
   VFStatCard,
   VFTable,
@@ -95,7 +99,8 @@ function Ledger() {
   const branch = useGlobalStore((s) => s.activeBranchId);
   const key = [base, scope?.tenant_id, scope?.school_id, scope?.id, branch];
 
-  const [selected, select] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [search, filter] = useState('');
   const [reversingId, setReversingId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<{
@@ -106,6 +111,8 @@ function Ledger() {
     run: () => Promise<void>;
   } | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -120,7 +127,7 @@ function Ledger() {
     queryFn: async ({ signal }) =>
       extractApiList<Row>(await apiClient.get(base + list, { signal })),
   });
-  const current = rows.data?.find((r) => r.id === selected);
+  const current = rows.data?.find((r) => r.id === selectedId);
 
   const write = useMutation({
     retry: false,
@@ -197,6 +204,8 @@ function Ledger() {
             });
             form.reset();
             await queryClient.invalidateQueries({ queryKey: key });
+            setIsCreateOpen(false);
+            setSavedNotice(t('Invoice created.', 'बिल बनाया गया।'));
           },
         });
         return false;
@@ -231,6 +240,7 @@ function Ledger() {
             });
             form.reset();
             await queryClient.invalidateQueries({ queryKey: key });
+            setSavedNotice(t('Payment recorded.', 'भुगतान दर्ज किया गया।'));
           },
         });
         return false;
@@ -254,6 +264,7 @@ function Ledger() {
             setReversingId(null);
             form.reset();
             await queryClient.invalidateQueries({ queryKey: key });
+            setSavedNotice(t('Receipt reversed.', 'रसीद वापस की गई।'));
           },
         });
         return false;
@@ -278,7 +289,7 @@ function Ledger() {
       defaultValue?: string;
     },
   ) => (
-    <label className="text-xs font-semibold space-y-1">
+    <label className="block text-xs font-semibold space-y-1">
       {label}
       <input
         required={options?.required ?? true}
@@ -298,9 +309,42 @@ function Ledger() {
     </label>
   );
 
+  const formatError = (err: unknown): string => {
+    const fallback = t(
+      'Could not save. Check the values and your permissions.',
+      'सहेजा नहीं गया। विवरण और अनुमतियाँ जाँचें।',
+    );
+    if (err instanceof ApiError) {
+      const fieldMsgs = err.errors
+        ? Object.entries(err.errors)
+            .flatMap(([k, v]) => {
+              const msgs = Array.isArray(v) ? v : [String(v)];
+              return msgs
+                .filter(Boolean)
+                .map((m) => (k === 'non_field_errors' ? m : `${k}: ${m}`));
+            })
+            .join(' · ')
+        : '';
+      const baseMsg =
+        err.message && err.message !== 'An API error occurred.' ? err.message : '';
+      if (baseMsg && fieldMsgs) return `${baseMsg} (${fieldMsgs})`;
+      if (fieldMsgs) return fieldMsgs;
+      if (baseMsg) return baseMsg;
+    } else if (err instanceof Error && err.message) {
+      return err.message;
+    }
+    return fallback;
+  };
+
+  const activeError = confirmError ?? (write.isError ? formatError(write.error) : null);
+
   const save = (path: string) => (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!write.isPending) write.mutate({ path, form: event.currentTarget });
+    if (!write.isPending && !confirmBusy) {
+      setConfirmError(null);
+      setSavedNotice(null);
+      write.mutate({ path, form: event.currentTarget });
+    }
   };
 
   const statusLabel = (status: string) => {
@@ -318,13 +362,6 @@ function Ledger() {
     return 'warning';
   };
 
-  const layout = 'grid grid-cols-4 gap-3 items-end';
-  const submit = (
-    <VFButton type="submit" disabled={write.isPending}>
-      {t('Save', 'सहेजें')}
-    </VFButton>
-  );
-
   const visible = rows.data?.filter((row) =>
     [
       row.student_name,
@@ -339,7 +376,48 @@ function Ledger() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
+      <VFPageToolbar>
+        <VFSearchBar
+          size="sm"
+          value={search}
+          onChange={filter}
+          onSearch={filter}
+          placeholder={t(
+            'Search by invoice, student, admission number or class',
+            'बिल, विद्यार्थी, प्रवेश संख्या या कक्षा से खोजें',
+          )}
+          showShortcut={false}
+          className="w-full sm:w-80"
+        />
+        <div className="flex items-center gap-2 shrink-0">
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            isLoading={rows.isFetching}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            onClick={() => rows.refetch()}
+          >
+            {t('Refresh', 'रीफ़्रेश')}
+          </VFButton>
+          <VFButton
+            variant="primary"
+            size="sm"
+            className="h-8 rounded-[4px] font-bold"
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+            onClick={() => {
+              write.reset();
+              setConfirmError(null);
+              setSavedNotice(null);
+              setIsCreateOpen(true);
+            }}
+          >
+            {t('New Invoice', 'नया बिल')}
+          </VFButton>
+        </div>
+      </VFPageToolbar>
+
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
         {/* Finance KPI Summary Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <VFStatCard
@@ -367,74 +445,41 @@ function Ledger() {
             isLoading={rows.isLoading}
           />
         </div>
-        <VFCard className="p-4 space-y-3">
-          <h2 className="font-semibold">{t('New invoice', 'नया बिल')}</h2>
-          <form className={layout} onSubmit={save(list)}>
-            {field('admission_number', t('Admission number', 'प्रवेश संख्या'))}
-            {field('invoice_number', t('Invoice number', 'बिल संख्या'))}
-            {field('gross_fee_inr', t('Gross fee (₹)', 'कुल शुल्क (₹)'), 'number')}
-            {field(
-              'scholarship_relief_inr',
-              t('Scholarship relief (₹)', 'छात्रवृत्ति छूट (₹)'),
-              'number',
-              { required: false, defaultValue: '0.00', min: 0 },
-            )}
-            <div className="text-xs font-semibold space-y-1">
-              <span className="block">{t('Payment plan', 'भुगतान योजना')}</span>
-              <VFSelect
-                name="payment_plan"
-                size="sm"
-                defaultValue="Monthly Installments"
-                options={[
-                  { label: t('Monthly Installments', 'मासिक किस्तें'), value: 'Monthly Installments' },
-                  { label: t('Quarterly', 'त्रैमासिक'), value: 'Quarterly' },
-                  { label: t('Term-wise', 'सत्रवार'), value: 'Term-wise' },
-                  { label: t('Annual', 'वार्षिक'), value: 'Annual' },
-                ]}
-              />
-            </div>
-            {submit}
-          </form>
-        </VFCard>
 
-        {write.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {write.error instanceof Error && write.error.message
-              ? write.error.message
-              : t(
-                  'Could not save. Check the values and your permissions.',
-                  'सहेजा नहीं गया। विवरण और अनुमतियाँ जाँचें।',
-                )}
+        {!isCreateOpen && !current && activeError && (
+          <p
+            role="alert"
+            className="text-xs font-medium text-destructive bg-rose-50 border border-rose-200 rounded-[4px] px-3 py-2"
+          >
+            {activeError}
           </p>
         )}
-        {!write.isError && write.data && (
-          <p role="status" className="text-sm text-emerald-700">
-            {t('Saved', 'सहेजा गया')}
+        {!current && savedNotice && !activeError && (
+          <p
+            role="status"
+            className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-[4px] px-3 py-2"
+          >
+            {savedNotice}
           </p>
         )}
 
-        <VFCard className="p-4 space-y-3">
-          <input
-            className={style}
-            type="search"
-            placeholder={t(
-              'Search by invoice, student, admission number or class',
-              'बिल, विद्यार्थी, प्रवेश संख्या या कक्षा से खोजें',
-            )}
-            value={search}
-            onChange={(e) => filter(e.target.value)}
-          />
+        <VFCard bodyClassName="p-3 space-y-3">
           {rows.isError ? (
-            <VFButton onClick={() => rows.refetch()}>
-              {t('Retry', 'पुनः प्रयास')}
-            </VFButton>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p role="alert" className="text-sm text-destructive">
+                {t('Could not load fee invoices.', 'शुल्क बिल लोड नहीं हो सके।')}
+              </p>
+              <VFButton size="sm" variant="outline" className="rounded-[4px]" onClick={() => rows.refetch()}>
+                {t('Retry', 'पुनः प्रयास')}
+              </VFButton>
+            </div>
           ) : rows.isPending ? (
-            <p className="text-sm">{t('Loading…', 'लोड हो रहा है…')}</p>
+            <p className="text-sm text-muted-foreground">{t('Loading…', 'लोड हो रहा है…')}</p>
           ) : !visible?.length ? (
-            <p className="text-sm">{t('No records', 'कोई रिकॉर्ड नहीं')}</p>
+            <p className="text-sm text-muted-foreground">{t('No records', 'कोई रिकॉर्ड नहीं')}</p>
           ) : (
-            <VFTable maxHeight={280}>
-              <VFTableHead>
+            <VFTable>
+              <VFTableHead className="static">
                 <VFTableRow>
                   {[
                     t('Invoice', 'बिल'),
@@ -445,7 +490,7 @@ function Ledger() {
                     t('Status', 'स्थिति'),
                     t('Details', 'विवरण'),
                   ].map((label) => (
-                    <VFTableHeaderCell key={label}>{label}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky={false} key={label}>{label}</VFTableHeaderCell>
                   ))}
                 </VFTableRow>
               </VFTableHead>
@@ -467,11 +512,16 @@ function Ledger() {
                     </VFTableCell>
                     <VFTableCell>
                       <VFButton
-                        disabled={write.isPending}
+                        size="sm"
+                        variant="outline"
+                        className="rounded-[4px]"
+                        disabled={write.isPending || confirmBusy}
                         onClick={() => {
                           write.reset();
+                          setConfirmError(null);
+                          setSavedNotice(null);
                           setReversingId(null);
-                          select(r.id);
+                          setSelectedId(r.id);
                         }}
                       >
                         {t('Open', 'खोलें')}
@@ -483,132 +533,334 @@ function Ledger() {
             </VFTable>
           )}
         </VFCard>
+      </div>
 
+      <VFDrawer
+        isOpen={isCreateOpen}
+        onClose={() => {
+          if (!confirmBusy) {
+            setIsCreateOpen(false);
+            write.reset();
+            setConfirmError(null);
+          }
+        }}
+        title={t('New Invoice', 'नया बिल')}
+        description={t(
+          'Create a fee invoice for an enrolled student.',
+          'नामांकित विद्यार्थी के लिए शुल्क बिल बनाएँ।',
+        )}
+        className="max-w-lg"
+        bodyClassName="p-4 sm:p-5 space-y-4"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-[4px]"
+              disabled={write.isPending || confirmBusy}
+              onClick={() => {
+                setIsCreateOpen(false);
+                write.reset();
+                setConfirmError(null);
+              }}
+            >
+              {t('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton
+              type="submit"
+              form="finance-create-invoice-form"
+              variant="primary"
+              size="sm"
+              className="rounded-[4px] font-bold"
+              isLoading={write.isPending}
+              disabled={write.isPending || confirmBusy}
+            >
+              {t('Save', 'सहेजें')}
+            </VFButton>
+          </div>
+        }
+      >
+        <form
+          id="finance-create-invoice-form"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+          onSubmit={save(list)}
+        >
+          {field('admission_number', t('Admission number', 'प्रवेश संख्या'))}
+          {field('invoice_number', t('Invoice number', 'बिल संख्या'))}
+          {field('gross_fee_inr', t('Gross fee (₹)', 'कुल शुल्क (₹)'), 'number')}
+          {field(
+            'scholarship_relief_inr',
+            t('Scholarship relief (₹)', 'छात्रवृत्ति छूट (₹)'),
+            'number',
+            { required: false, defaultValue: '0.00', min: 0 },
+          )}
+          <div className="text-xs font-semibold space-y-1 sm:col-span-2">
+            <span className="block">{t('Payment plan', 'भुगतान योजना')}</span>
+            <VFSelect
+              name="payment_plan"
+              size="sm"
+              defaultValue="Monthly Installments"
+              options={[
+                { label: t('Monthly Installments', 'मासिक किस्तें'), value: 'Monthly Installments' },
+                { label: t('Quarterly', 'त्रैमासिक'), value: 'Quarterly' },
+                { label: t('Term-wise', 'सत्रवार'), value: 'Term-wise' },
+                { label: t('Annual', 'वार्षिक'), value: 'Annual' },
+              ]}
+            />
+          </div>
+        </form>
+        {activeError && (
+          <p
+            role="alert"
+            className="text-xs font-medium text-destructive bg-rose-50 border border-rose-200 rounded-[4px] px-3 py-2"
+          >
+            {activeError}
+          </p>
+        )}
+      </VFDrawer>
+
+      <VFDrawer
+        isOpen={Boolean(current)}
+        onClose={() => {
+          if (!confirmBusy) {
+            setSelectedId(null);
+            setReversingId(null);
+            write.reset();
+            setConfirmError(null);
+          }
+        }}
+        title={current ? `${current.invoice_number} · ${current.student_name}` : ''}
+        description={
+          current
+            ? [
+                current.admission_number,
+                current.class_section_label,
+                current.payment_plan,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : undefined
+        }
+        headerActions={
+          current ? (
+            <VFBadge variant={statusTone(current.status)}>
+              {statusLabel(current.status)}
+            </VFBadge>
+          ) : undefined
+        }
+        className="max-w-2xl"
+        bodyClassName="p-4 sm:p-5 space-y-4"
+        footerActions={
+          <div className="flex items-center justify-end w-full">
+            <VFButton
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-[4px]"
+              disabled={confirmBusy}
+              onClick={() => {
+                setSelectedId(null);
+                setReversingId(null);
+                write.reset();
+                setConfirmError(null);
+              }}
+            >
+              {t('Close', 'बंद करें')}
+            </VFButton>
+          </div>
+        }
+      >
         {current && (
-          <VFCard key={current.id} className="space-y-4 p-4">
-            <div className="flex items-center justify-between gap-3">
+          <div key={current.id} className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-[4px] border border-border bg-muted/30 p-3">
               <div>
-                <h2 className="font-semibold">
-                  {current.invoice_number} · {current.student_name} (
-                  {current.admission_number})
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  {t('Gross', 'कुल')}: ₹{current.gross_fee_inr} ·{' '}
-                  {t('Relief', 'छूट')}: ₹{current.scholarship_relief_inr} ·{' '}
-                  {t('Net', 'शुद्ध')}: ₹{current.net_assessed_fee_inr} ·{' '}
-                  {t('Due', 'बकाया')}: ₹{current.due_amount_inr}
+                <p className="text-[11px] font-semibold text-muted-foreground">
+                  {t('Gross', 'कुल')}
+                </p>
+                <p className="text-sm font-bold text-foreground">
+                  ₹{current.gross_fee_inr}
                 </p>
               </div>
-              <VFBadge variant={statusTone(current.status)}>
-                {statusLabel(current.status)}
-              </VFBadge>
+              <div>
+                <p className="text-[11px] font-semibold text-muted-foreground">
+                  {t('Relief', 'छूट')}
+                </p>
+                <p className="text-sm font-bold text-foreground">
+                  ₹{current.scholarship_relief_inr}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-muted-foreground">
+                  {t('Net', 'शुद्ध')}
+                </p>
+                <p className="text-sm font-bold text-foreground">
+                  ₹{current.net_assessed_fee_inr}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-muted-foreground">
+                  {t('Due', 'बकाया')}
+                </p>
+                <p className="text-sm font-bold text-foreground">
+                  ₹{current.due_amount_inr}
+                </p>
+              </div>
             </div>
 
-            {current.receipts.length > 0 ? (
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold">
-                  {t('Receipts', 'रसीदें')}
-                </h3>
-                {current.receipts.map((r) => (
-                  <div
-                    key={r.id ?? r.receipt_number}
-                    className="border border-border rounded-[4px] p-2 text-sm space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span>
-                        {r.receipt_number} · ₹{r.amount_inr} · {r.payment_mode}
-                        {r.period_label ? ` · ${r.period_label}` : ''}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <VFBadge variant={statusTone(r.status)}>
-                          {statusLabel(r.status)}
-                        </VFBadge>
-                        {r.status === 'ISSUED' && r.id && (
-                          <VFButton
-                            size="sm"
-                            variant="outline"
-                            disabled={write.isPending}
-                            onClick={() => {
-                              write.reset();
-                              setReversingId(
-                                reversingId === r.id ? null : r.id,
-                              );
-                            }}
-                          >
-                            {t('Reverse', 'वापस करें')}
-                          </VFButton>
-                        )}
-                      </div>
-                    </div>
-                    {r.status === 'REVERSED' && r.reversal_reason && (
-                      <p className="text-xs text-muted-foreground">
-                        {t('Reason', 'कारण')}: {r.reversal_reason}
-                      </p>
-                    )}
-                    {reversingId === r.id && (
-                      <form
-                        className="flex gap-2 items-end"
-                        onSubmit={save(`receipts/${r.id}/reverse/`)}
-                      >
-                        <label className="flex-1 text-xs font-semibold space-y-1">
-                          {t('Reversal reason', 'वापसी का कारण')}
-                          <input
-                            required
-                            name="reason"
-                            maxLength={255}
-                            className={style}
-                            placeholder={t(
-                              'e.g. Cheque/UPI dishonoured',
-                              'जैसे: चेक/यूपीआई अस्वीकृत',
-                            )}
-                          />
-                        </label>
-                        <VFButton type="submit" disabled={write.isPending}>
-                          {t('Confirm reversal', 'वापसी की पुष्टि करें')}
-                        </VFButton>
-                      </form>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                {t('No receipts recorded yet.', 'अभी तक कोई रसीद दर्ज नहीं है।')}
+            {activeError && (
+              <p
+                role="alert"
+                className="text-xs font-medium text-destructive bg-rose-50 border border-rose-200 rounded-[4px] px-3 py-2"
+              >
+                {activeError}
+              </p>
+            )}
+            {savedNotice && !activeError && (
+              <p
+                role="status"
+                className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-[4px] px-3 py-2"
+              >
+                {savedNotice}
               </p>
             )}
 
-            {Number(current.due_amount_inr) > 0 && (
-              <form className={layout} onSubmit={save('collect/')}>
-                {field('receipt_number', t('Receipt number', 'रसीद संख्या'))}
-                {field('amount_inr', t('Payment (₹)', 'भुगतान (₹)'), 'number', {
-                  max: current.due_amount_inr,
-                  min: 0.01,
-                })}
-                <div className="text-xs font-semibold space-y-1">
-                  <span className="block">{t('Payment method', 'भुगतान विधि')}</span>
-                  <VFSelect
-                    name="payment_mode"
-                    size="sm"
-                    defaultValue="UPI / QR Code"
-                    options={[
-                      { label: t('UPI / QR Code', 'यूपीआई / क्यूआर कोड'), value: 'UPI / QR Code' },
-                      { label: t('Cash', 'नकद'), value: 'Cash' },
-                      { label: t('NEFT / Bank Transfer', 'एनईएफटी / बैंक ट्रांसफर'), value: 'NEFT / Bank Transfer' },
-                      { label: t('Cheque / DD', 'चेक / डीडी'), value: 'Cheque / DD' },
-                      { label: t('Card', 'कार्ड'), value: 'Card' },
-                    ]}
-                  />
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold">
+                {t('Receipts', 'रसीदें')}
+              </h3>
+              {current.receipts.length > 0 ? (
+                <div className="space-y-2">
+                  {current.receipts.map((r) => (
+                    <div
+                      key={r.id ?? r.receipt_number}
+                      className="border border-border rounded-[4px] p-3 text-sm space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span>
+                          {r.receipt_number} · ₹{r.amount_inr} · {r.payment_mode}
+                          {r.period_label ? ` · ${r.period_label}` : ''}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <VFBadge variant={statusTone(r.status)}>
+                            {statusLabel(r.status)}
+                          </VFBadge>
+                          {r.status === 'ISSUED' && r.id && (
+                            <VFButton
+                              size="sm"
+                              variant="outline"
+                              className="rounded-[4px]"
+                              disabled={write.isPending || confirmBusy}
+                              onClick={() => {
+                                write.reset();
+                                setConfirmError(null);
+                                setSavedNotice(null);
+                                setReversingId(
+                                  reversingId === r.id ? null : r.id,
+                                );
+                              }}
+                            >
+                              {t('Reverse', 'वापस करें')}
+                            </VFButton>
+                          )}
+                        </div>
+                      </div>
+                      {r.status === 'REVERSED' && r.reversal_reason && (
+                        <p className="text-xs text-muted-foreground">
+                          {t('Reason', 'कारण')}: {r.reversal_reason}
+                        </p>
+                      )}
+                      {reversingId === r.id && (
+                        <form
+                          className="flex flex-col sm:flex-row gap-2 sm:items-end pt-1"
+                          onSubmit={save(`receipts/${r.id}/reverse/`)}
+                        >
+                          <label className="flex-1 text-xs font-semibold space-y-1">
+                            {t('Reversal reason', 'वापसी का कारण')}
+                            <input
+                              required
+                              name="reason"
+                              maxLength={255}
+                              className={style}
+                              placeholder={t(
+                                'e.g. Cheque/UPI dishonoured',
+                                'जैसे: चेक/यूपीआई अस्वीकृत',
+                              )}
+                            />
+                          </label>
+                          <VFButton
+                            type="submit"
+                            size="sm"
+                            variant="danger"
+                            className="rounded-[4px] font-bold"
+                            disabled={write.isPending || confirmBusy}
+                          >
+                            {t('Confirm reversal', 'वापसी की पुष्टि करें')}
+                          </VFButton>
+                        </form>
+                      )}
+                    </div>
+                  ))}
                 </div>
-                {field('period_label', t('Period', 'अवधि'), 'text', {
-                  required: false,
-                  defaultValue: 'Installment Payment',
-                })}
-                {submit}
-              </form>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {t('No receipts recorded yet.', 'अभी तक कोई रसीद दर्ज नहीं है।')}
+                </p>
+              )}
+            </div>
+
+            {Number(current.due_amount_inr) > 0 && (
+              <div className="border border-border rounded-[4px] p-3.5 space-y-3 bg-card">
+                <h3 className="text-sm font-semibold">
+                  {t('Record Payment', 'भुगतान दर्ज करें')}
+                </h3>
+                <form
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                  onSubmit={save('collect/')}
+                >
+                  {field('receipt_number', t('Receipt number', 'रसीद संख्या'))}
+                  {field('amount_inr', t('Payment (₹)', 'भुगतान (₹)'), 'number', {
+                    max: current.due_amount_inr,
+                    min: 0.01,
+                  })}
+                  <div className="text-xs font-semibold space-y-1">
+                    <span className="block">{t('Payment method', 'भुगतान विधि')}</span>
+                    <VFSelect
+                      name="payment_mode"
+                      size="sm"
+                      defaultValue="UPI / QR Code"
+                      options={[
+                        { label: t('UPI / QR Code', 'यूपीआई / क्यूआर कोड'), value: 'UPI / QR Code' },
+                        { label: t('Cash', 'नकद'), value: 'Cash' },
+                        { label: t('NEFT / Bank Transfer', 'एनईएफटी / बैंक ट्रांसफर'), value: 'NEFT / Bank Transfer' },
+                        { label: t('Cheque / DD', 'चेक / डीडी'), value: 'Cheque / DD' },
+                        { label: t('Card', 'कार्ड'), value: 'Card' },
+                      ]}
+                    />
+                  </div>
+                  {field('period_label', t('Period', 'अवधि'), 'text', {
+                    required: false,
+                    defaultValue: 'Installment Payment',
+                  })}
+                  <div className="sm:col-span-2 flex justify-end pt-1">
+                    <VFButton
+                      type="submit"
+                      size="sm"
+                      variant="primary"
+                      className="rounded-[4px] font-bold"
+                      isLoading={write.isPending}
+                      disabled={write.isPending || confirmBusy}
+                    >
+                      {t('Save', 'सहेजें')}
+                    </VFButton>
+                  </div>
+                </form>
+              </div>
             )}
-          </VFCard>
+          </div>
         )}
-      </div>
+      </VFDrawer>
+
       <VFConfirmDialog
         isOpen={Boolean(pendingAction)}
         onClose={() => {
@@ -622,10 +874,14 @@ function Ledger() {
         isLoading={confirmBusy}
         onConfirm={async () => {
           if (!pendingAction) return;
+          setConfirmError(null);
           setConfirmBusy(true);
           try {
             await pendingAction.run();
             setPendingAction(null);
+          } catch (err) {
+            setPendingAction(null);
+            setConfirmError(formatError(err));
           } finally {
             setConfirmBusy(false);
           }

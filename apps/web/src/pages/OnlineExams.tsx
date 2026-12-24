@@ -17,6 +17,7 @@ import {
   VFCardContent,
   VFCardHeader,
   VFCardTitle,
+  VFConfirmDialog,
   VFDrawer,
   VFEmptyState,
   VFInput,
@@ -37,7 +38,6 @@ import {
 } from '@vidyafloww/ui';
 import {
   Archive,
-  ArrowLeft,
   ArrowRight,
   BookOpen,
   ClipboardCheck,
@@ -53,7 +53,6 @@ import {
   Send,
   Target,
   Trash2,
-  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
@@ -354,6 +353,10 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   const [reviewExamId, setReviewExamId] = useState<string | null>(null);
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingLifecycleConfirm, setPendingLifecycleConfirm] = useState<{
+    exam: OnlineExam;
+    action: 'publish' | 'release';
+  } | null>(null);
 
   const resetComposer = useCallback(() => {
     setComposerTitle('');
@@ -506,402 +509,432 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   }
 
   return (
-    <VFPageContainer>
+    <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        {isAuthor && (showCreateForm || Boolean(reviewExam)) ? (
+        <div className="w-full sm:w-72">
+          <VFSearchBar
+            size="sm"
+            showShortcut={false}
+            value={search}
+            onChange={(val) => setSearch(val)}
+            onSearch={(val) => setSearch(val)}
+            placeholder={tr('Search by title or class...', 'शीर्षक या कक्षा से खोजें...')}
+          />
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <VFButton
             variant="outline"
             size="sm"
-            leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            isLoading={examsQuery.isFetching}
             onClick={() => {
-              setShowCreateForm(false);
-              setReviewExamId(null);
-              setActionError(null);
+              void examsQuery.refetch();
             }}
           >
-            {tr('Back to List', 'सूची पर वापस जाएँ')}
+            {tr('Refresh', 'रीफ्रेश')}
           </VFButton>
-        ) : (
-          <div className="w-full sm:w-72">
-            <VFSearchBar
+          {isAuthor && (
+            <VFButton
+              variant="primary"
               size="sm"
-              showShortcut={false}
-              value={search}
-              onChange={(val) => setSearch(val)}
-              onSearch={(val) => setSearch(val)}
-              placeholder={tr('Search by title or class...', 'शीर्षक या कक्षा से खोजें...')}
-            />
-          </div>
-        )}
-
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
-          {!(isAuthor && (showCreateForm || Boolean(reviewExam))) && (
-            <>
-              <VFButton
-                variant="outline"
-                size="sm"
-                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-                isLoading={examsQuery.isFetching}
-                onClick={() => {
-                  void examsQuery.refetch();
-                }}
-              >
-                {tr('Refresh', 'रीफ्रेश')}
-              </VFButton>
-              {isAuthor && (
-                <VFButton
-                  variant="primary"
-                  size="sm"
-                  leftIcon={<Plus className="h-3.5 w-3.5" />}
-                  onClick={() => {
-                    setShowCreateForm(true);
-                    setReviewExamId(null);
-                    setActionError(null);
-                  }}
-                >
-                  {tr('Create New', 'नया बनाएँ')}
-                </VFButton>
-              )}
-            </>
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => {
+                setShowCreateForm(true);
+                setReviewExamId(null);
+                setActionError(null);
+              }}
+            >
+              {tr('Create New', 'नया बनाएँ')}
+            </VFButton>
           )}
         </div>
       </VFPageToolbar>
 
       {false ? (
-        <QuestionBankPanel
-          scopeKey={scopeKey}
-          tr={tr}
-          onSendToComposer={handleSendBankQuestionsToComposer}
-        />
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+          <QuestionBankPanel
+            scopeKey={scopeKey}
+            tr={tr}
+            onSendToComposer={handleSendBankQuestionsToComposer}
+          />
+        </div>
       ) : (
         <>
-
-      {actionError && (
-        <div
-          role="alert"
-          className="rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          {actionError}
-        </div>
-      )}
-
-      {examsQuery.isError && (
-        <div
-          role="alert"
-          className="rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          {formatApiError(
-            examsQuery.error,
-            tr,
-            tr('Could not load online exams.', 'ऑनलाइन परीक्षाएँ लोड नहीं हो सकीं।'),
+          {actionError && (
+            <div
+              role="alert"
+              className="shrink-0 rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {actionError}
+            </div>
           )}
-        </div>
-      )}
 
-      {/* Student Active Timed Exam Taker */}
-      {isStudent && activeStudentExam && activeStudentExam.attempt && (
-        <StudentExamTaker
-          key={`${activeStudentExam.id}:${activeStudentExam.attempt.deadline}`}
-          exam={activeStudentExam}
-          attempt={activeStudentExam.attempt}
-          lang={lang}
-          tr={tr}
-          onRefetch={async () => {
-            await examsQuery.refetch();
-          }}
-          onClose={() => setActiveExamId(null)}
-        />
-      )}
+          {examsQuery.isError && (
+            <div
+              role="alert"
+              className="shrink-0 rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {formatApiError(
+                examsQuery.error,
+                tr,
+                tr('Could not load online exams.', 'ऑनलाइन परीक्षाएँ लोड नहीं हो सकीं।'),
+              )}
+            </div>
+          )}
 
-      {/* Author Create Test / Quiz Form */}
-      {isAuthor && showCreateForm && (
-        <CreateExamForm
-          tr={tr}
-          kind={composerKind}
-          onKindChange={(k) => {
-            setComposerKind(k);
-            setComposerDuration(k === 'quiz' ? '15' : '30');
-          }}
-          title={composerTitle}
-          classSection={composerClassSection}
-          durationMinutes={composerDuration}
-          questions={composerQuestions}
-          onTitleChange={setComposerTitle}
-          onClassSectionChange={setComposerClassSection}
-          onDurationChange={setComposerDuration}
-          onQuestionsChange={setComposerQuestions}
-          onOpenQuestionBank={() => setAuthorTab('question-bank')}
-          isSubmitting={createMutation.isPending}
-          onSubmit={(payload) => createMutation.mutate(payload)}
-          onCancel={() => setShowCreateForm(false)}
-        />
-      )}
+          {!(isStudent && activeStudentExam && activeStudentExam.attempt) && (
+            <VFTabs
+              variant="top-bar"
+              className="shrink-0 rounded-[4px] border-x border-t border-border overflow-hidden"
+              activeTabId={statusFilter}
+              onTabChange={(id) => setStatusFilter(id as StatusFilter)}
+              items={[
+                {
+                  id: 'all',
+                  label: tr('All', 'सभी'),
+                  badge: exams.length,
+                  content: null,
+                },
+                ...(isAuthor
+                  ? [
+                      {
+                        id: 'draft',
+                        label: tr('Draft', 'ड्राफ्ट'),
+                        badge: stats.draft,
+                        content: null,
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'published',
+                  label: tr('Published', 'प्रकाशित'),
+                  badge: stats.published,
+                  content: null,
+                },
+                {
+                  id: 'released',
+                  label: tr('Released', 'जारी'),
+                  badge: stats.released,
+                  content: null,
+                },
+              ]}
+            />
+          )}
 
-      {/* Author Review Questions & Attempts Panel */}
-      {isAuthor && reviewExam && (
-        <AuthorReviewPanel
-          exam={reviewExam}
-          lang={lang}
-          tr={tr}
-          onClose={() => setReviewExamId(null)}
-        />
-      )}
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+            {/* Student Active Timed Exam Taker */}
+            {isStudent && activeStudentExam && activeStudentExam.attempt ? (
+              <StudentExamTaker
+                key={`${activeStudentExam.id}:${activeStudentExam.attempt.deadline}`}
+                exam={activeStudentExam}
+                attempt={activeStudentExam.attempt}
+                lang={lang}
+                tr={tr}
+                onRefetch={async () => {
+                  await examsQuery.refetch();
+                }}
+                onClose={() => setActiveExamId(null)}
+              />
+            ) : (
+              /* Tests & Quizzes Catalog */
+              <VFCard>
+                <VFCardContent className="space-y-3">
+                  {examsQuery.isLoading ? (
+                    <VFLoadingTable rows={4} cols={5} />
+                  ) : filteredExams.length === 0 ? (
+                    <VFEmptyState
+                      compact
+                      title={tr('No tests or quizzes found', 'कोई टेस्ट या क्विज़ नहीं मिला')}
+                      description={
+                        isAuthor
+                          ? tr(
+                              'Create a new timed test or quiz to get started.',
+                              'शुरू करने के लिए एक नया टेस्ट या क्विज़ बनाएँ।',
+                            )
+                          : tr(
+                              'No published tests or quizzes match your filter.',
+                              'आपके फ़िल्टर से मेल खाने वाला कोई टेस्ट या क्विज़ नहीं है।',
+                            )
+                      }
+                      primaryAction={
+                        isAuthor
+                          ? {
+                              label: tr('Create New', 'नया बनाएँ'),
+                              onClick: () => setShowCreateForm(true),
+                            }
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <VFTable>
+                      <VFTableHead>
+                        <VFTableRow>
+                          <VFTableHeaderCell>{tr('Title', 'शीर्षक')}</VFTableHeaderCell>
+                          <VFTableHeaderCell>{tr('Class / Section', 'कक्षा / वर्ग')}</VFTableHeaderCell>
+                          <VFTableHeaderCell>{tr('Duration', 'अवधि')}</VFTableHeaderCell>
+                          <VFTableHeaderCell>{tr('Status', 'स्थिति')}</VFTableHeaderCell>
+                          <VFTableHeaderCell>
+                            {isAuthor
+                              ? tr('Questions / Attempts', 'प्रश्न / प्रयास')
+                              : tr('Attempt & Score', 'प्रयास और अंक')}
+                          </VFTableHeaderCell>
+                          <VFTableHeaderCell align="right">
+                            {tr('Actions', 'कार्य')}
+                          </VFTableHeaderCell>
+                        </VFTableRow>
+                      </VFTableHead>
+                      <VFTableBody>
+                        {filteredExams.map((exam) => {
+                          const examIdStr = String(exam.id);
+                          const isMutatingThis =
+                            lifecycleMutation.isPending &&
+                            String(lifecycleMutation.variables?.examId) === examIdStr;
 
-      {/* Tests & Quizzes Catalog — hidden while authoring, reviewing, or attempting */}
-      {!(isAuthor && (showCreateForm || Boolean(reviewExam))) &&
-        !(isStudent && activeStudentExam && activeStudentExam.attempt) && (
-      <VFCard>
-        <VFCardContent className="space-y-3">
-          <VFTabs
-            variant="top-bar"
-            activeTabId={statusFilter}
-            onTabChange={(id) => setStatusFilter(id as StatusFilter)}
-            items={[
-              {
-                id: 'all',
-                label: tr('All', 'सभी'),
-                badge: exams.length,
-                content: null,
-              },
-              ...(isAuthor
-                ? [
-                    {
-                      id: 'draft',
-                      label: tr('Draft', 'ड्राफ्ट'),
-                      badge: stats.draft,
-                      content: null,
-                    },
-                  ]
-                : []),
-              {
-                id: 'published',
-                label: tr('Published', 'प्रकाशित'),
-                badge: stats.published,
-                content: null,
-              },
-              {
-                id: 'released',
-                label: tr('Released', 'जारी'),
-                badge: stats.released,
-                content: null,
-              },
-            ]}
+                          const attempt = exam.attempt ?? null;
+                          const questionCount =
+                            exam.questions?.length ?? attempt?.questions?.length ?? 0;
+
+                          return (
+                            <VFTableRow key={examIdStr}>
+                              <VFTableCell className="font-semibold text-foreground">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span>{formatAssessmentTitle(exam.title)}</span>
+                                  <VFBadge
+                                    variant={isQuizItem(exam) ? 'warning' : 'outline'}
+                                    className="text-[10px] px-1.5 py-0 rounded-[3px]"
+                                  >
+                                    {isQuizItem(exam) ? tr('Quiz', 'क्विज़') : tr('Test', 'टेस्ट')}
+                                  </VFBadge>
+                                </div>
+                              </VFTableCell>
+                              <VFTableCell>{exam.class_section}</VFTableCell>
+                              <VFTableCell>
+                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                  <Clock className="h-3.5 w-3.5" />
+                                  {exam.duration_minutes} {tr('min', 'मिनट')}
+                                </span>
+                              </VFTableCell>
+                              <VFTableCell>
+                                <VFBadge variant={getStatusBadgeVariant(exam.status)}>
+                                  {getStatusLabel(exam.status, tr)}
+                                </VFBadge>
+                              </VFTableCell>
+                              <VFTableCell>
+                                {isAuthor ? (
+                                  <span className="text-xs text-muted-foreground">
+                                    {exam.questions?.length ?? 0} {tr('Q', 'प्र')} ·{' '}
+                                    {exam.attempts?.length ?? 0} {tr('attempts', 'प्रयास')}
+                                  </span>
+                                ) : attempt ? (
+                                  attempt.submitted_at ? (
+                                    <div className="flex flex-col gap-0.5">
+                                      <span className="text-xs font-medium text-primary">
+                                        {tr('Submitted', 'जमा किया गया')}:{' '}
+                                        {formatDateTime(attempt.submitted_at, lang)}
+                                      </span>
+                                      {exam.status === 'released' && attempt.score !== null ? (
+                                        <span className="text-xs font-bold text-foreground">
+                                          {tr('Score', 'अंक')}: {attempt.score}
+                                          {questionCount > 0 ? ` / ${questionCount}` : ''}
+                                        </span>
+                                      ) : (
+                                        <span className="text-xs text-muted-foreground">
+                                          {tr('Awaiting result release', 'परिणाम जारी होने की प्रतीक्षा')}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <VFBadge variant="warning">
+                                      {tr('In Progress', 'प्रगति पर')}
+                                    </VFBadge>
+                                  )
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">
+                                    {tr('Not started', 'शुरू नहीं हुई')}
+                                  </span>
+                                )}
+                              </VFTableCell>
+                              <VFTableCell align="right">
+                                <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                                  {isAuthor && (
+                                    <>
+                                      {exam.status === 'draft' && (
+                                        <VFButton
+                                          size="sm"
+                                          variant="primary"
+                                          isLoading={isMutatingThis}
+                                          onClick={() =>
+                                            setPendingLifecycleConfirm({
+                                              exam,
+                                              action: 'publish',
+                                            })
+                                          }
+                                        >
+                                          {tr('Publish', 'प्रकाशित करें')}
+                                        </VFButton>
+                                      )}
+                                      {exam.status === 'published' && (
+                                        <VFButton
+                                          size="sm"
+                                          variant="success"
+                                          isLoading={isMutatingThis}
+                                          onClick={() =>
+                                            setPendingLifecycleConfirm({
+                                              exam,
+                                              action: 'release',
+                                            })
+                                          }
+                                        >
+                                          {tr('Release Results', 'परिणाम जारी करें')}
+                                        </VFButton>
+                                      )}
+                                      <VFButton
+                                        size="sm"
+                                        variant="outline"
+                                        leftIcon={<Eye className="h-3.5 w-3.5" />}
+                                        onClick={() =>
+                                          setReviewExamId((prev) =>
+                                            prev === examIdStr ? null : examIdStr,
+                                          )
+                                        }
+                                      >
+                                        {reviewExamId === examIdStr
+                                          ? tr('Hide', 'छिपाएँ')
+                                          : tr('Review', 'समीक्षा')}
+                                      </VFButton>
+                                    </>
+                                  )}
+
+                                  {isStudent && (
+                                    <>
+                                      {!attempt && exam.status === 'published' && (
+                                        <VFButton
+                                          size="sm"
+                                          variant="primary"
+                                          leftIcon={<Play className="h-3.5 w-3.5" />}
+                                          isLoading={isMutatingThis}
+                                          onClick={() =>
+                                            lifecycleMutation.mutate({
+                                              examId: exam.id,
+                                              action: 'start',
+                                            })
+                                          }
+                                        >
+                                          {tr('Start Exam', 'परीक्षा शुरू करें')}
+                                        </VFButton>
+                                      )}
+                                      {attempt && !attempt.submitted_at && (
+                                        <VFButton
+                                          size="sm"
+                                          variant="primary"
+                                          leftIcon={<Play className="h-3.5 w-3.5" />}
+                                          onClick={() => setActiveExamId(examIdStr)}
+                                        >
+                                          {activeExamId === examIdStr
+                                            ? tr('Taking Now', 'जारी है')
+                                            : tr('Resume Exam', 'परीक्षा जारी रखें')}
+                                        </VFButton>
+                                      )}
+                                      {attempt?.submitted_at && (
+                                        <VFBadge variant="success">
+                                          {tr('Completed', 'पूर्ण')}
+                                        </VFBadge>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+                              </VFTableCell>
+                            </VFTableRow>
+                          );
+                        })}
+                      </VFTableBody>
+                    </VFTable>
+                  )}
+                </VFCardContent>
+              </VFCard>
+            )}
+          </div>
+
+          {/* Author Create Test / Quiz Drawer */}
+          <CreateExamForm
+            isOpen={isAuthor && showCreateForm}
+            tr={tr}
+            kind={composerKind}
+            onKindChange={(k) => {
+              setComposerKind(k);
+              setComposerDuration(k === 'quiz' ? '15' : '30');
+            }}
+            title={composerTitle}
+            classSection={composerClassSection}
+            durationMinutes={composerDuration}
+            questions={composerQuestions}
+            onTitleChange={setComposerTitle}
+            onClassSectionChange={setComposerClassSection}
+            onDurationChange={setComposerDuration}
+            onQuestionsChange={setComposerQuestions}
+            onOpenQuestionBank={() => setAuthorTab('question-bank')}
+            isSubmitting={createMutation.isPending}
+            onSubmit={(payload) => createMutation.mutate(payload)}
+            onCancel={() => setShowCreateForm(false)}
           />
 
-          {examsQuery.isLoading ? (
-            <VFLoadingTable rows={4} cols={5} />
-          ) : filteredExams.length === 0 ? (
-            <VFEmptyState
-              compact
-              title={tr('No tests or quizzes found', 'कोई टेस्ट या क्विज़ नहीं मिला')}
-              description={
-                isAuthor
+          {/* Author Review Questions & Attempts Drawer */}
+          <AuthorReviewPanel
+            isOpen={isAuthor && Boolean(reviewExam)}
+            exam={reviewExam}
+            lang={lang}
+            tr={tr}
+            onClose={() => setReviewExamId(null)}
+          />
+
+          {/* Publish / Release Results Confirmation Dialog */}
+          <VFConfirmDialog
+            isOpen={Boolean(pendingLifecycleConfirm)}
+            onClose={() => {
+              if (!lifecycleMutation.isPending) {
+                setPendingLifecycleConfirm(null);
+              }
+            }}
+            onConfirm={() => {
+              if (!pendingLifecycleConfirm) return;
+              lifecycleMutation.mutate(
+                {
+                  examId: pendingLifecycleConfirm.exam.id,
+                  action: pendingLifecycleConfirm.action,
+                },
+                {
+                  onSettled: () => setPendingLifecycleConfirm(null),
+                },
+              );
+            }}
+            variant={pendingLifecycleConfirm?.action === 'release' ? 'warning' : 'primary'}
+            isLoading={lifecycleMutation.isPending}
+            title={
+              pendingLifecycleConfirm?.action === 'release'
+                ? tr('Release Exam Results?', 'परीक्षा परिणाम जारी करें?')
+                : tr('Publish Exam?', 'परीक्षा प्रकाशित करें?')
+            }
+            description={
+              pendingLifecycleConfirm
+                ? pendingLifecycleConfirm.action === 'release'
                   ? tr(
-                      'Create a new timed test or quiz to get started.',
-                      'शुरू करने के लिए एक नया टेस्ट या क्विज़ बनाएँ।',
+                      `Releasing results for "${formatAssessmentTitle(pendingLifecycleConfirm.exam.title)}" will immediately reveal scores to students.`,
+                      `"${formatAssessmentTitle(pendingLifecycleConfirm.exam.title)}" के परिणाम जारी करने से विद्यार्थियों को तुरंत अंक दिखाई देंगे।`,
                     )
                   : tr(
-                      'No published tests or quizzes match your filter.',
-                      'आपके फ़िल्टर से मेल खाने वाला कोई टेस्ट या क्विज़ नहीं है।',
+                      `Publishing "${formatAssessmentTitle(pendingLifecycleConfirm.exam.title)}" will make it visible and startable for ${pendingLifecycleConfirm.exam.class_section}.`,
+                      `"${formatAssessmentTitle(pendingLifecycleConfirm.exam.title)}" प्रकाशित करने से यह ${pendingLifecycleConfirm.exam.class_section} के विद्यार्थियों के लिए उपलब्ध हो जाएगी।`,
                     )
-              }
-              primaryAction={
-                isAuthor
-                  ? {
-                      label: tr('Create New', 'नया बनाएँ'),
-                      onClick: () => setShowCreateForm(true),
-                    }
-                  : undefined
-              }
-            />
-          ) : (
-            <VFTable>
-              <VFTableHead>
-                <VFTableRow>
-                  <VFTableHeaderCell>{tr('Title', 'शीर्षक')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Class / Section', 'कक्षा / वर्ग')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Duration', 'अवधि')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Status', 'स्थिति')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>
-                    {isAuthor
-                      ? tr('Questions / Attempts', 'प्रश्न / प्रयास')
-                      : tr('Attempt & Score', 'प्रयास और अंक')}
-                  </VFTableHeaderCell>
-                  <VFTableHeaderCell align="right">
-                    {tr('Actions', 'कार्य')}
-                  </VFTableHeaderCell>
-                </VFTableRow>
-              </VFTableHead>
-              <VFTableBody>
-                {filteredExams.map((exam) => {
-                  const examIdStr = String(exam.id);
-                  const isMutatingThis =
-                    lifecycleMutation.isPending &&
-                    String(lifecycleMutation.variables?.examId) === examIdStr;
-
-                  const attempt = exam.attempt ?? null;
-                  const questionCount =
-                    exam.questions?.length ?? attempt?.questions?.length ?? 0;
-
-                  return (
-                    <VFTableRow key={examIdStr}>
-                      <VFTableCell className="font-semibold text-foreground">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span>{formatAssessmentTitle(exam.title)}</span>
-                          <VFBadge
-                            variant={isQuizItem(exam) ? 'warning' : 'outline'}
-                            className="text-[10px] px-1.5 py-0 rounded-[3px]"
-                          >
-                            {isQuizItem(exam) ? tr('Quiz', 'क्विज़') : tr('Test', 'टेस्ट')}
-                          </VFBadge>
-                        </div>
-                      </VFTableCell>
-                      <VFTableCell>{exam.class_section}</VFTableCell>
-                      <VFTableCell>
-                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                          <Clock className="h-3.5 w-3.5" />
-                          {exam.duration_minutes} {tr('min', 'मिनट')}
-                        </span>
-                      </VFTableCell>
-                      <VFTableCell>
-                        <VFBadge variant={getStatusBadgeVariant(exam.status)}>
-                          {getStatusLabel(exam.status, tr)}
-                        </VFBadge>
-                      </VFTableCell>
-                      <VFTableCell>
-                        {isAuthor ? (
-                          <span className="text-xs text-muted-foreground">
-                            {exam.questions?.length ?? 0} {tr('Q', 'प्र')} ·{' '}
-                            {exam.attempts?.length ?? 0} {tr('attempts', 'प्रयास')}
-                          </span>
-                        ) : attempt ? (
-                          attempt.submitted_at ? (
-                            <div className="flex flex-col gap-0.5">
-                              <span className="text-xs font-medium text-primary">
-                                {tr('Submitted', 'जमा किया गया')}:{' '}
-                                {formatDateTime(attempt.submitted_at, lang)}
-                              </span>
-                              {exam.status === 'released' && attempt.score !== null ? (
-                                <span className="text-xs font-bold text-foreground">
-                                  {tr('Score', 'अंक')}: {attempt.score}
-                                  {questionCount > 0 ? ` / ${questionCount}` : ''}
-                                </span>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">
-                                  {tr('Awaiting result release', 'परिणाम जारी होने की प्रतीक्षा')}
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <VFBadge variant="warning">
-                              {tr('In Progress', 'प्रगति पर')}
-                            </VFBadge>
-                          )
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            {tr('Not started', 'शुरू नहीं हुई')}
-                          </span>
-                        )}
-                      </VFTableCell>
-                      <VFTableCell align="right">
-                        <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                          {isAuthor && (
-                            <>
-                              {exam.status === 'draft' && (
-                                <VFButton
-                                  size="sm"
-                                  variant="primary"
-                                  isLoading={isMutatingThis}
-                                  onClick={() =>
-                                    lifecycleMutation.mutate({
-                                      examId: exam.id,
-                                      action: 'publish',
-                                    })
-                                  }
-                                >
-                                  {tr('Publish', 'प्रकाशित करें')}
-                                </VFButton>
-                              )}
-                              {exam.status === 'published' && (
-                                <VFButton
-                                  size="sm"
-                                  variant="success"
-                                  isLoading={isMutatingThis}
-                                  onClick={() =>
-                                    lifecycleMutation.mutate({
-                                      examId: exam.id,
-                                      action: 'release',
-                                    })
-                                  }
-                                >
-                                  {tr('Release Results', 'परिणाम जारी करें')}
-                                </VFButton>
-                              )}
-                              <VFButton
-                                size="sm"
-                                variant="outline"
-                                leftIcon={<Eye className="h-3.5 w-3.5" />}
-                                onClick={() =>
-                                  setReviewExamId((prev) =>
-                                    prev === examIdStr ? null : examIdStr,
-                                  )
-                                }
-                              >
-                                {reviewExamId === examIdStr
-                                  ? tr('Hide', 'छिपाएँ')
-                                  : tr('Review', 'समीक्षा')}
-                              </VFButton>
-                            </>
-                          )}
-
-                          {isStudent && (
-                            <>
-                              {!attempt && exam.status === 'published' && (
-                                <VFButton
-                                  size="sm"
-                                  variant="primary"
-                                  leftIcon={<Play className="h-3.5 w-3.5" />}
-                                  isLoading={isMutatingThis}
-                                  onClick={() =>
-                                    lifecycleMutation.mutate({
-                                      examId: exam.id,
-                                      action: 'start',
-                                    })
-                                  }
-                                >
-                                  {tr('Start Exam', 'परीक्षा शुरू करें')}
-                                </VFButton>
-                              )}
-                              {attempt && !attempt.submitted_at && (
-                                <VFButton
-                                  size="sm"
-                                  variant="primary"
-                                  leftIcon={<Play className="h-3.5 w-3.5" />}
-                                  onClick={() => setActiveExamId(examIdStr)}
-                                >
-                                  {activeExamId === examIdStr
-                                    ? tr('Taking Now', 'जारी है')
-                                    : tr('Resume Exam', 'परीक्षा जारी रखें')}
-                                </VFButton>
-                              )}
-                              {attempt?.submitted_at && (
-                                <VFBadge variant="success">
-                                  {tr('Completed', 'पूर्ण')}
-                                </VFBadge>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </VFTableCell>
-                    </VFTableRow>
-                  );
-                })}
-              </VFTableBody>
-            </VFTable>
-          )}
-        </VFCardContent>
-      </VFCard>
-      )}
+                : ''
+            }
+            confirmLabel={
+              pendingLifecycleConfirm?.action === 'release'
+                ? tr('Release Results', 'परिणाम जारी करें')
+                : tr('Publish', 'प्रकाशित करें')
+            }
+            cancelLabel={tr('Cancel', 'रद्द करें')}
+          />
         </>
       )}
     </VFPageContainer>
@@ -909,6 +942,7 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
 }
 
 function CreateExamForm({
+  isOpen,
   tr,
   kind,
   onKindChange,
@@ -925,6 +959,7 @@ function CreateExamForm({
   onSubmit,
   onCancel,
 }: {
+  isOpen: boolean;
   tr: TranslateFn;
   kind: 'test' | 'quiz';
   onKindChange: (val: 'test' | 'quiz') => void;
@@ -1021,13 +1056,21 @@ function CreateExamForm({
   };
 
   return (
-    <VFCard accentColor="primary">
-      <VFCardHeader className="flex flex-row items-center justify-between gap-3 flex-wrap">
-        <VFCardTitle>
-          {kind === 'quiz'
-            ? tr('Create Quick Quiz', 'नया त्वरित क्विज़ बनाएँ')
-            : tr('Create Timed Online Test', 'नया समयबद्ध ऑनलाइन टेस्ट बनाएँ')}
-        </VFCardTitle>
+    <VFDrawer
+      isOpen={isOpen}
+      onClose={() => {
+        if (!isSubmitting) {
+          onCancel();
+        }
+      }}
+      title={
+        kind === 'quiz'
+          ? tr('Create Quick Quiz', 'नया त्वरित क्विज़ बनाएँ')
+          : tr('Create Timed Online Test', 'नया समयबद्ध ऑनलाइन टेस्ट बनाएँ')
+      }
+      className="max-w-2xl"
+      bodyClassName="p-4 space-y-4"
+      headerActions={
         <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
           {([
             { id: 'test', label: tr('Online Test', 'ऑनलाइन टेस्ट') },
@@ -1047,306 +1090,331 @@ function CreateExamForm({
             </button>
           ))}
         </div>
-      </VFCardHeader>
-      <VFCardContent>
-        <form onSubmit={handleCreate} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <VFInput
-              label={tr('Title', 'शीर्षक')}
-              required
-              value={title}
-              onChange={(e) => onTitleChange(e.target.value)}
-              placeholder={tr('e.g. Science Unit Test 1', 'जैसे: विज्ञान इकाई टेस्ट 1')}
-            />
-            <VFInput
-              label={tr('Class / Section', 'कक्षा / वर्ग')}
-              required
-              value={classSection}
-              onChange={(e) => onClassSectionChange(e.target.value)}
-              placeholder={tr('e.g. Class 10 - A', 'जैसे: कक्षा 10 - अ')}
-            />
-            <VFInput
-              label={tr('Duration (Minutes)', 'अवधि (मिनट)')}
-              required
-              type="number"
-              min={1}
-              value={durationMinutes}
-              onChange={(e) => onDurationChange(e.target.value)}
-            />
+      }
+      footerActions={
+        <div className="flex items-center justify-end gap-2 w-full">
+          <VFButton
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isSubmitting}
+            onClick={onCancel}
+          >
+            {tr('Cancel', 'रद्द करें')}
+          </VFButton>
+          <VFButton
+            type="submit"
+            form="create-exam-form"
+            variant="primary"
+            size="sm"
+            isLoading={isSubmitting}
+          >
+            {tr('Save Draft Exam', 'ड्राफ्ट परीक्षा सहेजें')}
+          </VFButton>
+        </div>
+      }
+    >
+      <form id="create-exam-form" onSubmit={handleCreate} className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <VFInput
+            label={tr('Title', 'शीर्षक')}
+            required
+            value={title}
+            onChange={(e) => onTitleChange(e.target.value)}
+            placeholder={tr('e.g. Science Unit Test 1', 'जैसे: विज्ञान इकाई टेस्ट 1')}
+          />
+          <VFInput
+            label={tr('Class / Section', 'कक्षा / वर्ग')}
+            required
+            value={classSection}
+            onChange={(e) => onClassSectionChange(e.target.value)}
+            placeholder={tr('e.g. Class 10 - A', 'जैसे: कक्षा 10 - अ')}
+          />
+          <VFInput
+            label={tr('Duration (Minutes)', 'अवधि (मिनट)')}
+            required
+            type="number"
+            min={1}
+            value={durationMinutes}
+            onChange={(e) => onDurationChange(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h3 className="text-sm font-semibold text-foreground uppercase tracking-wider">
+              {tr('Questions', 'प्रश्न')} ({questions.length})
+            </h3>
+            <div className="flex items-center gap-2">
+              <VFButton
+                type="button"
+                variant="outline"
+                size="sm"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                onClick={() => onQuestionsChange((prev) => [...prev, createEmptyQuestion()])}
+              >
+                {tr('Add Question', 'प्रश्न जोड़ें')}
+              </VFButton>
+            </div>
           </div>
 
-          <div className="space-y-3">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h3 className="text-sm font-semibold text-foreground uppercase tracking-wider">
-                {tr('Questions', 'प्रश्न')} ({questions.length})
-              </h3>
-              <div className="flex items-center gap-2">
-                <VFButton
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Plus className="h-3.5 w-3.5" />}
-                  onClick={() => onQuestionsChange((prev) => [...prev, createEmptyQuestion()])}
-                >
-                  {tr('Add Question', 'प्रश्न जोड़ें')}
-                </VFButton>
+          {questions.map((q, qIdx) => (
+            <div
+              key={qIdx}
+              className="rounded-[4px] border border-border bg-muted/40 p-3 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  {tr(`Question ${qIdx + 1}`, `प्रश्न ${qIdx + 1}`)}
+                </span>
+                {questions.length > 1 && (
+                  <VFButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={<Trash2 className="h-3.5 w-3.5 text-destructive" />}
+                    onClick={() =>
+                      onQuestionsChange((prev) => prev.filter((_, idx) => idx !== qIdx))
+                    }
+                  >
+                    {tr('Remove', 'हटाएँ')}
+                  </VFButton>
+                )}
+              </div>
+
+              <VFInput
+                label={tr('Prompt', 'प्रश्न विवरण')}
+                required
+                value={q.prompt}
+                onChange={(e) =>
+                  updateQuestion(qIdx, (curr) => ({ ...curr, prompt: e.target.value }))
+                }
+                placeholder={tr('Enter question text...', 'प्रश्न लिखें...')}
+              />
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                    {tr('Choices (select the correct answer)', 'विकल्प (सही उत्तर चुनें)')}
+                  </span>
+                  <VFButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      updateQuestion(qIdx, (curr) => ({
+                        ...curr,
+                        choices: [...curr.choices, ''],
+                      }))
+                    }
+                  >
+                    + {tr('Add Choice', 'विकल्प जोड़ें')}
+                  </VFButton>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {q.choices.map((choice, cIdx) => (
+                    <div key={cIdx} className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name={`correct-${qIdx}`}
+                        checked={q.correct === cIdx}
+                        onChange={() =>
+                          updateQuestion(qIdx, (curr) => ({ ...curr, correct: cIdx }))
+                        }
+                        aria-label={tr(
+                          `Mark choice ${cIdx + 1} as correct for question ${qIdx + 1}`,
+                          `प्रश्न ${qIdx + 1} का विकल्प ${cIdx + 1} सही चुनें`,
+                        )}
+                        className="h-4 w-4 accent-primary cursor-pointer shrink-0"
+                      />
+                      <input
+                        type="text"
+                        value={choice}
+                        onChange={(e) =>
+                          updateQuestion(qIdx, (curr) => ({
+                            ...curr,
+                            choices: curr.choices.map((val, idx) =>
+                              idx === cIdx ? e.target.value : val,
+                            ),
+                          }))
+                        }
+                        placeholder={tr(`Choice ${cIdx + 1}`, `विकल्प ${cIdx + 1}`)}
+                        className="flex h-9 w-full rounded-[4px] border border-border bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:border-primary"
+                      />
+                      {q.choices.length > 2 && (
+                        <VFButton
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={tr('Remove choice', 'विकल्प हटाएँ')}
+                          onClick={() =>
+                            updateQuestion(qIdx, (curr) => {
+                              const nextChoices = curr.choices.filter((_, idx) => idx !== cIdx);
+                              const nextCorrect =
+                                curr.correct >= nextChoices.length
+                                  ? 0
+                                  : curr.correct === cIdx
+                                    ? 0
+                                    : curr.correct > cIdx
+                                      ? curr.correct - 1
+                                      : curr.correct;
+                              return {
+                                ...curr,
+                                choices: nextChoices,
+                                correct: nextCorrect,
+                              };
+                            })
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
+                        </VFButton>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
+          ))}
+        </div>
 
-            {questions.map((q, qIdx) => (
-              <div
-                key={qIdx}
-                className="rounded-[4px] border border-border bg-muted/40 p-3 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    {tr(`Question ${qIdx + 1}`, `प्रश्न ${qIdx + 1}`)}
-                  </span>
-                  {questions.length > 1 && (
-                    <VFButton
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      leftIcon={<Trash2 className="h-3.5 w-3.5 text-destructive" />}
-                      onClick={() =>
-                        onQuestionsChange((prev) => prev.filter((_, idx) => idx !== qIdx))
-                      }
-                    >
-                      {tr('Remove', 'हटाएँ')}
-                    </VFButton>
-                  )}
-                </div>
-
-                <VFInput
-                  label={tr('Prompt', 'प्रश्न विवरण')}
-                  required
-                  value={q.prompt}
-                  onChange={(e) =>
-                    updateQuestion(qIdx, (curr) => ({ ...curr, prompt: e.target.value }))
-                  }
-                  placeholder={tr('Enter question text...', 'प्रश्न लिखें...')}
-                />
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-foreground uppercase tracking-wider">
-                      {tr('Choices (select the correct answer)', 'विकल्प (सही उत्तर चुनें)')}
-                    </span>
-                    <VFButton
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        updateQuestion(qIdx, (curr) => ({
-                          ...curr,
-                          choices: [...curr.choices, ''],
-                        }))
-                      }
-                    >
-                      + {tr('Add Choice', 'विकल्प जोड़ें')}
-                    </VFButton>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {q.choices.map((choice, cIdx) => (
-                      <div key={cIdx} className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name={`correct-${qIdx}`}
-                          checked={q.correct === cIdx}
-                          onChange={() =>
-                            updateQuestion(qIdx, (curr) => ({ ...curr, correct: cIdx }))
-                          }
-                          aria-label={tr(
-                            `Mark choice ${cIdx + 1} as correct for question ${qIdx + 1}`,
-                            `प्रश्न ${qIdx + 1} का विकल्प ${cIdx + 1} सही चुनें`,
-                          )}
-                          className="h-4 w-4 accent-primary cursor-pointer shrink-0"
-                        />
-                        <input
-                          type="text"
-                          value={choice}
-                          onChange={(e) =>
-                            updateQuestion(qIdx, (curr) => ({
-                              ...curr,
-                              choices: curr.choices.map((val, idx) =>
-                                idx === cIdx ? e.target.value : val,
-                              ),
-                            }))
-                          }
-                          placeholder={tr(`Choice ${cIdx + 1}`, `विकल्प ${cIdx + 1}`)}
-                          className="flex h-9 w-full rounded-[4px] border border-border bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:border-primary"
-                        />
-                        {q.choices.length > 2 && (
-                          <VFButton
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={tr('Remove choice', 'विकल्प हटाएँ')}
-                            onClick={() =>
-                              updateQuestion(qIdx, (curr) => {
-                                const nextChoices = curr.choices.filter((_, idx) => idx !== cIdx);
-                                const nextCorrect =
-                                  curr.correct >= nextChoices.length
-                                    ? 0
-                                    : curr.correct === cIdx
-                                      ? 0
-                                      : curr.correct > cIdx
-                                        ? curr.correct - 1
-                                        : curr.correct;
-                                return {
-                                  ...curr,
-                                  choices: nextChoices,
-                                  correct: nextCorrect,
-                                };
-                              })
-                            }
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
-                          </VFButton>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {formError && (
-            <p role="alert" className="text-sm text-destructive font-medium">
-              {formError}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-            <VFButton type="button" variant="outline" onClick={onCancel}>
-              {tr('Cancel', 'रद्द करें')}
-            </VFButton>
-            <VFButton type="submit" variant="primary" isLoading={isSubmitting}>
-              {tr('Save Draft Exam', 'ड्राफ्ट परीक्षा सहेजें')}
-            </VFButton>
-          </div>
-        </form>
-      </VFCardContent>
-    </VFCard>
+        {formError && (
+          <p role="alert" className="text-sm text-destructive font-medium">
+            {formError}
+          </p>
+        )}
+      </form>
+    </VFDrawer>
   );
 }
 
 function AuthorReviewPanel({
+  isOpen,
   exam,
   lang,
   tr,
   onClose,
 }: {
-  exam: OnlineExam;
+  isOpen: boolean;
+  exam: OnlineExam | null;
   lang: 'en' | 'hi';
   tr: TranslateFn;
   onClose: () => void;
 }) {
-  const questions = exam.questions ?? [];
-  const attempts = exam.attempts ?? [];
+  const questions = exam?.questions ?? [];
+  const attempts = exam?.attempts ?? [];
 
   return (
-    <VFCard accentColor="blue">
-      <VFCardHeader className="flex flex-row items-center justify-between gap-2">
-        <div>
-          <VFCardTitle>
-            {exam.title} — {tr('Review Questions & Results', 'प्रश्न एवं परिणाम समीक्षा')}
-          </VFCardTitle>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {exam.class_section} · {exam.duration_minutes} {tr('min', 'मिनट')}
-          </p>
+    <VFDrawer
+      isOpen={isOpen && Boolean(exam)}
+      onClose={onClose}
+      title={
+        exam
+          ? `${exam.title} — ${tr('Review Questions & Results', 'प्रश्न एवं परिणाम समीक्षा')}`
+          : tr('Review Questions & Results', 'प्रश्न एवं परिणाम समीक्षा')
+      }
+      description={
+        exam
+          ? `${exam.class_section} · ${exam.duration_minutes} ${tr('min', 'मिनट')}`
+          : undefined
+      }
+      className="max-w-2xl"
+      bodyClassName="p-4 space-y-5"
+      footerActions={
+        <div className="flex items-center justify-end w-full">
+          <VFButton variant="outline" size="sm" onClick={onClose}>
+            {tr('Close', 'बंद करें')}
+          </VFButton>
         </div>
-        <VFButton variant="outline" size="sm" onClick={onClose}>
-          {tr('Close', 'बंद करें')}
-        </VFButton>
-      </VFCardHeader>
-      <VFCardContent className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Questions Preview */}
-        <div className="space-y-2.5">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            {tr('Questions', 'प्रश्न')} ({questions.length})
-          </h4>
-          {questions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {tr('No questions available.', 'कोई प्रश्न उपलब्ध नहीं है।')}
-            </p>
-          ) : (
-            <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
-              {questions.map((q, qIdx) => (
-                <div
-                  key={qIdx}
-                  className="rounded-[4px] border border-border bg-card p-3 space-y-1.5"
-                >
-                  <p className="text-sm font-semibold text-foreground">
-                    {qIdx + 1}. {q.prompt}
-                  </p>
-                  <ul className="space-y-1">
-                    {q.choices.map((choice, cIdx) => {
-                      const isCorrect = cIdx === q.correct;
-                      return (
-                        <li
-                          key={cIdx}
-                          className={`text-xs px-2 py-1 rounded-[4px] border ${
-                            isCorrect
-                              ? 'border-primary/30 bg-primary/10 text-primary font-semibold'
-                              : 'border-border bg-muted/50 text-muted-foreground'
-                          }`}
-                        >
-                          {choice}
-                          {isCorrect && ` (${tr('Correct', 'सही')})`}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Attempts Table */}
-        <div className="space-y-2.5">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            {tr('Student Attempts', 'विद्यार्थी प्रयास')} ({attempts.length})
-          </h4>
-          {attempts.length === 0 ? (
-            <VFEmptyState
-              title={tr('No submissions yet', 'अभी कोई सबमिशन नहीं')}
-              description={tr(
-                'Student scores will appear here once attempts are submitted.',
-                'विद्यार्थियों द्वारा परीक्षा जमा करने के बाद अंक यहाँ दिखेंगे।',
-              )}
-            />
-          ) : (
-            <VFTable maxHeight={384}>
-              <VFTableHead>
-                <VFTableRow>
-                  <VFTableHeaderCell>{tr('Student', 'विद्यार्थी')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Score', 'अंक')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Submitted At', 'जमा समय')}</VFTableHeaderCell>
-                </VFTableRow>
-              </VFTableHead>
-              <VFTableBody>
-                {attempts.map((a, idx) => (
-                  <VFTableRow key={`${a.student_name}-${idx}`}>
-                    <VFTableCell className="font-medium">{a.student_name}</VFTableCell>
-                    <VFTableCell className="font-bold">
-                      {a.score}
-                      {questions.length > 0 ? ` / ${questions.length}` : ''}
-                    </VFTableCell>
-                    <VFTableCell className="text-xs text-muted-foreground">
-                      {formatDateTime(a.submitted_at, lang)}
-                    </VFTableCell>
-                  </VFTableRow>
+      }
+    >
+      {exam && (
+        <div className="space-y-5">
+          {/* Questions Preview */}
+          <div className="space-y-2.5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              {tr('Questions', 'प्रश्न')} ({questions.length})
+            </h4>
+            {questions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {tr('No questions available.', 'कोई प्रश्न उपलब्ध नहीं है।')}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {questions.map((q, qIdx) => (
+                  <div
+                    key={qIdx}
+                    className="rounded-[4px] border border-border bg-card p-3 space-y-1.5"
+                  >
+                    <p className="text-sm font-semibold text-foreground">
+                      {qIdx + 1}. {q.prompt}
+                    </p>
+                    <ul className="space-y-1">
+                      {q.choices.map((choice, cIdx) => {
+                        const isCorrect = cIdx === q.correct;
+                        return (
+                          <li
+                            key={cIdx}
+                            className={`text-xs px-2 py-1 rounded-[4px] border ${
+                              isCorrect
+                                ? 'border-primary/30 bg-primary/10 text-primary font-semibold'
+                                : 'border-border bg-muted/50 text-muted-foreground'
+                            }`}
+                          >
+                            {choice}
+                            {isCorrect && ` (${tr('Correct', 'सही')})`}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 ))}
-              </VFTableBody>
-            </VFTable>
-          )}
+              </div>
+            )}
+          </div>
+
+          {/* Attempts Table */}
+          <div className="space-y-2.5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              {tr('Student Attempts', 'विद्यार्थी प्रयास')} ({attempts.length})
+            </h4>
+            {attempts.length === 0 ? (
+              <VFEmptyState
+                title={tr('No submissions yet', 'अभी कोई सबमिशन नहीं')}
+                description={tr(
+                  'Student scores will appear here once attempts are submitted.',
+                  'विद्यार्थियों द्वारा परीक्षा जमा करने के बाद अंक यहाँ दिखेंगे।',
+                )}
+              />
+            ) : (
+              <VFTable maxHeight={384}>
+                <VFTableHead>
+                  <VFTableRow>
+                    <VFTableHeaderCell>{tr('Student', 'विद्यार्थी')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{tr('Score', 'अंक')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{tr('Submitted At', 'जमा समय')}</VFTableHeaderCell>
+                  </VFTableRow>
+                </VFTableHead>
+                <VFTableBody>
+                  {attempts.map((a, idx) => (
+                    <VFTableRow key={`${a.student_name}-${idx}`}>
+                      <VFTableCell className="font-medium">{a.student_name}</VFTableCell>
+                      <VFTableCell className="font-bold">
+                        {a.score}
+                        {questions.length > 0 ? ` / ${questions.length}` : ''}
+                      </VFTableCell>
+                      <VFTableCell className="text-xs text-muted-foreground">
+                        {formatDateTime(a.submitted_at, lang)}
+                      </VFTableCell>
+                    </VFTableRow>
+                  ))}
+                </VFTableBody>
+              </VFTable>
+            )}
+          </div>
         </div>
-      </VFCardContent>
-    </VFCard>
+      )}
+    </VFDrawer>
   );
 }
 
@@ -1370,6 +1438,7 @@ function StudentExamTaker({
     'idle',
   );
   const [takerError, setTakerError] = useState<string | null>(null);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
 
   const editVersionRef = useRef(0);
   const autoSubmittedRef = useRef(false);
@@ -1464,6 +1533,7 @@ function StudentExamTaker({
 
   const answeredCount = answers.filter((a) => a >= 0).length;
   const totalCount = attempt.questions.length;
+  const unansweredCount = totalCount - answeredCount;
   const isLowTime = remainingSeconds <= 60;
 
   return (
@@ -1523,15 +1593,43 @@ function StudentExamTaker({
             size="sm"
             leftIcon={<Send className="h-3.5 w-3.5" />}
             isLoading={submitMutation.isPending}
-            onClick={() => {
-              autoSubmittedRef.current = true;
-              submitMutation.mutate(answersRef.current);
-            }}
+            onClick={() => setShowSubmitConfirm(true)}
           >
             {tr('Submit Exam', 'परीक्षा जमा करें')}
           </VFButton>
         </div>
       </VFCardHeader>
+
+      <VFConfirmDialog
+        isOpen={showSubmitConfirm}
+        onClose={() => {
+          if (!submitMutation.isPending) {
+            setShowSubmitConfirm(false);
+          }
+        }}
+        onConfirm={() => {
+          autoSubmittedRef.current = true;
+          submitMutation.mutate(answersRef.current, {
+            onSettled: () => setShowSubmitConfirm(false),
+          });
+        }}
+        variant={unansweredCount > 0 ? 'warning' : 'primary'}
+        isLoading={submitMutation.isPending}
+        title={tr('Submit Exam?', 'परीक्षा जमा करें?')}
+        description={
+          unansweredCount > 0
+            ? tr(
+                `You have ${unansweredCount} unanswered question(s) out of ${totalCount}. Once submitted, you cannot change your answers.`,
+                `${totalCount} में से ${unansweredCount} प्रश्न अभी अनुत्तरित हैं। एक बार जमा करने के बाद आप अपने उत्तर नहीं बदल सकेंगे।`,
+              )
+            : tr(
+                `All ${totalCount} questions are answered. Once submitted, you cannot change your answers.`,
+                `सभी ${totalCount} प्रश्नों के उत्तर दे दिए गए हैं। एक बार जमा करने के बाद आप अपने उत्तर नहीं बदल सकेंगे।`,
+              )
+        }
+        confirmLabel={tr('Submit Exam', 'परीक्षा जमा करें')}
+        cancelLabel={tr('Cancel', 'रद्द करें')}
+      />
 
       <VFCardContent className="space-y-4">
         {takerError && (
@@ -2335,16 +2433,6 @@ function QuestionBankFormDrawer({
       )}
       className="max-w-xl"
       bodyClassName="p-4 space-y-4"
-      headerActions={
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={tr('Close drawer', 'पैनल बंद करें')}
-          className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      }
       footerActions={
         <div className="flex items-center justify-end gap-2 w-full">
           <VFButton type="button" variant="outline" size="sm" onClick={onClose}>

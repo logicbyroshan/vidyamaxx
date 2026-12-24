@@ -1,3 +1,4 @@
+import { useSchoolDisabledModules } from '../lib/schoolModules';
 import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -345,6 +346,7 @@ export function AppShell() {
   }, [isFullScreenPage, addNotification]);
 
   const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
+  const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || currentUser?.active_school_id || 'platform');
   const canUseCopilot = Boolean(activeMembership?.school_id && activeUserType &&
     ['SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE', 'SUPER_ADMIN', 'SUPER_EXECUTIVE'].includes(activeUserType));
   React.useEffect(() => {
@@ -408,6 +410,7 @@ export function AppShell() {
     location.pathname === '/profile' ||
     teacherModules.includes(routeSegment);
   const hasRouteAccess =
+    !disabledModules.includes(routeSegment) &&
     teacherModuleAllowed &&
     (canAccessRoute(location.pathname, activeUserType, responsibilities) ||
       (combinedPlatform && ['/modules', '/license', '/settings', '/security', '/audit'].includes(location.pathname)));
