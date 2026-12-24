@@ -350,40 +350,39 @@ export function CertificateDesigner({
       {/* Studio Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[4px] border border-border bg-white shrink-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <select
+          <VFSelect
+            size="sm"
             value={activeTemplateId || ''}
             onChange={(e) => {
-              const found = templates.find((x) => x.id === e.target.value);
+              const found = templates.find((x) => x.id === String(e.target.value));
               if (found) onSelectTemplate(found);
             }}
-            aria-label={t('Select saved template', 'सहेजा गया टेम्पलेट चुनें')}
-            className="h-8 px-2.5 rounded-[4px] border border-border bg-slate-50 text-xs font-bold text-foreground max-w-[190px]"
-          >
-            <option value="">{t('Unsaved Draft', 'असहेजा ड्राफ्ट')}</option>
-            {templates.map((tmpl) => (
-              <option key={tmpl.id} value={tmpl.id}>
-                {tmpl.title} ({tmpl.certificate_type})
-              </option>
-            ))}
-          </select>
+            className="w-[190px] h-8 text-xs"
+            wrapperClassName="w-[190px]"
+            options={[
+              { value: '', label: t('Unsaved Draft', 'असहेजा ड्राफ्ट') },
+              ...templates.map((tmpl) => ({
+                value: tmpl.id || '',
+                label: `${tmpl.title} (${tmpl.certificate_type})`,
+              })),
+            ]}
+          />
 
-          <input
+          <VFInput
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t('Template name...', 'टेम्पलेट का नाम...')}
-            className="h-8 px-2.5 rounded-[4px] border border-border bg-white text-xs font-semibold text-foreground w-44"
+            className="h-8 text-xs font-semibold w-44"
           />
 
-          <select
+          <VFSelect
+            size="sm"
             value={certType}
-            onChange={(e) => setCertType(e.target.value)}
-            aria-label={t('Certificate type', 'प्रमाणपत्र प्रकार')}
-            className="h-8 px-2.5 rounded-[4px] border border-border bg-white text-xs font-semibold text-foreground"
-          >
-            {certificateTypes.map((ct) => (
-              <option key={ct} value={ct}>{ct}</option>
-            ))}
-          </select>
+            onChange={(e) => setCertType(String(e.target.value))}
+            className="w-[140px] h-8 text-xs"
+            wrapperClassName="w-[140px]"
+            options={certificateTypes.map((ct) => ({ value: ct, label: ct }))}
+          />
 
           <VFButton
             variant="outline"
