@@ -14,6 +14,7 @@ export const translations = {
   'nav.dashboard':        { en: 'Dashboard',        hi: 'डैशबोर्ड' },
   'nav.students':         { en: 'Students',          hi: 'स्टूडेंट्स' },
   'nav.admissions':       { en: 'Admissions',        hi: 'एडमिशन' },
+  'nav.enquiries':        { en: 'Enquiries',         hi: 'पूछताछ' },
   'nav.teachers':         { en: 'Teachers',          hi: 'टीचर्स' },
   'nav.attendance':       { en: 'Attendance',        hi: 'अटेंडेंस' },
   'nav.timetable':        { en: 'Timetable',         hi: 'टाइमटेबल' },

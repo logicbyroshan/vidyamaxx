@@ -121,6 +121,7 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   // School operational modules (Executive / Principal ONLY — Teacher must switch role to Executive)
   '/teachers': { roles: SCHOOL_ONLY },
   '/admissions': { roles: SCHOOL_ONLY },
+  '/enquiries': { roles: SCHOOL_ONLY },
   '/finance': { roles: SCHOOL_ONLY },
   '/transport': { roles: SCHOOL_ONLY },
   '/certificates': { roles: SCHOOL_ONLY },

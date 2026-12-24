@@ -145,14 +145,15 @@ function toPipelineColumn(stage?: string): PipelineColumn | 'rejected' {
   return 'pending';
 }
 
-export default function Admissions() {
+export default function Admissions({ mode = 'applications' }: { mode?: 'applications' | 'enquiries' } = {}) {
   const membership = useGlobalStore((s) => s.activeMembership);
   const branch = useGlobalStore((s) => s.activeBranchId);
   return membership?.school_id ? (
     <AdmissionsWorkspace
-      key={[membership.id, branch].join('/')}
+      key={[membership.id, branch, mode].join('/')}
       schoolId={membership.school_id}
       scope={[membership.id, membership.school_id, branch]}
+      mode={mode}
     />
   ) : null;
 }
@@ -160,9 +161,11 @@ export default function Admissions() {
 function AdmissionsWorkspace({
   schoolId,
   scope,
+  mode,
 }: {
   schoolId: string;
   scope: (string | null)[];
+  mode: 'applications' | 'enquiries';
 }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
@@ -178,7 +181,7 @@ function AdmissionsWorkspace({
   const [docConfig, setDocConfig, resetDocConfig] = useAdmissionsDocumentsConfig(schoolId);
   const [formDesign, setFormDesign, resetFormDesign] = useAdmissionsFormDesign(schoolId);
 
-  const [tab, setTab] = useState<'applications' | 'enquiries'>('applications');
+  const tab = mode;
   const [viewMode, setViewMode] = useState<'pipeline' | 'designer'>('pipeline');
   const [search, setSearch] = useState('');
   const [copiedKey, setCopiedKey] = useState<'link' | 'message' | null>(null);
@@ -773,113 +776,85 @@ function AdmissionsWorkspace({
         />
       ) : (
         <>
-          {/* Compact Executive KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-            <VFStatCard
-              title={t('Open Enquiries', 'खुली पूछताछ')}
-              value={enquiries.length}
-              icon={<UserPlus className="h-4 w-4" />}
-              accentColor="blue"
-              isLoading={enquiriesQuery.isLoading}
-            />
-            <VFStatCard
-              title={t('Pending Review', 'समीक्षाधीन')}
-              value={counts.pending}
-              icon={<Clock className="h-4 w-4" />}
-              accentColor="amber"
-              isLoading={appsQuery.isLoading}
-            />
-            <VFStatCard
-              title={t('Approved', 'स्वीकृत')}
-              value={counts.approved}
-              icon={<FileCheck2 className="h-4 w-4" />}
-              accentColor="purple"
-              isLoading={appsQuery.isLoading}
-            />
-            <VFStatCard
-              title={t('Enrolled', 'नामांकित')}
-              value={counts.enrolled}
-              trend="up"
-              trendLabel={`${counts.conversionPct}% ${t('conversion', 'दर')}`}
-              icon={<GraduationCap className="h-4 w-4" />}
-              accentColor="emerald"
-              isLoading={appsQuery.isLoading}
-            />
-          </div>
+          {tab === 'applications' && (
+            <div className="grid grid-cols-3 gap-3 shrink-0">
+              <VFStatCard
+                title={t('Pending Review', 'समीक्षाधीन')}
+                value={counts.pending}
+                icon={<Clock className="h-4 w-4" />}
+                accentColor="amber"
+                isLoading={appsQuery.isLoading}
+              />
+              <VFStatCard
+                title={t('Approved', 'स्वीकृत')}
+                value={counts.approved}
+                icon={<FileCheck2 className="h-4 w-4" />}
+                accentColor="purple"
+                isLoading={appsQuery.isLoading}
+              />
+              <VFStatCard
+                title={t('Enrolled', 'नामांकित')}
+                value={counts.enrolled}
+                trend="up"
+                trendLabel={`${counts.conversionPct}% ${t('conversion', 'दर')}`}
+                icon={<GraduationCap className="h-4 w-4" />}
+                accentColor="emerald"
+                isLoading={appsQuery.isLoading}
+              />
+            </div>
+          )}
 
-          {/* Unified CRM Toolbar */}
+          {/* Unified Toolbar */}
           <VFPageToolbar>
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setTab('applications')}
-                  className={cn(
-                    'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none transition-colors cursor-pointer whitespace-nowrap',
-                    tab === 'applications'
-                      ? 'bg-white text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <span>{t('Applications', 'आवेदन')}</span>
-                  <span className="rounded-[3px] bg-slate-100 px-1.5 text-[10px] font-mono text-foreground">
-                    {apps.length}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('enquiries')}
-                  className={cn(
-                    'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none transition-colors cursor-pointer whitespace-nowrap',
-                    tab === 'enquiries'
-                      ? 'bg-white text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <span>{t('Enquiries', 'पूछताछ')}</span>
-                  <span className="rounded-[3px] bg-slate-100 px-1.5 text-[10px] font-mono text-foreground">
-                    {enquiries.length}
-                  </span>
-                </button>
-              </div>
-
               <VFSearchBar
                 value={search}
                 onChange={(val) => setSearch(val)}
                 onSearch={(val) => setSearch(val)}
-                placeholder={t('Search candidate, ref no., phone...', 'आवेदक, क्रमांक या फ़ोन खोजें...')}
-                className="w-52 sm:w-60"
+                placeholder={
+                  tab === 'applications'
+                    ? t('Search candidate, ref no., phone...', 'आवेदक, क्रमांक या फ़ोन खोजें...')
+                    : t('Search enquiry, ref no., phone...', 'पूछताछ, क्रमांक या फ़ोन खोजें...')
+                }
+                className="w-56 sm:w-64"
               />
+              <span className="rounded-[3px] border border-border bg-slate-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-slate-600">
+                {tab === 'applications' ? apps.length : enquiries.length}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <VFButton
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-[4px]"
-                leftIcon={<LayoutTemplate className="h-3.5 w-3.5 text-slate-600" />}
-                onClick={() => setViewMode('designer')}
-              >
-                {t('Design Form', 'फ़ॉर्म डिज़ाइन')}
-              </VFButton>
-              <VFButton
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-[4px]"
-                leftIcon={<Share2 className="h-3.5 w-3.5 text-slate-600" />}
-                onClick={() => setDrawerMode('share')}
-              >
-                {t('Share Form', 'फ़ॉर्म शेयर')}
-              </VFButton>
-              <VFButton
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-[4px]"
-                leftIcon={<Printer className="h-3.5 w-3.5 text-slate-600" />}
-                onClick={handlePrintAdmissionForm}
-              >
-                {t('Print Form', 'प्रिंट फ़ॉर्म')}
-              </VFButton>
+              {tab === 'applications' && (
+                <>
+                  <VFButton
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-[4px]"
+                    leftIcon={<LayoutTemplate className="h-3.5 w-3.5 text-slate-600" />}
+                    onClick={() => setViewMode('designer')}
+                  >
+                    {t('Design Form', 'फ़ॉर्म डिज़ाइन')}
+                  </VFButton>
+                  <VFButton
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-[4px]"
+                    leftIcon={<Share2 className="h-3.5 w-3.5 text-slate-600" />}
+                    onClick={() => setDrawerMode('share')}
+                  >
+                    {t('Share Form', 'फ़ॉर्म शेयर')}
+                  </VFButton>
+                  <VFButton
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-[4px]"
+                    leftIcon={<Printer className="h-3.5 w-3.5 text-slate-600" />}
+                    onClick={handlePrintAdmissionForm}
+                  >
+                    {t('Print Form', 'प्रिंट फ़ॉर्म')}
+                  </VFButton>
+                </>
+              )}
               <VFButton
                 size="sm"
                 className="h-8 rounded-[4px] font-bold"
