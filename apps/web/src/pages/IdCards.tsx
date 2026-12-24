@@ -1,123 +1,71 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '@vidyafloww/api';
+import * as React from 'react';
 import {
   VFAvatar,
   VFBadge,
   VFButton,
-  VFCard,
   VFCheckbox,
+  VFConfirmDialog,
+  VFDataTable,
   VFDrawer,
-  VFEmptyState,
   VFInput,
-  VFLoadingTable,
   VFPageContainer,
-  VFPageToolbar,
-  VFSearchBar,
   VFSelect,
-  VFStatCard,
   cn,
 } from '@vidyafloww/ui';
 import {
+  ArrowLeft,
   Check,
+  CheckCircle2,
+  Download,
   Eye,
-  FileText,
-  IdCard,
+  Link2,
   Printer,
-  RefreshCw,
   ShieldCheck,
-  Users,
+  Trash2,
+  Upload,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import {
+  type AdarshIdCardRecord,
+  type IdCardStage,
+  mapAdarshApiPayload,
+  parseAdarshCsv,
+  useAdarshConfig,
+  useAdarshIdCards,
+} from '../lib/adarshIdCards';
 import { escapeHtml, printHtmlViaIframe } from '../components/profile/types';
 
-interface CardRecord {
-  id: string;
-  full_name: string;
-  admission_number: string;
-  current_roll_number: number | string | null;
-  class_section_label: string;
-  avatar_url: string;
-}
-
 type IdCardThemeId = 'navy' | 'saffron' | 'minimal';
-
-interface IdCardTemplateSettings {
-  themeId: IdCardThemeId;
-  showRollNo: boolean;
-  showBarcode: boolean;
-  showQrMatrix: boolean;
-  includeBackSide: boolean;
-  validLabel: string;
-  returnNote: string;
-}
-
-const DEFAULT_SETTINGS: IdCardTemplateSettings = {
-  themeId: 'navy',
-  showRollNo: true,
-  showBarcode: true,
-  showQrMatrix: true,
-  includeBackSide: true,
-  validLabel: 'Valid Through Mar 2027',
-  returnNote: 'If found, please return this card to the School Administrative Office.',
-};
 
 const THEME_PRESETS: Array<{
   id: IdCardThemeId;
   name: string;
-  nameHi: string;
   hdrBg: string;
   hdrAccent: string;
   tagBg: string;
   roleColor: string;
 }> = [
-  {
-    id: 'navy',
-    name: 'Classic Institutional Navy',
-    nameHi: 'क्लासिक नेवी',
-    hdrBg: '#0f172a',
-    hdrAccent: '#ea580c',
-    tagBg: '#ea580c',
-    roleColor: '#c2410c',
-  },
-  {
-    id: 'saffron',
-    name: 'Heritage Saffron',
-    nameHi: 'हेरिटेज केसरिया',
-    hdrBg: '#c2410c',
-    hdrAccent: '#0f172a',
-    tagBg: '#0f172a',
-    roleColor: '#9a3412',
-  },
-  {
-    id: 'minimal',
-    name: 'Minimal Monochrome',
-    nameHi: 'मिनिमल मोनोक्रोम',
-    hdrBg: '#1e293b',
-    hdrAccent: '#64748b',
-    tagBg: '#334155',
-    roleColor: '#334155',
-  },
+  { id: 'navy', name: 'Classic Navy', hdrBg: '#0f172a', hdrAccent: '#ea580c', tagBg: '#ea580c', roleColor: '#c2410c' },
+  { id: 'saffron', name: 'Heritage Saffron', hdrBg: '#c2410c', hdrAccent: '#0f172a', tagBg: '#0f172a', roleColor: '#9a3412' },
+  { id: 'minimal', name: 'Minimal Slate', hdrBg: '#1e293b', hdrAccent: '#64748b', tagBg: '#334155', roleColor: '#334155' },
 ];
 
-function settingsKey(schoolId: string): string {
-  return `vidyafloww:id-card-settings:${schoolId || 'default'}`;
-}
+const STAGE_META: Record<
+  IdCardStage,
+  { en: string; hi: string; badge: 'warning' | 'info' | 'primary' | 'success' }
+> = {
+  pending: { en: 'Pending', hi: 'लंबित', badge: 'warning' },
+  verified: { en: 'Verified', hi: 'सत्यापित', badge: 'info' },
+  approved: { en: 'Approved', hi: 'स्वीकृत', badge: 'primary' },
+  printed: { en: 'Printed', hi: 'प्रिंटेड', badge: 'success' },
+};
 
-function loadSettings(schoolId: string): IdCardTemplateSettings {
-  if (typeof window === 'undefined') return DEFAULT_SETTINGS;
-  try {
-    const raw = window.localStorage.getItem(settingsKey(schoolId));
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<IdCardTemplateSettings>) };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
+const STAGES: IdCardStage[] = ['pending', 'verified', 'approved', 'printed'];
 
 function buildBarcodeBars(code: string): Array<{ x: number; width: number; draw: boolean }> {
-  const seed = code || 'VF-STU-001';
+  const seed = code || 'ADARSH-001';
   const raw: number[] = [];
   for (let i = 0; i < seed.length; i += 1) {
     const ch = seed.charCodeAt(i);
@@ -134,46 +82,20 @@ function buildBarcodeBars(code: string): Array<{ x: number; width: number; draw:
   });
 }
 
-function buildMatrixCells(code: string): boolean[][] {
-  const seed = code || 'VF-STU-001';
-  const size = 9;
-  const grid: boolean[][] = [];
-  for (let r = 0; r < size; r += 1) {
-    const row: boolean[] = [];
-    for (let c = 0; c < size; c += 1) {
-      const corner = (r < 2 && c < 2) || (r < 2 && c >= size - 2) || (r >= size - 2 && c < 2);
-      if (corner) row.push(true);
-      else row.push((seed.charCodeAt((r * size + c) % seed.length) + r * 7 + c * 13) % 2 === 0);
-    }
-    grid.push(row);
-  }
-  return grid;
-}
-
-function renderCardPairHtml(
-  students: CardRecord[],
+function renderCr80PrintHtml(
+  cards: AdarshIdCardRecord[],
   schoolName: string,
-  campusLabel: string,
   activeSession: string,
-  settings: IdCardTemplateSettings,
+  themeId: IdCardThemeId,
 ): string {
-  const preset = THEME_PRESETS.find((t) => t.id === settings.themeId) ?? THEME_PRESETS[0];
-
-  const cardsHtml = students
+  const preset = THEME_PRESETS.find((t) => t.id === themeId) ?? THEME_PRESETS[0];
+  const body = cards
     .map((s) => {
       const bars = buildBarcodeBars(s.admission_number);
       const totalW = bars.length > 0 ? bars[bars.length - 1].x + bars[bars.length - 1].width : 100;
       const barRects = bars
         .filter((b) => b.draw)
-        .map((b) => `<rect x="${b.x.toFixed(1)}" y="0" width="${b.width.toFixed(1)}" height="22" fill="#0f172a"/>`)
-        .join('');
-      const matrix = buildMatrixCells(`${s.admission_number}|${schoolName}`);
-      const qrRects = matrix
-        .flatMap((row, r) =>
-          row.map((on, c) =>
-            on ? `<rect x="${c * 5}" y="${r * 5}" width="4.4" height="4.4" fill="#0f172a"/>` : '',
-          ),
-        )
+        .map((b) => `<rect x="${b.x.toFixed(1)}" y="0" width="${b.width.toFixed(1)}" height="20" fill="#0f172a"/>`)
         .join('');
       const initials = (s.full_name || 'ST')
         .split(/\s+/)
@@ -181,13 +103,12 @@ function renderCardPairHtml(
         .slice(0, 2)
         .map((p) => p[0]?.toUpperCase() || '')
         .join('');
-
-      const front = `
+      return `
         <div class="card">
           <div class="hdr" style="background:${preset.hdrBg};border-bottom:3px solid ${preset.hdrAccent};">
             <div>
               <div class="school">${escapeHtml(schoolName)}</div>
-              <div class="sub">${escapeHtml(campusLabel)} · ${escapeHtml(activeSession)}</div>
+              <div class="sub">Adarsh Pro Panel · ${escapeHtml(activeSession)}</div>
             </div>
             <div class="tag" style="background:${preset.tagBg};">STUDENT</div>
           </div>
@@ -199,705 +120,775 @@ function renderCardPairHtml(
             }</div>
             <div class="info">
               <div class="name">${escapeHtml(s.full_name)}</div>
-              <div class="cls" style="color:${preset.roleColor};">Class ${escapeHtml(s.class_section_label || '—')}</div>
+              <div class="cls" style="color:${preset.roleColor};">Class ${escapeHtml(s.class_label)}-${escapeHtml(s.section_label)}</div>
               <div class="meta">
                 <div><div class="k">Adm No.</div><div class="v">${escapeHtml(s.admission_number)}</div></div>
-                ${
-                  settings.showRollNo
-                    ? `<div><div class="k">Roll No.</div><div class="v">${escapeHtml(String(s.current_roll_number ?? '—'))}</div></div>`
-                    : ''
-                }
+                <div><div class="k">Roll No.</div><div class="v">${escapeHtml(s.roll_number)}</div></div>
               </div>
-              <div class="valid">${escapeHtml(settings.validLabel)}</div>
             </div>
           </div>
           <div class="ftr">
             <span class="code">${escapeHtml(s.admission_number)}</span>
-            ${
-              settings.showBarcode
-                ? `<svg width="${Math.min(totalW, 145).toFixed(0)}" height="22" viewBox="0 0 ${totalW.toFixed(1)} 22">${barRects}</svg>`
-                : ''
-            }
+            <svg width="${Math.min(totalW, 130).toFixed(0)}" height="20" viewBox="0 0 ${totalW.toFixed(1)} 20">${barRects}</svg>
           </div>
-        </div>
-      `;
-
-      const back = settings.includeBackSide
-        ? `
-        <div class="card">
-          <div class="hdr" style="background:${preset.hdrBg};border-bottom:3px solid ${preset.hdrAccent};">
-            <div>
-              <div class="school">Institutional Verification</div>
-              <div class="sub">Session ${escapeHtml(activeSession)}</div>
-            </div>
-            <div class="tag" style="background:${preset.tagBg};">BACK</div>
-          </div>
-          <div class="back-body">
-            <div style="flex:1;">
-              <div class="bk">Student Name</div><div class="bv">${escapeHtml(s.full_name)}</div>
-              <div class="bk" style="margin-top:6px;">Admission Number</div><div class="bv" style="font-family:monospace;">${escapeHtml(s.admission_number)}</div>
-              <div class="note">${escapeHtml(settings.returnNote)}</div>
-            </div>
-            ${
-              settings.showQrMatrix
-                ? `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
-                    <svg width="45" height="45" viewBox="0 0 45 45" style="border:1px solid #cbd5e1;padding:2px;border-radius:2px;">${qrRects}</svg>
-                    <span style="font-size:7px;font-family:monospace;color:#64748b;">${escapeHtml(s.admission_number)}</span>
-                  </div>`
-                : ''
-            }
-          </div>
-          <div class="ftr">
-            <span style="font-size:8px;color:#64748b;">${escapeHtml(schoolName)}</span>
-            <span class="sig">Authorised Signatory</span>
-          </div>
-        </div>
-      `
-        : '';
-
-      return `<div class="pair">${front}${back}</div>`;
+        </div>`;
     })
     .join('');
 
   return `
     <style>
       @page { size: A4 portrait; margin: 10mm; }
-      body { font-family: Mukta, Arial, sans-serif; margin: 0; color: #0f172a; background: #fff; }
-      .pair { display: flex; gap: 6mm; margin-bottom: 6mm; break-inside: avoid; }
-      .card { width: 85.6mm; height: 54mm; border: 1px solid #cbd5e1; border-radius: 3px; overflow: hidden; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; background: #fff; }
-      .hdr { color: #fff; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; }
-      .school { font-size: 10px; font-weight: 800; line-height: 1.15; }
-      .sub { font-size: 7px; color: #e2e8f0; text-transform: uppercase; letter-spacing: 0.05em; }
-      .tag { font-size: 7px; font-weight: 800; color: #fff; padding: 2px 6px; border-radius: 2px; letter-spacing: 0.06em; }
-      .body { padding: 8px 10px; display: flex; gap: 9px; align-items: center; flex: 1; }
-      .avatar { width: 52px; height: 62px; border: 1px solid #cbd5e1; border-radius: 3px; background: #f8fafc; color: #0f172a; font-size: 18px; font-weight: 900; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+      * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      body { margin: 0; font-family: Mukta, Arial, sans-serif; color: #0f172a; }
+      .grid { display: grid; grid-template-columns: repeat(2, 85.6mm); gap: 8mm; justify-content: center; }
+      .card { width: 85.6mm; height: 54mm; border: 1px solid #cbd5e1; border-radius: 3px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; page-break-inside: avoid; }
+      .hdr { padding: 5px 8px; color: #fff; display: flex; justify-content: space-between; align-items: center; }
+      .school { font-size: 9px; font-weight: 800; line-height: 1.1; }
+      .sub { font-size: 6.5px; color: #cbd5e1; }
+      .tag { font-size: 6.5px; font-weight: 800; padding: 2px 5px; border-radius: 2px; color: #fff; }
+      .body { flex: 1; display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+      .avatar { width: 17mm; height: 21mm; border: 1px solid #cbd5e1; border-radius: 2px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 10px; background: #f1f5f9; flex-shrink: 0; }
       .avatar img { width: 100%; height: 100%; object-fit: cover; }
       .info { min-width: 0; flex: 1; }
-      .name { font-size: 12px; font-weight: 800; line-height: 1.15; }
-      .cls { font-size: 9px; font-weight: 700; margin-top: 2px; }
-      .meta { display: flex; gap: 14px; margin-top: 5px; }
-      .k { font-size: 6.5px; color: #64748b; text-transform: uppercase; font-weight: 700; }
-      .v { font-size: 9px; font-weight: 800; font-family: monospace; }
-      .valid { font-size: 7.5px; color: #047857; font-weight: 700; margin-top: 4px; }
-      .ftr { border-top: 1px solid #e2e8f0; background: #f8fafc; padding: 4px 10px; display: flex; justify-content: space-between; align-items: center; }
-      .code { font-size: 8px; font-family: monospace; font-weight: 700; }
-      .back-body { padding: 10px; display: flex; gap: 8px; align-items: center; flex: 1; }
-      .bk { font-size: 6.5px; text-transform: uppercase; color: #64748b; font-weight: 700; }
-      .bv { font-size: 9px; font-weight: 700; }
-      .note { font-size: 7px; color: #475569; margin-top: 8px; line-height: 1.3; }
-      .sig { font-size: 7px; border-top: 1px solid #94a3b8; padding-top: 2px; width: 78px; text-align: center; color: #475569; }
+      .name { font-size: 10px; font-weight: 800; }
+      .cls { font-size: 8px; font-weight: 700; margin-top: 1px; }
+      .meta { display: flex; gap: 10px; margin-top: 4px; }
+      .k { font-size: 6px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+      .v { font-size: 8px; font-family: monospace; font-weight: 700; }
+      .ftr { padding: 3px 8px; border-top: 1px solid #e2e8f0; background: #f8fafc; display: flex; align-items: center; justify-content: space-between; }
+      .code { font-size: 7px; font-family: monospace; font-weight: 700; }
     </style>
-    ${cardsHtml}
+    <div class="grid">${body}</div>
   `;
 }
 
 export default function IdCards() {
+  const member = useGlobalStore((s) => s.activeMembership);
+  const schoolName =
+    member?.school_name ||
+    useGlobalStore((s) => s.schoolProfile?.name) ||
+    'VidyaFloww School';
+  const activeSession = useGlobalStore((s) => s.activeSession) || '2026-27';
+  const schoolId = member?.school_id || 'default';
+
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const tr = (en: string, h: string) => (hi ? h : en);
-  const member = useGlobalStore((s) => s.activeMembership);
-  const branchId = useGlobalStore((s) => s.activeBranchId);
-  const branches = useGlobalStore((s) => s.branches) ?? [];
-  const activeSession = useGlobalStore((s) => s.activeSession) || '2026-27';
-  const profileSchoolName = useGlobalStore((s) => s.schoolProfile?.name);
-  const schoolName = member?.school_name || profileSchoolName || 'VidyaFloww School';
-  const activeBranch = branches.find((b) => b.id === branchId) ?? branches[0] ?? null;
-  const campusLabel = activeBranch ? `${activeBranch.name} (${activeBranch.code})` : 'Main Campus';
-  const schoolId = member?.school_id || 'default';
 
-  const [tab, setTab] = useState<'issue' | 'templates'>('issue');
-  const [search, setSearch] = useState('');
-  const [classFilter, setClassFilter] = useState('all');
-  const [selected, setSelected] = useState<string[]>([]);
-  const [previewStudent, setPreviewStudent] = useState<CardRecord | null>(null);
-  const [settings, setSettings] = useState<IdCardTemplateSettings>(() => loadSettings(schoolId));
+  const [cards, setCards] = useAdarshIdCards(schoolId);
+  const [panelConfig, setPanelConfig] = useAdarshConfig(schoolId);
 
-  useEffect(() => {
-    document.title = tr('Student ID Cards', 'छात्र पहचान पत्र') + ' – VidyaFloww';
-  }, [hi]);
+  const [stage, setStage] = React.useState<IdCardStage>('pending');
+  const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
+  const [themeId, setThemeId] = React.useState<IdCardThemeId>('navy');
 
-  useEffect(() => {
-    setSettings(loadSettings(schoolId));
-  }, [schoolId]);
+  // Reused single drawer: Connect Adarsh Pro Panel / Preview CR80 Card
+  const [drawerMode, setDrawerMode] = React.useState<'connect' | 'preview' | null>(null);
+  const [previewCard, setPreviewCard] = React.useState<AdarshIdCardRecord | null>(null);
+  const [syncing, setSyncing] = React.useState(false);
 
-  const updateSettings = (patch: Partial<IdCardTemplateSettings>) => {
-    setSettings((prev) => {
-      const next = { ...prev, ...patch };
-      try {
-        window.localStorage.setItem(settingsKey(schoolId), JSON.stringify(next));
-      } catch {
-        // Ignore storage quota errors
-      }
-      return next;
+  // Draft connection form inside drawer
+  const [apiUrlDraft, setApiUrlDraft] = React.useState(panelConfig.apiUrl);
+  const [schoolCodeDraft, setSchoolCodeDraft] = React.useState(panelConfig.schoolCode);
+  const [apiKeyDraft, setApiKeyDraft] = React.useState(panelConfig.apiKey);
+  const csvInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  // Confirmation modal for stage changes / delete / clear
+  const [confirmState, setConfirmState] = React.useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    variant?: 'primary' | 'danger';
+    onConfirm: () => void;
+  } | null>(null);
+
+  React.useEffect(() => {
+    setSelectedIds([]);
+  }, [stage]);
+
+  const stageCounts = React.useMemo(() => {
+    const map: Record<IdCardStage, number> = { pending: 0, verified: 0, approved: 0, printed: 0 };
+    cards.forEach((c) => {
+      map[c.stage] += 1;
     });
+    return map;
+  }, [cards]);
+
+  const stageRows = React.useMemo(
+    () => cards.filter((c) => c.stage === stage),
+    [cards, stage],
+  );
+
+  const moveCardsToStage = (ids: string[], nextStage: IdCardStage) => {
+    const now = new Date().toISOString();
+    setCards(
+      cards.map((c) =>
+        ids.includes(c.id) ? { ...c, stage: nextStage, updated_at: now } : c,
+      ),
+    );
+    setSelectedIds([]);
+    setConfirmState(null);
+    toast.success(
+      `${ids.length} ${tr('card(s) moved to', 'कार्ड स्थानांतरित:')} ${hi ? STAGE_META[nextStage].hi : STAGE_META[nextStage].en}`,
+    );
   };
 
-  const query = useQuery({
-    queryKey: ['student-id-cards', member?.id, member?.school_id, branchId, search.trim()],
-    enabled: Boolean(member?.school_id),
-    gcTime: 0,
-    retry: false,
-    queryFn: async ({ signal }) =>
-      (
-        await apiClient.get<{ results: CardRecord[] }>('/api/v1/students/id-cards/', {
-          params: { search: search.trim() || undefined },
-          signal,
-        })
-      ).data.results,
-  });
+  const deleteCard = (id: string) => {
+    setCards(cards.filter((c) => c.id !== id));
+    setSelectedIds((prev) => prev.filter((x) => x !== id));
+    setConfirmState(null);
+    toast.success(tr('Record removed', 'रिकॉर्ड हटाया गया'));
+  };
 
-  const allStudents = query.data ?? [];
-  const classOptions = useMemo(
-    () =>
-      Array.from(new Set(allStudents.map((s) => s.class_section_label).filter(Boolean))).sort(),
-    [allStudents],
-  );
-
-  const visibleStudents = useMemo(
-    () =>
-      classFilter === 'all'
-        ? allStudents
-        : allStudents.filter((s) => s.class_section_label === classFilter),
-    [allStudents, classFilter],
-  );
-
-  const selectedCards = useMemo(
-    () => allStudents.filter((s) => selected.includes(s.id)),
-    [allStudents, selected],
-  );
-
-  const toggleAllVisible = () => {
-    const visibleIds = visibleStudents.map((s) => s.id);
-    const allChecked = visibleIds.length > 0 && visibleIds.every((id) => selected.includes(id));
-    if (allChecked) {
-      setSelected((old) => old.filter((id) => !visibleIds.includes(id)));
-    } else {
-      setSelected((old) => Array.from(new Set([...old, ...visibleIds])));
+  const printAndMark = (list: AdarshIdCardRecord[], markPrinted = true) => {
+    if (list.length === 0) return;
+    printHtmlViaIframe(
+      renderCr80PrintHtml(list, schoolName, activeSession, themeId),
+      `Student ID Cards - Adarsh Pro Panel`,
+    );
+    if (markPrinted) {
+      moveCardsToStage(
+        list.map((c) => c.id),
+        'printed',
+      );
     }
   };
 
-  const toggle = (id: string) =>
-    setSelected((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id]));
-
-  const handlePrintCards = (targets: CardRecord[]) => {
-    if (targets.length === 0) return;
-    const html = renderCardPairHtml(targets, schoolName, campusLabel, activeSession, settings);
-    printHtmlViaIframe(html, `Student ID Cards (${targets.length})`);
+  const handleImportCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const parsed = parseAdarshCsv(String(reader.result || ''));
+      if (parsed.length === 0) {
+        toast.error(tr('No valid rows found in CSV.', 'CSV में कोई मान्य पंक्ति नहीं मिली।'));
+        return;
+      }
+      // Merge by admission_number so existing stage progress stays clean
+      const byAdm = new Map(cards.map((c) => [c.admission_number.toLowerCase(), c]));
+      parsed.forEach((p) => {
+        const key = p.admission_number.toLowerCase();
+        byAdm.set(key, p);
+      });
+      setCards(Array.from(byAdm.values()));
+      setPanelConfig({ ...panelConfig, lastSyncedAt: new Date().toISOString() });
+      setDrawerMode(null);
+      toast.success(`${parsed.length} ${tr('Adarsh Pro Panel records imported', 'रिकॉर्ड इम्पोर्ट हुए')}`);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
-  const activePreset = THEME_PRESETS.find((t) => t.id === settings.themeId) ?? THEME_PRESETS[0];
+  const downloadSampleCsv = () => {
+    const sample =
+      'full_name,admission_number,class,section,roll_number,status,photo_url\n' +
+      'Aarav Sharma,ADP-2026-001,10,A,01,pending,\n' +
+      'Ananya Verma,ADP-2026-002,10,A,02,verified,\n' +
+      'Rohan Patel,ADP-2026-003,10,B,03,approved,\n' +
+      'Meera Joshi,ADP-2026-004,10,B,04,printed,\n';
+    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'adarsh_pro_panel_sample.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
 
-  const renderCardPreview = (student: CardRecord) => {
-    const bars = buildBarcodeBars(student.admission_number);
-    const totalW = bars.length > 0 ? bars[bars.length - 1].x + bars[bars.length - 1].width : 100;
-    const matrix = buildMatrixCells(`${student.admission_number}|${schoolName}`);
+  const handleApiSync = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const url = apiUrlDraft.trim();
+    if (!url) {
+      toast.error(tr('Enter your Adarsh Pro Panel API URL.', 'Adarsh Pro Panel API URL दर्ज करें।'));
+      return;
+    }
+    setSyncing(true);
+    try {
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (apiKeyDraft.trim()) headers.Authorization = `Bearer ${apiKeyDraft.trim()}`;
+      if (schoolCodeDraft.trim()) headers['X-School-Code'] = schoolCodeDraft.trim();
 
-    return (
-      <div className="grid grid-cols-1 gap-4">
-        {/* FRONT */}
-        <div className="rounded-[4px] border border-border bg-white overflow-hidden shadow-xs">
-          <div
-            className="px-4 py-2.5 text-white flex items-center justify-between"
-            style={{
-              backgroundColor: activePreset.hdrBg,
-              borderBottom: `3px solid ${activePreset.hdrAccent}`,
-            }}
-          >
-            <div className="min-w-0">
-              <p className="text-xs font-black truncate">{schoolName}</p>
-              <p className="text-[10px] uppercase tracking-wider text-slate-200 truncate">
-                {campusLabel} · {activeSession}
-              </p>
-            </div>
-            <span
-              className="px-2 py-0.5 rounded-[3px] text-[9px] font-black uppercase tracking-wider shrink-0"
-              style={{ backgroundColor: activePreset.tagBg }}
-            >
-              {tr('Student', 'छात्र')}
-            </span>
-          </div>
+      const resp = await fetch(url, { headers });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      const mapped = mapAdarshApiPayload(json);
+      if (mapped.length === 0) {
+        toast.error(tr('API returned no student ID card records.', 'API से कोई रिकॉर्ड नहीं मिला।'));
+        return;
+      }
+      setCards(mapped);
+      setPanelConfig({
+        apiUrl: url,
+        schoolCode: schoolCodeDraft.trim(),
+        apiKey: apiKeyDraft.trim(),
+        lastSyncedAt: new Date().toISOString(),
+      });
+      setDrawerMode(null);
+      toast.success(`${mapped.length} ${tr('records synced from Adarsh Pro Panel', 'रिकॉर्ड सिंक हुए')}`);
+    } catch {
+      toast.error(
+        tr(
+          'Could not reach Adarsh Pro Panel API. Check the URL/CORS or import CSV instead.',
+          'Adarsh Pro Panel API से कनेक्ट नहीं हो सका। URL/CORS जाँचें या CSV इम्पोर्ट करें।',
+        ),
+      );
+    } finally {
+      setSyncing(false);
+    }
+  };
 
-          <div className="p-4 flex items-center gap-3.5">
-            <VFAvatar
-              src={student.avatar_url || undefined}
-              fallback={student.full_name}
-              className="h-20 w-16 rounded-[4px] text-lg font-black border border-border bg-slate-50 text-foreground shrink-0"
-            />
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-sm font-black text-foreground truncate">{student.full_name}</p>
-              <p className="text-xs font-bold" style={{ color: activePreset.roleColor }}>
-                Class {student.class_section_label || '—'}
-              </p>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px]">
-                <div>
-                  <span className="text-muted-foreground">{tr('Adm:', 'प्रवेश:')} </span>
-                  <span className="font-mono font-bold text-foreground">{student.admission_number}</span>
-                </div>
-                {settings.showRollNo && (
-                  <div>
-                    <span className="text-muted-foreground">{tr('Roll:', 'रोल:')} </span>
-                    <span className="font-mono font-bold text-foreground">
-                      {student.current_roll_number ?? '—'}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <p className="text-[10px] font-bold text-emerald-700">{settings.validLabel}</p>
-            </div>
-          </div>
+  const toggleSelect = (id: string) =>
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
 
-          <div className="px-4 py-2 bg-slate-50 border-t border-border flex items-center justify-between gap-2">
-            <span className="text-[10px] font-mono font-bold text-foreground">
-              {student.admission_number}
-            </span>
-            {settings.showBarcode && (
-              <svg viewBox={`0 0 ${totalW} 22`} className="h-5 w-32" aria-label="Barcode">
-                {bars
-                  .filter((b) => b.draw)
-                  .map((b) => (
-                    <rect key={b.x} x={b.x} y={0} width={b.width} height={22} fill="#0f172a" />
-                  ))}
-              </svg>
-            )}
-          </div>
-        </div>
+  const nextStageOf: Partial<Record<IdCardStage, IdCardStage>> = {
+    pending: 'verified',
+    verified: 'approved',
+    approved: 'printed',
+  };
 
-        {/* BACK */}
-        {settings.includeBackSide && (
-          <div className="rounded-[4px] border border-border bg-white overflow-hidden shadow-xs">
-            <div
-              className="px-4 py-2.5 text-white flex items-center justify-between"
-              style={{
-                backgroundColor: activePreset.hdrBg,
-                borderBottom: `3px solid ${activePreset.hdrAccent}`,
+  const prevStageOf: Partial<Record<IdCardStage, IdCardStage>> = {
+    verified: 'pending',
+    approved: 'verified',
+  };
+
+  // Standard universal column rule: Photo -> Name -> ID -> Class -> Section -> Roll -> Status -> Action
+  const columns = [
+    {
+      header: '',
+      accessorKey: 'select',
+      sortable: false,
+      width: 40,
+      align: 'center' as const,
+      cell: (r: AdarshIdCardRecord) => (
+        <VFCheckbox
+          label=""
+          checked={selectedIds.includes(r.id)}
+          onChange={() => toggleSelect(r.id)}
+        />
+      ),
+    },
+    {
+      header: tr('Photo', 'फ़ोटो'),
+      accessorKey: 'avatar_url',
+      sortable: false,
+      cell: (r: AdarshIdCardRecord) => (
+        <VFAvatar
+          src={r.avatar_url || undefined}
+          fallback={r.full_name}
+          className="h-11 w-9 rounded-[4px] border border-border bg-slate-100 text-[11px] font-bold shrink-0"
+        />
+      ),
+    },
+    {
+      header: tr('Student Name', 'छात्र का नाम'),
+      accessorKey: 'full_name',
+      cell: (r: AdarshIdCardRecord) => (
+        <button
+          type="button"
+          onClick={() => {
+            setPreviewCard(r);
+            setDrawerMode('preview');
+          }}
+          className="text-left text-xs font-semibold text-slate-900 hover:underline cursor-pointer truncate max-w-[200px] block"
+        >
+          {r.full_name}
+        </button>
+      ),
+    },
+    {
+      header: tr('Adm No.', 'प्रवेश क्र.'),
+      accessorKey: 'admission_number',
+      cell: (r: AdarshIdCardRecord) => (
+        <span className="font-mono text-xs text-slate-700">{r.admission_number}</span>
+      ),
+    },
+    {
+      header: tr('Class', 'कक्षा'),
+      accessorKey: 'class_label',
+      align: 'center' as const,
+      cell: (r: AdarshIdCardRecord) => (
+        <span className="text-xs text-slate-800">{r.class_label}</span>
+      ),
+    },
+    {
+      header: tr('Section', 'सेक्शन'),
+      accessorKey: 'section_label',
+      align: 'center' as const,
+      cell: (r: AdarshIdCardRecord) => (
+        <span className="font-mono text-xs text-slate-700">{r.section_label}</span>
+      ),
+    },
+    {
+      header: tr('Roll No.', 'रोल नं.'),
+      accessorKey: 'roll_number',
+      align: 'center' as const,
+      cell: (r: AdarshIdCardRecord) => (
+        <span className="font-mono text-xs text-slate-700">{r.roll_number}</span>
+      ),
+    },
+    {
+      header: tr('Status', 'स्थिति'),
+      accessorKey: 'stage',
+      align: 'center' as const,
+      cell: (r: AdarshIdCardRecord) => (
+        <VFBadge variant={STAGE_META[r.stage].badge} className="rounded-[3px] text-[10px]">
+          {hi ? STAGE_META[r.stage].hi : STAGE_META[r.stage].en}
+        </VFBadge>
+      ),
+    },
+    {
+      header: tr('Action', 'कार्य'),
+      accessorKey: 'action',
+      align: 'right' as const,
+      sortable: false,
+      cell: (r: AdarshIdCardRecord) => {
+        const nextSt = nextStageOf[r.stage];
+        const prevSt = prevStageOf[r.stage];
+        return (
+          <div className="inline-flex items-center gap-1">
+            <VFButton
+              size="icon"
+              variant="outline"
+              className="h-7 w-7 rounded-[4px]"
+              title={tr('Preview Card', 'कार्ड देखें')}
+              onClick={() => {
+                setPreviewCard(r);
+                setDrawerMode('preview');
               }}
             >
-              <p className="text-xs font-black flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {tr('Institutional Verification', 'संस्थानिक सत्यापन')}
-              </p>
-              <span
-                className="px-2 py-0.5 rounded-[3px] text-[9px] font-black uppercase tracking-wider"
-                style={{ backgroundColor: activePreset.tagBg }}
+              <Eye className="h-3.5 w-3.5" />
+            </VFButton>
+
+            {prevSt && (
+              <VFButton
+                size="icon"
+                variant="outline"
+                className="h-7 w-7 rounded-[4px]"
+                title={tr('Move Back', 'पिछले चरण में भेजें')}
+                onClick={() =>
+                  setConfirmState({
+                    title: `${tr('Move back to', 'वापस भेजें:')} ${hi ? STAGE_META[prevSt].hi : STAGE_META[prevSt].en}?`,
+                    description: `${r.full_name} (${r.admission_number})`,
+                    confirmLabel: tr('Move Back', 'वापस भेजें'),
+                    onConfirm: () => moveCardsToStage([r.id], prevSt),
+                  })
+                }
               >
-                {tr('Back', 'पीछे')}
-              </span>
-            </div>
-            <div className="p-4 flex items-center gap-4">
-              <div className="flex-1 min-w-0 space-y-2 text-xs">
-                <div>
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">
-                    {tr('Student Name', 'छात्र का नाम')}
-                  </p>
-                  <p className="font-bold text-foreground">{student.full_name}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">
-                    {tr('Admission No.', 'प्रवेश क्रमांक')}
-                  </p>
-                  <p className="font-mono font-bold text-foreground">{student.admission_number}</p>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">{settings.returnNote}</p>
-              </div>
-              {settings.showQrMatrix && (
-                <div className="p-1.5 rounded-[3px] border border-border bg-white shrink-0">
-                  <svg width="56" height="56" viewBox="0 0 45 45" aria-label="QR Matrix">
-                    {matrix.map((row, r) =>
-                      row.map((on, c) =>
-                        on ? (
-                          <rect key={`${r}-${c}`} x={c * 5} y={r * 5} width={4.4} height={4.4} fill="#0f172a" />
-                        ) : null,
-                      ),
-                    )}
-                  </svg>
-                </div>
-              )}
-            </div>
-            <div className="px-4 py-2 bg-slate-50 border-t border-border flex items-end justify-between text-[10px]">
-              <span className="text-muted-foreground truncate">{schoolName}</span>
-              <span className="border-t border-slate-400 pt-0.5 w-28 text-center text-muted-foreground font-semibold">
-                {tr('Principal', 'प्रधानाचार्य')}
-              </span>
-            </div>
+                <ArrowLeft className="h-3.5 w-3.5" />
+              </VFButton>
+            )}
+
+            {r.stage === 'pending' && (
+              <VFButton
+                size="sm"
+                className="h-7 rounded-[4px] text-[11px] font-bold"
+                leftIcon={<ShieldCheck className="h-3 w-3" />}
+                onClick={() =>
+                  setConfirmState({
+                    title: tr('Verify ID Card?', 'आईडी कार्ड सत्यापित करें?'),
+                    description: `${r.full_name} (${r.admission_number})`,
+                    confirmLabel: tr('Verify', 'सत्यापित करें'),
+                    onConfirm: () => moveCardsToStage([r.id], 'verified'),
+                  })
+                }
+              >
+                {tr('Verify', 'सत्यापित')}
+              </VFButton>
+            )}
+
+            {r.stage === 'verified' && (
+              <VFButton
+                size="sm"
+                className="h-7 rounded-[4px] text-[11px] font-bold"
+                leftIcon={<CheckCircle2 className="h-3 w-3" />}
+                onClick={() =>
+                  setConfirmState({
+                    title: tr('Approve for Printing?', 'प्रिंट हेतु स्वीकृत करें?'),
+                    description: `${r.full_name} (${r.admission_number})`,
+                    confirmLabel: tr('Approve', 'स्वीकृत करें'),
+                    onConfirm: () => moveCardsToStage([r.id], 'approved'),
+                  })
+                }
+              >
+                {tr('Approve', 'स्वीकृत')}
+              </VFButton>
+            )}
+
+            {r.stage === 'approved' && (
+              <VFButton
+                size="sm"
+                className="h-7 rounded-[4px] text-[11px] font-bold"
+                leftIcon={<Printer className="h-3 w-3" />}
+                onClick={() =>
+                  setConfirmState({
+                    title: tr('Print & Mark Printed?', 'प्रिंट कर पूर्ण चिह्नित करें?'),
+                    description: `${r.full_name} (${r.admission_number})`,
+                    confirmLabel: tr('Print Card', 'प्रिंट करें'),
+                    onConfirm: () => printAndMark([r], true),
+                  })
+                }
+              >
+                {tr('Print', 'प्रिंट')}
+              </VFButton>
+            )}
+
+            {r.stage === 'printed' && (
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-7 rounded-[4px] text-[11px] font-bold"
+                leftIcon={<Printer className="h-3 w-3" />}
+                onClick={() => printAndMark([r], false)}
+              >
+                {tr('Reprint', 'पुनः प्रिंट')}
+              </VFButton>
+            )}
+
+            {r.stage === 'pending' && !nextSt && null}
+            {r.stage === 'pending' && (
+              <VFButton
+                size="icon"
+                variant="outline"
+                className="h-7 w-7 rounded-[4px] text-destructive"
+                title={tr('Remove', 'हटाएँ')}
+                onClick={() =>
+                  setConfirmState({
+                    title: tr('Remove Record?', 'रिकॉर्ड हटाएँ?'),
+                    description: `${r.full_name} (${r.admission_number})`,
+                    confirmLabel: tr('Remove', 'हटाएँ'),
+                    variant: 'danger',
+                    onConfirm: () => deleteCard(r.id),
+                  })
+                }
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </VFButton>
+            )}
           </div>
-        )}
+        );
+      },
+    },
+  ];
+
+  const batchNextStage = nextStageOf[stage];
+  const selectedRecords = stageRows.filter((r) => selectedIds.includes(r.id));
+
+  const stageTabs = (
+    <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
+      {STAGES.map((st) => (
+        <button
+          key={st}
+          type="button"
+          onClick={() => setStage(st)}
+          className={cn(
+            'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
+            stage === st ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <span>{hi ? STAGE_META[st].hi : STAGE_META[st].en}</span>
+          <span className="rounded-[3px] bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
+            {stageCounts[st]}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderCardPreview = (student: AdarshIdCardRecord) => {
+    const preset = THEME_PRESETS.find((p) => p.id === themeId) ?? THEME_PRESETS[0];
+    const bars = buildBarcodeBars(student.admission_number);
+    const totalW = bars.length > 0 ? bars[bars.length - 1].x + bars[bars.length - 1].width : 100;
+    return (
+      <div className="rounded-[4px] border border-border bg-white overflow-hidden shadow-xs">
+        <div
+          className="px-4 py-2.5 text-white flex items-center justify-between"
+          style={{ backgroundColor: preset.hdrBg, borderBottom: `3px solid ${preset.hdrAccent}` }}
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-black truncate">{schoolName}</p>
+            <p className="text-[10px] text-slate-300">Adarsh Pro Panel · {activeSession}</p>
+          </div>
+          <span
+            className="px-2 py-0.5 rounded-[3px] text-[9px] font-black uppercase"
+            style={{ backgroundColor: preset.tagBg }}
+          >
+            {tr('Student', 'छात्र')}
+          </span>
+        </div>
+        <div className="p-4 flex items-center gap-3.5">
+          <VFAvatar
+            src={student.avatar_url || undefined}
+            fallback={student.full_name}
+            className="h-20 w-16 rounded-[4px] border border-border bg-slate-100 text-lg font-black shrink-0"
+          />
+          <div className="min-w-0 flex-1 space-y-1 text-xs">
+            <p className="text-sm font-black text-foreground truncate">{student.full_name}</p>
+            <p className="font-bold" style={{ color: preset.roleColor }}>
+              Class {student.class_label}-{student.section_label}
+            </p>
+            <p className="font-mono text-muted-foreground">
+              {tr('Adm:', 'प्रवेश:')} <strong className="text-foreground">{student.admission_number}</strong> · {tr('Roll:', 'रोल:')} <strong className="text-foreground">{student.roll_number}</strong>
+            </p>
+            <VFBadge variant={STAGE_META[student.stage].badge} className="rounded-[3px] text-[10px]">
+              {hi ? STAGE_META[student.stage].hi : STAGE_META[student.stage].en}
+            </VFBadge>
+          </div>
+        </div>
+        <div className="px-4 py-2 bg-slate-50 border-t border-border flex items-center justify-between">
+          <span className="text-[10px] font-mono font-bold text-foreground">{student.admission_number}</span>
+          <svg viewBox={`0 0 ${totalW} 20`} className="h-5 w-28" aria-label="Barcode">
+            {bars.filter((b) => b.draw).map((b) => (
+              <rect key={b.x} x={b.x} y={0} width={b.width} height={20} fill="#0f172a" />
+            ))}
+          </svg>
+        </div>
       </div>
     );
   };
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Compact KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <VFStatCard
-          title={tr('Active Students', 'सक्रिय छात्र')}
-          value={allStudents.length}
-          icon={<Users className="h-4 w-4" />}
-          accentColor="blue"
-          isLoading={query.isLoading}
-        />
-        <VFStatCard
-          title={tr('Selected to Print', 'प्रिंट हेतु चयनित')}
-          value={selectedCards.length}
-          icon={<IdCard className="h-4 w-4" />}
-          accentColor="amber"
-        />
-        <VFStatCard
-          title={tr('Card Templates', 'कार्ड टेम्पलेट्स')}
-          value={THEME_PRESETS.length}
-          icon={<FileText className="h-4 w-4" />}
-          accentColor="purple"
-        />
-        <VFStatCard
-          title={tr('Active Session', 'सक्रिय सत्र')}
-          value={activeSession}
-          accentColor="emerald"
-        />
-      </div>
-
-      {/* Unified Toolbar with Segmented Tabs */}
-      <VFPageToolbar>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
-            <button
-              type="button"
-              onClick={() => setTab('issue')}
-              className={cn(
-                'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
-                tab === 'issue' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <IdCard className="h-3.5 w-3.5" />
-              <span>{tr('Issue & Print', 'जारी एवं प्रिंट')}</span>
-              <span className="rounded-[3px] bg-slate-100 px-1.5 text-[10px] font-mono">
-                {visibleStudents.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('templates')}
-              className={cn(
-                'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
-                tab === 'templates' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>{tr('Templates', 'टेम्पलेट्स')}</span>
-            </button>
-          </div>
-
-          {tab === 'issue' && (
-            <>
-              <VFSearchBar
-                value={search}
-                onChange={setSearch}
-                onSearch={setSearch}
-                showShortcut={false}
-                placeholder={tr('Search name, admission no., class', 'नाम, प्रवेश संख्या या कक्षा खोजें')}
-                className="w-56"
-              />
-              {classOptions.length > 0 && (
-                <div className="w-36">
-                  <VFSelect
-                    size="sm"
-                    value={classFilter}
-                    onChange={(e) => setClassFilter(String(e.target.value))}
-                    options={[
-                      { value: 'all', label: tr('All Classes', 'सभी कक्षाएँ') },
-                      ...classOptions.map((c) => ({ value: c, label: `Class ${c}` })),
-                    ]}
-                  />
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <VFButton
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-[4px]"
-            disabled={query.isFetching}
-            leftIcon={<RefreshCw className={cn('h-3.5 w-3.5', query.isFetching && 'animate-spin')} />}
-            onClick={() => void query.refetch()}
-          >
-            {tr('Refresh', 'रिफ़्रेश')}
-          </VFButton>
-          {tab === 'issue' && (
-            <>
-              <VFButton
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-[4px]"
-                disabled={!visibleStudents.length}
-                onClick={toggleAllVisible}
-              >
-                {visibleStudents.length > 0 && visibleStudents.every((s) => selected.includes(s.id))
-                  ? tr('Clear Selection', 'चयन हटाएँ')
-                  : tr('Select Visible', 'सभी चुनें')}
-              </VFButton>
+      <VFDataTable
+        columns={columns}
+        data={stageRows}
+        emptyTitle={`${tr('No cards in', 'इस चरण में कोई कार्ड नहीं:')} ${hi ? STAGE_META[stage].hi : STAGE_META[stage].en}`}
+        emptyDescription={
+          cards.length === 0
+            ? tr(
+                'Connect Adarsh Pro Panel API or import its CSV export to load student ID card records.',
+                'छात्र पहचान पत्र लोड करने के लिए Adarsh Pro Panel API जोड़ें या CSV इम्पोर्ट करें।',
+              )
+            : tr('Move cards into this stage from the previous tab.', 'पिछले चरण से कार्ड इस सूची में स्थानांतरित करें।')
+        }
+        filterPlaceholder={tr('Search name, admission no., class...', 'नाम, प्रवेश क्र., कक्षा खोजें...')}
+        rightActions={
+          <div className="flex items-center gap-2 flex-wrap">
+            {stageTabs}
+            {selectedRecords.length > 0 && batchNextStage && (
               <VFButton
                 size="sm"
                 className="h-8 rounded-[4px] font-bold"
-                disabled={!selectedCards.length}
-                leftIcon={<Printer className="h-3.5 w-3.5" />}
-                onClick={() => handlePrintCards(selectedCards)}
+                leftIcon={
+                  stage === 'approved' ? (
+                    <Printer className="h-3.5 w-3.5" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )
+                }
+                onClick={() =>
+                  setConfirmState({
+                    title:
+                      stage === 'approved'
+                        ? `${tr('Print & mark printed', 'प्रिंट करें')} (${selectedRecords.length})?`
+                        : `${tr('Move selected to', 'चयनित को भेजें:')} ${hi ? STAGE_META[batchNextStage].hi : STAGE_META[batchNextStage].en}?`,
+                    description: `${selectedRecords.length} ${tr('selected card(s)', 'चयनित कार्ड')}`,
+                    confirmLabel:
+                      stage === 'approved' ? tr('Print All', 'सभी प्रिंट करें') : tr('Confirm', 'पुष्टि करें'),
+                    onConfirm: () =>
+                      stage === 'approved'
+                        ? printAndMark(selectedRecords, true)
+                        : moveCardsToStage(
+                            selectedRecords.map((r) => r.id),
+                            batchNextStage,
+                          ),
+                  })
+                }
               >
-                {tr('Print Cards', 'कार्ड प्रिंट करें')} ({selectedCards.length})
+                {stage === 'pending'
+                  ? `${tr('Verify', 'सत्यापित')} (${selectedRecords.length})`
+                  : stage === 'verified'
+                    ? `${tr('Approve', 'स्वीकृत')} (${selectedRecords.length})`
+                    : `${tr('Print', 'प्रिंट')} (${selectedRecords.length})`}
               </VFButton>
-            </>
-          )}
-        </div>
-      </VFPageToolbar>
-
-      {/* Scrollable Workspace Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-        {tab === 'issue' ? (
-          <VFCard className="rounded-[4px] border-border/80 bg-card shadow-xs overflow-hidden" bodyClassName="p-0">
-            {query.isError ? (
-              <div role="alert" className="p-6 text-xs text-destructive">
-                {tr(
-                  'Could not load student ID card records. Check your access and retry.',
-                  'छात्र पहचान पत्र रिकॉर्ड लोड नहीं हो सके। अनुमति जाँचकर पुनः प्रयास करें।',
-                )}
-              </div>
-            ) : query.isPending ? (
-              <div className="p-4">
-                <VFLoadingTable rows={5} cols={5} />
-              </div>
-            ) : visibleStudents.length === 0 ? (
-              <div className="p-8">
-                <VFEmptyState
-                  icon={<IdCard className="h-5 w-5" />}
-                  title={tr('No active students found', 'कोई सक्रिय छात्र नहीं मिला')}
-                  description={tr(
-                    'Active students within your permitted class scope appear here ready for CR80 ID card printing.',
-                    'आपकी अनुमत कक्षाओं के सक्रिय छात्र पहचान पत्र प्रिंट करने के लिए यहाँ दिखेंगे।',
-                  )}
-                />
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                      <th className="px-4 py-2.5 w-10">
-                        <VFCheckbox
-                          label=""
-                          checked={visibleStudents.length > 0 && visibleStudents.every((s) => selected.includes(s.id))}
-                          onChange={toggleAllVisible}
-                        />
-                      </th>
-                      <th className="px-4 py-2.5">{tr('Student', 'छात्र')}</th>
-                      <th className="px-4 py-2.5">{tr('Class', 'कक्षा')}</th>
-                      <th className="px-4 py-2.5">{tr('Admission No.', 'प्रवेश संख्या')}</th>
-                      <th className="px-4 py-2.5">{tr('Roll No.', 'रोल नंबर')}</th>
-                      <th className="px-4 py-2.5 text-right">{tr('Actions', 'कार्य')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {visibleStudents.map((student) => (
-                      <tr key={student.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="px-4 py-2.5">
-                          <VFCheckbox
-                            label=""
-                            checked={selected.includes(student.id)}
-                            onChange={() => toggle(student.id)}
-                          />
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <div className="flex items-center gap-2.5">
-                            <VFAvatar
-                              src={student.avatar_url || undefined}
-                              fallback={student.full_name}
-                              className="h-8 w-8 rounded-[4px] border border-border bg-slate-100 text-[11px] font-bold shrink-0"
-                            />
-                            <span className="font-bold text-foreground">{student.full_name}</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
-                            Class {student.class_section_label || '—'}
-                          </VFBadge>
-                        </td>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-foreground">
-                          {student.admission_number}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-muted-foreground">
-                          {student.current_roll_number ?? '—'}
-                        </td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <VFButton
-                              variant="outline"
-                              size="sm"
-                              className="h-7 rounded-[4px] text-[11px]"
-                              leftIcon={<Eye className="h-3 w-3" />}
-                              onClick={() => setPreviewStudent(student)}
-                            >
-                              {tr('Preview', 'देखें')}
-                            </VFButton>
-                            <VFButton
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2 rounded-[4px]"
-                              aria-label={tr('Print single ID card', 'एक कार्ड प्रिंट करें')}
-                              onClick={() => handlePrintCards([student])}
-                            >
-                              <Printer className="h-3.5 w-3.5" />
-                            </VFButton>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             )}
-          </VFCard>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 space-y-4">
-              <VFCard
-                title={tr('Choose Card Template Style', 'कार्ड टेम्पलेट शैली चुनें')}
-                className="rounded-[4px] border-border/80 bg-card shadow-xs"
-                bodyClassName="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3"
-              >
-                {THEME_PRESETS.map((preset) => {
-                  const active = settings.themeId === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => updateSettings({ themeId: preset.id })}
-                      className={cn(
-                        'rounded-[4px] border p-3 text-left transition-colors cursor-pointer space-y-2',
-                        active ? 'border-orange-400 bg-orange-50/40 shadow-xs' : 'border-border bg-white hover:bg-slate-50',
-                      )}
-                    >
-                      <div
-                        className="h-10 rounded-[3px] flex items-center justify-end px-2"
-                        style={{
-                          backgroundColor: preset.hdrBg,
-                          borderBottom: `3px solid ${preset.hdrAccent}`,
-                        }}
-                      >
-                        {active && (
-                          <span className="h-5 w-5 rounded-[3px] bg-white/90 text-slate-900 flex items-center justify-center">
-                            <Check className="h-3.5 w-3.5" />
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs font-bold text-foreground">
-                        {hi ? preset.nameHi : preset.name}
-                      </p>
-                    </button>
-                  );
-                })}
-              </VFCard>
-
-              <VFCard
-                title={tr('Card Content & Print Options', 'कार्ड सामग्री एवं प्रिंट विकल्प')}
-                className="rounded-[4px] border-border/80 bg-card shadow-xs"
-                bodyClassName="p-4 space-y-3"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <VFCheckbox
-                    label={tr('Show Roll Number', 'रोल नंबर दिखाएँ')}
-                    checked={settings.showRollNo}
-                    onChange={() => updateSettings({ showRollNo: !settings.showRollNo })}
-                  />
-                  <VFCheckbox
-                    label={tr('Show Barcode Strip', 'बारकोड पट्टी दिखाएँ')}
-                    checked={settings.showBarcode}
-                    onChange={() => updateSettings({ showBarcode: !settings.showBarcode })}
-                  />
-                  <VFCheckbox
-                    label={tr('Show Verification QR Matrix', 'सत्यापन QR मैट्रिक्स दिखाएँ')}
-                    checked={settings.showQrMatrix}
-                    onChange={() => updateSettings({ showQrMatrix: !settings.showQrMatrix })}
-                  />
-                  <VFCheckbox
-                    label={tr('Include Back Side', 'पीछे का भाग शामिल करें')}
-                    checked={settings.includeBackSide}
-                    onChange={() => updateSettings({ includeBackSide: !settings.includeBackSide })}
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border">
-                  <VFInput
-                    label={tr('Validity Label', 'वैधता लेबल')}
-                    value={settings.validLabel}
-                    onChange={(e) => updateSettings({ validLabel: e.target.value })}
-                  />
-                  <VFInput
-                    label={tr('Return Notice (Back Side)', 'वापसी सूचना (पीछे)')}
-                    value={settings.returnNote}
-                    onChange={(e) => updateSettings({ returnNote: e.target.value })}
-                  />
-                </div>
-              </VFCard>
-            </div>
-
-            <div className="lg:col-span-5">
-              <VFCard
-                title={tr('Live Card Preview (CR80)', 'लाइव कार्ड पूर्वावलोकन (CR80)')}
-                className="rounded-[4px] border-border/80 bg-card shadow-xs"
-                bodyClassName="p-4 bg-slate-50/60"
-              >
-                {renderCardPreview(
-                  allStudents[0] ?? {
-                    id: 'sample',
-                    full_name: 'Aanya Sharma',
-                    admission_number: 'ADM-2026-102',
-                    current_roll_number: '02',
-                    class_section_label: '10-A',
-                    avatar_url: '',
-                  },
-                )}
-              </VFCard>
-            </div>
+            <VFButton
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-[4px]"
+              leftIcon={<Link2 className="h-3.5 w-3.5" />}
+              onClick={() => {
+                setApiUrlDraft(panelConfig.apiUrl);
+                setSchoolCodeDraft(panelConfig.schoolCode);
+                setApiKeyDraft(panelConfig.apiKey);
+                setDrawerMode('connect');
+              }}
+            >
+              {tr('Adarsh Pro Panel', 'Adarsh Pro Panel')}
+            </VFButton>
           </div>
-        )}
-      </div>
+        }
+      />
 
-      {/* Single Student ID Card Preview Drawer */}
+      {/* Reused Single Drawer: Adarsh Pro Panel Source / Card Preview */}
       <VFDrawer
-        isOpen={Boolean(previewStudent)}
-        onClose={() => setPreviewStudent(null)}
-        title={previewStudent?.full_name || tr('ID Card Preview', 'आईडी कार्ड पूर्वावलोकन')}
+        isOpen={drawerMode !== null}
+        onClose={() => setDrawerMode(null)}
+        title={
+          drawerMode === 'connect'
+            ? tr('Adarsh Pro Panel Data Source', 'Adarsh Pro Panel डेटा स्रोत')
+            : previewCard?.full_name || tr('ID Card Preview', 'आईडी कार्ड प्रीव्यू')
+        }
         description={
-          previewStudent
-            ? `${previewStudent.admission_number} · Class ${previewStudent.class_section_label}`
-            : ''
+          drawerMode === 'connect'
+            ? tr(
+                'ID Card records come strictly from Adarsh Pro Panel (CSV export or live API).',
+                'आईडी कार्ड रिकॉर्ड केवल Adarsh Pro Panel से लिए जाते हैं।',
+              )
+            : previewCard
+              ? `${previewCard.admission_number} · Class ${previewCard.class_label}-${previewCard.section_label}`
+              : ''
         }
         className="max-w-lg"
-        bodyClassName="p-5 bg-slate-50/60"
+        bodyClassName="p-5 bg-slate-50/40"
         footerActions={
-          previewStudent ? (
+          drawerMode === 'preview' && previewCard ? (
             <div className="flex items-center justify-end gap-2 w-full">
-              <VFButton
-                variant="outline"
-                size="sm"
-                className="rounded-[4px]"
-                onClick={() => setPreviewStudent(null)}
-              >
+              <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={() => setDrawerMode(null)}>
                 {tr('Close', 'बंद करें')}
               </VFButton>
               <VFButton
                 size="sm"
                 className="rounded-[4px] font-bold"
                 leftIcon={<Printer className="h-3.5 w-3.5" />}
-                onClick={() => handlePrintCards([previewStudent])}
+                onClick={() =>
+                  printAndMark([previewCard], previewCard.stage === 'approved')
+                }
               >
-                {tr('Print / Save PDF', 'प्रिंट / PDF सहेजें')}
+                {tr('Print Card', 'कार्ड प्रिंट करें')}
               </VFButton>
             </div>
           ) : undefined
         }
       >
-        {previewStudent && renderCardPreview(previewStudent)}
+        {drawerMode === 'connect' && (
+          <div className="space-y-4">
+            {/* CSV Import */}
+            <div className="p-4 rounded-[4px] border border-border bg-white space-y-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                {tr('Import Adarsh Pro Panel CSV Export', 'Adarsh Pro Panel CSV इम्पोर्ट करें')}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {tr(
+                  'Columns: full_name, admission_number, class, section, roll_number, status (pending/verified/approved/printed), photo_url',
+                  'कॉलम: full_name, admission_number, class, section, roll_number, status, photo_url',
+                )}
+              </p>
+              <input ref={csvInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleImportCsv} />
+              <div className="flex flex-wrap gap-2">
+                <VFButton
+                  size="sm"
+                  className="h-8 rounded-[4px] font-bold"
+                  leftIcon={<Upload className="h-3.5 w-3.5" />}
+                  onClick={() => csvInputRef.current?.click()}
+                >
+                  {tr('Upload CSV', 'CSV अपलोड करें')}
+                </VFButton>
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  className="h-8 rounded-[4px]"
+                  leftIcon={<Download className="h-3.5 w-3.5" />}
+                  onClick={downloadSampleCsv}
+                >
+                  {tr('Sample CSV', 'नमूना CSV')}
+                </VFButton>
+              </div>
+            </div>
+
+            {/* Live API Sync */}
+            <form onSubmit={(e) => void handleApiSync(e)} className="p-4 rounded-[4px] border border-border bg-white space-y-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                {tr('Live API Connection (Optional)', 'लाइव API कनेक्शन (वैकल्पिक)')}
+              </p>
+              <VFInput
+                label={tr('API Endpoint URL', 'API URL')}
+                value={apiUrlDraft}
+                onChange={(e) => setApiUrlDraft(e.target.value)}
+                placeholder="https://.../api/id-cards"
+                className="font-mono text-xs"
+              />
+              <VFInput
+                label={tr('School Code', 'स्कूल कोड')}
+                value={schoolCodeDraft}
+                onChange={(e) => setSchoolCodeDraft(e.target.value)}
+                placeholder="SCH-001"
+                className="font-mono text-xs"
+              />
+              <VFInput
+                type="password"
+                label={tr('API Key (stored locally only)', 'API Key')}
+                value={apiKeyDraft}
+                onChange={(e) => setApiKeyDraft(e.target.value)}
+                placeholder="••••••••"
+                className="font-mono text-xs"
+              />
+              <VFButton
+                type="submit"
+                size="sm"
+                className="w-full h-8 rounded-[4px] font-bold"
+                disabled={syncing}
+              >
+                {syncing ? tr('Syncing...', 'सिंक हो रहा है...') : tr('Sync from Adarsh Pro Panel', 'Adarsh Pro से सिंक करें')}
+              </VFButton>
+            </form>
+
+            {cards.length > 0 && (
+              <div className="p-3.5 rounded-[4px] border border-border bg-white flex items-center justify-between gap-2 text-xs">
+                <span className="text-muted-foreground">
+                  {cards.length} {tr('records loaded', 'रिकॉर्ड लोड')}
+                </span>
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  className="h-7 rounded-[4px] text-destructive"
+                  onClick={() =>
+                    setConfirmState({
+                      title: tr('Clear All Adarsh Pro Data?', 'सभी रिकॉर्ड हटाएँ?'),
+                      description: `${cards.length} ${tr('records will be removed from this view.', 'रिकॉर्ड हट जाएँगे।')}`,
+                      confirmLabel: tr('Clear All', 'सभी हटाएँ'),
+                      variant: 'danger',
+                      onConfirm: () => {
+                        setCards([]);
+                        setDrawerMode(null);
+                        setConfirmState(null);
+                        toast.success(tr('Cleared all ID card records', 'सभी रिकॉर्ड हटाए गए'));
+                      },
+                    })
+                  }
+                >
+                  {tr('Clear Data', 'डेटा साफ़ करें')}
+                </VFButton>
+              </div>
+            )}
+          </div>
+        )}
+
+        {drawerMode === 'preview' && previewCard && (
+          <div className="space-y-4">
+            <VFSelect
+              size="sm"
+              label={tr('Card Theme', 'कार्ड थीम')}
+              value={themeId}
+              onChange={(e) => setThemeId(String(e.target.value) as IdCardThemeId)}
+              options={THEME_PRESETS.map((p) => ({ value: p.id, label: p.name }))}
+            />
+            {renderCardPreview(previewCard)}
+          </div>
+        )}
       </VFDrawer>
+
+      <VFConfirmDialog
+        isOpen={Boolean(confirmState)}
+        onClose={() => setConfirmState(null)}
+        title={confirmState?.title || ''}
+        description={confirmState?.description || ''}
+        confirmLabel={confirmState?.confirmLabel || tr('Confirm', 'पुष्टि करें')}
+        cancelLabel={tr('Cancel', 'रद्द करें')}
+        variant={confirmState?.variant || 'primary'}
+        onConfirm={() => confirmState?.onConfirm()}
+      />
     </VFPageContainer>
   );
 }
