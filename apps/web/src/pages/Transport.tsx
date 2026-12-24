@@ -314,6 +314,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
     ? availability.find((a) => a.id === editingRoute.id)?.free ?? 0
     : 0;
 
+  // Separate, crisp columns — extra columns live neatly in the Columns checkbox toggle
   const routeColumns = [
     {
       header: t('Code', 'कोड'),
@@ -322,8 +323,8 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
         const idx = routes.findIndex((r) => r.id === route.id);
         const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
         return (
-          <span className="inline-flex items-center gap-1.5 font-mono font-bold text-foreground whitespace-nowrap">
-            <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ backgroundColor: color }} />
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">
+            <span className="h-2.5 w-2.5 rounded-[2px] shrink-0" style={{ backgroundColor: color }} />
             {route.route_code}
           </span>
         );
@@ -336,7 +337,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
         <button
           type="button"
           onClick={() => openEditDrawer(route)}
-          className="text-left font-bold text-foreground hover:underline cursor-pointer truncate max-w-[200px] block"
+          className="text-left text-xs font-semibold text-slate-900 hover:underline cursor-pointer truncate max-w-[200px] block"
         >
           {route.route_name}
         </button>
@@ -346,41 +347,54 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
       header: t('Vehicle No.', 'वाहन संख्या'),
       accessorKey: 'vehicle_number',
       cell: (route: TransportRouteRow) => (
-        <span className="font-mono text-foreground whitespace-nowrap">{route.vehicle_number}</span>
+        <span className="font-mono text-xs text-slate-700 whitespace-nowrap">{route.vehicle_number}</span>
       ),
     },
     {
-      header: t('Driver & Phone', 'चालक व फ़ोन'),
+      header: t('Driver Name', 'चालक का नाम'),
       accessorKey: 'driver_name',
       cell: (route: TransportRouteRow) => (
-        <div className="whitespace-nowrap">
-          <p className="font-semibold text-foreground">{route.driver_name}</p>
-          {route.driver_phone && (
-            <a
-              href={`tel:${route.driver_phone}`}
-              className="inline-flex items-center gap-1 text-[11px] font-mono text-primary hover:underline"
-            >
-              <Phone className="h-3 w-3" />
-              {route.driver_phone}
-            </a>
-          )}
-        </div>
+        <span className="text-xs font-medium text-slate-800 whitespace-nowrap">{route.driver_name}</span>
       ),
     },
     {
-      header: t('Timing', 'समय'),
-      accessorKey: 'timing',
+      header: t('Driver Phone', 'चालक फ़ोन'),
+      accessorKey: 'driver_phone',
+      defaultVisible: false,
+      cell: (route: TransportRouteRow) =>
+        route.driver_phone ? (
+          <a
+            href={`tel:${route.driver_phone}`}
+            className="inline-flex items-center gap-1 text-xs font-mono text-primary hover:underline whitespace-nowrap"
+          >
+            <Phone className="h-3 w-3" />
+            {route.driver_phone}
+          </a>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
+        ),
+    },
+    {
+      header: t('AM Departure', 'सुबह प्रस्थान'),
+      accessorKey: 'morningDeparture',
       sortable: false,
+      align: 'center' as const,
       cell: (route: TransportRouteRow) => {
         const idx = routes.findIndex((r) => r.id === route.id);
         const meta = getRouteMeta(metaMap, route.id, idx);
-        return (
-          <div className="font-mono text-xs text-muted-foreground whitespace-nowrap">
-            <span>AM {meta.morningDeparture}</span>
-            <span className="mx-1.5 text-slate-300">·</span>
-            <span>PM {meta.afternoonDeparture}</span>
-          </div>
-        );
+        return <span className="font-mono text-xs text-slate-700">{meta.morningDeparture}</span>;
+      },
+    },
+    {
+      header: t('PM Departure', 'दोपहर प्रस्थान'),
+      accessorKey: 'afternoonDeparture',
+      sortable: false,
+      align: 'center' as const,
+      defaultVisible: false,
+      cell: (route: TransportRouteRow) => {
+        const idx = routes.findIndex((r) => r.id === route.id);
+        const meta = getRouteMeta(metaMap, route.id, idx);
+        return <span className="font-mono text-xs text-slate-700">{meta.afternoonDeparture}</span>;
       },
     },
     {
@@ -388,10 +402,11 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
       accessorKey: 'stops',
       align: 'center' as const,
       sortable: false,
+      defaultVisible: false,
       cell: (route: TransportRouteRow) => {
         const idx = routes.findIndex((r) => r.id === route.id);
         const meta = getRouteMeta(metaMap, route.id, idx);
-        return <span className="font-mono font-semibold text-foreground">{meta.stops.length}</span>;
+        return <span className="font-mono text-xs text-slate-700">{meta.stops.length}</span>;
       },
     },
     {
@@ -402,7 +417,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
         const passesCount = passResults.filter((p) => p.route === route.id).length;
         const usedSeats = (route.assigned_students_count || 0) + passesCount;
         return (
-          <span className="font-mono font-semibold text-foreground whitespace-nowrap">
+          <span className="font-mono text-xs text-slate-700 whitespace-nowrap">
             {usedSeats} / {route.capacity}
           </span>
         );

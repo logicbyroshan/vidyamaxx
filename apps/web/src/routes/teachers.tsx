@@ -953,15 +953,17 @@ function StaffPage() {
       ),
     },
     {
-      header: isHindi ? 'टीचर / फैकल्टी' : 'Faculty Member',
+      header: isHindi ? 'नाम' : 'Faculty Name',
       accessorKey: 'name',
       cell: (r: StaffRecord) => (
-        <div className="min-w-0 max-w-[180px] sm:max-w-[220px]">
-          <p className="font-bold text-slate-900 text-xs sm:text-sm leading-tight hover:underline cursor-pointer truncate" onClick={() => openStaffDrawer(r)} title={r.name}>
-            {r.name}
-          </p>
-          <p className="text-[11px] text-slate-600 font-medium mt-0.5 truncate" title={r.designation}>{r.designation}</p>
-        </div>
+        <button
+          type="button"
+          onClick={() => openStaffDrawer(r)}
+          title={r.name}
+          className="text-left text-xs font-semibold text-slate-900 hover:underline cursor-pointer truncate max-w-[200px] block"
+        >
+          {r.name}
+        </button>
       ),
     },
     {
@@ -970,71 +972,95 @@ function StaffPage() {
       cell: (r: StaffRecord) => (
         <span
           onClick={() => handleCopy(r.code, `table-${r.code}`)}
-          className="font-mono text-xs font-bold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 hover:border-slate-400 cursor-pointer transition-colors inline-flex items-center gap-1"
+          className="font-mono text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer inline-flex items-center gap-1"
           title="Click to copy Staff ID"
         >
           {r.code}
           {copiedKey === `table-${r.code}` ? (
             <Check className="h-3 w-3 text-emerald-700" />
           ) : (
-            <Copy className="h-3 w-3 text-slate-500 opacity-50" />
+            <Copy className="h-3 w-3 text-slate-400" />
           )}
         </span>
       ),
     },
     {
+      header: isHindi ? 'पद' : 'Designation',
+      accessorKey: 'designation',
+      defaultVisible: false,
+      cell: (r: StaffRecord) => <span className="text-xs text-slate-700">{r.designation || '—'}</span>,
+    },
+    {
       header: t('col.department'),
       accessorKey: 'department',
-      cell: (r: StaffRecord) => <span className="text-slate-700 font-bold text-xs">{r.department}</span>,
+      cell: (r: StaffRecord) => <span className="text-xs text-slate-700">{r.department}</span>,
     },
     {
-      header: isHindi ? 'प्राइमरी सब्जेक्ट' : 'Primary Subject',
+      header: isHindi ? 'मुख्य विषय' : 'Primary Subject',
       accessorKey: 'subject',
-      cell: (r: StaffRecord) => (
-        <div>
-          <span className="font-bold text-slate-900 text-xs block">{r.subject}</span>
-          {r.secondarySubject && (
-            <span className="text-[11px] text-slate-500 font-medium block truncate max-w-[150px]">
-              {r.secondarySubject}
-            </span>
-          )}
-        </div>
-      ),
+      cell: (r: StaffRecord) => <span className="text-xs font-medium text-slate-800">{r.subject}</span>,
     },
     {
-      header: isHindi ? 'क्लास मेंटर / रूम' : 'Class Mentor / Room',
+      header: isHindi ? 'सहायक विषय' : 'Secondary Subject',
+      accessorKey: 'secondarySubject',
+      defaultVisible: false,
+      cell: (r: StaffRecord) => <span className="text-xs text-slate-600">{r.secondarySubject || '—'}</span>,
+    },
+    {
+      header: isHindi ? 'कक्षा मेंटर' : 'Class Mentor',
       accessorKey: 'classTeacherOf',
+      defaultVisible: false,
+      align: 'center',
+      sortable: false,
+      cell: (r: StaffRecord) =>
+        r.classTeacherOf ? (
+          <span className="font-mono text-xs text-slate-700">
+            {r.classTeacherOf.grade}-{r.classTeacherOf.section}
+          </span>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
+        ),
+    },
+    {
+      header: isHindi ? 'कक्ष' : 'Room',
+      accessorKey: 'room',
+      defaultVisible: false,
       align: 'center',
       sortable: false,
       cell: (r: StaffRecord) => (
-        r.classTeacherOf ? (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-xs font-semibold bg-slate-50 text-slate-800 border border-slate-200">
-            {r.classTeacherOf.grade}–{r.classTeacherOf.section} ({r.classTeacherOf.room})
-          </span>
-        ) : (
-          <span className="text-slate-500 text-xs font-mono">{isHindi ? 'अनअसाइंड' : 'Unassigned'}</span>
-        )
+        <span className="font-mono text-xs text-slate-700">{r.classTeacherOf?.room || '—'}</span>
       ),
     },
     {
-      header: isHindi ? 'वीकली वर्कलोड' : 'Weekly Load',
+      header: isHindi ? 'फ़ोन' : 'Phone',
+      accessorKey: 'phone',
+      defaultVisible: false,
+      cell: (r: StaffRecord) => <span className="font-mono text-xs text-slate-700">{r.phone || '—'}</span>,
+    },
+    {
+      header: isHindi ? 'ईमेल' : 'Email',
+      accessorKey: 'email',
+      defaultVisible: false,
+      cell: (r: StaffRecord) => <span className="text-xs text-slate-600 truncate max-w-[180px] block">{r.email || '—'}</span>,
+    },
+    {
+      header: isHindi ? 'साप्ताहिक भार' : 'Weekly Load',
       accessorKey: 'weeklyPeriods',
+      defaultVisible: false,
       align: 'center',
-      className: 'w-32 text-center',
       cell: (r: StaffRecord) => (
-        <span className="font-mono font-bold text-foreground text-xs">
-          {r.weeklyPeriods} / {r.maxWeeklyPeriods} P/Wk
+        <span className="font-mono text-xs text-slate-700">
+          {r.weeklyPeriods} / {r.maxWeeklyPeriods}
         </span>
       ),
     },
     {
       header: t('col.attendance'),
       accessorKey: 'attendance',
+      defaultVisible: false,
       align: 'center',
       cell: (r: StaffRecord) => (
-        <span className="font-mono font-bold text-emerald-700 text-xs bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-          {r.attendance}
-        </span>
+        <span className="font-mono text-xs font-semibold text-emerald-700">{r.attendance}</span>
       ),
     },
     {
