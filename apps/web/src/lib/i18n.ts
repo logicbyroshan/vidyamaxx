@@ -60,7 +60,7 @@ export const translations = {
   'nav.tasks': { en: 'My tasks', hi: 'मेरे कार्य' },
   'nav.leave': { en: 'Staff leave', hi: 'कर्मचारी अवकाश' },
   'nav.alumni': { en: 'Alumni', hi: 'पूर्व छात्र' },
-  'nav.id-cards': { en: 'Student ID cards', hi: 'छात्र पहचान पत्र' },
+  'nav.id-cards': { en: 'Identity cards', hi: 'पहचान पत्र' },
   'nav.report-cards': { en: 'Report cards', hi: 'रिपोर्ट कार्ड' },
   'nav.operations':       { en: 'Operations Hub',    hi: 'कैंपस ऑपरेशन्स' },
   'navGroup.core':            { en: 'People & Daily',     hi: 'लोग व दैनिक कार्य' },
