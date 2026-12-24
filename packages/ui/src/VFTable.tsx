@@ -306,7 +306,7 @@ export function VFDataTable<T extends Record<string, any>>({
     <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-border/90 rounded-[4px] shadow-xs overflow-hidden", className)}>
       {/* Unified Table Header Command Toolbar */}
       {hasToolbar && (
-        <div className="p-2.5 sm:p-3 border-b border-border bg-card flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5 shrink-0">
+        <div className="p-3 border-b border-border bg-card flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 shrink-0">
           {showSearch ? (
             <div className="relative max-w-md flex-1">
               <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 z-10 text-slate-500 pointer-events-none" />

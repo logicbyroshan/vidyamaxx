@@ -241,13 +241,13 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* ── NAV LIST ── px-2.5 (10px) left & right + 36px (h-9) square item = 56px interior */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar py-2.5 px-2.5">
+      {/* ── NAV LIST ── p-3 (12px) on all 4 sides + 32px (h-8) item = 56px interior */}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-3">
         {visibleGroups.map((group, groupIdx) => (
           <div key={group.id}>
             {/* Divider between operation groups */}
             {groupIdx > 0 && (
-              <div className="h-[1px] bg-border my-2 -mx-2.5" />
+              <div className="h-[1px] bg-border my-2 -mx-3" />
             )}
 
             <div className="flex flex-col gap-1">
@@ -265,7 +265,7 @@ export function Sidebar() {
                     to={item.route === '/' ? '/dashboard' : item.route}
                     title={!sidebarExpanded ? label : undefined}
                     className={cn(
-                      'flex items-center w-full h-9 px-2 justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
+                      'flex items-center w-full h-8 px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
                       isActive
                         ? 'bg-orange-50 border-orange-200 text-orange-700 font-bold shadow-xs'
                         : 'border-transparent text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
@@ -299,12 +299,12 @@ export function Sidebar() {
         ))}
       </div>
 
-      {/* ── BOTTOM USER PROFILE CARD ── px-2.5 (10px) + px-[2px] keeps 32px avatar centered at 12px left & right */}
-      <div className="border-t border-border bg-card shrink-0 py-2.5 px-2.5">
+      {/* ── BOTTOM USER PROFILE CARD ── p-3 (12px) on all 4 sides keeps 32px avatar dead-center */}
+      <div className="border-t border-border bg-card shrink-0 p-3">
         <Link
           to="/profile"
           className={cn(
-            'flex items-center h-9 w-full px-[2px] justify-start overflow-hidden rounded-[4px] cursor-pointer transition-colors duration-200 border',
+            'flex items-center h-8 w-full justify-start overflow-hidden rounded-[4px] cursor-pointer transition-colors duration-200 border',
             location.pathname === '/profile'
               ? 'bg-orange-50 border-orange-200'
               : 'border-transparent hover:bg-slate-100/80'
