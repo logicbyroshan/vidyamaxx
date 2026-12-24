@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { BellRing, Megaphone, Plus, RefreshCw } from 'lucide-react';
+import { BellRing, Megaphone, Plus } from 'lucide-react';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import {
@@ -14,8 +14,8 @@ import {
   VFPageToolbar,
   VFSearchBar,
   VFSelect,
-  VFTabs,
   VFTextarea,
+  cn,
 } from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -96,53 +96,128 @@ function CommunicationHub({
 }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
-  const [activeTab, setActiveTab] = useState<string>('circulars');
-
-  if (isTeacher) {
-    return (
-      <VFPageContainer className="overflow-hidden">
-        <CircularsBoard scope={scope} isTeacher />
-      </VFPageContainer>
-    );
-  }
+  const [activeTab, setActiveTab] = useState<'circulars' | 'delivery-sandbox'>('circulars');
+  const [search, setSearch] = useState('');
+  const [audienceFilter, setAudienceFilter] = useState('ALL');
+  const [composeNonce, setComposeNonce] = useState(0);
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <VFTabs
-        variant="underline"
-        activeTabId={activeTab}
-        onTabChange={setActiveTab}
-        items={[
-          {
-            id: 'circulars',
-            label: t('Circulars', 'सूचनाएँ'),
-            icon: <Megaphone className="h-4 w-4" />,
-            content: <CircularsBoard scope={scope} />,
-          },
-          {
-            id: 'delivery-sandbox',
-            label: t(
-              'Alerts, Consent & Retries (Sandbox)',
-              'अलर्ट, सहमति व पुनः प्रयास (सैंडबॉक्स)',
-            ),
-            icon: <BellRing className="h-4 w-4" />,
-            content: (
-              <DeliverySandboxPanel scope={scopeKey} canEdit={canEditCommunication} />
-            ),
-          },
-        ]}
-      />
+      {/* Single Unified h-8 Toolbar */}
+      <VFPageToolbar>
+        <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
+          {!isTeacher && (
+            <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab('circulars')}
+                className={cn(
+                  'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
+                  activeTab === 'circulars'
+                    ? 'bg-white text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Megaphone className="h-3.5 w-3.5" />
+                <span>{t('Circulars', 'सूचनाएँ')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('delivery-sandbox')}
+                className={cn(
+                  'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
+                  activeTab === 'delivery-sandbox'
+                    ? 'bg-white text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                <span>{t('Alerts & Retries', 'अलर्ट व पुनः प्रयास')}</span>
+              </button>
+            </div>
+          )}
+
+          {(isTeacher || activeTab === 'circulars') && (
+            <>
+              <VFSearchBar
+                size="sm"
+                value={search}
+                onChange={setSearch}
+                onSearch={setSearch}
+                placeholder={t('Search announcements...', 'घोषणाएँ खोजें...')}
+                showShortcut={false}
+                className="w-52 sm:w-60"
+              />
+              {!isTeacher && (
+                <VFSelect
+                  size="sm"
+                  aria-label={t('Filter by audience', 'प्राप्तकर्ता फ़िल्टर')}
+                  value={audienceFilter}
+                  onChange={(e) => setAudienceFilter(String(e.target.value))}
+                  className="h-8 text-xs"
+                  wrapperClassName="w-36"
+                  options={[
+                    { label: t('All Audiences', 'सभी समूह'), value: 'ALL' },
+                    { label: t('Everyone', 'सभी'), value: 'All' },
+                    { label: t('Teachers', 'शिक्षक'), value: 'Teachers' },
+                    { label: t('Parents', 'अभिभावक'), value: 'Parents' },
+                    { label: t('Students', 'विद्यार्थी'), value: 'Students' },
+                  ]}
+                />
+              )}
+            </>
+          )}
+        </div>
+
+        {(isTeacher || activeTab === 'circulars') && (
+          <VFButton
+            size="sm"
+            variant="primary"
+            className="h-8 rounded-[4px] font-bold shrink-0"
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+            onClick={() => setComposeNonce((n) => n + 1)}
+          >
+            {isTeacher ? t('New Announcement', 'नई घोषणा') : t('New Circular', 'नई सूचना')}
+          </VFButton>
+        )}
+      </VFPageToolbar>
+
+      <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+        {isTeacher || activeTab === 'circulars' ? (
+          <CircularsBoard
+            scope={scope}
+            isTeacher={isTeacher}
+            search={search}
+            audienceFilter={audienceFilter}
+            composeNonce={composeNonce}
+          />
+        ) : (
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+            <DeliverySandboxPanel scope={scopeKey} canEdit={canEditCommunication} />
+          </div>
+        )}
+      </div>
     </VFPageContainer>
   );
 }
 
-function CircularsBoard({ scope, isTeacher = false }: { scope: (string | null)[]; isTeacher?: boolean }) {
+function CircularsBoard({
+  scope,
+  isTeacher = false,
+  search,
+  audienceFilter,
+  composeNonce,
+}: {
+  scope: (string | null)[];
+  isTeacher?: boolean;
+  search: string;
+  audienceFilter: string;
+  composeNonce: number;
+}) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const addNotification = useGlobalStore((s) => s.addNotification);
 
-  const [search, setSearch] = useState('');
-  const [audienceFilter, setAudienceFilter] = useState('ALL');
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [pendingPayload, setPendingPayload] = useState<CircularPayload | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -275,6 +350,14 @@ function CircularsBoard({ scope, isTeacher = false }: { scope: (string | null)[]
     setPendingPayload(payload);
   };
 
+  const prevComposeNonce = useRef(composeNonce);
+  useEffect(() => {
+    if (composeNonce !== prevComposeNonce.current) {
+      prevComposeNonce.current = composeNonce;
+      openCompose();
+    }
+  });
+
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (list.data ?? []).filter((n) => {
@@ -290,57 +373,7 @@ function CircularsBoard({ scope, isTeacher = false }: { scope: (string | null)[]
   }, [list.data, search, audienceFilter]);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 gap-3">
-      <VFPageToolbar>
-        <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
-          <VFSearchBar
-            size="sm"
-            value={search}
-            onSearch={setSearch}
-            placeholder={t('Search announcements...', 'घोषणाएँ खोजें...')}
-            showShortcut={false}
-            className="max-w-xs"
-          />
-          {!isTeacher && (
-            <VFSelect
-              size="sm"
-              aria-label={t('Filter by audience', 'प्राप्तकर्ता फ़िल्टर')}
-              value={audienceFilter}
-              onChange={(e) => setAudienceFilter(String(e.target.value))}
-              wrapperClassName="w-36"
-              options={[
-                { label: t('All Audiences', 'सभी समूह'), value: 'ALL' },
-                { label: t('Everyone', 'सभी'), value: 'All' },
-                { label: t('Teachers', 'शिक्षक'), value: 'Teachers' },
-                { label: t('Parents', 'अभिभावक'), value: 'Parents' },
-                { label: t('Students', 'विद्यार्थी'), value: 'Students' },
-              ]}
-            />
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <VFButton
-            size="sm"
-            variant="outline"
-            className="h-8 rounded-[4px]"
-            leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${list.isFetching ? 'animate-spin' : ''}`} />}
-            onClick={() => list.refetch()}
-          >
-            {t('Refresh', 'रीफ़्रेश')}
-          </VFButton>
-          <VFButton
-            size="sm"
-            variant="primary"
-            className="h-8 rounded-[4px] font-bold"
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-            onClick={openCompose}
-          >
-            {isTeacher ? t('New Announcement', 'नई घोषणा') : t('New Circular', 'नई सूचना')}
-          </VFButton>
-        </div>
-      </VFPageToolbar>
-
+    <div className="flex flex-col flex-1 min-h-0 gap-3 overflow-hidden">
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
         {list.isPending && (
           <div className="bg-white border border-border rounded-[4px] p-6 text-sm text-muted-foreground">
