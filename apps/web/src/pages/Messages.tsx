@@ -1,17 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Mail, Plus, RefreshCw, Send } from 'lucide-react';
+import { Bell, Mail, Plus, Send } from 'lucide-react';
 import { apiClient } from '@vidyafloww/api';
 import {
   VFBadge,
   VFButton,
   VFCard,
+  VFDrawer,
   VFEmptyState,
   VFInput,
   VFLoadingSkeleton,
   VFPageContainer,
-  VFTabs,
+  VFPageToolbar,
+  VFSearchBar,
   VFTextarea,
+  cn,
 } from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -45,40 +48,112 @@ function MessagesWorkspace({ scope, userType }: { scope: string; userType: strin
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const canUseInbox = INBOX_ALLOWED_ROLES.has(userType);
   const isAdmin = userType === 'SCHOOL_ADMIN';
-  const [activeTab, setActiveTab] = useState<string>(canUseInbox ? 'inbox' : 'preferences');
+  const [activeTab, setActiveTab] = useState<'inbox' | 'preferences'>(
+    canUseInbox ? 'inbox' : 'preferences',
+  );
+  const [search, setSearch] = useState('');
+  const [composeOpen, setComposeOpen] = useState(false);
+
+  const resolvedTab = canUseInbox ? activeTab : 'preferences';
 
   return (
-    <VFPageContainer className="space-y-3">
-      <VFTabs
-        variant="underline"
-        activeTabId={canUseInbox ? activeTab : 'preferences'}
-        onTabChange={setActiveTab}
-        items={[
-          ...(canUseInbox ? [{
-            id: 'inbox',
-            label: t('Inbox', 'इनबॉक्स'),
-            icon: <Mail className="h-4 w-4" />,
-            content: <Inbox scope={scope} admin={isAdmin} />,
-          }] : []),
-          {
-            id: 'preferences',
-            label: t('Notification Preferences', 'सूचना प्राथमिकताएँ'),
-            icon: <Bell className="h-4 w-4" />,
-            content: <NotificationConsentPanel scope={scope} />,
-          },
-        ]}
-      />
+    <VFPageContainer className="overflow-hidden">
+      <VFPageToolbar>
+        <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
+          {canUseInbox && (
+            <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab('inbox')}
+                className={cn(
+                  'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
+                  resolvedTab === 'inbox'
+                    ? 'bg-white text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Mail className="h-3.5 w-3.5" />
+                <span>{t('Inbox', 'इनबॉक्स')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('preferences')}
+                className={cn(
+                  'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
+                  resolvedTab === 'preferences'
+                    ? 'bg-white text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Bell className="h-3.5 w-3.5" />
+                <span>{t('Preferences', 'प्राथमिकताएँ')}</span>
+              </button>
+            </div>
+          )}
+
+          {resolvedTab === 'inbox' && (
+            <VFSearchBar
+              size="sm"
+              value={search}
+              onChange={setSearch}
+              onSearch={setSearch}
+              placeholder={t('Search conversations...', 'बातचीत खोजें...')}
+              showShortcut={false}
+              className="w-56 sm:w-64"
+            />
+          )}
+        </div>
+
+        {resolvedTab === 'inbox' && !isAdmin && (
+          <VFButton
+            variant="primary"
+            size="sm"
+            className="h-8 rounded-[4px] font-bold shrink-0"
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+            onClick={() => setComposeOpen(true)}
+          >
+            {t('New Message', 'नया संदेश')}
+          </VFButton>
+        )}
+      </VFPageToolbar>
+
+      <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+        {resolvedTab === 'inbox' ? (
+          <Inbox
+            scope={scope}
+            admin={isAdmin}
+            search={search}
+            composeOpen={composeOpen}
+            onComposeOpenChange={setComposeOpen}
+          />
+        ) : (
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+            <NotificationConsentPanel scope={scope} />
+          </div>
+        )}
+      </div>
     </VFPageContainer>
   );
 }
 
-function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
+function Inbox({
+  scope,
+  admin,
+  search,
+  composeOpen,
+  onComposeOpenChange,
+}: {
+  scope: string;
+  admin: boolean;
+  search: string;
+  composeOpen: boolean;
+  onComposeOpenChange: (open: boolean) => void;
+}) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const cache = useQueryClient();
 
   const [selected, setSelected] = useState('');
-  const [starting, setStarting] = useState(false);
   const [newSubject, setNewSubject] = useState('');
   const [newBody, setNewBody] = useState('');
   const [replyBody, setReplyBody] = useState('');
@@ -99,7 +174,7 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
 
   const conversation = useQuery({
     queryKey: [...threadsKey, selected],
-    enabled: !!active && !starting,
+    enabled: !!active,
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) =>
@@ -115,12 +190,12 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
       if (variables.path === '') {
         setNewSubject('');
         setNewBody('');
+        onComposeOpenChange(false);
         setSentNotice(t('New conversation started.', 'नई बातचीत शुरू हो गई है।'));
       } else {
         setReplyBody('');
         setSentNotice(t('Reply sent.', 'जवाब भेज दिया गया है।'));
       }
-      setStarting(false);
       setSelected(result.id);
       await cache.invalidateQueries({ queryKey: threadsKey });
       await cache.invalidateQueries({ queryKey: [...threadsKey, result.id] });
@@ -171,43 +246,14 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
     send.mutate({ path: selected + '/', body: { body: cleanReply } });
   }
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <VFBadge variant="outline">
-            {t('Conversations', 'बातचीत')}: {threads.data?.length ?? 0}
-          </VFBadge>
-        </div>
-        <div className="flex items-center gap-2">
-          <VFButton
-            variant="outline"
-            size="sm"
-            onClick={() => threads.refetch()}
-            isLoading={threads.isFetching}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-          >
-            {t('Refresh', 'रीफ़्रेश')}
-          </VFButton>
-          {!admin && (
-            <VFButton
-              variant="primary"
-              size="sm"
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-              onClick={() => {
-                setSelected('');
-                setStarting(true);
-                setValidationError(null);
-                setSentNotice(null);
-                send.reset();
-              }}
-            >
-              {t('New message', 'नया संदेश')}
-            </VFButton>
-          )}
-        </div>
-      </div>
+  const q = search.trim().toLowerCase();
+  const visibleThreads = (threads.data ?? []).filter((thread) => {
+    if (!q) return true;
+    return [thread.subject, thread.family_name].join(' ').toLowerCase().includes(q);
+  });
 
+  return (
+    <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
       {(threads.isError || conversation.isError || send.isError) && (
         <div
           role="alert"
@@ -247,10 +293,10 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
         </p>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[290px_minmax(0,1fr)]">
+      <div className="flex-1 min-h-0 grid grid-cols-1 gap-3 overflow-hidden md:grid-cols-[290px_minmax(0,1fr)]">
         <VFCard
-          title={t('Conversations', 'बातचीत')}
-          bodyClassName="p-0"
+          className="h-full min-h-0 flex flex-col overflow-hidden"
+          bodyClassName="p-0 flex-1 min-h-0 overflow-y-auto no-scrollbar"
         >
           <div className="divide-y divide-border" role="list" aria-label={t('Conversation list', 'बातचीत सूची')}>
             {threads.isPending && (
@@ -260,7 +306,7 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
                 <VFLoadingSkeleton className="h-12 w-full" />
               </div>
             )}
-            {!threads.isPending && !threads.data?.length && (
+            {!threads.isPending && visibleThreads.length === 0 && (
               <div className="p-4">
                 <VFEmptyState
                   title={t('No conversations yet', 'अभी कोई बातचीत नहीं है')}
@@ -278,12 +324,11 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
                   primaryAction={
                     !admin
                       ? {
-                          label: t('New message', 'नया संदेश'),
+                          label: t('New Message', 'नया संदेश'),
                           onClick: () => {
-                            setSelected('');
-                            setStarting(true);
                             setValidationError(null);
                             send.reset();
+                            onComposeOpenChange(true);
                           },
                         }
                       : undefined
@@ -291,8 +336,8 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
                 />
               </div>
             )}
-            {threads.data?.map((thread) => {
-              const isSelected = thread.id === selected && !starting;
+            {visibleThreads.map((thread) => {
+              const isSelected = thread.id === selected;
               return (
                 <button
                   type="button"
@@ -301,27 +346,26 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
                   aria-current={isSelected ? 'true' : undefined}
                   onClick={() => {
                     setSelected(thread.id);
-                    setStarting(false);
                     setValidationError(null);
                     setSentNotice(null);
                     send.reset();
                   }}
-                  className={`block w-full border-l-2 p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30 hover:bg-muted/60 ${
+                  className={`block w-full border-l-2 p-3 text-left transition-colors cursor-pointer hover:bg-muted/60 ${
                     isSelected
                       ? 'border-l-primary bg-muted/70'
                       : 'border-l-transparent'
                   }`}
                 >
-                  <strong className="block break-words text-sm font-semibold text-foreground">
+                  <strong className="block break-words text-xs font-semibold text-foreground">
                     {thread.subject}
                   </strong>
                   {admin && (
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
                       {thread.family_name}
                     </span>
                   )}
                   <time
-                    className="mt-1 block text-xs text-muted-foreground"
+                    className="mt-1 block text-[10px] font-mono text-muted-foreground"
                     dateTime={thread.updated_at}
                   >
                     {new Date(thread.updated_at).toLocaleDateString(
@@ -334,64 +378,8 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
           </div>
         </VFCard>
 
-        <VFCard className="min-h-80">
-          {starting ? (
-            <form noValidate className="space-y-3" onSubmit={handleStartThread}>
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <h2 className="text-base font-bold text-foreground">
-                  {t('Start a private message', 'निजी संदेश शुरू करें')}
-                </h2>
-                <VFButton
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setStarting(false);
-                    setValidationError(null);
-                  }}
-                >
-                  {t('Cancel', 'रद्द करें')}
-                </VFButton>
-              </div>
-              <VFInput
-                label={t('Subject', 'विषय')}
-                name="subject"
-                maxLength={160}
-                required
-                value={newSubject}
-                onChange={(e) => {
-                  setNewSubject(e.target.value);
-                  setValidationError(null);
-                }}
-              />
-              <VFTextarea
-                label={t('Message', 'संदेश')}
-                name="body"
-                maxLength={3000}
-                rows={5}
-                required
-                value={newBody}
-                onChange={(e) => {
-                  setNewBody(e.target.value);
-                  setValidationError(null);
-                }}
-              />
-              {validationError && (
-                <p role="alert" className="text-xs font-medium text-destructive">
-                  {validationError}
-                </p>
-              )}
-              <div className="flex items-center justify-end gap-2">
-                <VFButton
-                  type="submit"
-                  isLoading={send.isPending}
-                  leftIcon={<Send className="h-3.5 w-3.5" />}
-                >
-                  {t('Send message', 'संदेश भेजें')}
-                </VFButton>
-              </div>
-            </form>
-          ) : active ? (
+        <VFCard className="h-full min-h-0 flex flex-col overflow-hidden" bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden">
+          {active ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
                 <div>
@@ -479,8 +467,8 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
               </form>
             </div>
           ) : (
-            <div className="flex min-h-64 items-center justify-center">
-              <p className="text-sm text-muted-foreground">
+            <div className="flex flex-1 min-h-0 items-center justify-center">
+              <p className="text-xs text-muted-foreground">
                 {t(
                   'Select a conversation to read messages.',
                   'संदेश पढ़ने के लिए बातचीत चुनें।',
@@ -490,6 +478,77 @@ function Inbox({ scope, admin }: { scope: string; admin: boolean }) {
           )}
         </VFCard>
       </div>
+
+      {/* New Message Drawer */}
+      {!admin && (
+        <VFDrawer
+          isOpen={composeOpen}
+          onClose={() => {
+            onComposeOpenChange(false);
+            setValidationError(null);
+          }}
+          title={t('New Private Message', 'नया निजी संदेश')}
+          className="max-w-lg"
+          bodyClassName="p-5 bg-slate-50/40"
+          footerActions={
+            <div className="flex justify-end gap-2 w-full">
+              <VFButton
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-[4px]"
+                onClick={() => {
+                  onComposeOpenChange(false);
+                  setValidationError(null);
+                }}
+              >
+                {t('Cancel', 'रद्द करें')}
+              </VFButton>
+              <VFButton
+                type="submit"
+                form="messages-new-thread-form"
+                size="sm"
+                className="rounded-[4px] font-bold"
+                isLoading={send.isPending}
+                leftIcon={<Send className="h-3.5 w-3.5" />}
+              >
+                {t('Send Message', 'संदेश भेजें')}
+              </VFButton>
+            </div>
+          }
+        >
+          <form id="messages-new-thread-form" noValidate className="space-y-3" onSubmit={handleStartThread}>
+            <VFInput
+              label={t('Subject *', 'विषय *')}
+              name="subject"
+              maxLength={160}
+              required
+              value={newSubject}
+              onChange={(e) => {
+                setNewSubject(e.target.value);
+                setValidationError(null);
+              }}
+            />
+            <VFTextarea
+              label={t('Message *', 'संदेश *')}
+              name="body"
+              maxLength={3000}
+              rows={6}
+              required
+              value={newBody}
+              onChange={(e) => {
+                setNewBody(e.target.value);
+                setValidationError(null);
+              }}
+            />
+            {validationError && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {validationError}
+              </p>
+            )}
+          </form>
+        </VFDrawer>
+      )}
     </div>
   );
 }
