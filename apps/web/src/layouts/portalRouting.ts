@@ -10,6 +10,7 @@ export const moduleHosts = new Map([
   ['/scheduler', 'https://scheduler.vidyafloww.com'],
   ['/alumni', 'https://alumni.vidyafloww.com'],
   ['/id-cards', 'https://id-cards.vidyafloww.com'],
+  ['/report-cards', 'https://report-cards.vidyafloww.com'],
   ['/leave', 'https://leave.vidyafloww.com'],
   ['/tasks', 'https://tasks.vidyafloww.com'],
   ['/payroll', 'https://payroll.vidyafloww.com'],
