@@ -142,7 +142,8 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/alumni': { roles: [ROLES.SCHOOL_ADMIN] },
   '/id-cards': { roles: SCHOOL_ONLY },
   '/statistics': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
-  // Platform Tier governance ONLY
+  // Platform Tier governance ONLY (above School Admin; also visible in combined Principal + Super Admin scope)
+  '/modules': { roles: PLATFORM_ONLY },
   '/license': { roles: PLATFORM_ONLY },
   '/settings': { roles: PLATFORM_ONLY },
   '/security': { roles: PLATFORM_ONLY },

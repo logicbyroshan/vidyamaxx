@@ -41,6 +41,7 @@ export const translations = {
   'nav.audit':            { en: 'Audit Log',         hi: 'ऑडिट लॉग' },
   'nav.salary':           { en: 'Salary',            hi: 'सैलरी' },
   'nav.shortcuts':        { en: 'Shortcuts',         hi: 'शॉर्टकट' },
+  'nav.modules':          { en: 'Module Control',    hi: 'मॉड्यूल नियंत्रण' },
   'nav.license':          { en: 'License',           hi: 'लाइसेंस' },
   'nav.management':       { en: 'Management',        hi: 'मैनेजमेंट' },
   'nav.hrManage':         { en: 'HR Manage',         hi: 'स्टाफ एचआर' },
