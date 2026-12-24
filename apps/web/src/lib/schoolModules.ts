@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 export const ALWAYS_ENABLED_MODULE_IDS = new Set([
   'dashboard',
+  'modules',
   'settings',
   'license',
   'security',

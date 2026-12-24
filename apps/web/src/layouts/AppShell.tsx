@@ -410,7 +410,7 @@ export function AppShell() {
   const hasRouteAccess =
     teacherModuleAllowed &&
     (canAccessRoute(location.pathname, activeUserType, responsibilities) ||
-      (combinedPlatform && ['/license', '/settings', '/security', '/audit'].includes(location.pathname)));
+      (combinedPlatform && ['/modules', '/license', '/settings', '/security', '/audit'].includes(location.pathname)));
 
   return (
     <div className="w-full bg-background min-h-screen">

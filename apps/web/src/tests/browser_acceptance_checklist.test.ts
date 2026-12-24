@@ -68,6 +68,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
   it('grants Platform Tier (SUPER_ADMIN & SUPER_EXECUTIVE) governance routes and denies school-only clutter', () => {
     for (const role of [ROLES.SUPER_ADMIN, ROLES.SUPER_EXECUTIVE]) {
       expect(canAccessRoute('/', role)).toBe(true);
+      expect(canAccessRoute('/modules', role)).toBe(true);
       expect(canAccessRoute('/license', role)).toBe(true);
       expect(canAccessRoute('/settings', role)).toBe(true);
       expect(canAccessRoute('/security', role)).toBe(true);
@@ -95,6 +96,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/examinations', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/messages', ROLES.SCHOOL_ADMIN)).toBe(true);
 
+    expect(canAccessRoute('/modules', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/license', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/settings', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/security', ROLES.SCHOOL_ADMIN)).toBe(false);
@@ -144,6 +146,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     // Principal-only & platform governance hidden
     expect(canAccessRoute('/accounting', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/payroll', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/modules', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/license', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/audit', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
   });
