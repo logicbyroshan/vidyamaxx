@@ -8,6 +8,7 @@ import {
   VFButton,
   VFCheckbox,
   VFConfirmDialog,
+  VFDatePicker,
   VFDrawer,
   VFEmptyState,
   VFInput,
@@ -16,7 +17,12 @@ import {
   VFPageToolbar,
   VFSearchBar,
   VFSelect,
-  VFStatCard,
+  VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -535,45 +541,8 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
             class_or_dept: s.class_section_label || '—',
           }));
 
-  const activeCount = issuedList.filter((c) => c.status.toLowerCase() !== 'revoked').length;
-  const revokedCount = issuedList.length - activeCount;
-
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Top KPI Strip (Issued view) */}
-      {tab === 'issued' && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-          <VFStatCard
-            title={t('Total Issued', 'कुल जारी')}
-            value={issuedList.length}
-            icon={<Award className="h-4 w-4" />}
-            accentColor="blue"
-            isLoading={issuedQuery.isLoading}
-          />
-          <VFStatCard
-            title={t('Valid / Active', 'सक्रिय / मान्य')}
-            value={activeCount}
-            icon={<CheckCircle2 className="h-4 w-4" />}
-            accentColor="emerald"
-            isLoading={issuedQuery.isLoading}
-          />
-          <VFStatCard
-            title={t('Revoked', 'रद्द')}
-            value={revokedCount}
-            icon={<XCircle className="h-4 w-4" />}
-            accentColor="amber"
-            isLoading={issuedQuery.isLoading}
-          />
-          <VFStatCard
-            title={t('Saved Templates', 'सहेजे टेम्पलेट')}
-            value={templates.length}
-            icon={<LayoutTemplate className="h-4 w-4" />}
-            accentColor="purple"
-            isLoading={templatesQuery.isLoading}
-          />
-        </div>
-      )}
-
       {/* Unified Suite Toolbar */}
       <VFPageToolbar>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -608,17 +577,17 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                 placeholder={t('Search serial, name, hash...', 'क्रमांक, नाम, हैश खोजें...')}
                 className="w-52 sm:w-60"
               />
-              <select
+              <VFSelect
+                size="sm"
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                aria-label={t('Certificate type filter', 'प्रकार फ़िल्टर')}
-                className="h-8 px-2.5 rounded-[4px] border border-border bg-white text-xs font-semibold text-foreground"
-              >
-                <option value="ALL">{t('All Types', 'सभी प्रकार')}</option>
-                {CERTIFICATE_TYPES.map((ct) => (
-                  <option key={ct} value={ct}>{ct}</option>
-                ))}
-              </select>
+                onChange={(e) => setTypeFilter(String(e.target.value))}
+                className="w-[150px] h-8 text-xs"
+                wrapperClassName="w-[150px]"
+                options={[
+                  { value: 'ALL', label: t('All Types', 'सभी प्रकार') },
+                  ...CERTIFICATE_TYPES.map((ct) => ({ value: ct, label: ct })),
+                ]}
+              />
             </>
           )}
         </div>
@@ -662,11 +631,11 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
 
       {/* TAB 1: ISSUED REGISTRY */}
       {tab === 'issued' && (
-        <div className="flex-1 min-h-0 rounded-[4px] border border-border bg-white overflow-y-auto no-scrollbar">
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
           {issuedQuery.isPending ? (
-            <div className="p-4"><VFLoadingTable rows={5} cols={6} /></div>
+            <div className="rounded-[4px] border border-border bg-white p-4"><VFLoadingTable rows={5} cols={6} /></div>
           ) : filteredIssued.length === 0 ? (
-            <div className="p-8">
+            <div className="rounded-[4px] border border-border bg-white p-8">
               <VFEmptyState
                 icon={<Award className="h-5 w-5" />}
                 title={t('No certificates issued yet', 'अभी कोई प्रमाणपत्र जारी नहीं हुआ')}
@@ -674,40 +643,40 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               />
             </div>
           ) : (
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 bg-slate-50 border-b border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground z-10">
-                <tr>
-                  <th className="px-4 py-2.5">{t('Serial No.', 'सीरियल क्र.')}</th>
-                  <th className="px-4 py-2.5">{t('Recipient', 'प्राप्तकर्ता')}</th>
-                  <th className="px-4 py-2.5">{t('ID / Code', 'आईडी कोड')}</th>
-                  <th className="px-4 py-2.5">{t('Class', 'कक्षा')}</th>
-                  <th className="px-4 py-2.5">{t('Type', 'प्रकार')}</th>
-                  <th className="px-4 py-2.5">{t('Verify Hash', 'सत्यापन कोड')}</th>
-                  <th className="px-4 py-2.5">{t('Status', 'स्थिति')}</th>
-                  <th className="px-4 py-2.5 text-right">{t('Actions', 'कार्य')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <VFTable containerClassName="flex-1 min-h-0">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell>{t('Serial No.', 'सीरियल क्र.')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Recipient', 'प्राप्तकर्ता')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('ID / Code', 'आईडी कोड')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Class', 'कक्षा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Type', 'प्रकार')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Verify Hash', 'सत्यापन कोड')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                  <VFTableHeaderCell className="text-right">{t('Actions', 'कार्य')}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
                 {filteredIssued.map((cert) => {
                   const isRevoked = cert.status.toLowerCase() === 'revoked';
                   return (
-                    <tr key={cert.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-4 py-2.5 font-mono font-bold text-foreground whitespace-nowrap">{cert.serial_number}</td>
-                      <td className="px-4 py-2.5 font-bold text-foreground">{cert.recipient_name}</td>
-                      <td className="px-4 py-2.5 font-mono text-muted-foreground whitespace-nowrap">{cert.recipient_code}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{cert.class_or_dept}</td>
-                      <td className="px-4 py-2.5 whitespace-nowrap">
+                    <VFTableRow key={cert.id}>
+                      <VFTableCell className="font-mono font-bold text-foreground whitespace-nowrap">{cert.serial_number}</VFTableCell>
+                      <VFTableCell className="font-bold text-foreground">{cert.recipient_name}</VFTableCell>
+                      <VFTableCell className="font-mono text-muted-foreground whitespace-nowrap">{cert.recipient_code}</VFTableCell>
+                      <VFTableCell className="text-muted-foreground whitespace-nowrap">{cert.class_or_dept}</VFTableCell>
+                      <VFTableCell className="whitespace-nowrap">
                         <VFBadge variant="outline" className="rounded-[3px] text-[10px]">{cert.certificate_type}</VFBadge>
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                      </VFTableCell>
+                      <VFTableCell className="font-mono text-[11px] text-slate-600 whitespace-nowrap">
                         {cert.verification_hash || '—'}
-                      </td>
-                      <td className="px-4 py-2.5 whitespace-nowrap">
+                      </VFTableCell>
+                      <VFTableCell className="whitespace-nowrap">
                         <VFBadge variant={isRevoked ? 'danger' : 'success'} className="rounded-[3px] text-[10px]">
                           {cert.status}
                         </VFBadge>
-                      </td>
-                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                      </VFTableCell>
+                      <VFTableCell className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <VFButton size="icon" variant="outline" className="h-7 w-7 rounded-[4px]" title={t('Preview', 'प्रीव्यू')} onClick={() => { setPreviewCert(cert); setDrawerMode('preview'); }}>
                             <Eye className="h-3.5 w-3.5" />
@@ -734,12 +703,12 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                             {isRevoked ? <RotateCcw className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
                           </VFButton>
                         </div>
-                      </td>
-                    </tr>
+                      </VFTableCell>
+                    </VFTableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </VFTableBody>
+            </VFTable>
           )}
         </div>
       )}
@@ -816,12 +785,10 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               onChange={(e) => setBulkType(String(e.target.value))}
               options={CERTIFICATE_TYPES.map((ct) => ({ value: ct, label: ct }))}
             />
-            <VFInput
-              type="date"
-              label={t('Issue Date', 'जारी तिथि')}
-              value={bulkDate}
-              onChange={(e) => setBulkDate(e.target.value)}
-            />
+            <div className="space-y-1">
+              <span className="block text-xs font-semibold text-foreground">{t('Issue Date', 'जारी तिथि')}</span>
+              <VFDatePicker value={bulkDate} onChange={(e) => setBulkDate(e.target.value)} />
+            </div>
             <VFInput
               label={t('Reason / Purpose', 'उद्देश्य')}
               value={bulkReason}
@@ -890,14 +857,17 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               </span>
               {bulkSource === 'students' && (
                 <div className="flex items-center gap-2">
-                  <select
+                  <VFSelect
+                    size="sm"
                     value={bulkClassFilter}
-                    onChange={(e) => setBulkClassFilter(e.target.value)}
-                    className="h-7 px-2 rounded-[3px] border border-border bg-white text-xs font-semibold"
-                  >
-                    <option value="ALL">{t('All Classes', 'सभी कक्षाएँ')}</option>
-                    {classOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                    onChange={(e) => setBulkClassFilter(String(e.target.value))}
+                    className="w-[150px] h-8 text-xs"
+                    wrapperClassName="w-[150px]"
+                    options={[
+                      { value: 'ALL', label: t('All Classes', 'सभी कक्षाएँ') },
+                      ...classOptions.map((c) => ({ value: c, label: c })),
+                    ]}
+                  />
                   <button
                     type="button"
                     className="text-xs font-bold text-primary hover:underline cursor-pointer"
@@ -916,20 +886,20 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               )}
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-2">
               {bulkSource === 'students' ? (
                 filteredBulkStudents.length === 0 ? (
                   <div className="p-8">
                     <VFEmptyState title={t('No students found', 'कोई छात्र नहीं मिला')} description={t('No students match this class filter.', 'इस कक्षा में कोई छात्र नहीं है।')} />
                   </div>
                 ) : (
-                  <table className="w-full text-left border-collapse text-xs">
-                    <tbody className="divide-y divide-border">
+                  <VFTable containerClassName="flex-1 min-h-0">
+                    <VFTableBody>
                       {filteredBulkStudents.map((st) => {
                         const checked = selectedStudentIds.includes(st.id);
                         return (
-                          <tr key={st.id} className="hover:bg-slate-50">
-                            <td className="px-4 py-2 w-10">
+                          <VFTableRow key={st.id}>
+                            <VFTableCell className="w-10">
                               <VFCheckbox
                                 label=""
                                 checked={checked}
@@ -939,15 +909,15 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                                   )
                                 }
                               />
-                            </td>
-                            <td className="px-2 py-2 font-bold text-foreground">{st.full_name}</td>
-                            <td className="px-2 py-2 font-mono text-muted-foreground">{st.admission_number}</td>
-                            <td className="px-4 py-2 text-right text-muted-foreground">{st.class_section_label || '—'}</td>
-                          </tr>
+                            </VFTableCell>
+                            <VFTableCell className="font-bold text-foreground">{st.full_name}</VFTableCell>
+                            <VFTableCell className="font-mono text-muted-foreground">{st.admission_number}</VFTableCell>
+                            <VFTableCell className="text-right text-muted-foreground">{st.class_section_label || '—'}</VFTableCell>
+                          </VFTableRow>
                         );
                       })}
-                    </tbody>
-                  </table>
+                    </VFTableBody>
+                  </VFTable>
                 )
               ) : csvRecipients.length === 0 ? (
                 <div className="p-8">
@@ -958,24 +928,24 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                   />
                 </div>
               ) : (
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 bg-slate-50 border-b border-border text-[10px] font-bold uppercase text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-2">{t('Name', 'नाम')}</th>
-                      <th className="px-4 py-2">{t('Code / ID', 'कोड')}</th>
-                      <th className="px-4 py-2">{t('Class / Dept', 'कक्षा')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
+                <VFTable containerClassName="flex-1 min-h-0">
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell>{t('Name', 'नाम')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{t('Code / ID', 'कोड')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{t('Class / Dept', 'कक्षा')}</VFTableHeaderCell>
+                    </VFTableRow>
+                  </VFTableHead>
+                  <VFTableBody>
                     {csvRecipients.map((r, idx) => (
-                      <tr key={idx}>
-                        <td className="px-4 py-2 font-bold text-foreground">{r.recipient_name}</td>
-                        <td className="px-4 py-2 font-mono text-muted-foreground">{r.recipient_code}</td>
-                        <td className="px-4 py-2 text-muted-foreground">{r.class_or_dept}</td>
-                      </tr>
+                      <VFTableRow key={idx}>
+                        <VFTableCell className="font-bold text-foreground">{r.recipient_name}</VFTableCell>
+                        <VFTableCell className="font-mono text-muted-foreground">{r.recipient_code}</VFTableCell>
+                        <VFTableCell className="text-muted-foreground">{r.class_or_dept}</VFTableCell>
+                      </VFTableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </VFTableBody>
+                </VFTable>
               )}
             </div>
           </div>
@@ -1066,7 +1036,8 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               ? `${previewCert.certificate_type} — ${previewCert.serial_number}`
               : ''
         }
-        className={drawerMode === 'preview' ? 'max-w-3xl' : 'max-w-lg'}
+        className={drawerMode === 'preview' ? 'max-w-3xl' : 'max-w-xl'}
+        bodyClassName="p-5 bg-slate-50/40"
         footerActions={
           drawerMode === 'issue' ? (
             <div className="flex justify-end gap-2 w-full">
@@ -1162,12 +1133,10 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                 onChange={(e) => setIssueForm((p) => ({ ...p, class_or_dept: e.target.value }))}
               />
             </div>
-            <VFInput
-              type="date"
-              label={t('Issue Date', 'जारी तिथि')}
-              value={issueForm.issue_date}
-              onChange={(e) => setIssueForm((p) => ({ ...p, issue_date: e.target.value }))}
-            />
+            <div className="space-y-1">
+              <span className="block text-xs font-semibold text-foreground">{t('Issue Date', 'जारी तिथि')}</span>
+              <VFDatePicker value={issueForm.issue_date} onChange={(e) => setIssueForm((p) => ({ ...p, issue_date: e.target.value }))} />
+            </div>
             <VFInput
               label={t('Reason / Purpose', 'उद्देश्य')}
               value={issueForm.reason}
