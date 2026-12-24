@@ -224,7 +224,7 @@ export function VFDrawer({
 
                   {/* Visible Header (if not hidden) */}
                   {!hideHeader && (
-                    <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-card shrink-0">
+                    <div className="flex items-center justify-between p-4 border-b border-border bg-card shrink-0">
                       <div className="space-y-0.5 min-w-0 flex-1 pr-3">
                         <DialogPrimitive.Title className="text-base font-black text-foreground leading-tight tracking-tight truncate">
                           {title}
@@ -260,7 +260,7 @@ export function VFDrawer({
 
                   {/* Footer */}
                   {footerActions && (
-                    <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5 sm:py-2.5 border-t border-border bg-card shrink-0">
+                    <div className="flex items-center justify-between gap-3 p-4 border-t border-border bg-card shrink-0">
                       {footerActions}
                     </div>
                   )}
