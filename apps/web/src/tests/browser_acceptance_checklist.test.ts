@@ -89,8 +89,8 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/admissions', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/accounting', ROLES.SCHOOL_ADMIN)).toBe(true);
-    expect(canAccessRoute('/library', ROLES.SCHOOL_ADMIN)).toBe(false);
-    expect(canAccessRoute('/hostel', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/library', ROLES.SCHOOL_ADMIN)).toBe(true);
+    expect(canAccessRoute('/hostel', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/operations', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/examinations', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/messages', ROLES.SCHOOL_ADMIN)).toBe(true);
@@ -121,9 +121,9 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/admissions', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/enquiries', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/library', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/library', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/transport', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/hostel', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/hostel', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/certificates', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/id-cards', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/report-cards', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
@@ -181,7 +181,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     // Switching role to SCHOOL_EXECUTIVE unlocks operational tasks
     expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/purchasing', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/library', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/library', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     seedStoreSession(

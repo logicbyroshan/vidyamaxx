@@ -19,7 +19,6 @@ import {
   ArrowLeft,
   Search,
   Download,
-  Terminal,
   RotateCcw,
   Shield,
 } from 'lucide-react';
@@ -217,15 +216,9 @@ function AuditLogPage() {
             </VFButton>
           </Link>
 
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-white border border-border/80 text-xs font-mono font-bold text-foreground">
-              <Terminal className="h-3.5 w-3.5 text-emerald-700" />
-              <span>{isHindi ? 'ऑडिट लॉग रजिस्टर' : 'Audit Logs & Activity Trail'}</span>
-            </div>
-            <VFBadge variant="outline" className="text-[10px] font-mono font-bold">
-              {filteredLogs.length} Events
-            </VFBadge>
-          </div>
+          <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-mono font-bold">
+            {filteredLogs.length} Events
+          </VFBadge>
         </div>
 
         {/* Right Actions */}
