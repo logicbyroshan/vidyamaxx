@@ -2,40 +2,57 @@ import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
+import JSZip from 'jszip';
 import {
   VFBadge,
   VFButton,
-  VFCard,
+  VFCheckbox,
+  VFConfirmDialog,
   VFDrawer,
+  VFEmptyState,
+  VFInput,
+  VFLoadingTable,
   VFPageContainer,
-  VFStatusChip,
-  VFTable,
-  VFTabs,
+  VFPageToolbar,
+  VFSearchBar,
+  VFSelect,
+  VFStatCard,
+  cn,
 } from '@vidyafloww/ui';
 import {
+  Archive,
   Award,
   CheckCircle2,
-  FileText,
+  Download,
+  Eye,
+  FileSpreadsheet,
+  Layers,
+  LayoutTemplate,
   Plus,
   Printer,
-  RefreshCw,
-  Search,
-  Trash2,
-  UserCheck,
+  RotateCcw,
+  ShieldCheck,
+  Upload,
   XCircle,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
-
-interface CertificateTemplate {
-  id: string;
-  code: string;
-  title: string;
-  certificate_type: string;
-  template_html: string;
-  design_lab_template_id: string;
-  created_at: string;
-}
+import {
+  CertificateDesigner,
+  type StudioTemplateRecord,
+  VerificationCodeSvg,
+} from '../components/certificates/CertificateDesigner';
+import {
+  type CertificateDesignSchema,
+  type CertificatePresetId,
+  type CertificateRenderValues,
+  createDefaultDesign,
+  parseTemplateDesign,
+  renderCertificateToPngDataUrl,
+  triggerDataUrlDownload,
+} from '../lib/certificateEngine';
+import { escapeHtml, printHtmlViaIframe } from '../components/profile/types';
 
 interface IssuedCertificate {
   id: string;
@@ -56,34 +73,18 @@ interface StudentRecord {
   admission_number: string;
   full_name: string;
   class_section_label?: string;
-  primary_guardian_name?: string;
-  status?: string;
 }
 
-interface TemplateFormState {
-  id?: string;
-  code: string;
-  title: string;
-  certificate_type: string;
-  template_html: string;
-  design_lab_template_id: string;
-}
-
-interface IssueFormState {
-  student_id: string;
-  template_id: string;
-  serial_number: string;
-  certificate_type: string;
-  recipient_code: string;
+interface BulkRecipient {
   recipient_name: string;
+  recipient_code: string;
   class_or_dept: string;
-  issue_date: string;
-  reason: string;
-  status: string;
 }
 
 const TEMPLATES_URL = '/api/v1/operations/certificates/templates/';
 const ISSUED_URL = '/api/v1/operations/certificates/issued/';
+const BULK_ISSUE_URL = '/api/v1/operations/certificates/bulk-issue/';
+const VERIFY_URL = '/api/v1/operations/certificates/verify/';
 
 const CERTIFICATE_TYPES = [
   'Bonafide',
@@ -94,193 +95,223 @@ const CERTIFICATE_TYPES = [
   'Experience',
 ] as const;
 
-const INPUT_CLASS =
-  'w-full rounded-[4px] border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
-
-function todayIsoDate(): string {
+function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function generateSerialNumber(certType: string): string {
+function makeSerial(certType: string): string {
   const prefix = certType.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 4) || 'CERT';
-  const year = new Date().getFullYear();
-  const suffix = Math.floor(1000 + Math.random() * 9000);
-  return `${prefix}-${year}-${suffix}`;
+  return `${prefix}-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
-function generateVerificationHash(serial: string, recipientCode: string): string {
-  const raw = `${serial}:${recipientCode}:${Date.now()}`;
-  let hash = 0;
-  for (let i = 0; i < raw.length; i += 1) {
-    hash = (hash * 31 + raw.charCodeAt(i)) >>> 0;
+function makeHash(serial: string, code: string): string {
+  const raw = `${serial}:${code}:${Date.now()}`;
+  let h = 0;
+  for (let i = 0; i < raw.length; i += 1) h = (h * 31 + raw.charCodeAt(i)) >>> 0;
+  return `VF-${h.toString(16).toUpperCase().padStart(8, '0')}`;
+}
+
+function parseCsvRecipients(raw: string): BulkRecipient[] {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return [];
+  const startIdx = /name/i.test(lines[0]) ? 1 : 0;
+  const rows: BulkRecipient[] = [];
+  for (let i = startIdx; i < lines.length; i += 1) {
+    const parts = lines[i].split(',').map((p) => p.replace(/^"|"$/g, '').trim());
+    if (parts.length >= 2 && parts[0] && parts[1]) {
+      rows.push({
+        recipient_name: parts[0],
+        recipient_code: parts[1],
+        class_or_dept: parts[2] || '—',
+      });
+    }
   }
-  return `VF-${hash.toString(16).toUpperCase().padStart(8, '0')}`;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function interpolateTemplateBody(
-  templateHtml: string,
-  cert: IssuedCertificate,
-  schoolName: string
-): string {
-  const plain = templateHtml.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!plain) return '';
-  return plain
-    .replace(/\{\{\s*recipient_name\s*\}\}/gi, cert.recipient_name)
-    .replace(/\{\{\s*recipient_code\s*\}\}/gi, cert.recipient_code)
-    .replace(/\{\{\s*class_or_dept\s*\}\}/gi, cert.class_or_dept)
-    .replace(/\{\{\s*issue_date\s*\}\}/gi, cert.issue_date)
-    .replace(/\{\{\s*serial_number\s*\}\}/gi, cert.serial_number)
-    .replace(/\{\{\s*certificate_type\s*\}\}/gi, cert.certificate_type)
-    .replace(/\{\{\s*reason\s*\}\}/gi, cert.reason || 'Official Request')
-    .replace(/\{\{\s*school_name\s*\}\}/gi, schoolName);
+  return rows;
 }
 
 export default function Certificates() {
   const membership = useGlobalStore((s) => s.activeMembership);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const scope = [membership?.id, membership?.school_id, branch].join('/');
-
   return membership?.school_id ? <CertificatesWorkspace key={scope} scope={scope} /> : null;
 }
 
 function CertificatesWorkspace({ scope }: { scope: string }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
-  const t = React.useCallback((en: string, hindi: string) => (hi ? hindi : en), [hi]);
-
-  const membership = useGlobalStore((s) => s.activeMembership);
-  const schoolProfile = useGlobalStore((s) => s.schoolProfile);
+  const t = (en: string, h: string) => (hi ? h : en);
   const queryClient = useQueryClient();
 
-  const schoolName =
-    schoolProfile?.name || membership?.school_name || t('VidyaFloww Institution', 'विद्याफ़्लो संस्थान');
+  const membership = useGlobalStore((s) => s.activeMembership);
+  const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || membership?.school_name || 'VidyaFloww School';
 
-  const [activeTab, setActiveTab] = React.useState<string>('issued');
-  const [issuedSearch, setIssuedSearch] = React.useState('');
-  const [typeFilter, setTypeFilter] = React.useState<string>('ALL');
-  const [templateSearch, setTemplateSearch] = React.useState('');
-  const [studentFilter, setStudentFilter] = React.useState('');
+  const [tab, setTab] = React.useState<'issued' | 'studio' | 'bulk' | 'verify'>('issued');
+  const [search, setSearch] = React.useState('');
+  const [typeFilter, setTypeFilter] = React.useState('ALL');
 
-  const [showIssueForm, setShowIssueForm] = React.useState(false);
-  const [issueForm, setIssueForm] = React.useState<IssueFormState>(() => ({
+  // Single reused drawer for Issue / Preview
+  const [drawerMode, setDrawerMode] = React.useState<'issue' | 'preview' | null>(null);
+  const [previewCert, setPreviewCert] = React.useState<IssuedCertificate | null>(null);
+  const [previewPngUrl, setPreviewPngUrl] = React.useState<string>('');
+  const [issueForm, setIssueForm] = React.useState({
     student_id: '',
     template_id: '',
-    serial_number: generateSerialNumber('Bonafide'),
     certificate_type: 'Bonafide',
-    recipient_code: '',
+    serial_number: makeSerial('Bonafide'),
     recipient_name: '',
+    recipient_code: '',
     class_or_dept: '',
-    issue_date: todayIsoDate(),
+    issue_date: todayIso(),
     reason: 'Official Request',
-    status: 'Issued',
-  }));
+  });
 
-  const [templateDraft, setTemplateDraft] = React.useState<TemplateFormState | null>(null);
-  const [previewCert, setPreviewCert] = React.useState<IssuedCertificate | null>(null);
+  // Studio state
+  const [activeTemplateId, setActiveTemplateId] = React.useState<string | null>(null);
+  const [studioDesign, setStudioDesign] = React.useState<CertificateDesignSchema>(() =>
+    createDefaultDesign('classic_gold'),
+  );
+  const [studioMeta, setStudioMeta] = React.useState({
+    code: 'TMPL-BONAFIDE-01',
+    title: 'Classic Bonafide Certificate',
+    certificate_type: 'Bonafide',
+  });
 
-  const templatesQueryKey = React.useMemo(() => ['certificates-templates', scope], [scope]);
-  const issuedQueryKey = React.useMemo(() => ['certificates-issued', scope], [scope]);
-  const studentsQueryKey = React.useMemo(() => ['certificates-students', scope], [scope]);
+  // Bulk issue state
+  const [bulkSource, setBulkSource] = React.useState<'students' | 'csv'>('students');
+  const [bulkTemplateId, setBulkTemplateId] = React.useState('');
+  const [bulkType, setBulkType] = React.useState('Bonafide');
+  const [bulkDate, setBulkDate] = React.useState(todayIso());
+  const [bulkReason, setBulkReason] = React.useState('Official Academic Record');
+  const [bulkClassFilter, setBulkClassFilter] = React.useState('ALL');
+  const [selectedStudentIds, setSelectedStudentIds] = React.useState<string[]>([]);
+  const [csvRecipients, setCsvRecipients] = React.useState<BulkRecipient[]>([]);
+  const [zipBusy, setZipBusy] = React.useState(false);
+  const csvInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  // Verify state
+  const [verifyCode, setVerifyCode] = React.useState('');
+  const [verifyResult, setVerifyResult] = React.useState<{
+    checked: boolean;
+    verified: boolean;
+    is_revoked: boolean;
+    data: IssuedCertificate | null;
+  } | null>(null);
+  const [verifying, setVerifying] = React.useState(false);
+
+  // Confirmations
+  const [confirmState, setConfirmState] = React.useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null>(null);
+
+  const templatesQueryKey = ['certificates-templates', scope];
+  const issuedQueryKey = ['certificates-issued', scope];
 
   const templatesQuery = useQuery({
     queryKey: templatesQueryKey,
     gcTime: 0,
-    retry: false,
     queryFn: async ({ signal }) =>
-      extractApiList<CertificateTemplate>(await apiClient.get(TEMPLATES_URL, { signal })),
+      extractApiList<StudioTemplateRecord>(await apiClient.get(TEMPLATES_URL, { signal })),
   });
 
   const issuedQuery = useQuery({
     queryKey: issuedQueryKey,
     gcTime: 0,
-    retry: false,
     queryFn: async ({ signal }) =>
       extractApiList<IssuedCertificate>(await apiClient.get(ISSUED_URL, { signal })),
   });
 
   const studentsQuery = useQuery({
-    queryKey: studentsQueryKey,
+    queryKey: ['certificates-students', scope],
     gcTime: 0,
-    retry: false,
     queryFn: async ({ signal }) =>
       extractApiList<StudentRecord>(await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { signal })),
   });
 
-  const issueMutation = useMutation({
-    mutationFn: async (form: IssueFormState) => {
-      const serial = form.serial_number.trim();
-      const recipientCode = form.recipient_code.trim();
-      const payload = {
-        serial_number: serial,
-        certificate_type: form.certificate_type.trim() || 'Bonafide',
-        recipient_code: recipientCode,
-        recipient_name: form.recipient_name.trim(),
-        class_or_dept: form.class_or_dept.trim() || '—',
-        issue_date: form.issue_date || todayIsoDate(),
-        reason: form.reason.trim() || 'Official Request',
-        verification_hash: generateVerificationHash(serial, recipientCode),
-        status: form.status || 'Issued',
-      };
-      const res = await apiClient.post<{ data?: IssuedCertificate }>(ISSUED_URL, payload);
-      return res.data?.data ?? null;
-    },
-    onSuccess: async (created) => {
-      setShowIssueForm(false);
-      setIssueForm({
-        student_id: '',
-        template_id: '',
-        serial_number: generateSerialNumber('Bonafide'),
-        certificate_type: 'Bonafide',
-        recipient_code: '',
-        recipient_name: '',
-        class_or_dept: '',
-        issue_date: todayIsoDate(),
-        reason: 'Official Request',
-        status: 'Issued',
-      });
-      await queryClient.invalidateQueries({ queryKey: issuedQueryKey });
-      if (created) {
-        setPreviewCert(created);
-      }
-    },
-  });
+  const templates = templatesQuery.data ?? [];
+  const issuedList = issuedQuery.data ?? [];
+  const students = studentsQuery.data ?? [];
 
-  const updateStatusMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      await apiClient.patch(`${ISSUED_URL}${id}/`, { status });
+  const resolveDesignForCert = React.useCallback(
+    (cert: IssuedCertificate, explicitTemplateId?: string): CertificateDesignSchema => {
+      const match =
+        (explicitTemplateId ? templates.find((x) => x.id === explicitTemplateId) : undefined) ??
+        templates.find((x) => x.certificate_type.toLowerCase() === cert.certificate_type.toLowerCase());
+      if (match) {
+        return parseTemplateDesign(
+          match.template_html,
+          (match.design_lab_template_id as CertificatePresetId) || 'classic_gold',
+        );
+      }
+      return createDefaultDesign('classic_gold');
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: issuedQueryKey });
-    },
-  });
+    [templates],
+  );
+
+  const certToRenderValues = React.useCallback(
+    (cert: IssuedCertificate): CertificateRenderValues => ({
+      school_name: schoolName,
+      certificate_type: cert.certificate_type,
+      recipient_name: cert.recipient_name,
+      recipient_code: cert.recipient_code,
+      class_or_dept: cert.class_or_dept || '—',
+      issue_date: cert.issue_date,
+      serial_number: cert.serial_number,
+      reason: cert.reason || 'Official Request',
+      verification_hash: cert.verification_hash || cert.serial_number,
+    }),
+    [schoolName],
+  );
+
+  // Build crisp live PNG whenever preview drawer opens
+  React.useEffect(() => {
+    let active = true;
+    if (drawerMode === 'preview' && previewCert) {
+      setPreviewPngUrl('');
+      void renderCertificateToPngDataUrl(
+        resolveDesignForCert(previewCert),
+        certToRenderValues(previewCert),
+        1.5,
+      )
+        .then((url) => {
+          if (active) setPreviewPngUrl(url);
+        })
+        .catch(() => {
+          if (active) setPreviewPngUrl('');
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [drawerMode, previewCert, resolveDesignForCert, certToRenderValues]);
 
   const saveTemplateMutation = useMutation({
-    mutationFn: async (draft: TemplateFormState) => {
+    mutationFn: async (payload: StudioTemplateRecord) => {
       const body = {
-        code: draft.code.trim(),
-        title: draft.title.trim(),
-        certificate_type: draft.certificate_type.trim() || 'Bonafide',
-        template_html: draft.template_html,
-        design_lab_template_id: draft.design_lab_template_id.trim(),
+        code: payload.code,
+        title: payload.title,
+        certificate_type: payload.certificate_type,
+        template_html: payload.template_html,
+        design_lab_template_id: payload.design_lab_template_id,
       };
-      if (draft.id) {
-        await apiClient.patch(`${TEMPLATES_URL}${draft.id}/`, body);
-      } else {
-        await apiClient.post(TEMPLATES_URL, body);
+      if (payload.id) {
+        return apiClient.patch<{ data?: StudioTemplateRecord }>(`${TEMPLATES_URL}${payload.id}/`, body);
       }
+      return apiClient.post<{ data?: StudioTemplateRecord }>(TEMPLATES_URL, body);
     },
-    onSuccess: async () => {
-      setTemplateDraft(null);
+    onSuccess: async (res) => {
+      const saved = res.data?.data;
+      if (saved?.id) setActiveTemplateId(saved.id);
       await queryClient.invalidateQueries({ queryKey: templatesQueryKey });
+      toast.success(t('Template saved to backend', 'टेम्पलेट सर्वर पर सेव हो गया'));
+    },
+    onError: () => {
+      toast.error(t('Could not save template.', 'टेम्पलेट सेव नहीं हो सका।'));
     },
   });
 
@@ -289,908 +320,893 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
       await apiClient.delete(`${TEMPLATES_URL}${id}/`);
     },
     onSuccess: async () => {
+      setActiveTemplateId(null);
+      setStudioDesign(createDefaultDesign('classic_gold'));
+      setConfirmState(null);
       await queryClient.invalidateQueries({ queryKey: templatesQueryKey });
+      toast.success(t('Template deleted', 'टेम्पलेट हटा दिया गया'));
     },
   });
 
-  const templates = templatesQuery.data ?? [];
-  const issuedList = issuedQuery.data ?? [];
-  const students = studentsQuery.data ?? [];
+  const issueSingleMutation = useMutation({
+    mutationFn: async () => {
+      const serial = issueForm.serial_number.trim() || makeSerial(issueForm.certificate_type);
+      const res = await apiClient.post<{ data?: IssuedCertificate }>(ISSUED_URL, {
+        serial_number: serial,
+        certificate_type: issueForm.certificate_type,
+        recipient_code: issueForm.recipient_code.trim(),
+        recipient_name: issueForm.recipient_name.trim(),
+        class_or_dept: issueForm.class_or_dept.trim() || '—',
+        issue_date: issueForm.issue_date || todayIso(),
+        reason: issueForm.reason.trim() || 'Official Request',
+        verification_hash: makeHash(serial, issueForm.recipient_code.trim()),
+        status: 'Issued',
+      });
+      return res.data?.data ?? null;
+    },
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: issuedQueryKey });
+      toast.success(t('Certificate issued', 'प्रमाणपत्र जारी हो गया'));
+      if (created) {
+        setPreviewCert(created);
+        setDrawerMode('preview');
+      } else {
+        setDrawerMode(null);
+      }
+    },
+    onError: () => {
+      toast.error(t('Could not issue certificate. Check serial uniqueness.', 'प्रमाणपत्र जारी नहीं हो सका।'));
+    },
+  });
 
-  const filteredStudents = React.useMemo(() => {
-    const q = studentFilter.trim().toLowerCase();
-    if (!q) return students;
-    return students.filter((s) =>
-      [s.full_name, s.admission_number, s.class_section_label ?? '']
-        .join(' ')
-        .toLowerCase()
-        .includes(q)
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      await apiClient.patch(`${ISSUED_URL}${id}/`, { status });
+    },
+    onSuccess: async () => {
+      setConfirmState(null);
+      await queryClient.invalidateQueries({ queryKey: issuedQueryKey });
+      toast.success(t('Status updated', 'स्थिति अपडेट हो गई'));
+    },
+  });
+
+  const bulkIssueMutation = useMutation({
+    mutationFn: async (recipients: BulkRecipient[]) => {
+      const res = await apiClient.post<{ created_count: number; data: IssuedCertificate[] }>(
+        BULK_ISSUE_URL,
+        {
+          certificate_type: bulkType,
+          issue_date: bulkDate || todayIso(),
+          reason: bulkReason.trim() || 'Official Request',
+          recipients,
+        },
+      );
+      return res.data;
+    },
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: issuedQueryKey });
+      toast.success(
+        `${data.created_count} ${t('certificates issued & hashed!', 'प्रमाणपत्र जारी एवं हैश किए गए!')}`,
+      );
+      setSelectedStudentIds([]);
+      setCsvRecipients([]);
+      setTab('issued');
+    },
+    onError: () => {
+      toast.error(t('Bulk issue failed.', 'थोक जारी करना विफल रहा।'));
+    },
+  });
+
+  const handleDownloadCertPng = async (cert: IssuedCertificate) => {
+    try {
+      const url = await renderCertificateToPngDataUrl(
+        resolveDesignForCert(cert),
+        certToRenderValues(cert),
+        2,
+      );
+      triggerDataUrlDownload(url, `${cert.serial_number}_${cert.recipient_name.replace(/\s+/g, '_')}.png`);
+    } catch {
+      toast.error(t('PNG export failed.', 'PNG एक्सपोर्ट विफल रहा।'));
+    }
+  };
+
+  const handlePrintCert = async (cert: IssuedCertificate) => {
+    const design = resolveDesignForCert(cert);
+    const url = await renderCertificateToPngDataUrl(design, certToRenderValues(cert), 2);
+    const isLand = design.orientation === 'landscape';
+    printHtmlViaIframe(
+      `<style>@page{size:A4 ${isLand ? 'landscape' : 'portrait'};margin:0;}html,body{margin:0;padding:0;background:#fff;}img{width:100vw;height:100vh;object-fit:contain;display:block;}</style><img src="${url}" alt="${escapeHtml(cert.serial_number)}" />`,
+      `${cert.serial_number} - ${cert.certificate_type}`,
     );
-  }, [students, studentFilter]);
+  };
+
+  const handleExportZip = async (rows: IssuedCertificate[]) => {
+    if (rows.length === 0) return;
+    setZipBusy(true);
+    try {
+      const zip = new JSZip();
+      for (const cert of rows.slice(0, 60)) {
+        const dataUrl = await renderCertificateToPngDataUrl(
+          resolveDesignForCert(cert),
+          certToRenderValues(cert),
+          1.5,
+        );
+        const base64 = dataUrl.split(',')[1];
+        if (base64) {
+          zip.file(
+            `${cert.serial_number}_${cert.recipient_name.replace(/[^A-Za-z0-9_-]+/g, '_')}.png`,
+            base64,
+            { base64: true },
+          );
+        }
+      }
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const dl = document.createElement('a');
+      dl.href = URL.createObjectURL(blob);
+      dl.download = `certificates_${todayIso()}.zip`;
+      document.body.appendChild(dl);
+      dl.click();
+      document.body.removeChild(dl);
+      window.setTimeout(() => URL.revokeObjectURL(dl.href), 1500);
+      toast.success(`${Math.min(rows.length, 60)} ${t('certificates packed into ZIP', 'प्रमाणपत्र ZIP में डाउनलोड हुए')}`);
+    } catch {
+      toast.error(t('ZIP generation failed.', 'ZIP बनाने में त्रुटि हुई।'));
+    } finally {
+      setZipBusy(false);
+    }
+  };
+
+  const handleVerifySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = verifyCode.trim();
+    if (!code) return;
+    setVerifying(true);
+    try {
+      const res = await apiClient.get<{
+        verified: boolean;
+        is_revoked: boolean;
+        data: IssuedCertificate | null;
+      }>(`${VERIFY_URL}?code=${encodeURIComponent(code)}`);
+      setVerifyResult({
+        checked: true,
+        verified: Boolean(res.data?.verified),
+        is_revoked: Boolean(res.data?.is_revoked),
+        data: res.data?.data ?? null,
+      });
+    } catch {
+      toast.error(t('Verification lookup failed.', 'सत्यापन खोज विफल रही।'));
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const parsed = parseCsvRecipients(String(reader.result || ''));
+      setCsvRecipients(parsed);
+      toast.success(`${parsed.length} ${t('rows imported from CSV', 'पंक्तियाँ CSV से लोड हुईं')}`);
+    };
+    reader.readAsText(file);
+  };
+
+  const downloadSampleCsv = () => {
+    const csv = 'name,code,class\nAarav Sharma,ADM-2026-101,Class 10-A\nPriya Verma,ADM-2026-102,Class 10-A\n';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const dl = document.createElement('a');
+    dl.href = URL.createObjectURL(blob);
+    dl.download = 'certificate_recipients_sample.csv';
+    document.body.appendChild(dl);
+    dl.click();
+    document.body.removeChild(dl);
+  };
 
   const filteredIssued = React.useMemo(() => {
-    const q = issuedSearch.trim().toLowerCase();
+    const q = search.trim().toLowerCase();
     return issuedList.filter((item) => {
       if (typeFilter !== 'ALL' && item.certificate_type !== typeFilter) return false;
       if (!q) return true;
-      return [
-        item.serial_number,
-        item.certificate_type,
-        item.recipient_code,
-        item.recipient_name,
-        item.class_or_dept,
-        item.reason,
-      ]
+      return [item.serial_number, item.recipient_name, item.recipient_code, item.class_or_dept, item.verification_hash]
         .join(' ')
         .toLowerCase()
         .includes(q);
     });
-  }, [issuedList, issuedSearch, typeFilter]);
+  }, [issuedList, search, typeFilter]);
 
-  const filteredTemplates = React.useMemo(() => {
-    const q = templateSearch.trim().toLowerCase();
-    if (!q) return templates;
-    return templates.filter((tmpl) =>
-      [tmpl.code, tmpl.title, tmpl.certificate_type].join(' ').toLowerCase().includes(q)
-    );
-  }, [templates, templateSearch]);
-
-  const handleSelectStudent = (studentId: string) => {
-    const student = students.find((s) => s.id === studentId);
-    if (!student) {
-      setIssueForm((prev) => ({ ...prev, student_id: '' }));
-      return;
-    }
-    setIssueForm((prev) => ({
-      ...prev,
-      student_id: student.id,
-      recipient_code: student.admission_number,
-      recipient_name: student.full_name,
-      class_or_dept: student.class_section_label || prev.class_or_dept || '—',
-    }));
-  };
-
-  const handleSelectTemplateForIssue = (templateId: string) => {
-    const tmpl = templates.find((item) => item.id === templateId);
-    if (!tmpl) {
-      setIssueForm((prev) => ({ ...prev, template_id: '' }));
-      return;
-    }
-    setIssueForm((prev) => ({
-      ...prev,
-      template_id: tmpl.id,
-      certificate_type: tmpl.certificate_type,
-      serial_number: generateSerialNumber(tmpl.certificate_type),
-    }));
-  };
-
-  const matchingTemplateForPreview = React.useMemo(() => {
-    if (!previewCert) return undefined;
-    return templates.find(
-      (tmpl) =>
-        tmpl.certificate_type.toLowerCase() === previewCert.certificate_type.toLowerCase() &&
-        tmpl.template_html.trim().length > 0
-    );
-  }, [previewCert, templates]);
-
-  const previewBodyText = React.useMemo(() => {
-    if (!previewCert) return '';
-    if (matchingTemplateForPreview) {
-      const interpolated = interpolateTemplateBody(
-        matchingTemplateForPreview.template_html,
-        previewCert,
-        schoolName
-      );
-      if (interpolated) return interpolated;
-    }
-    return hi
-      ? `यह प्रमाणित किया जाता है कि ${previewCert.recipient_name} (प्रवेश/पहचान क्रमांक: ${previewCert.recipient_code}), कक्षा/विभाग ${previewCert.class_or_dept}, इस संस्थान के नियमित एवं सद्चरित्र विद्यार्थी/सदस्य हैं। यह ${previewCert.certificate_type} प्रमाणपत्र "${previewCert.reason || 'आधिकारिक अनुरोध'}" के उद्देश्य से जारी किया गया है।`
-      : `This is to certify that ${previewCert.recipient_name} (ID: ${previewCert.recipient_code}), of Class / Department ${previewCert.class_or_dept}, is a bonafide member of ${schoolName}. This ${previewCert.certificate_type} certificate is issued on ${previewCert.issue_date} for "${previewCert.reason || 'Official Request'}".`;
-  }, [previewCert, matchingTemplateForPreview, schoolName, hi]);
-
-  const handlePrintCertificate = (cert: IssuedCertificate) => {
-    const win = window.open('', '_blank', 'width=960,height=720');
-    if (!win) return;
-    const tmpl = templates.find(
-      (item) =>
-        item.certificate_type.toLowerCase() === cert.certificate_type.toLowerCase() &&
-        item.template_html.trim().length > 0
-    );
-    const bodyText = tmpl
-      ? interpolateTemplateBody(tmpl.template_html, cert, schoolName)
-      : `This is to certify that ${cert.recipient_name} (ID: ${cert.recipient_code}), of Class / Department ${cert.class_or_dept}, is a bonafide member of ${schoolName}. This ${cert.certificate_type} certificate is issued on ${cert.issue_date} for "${cert.reason || 'Official Request'}".`;
-
-    const html = `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>${escapeHtml(cert.serial_number)} - ${escapeHtml(cert.certificate_type)}</title>
-  <style>
-    @page { size: A4 landscape; margin: 16mm; }
-    body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; padding: 24px; background: #fff; }
-    .sheet { border: 3px double #1e293b; padding: 36px 44px; min-height: 520px; display: flex; flex-direction: column; justify-content: space-between; }
-    .top { display: flex; justify-content: space-between; font-size: 12px; color: #475569; border-bottom: 1px solid #cbd5e1; padding-bottom: 12px; }
-    .school { text-align: center; margin-top: 18px; }
-    .school h1 { margin: 0; font-size: 26px; letter-spacing: 0.04em; text-transform: uppercase; }
-    .badge { display: inline-block; margin-top: 14px; padding: 6px 18px; border: 1px solid #0f172a; font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-    .content { margin: 28px 0; font-size: 17px; line-height: 1.75; text-align: center; }
-    .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; padding: 14px 0; font-size: 13px; }
-    .meta div strong { display: block; color: #475569; font-size: 11px; text-transform: uppercase; margin-bottom: 2px; }
-    .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 40px; font-size: 13px; }
-    .sig { border-top: 1px solid #334155; padding-top: 6px; min-width: 180px; text-align: center; font-weight: 600; }
-  </style>
-</head>
-<body>
-  <div class="sheet">
-    <div>
-      <div class="top">
-        <span>Serial No: <strong>${escapeHtml(cert.serial_number)}</strong></span>
-        <span>Status: <strong>${escapeHtml(cert.status)}</strong></span>
-        <span>Issue Date: <strong>${escapeHtml(cert.issue_date)}</strong></span>
-      </div>
-      <div class="school">
-        <h1>${escapeHtml(schoolName)}</h1>
-        <div class="badge">${escapeHtml(cert.certificate_type)} Certificate</div>
-      </div>
-      <div class="content">${escapeHtml(bodyText)}</div>
-      <div class="meta">
-        <div><strong>Recipient Name</strong>${escapeHtml(cert.recipient_name)}</div>
-        <div><strong>Admission / ID Code</strong>${escapeHtml(cert.recipient_code)}</div>
-        <div><strong>Class / Department</strong>${escapeHtml(cert.class_or_dept)}</div>
-      </div>
-    </div>
-    <div class="footer">
-      <div>
-        <div>Verification Hash: <code>${escapeHtml(cert.verification_hash || cert.id)}</code></div>
-        <div>Reason: ${escapeHtml(cert.reason || 'Official Request')}</div>
-      </div>
-      <div class="sig">Principal / Authorized Signatory</div>
-    </div>
-  </div>
-</body>
-</html>`;
-
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    win.print();
-  };
-
-  const formatDate = (value: string) =>
-    value
-      ? new Date(`${value}T00:00:00`).toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
-          dateStyle: 'medium',
-        })
-      : '—';
-
-  const issuedTabContent = (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-          <div className="relative flex-1 max-w-sm">
-            <Search
-              size={14}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <input
-              type="search"
-              className={`${INPUT_CLASS} pl-8`}
-              value={issuedSearch}
-              onChange={(e) => setIssuedSearch(e.target.value)}
-              placeholder={t(
-                'Search serial, student name, ID…',
-                'क्रमांक, विद्यार्थी नाम, आईडी खोजें…'
-              )}
-              aria-label={t('Search issued certificates', 'जारी प्रमाणपत्र खोजें')}
-            />
-          </div>
-          <select
-            className={`${INPUT_CLASS} w-auto min-w-[160px]`}
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            aria-label={t('Filter by certificate type', 'प्रकार से फ़िल्टर करें')}
-          >
-            <option value="ALL">{t('All types', 'सभी प्रकार')}</option>
-            {CERTIFICATE_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <VFButton
-            variant="outline"
-            size="sm"
-            leftIcon={<RefreshCw size={14} />}
-            disabled={issuedQuery.isFetching}
-            onClick={() => void issuedQuery.refetch()}
-          >
-            {t('Refresh', 'रीफ़्रेश करें')}
-          </VFButton>
-          <VFButton
-            size="sm"
-            leftIcon={<Plus size={14} />}
-            onClick={() => {
-              issueMutation.reset();
-              setShowIssueForm((prev) => !prev);
-            }}
-          >
-            {showIssueForm
-              ? t('Close form', 'फ़ॉर्म बंद करें')
-              : t('Issue certificate', 'प्रमाणपत्र जारी करें')}
-          </VFButton>
-        </div>
-      </div>
-
-      {showIssueForm && (
-        <VFCard
-          title={t('Issue Official Certificate', 'आधिकारिक प्रमाणपत्र जारी करें')}
-          description={t(
-            'Select a student from the directory or enter recipient details to generate a serial-numbered certificate.',
-            'सीरियल नंबर वाला प्रमाणपत्र जारी करने के लिए विद्यार्थी चुनें या प्राप्तकर्ता विवरण दर्ज करें।'
-          )}
-        >
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!issueMutation.isPending) {
-                issueMutation.mutate(issueForm);
-              }
-            }}
-          >
-            <fieldset disabled={issueMutation.isPending} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="md:col-span-2 space-y-1">
-                <label className="block text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                  {t('Select Student (Directory)', 'विद्यार्थी चुनें (डायरेक्टरी)')}
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="search"
-                    className={INPUT_CLASS}
-                    value={studentFilter}
-                    onChange={(e) => setStudentFilter(e.target.value)}
-                    placeholder={t('Filter students…', 'विद्यार्थी खोजें…')}
-                    aria-label={t('Filter student list', 'विद्यार्थी सूची फ़िल्टर करें')}
-                  />
-                  <select
-                    className={INPUT_CLASS}
-                    value={issueForm.student_id}
-                    onChange={(e) => handleSelectStudent(e.target.value)}
-                    aria-label={t('Choose student', 'विद्यार्थी चुनें')}
-                  >
-                    <option value="">
-                      {studentsQuery.isLoading
-                        ? t('Loading students…', 'विद्यार्थी लोड हो रहे हैं…')
-                        : t('-- Select student (or fill manually) --', '-- विद्यार्थी चुनें (या स्वयं भरें) --')}
-                    </option>
-                    {filteredStudents.map((student) => (
-                      <option key={student.id} value={student.id}>
-                        {student.full_name} ({student.admission_number})
-                        {student.class_section_label ? ` · ${student.class_section_label}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                  {t('Use Template (Optional)', 'टेम्पलेट चुनें (वैकल्पिक)')}
-                </label>
-                <select
-                  className={INPUT_CLASS}
-                  value={issueForm.template_id}
-                  onChange={(e) => handleSelectTemplateForIssue(e.target.value)}
-                >
-                  <option value="">{t('-- Custom / Direct --', '-- कस्टम / सीधा --')}</option>
-                  {templates.map((tmpl) => (
-                    <option key={tmpl.id} value={tmpl.id}>
-                      {tmpl.title} ({tmpl.certificate_type})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <label className="grid gap-1 text-sm font-semibold">
-                {t('Certificate Type', 'प्रमाणपत्र प्रकार')}
-                <select
-                  className={INPUT_CLASS}
-                  required
-                  value={issueForm.certificate_type}
-                  onChange={(e) => {
-                    const nextType = e.target.value;
-                    setIssueForm((prev) => ({
-                      ...prev,
-                      certificate_type: nextType,
-                      serial_number: generateSerialNumber(nextType),
-                    }));
-                  }}
-                >
-                  {CERTIFICATE_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="grid gap-1 text-sm font-semibold">
-                {t('Serial Number', 'सीरियल क्रमांक')}
-                <input
-                  className={INPUT_CLASS}
-                  required
-                  maxLength={60}
-                  value={issueForm.serial_number}
-                  onChange={(e) =>
-                    setIssueForm((prev) => ({ ...prev, serial_number: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="grid gap-1 text-sm font-semibold">
-                {t('Issue Date', 'जारी तिथि')}
-                <input
-                  type="date"
-                  className={INPUT_CLASS}
-                  required
-                  value={issueForm.issue_date}
-                  onChange={(e) =>
-                    setIssueForm((prev) => ({ ...prev, issue_date: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="grid gap-1 text-sm font-semibold">
-                {t('Recipient Name', 'प्राप्तकर्ता का नाम')}
-                <input
-                  className={INPUT_CLASS}
-                  required
-                  maxLength={150}
-                  pattern=".*\S.*"
-                  value={issueForm.recipient_name}
-                  onChange={(e) =>
-                    setIssueForm((prev) => ({ ...prev, recipient_name: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="grid gap-1 text-sm font-semibold">
-                {t('Admission / ID Code', 'प्रवेश / पहचान क्रमांक')}
-                <input
-                  className={INPUT_CLASS}
-                  required
-                  maxLength={50}
-                  pattern=".*\S.*"
-                  value={issueForm.recipient_code}
-                  onChange={(e) =>
-                    setIssueForm((prev) => ({ ...prev, recipient_code: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="grid gap-1 text-sm font-semibold">
-                {t('Class / Department', 'कक्षा / विभाग')}
-                <input
-                  className={INPUT_CLASS}
-                  required
-                  maxLength={60}
-                  value={issueForm.class_or_dept}
-                  onChange={(e) =>
-                    setIssueForm((prev) => ({ ...prev, class_or_dept: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="grid gap-1 text-sm font-semibold md:col-span-3">
-                {t('Reason / Purpose', 'कारण / उद्देश्य')}
-                <input
-                  className={INPUT_CLASS}
-                  maxLength={255}
-                  value={issueForm.reason}
-                  onChange={(e) => setIssueForm((prev) => ({ ...prev, reason: e.target.value }))}
-                />
-              </label>
-            </fieldset>
-
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              {issueMutation.isError && (
-                <span role="alert" className="text-xs font-semibold text-destructive mr-auto">
-                  {t(
-                    'Unable to issue certificate. Ensure serial number is unique and permissions are valid.',
-                    'प्रमाणपत्र जारी नहीं हो सका। सुनिश्चित करें कि सीरियल नंबर अद्वितीय है और अनुमतियाँ मान्य हैं।'
-                  )}
-                </span>
-              )}
-              <VFButton
-                type="button"
-                variant="outline"
-                onClick={() => setShowIssueForm(false)}
-              >
-                {t('Cancel', 'रद्द करें')}
-              </VFButton>
-              <VFButton
-                type="submit"
-                leftIcon={<UserCheck size={14} />}
-                disabled={issueMutation.isPending}
-              >
-                {issueMutation.isPending
-                  ? t('Issuing…', 'जारी हो रहा है…')
-                  : t('Issue & Preview', 'जारी करें और देखें')}
-              </VFButton>
-            </div>
-          </form>
-        </VFCard>
-      )}
-
-      <VFCard
-        title={t('Issued Certificates Register', 'जारी प्रमाणपत्र रजिस्टर')}
-        actions={
-          <VFBadge variant="default">
-            {filteredIssued.length} {t('records', 'प्रविष्टियाँ')}
-          </VFBadge>
-        }
-      >
-        {issuedQuery.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t('Unable to load issued certificates.', 'जारी प्रमाणपत्र लोड नहीं हो सके।')}
-          </p>
-        ) : issuedQuery.isLoading ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t('Loading certificates…', 'प्रमाणपत्र लोड हो रहे हैं…')}
-          </p>
-        ) : filteredIssued.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            {t('No certificates found.', 'कोई प्रमाणपत्र नहीं मिला।')}
-          </p>
-        ) : (
-          <VFTable>
-            <thead className="bg-muted text-left text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="p-3">{t('Serial No.', 'सीरियल क्र.')}</th>
-                <th className="p-3">{t('Type', 'प्रकार')}</th>
-                <th className="p-3">{t('Recipient', 'प्राप्तकर्ता')}</th>
-                <th className="p-3">{t('Class / Dept', 'कक्षा / विभाग')}</th>
-                <th className="p-3">{t('Issue Date', 'जारी तिथि')}</th>
-                <th className="p-3">{t('Status', 'स्थिति')}</th>
-                <th className="p-3 text-right">{t('Actions', 'कार्रवाई')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border text-sm">
-              {filteredIssued.map((cert) => {
-                const isRevoked = cert.status.toLowerCase() === 'revoked';
-                return (
-                  <tr key={cert.id} className="hover:bg-muted/40">
-                    <td className="p-3 font-mono text-xs font-semibold">{cert.serial_number}</td>
-                    <td className="p-3">
-                      <VFBadge variant="primary">{cert.certificate_type}</VFBadge>
-                    </td>
-                    <td className="p-3">
-                      <div className="font-semibold text-foreground">{cert.recipient_name}</div>
-                      <div className="text-xs text-muted-foreground">{cert.recipient_code}</div>
-                    </td>
-                    <td className="p-3">{cert.class_or_dept}</td>
-                    <td className="p-3 whitespace-nowrap">{formatDate(cert.issue_date)}</td>
-                    <td className="p-3">
-                      <VFStatusChip
-                        status={isRevoked ? 'error' : 'success'}
-                        label={cert.status}
-                      />
-                    </td>
-                    <td className="p-3">
-                      <div className="flex items-center justify-end gap-2">
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          leftIcon={<Printer size={13} />}
-                          onClick={() => setPreviewCert(cert)}
-                        >
-                          {t('Print', 'प्रिंट')}
-                        </VFButton>
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          disabled={updateStatusMutation.isPending}
-                          leftIcon={
-                            isRevoked ? <CheckCircle2 size={13} /> : <XCircle size={13} />
-                          }
-                          onClick={() =>
-                            updateStatusMutation.mutate({
-                              id: cert.id,
-                              status: isRevoked ? 'Issued' : 'Revoked',
-                            })
-                          }
-                        >
-                          {isRevoked ? t('Restore', 'पुनः सक्रिय') : t('Revoke', 'निरस्त करें')}
-                        </VFButton>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </VFTable>
-        )}
-      </VFCard>
-    </div>
+  const classOptions = React.useMemo(
+    () => Array.from(new Set(students.map((s) => s.class_section_label).filter(Boolean) as string[])).sort(),
+    [students],
+  );
+  const filteredBulkStudents = React.useMemo(
+    () => (bulkClassFilter === 'ALL' ? students : students.filter((s) => s.class_section_label === bulkClassFilter)),
+    [students, bulkClassFilter],
   );
 
-  const templatesTabContent = (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-sm">
-          <Search
-            size={14}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-          />
-          <input
-            type="search"
-            className={`${INPUT_CLASS} pl-8`}
-            value={templateSearch}
-            onChange={(e) => setTemplateSearch(e.target.value)}
-            placeholder={t('Search templates…', 'टेम्पलेट खोजें…')}
-            aria-label={t('Search templates', 'टेम्पलेट खोजें')}
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <VFButton
-            variant="outline"
-            size="sm"
-            leftIcon={<RefreshCw size={14} />}
-            disabled={templatesQuery.isFetching}
-            onClick={() => void templatesQuery.refetch()}
-          >
-            {t('Refresh', 'रीफ़्रेश करें')}
-          </VFButton>
-          <VFButton
-            size="sm"
-            leftIcon={<Plus size={14} />}
-            disabled={Boolean(templateDraft)}
-            onClick={() => {
-              saveTemplateMutation.reset();
-              setTemplateDraft({
-                code: 'TMPL-BONAFIDE',
-                title: '',
-                certificate_type: 'Bonafide',
-                template_html:
-                  'This is to certify that {{recipient_name}} (ID: {{recipient_code}}) of {{class_or_dept}} is a bonafide student of {{school_name}}. Issued on {{issue_date}} for {{reason}}.',
-                design_lab_template_id: '',
-              });
-            }}
-          >
-            {t('New template', 'नया टेम्पलेट')}
-          </VFButton>
-        </div>
-      </div>
+  const bulkRecipients: BulkRecipient[] =
+    bulkSource === 'csv'
+      ? csvRecipients
+      : students
+          .filter((s) => selectedStudentIds.includes(s.id))
+          .map((s) => ({
+            recipient_name: s.full_name,
+            recipient_code: s.admission_number,
+            class_or_dept: s.class_section_label || '—',
+          }));
 
-      {templateDraft && (
-        <VFCard
-          title={
-            templateDraft.id
-              ? t('Edit Certificate Template', 'प्रमाणपत्र टेम्पलेट संपादित करें')
-              : t('Create Certificate Template', 'नया प्रमाणपत्र टेम्पलेट बनाएँ')
-          }
-        >
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!saveTemplateMutation.isPending) {
-                saveTemplateMutation.mutate(templateDraft);
-              }
-            }}
-          >
-            <fieldset disabled={saveTemplateMutation.isPending} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <label className="grid gap-1 text-sm font-semibold">
-                {t('Template Code', 'टेम्पलेट कोड')}
-                <input
-                  className={INPUT_CLASS}
-                  required
-                  maxLength={40}
-                  pattern=".*\S.*"
-                  value={templateDraft.code}
-                  onChange={(e) =>
-                    setTemplateDraft((prev) => (prev ? { ...prev, code: e.target.value } : prev))
-                  }
-                />
-              </label>
-
-              <label className="grid gap-1 text-sm font-semibold">
-                {t('Template Title', 'टेम्पलेट शीर्षक')}
-                <input
-                  className={INPUT_CLASS}
-                  required
-                  maxLength={120}
-                  pattern=".*\S.*"
-                  value={templateDraft.title}
-                  onChange={(e) =>
-                    setTemplateDraft((prev) => (prev ? { ...prev, title: e.target.value } : prev))
-                  }
-                />
-              </label>
-
-              <label className="grid gap-1 text-sm font-semibold">
-                {t('Certificate Type', 'प्रमाणपत्र प्रकार')}
-                <select
-                  className={INPUT_CLASS}
-                  required
-                  value={templateDraft.certificate_type}
-                  onChange={(e) =>
-                    setTemplateDraft((prev) =>
-                      prev ? { ...prev, certificate_type: e.target.value } : prev
-                    )
-                  }
-                >
-                  {CERTIFICATE_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="grid gap-1 text-sm font-semibold md:col-span-3">
-                {t(
-                  'Template Body / HTML (supports {{recipient_name}}, {{recipient_code}}, {{class_or_dept}}, {{issue_date}}, {{serial_number}}, {{reason}}, {{school_name}})',
-                  'टेम्पलेट सामग्री (समर्थित: {{recipient_name}}, {{recipient_code}}, {{class_or_dept}}, {{issue_date}}, {{serial_number}}, {{reason}}, {{school_name}})'
-                )}
-                <textarea
-                  rows={4}
-                  className={INPUT_CLASS}
-                  value={templateDraft.template_html}
-                  onChange={(e) =>
-                    setTemplateDraft((prev) =>
-                      prev ? { ...prev, template_html: e.target.value } : prev
-                    )
-                  }
-                />
-              </label>
-            </fieldset>
-
-            <div className="flex items-center justify-end gap-2">
-              {saveTemplateMutation.isError && (
-                <span role="alert" className="mr-auto text-xs font-semibold text-destructive">
-                  {t(
-                    'Unable to save template. Check fields and permissions.',
-                    'टेम्पलेट सहेजा नहीं जा सका। विवरण और अनुमतियाँ जाँचें।'
-                  )}
-                </span>
-              )}
-              <VFButton
-                type="button"
-                variant="outline"
-                onClick={() => setTemplateDraft(null)}
-              >
-                {t('Cancel', 'रद्द करें')}
-              </VFButton>
-              <VFButton type="submit" disabled={saveTemplateMutation.isPending}>
-                {saveTemplateMutation.isPending
-                  ? t('Saving…', 'सहेजा जा रहा है…')
-                  : t('Save template', 'टेम्पलेट सहेजें')}
-              </VFButton>
-            </div>
-          </form>
-        </VFCard>
-      )}
-
-      <VFCard
-        title={t('Certificate Templates', 'प्रमाणपत्र टेम्पलेट्स')}
-        actions={
-          <VFBadge variant="default">
-            {filteredTemplates.length} {t('templates', 'टेम्पलेट्स')}
-          </VFBadge>
-        }
-      >
-        {templatesQuery.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t('Unable to load templates.', 'टेम्पलेट्स लोड नहीं हो सके।')}
-          </p>
-        ) : templatesQuery.isLoading ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t('Loading templates…', 'टेम्पलेट्स लोड हो रहे हैं…')}
-          </p>
-        ) : filteredTemplates.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            {t('No certificate templates found.', 'कोई प्रमाणपत्र टेम्पलेट नहीं मिला।')}
-          </p>
-        ) : (
-          <VFTable>
-            <thead className="bg-muted text-left text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="p-3">{t('Code', 'कोड')}</th>
-                <th className="p-3">{t('Title', 'शीर्षक')}</th>
-                <th className="p-3">{t('Type', 'प्रकार')}</th>
-                <th className="p-3 text-right">{t('Actions', 'कार्रवाई')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border text-sm">
-              {filteredTemplates.map((tmpl) => (
-                <tr key={tmpl.id} className="hover:bg-muted/40">
-                  <td className="p-3 font-mono text-xs font-semibold">{tmpl.code}</td>
-                  <td className="p-3 font-semibold">{tmpl.title}</td>
-                  <td className="p-3">
-                    <VFBadge variant="secondary">{tmpl.certificate_type}</VFBadge>
-                  </td>
-                  <td className="p-3">
-                    <div className="flex items-center justify-end gap-2">
-                      <VFButton
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setIssueForm((prev) => ({
-                            ...prev,
-                            template_id: tmpl.id,
-                            certificate_type: tmpl.certificate_type,
-                            serial_number: generateSerialNumber(tmpl.certificate_type),
-                          }));
-                          setShowIssueForm(true);
-                          setActiveTab('issued');
-                        }}
-                      >
-                        {t('Use', 'उपयोग करें')}
-                      </VFButton>
-                      <VFButton
-                        size="sm"
-                        variant="outline"
-                        disabled={Boolean(templateDraft)}
-                        onClick={() => {
-                          saveTemplateMutation.reset();
-                          setTemplateDraft({
-                            id: tmpl.id,
-                            code: tmpl.code,
-                            title: tmpl.title,
-                            certificate_type: tmpl.certificate_type,
-                            template_html: tmpl.template_html,
-                            design_lab_template_id: tmpl.design_lab_template_id,
-                          });
-                        }}
-                      >
-                        {t('Edit', 'संपादित करें')}
-                      </VFButton>
-                      <VFButton
-                        size="sm"
-                        variant="outline"
-                        disabled={deleteTemplateMutation.isPending}
-                        leftIcon={<Trash2 size={13} />}
-                        onClick={() => deleteTemplateMutation.mutate(tmpl.id)}
-                      >
-                        {t('Delete', 'हटाएँ')}
-                      </VFButton>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </VFTable>
-        )}
-      </VFCard>
-    </div>
-  );
+  const activeCount = issuedList.filter((c) => c.status.toLowerCase() !== 'revoked').length;
+  const revokedCount = issuedList.length - activeCount;
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-      <VFTabs
-        activeTabId={activeTab}
-        onTabChange={setActiveTab}
-        variant="underline"
-        items={[
-          {
-            id: 'issued',
-            label: t('Issued Certificates', 'जारी प्रमाणपत्र'),
-            icon: <Award size={15} />,
-            badge: issuedList.length,
-            content: issuedTabContent,
-          },
-          {
-            id: 'templates',
-            label: t('Templates', 'टेम्पलेट्स'),
-            icon: <FileText size={15} />,
-            badge: templates.length,
-            content: templatesTabContent,
-          },
-        ]}
-      />
+      {/* Top KPI Strip (Issued view) */}
+      {tab === 'issued' && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+          <VFStatCard
+            title={t('Total Issued', 'कुल जारी')}
+            value={issuedList.length}
+            icon={<Award className="h-4 w-4" />}
+            accentColor="blue"
+            isLoading={issuedQuery.isLoading}
+          />
+          <VFStatCard
+            title={t('Valid / Active', 'सक्रिय / मान्य')}
+            value={activeCount}
+            icon={<CheckCircle2 className="h-4 w-4" />}
+            accentColor="emerald"
+            isLoading={issuedQuery.isLoading}
+          />
+          <VFStatCard
+            title={t('Revoked', 'रद्द')}
+            value={revokedCount}
+            icon={<XCircle className="h-4 w-4" />}
+            accentColor="amber"
+            isLoading={issuedQuery.isLoading}
+          />
+          <VFStatCard
+            title={t('Saved Templates', 'सहेजे टेम्पलेट')}
+            value={templates.length}
+            icon={<LayoutTemplate className="h-4 w-4" />}
+            accentColor="purple"
+            isLoading={templatesQuery.isLoading}
+          />
+        </div>
+      )}
 
+      {/* Unified Suite Toolbar */}
+      <VFPageToolbar>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
+            {([
+              { id: 'issued', label: t('Issued', 'जारी'), icon: <Award className="h-3.5 w-3.5" /> },
+              { id: 'studio', label: t('Design Studio', 'डिज़ाइन स्टूडियो'), icon: <LayoutTemplate className="h-3.5 w-3.5" /> },
+              { id: 'bulk', label: t('Bulk Issue', 'थोक जारी'), icon: <Layers className="h-3.5 w-3.5" /> },
+              { id: 'verify', label: t('Verify', 'सत्यापन'), icon: <ShieldCheck className="h-3.5 w-3.5" /> },
+            ] as const).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold cursor-pointer whitespace-nowrap',
+                  tab === item.id ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {tab === 'issued' && (
+            <>
+              <VFSearchBar
+                value={search}
+                onChange={(v) => setSearch(v)}
+                onSearch={(v) => setSearch(v)}
+                placeholder={t('Search serial, name, hash...', 'क्रमांक, नाम, हैश खोजें...')}
+                className="w-52 sm:w-60"
+              />
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                aria-label={t('Certificate type filter', 'प्रकार फ़िल्टर')}
+                className="h-8 px-2.5 rounded-[4px] border border-border bg-white text-xs font-semibold text-foreground"
+              >
+                <option value="ALL">{t('All Types', 'सभी प्रकार')}</option>
+                {CERTIFICATE_TYPES.map((ct) => (
+                  <option key={ct} value={ct}>{ct}</option>
+                ))}
+              </select>
+            </>
+          )}
+        </div>
+
+        {tab === 'issued' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <VFButton
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-[4px]"
+              disabled={zipBusy || filteredIssued.length === 0}
+              leftIcon={<Archive className="h-3.5 w-3.5" />}
+              onClick={() => void handleExportZip(filteredIssued)}
+            >
+              {zipBusy ? t('Packing...', 'बन रहा है...') : t('Export ZIP', 'ZIP डाउनलोड')}
+            </VFButton>
+            <VFButton
+              size="sm"
+              className="h-8 rounded-[4px] font-bold"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => {
+                setIssueForm({
+                  student_id: '',
+                  template_id: templates[0]?.id || '',
+                  certificate_type: templates[0]?.certificate_type || 'Bonafide',
+                  serial_number: makeSerial(templates[0]?.certificate_type || 'Bonafide'),
+                  recipient_name: '',
+                  recipient_code: '',
+                  class_or_dept: '',
+                  issue_date: todayIso(),
+                  reason: 'Official Request',
+                });
+                setDrawerMode('issue');
+              }}
+            >
+              {t('Issue Certificate', 'प्रमाणपत्र जारी करें')}
+            </VFButton>
+          </div>
+        )}
+      </VFPageToolbar>
+
+      {/* TAB 1: ISSUED REGISTRY */}
+      {tab === 'issued' && (
+        <div className="flex-1 min-h-0 rounded-[4px] border border-border bg-white overflow-y-auto no-scrollbar">
+          {issuedQuery.isPending ? (
+            <div className="p-4"><VFLoadingTable rows={5} cols={6} /></div>
+          ) : filteredIssued.length === 0 ? (
+            <div className="p-8">
+              <VFEmptyState
+                icon={<Award className="h-5 w-5" />}
+                title={t('No certificates issued yet', 'अभी कोई प्रमाणपत्र जारी नहीं हुआ')}
+                description={t('Issue a single certificate or use Bulk Issue for a full class / CSV.', 'एकल प्रमाणपत्र जारी करें या पूरी कक्षा के लिए थोक जारी उपयोग करें।')}
+              />
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="sticky top-0 bg-slate-50 border-b border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground z-10">
+                <tr>
+                  <th className="px-4 py-2.5">{t('Serial No.', 'सीरियल क्र.')}</th>
+                  <th className="px-4 py-2.5">{t('Recipient', 'प्राप्तकर्ता')}</th>
+                  <th className="px-4 py-2.5">{t('ID / Code', 'आईडी कोड')}</th>
+                  <th className="px-4 py-2.5">{t('Class', 'कक्षा')}</th>
+                  <th className="px-4 py-2.5">{t('Type', 'प्रकार')}</th>
+                  <th className="px-4 py-2.5">{t('Verify Hash', 'सत्यापन कोड')}</th>
+                  <th className="px-4 py-2.5">{t('Status', 'स्थिति')}</th>
+                  <th className="px-4 py-2.5 text-right">{t('Actions', 'कार्य')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredIssued.map((cert) => {
+                  const isRevoked = cert.status.toLowerCase() === 'revoked';
+                  return (
+                    <tr key={cert.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-4 py-2.5 font-mono font-bold text-foreground whitespace-nowrap">{cert.serial_number}</td>
+                      <td className="px-4 py-2.5 font-bold text-foreground">{cert.recipient_name}</td>
+                      <td className="px-4 py-2.5 font-mono text-muted-foreground whitespace-nowrap">{cert.recipient_code}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{cert.class_or_dept}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        <VFBadge variant="outline" className="rounded-[3px] text-[10px]">{cert.certificate_type}</VFBadge>
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                        {cert.verification_hash || '—'}
+                      </td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        <VFBadge variant={isRevoked ? 'danger' : 'success'} className="rounded-[3px] text-[10px]">
+                          {cert.status}
+                        </VFBadge>
+                      </td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <VFButton size="icon" variant="outline" className="h-7 w-7 rounded-[4px]" title={t('Preview', 'प्रीव्यू')} onClick={() => { setPreviewCert(cert); setDrawerMode('preview'); }}>
+                            <Eye className="h-3.5 w-3.5" />
+                          </VFButton>
+                          <VFButton size="icon" variant="outline" className="h-7 w-7 rounded-[4px]" title="PNG" onClick={() => void handleDownloadCertPng(cert)}>
+                            <Download className="h-3.5 w-3.5" />
+                          </VFButton>
+                          <VFButton size="icon" variant="outline" className="h-7 w-7 rounded-[4px]" title={t('Print PDF', 'प्रिंट PDF')} onClick={() => void handlePrintCert(cert)}>
+                            <Printer className="h-3.5 w-3.5" />
+                          </VFButton>
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            className={cn('h-7 rounded-[4px] text-[10px] font-bold', isRevoked ? 'text-emerald-700' : 'text-destructive')}
+                            onClick={() =>
+                              setConfirmState({
+                                title: isRevoked ? t('Re-issue Certificate?', 'पुनः जारी करें?') : t('Revoke Certificate?', 'प्रमाणपत्र रद्द करें?'),
+                                description: `${cert.serial_number} · ${cert.recipient_name}`,
+                                confirmLabel: isRevoked ? t('Restore', 'पुनः सक्रिय') : t('Revoke', 'रद्द करें'),
+                                onConfirm: () => statusMutation.mutate({ id: cert.id, status: isRevoked ? 'Issued' : 'Revoked' }),
+                              })
+                            }
+                          >
+                            {isRevoked ? <RotateCcw className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+                          </VFButton>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: DRAG-AND-DROP DESIGN STUDIO */}
+      {tab === 'studio' && (
+        <CertificateDesigner
+          schoolName={schoolName}
+          certificateTypes={CERTIFICATE_TYPES}
+          templates={templates}
+          activeTemplateId={activeTemplateId}
+          initialDesign={studioDesign}
+          initialMeta={studioMeta}
+          saving={saveTemplateMutation.isPending}
+          onSelectTemplate={(tmpl) => {
+            setActiveTemplateId(tmpl.id ?? null);
+            setStudioMeta({
+              code: tmpl.code,
+              title: tmpl.title,
+              certificate_type: tmpl.certificate_type,
+            });
+            setStudioDesign(
+              parseTemplateDesign(
+                tmpl.template_html,
+                (tmpl.design_lab_template_id as CertificatePresetId) || 'classic_gold',
+              ),
+            );
+          }}
+          onNewTemplate={() => {
+            setActiveTemplateId(null);
+            setStudioMeta({
+              code: `TMPL-${Date.now().toString().slice(-4)}`,
+              title: 'New Custom Certificate',
+              certificate_type: 'Bonafide',
+            });
+            setStudioDesign(createDefaultDesign('classic_gold'));
+          }}
+          onSaveTemplate={(payload) => saveTemplateMutation.mutate(payload)}
+          onDeleteTemplate={(id) =>
+            setConfirmState({
+              title: t('Delete Template?', 'टेम्पलेट हटाएँ?'),
+              description: studioMeta.title,
+              confirmLabel: t('Delete', 'हटाएँ'),
+              onConfirm: () => deleteTemplateMutation.mutate(id),
+            })
+          }
+        />
+      )}
+
+      {/* TAB 3: BULK ISSUE (CLASS / CSV) */}
+      {tab === 'bulk' && (
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+          <div className="lg:col-span-4 rounded-[4px] border border-border bg-white p-4 space-y-3 overflow-y-auto no-scrollbar">
+            <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
+              {t('Batch Settings', 'बैच सेटिंग्स')}
+            </p>
+            <VFSelect
+              label={t('Certificate Template', 'टेम्पलेट')}
+              value={bulkTemplateId}
+              onChange={(e) => {
+                const id = String(e.target.value);
+                setBulkTemplateId(id);
+                const found = templates.find((x) => x.id === id);
+                if (found) setBulkType(found.certificate_type);
+              }}
+              options={[
+                { value: '', label: t('Default Classic Design', 'डिफ़ॉल्ट क्लासिक डिज़ाइन') },
+                ...templates.map((tm) => ({ value: tm.id || '', label: `${tm.title} (${tm.certificate_type})` })),
+              ]}
+            />
+            <VFSelect
+              label={t('Certificate Type', 'प्रकार')}
+              value={bulkType}
+              onChange={(e) => setBulkType(String(e.target.value))}
+              options={CERTIFICATE_TYPES.map((ct) => ({ value: ct, label: ct }))}
+            />
+            <VFInput
+              type="date"
+              label={t('Issue Date', 'जारी तिथि')}
+              value={bulkDate}
+              onChange={(e) => setBulkDate(e.target.value)}
+            />
+            <VFInput
+              label={t('Reason / Purpose', 'उद्देश्य')}
+              value={bulkReason}
+              onChange={(e) => setBulkReason(e.target.value)}
+            />
+
+            <div className="pt-2 border-t border-border space-y-2">
+              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                {t('Recipient Source', 'प्राप्तकर्ता स्रोत')}
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setBulkSource('students')}
+                  className={cn(
+                    'h-8 rounded-[4px] border text-xs font-bold cursor-pointer',
+                    bulkSource === 'students' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-border text-muted-foreground',
+                  )}
+                >
+                  {t('Class Students', 'कक्षा छात्र')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkSource('csv')}
+                  className={cn(
+                    'h-8 rounded-[4px] border text-xs font-bold cursor-pointer',
+                    bulkSource === 'csv' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-border text-muted-foreground',
+                  )}
+                >
+                  CSV Upload
+                </button>
+              </div>
+            </div>
+
+            {bulkSource === 'csv' && (
+              <div className="space-y-2 pt-1">
+                <input ref={csvInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleCsvUpload} />
+                <VFButton variant="outline" size="sm" className="w-full h-8 rounded-[4px]" leftIcon={<Upload className="h-3.5 w-3.5" />} onClick={() => csvInputRef.current?.click()}>
+                  {t('Choose CSV File', 'CSV फ़ाइल चुनें')}
+                </VFButton>
+                <VFButton variant="ghost" size="sm" className="w-full h-7 rounded-[4px] text-[11px]" leftIcon={<FileSpreadsheet className="h-3.5 w-3.5" />} onClick={downloadSampleCsv}>
+                  {t('Download Sample CSV', 'नमूना CSV डाउनलोड करें')}
+                </VFButton>
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-border">
+              <VFButton
+                className="w-full h-9 rounded-[4px] font-bold"
+                disabled={bulkRecipients.length === 0 || bulkIssueMutation.isPending}
+                onClick={() => bulkIssueMutation.mutate(bulkRecipients)}
+              >
+                {bulkIssueMutation.isPending
+                  ? t('Issuing batch...', 'बैच जारी हो रहा है...')
+                  : `${t('Issue', 'जारी करें')} ${bulkRecipients.length} ${t('Certificates', 'प्रमाणपत्र')}`}
+              </VFButton>
+            </div>
+          </div>
+
+          <div className="lg:col-span-8 min-h-0 rounded-[4px] border border-border bg-white flex flex-col overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-50 border-b border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <span className="text-xs font-black text-foreground">
+                {bulkSource === 'students'
+                  ? `${t('Select Students', 'छात्र चुनें')} (${selectedStudentIds.length} ${t('selected', 'चयनित')})`
+                  : `${t('CSV Preview', 'CSV प्रीव्यू')} (${csvRecipients.length} ${t('rows', 'पंक्तियाँ')})`}
+              </span>
+              {bulkSource === 'students' && (
+                <div className="flex items-center gap-2">
+                  <select
+                    value={bulkClassFilter}
+                    onChange={(e) => setBulkClassFilter(e.target.value)}
+                    className="h-7 px-2 rounded-[3px] border border-border bg-white text-xs font-semibold"
+                  >
+                    <option value="ALL">{t('All Classes', 'सभी कक्षाएँ')}</option>
+                    {classOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                    onClick={() => setSelectedStudentIds(filteredBulkStudents.map((s) => s.id))}
+                  >
+                    {t('Select All', 'सभी चुनें')}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
+                    onClick={() => setSelectedStudentIds([])}
+                  >
+                    {t('Clear', 'हटाएँ')}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+              {bulkSource === 'students' ? (
+                filteredBulkStudents.length === 0 ? (
+                  <div className="p-8">
+                    <VFEmptyState title={t('No students found', 'कोई छात्र नहीं मिला')} description={t('No students match this class filter.', 'इस कक्षा में कोई छात्र नहीं है।')} />
+                  </div>
+                ) : (
+                  <table className="w-full text-left border-collapse text-xs">
+                    <tbody className="divide-y divide-border">
+                      {filteredBulkStudents.map((st) => {
+                        const checked = selectedStudentIds.includes(st.id);
+                        return (
+                          <tr key={st.id} className="hover:bg-slate-50">
+                            <td className="px-4 py-2 w-10">
+                              <VFCheckbox
+                                label=""
+                                checked={checked}
+                                onChange={() =>
+                                  setSelectedStudentIds((prev) =>
+                                    prev.includes(st.id) ? prev.filter((x) => x !== st.id) : [...prev, st.id],
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="px-2 py-2 font-bold text-foreground">{st.full_name}</td>
+                            <td className="px-2 py-2 font-mono text-muted-foreground">{st.admission_number}</td>
+                            <td className="px-4 py-2 text-right text-muted-foreground">{st.class_section_label || '—'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )
+              ) : csvRecipients.length === 0 ? (
+                <div className="p-8">
+                  <VFEmptyState
+                    icon={<FileSpreadsheet className="h-5 w-5" />}
+                    title={t('Upload a CSV file', 'CSV फ़ाइल अपलोड करें')}
+                    description={t('Columns: name, code, class (first row header optional).', 'कॉलम: name, code, class।')}
+                  />
+                </div>
+              ) : (
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="sticky top-0 bg-slate-50 border-b border-border text-[10px] font-bold uppercase text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-2">{t('Name', 'नाम')}</th>
+                      <th className="px-4 py-2">{t('Code / ID', 'कोड')}</th>
+                      <th className="px-4 py-2">{t('Class / Dept', 'कक्षा')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {csvRecipients.map((r, idx) => (
+                      <tr key={idx}>
+                        <td className="px-4 py-2 font-bold text-foreground">{r.recipient_name}</td>
+                        <td className="px-4 py-2 font-mono text-muted-foreground">{r.recipient_code}</td>
+                        <td className="px-4 py-2 text-muted-foreground">{r.class_or_dept}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: VERIFY CERTIFICATE */}
+      {tab === 'verify' && (
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar flex items-start justify-center p-4">
+          <div className="w-full max-w-xl rounded-[4px] border border-border bg-white p-6 space-y-5">
+            <div className="space-y-1">
+              <h3 className="text-base font-black text-foreground flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-primary" />
+                {t('Certificate Authenticity Verification', 'प्रमाणपत्र प्रामाणिकता सत्यापन')}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'Enter any Serial Number (e.g. BONA-2026-0001) or Verification Hash (VF-...) issued by this institution.',
+                  'इस संस्थान द्वारा जारी सीरियल नंबर या सत्यापन हैश (VF-...) दर्ज करें।',
+                )}
+              </p>
+            </div>
+
+            <form onSubmit={(e) => void handleVerifySubmit(e)} className="flex gap-2">
+              <VFInput
+                value={verifyCode}
+                onChange={(e) => setVerifyCode(e.target.value)}
+                placeholder="BONA-2026-0001 / VF-XXXXXXXX"
+                className="font-mono text-xs flex-1"
+              />
+              <VFButton type="submit" size="sm" className="h-9 rounded-[4px] font-bold" disabled={verifying || !verifyCode.trim()}>
+                {verifying ? t('Checking...', 'जाँच रहा है...') : t('Verify', 'सत्यापित करें')}
+              </VFButton>
+            </form>
+
+            {verifyResult?.checked && (
+              !verifyResult.data ? (
+                <div className="p-4 rounded-[4px] border border-red-200 bg-red-50 flex items-center gap-3 text-xs text-red-800">
+                  <XCircle className="h-5 w-5 shrink-0" />
+                  <div>
+                    <p className="font-black">{t('Certificate Not Found', 'प्रमाणपत्र नहीं मिला')}</p>
+                    <p>{t('No matching record exists in this school registry.', 'इस विद्यालय रजिस्टर में कोई मेल खाता रिकॉर्ड नहीं मिला।')}</p>
+                  </div>
+                </div>
+              ) : verifyResult.is_revoked ? (
+                <div className="p-4 rounded-[4px] border border-amber-300 bg-amber-50 space-y-2 text-xs text-amber-900">
+                  <div className="flex items-center gap-2 font-black">
+                    <XCircle className="h-5 w-5 text-amber-700" />
+                    {t('REVOKED CERTIFICATE', 'रद्द किया गया प्रमाणपत्र')}
+                  </div>
+                  <p>{verifyResult.data.serial_number} · {verifyResult.data.recipient_name}</p>
+                </div>
+              ) : (
+                <div className="p-4 rounded-[4px] border border-emerald-300 bg-emerald-50/70 space-y-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-emerald-800 font-black">
+                      <CheckCircle2 className="h-5 w-5" />
+                      {t('VALID & AUTHENTIC', 'मान्य एवं प्रामाणिक')}
+                    </div>
+                    <VFBadge variant="success" className="rounded-[3px] font-mono text-[10px]">
+                      {verifyResult.data.verification_hash}
+                    </VFBadge>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 pt-2 border-t border-emerald-200">
+                    <div className="space-y-1">
+                      <p className="font-black text-sm text-foreground">{verifyResult.data.recipient_name}</p>
+                      <p className="font-mono text-muted-foreground">{verifyResult.data.recipient_code} · {verifyResult.data.class_or_dept}</p>
+                      <p className="text-foreground"><strong>{verifyResult.data.certificate_type}</strong> · {verifyResult.data.serial_number}</p>
+                      <p className="text-muted-foreground">{t('Issued:', 'जारी तिथि:')} {verifyResult.data.issue_date}</p>
+                    </div>
+                    <VerificationCodeSvg code={verifyResult.data.verification_hash || verifyResult.data.serial_number} size={74} />
+                  </div>
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SINGLE REUSED DRAWER: Issue Single / Preview High-Res Certificate */}
       <VFDrawer
-        isOpen={Boolean(previewCert)}
-        onClose={() => setPreviewCert(null)}
-        title={t('Printable Certificate Preview', 'प्रिंट योग्य प्रमाणपत्र पूर्वावलोकन')}
-        bodyClassName="p-4 sm:p-5 space-y-3"
-        description={
-          previewCert
-            ? `${previewCert.serial_number} · ${previewCert.certificate_type}`
-            : undefined
+        isOpen={drawerMode !== null}
+        onClose={() => setDrawerMode(null)}
+        title={
+          drawerMode === 'issue'
+            ? t('Issue Official Certificate', 'आधिकारिक प्रमाणपत्र जारी करें')
+            : previewCert
+              ? `${previewCert.certificate_type} — ${previewCert.serial_number}`
+              : ''
         }
-        className="max-w-3xl"
+        className={drawerMode === 'preview' ? 'max-w-3xl' : 'max-w-lg'}
         footerActions={
-          previewCert ? (
-            <div className="flex items-center justify-end gap-2">
-              <VFButton variant="outline" onClick={() => setPreviewCert(null)}>
-                {t('Close', 'बंद करें')}
+          drawerMode === 'issue' ? (
+            <div className="flex justify-end gap-2 w-full">
+              <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={() => setDrawerMode(null)}>
+                {t('Cancel', 'रद्द करें')}
               </VFButton>
               <VFButton
-                leftIcon={<Printer size={14} />}
-                onClick={() => handlePrintCertificate(previewCert)}
+                size="sm"
+                type="submit"
+                form="cert-issue-single-form"
+                className="rounded-[4px] font-bold"
+                disabled={issueSingleMutation.isPending}
               >
-                {t('Print Certificate', 'प्रमाणपत्र प्रिंट करें')}
+                {issueSingleMutation.isPending ? t('Issuing...', 'जारी हो रहा है...') : t('Issue & Preview', 'जारी करें व देखें')}
+              </VFButton>
+            </div>
+          ) : drawerMode === 'preview' && previewCert ? (
+            <div className="flex items-center justify-end gap-2 w-full">
+              <VFButton variant="outline" size="sm" className="rounded-[4px]" leftIcon={<Download className="h-3.5 w-3.5" />} onClick={() => void handleDownloadCertPng(previewCert)}>
+                {t('Download PNG', 'PNG डाउनलोड')}
+              </VFButton>
+              <VFButton size="sm" className="rounded-[4px] font-bold" leftIcon={<Printer className="h-3.5 w-3.5" />} onClick={() => void handlePrintCert(previewCert)}>
+                {t('Print A4 PDF', 'A4 PDF प्रिंट')}
               </VFButton>
             </div>
           ) : undefined
         }
       >
-        {previewCert && (
-          <div className="rounded-[4px] border-2 border-slate-800 bg-white p-6 text-slate-900 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 text-xs text-slate-600">
-              <span>
-                {t('Serial No:', 'सीरियल क्र.:')}{' '}
-                <strong className="font-mono text-slate-900">{previewCert.serial_number}</strong>
-              </span>
-              <span>
-                {t('Status:', 'स्थिति:')}{' '}
-                <strong className="text-slate-900">{previewCert.status}</strong>
-              </span>
-              <span>
-                {t('Issue Date:', 'जारी तिथि:')}{' '}
-                <strong className="text-slate-900">{formatDate(previewCert.issue_date)}</strong>
-              </span>
+        {drawerMode === 'issue' && (
+          <form
+            id="cert-issue-single-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!issueForm.recipient_name.trim() || !issueForm.recipient_code.trim()) return;
+              issueSingleMutation.mutate();
+            }}
+            className="space-y-3"
+          >
+            <VFSelect
+              label={t('Select Student (Optional)', 'छात्र चुनें (वैकल्पिक)')}
+              value={issueForm.student_id}
+              onChange={(e) => {
+                const sid = String(e.target.value);
+                const s = students.find((x) => x.id === sid);
+                setIssueForm((prev) => ({
+                  ...prev,
+                  student_id: sid,
+                  recipient_name: s?.full_name || prev.recipient_name,
+                  recipient_code: s?.admission_number || prev.recipient_code,
+                  class_or_dept: s?.class_section_label || prev.class_or_dept,
+                }));
+              }}
+              options={[
+                { value: '', label: t('-- Manual Entry --', '-- स्वयं भरें --') },
+                ...students.map((s) => ({
+                  value: s.id,
+                  label: `${s.full_name} (${s.admission_number})`,
+                })),
+              ]}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <VFSelect
+                label={t('Certificate Type', 'प्रकार')}
+                value={issueForm.certificate_type}
+                onChange={(e) => {
+                  const ct = String(e.target.value);
+                  setIssueForm((prev) => ({ ...prev, certificate_type: ct, serial_number: makeSerial(ct) }));
+                }}
+                options={CERTIFICATE_TYPES.map((ct) => ({ value: ct, label: ct }))}
+              />
+              <VFInput
+                label={t('Serial Number', 'सीरियल क्रमांक')}
+                value={issueForm.serial_number}
+                onChange={(e) => setIssueForm((p) => ({ ...p, serial_number: e.target.value }))}
+                className="font-mono"
+              />
             </div>
-
-            <div className="text-center space-y-2">
-              <h2 className="text-xl font-extrabold uppercase tracking-wide text-slate-900">
-                {schoolName}
-              </h2>
-              <div className="inline-block rounded-[4px] border border-slate-900 px-4 py-1 text-xs font-bold uppercase tracking-widest">
-                {previewCert.certificate_type} {t('Certificate', 'प्रमाणपत्र')}
-              </div>
+            <VFInput
+              label={t('Recipient Name *', 'प्राप्तकर्ता का नाम *')}
+              value={issueForm.recipient_name}
+              onChange={(e) => setIssueForm((p) => ({ ...p, recipient_name: e.target.value }))}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <VFInput
+                label={t('ID / Admission No. *', 'आईडी / प्रवेश क्र. *')}
+                value={issueForm.recipient_code}
+                onChange={(e) => setIssueForm((p) => ({ ...p, recipient_code: e.target.value }))}
+                className="font-mono"
+              />
+              <VFInput
+                label={t('Class / Dept', 'कक्षा / विभाग')}
+                value={issueForm.class_or_dept}
+                onChange={(e) => setIssueForm((p) => ({ ...p, class_or_dept: e.target.value }))}
+              />
             </div>
+            <VFInput
+              type="date"
+              label={t('Issue Date', 'जारी तिथि')}
+              value={issueForm.issue_date}
+              onChange={(e) => setIssueForm((p) => ({ ...p, issue_date: e.target.value }))}
+            />
+            <VFInput
+              label={t('Reason / Purpose', 'उद्देश्य')}
+              value={issueForm.reason}
+              onChange={(e) => setIssueForm((p) => ({ ...p, reason: e.target.value }))}
+            />
+          </form>
+        )}
 
-            <p className="text-center text-sm leading-7 text-slate-800 px-2">{previewBodyText}</p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-y border-slate-200 py-3 text-xs">
-              <div>
-                <div className="uppercase text-slate-500 font-semibold">
-                  {t('Recipient Name', 'प्राप्तकर्ता का नाम')}
-                </div>
-                <div className="font-bold text-slate-900 mt-0.5">{previewCert.recipient_name}</div>
-              </div>
-              <div>
-                <div className="uppercase text-slate-500 font-semibold">
-                  {t('Admission / ID Code', 'प्रवेश / पहचान क्रमांक')}
-                </div>
-                <div className="font-bold text-slate-900 mt-0.5">{previewCert.recipient_code}</div>
-              </div>
-              <div>
-                <div className="uppercase text-slate-500 font-semibold">
-                  {t('Class / Department', 'कक्षा / विभाग')}
-                </div>
-                <div className="font-bold text-slate-900 mt-0.5">{previewCert.class_or_dept}</div>
-              </div>
+        {drawerMode === 'preview' && previewCert && (
+          <div className="space-y-3">
+            <div className="rounded-[4px] border border-border bg-slate-100 p-3 flex items-center justify-center min-h-[280px]">
+              {previewPngUrl ? (
+                <img src={previewPngUrl} alt={previewCert.serial_number} className="w-full h-auto rounded-[2px] shadow-sm border border-slate-300" />
+              ) : (
+                <p className="text-xs text-muted-foreground">{t('Rendering high-resolution certificate...', 'उच्च-गुणवत्ता प्रमाणपत्र तैयार हो रहा है...')}</p>
+              )}
             </div>
-
-            <div className="flex flex-wrap items-end justify-between gap-4 pt-6 text-xs text-slate-600">
-              <div className="space-y-1">
-                <div>
-                  {t('Verification Hash:', 'सत्यापन हैश:')}{' '}
-                  <code className="font-mono text-slate-800">
-                    {previewCert.verification_hash || previewCert.id}
-                  </code>
-                </div>
-                <div>
-                  {t('Purpose:', 'उद्देश्य:')} {previewCert.reason || 'Official Request'}
-                </div>
-              </div>
-              <div className="border-t border-slate-400 pt-1.5 min-w-[180px] text-center font-semibold text-slate-800">
-                {t('Principal / Authorized Signatory', 'प्राचार्य / अधिकृत हस्ताक्षरकर्ता')}
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
+              <span className="font-mono text-muted-foreground">
+                {t('Verification Hash:', 'सत्यापन हैश:')} <strong className="text-foreground">{previewCert.verification_hash || '—'}</strong>
+              </span>
+              <VFBadge variant={previewCert.status.toLowerCase() === 'revoked' ? 'danger' : 'success'} className="rounded-[3px] text-[10px]">
+                {previewCert.status}
+              </VFBadge>
             </div>
           </div>
         )}
       </VFDrawer>
-      </div>
+
+      {/* Confirmation Modal */}
+      <VFConfirmDialog
+        isOpen={Boolean(confirmState)}
+        onClose={() => setConfirmState(null)}
+        title={confirmState?.title || ''}
+        description={confirmState?.description || ''}
+        confirmLabel={confirmState?.confirmLabel || t('Confirm', 'पुष्टि करें')}
+        cancelLabel={t('Cancel', 'रद्द करें')}
+        onConfirm={() => confirmState?.onConfirm()}
+      />
     </VFPageContainer>
   );
 }

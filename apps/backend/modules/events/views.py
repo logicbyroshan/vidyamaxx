@@ -1,6 +1,10 @@
-from django.shortcuts import get_object_or_404
+import hashlib
+import re
 from django.db import transaction
+from django.db.models import Q
 from django.db.models.deletion import ProtectedError
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -255,6 +259,135 @@ IssuedCertificateListCreateView = _make_list_create_view(
 IssuedCertificateDetailView = _make_detail_view(
     IssuedCertificate, IssuedCertificateSerializer, WorkDivision.DOCUMENTS_CERTIFICATES
 )
+
+
+class BulkRecipientSerializer(serializers.Serializer):
+    recipient_name = serializers.CharField(max_length=150)
+    recipient_code = serializers.CharField(max_length=50)
+    class_or_dept = serializers.CharField(max_length=60, required=False, allow_blank=True, default="—")
+
+
+class BulkIssueCertificateSerializer(serializers.Serializer):
+    certificate_type = serializers.CharField(max_length=50, default="Bonafide")
+    issue_date = serializers.DateField(required=False, default=timezone.localdate)
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="Official Request")
+    serial_prefix = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    recipients = BulkRecipientSerializer(many=True, allow_empty=False, max_length=250)
+
+
+def _compute_verification_hash(school_id, serial_number: str, recipient_code: str) -> str:
+    raw = f"{school_id}:{serial_number}:{recipient_code}".encode("utf-8")
+    digest = hashlib.sha256(raw).hexdigest().upper()[:10]
+    return f"VF-{digest}"
+
+
+class CertificateBulkIssueView(APIView):
+    """Bulk-issue serial-numbered, SHA-256 hashed certificates atomically (Class / CSV)."""
+
+    work_division = WorkDivision.DOCUMENTS_CERTIFICATES
+    permission_classes = [HasWorkDivisionAccess]
+
+    @extend_schema(operation_id="v1_operations_certificate_bulk_issue", request=BulkIssueCertificateSerializer)
+    @transaction.atomic
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        serializer = BulkIssueCertificateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        cert_type = data["certificate_type"].strip() or "Bonafide"
+        issue_date = data["issue_date"] or timezone.localdate()
+        reason = (data.get("reason") or "Official Request").strip() or "Official Request"
+        prefix_raw = data.get("serial_prefix") or cert_type
+        prefix = re.sub(r"[^A-Za-z0-9]+", "", prefix_raw).upper()[:6] or "CERT"
+        year = issue_date.year
+
+        branch = getattr(request, "branch", None)
+        existing_serials = set(
+            IssuedCertificate.objects.for_school(request.school.id)
+            .filter(serial_number__startswith=f"{prefix}-{year}-")
+            .values_list("serial_number", flat=True)
+        )
+        next_seq = 1
+        for sn in existing_serials:
+            tail = sn.rsplit("-", 1)[-1]
+            if tail.isdigit():
+                next_seq = max(next_seq, int(tail) + 1)
+
+        created = []
+        for rec in data["recipients"]:
+            rec_name = rec["recipient_name"].strip()
+            rec_code = rec["recipient_code"].strip()
+            cls_dept = (rec.get("class_or_dept") or "—").strip() or "—"
+            if not rec_name or not rec_code:
+                continue
+
+            serial = f"{prefix}-{year}-{next_seq:04d}"
+            while serial in existing_serials:
+                next_seq += 1
+                serial = f"{prefix}-{year}-{next_seq:04d}"
+            existing_serials.add(serial)
+            next_seq += 1
+
+            v_hash = _compute_verification_hash(request.school.id, serial, rec_code)
+            created.append(
+                IssuedCertificate.objects.create(
+                    school=request.school,
+                    branch=branch,
+                    created_by_id=membership.user_id,
+                    serial_number=serial,
+                    certificate_type=cert_type,
+                    recipient_code=rec_code,
+                    recipient_name=rec_name,
+                    class_or_dept=cls_dept,
+                    issue_date=issue_date,
+                    reason=reason,
+                    verification_hash=v_hash,
+                    status="Issued",
+                )
+            )
+
+        payload = IssuedCertificateSerializer(created, many=True).data
+        return Response(
+            {"success": True, "created_count": len(created), "data": payload},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class CertificateVerifyView(APIView):
+    """Verify an issued certificate by serial number or verification hash within active school scope."""
+
+    work_division = WorkDivision.DOCUMENTS_CERTIFICATES
+    permission_classes = [HasWorkDivisionAccess]
+
+    @extend_schema(operation_id="v1_operations_certificate_verify")
+    def get(self, request):
+        resolve_user_tenant_context(request, require_school=True)
+        code = (request.query_params.get("code") or "").strip()
+        if not code:
+            return Response(
+                {"success": False, "verified": False, "is_revoked": False, "data": None, "message": "Verification code is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        cert = (
+            IssuedCertificate.objects.for_school(request.school.id)
+            .for_branch(getattr(request.branch, "id", None))
+            .filter(Q(serial_number__iexact=code) | Q(verification_hash__iexact=code))
+            .first()
+        )
+        if not cert:
+            return Response({"success": True, "verified": False, "is_revoked": False, "data": None})
+
+        is_revoked = cert.status.lower() == "revoked"
+        return Response(
+            {
+                "success": True,
+                "verified": not is_revoked,
+                "is_revoked": is_revoked,
+                "data": IssuedCertificateSerializer(cert).data,
+            }
+        )
 ComplianceDocumentListCreateView = _make_list_create_view(
     ComplianceDocumentRecord, ComplianceDocumentSerializer, WorkDivision.DOCUMENTS_CERTIFICATES
 )
