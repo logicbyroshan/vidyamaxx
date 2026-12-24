@@ -81,7 +81,7 @@ export function VFTableHeaderCell({
     <th
       style={mergedStyle}
       className={cn(
-        "px-2.5 sm:px-3 py-2 sm:py-2.5 font-bold text-[11px] sm:text-xs text-slate-600 uppercase tracking-wider select-none whitespace-nowrap bg-slate-50/95 backdrop-blur-md",
+        "px-3 py-2.5 font-bold text-[11px] text-slate-600 uppercase tracking-wider select-none whitespace-nowrap bg-slate-50/95 backdrop-blur-md",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
@@ -144,7 +144,7 @@ export function VFTableCell({
       style={mergedStyle}
       title={computedTitle}
       className={cn(
-        "px-2.5 sm:px-3 py-2 sm:py-2.5 align-middle text-foreground whitespace-nowrap text-xs sm:text-[13px] font-semibold",
+        "px-3 py-2.5 align-middle text-slate-700 whitespace-nowrap text-xs font-medium",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
@@ -189,6 +189,7 @@ export interface ColumnDef<T> {
   width?: string | number;
   truncate?: boolean;
   align?: 'left' | 'center' | 'right' | string;
+  defaultVisible?: boolean;
 }
 
 export interface VFDataTableProps<T> {
@@ -234,8 +235,8 @@ export function VFDataTable<T extends Record<string, any>>({
 }: VFDataTableProps<T>) {
   const [sorting, setSorting] = React.useState<Array<{ id: string; desc: boolean }>>([]);
   const [globalFilter, setGlobalFilter] = React.useState("");
-  const [visibleColumns, setVisibleColumns] = React.useState<string[]>(
-    columns.map((c) => String(c.accessorKey))
+  const [visibleColumns, setVisibleColumns] = React.useState<string[]>(() =>
+    columns.filter((c) => c.defaultVisible !== false).map((c) => String(c.accessorKey))
   );
   const [showColumnDropdown, setShowColumnDropdown] = React.useState(false);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
@@ -338,8 +339,8 @@ export function VFDataTable<T extends Record<string, any>>({
                     Columns ({activeColumns.length}/{columns.length})
                   </VFButton>
                   {showColumnDropdown && (
-                    <div className="absolute right-0 mt-2 w-56 bg-card border border-border rounded-[4px] shadow-2xl z-30 p-1.5 space-y-1 animate-scale-in">
-                      <span className="block text-xs font-black text-muted-foreground uppercase tracking-wider px-2.5 py-1 select-none">
+                    <div className="absolute right-0 mt-1.5 w-56 max-h-72 overflow-y-auto no-scrollbar bg-card border border-border rounded-[4px] shadow-xl z-30 p-1.5 space-y-0.5 animate-scale-in">
+                      <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider px-2 py-1 select-none">
                         Visible Columns
                       </span>
                       {columns.map((c) => {
@@ -348,7 +349,7 @@ export function VFDataTable<T extends Record<string, any>>({
                         return (
                           <label
                             key={key}
-                            className="flex items-center gap-2 px-2 py-1.5 hover:bg-muted rounded-[3px] text-sm text-foreground cursor-pointer select-none font-semibold transition-colors"
+                            className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-100 rounded-[3px] text-xs text-slate-800 cursor-pointer select-none font-medium transition-colors"
                           >
                             <input
                               type="checkbox"

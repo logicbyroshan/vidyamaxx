@@ -1607,7 +1607,7 @@ function StudentsPage() {
       cell: (r: any) => (
         <button
           onClick={() => openStudentDrawer(r)}
-          className="text-left font-bold text-foreground hover:underline cursor-pointer tracking-tight text-xs sm:text-sm max-w-[180px] sm:max-w-[220px] truncate block"
+          className="text-left text-xs font-semibold text-slate-900 hover:underline cursor-pointer max-w-[200px] truncate block"
           title={r.name}
         >
           {r.name}
@@ -1618,7 +1618,7 @@ function StudentsPage() {
       header: t('col.admNo'),
       accessorKey: 'admNo',
       cell: (r: any) => (
-        <span className="font-mono font-semibold text-foreground/90 text-sm">
+        <span className="font-mono text-xs font-medium text-slate-700">
           {r.admNo}
         </span>
       ),
@@ -1627,31 +1627,43 @@ function StudentsPage() {
       header: t('col.class'),
       accessorKey: 'class',
       cell: (r: any) => (
-        <span className="font-medium text-foreground text-sm">
-          {r.class} · Sec {r.section}
-        </span>
+        <span className="text-xs font-medium text-slate-800">{r.class}</span>
+      ),
+    },
+    {
+      header: isHindi ? 'सेक्शन' : 'Section',
+      accessorKey: 'section',
+      align: 'center',
+      cell: (r: any) => (
+        <span className="font-mono text-xs font-medium text-slate-700">{r.section || '—'}</span>
       ),
     },
     {
       header: t('col.roll'),
       accessorKey: 'roll',
       align: 'center',
-      cell: (r: any) => <span className="font-mono text-muted-foreground text-sm">{r.roll}</span>,
+      cell: (r: any) => <span className="font-mono text-xs text-slate-700">{r.roll}</span>,
     },
     {
       header: t('col.house'),
       accessorKey: 'house',
+      defaultVisible: false,
       align: 'center',
       cell: (r: any) => (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-xs font-semibold bg-muted/60 text-muted-foreground border border-border">
-          {r.house}
-        </span>
+        <span className="text-xs text-slate-700">{r.house || '—'}</span>
       ),
     },
     {
-      header: isHindi ? 'गार्जियन फोन' : 'Guardian Phone',
+      header: isHindi ? 'अभिभावक नाम' : 'Guardian Name',
+      accessorKey: 'guardian',
+      defaultVisible: false,
+      cell: (r: any) => <span className="text-xs text-slate-700">{r.guardian || '—'}</span>,
+    },
+    {
+      header: isHindi ? 'अभिभावक फोन' : 'Guardian Phone',
       accessorKey: 'phone',
-      cell: (r: any) => <span className="text-muted-foreground font-mono text-sm">{r.phone}</span>,
+      defaultVisible: false,
+      cell: (r: any) => <span className="font-mono text-xs text-slate-700">{r.phone || '—'}</span>,
     },
     {
       header: t('col.status'),
