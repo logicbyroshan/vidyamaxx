@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFPageContainer, VFPageToolbar } from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 
@@ -105,23 +105,30 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
     download.reset();
   }
   return (
-    <VFPageContainer className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">{t('Family forms', 'परिवार प्रपत्र')}</h1>
-        <div className="flex gap-2">
+    <VFPageContainer className="space-y-3">
+      <VFPageToolbar>
+        <div />
+        <div className="flex items-center gap-2">
           <VFButton
             variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
             onClick={() => void cache.invalidateQueries({ queryKey: key })}
           >
             {t('Refresh', 'रीफ़्रेश')}
           </VFButton>
           {admin && (
-            <VFButton disabled={save.isPending} onClick={() => open('')}>
+            <VFButton
+              size="sm"
+              className="h-8 rounded-[4px] font-bold"
+              disabled={save.isPending}
+              onClick={() => open('')}
+            >
               {t('New form', 'नया प्रपत्र')}
             </VFButton>
           )}
         </div>
-      </div>
+      </VFPageToolbar>
       {(forms.isError || save.isError || download.isError || results.isError) && (
         <p role="alert" className="text-destructive">
           {t(

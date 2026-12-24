@@ -6,6 +6,7 @@ import {
   VFButton,
   VFCard,
   VFPageContainer,
+  VFPageToolbar,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -1381,28 +1382,19 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
   ];
 
   return (
-    <VFPageContainer className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">
-            {tr('Double-Entry Accounting', 'दोहरी प्रविष्टि लेखांकन')}
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            {tr(
-              'Balanced journal entries, reversals, general ledger, trial balance, close periods, and financial statements scoped to your active branch.',
-              'आपकी सक्रिय शाखा के लिए संतुलित जर्नल, प्रति-प्रविष्टि, खाता बही, तलपट, समापन अवधियाँ और वित्तीय विवरण।',
-            )}
-          </p>
-        </div>
+    <VFPageContainer className="space-y-3">
+      <VFPageToolbar>
+        <div />
         <VFButton
           variant="outline"
           size="sm"
+          className="h-8 rounded-[4px]"
           leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           onClick={invalidateAll}
         >
           {tr('Refresh', 'रीलोड')}
         </VFButton>
-      </header>
+      </VFPageToolbar>
 
       {feedback && (
         <div

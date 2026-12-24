@@ -92,17 +92,13 @@ export function FamilyDashboard() {
   }
 
   return (
-    <VFPageContainer className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-bold">{membership?.user_type === 'PARENT'
-            ? (hi ? 'अभिभावक डैशबोर्ड' : 'Parent dashboard')
-            : (hi ? 'विद्यार्थी डैशबोर्ड' : 'Student dashboard')}</h1>
-          <div
-            role="tablist"
-            aria-label={hi ? 'पोर्टल अनुभाग' : 'Portal sections'}
-            className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-card p-0.5 h-9"
-          >
+    <VFPageContainer className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label={hi ? 'पोर्टल अनुभाग' : 'Portal sections'}
+          className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-card p-0.5 h-8"
+        >
             <button
               type="button"
               role="tab"
@@ -132,7 +128,6 @@ export function FamilyDashboard() {
               <span>{hi ? 'चर्चा मंच' : 'Discussion Board'}</span>
             </button>
           </div>
-        </div>
         <div className="flex items-center gap-2">
           {activeTab === 'overview' && data && data.children.length > 1 && (
             <VFSelect

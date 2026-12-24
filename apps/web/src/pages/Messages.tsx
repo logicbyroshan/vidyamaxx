@@ -48,26 +48,7 @@ function MessagesWorkspace({ scope, userType }: { scope: string; userType: strin
   const [activeTab, setActiveTab] = useState<string>(canUseInbox ? 'inbox' : 'preferences');
 
   return (
-    <VFPageContainer className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">
-            {t('Messages & Notification Preferences', 'संदेश और सूचना प्राथमिकताएँ')}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {isAdmin
-              ? t(
-                  'Private conversations with families and your personal channel consent settings.',
-                  'परिवारों के साथ निजी बातचीत और आपकी व्यक्तिगत सूचना सहमति सेटिंग्स।',
-                )
-              : t(
-                  'Private messages with your school and explicit notification channel consent controls.',
-                  'अपने स्कूल के साथ निजी संदेश और स्पष्ट सूचना माध्यम सहमति नियंत्रण।',
-                )}
-          </p>
-        </div>
-      </div>
-
+    <VFPageContainer className="space-y-3">
       <VFTabs
         variant="underline"
         activeTabId={canUseInbox ? activeTab : 'preferences'}

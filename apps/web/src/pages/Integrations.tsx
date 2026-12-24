@@ -13,7 +13,7 @@ import {
   VFEmptyState,
   VFLoadingTable,
   VFPageContainer,
-  VFPageHeader,
+  VFPageToolbar,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -551,26 +551,25 @@ export default function Integrations() {
   return (
     <VFPageContainer className="overflow-hidden">
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
-      <VFPageHeader
-        title={t('nav.integrations')}
-        description={
-          hi
-            ? `${school?.name ? `${school.name} · ` : ''}पेमेंट गेटवे और बायोमेट्रिक हार्डवेयर एकीकरण की सुरक्षित रीड-ओनली स्थिति व रिकॉर्ड`
-            : `${school?.name ? `${school.name} · ` : ''}Read-only status and live operational records for payment gateway & biometric integrations`
-        }
-        actions={
-          <VFButton
-            variant="outline"
-            size="sm"
-            onClick={handleRefreshAll}
-            disabled={isRefreshing}
-            className="rounded-[4px]"
-          >
-            <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            {hi ? 'रीफ्रेश करें' : 'Refresh'}
-          </VFButton>
-        }
-      />
+      <VFPageToolbar>
+        <div className="flex items-center gap-2 min-w-0">
+          {school?.name && (
+            <span className="text-xs font-semibold text-muted-foreground truncate">
+              {school.name}
+            </span>
+          )}
+        </div>
+        <VFButton
+          variant="outline"
+          size="sm"
+          onClick={handleRefreshAll}
+          disabled={isRefreshing}
+          className="h-8 rounded-[4px]"
+        >
+          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+          {hi ? 'रीफ्रेश करें' : 'Refresh'}
+        </VFButton>
+      </VFPageToolbar>
 
       <div className="flex items-start gap-3 rounded-[4px] border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
         <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
