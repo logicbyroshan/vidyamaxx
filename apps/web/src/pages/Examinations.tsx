@@ -7,6 +7,7 @@ import {
   VFButton,
   VFCard,
   VFConfirmDialog,
+  VFDatePicker,
   VFEmptyState,
   VFInput,
   VFPageContainer,
@@ -555,8 +556,14 @@ function MarksEntryWorkspace() {
             <VFInput label={t('Exam Name', 'परीक्षा का नाम')} value={cycleName} onChange={(e) => setCycleName(e.target.value)} placeholder="Term 1 Exam" />
             <VFInput label={t('Term', 'सत्र')} value={cycleTerm} onChange={(e) => setCycleTerm(e.target.value)} />
             <VFInput label={t('Weight %', 'भारिता %')} type="number" value={cycleWeightage} onChange={(e) => setCycleWeightage(e.target.value)} />
-            <VFInput label={t('Start', 'आरंभ')} type="date" value={cycleStart} onChange={(e) => setCycleStart(e.target.value)} />
-            <VFInput label={t('End', 'समाप्ति')} type="date" value={cycleEnd} onChange={(e) => setCycleEnd(e.target.value)} />
+            <div className="space-y-1">
+              <span className="block text-xs font-semibold text-foreground">{t('Start', 'आरंभ')}</span>
+              <VFDatePicker value={cycleStart} onChange={(e) => setCycleStart(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <span className="block text-xs font-semibold text-foreground">{t('End', 'समाप्ति')}</span>
+              <VFDatePicker value={cycleEnd} onChange={(e) => setCycleEnd(e.target.value)} />
+            </div>
             <div className="col-span-2 md:col-span-6 flex justify-end">
               <VFButton type="submit" size="sm" isLoading={createCycleMutation.isPending}>
                 {t('Create Exam Cycle', 'परीक्षा बनाएं')}

@@ -9,12 +9,10 @@ import {
   VFDrawer,
   VFInput,
   VFSelect,
-  VFStatCard,
+  VFDatePicker,
   cn,
 } from '@vidyafloww/ui';
 import {
-  Users,
-  Sparkles,
   UserCheck,
   Plus,
   Download,
@@ -30,7 +28,6 @@ import {
   Printer,
   Camera,
   Calendar,
-  Clock,
   Receipt,
   ShieldCheck,
 } from 'lucide-react';
@@ -1070,55 +1067,10 @@ function StaffPage() {
     },
   ];
 
-  const activeStaffCount = staffList.filter((s) => s.status === 'Active').length;
-  const onLeaveCount = staffList.filter((s) => s.status === 'On Leave').length;
-  const activePct = staffList.length > 0 ? ((activeStaffCount / staffList.length) * 100).toFixed(1) : '0.0';
-  const avgWeeklyLoad =
-    staffList.length > 0
-      ? (staffList.reduce((acc, s) => acc + (Number(s.weeklyPeriods) || 0), 0) / staffList.length).toFixed(1)
-      : '0.0';
-  const uniqueDeptsCount = new Set(staffList.map((s) => s.department).filter(Boolean)).size;
-
   return (
     <VFPageContainer className="overflow-hidden">
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 sm:space-y-3.5 lg:space-y-4">
-      {/* 1. TOP METRIC KPI SUMMARY CARDS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4 shrink-0">
-        <VFStatCard
-          title={isHindi ? 'टोटल फैकल्टी' : 'Faculty Strength'}
-          value={`${staffList.length} ${isHindi ? 'शिक्षक' : 'Teachers'}`}
-          icon={<Users className="h-5 w-5" />}
-          trend="up"
-          trendLabel={`${uniqueDeptsCount} Active Department${uniqueDeptsCount === 1 ? '' : 's'}`}
-          accentColor="blue"
-        />
-        <VFStatCard
-          title={isHindi ? 'आज प्रेजेंट' : "Today's Present"}
-          value={`${activeStaffCount} Present`}
-          icon={<UserCheck className="h-5 w-5" />}
-          trend={activeStaffCount === staffList.length ? 'up' : 'neutral'}
-          trendLabel={`${activePct}% Active Coverage`}
-          accentColor="emerald"
-        />
-        <VFStatCard
-          title={isHindi ? 'एवरेज वर्कलोड' : 'Average Load'}
-          value={`${avgWeeklyLoad} / Wk`}
-          icon={<Clock className="h-5 w-5" />}
-          trend="neutral"
-          trendLabel={Number(avgWeeklyLoad) > 26 ? 'High Load' : 'Optimal Load'}
-          accentColor="cyan"
-        />
-        <VFStatCard
-          title={isHindi ? 'लीव पर स्टाफ' : 'On Leave / Coverage'}
-          value={`${onLeaveCount} On Leave`}
-          icon={<Sparkles className="h-5 w-5" />}
-          trend={onLeaveCount === 0 ? 'up' : 'down'}
-          trendLabel={onLeaveCount === 0 ? 'Full Attendance' : `${activeStaffCount} Active Today`}
-          accentColor="purple"
-        />
-      </div>
-
-      {/* 2. MAIN STAFF DATA TABLE */}
+      {/* MAIN STAFF DATA TABLE */}
       <VFDataTable
         columns={staffColumns}
         data={staffList}
@@ -1681,12 +1633,13 @@ function StaffPage() {
                         { label: 'Arts & Performing Studio', value: 'Arts & Performing Studio' },
                       ]}
                     />
-                    <VFInput
-                      label="Date of Birth"
-                      type="date"
-                      value={newStaffForm.dob}
-                      onChange={(e) => setNewStaffForm({ ...newStaffForm, dob: e.target.value })}
-                    />
+                    <div className="space-y-1">
+                      <span className="block text-xs font-semibold text-foreground">Date of Birth</span>
+                      <VFDatePicker
+                        value={newStaffForm.dob}
+                        onChange={(e) => setNewStaffForm({ ...newStaffForm, dob: e.target.value })}
+                      />
+                    </div>
                     <VFSelect
                       label="Blood Group"
                       value={newStaffForm.bloodGroup}
