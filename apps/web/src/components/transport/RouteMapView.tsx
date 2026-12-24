@@ -180,30 +180,32 @@ export function RouteMapView({
     };
   }, [visibleRoutes, routes, metaMap]);
 
-  // Compute visible CartoDB Voyager (crisp modern street map) tiles
+  // Compute visible map tiles using CARTO Basemaps API key from env (fallback to OSM if unset)
+  const cartoApiKey = (import.meta.env.VITE_CARTO_API_KEY as string | undefined)?.trim() || '';
   const tiles = React.useMemo(() => {
     const minTileX = Math.floor(topLeftX / TILE_SIZE);
     const maxTileX = Math.floor((topLeftX + size.w) / TILE_SIZE);
     const minTileY = Math.floor(topLeftY / TILE_SIZE);
     const maxTileY = Math.floor((topLeftY + size.h) / TILE_SIZE);
     const maxIdx = 2 ** zoom;
-    const subs = ['a', 'b', 'c', 'd'];
     const out: Array<{ key: string; url: string; left: number; top: number }> = [];
     for (let tx = minTileX; tx <= maxTileX; tx += 1) {
       for (let ty = minTileY; ty <= maxTileY; ty += 1) {
         if (ty < 0 || ty >= maxIdx) continue;
         const wrappedX = ((tx % maxIdx) + maxIdx) % maxIdx;
-        const sub = subs[Math.abs(tx + ty) % subs.length];
+        const url = cartoApiKey
+          ? `https://basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${wrappedX}/${ty}.png?key=${encodeURIComponent(cartoApiKey)}`
+          : `https://tile.openstreetmap.org/${zoom}/${wrappedX}/${ty}.png`;
         out.push({
           key: `${zoom}-${tx}-${ty}`,
-          url: `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${wrappedX}/${ty}@2x.png`,
+          url,
           left: tx * TILE_SIZE - topLeftX,
           top: ty * TILE_SIZE - topLeftY,
         });
       }
     }
     return out;
-  }, [topLeftX, topLeftY, size.w, size.h, zoom]);
+  }, [topLeftX, topLeftY, size.w, size.h, zoom, cartoApiKey]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('button')) return;
