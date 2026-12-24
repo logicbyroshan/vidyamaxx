@@ -10,6 +10,7 @@ import {
   Megaphone,
   MessageSquare,
   Bus,
+  Building2,
   Award,
   Plug,
   Banknote,
@@ -130,6 +131,8 @@ const NAVIGATION_GROUPS: NavGroup[] = [
     labelKey: 'navGroup.campus',
     items: [
       { id: 'transport', labelKey: 'nav.transport', route: '/transport', icon: Bus },
+      { id: 'library', labelKey: 'nav.library', route: '/library', icon: BookMarked },
+      { id: 'hostel', labelKey: 'nav.hostel', route: '/hostel', icon: Building2 },
       { id: 'operations', labelKey: 'nav.operations', route: '/operations', icon: BookOpenCheck },
       { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
     ],

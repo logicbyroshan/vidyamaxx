@@ -8,7 +8,6 @@ import {
   VFBadge,
 } from '@vidyafloww/ui';
 import {
-  Shield,
   ArrowLeft,
   CheckCircle2,
   Users,
@@ -178,11 +177,6 @@ function SecurityManagementPage() {
               {isHindi ? 'सेटिंग्स' : 'Settings'}
             </VFButton>
           </Link>
-
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-white border border-border/80 text-xs font-mono font-bold text-foreground">
-            <Shield className="h-3.5 w-3.5 text-rose-700" />
-            <span>{isHindi ? 'सिक्योरिटी & रोल्स' : 'Security & Roles'}</span>
-          </div>
         </div>
 
         {/* Right Actions */}

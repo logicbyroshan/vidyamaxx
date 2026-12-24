@@ -2,6 +2,7 @@ import * as React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
   VFPageContainer,
+  VFPageToolbar,
   VFButton,
   VFCard,
   VFBadge,
@@ -304,22 +305,12 @@ function SchoolAdministrationPage() {
     <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
       {/* Role-Based Access Control (RBAC) & Governance Stat Cards Bar */}
       <div className="space-y-2.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
-          <div>
-            <div className="flex items-center gap-2">
-              <Lock className="h-4 w-4 text-rose-700" />
-              <h2 className="text-sm font-extrabold text-foreground uppercase tracking-wide">
-                {isHindi ? 'रोल-बेस्ड एक्सेस कंट्रोल (RBAC) & गवर्नेंस' : 'Role-Based Access Control (RBAC) & Governance'}
-              </h2>
-              <VFBadge variant="outline" className="text-[10px] font-bold font-mono">
-                {isHindi ? '5 एक्टिव टियर्स' : '5 Active Tiers'}
-              </VFBadge>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {isHindi
-                ? 'इंस्टीट्यूशनल अथॉरिटी लेवल्स, यूज़र रोल्स और ऑडिट ट्रेल्स'
-                : 'Configured user roles, authorization hierarchy, and tamper-evident audit trails'}
-            </p>
+        <VFPageToolbar>
+          <div className="flex items-center gap-2">
+            <Lock className="h-3.5 w-3.5 text-rose-700" />
+            <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-bold font-mono">
+              {isHindi ? '5 एक्टिव टियर्स' : '5 Active Tiers'}
+            </VFBadge>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -344,7 +335,7 @@ function SchoolAdministrationPage() {
               </VFButton>
             </Link>
           </div>
-        </div>
+        </VFPageToolbar>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
           <VFStatCard

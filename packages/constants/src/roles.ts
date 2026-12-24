@@ -126,9 +126,9 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/transport': { roles: SCHOOL_ONLY },
   '/certificates': { roles: SCHOOL_ONLY },
   '/report-cards': { roles: SCHOOL_ONLY },
-  // Extracted as separate standalone subsystems — blocked inside core ERP app
-  '/library': { roles: [] },
-  '/hostel': { roles: [] },
+  // Standalone subsystems (shown with dedicated placeholder pages until split out)
+  '/library': { roles: SCHOOL_ONLY },
+  '/hostel': { roles: SCHOOL_ONLY },
   '/integrations': { roles: SCHOOL_ONLY },
   '/purchasing': { roles: SCHOOL_ONLY },
   '/operations': { roles: SCHOOL_ONLY },
