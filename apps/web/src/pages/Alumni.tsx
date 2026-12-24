@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer, VFTable } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFDatePicker, VFInput, VFPageContainer, VFSelect, VFTable } from '@vidyafloww/ui';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
@@ -37,6 +37,7 @@ function Directory({ scope }: { scope: string }) {
   const hi = useTranslation().lang === 'hi';
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<Row | 'graduate' | null>(null);
+  const [graduatedOn, setGraduatedOn] = useState('');
   const cache = useQueryClient();
   const queryKey = ['alumni', scope];
   const list = useQuery({
@@ -104,35 +105,35 @@ function Directory({ scope }: { scope: string }) {
           >
             {draft === 'graduate' ? (
               <>
-                <label>
-                  {hi ? 'प्रवेश क्रमांक' : 'Admission number'}{' '}
-                  <input className={input} required name="admission_number" maxLength={50} />
-                </label>
-                <label>
-                  {hi ? 'स्नातक तिथि' : 'Graduation date'}{' '}
-                  <input className={input} required type="date" name="graduated_on" />
-                </label>
+                <VFInput
+                  label={hi ? 'प्रवेश क्रमांक' : 'Admission number'}
+                  required
+                  name="admission_number"
+                  maxLength={50}
+                />
+                <div className="space-y-1">
+                  <span className="block text-xs font-semibold text-foreground">
+                    {hi ? 'स्नातक तिथि' : 'Graduation date'}
+                  </span>
+                  <input type="hidden" name="graduated_on" value={graduatedOn} required />
+                  <VFDatePicker value={graduatedOn} onChange={(e) => setGraduatedOn(e.target.value)} />
+                </div>
               </>
             ) : (
               <>
                 <strong>{draft.full_name}</strong>
-                <label>
-                  {hi ? 'स्थिति' : 'Outcome'}{' '}
-                  <select
-                    className={input}
-                    name="outcome"
-                    value={draft.outcome}
-                    onChange={(e) =>
-                      setDraft({ ...draft, outcome: e.target.value as Row['outcome'] })
-                    }
-                  >
-                    {Object.entries(outcomes).map(([key, labels]) => (
-                      <option key={key} value={key}>
-                        {labels[hi ? 1 : 0]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <VFSelect
+                  label={hi ? 'स्थिति' : 'Outcome'}
+                  name="outcome"
+                  value={draft.outcome}
+                  onChange={(e) =>
+                    setDraft({ ...draft, outcome: String(e.target.value) as Row['outcome'] })
+                  }
+                  options={Object.entries(outcomes).map(([key, labels]) => ({
+                    value: key,
+                    label: labels[hi ? 1 : 0],
+                  }))}
+                />
                 {affiliated && (
                   <>
                     <label>

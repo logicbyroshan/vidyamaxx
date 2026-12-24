@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFConfirmDialog, VFPageContainer, VFStatCard } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFConfirmDialog, VFInput, VFPageContainer, VFSelect, VFStatCard } from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import CampusRegister from './CampusRegister';
@@ -83,7 +83,6 @@ function Passes({ scope }: { scope: string }) {
   });
   const current = roster.data?.routes.find((r) => r.id === route);
   const records = roster.data?.results.filter((r) => r.route === route) ?? [];
-  const field = 'rounded-[4px] border border-border bg-background px-3 py-2 text-sm';
   const totalRoutes = roster.data?.routes.length ?? 0;
   const totalFreeSeats = roster.data?.routes.reduce((a, r) => a + (r.free || 0), 0) ?? 0;
   const totalIssuedPasses = roster.data?.results.length ?? 0;
@@ -135,48 +134,42 @@ function Passes({ scope }: { scope: string }) {
             if (current?.free && !save.isPending) save.mutate(null);
           }}
         >
-          <label className="grid gap-1 text-sm">
-            {hi ? 'मार्ग' : 'Route'}
-            <select
-              className={field}
-              value={route}
-              required
-              disabled={save.isPending}
-              onChange={(e) => {
-                select(e.target.value);
-                save.reset();
-              }}
-            >
-              <option value="">{hi ? 'मार्ग चुनें' : 'Select route'}</option>
-              {roster.data?.routes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label} · {r.free} {hi ? 'खाली सीटें' : 'free seats'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm">
-            {hi ? 'प्रवेश संख्या' : 'Admission number'}
-            <input
-              className={field}
-              value={number}
-              required
-              maxLength={50}
-              disabled={save.isPending}
-              onChange={(e) => setNumber(e.target.value)}
-            />
-          </label>
-          <label className="grid gap-1 text-sm">
-            {hi ? 'बस स्टॉप' : 'Bus stop'}
-            <input
-              className={field}
-              value={stop}
-              required
-              maxLength={120}
-              disabled={save.isPending}
-              onChange={(e) => setStop(e.target.value)}
-            />
-          </label>
+          <VFSelect
+            label={hi ? 'मार्ग' : 'Route'}
+            value={route}
+            disabled={save.isPending}
+            onChange={(e) => {
+              select(String(e.target.value));
+              save.reset();
+            }}
+            wrapperClassName="w-56"
+            className="w-56"
+            options={[
+              { value: '', label: hi ? 'मार्ग चुनें' : 'Select route' },
+              ...(roster.data?.routes ?? []).map((r) => ({
+                value: r.id,
+                label: `${r.label} · ${r.free} ${hi ? 'खाली सीटें' : 'free seats'}`,
+              })),
+            ]}
+          />
+          <VFInput
+            label={hi ? 'प्रवेश संख्या' : 'Admission number'}
+            value={number}
+            required
+            maxLength={50}
+            disabled={save.isPending}
+            onChange={(e) => setNumber(e.target.value)}
+            className="w-44"
+          />
+          <VFInput
+            label={hi ? 'बस स्टॉप' : 'Bus stop'}
+            value={stop}
+            required
+            maxLength={120}
+            disabled={save.isPending}
+            onChange={(e) => setStop(e.target.value)}
+            className="w-48"
+          />
           <VFButton
             type="submit"
             disabled={
