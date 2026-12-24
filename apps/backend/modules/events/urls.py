@@ -2,8 +2,10 @@ from django.urls import include, path
 from modules.library.views import LoansView, ReturnView
 from .personal_tasks import TaskDetail, TaskList
 from .views import (
+    CertificateBulkIssueView,
     CertificateTemplateDetailView,
     CertificateTemplateListCreateView,
+    CertificateVerifyView,
     ComplianceDocumentDetailView,
     ComplianceDocumentListCreateView,
     FixedAssetDetailView,
@@ -38,6 +40,8 @@ urlpatterns = [
     path("certificates/templates/<uuid:pk>/", CertificateTemplateDetailView.as_view(), name="ops-cert-template-detail"),
     path("certificates/issued/", IssuedCertificateListCreateView.as_view(), name="ops-cert-issued"),
     path("certificates/issued/<uuid:pk>/", IssuedCertificateDetailView.as_view(), name="ops-cert-issued-detail"),
+    path("certificates/bulk-issue/", CertificateBulkIssueView.as_view(), name="ops-cert-bulk-issue"),
+    path("certificates/verify/", CertificateVerifyView.as_view(), name="ops-cert-verify"),
     path("documents/", ComplianceDocumentListCreateView.as_view(), name="ops-documents"),
     path("documents/<uuid:pk>/", ComplianceDocumentDetailView.as_view(), name="ops-document-detail"),
     path("library/books/", LibraryBookListCreateView.as_view(), name="ops-library-books"),
