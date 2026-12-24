@@ -5,26 +5,17 @@ import {
   VFBadge,
   VFButton,
   VFConfirmDialog,
+  VFDataTable,
   VFDrawer,
-  VFEmptyState,
   VFInput,
-  VFLoadingTable,
   VFPageContainer,
   VFPageToolbar,
-  VFSearchBar,
   VFSelect,
-  VFTable,
-  VFTableBody,
-  VFTableCell,
-  VFTableHead,
-  VFTableHeaderCell,
-  VFTableRow,
   cn,
 } from '@vidyafloww/ui';
 import {
   ArrowDown,
   ArrowUp,
-  Bus,
   MapPin,
   Pencil,
   Phone,
@@ -85,7 +76,6 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
 
   const [metaMap, saveRouteMeta, deleteRouteMeta] = useTransportMetaMap(schoolId);
   const [tab, setTab] = React.useState<'table' | 'map'>('table');
-  const [search, setSearch] = React.useState('');
   const [mapRouteId, setMapRouteId] = React.useState<string | 'ALL'>('ALL');
 
   // Reused single drawer for Add / Edit Route + Stops + Student Passes
@@ -315,16 +305,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
     });
   };
 
-  const filteredRoutes = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return routes;
-    return routes.filter((r) =>
-      [r.route_code, r.route_name, r.vehicle_number, r.driver_name, r.driver_phone]
-        .join(' ')
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [routes, search]);
+  const filteredRoutes = routes;
 
   const editingPasses = editingRoute
     ? passResults.filter((p) => p.route === editingRoute.id)
@@ -333,206 +314,239 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
     ? availability.find((a) => a.id === editingRoute.id)?.free ?? 0
     : 0;
 
+  const routeColumns = [
+    {
+      header: t('Code', 'कोड'),
+      accessorKey: 'route_code',
+      cell: (route: TransportRouteRow) => {
+        const idx = routes.findIndex((r) => r.id === route.id);
+        const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
+        return (
+          <span className="inline-flex items-center gap-1.5 font-mono font-bold text-foreground whitespace-nowrap">
+            <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ backgroundColor: color }} />
+            {route.route_code}
+          </span>
+        );
+      },
+    },
+    {
+      header: t('Route', 'मार्ग'),
+      accessorKey: 'route_name',
+      cell: (route: TransportRouteRow) => (
+        <button
+          type="button"
+          onClick={() => openEditDrawer(route)}
+          className="text-left font-bold text-foreground hover:underline cursor-pointer truncate max-w-[200px] block"
+        >
+          {route.route_name}
+        </button>
+      ),
+    },
+    {
+      header: t('Vehicle No.', 'वाहन संख्या'),
+      accessorKey: 'vehicle_number',
+      cell: (route: TransportRouteRow) => (
+        <span className="font-mono text-foreground whitespace-nowrap">{route.vehicle_number}</span>
+      ),
+    },
+    {
+      header: t('Driver & Phone', 'चालक व फ़ोन'),
+      accessorKey: 'driver_name',
+      cell: (route: TransportRouteRow) => (
+        <div className="whitespace-nowrap">
+          <p className="font-semibold text-foreground">{route.driver_name}</p>
+          {route.driver_phone && (
+            <a
+              href={`tel:${route.driver_phone}`}
+              className="inline-flex items-center gap-1 text-[11px] font-mono text-primary hover:underline"
+            >
+              <Phone className="h-3 w-3" />
+              {route.driver_phone}
+            </a>
+          )}
+        </div>
+      ),
+    },
+    {
+      header: t('Timing', 'समय'),
+      accessorKey: 'timing',
+      sortable: false,
+      cell: (route: TransportRouteRow) => {
+        const idx = routes.findIndex((r) => r.id === route.id);
+        const meta = getRouteMeta(metaMap, route.id, idx);
+        return (
+          <div className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+            <span>AM {meta.morningDeparture}</span>
+            <span className="mx-1.5 text-slate-300">·</span>
+            <span>PM {meta.afternoonDeparture}</span>
+          </div>
+        );
+      },
+    },
+    {
+      header: t('Stops', 'स्टॉप'),
+      accessorKey: 'stops',
+      align: 'center' as const,
+      sortable: false,
+      cell: (route: TransportRouteRow) => {
+        const idx = routes.findIndex((r) => r.id === route.id);
+        const meta = getRouteMeta(metaMap, route.id, idx);
+        return <span className="font-mono font-semibold text-foreground">{meta.stops.length}</span>;
+      },
+    },
+    {
+      header: t('Seats', 'सीटें'),
+      accessorKey: 'capacity',
+      align: 'center' as const,
+      cell: (route: TransportRouteRow) => {
+        const passesCount = passResults.filter((p) => p.route === route.id).length;
+        const usedSeats = (route.assigned_students_count || 0) + passesCount;
+        return (
+          <span className="font-mono font-semibold text-foreground whitespace-nowrap">
+            {usedSeats} / {route.capacity}
+          </span>
+        );
+      },
+    },
+    {
+      header: t('Status', 'स्थिति'),
+      accessorKey: 'status',
+      align: 'center' as const,
+      sortable: false,
+      cell: (route: TransportRouteRow) => {
+        const idx = routes.findIndex((r) => r.id === route.id);
+        const meta = getRouteMeta(metaMap, route.id, idx);
+        return (
+          <VFBadge variant={STATUS_BADGE[meta.status]} className="rounded-[3px] text-[10px]">
+            {meta.status}
+          </VFBadge>
+        );
+      },
+    },
+    {
+      header: t('Action', 'कार्य'),
+      accessorKey: 'action',
+      align: 'center' as const,
+      sortable: false,
+      cell: (route: TransportRouteRow) => (
+        <div className="inline-flex items-center gap-1">
+          <VFButton
+            size="icon"
+            variant="outline"
+            className="h-7 w-7 rounded-[4px]"
+            title={t('View / Edit Route', 'मार्ग देखें / बदलें')}
+            onClick={() => openEditDrawer(route)}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </VFButton>
+          <VFButton
+            size="icon"
+            variant="outline"
+            className="h-7 w-7 rounded-[4px]"
+            title={t('View on Map', 'मैप पर देखें')}
+            onClick={() => {
+              setMapRouteId(route.id);
+              setTab('map');
+            }}
+          >
+            <MapPin className="h-3.5 w-3.5" />
+          </VFButton>
+          <VFButton
+            size="icon"
+            variant="outline"
+            className="h-7 w-7 rounded-[4px] text-destructive"
+            title={t('Delete Route', 'मार्ग हटाएँ')}
+            onClick={() =>
+              setConfirmState({
+                title: t('Delete Transport Route?', 'परिवहन मार्ग हटाएँ?'),
+                description: `${route.route_code} · ${route.route_name}`,
+                confirmLabel: t('Delete', 'हटाएँ'),
+                onConfirm: () => deleteRouteMutation.mutate(route.id),
+              })
+            }
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </VFButton>
+        </div>
+      ),
+    },
+  ];
+
+  const viewSwitcher = (
+    <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
+      <button
+        type="button"
+        onClick={() => setTab('table')}
+        className={cn(
+          'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold cursor-pointer whitespace-nowrap leading-none',
+          tab === 'table' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        <Table2 className="h-3.5 w-3.5" />
+        <span>{t('Routes & Vehicles', 'मार्ग व वाहन')}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setTab('map')}
+        className={cn(
+          'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold cursor-pointer whitespace-nowrap leading-none',
+          tab === 'map' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        <MapPin className="h-3.5 w-3.5" />
+        <span>{t('Map View', 'मैप व्यू')}</span>
+      </button>
+    </div>
+  );
+
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Unified Two-View Toolbar */}
-      <VFPageToolbar>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
-            <button
-              type="button"
-              onClick={() => setTab('table')}
-              className={cn(
-                'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold cursor-pointer whitespace-nowrap',
-                tab === 'table'
-                  ? 'bg-white text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Table2 className="h-3.5 w-3.5" />
-              <span>{t('Routes & Vehicles', 'मार्ग व वाहन')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('map')}
-              className={cn(
-                'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold cursor-pointer whitespace-nowrap',
-                tab === 'map'
-                  ? 'bg-white text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <MapPin className="h-3.5 w-3.5" />
-              <span>{t('Map View', 'मैप व्यू')}</span>
-            </button>
-          </div>
-
-          {tab === 'table' && (
-            <VFSearchBar
-              value={search}
-              onChange={(v) => setSearch(v)}
-              onSearch={(v) => setSearch(v)}
-              placeholder={t('Search route, vehicle, driver...', 'मार्ग, वाहन या चालक खोजें...')}
-              className="w-52 sm:w-64"
-            />
-          )}
-        </div>
-
-        <VFButton
-          size="sm"
-          className="h-8 rounded-[4px] font-bold"
-          leftIcon={<Plus className="h-3.5 w-3.5" />}
-          onClick={openAddDrawer}
-        >
-          {t('Add Route', 'नया मार्ग')}
-        </VFButton>
-      </VFPageToolbar>
-
-      {/* VIEW 1: TABLE FORMAT */}
+      {/* VIEW 1: CLEAN STUDENTS-STYLE VFDataTable */}
       {tab === 'table' && (
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          {routesQuery.isPending ? (
-            <div className="rounded-[4px] border border-border bg-white p-4">
-              <VFLoadingTable rows={5} cols={7} />
+        <VFDataTable
+          columns={routeColumns}
+          data={filteredRoutes}
+          isLoading={routesQuery.isPending}
+          filterPlaceholder={t('Search route, vehicle, driver...', 'मार्ग, वाहन या चालक खोजें...')}
+          rightActions={
+            <div className="flex items-center gap-2 flex-wrap">
+              {viewSwitcher}
+              <VFButton
+                size="sm"
+                className="h-8 rounded-[4px] font-bold"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                onClick={openAddDrawer}
+              >
+                {t('Add Route', 'नया मार्ग')}
+              </VFButton>
             </div>
-          ) : filteredRoutes.length === 0 ? (
-            <div className="rounded-[4px] border border-border bg-white p-8">
-              <VFEmptyState
-                icon={<Bus className="h-5 w-5" />}
-                title={t('No routes found', 'कोई परिवहन मार्ग नहीं मिला')}
-                description={t(
-                  'Add a bus route with vehicle, driver, timings, and stops.',
-                  'वाहन, चालक, समय और स्टॉप के साथ नया बस मार्ग जोड़ें।',
-                )}
-              />
-            </div>
-          ) : (
-            <VFTable containerClassName="flex-1 min-h-0">
-              <VFTableHead>
-                <VFTableRow>
-                  <VFTableHeaderCell>{t('Code', 'कोड')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Route', 'मार्ग')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Vehicle No.', 'वाहन संख्या')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Driver & Phone', 'चालक व फ़ोन')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Timing', 'समय')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Stops', 'स्टॉप')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Seats', 'सीटें')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Status', 'स्थिति')}</VFTableHeaderCell>
-                  <VFTableHeaderCell className="text-right">{t('Actions', 'कार्य')}</VFTableHeaderCell>
-                </VFTableRow>
-              </VFTableHead>
-              <VFTableBody>
-                {filteredRoutes.map((route) => {
-                  const idx = routes.findIndex((r) => r.id === route.id);
-                  const meta = getRouteMeta(metaMap, route.id, idx);
-                  const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
-                  const passesCount = passResults.filter((p) => p.route === route.id).length;
-                  const usedSeats = (route.assigned_students_count || 0) + passesCount;
-
-                  return (
-                    <VFTableRow key={route.id}>
-                      <VFTableCell className="whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5 font-mono font-bold text-foreground">
-                          <span
-                            className="h-2.5 w-2.5 rounded-sm shrink-0"
-                            style={{ backgroundColor: color }}
-                          />
-                          {route.route_code}
-                        </span>
-                      </VFTableCell>
-                      <VFTableCell className="font-bold text-foreground">
-                        {route.route_name}
-                      </VFTableCell>
-                      <VFTableCell className="font-mono text-foreground whitespace-nowrap">
-                        {route.vehicle_number}
-                      </VFTableCell>
-                      <VFTableCell className="whitespace-nowrap">
-                        <p className="font-semibold text-foreground">{route.driver_name}</p>
-                        {route.driver_phone && (
-                          <a
-                            href={`tel:${route.driver_phone}`}
-                            className="inline-flex items-center gap-1 text-[11px] font-mono text-primary hover:underline"
-                          >
-                            <Phone className="h-3 w-3" />
-                            {route.driver_phone}
-                          </a>
-                        )}
-                      </VFTableCell>
-                      <VFTableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
-                        <div>AM {meta.morningDeparture}</div>
-                        <div>PM {meta.afternoonDeparture}</div>
-                      </VFTableCell>
-                      <VFTableCell className="font-mono font-semibold text-foreground whitespace-nowrap">
-                        {meta.stops.length}
-                      </VFTableCell>
-                      <VFTableCell className="font-mono font-semibold text-foreground whitespace-nowrap">
-                        {usedSeats} / {route.capacity}
-                      </VFTableCell>
-                      <VFTableCell className="whitespace-nowrap">
-                        <VFBadge variant={STATUS_BADGE[meta.status]} className="rounded-[3px] text-[10px]">
-                          {meta.status}
-                        </VFBadge>
-                      </VFTableCell>
-                      <VFTableCell className="text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <VFButton
-                            size="icon"
-                            variant="outline"
-                            className="h-7 w-7 rounded-[4px]"
-                            title={t('View / Edit Route', 'मार्ग देखें / बदलें')}
-                            onClick={() => openEditDrawer(route)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </VFButton>
-                          <VFButton
-                            size="icon"
-                            variant="outline"
-                            className="h-7 w-7 rounded-[4px]"
-                            title={t('View on Map', 'मैप पर देखें')}
-                            onClick={() => {
-                              setMapRouteId(route.id);
-                              setTab('map');
-                            }}
-                          >
-                            <MapPin className="h-3.5 w-3.5" />
-                          </VFButton>
-                          <VFButton
-                            size="icon"
-                            variant="outline"
-                            className="h-7 w-7 rounded-[4px] text-destructive"
-                            title={t('Delete Route', 'मार्ग हटाएँ')}
-                            onClick={() =>
-                              setConfirmState({
-                                title: t('Delete Transport Route?', 'परिवहन मार्ग हटाएँ?'),
-                                description: `${route.route_code} · ${route.route_name}`,
-                                confirmLabel: t('Delete', 'हटाएँ'),
-                                onConfirm: () => deleteRouteMutation.mutate(route.id),
-                              })
-                            }
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </VFButton>
-                        </div>
-                      </VFTableCell>
-                    </VFTableRow>
-                  );
-                })}
-              </VFTableBody>
-            </VFTable>
-          )}
-        </div>
+          }
+        />
       )}
 
-      {/* VIEW 2: OPENSTREETMAP ROUTE MAP */}
+      {/* VIEW 2: BHOPAL ROAD-FOLLOWING MAP */}
       {tab === 'map' && (
-        <RouteMapView
-          routes={routes}
-          metaMap={metaMap}
-          selectedRouteId={mapRouteId}
-          onSelectRoute={setMapRouteId}
-          onEditRoute={openEditDrawer}
-          onSaveMeta={saveRouteMeta}
-        />
+        <>
+          <VFPageToolbar>
+            {viewSwitcher}
+            <VFButton
+              size="sm"
+              className="h-8 rounded-[4px] font-bold"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={openAddDrawer}
+            >
+              {t('Add Route', 'नया मार्ग')}
+            </VFButton>
+          </VFPageToolbar>
+          <RouteMapView
+            routes={routes}
+            metaMap={metaMap}
+            selectedRouteId={mapRouteId}
+            onSelectRoute={setMapRouteId}
+            onEditRoute={openEditDrawer}
+            onSaveMeta={saveRouteMeta}
+          />
+        </>
       )}
 
       {/* REUSED DRAWER: ADD / EDIT ROUTE + STOPS + STUDENT PASSES */}

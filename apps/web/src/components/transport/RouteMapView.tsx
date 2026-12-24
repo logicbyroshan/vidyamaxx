@@ -72,6 +72,10 @@ export function RouteMapView({
     stopIdx: number;
     color: string;
   } | null>(null);
+  // Real road-following GeoJSON geometry fetched from OSRM (keyed by stop coords)
+  const [roadPaths, setRoadPaths] = React.useState<Record<string, Array<[number, number]>>>({});
+  const roadCacheRef = React.useRef<Record<string, Array<[number, number]>>>({});
+  const [routingDistance, setRoutingDistance] = React.useState<Record<string, { km: number; mins: number }>>({});
 
   const dragRef = React.useRef<{
     startX: number;
@@ -135,21 +139,64 @@ export function RouteMapView({
     return { x: p.x - topLeftX, y: p.y - topLeftY };
   };
 
-  // Compute visible OpenStreetMap tiles
+  // Fetch real Bhopal street-following routes from open-source OSRM API
+  React.useEffect(() => {
+    let cancelled = false;
+    visibleRoutes.forEach((route) => {
+      const idx = routes.findIndex((r) => r.id === route.id);
+      const meta = getRouteMeta(metaMap, route.id, idx);
+      if (meta.stops.length < 2) return;
+      const coordStr = meta.stops.map((s) => `${s.lng.toFixed(5)},${s.lat.toFixed(5)}`).join(';');
+      const cacheKey = `${route.id}:${coordStr}`;
+      if (roadCacheRef.current[cacheKey]) {
+        if (!roadPaths[route.id]) {
+          setRoadPaths((prev) => ({ ...prev, [route.id]: roadCacheRef.current[cacheKey] }));
+        }
+        return;
+      }
+
+      fetch(`https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json: { routes?: Array<{ distance: number; duration: number; geometry?: { coordinates: Array<[number, number]> } }> } | null) => {
+          if (cancelled || !json?.routes?.[0]?.geometry?.coordinates) return;
+          const r0 = json.routes[0];
+          const latLngs = r0.geometry!.coordinates.map(([lng, lat]) => [lat, lng] as [number, number]);
+          roadCacheRef.current[cacheKey] = latLngs;
+          setRoadPaths((prev) => ({ ...prev, [route.id]: latLngs }));
+          setRoutingDistance((prev) => ({
+            ...prev,
+            [route.id]: {
+              km: Number((r0.distance / 1000).toFixed(1)),
+              mins: Math.max(1, Math.round(r0.duration / 60)),
+            },
+          }));
+        })
+        .catch(() => {
+          // Offline fallback handled cleanly by stop sequence polyline
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [visibleRoutes, routes, metaMap]);
+
+  // Compute visible CartoDB Voyager (crisp modern street map) tiles
   const tiles = React.useMemo(() => {
     const minTileX = Math.floor(topLeftX / TILE_SIZE);
     const maxTileX = Math.floor((topLeftX + size.w) / TILE_SIZE);
     const minTileY = Math.floor(topLeftY / TILE_SIZE);
     const maxTileY = Math.floor((topLeftY + size.h) / TILE_SIZE);
     const maxIdx = 2 ** zoom;
+    const subs = ['a', 'b', 'c', 'd'];
     const out: Array<{ key: string; url: string; left: number; top: number }> = [];
     for (let tx = minTileX; tx <= maxTileX; tx += 1) {
       for (let ty = minTileY; ty <= maxTileY; ty += 1) {
         if (ty < 0 || ty >= maxIdx) continue;
         const wrappedX = ((tx % maxIdx) + maxIdx) % maxIdx;
+        const sub = subs[Math.abs(tx + ty) % subs.length];
         out.push({
           key: `${zoom}-${tx}-${ty}`,
-          url: `https://tile.openstreetmap.org/${zoom}/${wrappedX}/${ty}.png`,
+          url: `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${wrappedX}/${ty}@2x.png`,
           left: tx * TILE_SIZE - topLeftX,
           top: ty * TILE_SIZE - topLeftY,
         });
@@ -342,8 +389,13 @@ export function RouteMapView({
             <span className="font-bold text-foreground truncate">
               {selectedRouteObj
                 ? `${selectedRouteObj.route_name} (${selectedRouteObj.vehicle_number})`
-                : t('All Campus Bus Routes', 'सभी विद्यालय बस मार्ग')}
+                : t('Bhopal Bus Routes Map', 'भोपाल बस मार्ग मानचित्र')}
             </span>
+            {selectedRouteObj && routingDistance[selectedRouteObj.id] && (
+              <VFBadge variant="outline" className="rounded-[3px] font-mono text-[10px] shrink-0">
+                {routingDistance[selectedRouteObj.id].km} km · ~{routingDistance[selectedRouteObj.id].mins} min
+              </VFBadge>
+            )}
             {selectedMeta && (
               <span className="text-[11px] text-muted-foreground font-mono shrink-0">
                 AM {selectedMeta.morningDeparture} · PM {selectedMeta.afternoonDeparture}
@@ -428,16 +480,21 @@ export function RouteMapView({
             />
           ))}
 
-          {/* Route Polylines */}
+          {/* Road-Following Route Polylines (OSRM GeoJSON with fallback) */}
           <svg className="absolute inset-0 w-full h-full pointer-events-none">
             {visibleRoutes.map((route) => {
               const idx = routes.findIndex((r) => r.id === route.id);
               const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
               const meta = getRouteMeta(metaMap, route.id, idx);
-              if (meta.stops.length < 2) return null;
-              const points = meta.stops
-                .map((s) => {
-                  const pt = project(s.lat, s.lng);
+              const roadCoords = roadPaths[route.id];
+              const latLngList =
+                roadCoords && roadCoords.length >= 2
+                  ? roadCoords
+                  : meta.stops.map((s) => [s.lat, s.lng] as [number, number]);
+              if (latLngList.length < 2) return null;
+              const points = latLngList
+                .map(([lat, lng]) => {
+                  const pt = project(lat, lng);
                   return `${pt.x},${pt.y}`;
                 })
                 .join(' ');
@@ -447,18 +504,19 @@ export function RouteMapView({
                     points={points}
                     fill="none"
                     stroke="#ffffff"
-                    strokeWidth={6}
+                    strokeWidth={7}
                     strokeLinejoin="round"
                     strokeLinecap="round"
-                    opacity={0.85}
+                    opacity={0.92}
                   />
                   <polyline
                     points={points}
                     fill="none"
                     stroke={color}
-                    strokeWidth={3.5}
+                    strokeWidth={4}
                     strokeLinejoin="round"
                     strokeLinecap="round"
+                    opacity={0.95}
                   />
                 </g>
               );
@@ -555,7 +613,7 @@ export function RouteMapView({
 
           {/* Attribution */}
           <div className="absolute bottom-1 right-2 px-1.5 py-0.5 rounded-[2px] bg-white/85 text-[9px] text-slate-600 pointer-events-none">
-            © OpenStreetMap contributors
+            © OpenStreetMap · CARTO · OSRM Road Routing
           </div>
         </div>
       </div>
