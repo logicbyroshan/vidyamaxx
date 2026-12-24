@@ -119,6 +119,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     // Executive operational modules
     expect(canAccessRoute('/teachers', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/admissions', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/enquiries', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/library', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/transport', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
@@ -170,6 +171,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/complaints', ROLES.STAFF, resp)).toBe(true);
     expect(canAccessRoute('/reports', ROLES.STAFF, resp)).toBe(true);
     expect(canAccessRoute('/admissions', ROLES.STAFF, resp)).toBe(false);
+    expect(canAccessRoute('/enquiries', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/transport', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/teachers', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/accounting', ROLES.STAFF, resp)).toBe(false);

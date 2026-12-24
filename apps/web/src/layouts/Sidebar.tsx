@@ -4,6 +4,7 @@ import { cn, VFAvatar, VFButton, VFCheckbox, VFDrawer } from '@vidyafloww/ui';
 import {
   BarChart3,
   UserPlus,
+  PhoneCall,
   Wallet,
   ClipboardCheck,
   Megaphone,
@@ -100,6 +101,7 @@ const NAVIGATION_GROUPS: NavGroup[] = [
     labelKey: 'navGroup.admissions',
     items: [
       { id: 'admissions', labelKey: 'nav.admissions', route: '/admissions', icon: UserPlus },
+      { id: 'enquiries', labelKey: 'nav.enquiries', route: '/enquiries', icon: PhoneCall },
       { id: 'alumni', labelKey: 'nav.alumni', route: '/alumni', icon: Contact },
     ],
   },
