@@ -28,7 +28,6 @@ import {
 import {
   Archive,
   Award,
-  CheckCircle2,
   Download,
   Eye,
   FileSpreadsheet,
@@ -37,7 +36,6 @@ import {
   Plus,
   Printer,
   RotateCcw,
-  ShieldCheck,
   Upload,
   XCircle,
 } from 'lucide-react';
@@ -47,7 +45,6 @@ import { useGlobalStore } from '../stores/globalStore';
 import {
   CertificateDesigner,
   type StudioTemplateRecord,
-  VerificationCodeSvg,
 } from '../components/certificates/CertificateDesigner';
 import {
   type CertificateDesignSchema,
@@ -90,7 +87,6 @@ interface BulkRecipient {
 const TEMPLATES_URL = '/api/v1/operations/certificates/templates/';
 const ISSUED_URL = '/api/v1/operations/certificates/issued/';
 const BULK_ISSUE_URL = '/api/v1/operations/certificates/bulk-issue/';
-const VERIFY_URL = '/api/v1/operations/certificates/verify/';
 
 const CERTIFICATE_TYPES = [
   'Bonafide',
@@ -154,7 +150,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const membership = useGlobalStore((s) => s.activeMembership);
   const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || membership?.school_name || 'VidyaFloww School';
 
-  const [tab, setTab] = React.useState<'issued' | 'studio' | 'bulk' | 'verify'>('issued');
+  const [tab, setTab] = React.useState<'issued' | 'studio' | 'bulk'>('issued');
   const [search, setSearch] = React.useState('');
   const [typeFilter, setTypeFilter] = React.useState('ALL');
 
@@ -196,16 +192,6 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const [csvRecipients, setCsvRecipients] = React.useState<BulkRecipient[]>([]);
   const [zipBusy, setZipBusy] = React.useState(false);
   const csvInputRef = React.useRef<HTMLInputElement | null>(null);
-
-  // Verify state
-  const [verifyCode, setVerifyCode] = React.useState('');
-  const [verifyResult, setVerifyResult] = React.useState<{
-    checked: boolean;
-    verified: boolean;
-    is_revoked: boolean;
-    data: IssuedCertificate | null;
-  } | null>(null);
-  const [verifying, setVerifying] = React.useState(false);
 
   // Confirmations
   const [confirmState, setConfirmState] = React.useState<{
@@ -462,30 +448,6 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     }
   };
 
-  const handleVerifySubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = verifyCode.trim();
-    if (!code) return;
-    setVerifying(true);
-    try {
-      const res = await apiClient.get<{
-        verified: boolean;
-        is_revoked: boolean;
-        data: IssuedCertificate | null;
-      }>(`${VERIFY_URL}?code=${encodeURIComponent(code)}`);
-      setVerifyResult({
-        checked: true,
-        verified: Boolean(res.data?.verified),
-        is_revoked: Boolean(res.data?.is_revoked),
-        data: res.data?.data ?? null,
-      });
-    } catch {
-      toast.error(t('Verification lookup failed.', 'सत्यापन खोज विफल रही।'));
-    } finally {
-      setVerifying(false);
-    }
-  };
-
   const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -551,7 +513,6 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               { id: 'issued', label: t('Issued', 'जारी'), icon: <Award className="h-3.5 w-3.5" /> },
               { id: 'studio', label: t('Certificate Form', 'प्रमाणपत्र फ़ॉर्म'), icon: <LayoutTemplate className="h-3.5 w-3.5" /> },
               { id: 'bulk', label: t('Bulk Issue', 'थोक जारी'), icon: <Layers className="h-3.5 w-3.5" /> },
-              { id: 'verify', label: t('Verify', 'सत्यापन'), icon: <ShieldCheck className="h-3.5 w-3.5" /> },
             ] as const).map((item) => (
               <button
                 key={item.id}
@@ -651,7 +612,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                   <VFTableHeaderCell>{t('ID / Code', 'आईडी कोड')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{t('Class', 'कक्षा')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{t('Type', 'प्रकार')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Verify Hash', 'सत्यापन कोड')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Issue Date', 'जारी तिथि')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{t('Status', 'स्थिति')}</VFTableHeaderCell>
                   <VFTableHeaderCell className="text-right">{t('Actions', 'कार्य')}</VFTableHeaderCell>
                 </VFTableRow>
@@ -668,8 +629,8 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                       <VFTableCell className="whitespace-nowrap">
                         <VFBadge variant="outline" className="rounded-[3px] text-[10px]">{cert.certificate_type}</VFBadge>
                       </VFTableCell>
-                      <VFTableCell className="font-mono text-[11px] text-slate-600 whitespace-nowrap">
-                        {cert.verification_hash || '—'}
+                      <VFTableCell className="font-mono text-xs text-slate-700 whitespace-nowrap">
+                        {cert.issue_date || '—'}
                       </VFTableCell>
                       <VFTableCell className="whitespace-nowrap">
                         <VFBadge variant={isRevoked ? 'danger' : 'success'} className="rounded-[3px] text-[10px]">
@@ -952,79 +913,6 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
         </div>
       )}
 
-      {/* TAB 4: VERIFY CERTIFICATE */}
-      {tab === 'verify' && (
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar flex items-start justify-center p-4">
-          <div className="w-full max-w-xl rounded-[4px] border border-border bg-white p-6 space-y-5">
-            <div className="space-y-1">
-              <h3 className="text-base font-black text-foreground flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-primary" />
-                {t('Certificate Authenticity Verification', 'प्रमाणपत्र प्रामाणिकता सत्यापन')}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  'Enter any Serial Number (e.g. BONA-2026-0001) or Verification Hash (VF-...) issued by this institution.',
-                  'इस संस्थान द्वारा जारी सीरियल नंबर या सत्यापन हैश (VF-...) दर्ज करें।',
-                )}
-              </p>
-            </div>
-
-            <form onSubmit={(e) => void handleVerifySubmit(e)} className="flex gap-2">
-              <VFInput
-                value={verifyCode}
-                onChange={(e) => setVerifyCode(e.target.value)}
-                placeholder="BONA-2026-0001 / VF-XXXXXXXX"
-                className="font-mono text-xs flex-1"
-              />
-              <VFButton type="submit" size="sm" className="h-9 rounded-[4px] font-bold" disabled={verifying || !verifyCode.trim()}>
-                {verifying ? t('Checking...', 'जाँच रहा है...') : t('Verify', 'सत्यापित करें')}
-              </VFButton>
-            </form>
-
-            {verifyResult?.checked && (
-              !verifyResult.data ? (
-                <div className="p-4 rounded-[4px] border border-red-200 bg-red-50 flex items-center gap-3 text-xs text-red-800">
-                  <XCircle className="h-5 w-5 shrink-0" />
-                  <div>
-                    <p className="font-black">{t('Certificate Not Found', 'प्रमाणपत्र नहीं मिला')}</p>
-                    <p>{t('No matching record exists in this school registry.', 'इस विद्यालय रजिस्टर में कोई मेल खाता रिकॉर्ड नहीं मिला।')}</p>
-                  </div>
-                </div>
-              ) : verifyResult.is_revoked ? (
-                <div className="p-4 rounded-[4px] border border-amber-300 bg-amber-50 space-y-2 text-xs text-amber-900">
-                  <div className="flex items-center gap-2 font-black">
-                    <XCircle className="h-5 w-5 text-amber-700" />
-                    {t('REVOKED CERTIFICATE', 'रद्द किया गया प्रमाणपत्र')}
-                  </div>
-                  <p>{verifyResult.data.serial_number} · {verifyResult.data.recipient_name}</p>
-                </div>
-              ) : (
-                <div className="p-4 rounded-[4px] border border-emerald-300 bg-emerald-50/70 space-y-3 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-emerald-800 font-black">
-                      <CheckCircle2 className="h-5 w-5" />
-                      {t('VALID & AUTHENTIC', 'मान्य एवं प्रामाणिक')}
-                    </div>
-                    <VFBadge variant="success" className="rounded-[3px] font-mono text-[10px]">
-                      {verifyResult.data.verification_hash}
-                    </VFBadge>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 pt-2 border-t border-emerald-200">
-                    <div className="space-y-1">
-                      <p className="font-black text-sm text-foreground">{verifyResult.data.recipient_name}</p>
-                      <p className="font-mono text-muted-foreground">{verifyResult.data.recipient_code} · {verifyResult.data.class_or_dept}</p>
-                      <p className="text-foreground"><strong>{verifyResult.data.certificate_type}</strong> · {verifyResult.data.serial_number}</p>
-                      <p className="text-muted-foreground">{t('Issued:', 'जारी तिथि:')} {verifyResult.data.issue_date}</p>
-                    </div>
-                    <VerificationCodeSvg code={verifyResult.data.verification_hash || verifyResult.data.serial_number} size={74} />
-                  </div>
-                </div>
-              )
-            )}
-          </div>
-        </div>
-      )}
-
       {/* SINGLE REUSED DRAWER: Issue Single / Preview High-Res Certificate */}
       <VFDrawer
         isOpen={drawerMode !== null}
@@ -1154,9 +1042,9 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                 <p className="text-xs text-muted-foreground">{t('Rendering high-resolution certificate...', 'उच्च-गुणवत्ता प्रमाणपत्र तैयार हो रहा है...')}</p>
               )}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
+            <div className="flex items-center justify-between gap-2 text-xs px-1">
               <span className="font-mono text-muted-foreground">
-                {t('Verification Hash:', 'सत्यापन हैश:')} <strong className="text-foreground">{previewCert.verification_hash || '—'}</strong>
+                {previewCert.recipient_name} · {previewCert.issue_date}
               </span>
               <VFBadge variant={previewCert.status.toLowerCase() === 'revoked' ? 'danger' : 'success'} className="rounded-[3px] text-[10px]">
                 {previewCert.status}
