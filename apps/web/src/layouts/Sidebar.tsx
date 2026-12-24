@@ -21,6 +21,7 @@ import {
   ListChecks,
   Contact,
   IdCard,
+  ClipboardList,
   BookMarked,
   BookOpenCheck,
   Calendar,
@@ -104,6 +105,7 @@ const NAVIGATION_GROUPS: NavGroup[] = [
       { id: 'tasks', labelKey: 'nav.tasks', route: '/tasks', icon: ListChecks },
       { id: 'alumni', labelKey: 'nav.alumni', route: '/alumni', icon: Contact },
       { id: 'id-cards', labelKey: 'nav.id-cards', route: '/id-cards', icon: IdCard },
+      { id: 'report-cards', labelKey: 'nav.report-cards', route: '/report-cards', icon: ClipboardList },
     ],
   },
   {

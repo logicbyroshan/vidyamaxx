@@ -124,6 +124,8 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/transport', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/hostel', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/certificates', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/id-cards', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/report-cards', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/integrations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/purchasing', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
@@ -171,6 +173,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/transport', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/teachers', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/accounting', ROLES.STAFF, resp)).toBe(false);
+    expect(canAccessRoute('/report-cards', ROLES.STAFF, resp)).toBe(false);
     expect(canAccessRoute('/audit', ROLES.STAFF, resp)).toBe(false);
 
     // Switching role to SCHOOL_EXECUTIVE unlocks operational tasks
@@ -216,6 +219,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/messages', ROLES.STUDENT)).toBe(true);
     expect(canAccessRoute('/students', ROLES.STUDENT)).toBe(false);
     expect(canAccessRoute('/accounting', ROLES.STUDENT)).toBe(false);
+    expect(canAccessRoute('/report-cards', ROLES.STUDENT)).toBe(false);
     expect(canAccessRoute('/audit', ROLES.STUDENT)).toBe(false);
 
     expect(canAccessRoute('/attendance', ROLES.PARENT)).toBe(true);
