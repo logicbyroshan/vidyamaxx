@@ -1,4 +1,5 @@
 import hashlib
+import math
 import re
 from django.db import transaction
 from django.db.models import Q
@@ -80,7 +81,36 @@ class LibraryBookSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
 
+class TransportStopSerializer(serializers.Serializer):
+    id = serializers.CharField(max_length=100)
+    name = serializers.CharField(max_length=120)
+    morningTime = serializers.RegexField(r"^(?:[01]\d|2[0-3]):[0-5]\d$", allow_blank=True)
+    afternoonTime = serializers.RegexField(r"^(?:[01]\d|2[0-3]):[0-5]\d$", allow_blank=True)
+    lat = serializers.FloatField(min_value=-90, max_value=90)
+    lng = serializers.FloatField(min_value=-180, max_value=180)
+
+    def validate(self, attrs):
+        if not all(math.isfinite(attrs[field]) for field in ("lat", "lng")):
+            raise serializers.ValidationError("Stop coordinates must be finite.")
+        return attrs
+
+
+class TransportRouteDetailsSerializer(serializers.Serializer):
+    morningDeparture = serializers.RegexField(r"^(?:[01]\d|2[0-3]):[0-5]\d$", allow_blank=True)
+    afternoonDeparture = serializers.RegexField(r"^(?:[01]\d|2[0-3]):[0-5]\d$", allow_blank=True)
+    status = serializers.ChoiceField(choices=("Active", "Delayed", "Maintenance"))
+    notes = serializers.CharField(max_length=5000, allow_blank=True)
+    stops = TransportStopSerializer(many=True, max_length=100)
+
+
 class TransportRouteSerializer(serializers.ModelSerializer):
+    route_details = serializers.DictField(required=False)
+
+    def validate_route_details(self, value):
+        details = TransportRouteDetailsSerializer(data=value)
+        details.is_valid(raise_exception=True)
+        return details.validated_data
+
     def validate(self, attrs):
         if self.instance is None:
             attrs.setdefault("assigned_students_count", 0)
@@ -101,6 +131,7 @@ class TransportRouteSerializer(serializers.ModelSerializer):
             "driver_phone",
             "capacity",
             "assigned_students_count",
+            "route_details",
         ]
         read_only_fields = ["id"]
 

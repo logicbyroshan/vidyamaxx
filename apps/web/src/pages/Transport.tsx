@@ -17,6 +17,7 @@ import {
   ArrowDown,
   ArrowUp,
   MapPin,
+  History,
   Pencil,
   Phone,
   Plus,
@@ -27,17 +28,14 @@ import { toast } from 'sonner';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import {
-  buildDefaultMetaForRoute,
-  DEFAULT_CAMPUS_CENTER,
-  getRouteMeta,
   ROUTE_COLORS,
   type RouteStop,
   type TransportRouteMeta,
   type TransportRouteRow,
   type TransportRouteStatus,
-  useTransportMetaMap,
 } from '../lib/transportMeta';
 import { RouteMapView } from '../components/transport/RouteMapView';
+import { TripHistory } from '../components/transport/TripHistory';
 
 const ROUTES_URL = '/api/v1/operations/transport/routes/';
 const PASSES_URL = '/api/v1/operations/transport/passes/';
@@ -59,23 +57,34 @@ const STATUS_BADGE: Record<TransportRouteStatus, 'success' | 'warning' | 'danger
   Maintenance: 'danger',
 };
 
+function createEmptyRouteMeta(): TransportRouteMeta {
+  return {
+    morningDeparture: '',
+    afternoonDeparture: '',
+    status: 'Active',
+    notes: '',
+    stops: [],
+  };
+}
+
 export default function Transport() {
   const membership = useGlobalStore((s) => s.activeMembership);
+  const activeSchoolId = useGlobalStore((s) => s.currentUser?.active_school_id);
   const branch = useGlobalStore((s) => s.activeBranchId);
-  const scope = [membership?.id, membership?.school_id, branch].join('/');
-  return membership?.school_id ? (
-    <TransportWorkspace key={scope} schoolId={membership.school_id} scope={scope} />
+  const schoolId = membership?.school_id || activeSchoolId;
+  const scope = [membership?.id, schoolId, branch].join('/');
+  return schoolId ? (
+    <TransportWorkspace key={scope} scope={scope} />
   ) : null;
 }
 
-function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: string }) {
+function TransportWorkspace({ scope }: { scope: string }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const t = (en: string, h: string) => (hi ? h : en);
   const queryClient = useQueryClient();
 
-  const [metaMap, saveRouteMeta, deleteRouteMeta] = useTransportMetaMap(schoolId);
-  const [tab, setTab] = React.useState<'table' | 'map'>('table');
+  const [tab, setTab] = React.useState<'table' | 'map' | 'trips'>('table');
   const [mapRouteId, setMapRouteId] = React.useState<string | 'ALL'>('ALL');
 
   // Reused single drawer for Add / Edit Route + Stops + Student Passes
@@ -91,7 +100,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
     assigned_students_count: '0',
   });
   const [metaDraft, setMetaDraft] = React.useState<TransportRouteMeta>(() =>
-    buildDefaultMetaForRoute('draft', 0),
+    createEmptyRouteMeta(),
   );
   const [passAdmNo, setPassAdmNo] = React.useState('');
   const [passStop, setPassStop] = React.useState('');
@@ -122,6 +131,11 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
   });
 
   const routes = routesQuery.data ?? [];
+  const metaMap = React.useMemo(() => Object.fromEntries(
+    (routesQuery.data ?? []).map((route) => [
+      route.id, { ...createEmptyRouteMeta(), ...route.route_details },
+    ]),
+  ), [routesQuery.data]);
   const passResults = passesQuery.data?.results ?? [];
   const availability = passesQuery.data?.routes ?? [];
 
@@ -135,6 +149,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
         driver_phone: routeForm.driver_phone.trim(),
         capacity: Math.max(1, Number(routeForm.capacity) || 40),
         assigned_students_count: Math.max(0, Number(routeForm.assigned_students_count) || 0),
+        route_details: metaDraft,
       };
       if (editingRoute) {
         const res = await apiClient.patch<{ data?: TransportRouteRow }>(
@@ -146,10 +161,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
       const res = await apiClient.post<{ data?: TransportRouteRow }>(ROUTES_URL, payload);
       return res.data?.data ?? null;
     },
-    onSuccess: async (saved) => {
-      if (saved?.id) {
-        saveRouteMeta(saved.id, metaDraft);
-      }
+    onSuccess: async () => {
       setFormError(null);
       setIsDrawerOpen(false);
       await Promise.all([
@@ -177,8 +189,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
       await apiClient.delete(`${ROUTES_URL}${id}/`);
       return id;
     },
-    onSuccess: async (id) => {
-      deleteRouteMeta(id);
+    onSuccess: async () => {
       setConfirmState(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: routesKey }),
@@ -248,14 +259,13 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
       capacity: '40',
       assigned_students_count: '0',
     });
-    setMetaDraft(buildDefaultMetaForRoute(`draft-${Date.now()}`, routes.length));
+    setMetaDraft(createEmptyRouteMeta());
     setPassAdmNo('');
     setPassStop('');
     setIsDrawerOpen(true);
   };
 
   const openEditDrawer = (route: TransportRouteRow) => {
-    const idx = routes.findIndex((r) => r.id === route.id);
     setEditingRoute(route);
     setFormError(null);
     setRouteForm({
@@ -267,7 +277,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
       capacity: String(route.capacity),
       assigned_students_count: String(route.assigned_students_count),
     });
-    const m = getRouteMeta(metaMap, route.id, idx);
+    const m = metaMap[route.id] ?? createEmptyRouteMeta();
     setMetaDraft({ ...m, stops: m.stops.map((s) => ({ ...s })) });
     setPassAdmNo('');
     setPassStop(m.stops[0]?.name || '');
@@ -275,14 +285,13 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
   };
 
   const addStop = () => {
-    const last = metaDraft.stops[metaDraft.stops.length - 1];
     const nextStop: RouteStop = {
       id: `stop-${Date.now()}`,
-      name: `Stop ${metaDraft.stops.length + 1}`,
-      morningTime: '07:15',
-      afternoonTime: '14:30',
-      lat: Number(((last?.lat ?? DEFAULT_CAMPUS_CENTER.lat) + 0.005).toFixed(5)),
-      lng: Number(((last?.lng ?? DEFAULT_CAMPUS_CENTER.lng) + 0.005).toFixed(5)),
+      name: '',
+      morningTime: '',
+      afternoonTime: '',
+      lat: Number.NaN,
+      lng: Number.NaN,
     };
     setMetaDraft((prev) => ({ ...prev, stops: [...prev.stops, nextStop] }));
   };
@@ -306,6 +315,24 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
   };
 
   const filteredRoutes = routes;
+
+  // Prevent RouteMapView from falling back to fabricated default stops/timings
+  const safeMapMeta = React.useMemo(() => {
+    const out: Record<string, TransportRouteMeta> = { ...metaMap };
+    routes.forEach((r) => {
+      if (!out[r.id]) {
+        out[r.id] = createEmptyRouteMeta();
+      }
+    });
+    return out;
+  }, [metaMap, routes]);
+
+  const mapSelectedRoute =
+    mapRouteId === 'ALL' ? null : routes.find((r) => r.id === mapRouteId) ?? null;
+  const mapHasStops =
+    mapRouteId === 'ALL'
+      ? routes.some((r) => (safeMapMeta[r.id]?.stops.length ?? 0) > 0)
+      : (safeMapMeta[mapRouteId]?.stops.length ?? 0) > 0;
 
   const editingPasses = editingRoute
     ? passResults.filter((p) => p.route === editingRoute.id)
@@ -380,9 +407,12 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
       sortable: false,
       align: 'center' as const,
       cell: (route: TransportRouteRow) => {
-        const idx = routes.findIndex((r) => r.id === route.id);
-        const meta = getRouteMeta(metaMap, route.id, idx);
-        return <span className="font-mono text-xs text-slate-700">{meta.morningDeparture}</span>;
+        const meta = metaMap[route.id];
+        return (
+          <span className="font-mono text-xs text-slate-700">
+            {meta?.morningDeparture || '—'}
+          </span>
+        );
       },
     },
     {
@@ -392,9 +422,12 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
       align: 'center' as const,
       defaultVisible: false,
       cell: (route: TransportRouteRow) => {
-        const idx = routes.findIndex((r) => r.id === route.id);
-        const meta = getRouteMeta(metaMap, route.id, idx);
-        return <span className="font-mono text-xs text-slate-700">{meta.afternoonDeparture}</span>;
+        const meta = metaMap[route.id];
+        return (
+          <span className="font-mono text-xs text-slate-700">
+            {meta?.afternoonDeparture || '—'}
+          </span>
+        );
       },
     },
     {
@@ -404,9 +437,12 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
       sortable: false,
       defaultVisible: false,
       cell: (route: TransportRouteRow) => {
-        const idx = routes.findIndex((r) => r.id === route.id);
-        const meta = getRouteMeta(metaMap, route.id, idx);
-        return <span className="font-mono text-xs text-slate-700">{meta.stops.length}</span>;
+        const meta = metaMap[route.id];
+        return (
+          <span className="font-mono text-xs text-slate-700">
+            {meta?.stops.length ?? 0}
+          </span>
+        );
       },
     },
     {
@@ -429,8 +465,10 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
       align: 'center' as const,
       sortable: false,
       cell: (route: TransportRouteRow) => {
-        const idx = routes.findIndex((r) => r.id === route.id);
-        const meta = getRouteMeta(metaMap, route.id, idx);
+        const meta = metaMap[route.id];
+        if (!meta?.status) {
+          return <span className="text-xs text-slate-400">—</span>;
+        }
         return (
           <VFBadge variant={STATUS_BADGE[meta.status]} className="rounded-[3px] text-[10px]">
             {meta.status}
@@ -511,6 +549,18 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
         <MapPin className="h-3.5 w-3.5" />
         <span>{t('Map View', 'मैप व्यू')}</span>
       </button>
+      <button
+        type="button"
+        aria-pressed={tab === 'trips'}
+        onClick={() => setTab('trips')}
+        className={cn(
+          'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold cursor-pointer whitespace-nowrap leading-none',
+          tab === 'trips' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        <History className="h-3.5 w-3.5" />
+        <span>{t('Trips', 'यात्राएँ')}</span>
+      </button>
     </div>
   );
 
@@ -539,7 +589,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
         />
       )}
 
-      {/* VIEW 2: BHOPAL ROAD-FOLLOWING MAP */}
+      {/* VIEW 2: ROAD-FOLLOWING ROUTE MAP */}
       {tab === 'map' && (
         <>
           <VFPageToolbar>
@@ -553,16 +603,46 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
               {t('Add Route', 'नया मार्ग')}
             </VFButton>
           </VFPageToolbar>
+          {routes.length > 0 && !mapHasStops && (
+            <div className="mb-2 flex items-center justify-between gap-3 rounded-[4px] border border-border bg-slate-50 px-3 py-2 text-xs text-muted-foreground">
+              <span>
+                {mapSelectedRoute
+                  ? t(
+                      'No stops or coordinates are configured for this route yet.',
+                      'इस मार्ग के लिए अभी कोई स्टॉप या निर्देशांक कॉन्फ़िगर नहीं हैं।',
+                    )
+                  : t(
+                      'No route stops or coordinates are configured yet. Edit a route to add stops and timings.',
+                      'अभी कोई मार्ग स्टॉप या निर्देशांक कॉन्फ़िगर नहीं हैं। स्टॉप और समय जोड़ने के लिए किसी मार्ग को संपादित करें।',
+                    )}
+              </span>
+              {mapSelectedRoute && (
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-7 rounded-[3px] text-[11px] font-bold shrink-0"
+                  onClick={() => openEditDrawer(mapSelectedRoute)}
+                >
+                  {t('Configure Stops', 'स्टॉप जोड़ें')}
+                </VFButton>
+              )}
+            </div>
+          )}
           <RouteMapView
             routes={routes}
-            metaMap={metaMap}
+            metaMap={safeMapMeta}
             selectedRouteId={mapRouteId}
             onSelectRoute={setMapRouteId}
             onEditRoute={openEditDrawer}
-            onSaveMeta={saveRouteMeta}
+            onSaveMeta={async (id, details) => {
+              await apiClient.patch(`${ROUTES_URL}${id}/`, { route_details: details });
+              await queryClient.invalidateQueries({ queryKey: routesKey });
+            }}
           />
         </>
       )}
+
+      {tab === 'trips' && <TripHistory routes={routes} scope={scope} switcher={viewSwitcher} />}
 
       {/* REUSED DRAWER: ADD / EDIT ROUTE + STOPS + STUDENT PASSES */}
       <VFDrawer
@@ -609,6 +689,25 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
             e.preventDefault();
             if (!routeForm.route_code.trim() || !routeForm.route_name.trim()) {
               setFormError(t('Route code and name are required.', 'मार्ग कोड और नाम आवश्यक हैं।'));
+              return;
+            }
+            const invalidStopIndex = metaDraft.stops.findIndex(
+              (st) =>
+                !st.name.trim() ||
+                !Number.isFinite(st.lat) ||
+                st.lat < -90 ||
+                st.lat > 90 ||
+                !Number.isFinite(st.lng) ||
+                st.lng < -180 ||
+                st.lng > 180,
+            );
+            if (invalidStopIndex !== -1) {
+              setFormError(
+                t(
+                  `Stop ${invalidStopIndex + 1} needs a name and valid latitude/longitude coordinates.`,
+                  `स्टॉप ${invalidStopIndex + 1} के लिए नाम और मान्य अक्षांश/देशांतर आवश्यक हैं।`,
+                ),
+              );
               return;
             }
             saveRouteMutation.mutate();
@@ -717,6 +816,14 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
             </div>
 
             <div className="space-y-2">
+              {metaDraft.stops.length === 0 && (
+                <div className="rounded-[4px] border border-dashed border-border bg-slate-50/60 px-3 py-4 text-center text-xs text-muted-foreground">
+                  {t(
+                    'No stops configured yet. Click "Add Stop" to enter real stop names, timings, and coordinates.',
+                    'अभी कोई स्टॉप जोड़ा नहीं गया है। वास्तविक स्टॉप नाम, समय और निर्देशांक दर्ज करने के लिए "स्टॉप जोड़ें" पर क्लिक करें।',
+                  )}
+                </div>
+              )}
               {metaDraft.stops.map((st, idx) => (
                 <div
                   key={st.id}
@@ -787,16 +894,26 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
                       type="number"
                       step="0.0001"
                       label="Lat"
-                      value={String(st.lat)}
-                      onChange={(e) => updateStop(st.id, { lat: Number(e.target.value) || 0 })}
+                      value={Number.isFinite(st.lat) ? String(st.lat) : ''}
+                      placeholder={t('Latitude', 'अक्षांश')}
+                      onChange={(e) =>
+                        updateStop(st.id, {
+                          lat: e.target.value.trim() === '' ? Number.NaN : Number(e.target.value),
+                        })
+                      }
                       className="h-7 text-[11px] font-mono"
                     />
                     <VFInput
                       type="number"
                       step="0.0001"
                       label="Lng"
-                      value={String(st.lng)}
-                      onChange={(e) => updateStop(st.id, { lng: Number(e.target.value) || 0 })}
+                      value={Number.isFinite(st.lng) ? String(st.lng) : ''}
+                      placeholder={t('Longitude', 'देशांतर')}
+                      onChange={(e) =>
+                        updateStop(st.id, {
+                          lng: e.target.value.trim() === '' ? Number.NaN : Number(e.target.value),
+                        })
+                      }
                       className="h-7 text-[11px] font-mono"
                     />
                   </div>
@@ -832,7 +949,7 @@ function TransportWorkspace({ schoolId, scope }: { schoolId: string; scope: stri
                     label={t('Stop', 'स्टॉप')}
                     value={passStop}
                     onChange={(e) => setPassStop(e.target.value)}
-                    placeholder={metaDraft.stops[0]?.name || 'Campus Gate'}
+                    placeholder={metaDraft.stops[0]?.name || t('Stop name', 'स्टॉप नाम')}
                     className="h-8 text-xs"
                   />
                 </div>

@@ -15,12 +15,15 @@ import type { ApiClientConfig, ApiErrorResponse } from './types';
 
 const SCHOOL_STORAGE_KEY = 'vf_active_school_id';
 const BRANCH_STORAGE_KEY = 'vf_active_branch_id';
+const MEMBERSHIP_STORAGE_KEY = 'vf_active_membership_id';
 
 let inMemoryAccessToken: string | null = null;
 let activeSchoolId: string | null =
   typeof window !== 'undefined' ? window.sessionStorage.getItem(SCHOOL_STORAGE_KEY) : null;
 let activeBranchId: string | null =
   typeof window !== 'undefined' ? window.sessionStorage.getItem(BRANCH_STORAGE_KEY) : null;
+let activeMembershipId: string | null =
+  typeof window !== 'undefined' ? window.sessionStorage.getItem(MEMBERSHIP_STORAGE_KEY) : null;
 let authFailureHandler: (() => void) | null = null;
 
 export function setAuthToken(token: string | null): void {
@@ -31,14 +34,17 @@ export function getAuthToken(): string | null {
   return inMemoryAccessToken;
 }
 
-export function setTenantHeaders(schoolId: string | null, branchId: string | null = null): void {
+export function setTenantHeaders(schoolId: string | null, branchId: string | null = null, membershipId?: string | null): void {
   activeSchoolId = schoolId;
   activeBranchId = branchId;
+  if (membershipId !== undefined) activeMembershipId = membershipId;
   if (typeof window !== 'undefined') {
     if (schoolId) window.sessionStorage.setItem(SCHOOL_STORAGE_KEY, schoolId);
     else window.sessionStorage.removeItem(SCHOOL_STORAGE_KEY);
     if (branchId) window.sessionStorage.setItem(BRANCH_STORAGE_KEY, branchId);
     else window.sessionStorage.removeItem(BRANCH_STORAGE_KEY);
+    if (activeMembershipId) window.sessionStorage.setItem(MEMBERSHIP_STORAGE_KEY, activeMembershipId);
+    else window.sessionStorage.removeItem(MEMBERSHIP_STORAGE_KEY);
   }
 }
 
@@ -48,7 +54,7 @@ export function getTenantHeaders(): { schoolId: string | null; branchId: string 
 
 export function clearSessionTokens(): void {
   inMemoryAccessToken = null;
-  setTenantHeaders(null, null);
+  setTenantHeaders(null, null, null);
 }
 
 export function registerAuthFailureHandler(handler: (() => void) | null): void {
@@ -123,6 +129,7 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
     if (activeBranchId && !req.headers['X-Branch-ID']) {
       req.headers['X-Branch-ID'] = activeBranchId;
     }
+    if (activeMembershipId) req.headers['X-Membership-ID'] = activeMembershipId;
     return req;
   });
 

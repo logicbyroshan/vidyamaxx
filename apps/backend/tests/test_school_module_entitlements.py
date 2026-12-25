@@ -1,5 +1,7 @@
 import pytest
 from django.contrib.auth.hashers import make_password
+from django.utils import timezone
+from core.users.models import Membership, UserType
 
 
 SETTINGS = "/api/v1/schools/module-settings/"
@@ -43,3 +45,55 @@ def test_activation_and_school_module_permissions(api_client, saas_ecosystem):
     api_client.force_authenticate(fixture["super_exec"])
     assert api_client.get(school_settings).status_code == 200
     assert api_client.patch(school_settings, {"disabled": []}, format="json").status_code == 403
+
+
+@pytest.mark.django_db
+def test_restricted_module_aliases_and_aggregates(api_client, saas_ecosystem):
+    fixture = saas_ecosystem
+    subscription = fixture["subscription"]
+    subscription.plan.features_json = {"modules": ["students", "statistics", "reports"]}
+    subscription.plan.save(update_fields=["features_json"])
+    subscription.license_activated_at = timezone.now()
+    subscription.save(update_fields=["license_activated_at"])
+
+    api_client.force_authenticate(fixture["school_admin_a"])
+    for path in (
+        "/api/v1/students/id-cards/",
+        "/api/v1/notifications/deliveries/",
+        "/api/v1/attendance/records/",
+    ):
+        response = api_client.get(path)
+        assert response.status_code == 403
+        assert response.json()["code"] == "MODULE_UNAVAILABLE"
+
+    dashboard = api_client.get("/api/v1/analytics/dashboard/").json()["data"]
+    assert "total_students" in dashboard
+    assert "attendance_exceptions" not in dashboard
+    assert "fee_total_due_inr" not in dashboard
+    statistics = api_client.get("/api/v1/analytics/statistics/").json()["data"]
+    assert "students_summary" not in statistics
+    assert "finance_summary" not in statistics
+    assistant = api_client.post("/api/v1/analytics/ai/assist/", {"prompt": "Show fee totals"}, format="json")
+    assert assistant.status_code == 403
+    history = api_client.post("/api/v1/analytics/reports/", {"domain": "fees", "row_count": 1}, format="json")
+    assert history.status_code == 403
+
+
+@pytest.mark.django_db
+def test_selected_workspace_is_honored_and_must_belong_to_the_user(api_client, saas_ecosystem):
+    fixture = saas_ecosystem
+    teacher = fixture["m_staff_a"]
+    executive = Membership.objects.create(
+        user=fixture["staff_a"], tenant=fixture["tenant"],
+        school=fixture["school_a"], user_type=UserType.SCHOOL_EXECUTIVE,
+    )
+    api_client.force_authenticate(fixture["staff_a"])
+    scope = {"HTTP_X_SCHOOL_ID": str(fixture["school_a"].id)}
+    for membership in (teacher, executive):
+        response = api_client.get("/api/v1/auth/me/", HTTP_X_MEMBERSHIP_ID=str(membership.id), **scope)
+        assert response.status_code == 200
+        assert response.json()["active_membership"]["id"] == str(membership.id)
+    foreign = str(fixture["m_admin_a"].id)
+    response = api_client.get("/api/v1/auth/me/", HTTP_X_MEMBERSHIP_ID=foreign, **scope)
+    assert response.status_code == 403
+    assert response.json()["code"] == "WORKSPACE_UNAVAILABLE"

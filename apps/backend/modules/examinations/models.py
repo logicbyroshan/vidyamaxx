@@ -4,6 +4,7 @@ VidyaFloww Examination Cycles & Lockable Student Marks Ledger Models
 
 from decimal import Decimal
 from django.db import models
+from django.db.models.functions import Lower
 from common.models import TenantScopedModel
 
 
@@ -130,4 +131,48 @@ class StudentExamMark(TenantScopedModel):
                 fields=["examination", "admission_number", "subject_code"],
                 name="uq_exam_mark_student_subject",
             )
+        ]
+
+
+class ExamSeatingPlan(TenantScopedModel):
+    """Room allocation for one branch, date, and examination session."""
+
+    class Sitting(models.TextChoices):
+        MORNING = "morning", "Morning"
+        AFTERNOON = "afternoon", "Afternoon"
+
+    examination = models.ForeignKey(ExaminationCycle, on_delete=models.PROTECT)
+    exam_date = models.DateField()
+    sitting = models.CharField(max_length=12, choices=Sitting.choices)
+    room = models.CharField(max_length=80)
+    capacity = models.PositiveSmallIntegerField()
+
+    class Meta:
+        db_table = "exams_seating_plan"
+        ordering = ["-exam_date", "sitting", "room", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("room"), "branch", "exam_date", "sitting", name="uq_exam_sitting_room",
+            ),
+            models.CheckConstraint(condition=models.Q(branch__isnull=False), name="exam_seating_has_branch"),
+            models.CheckConstraint(
+                condition=models.Q(capacity__gte=1, capacity__lte=250), name="exam_seating_capacity_range",
+            ),
+        ]
+
+
+class ExamSeat(TenantScopedModel):
+    """A numbered seat for an individual student in a room plan."""
+
+    plan = models.ForeignKey(ExamSeatingPlan, on_delete=models.CASCADE, related_name="seats")
+    student = models.ForeignKey("students.Student", on_delete=models.PROTECT)
+    number = models.PositiveSmallIntegerField()
+
+    class Meta:
+        db_table = "exams_seating_seat"
+        ordering = ["number"]
+        constraints = [
+            models.UniqueConstraint(fields=["plan", "student"], name="uq_exam_room_student"),
+            models.UniqueConstraint(fields=["plan", "number"], name="uq_exam_room_seat"),
+            models.CheckConstraint(condition=models.Q(number__gte=1), name="exam_seat_number_positive"),
         ]

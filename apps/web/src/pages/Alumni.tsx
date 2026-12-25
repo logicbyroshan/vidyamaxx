@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
 import {
@@ -17,6 +17,7 @@ import {
 import { Plus } from 'lucide-react';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
+import { AlumniJobs } from './alumni/AlumniJobs';
 
 const outcomes = {
   unknown: ['Unknown', 'अज्ञात'],
@@ -37,15 +38,33 @@ type Row = {
 const url = '/api/v1/students/alumni/';
 
 export default function Alumni() {
+  const hi = useTranslation().lang === 'hi';
   const member = useGlobalStore((s) => s.activeMembership);
   const branch = useGlobalStore((s) => s.activeBranchId);
+  const [register, setRegister] = useState('directory');
   const scope = [member?.id, member?.school_id, branch].join('/');
-  return member?.school_id && member.user_type === 'SCHOOL_ADMIN' ? (
-    <Directory key={scope} scope={scope} />
-  ) : null;
+  if (!member?.school_id || member.user_type !== 'SCHOOL_ADMIN') return null;
+
+  const selector = (
+    <VFSelect
+      size="sm"
+      value={register}
+      wrapperClassName="min-w-48"
+      onChange={(event) => setRegister(String(event.target.value))}
+      options={[
+        { value: 'directory', label: hi ? 'पूर्व छात्र निर्देशिका' : 'Alumni directory' },
+        { value: 'jobs', label: hi ? 'नौकरियाँ और आवेदन' : 'Jobs and applications' },
+      ]}
+    />
+  );
+  return register === 'jobs' ? (
+    <AlumniJobs key={scope} scope={scope} hasBranch={Boolean(branch)} selector={selector} />
+  ) : (
+    <Directory key={scope} scope={scope} selector={selector} />
+  );
 }
 
-function Directory({ scope }: { scope: string }) {
+function Directory({ scope, selector }: { scope: string; selector: ReactNode }) {
   const hi = useTranslation().lang === 'hi';
   const t = (en: string, hindi: string) => (hi ? hindi : en);
   const [search, setSearch] = useState('');
@@ -157,12 +176,15 @@ function Directory({ scope }: { scope: string }) {
   return (
     <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        <VFSearchBar
-          value={search}
-          onSearch={setSearch}
-          aria-label={searchLabel}
-          placeholder={searchLabel}
-        />
+        <div className="flex items-center gap-2">
+          {selector}
+          <VFSearchBar
+            value={search}
+            onSearch={setSearch}
+            aria-label={searchLabel}
+            placeholder={searchLabel}
+          />
+        </div>
         <VFButton
           size="sm"
           leftIcon={<Plus className="h-3.5 w-3.5" />}

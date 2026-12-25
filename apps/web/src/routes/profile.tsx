@@ -224,7 +224,7 @@ function ProfilePage() {
         : `Now viewing workspace as ${getUserTypeLabel(next.user_type)}.`,
       type: 'info',
     });
-    navigate({ to: '/' });
+    window.location.assign('/');
   };
 
   const handleConfirmLogout = async () => {

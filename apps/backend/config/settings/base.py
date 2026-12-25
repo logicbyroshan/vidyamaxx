@@ -105,6 +105,7 @@ MIDDLEWARE = [
 
 CORS_ALLOW_HEADERS = list(default_headers) + [
     "x-school-id",
+    "x-membership-id",
     "x-branch-id",
     "x-request-id",
     "idempotency-key",

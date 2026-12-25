@@ -250,7 +250,7 @@ export const useGlobalStore = create<GlobalState>()(
       }) => {
         const schoolId = activeMembership?.school_id ?? user.active_school_id ?? null;
         const branchId = activeMembership?.default_branch_id ?? null;
-        setTenantHeaders(schoolId, branchId);
+        setTenantHeaders(schoolId, branchId, activeMembership?.id ?? null);
         const prefs = (activeMembership?.preferences ?? {}) as Record<string, unknown>;
         const updates: Partial<GlobalState> = {
           authStatus: 'authenticated',
@@ -315,7 +315,7 @@ export const useGlobalStore = create<GlobalState>()(
         const nextMembership =
           state.memberships.find((m) => m.school_id === schoolId) ?? state.activeMembership;
         const nextBranchId = nextMembership?.default_branch_id ?? null;
-        setTenantHeaders(schoolId, nextBranchId);
+        setTenantHeaders(schoolId, nextBranchId, nextMembership?.id ?? null);
         set({
           activeMembership: nextMembership,
           activeBranchId: nextBranchId,
@@ -327,7 +327,7 @@ export const useGlobalStore = create<GlobalState>()(
         if (!nextMembership) return;
         const nextSchoolId = nextMembership.school_id ?? state.currentUser?.active_school_id ?? null;
         const nextBranchId = nextMembership.default_branch_id ?? null;
-        setTenantHeaders(nextSchoolId, nextBranchId);
+        setTenantHeaders(nextSchoolId, nextBranchId, nextMembership.id);
         set({
           activeMembership: nextMembership,
           activeBranchId: nextBranchId,
