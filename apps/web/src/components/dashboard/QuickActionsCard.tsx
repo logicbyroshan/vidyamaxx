@@ -1,14 +1,17 @@
 /**
- * Preserved Quick Actions grid & shortcut customization card.
- * Currently hidden from dashboards per product direction — re-mount this
- * component inside `SchoolDashboard` or `WorkspaceDashboard` to restore it.
+ * Role-aware Quick Actions launchpad card.
+ * Respects route access rules, school disabled modules, teacher delegated modules,
+ * combined platform scope, and user-configured shortcut preferences.
  */
 import { Link } from '@tanstack/react-router';
-import { VFButton, VFCard, cn } from '@vidyafloww/ui';
+import { VFCard, cn } from '@vidyafloww/ui';
 import {
+  Award,
+  Banknote,
   BarChart3,
   BookMarked,
   BookOpenCheck,
+  Bus,
   Calendar,
   CalendarCheck,
   CalendarOff,
@@ -24,18 +27,80 @@ import {
   MessageSquareWarning,
   MonitorCheck,
   Package,
+  PhoneCall,
   School,
   Settings,
   Shield,
   ShoppingCart,
   SlidersHorizontal,
+  UserPlus,
   Users,
   Vote,
   Wallet,
 } from 'lucide-react';
-import { canAccessRoute, type ResponsibilityLike } from '@vidyafloww/constants';
+import {
+  ROLES,
+  canAccessRoute,
+  normalizeUserType,
+  type ResponsibilityLike,
+} from '@vidyafloww/constants';
 import { useTranslation } from '../../hooks/useTranslation';
 import type { TranslationKey } from '../../lib/i18n';
+import { ALWAYS_ENABLED_MODULE_IDS } from '../../lib/schoolModules';
+
+export const PLATFORM_GOVERNANCE_ROUTES = new Set([
+  '/modules',
+  '/license',
+  '/settings',
+  '/security',
+  '/audit',
+]);
+
+export interface DashboardAccessOptions {
+  role: string | null | undefined;
+  responsibilities?: ResponsibilityLike[];
+  disabledModules?: string[];
+  teacherModules?: string[] | null;
+  combinedPlatform?: boolean;
+  moduleAccessKnown?: boolean;
+}
+
+/**
+ * Unified role & module access check matching Sidebar and AppShell routing rules.
+ */
+export function isDashboardRouteAccessible(
+  route: string,
+  {
+    role,
+    responsibilities = [],
+    disabledModules = [],
+    teacherModules = null,
+    combinedPlatform = false,
+    moduleAccessKnown = true,
+  }: DashboardAccessOptions,
+  moduleId?: string,
+): boolean {
+  const cleanRoute = route === '/' ? '/' : `/${route.split('/').filter(Boolean)[0] ?? ''}`;
+  const resolvedId = moduleId ?? (cleanRoute === '/' ? 'dashboard' : cleanRoute.slice(1));
+
+  const alwaysAvailable = ALWAYS_ENABLED_MODULE_IDS.has(resolvedId) ||
+    resolvedId === 'profile' || resolvedId === 'shortcuts';
+  if (!alwaysAvailable && (!moduleAccessKnown || disabledModules.includes(resolvedId))) {
+    return false;
+  }
+
+  const normalizedRole = normalizeUserType(role);
+  if (normalizedRole === ROLES.STAFF && teacherModules !== null) {
+    if (!['dashboard', 'profile'].includes(resolvedId) && !teacherModules.includes(resolvedId)) {
+      return false;
+    }
+  }
+
+  return (
+    canAccessRoute(cleanRoute, role, responsibilities) ||
+    (combinedPlatform && PLATFORM_GOVERNANCE_ROUTES.has(cleanRoute))
+  );
+}
 
 export type ShortcutAccent =
   | 'blue'
@@ -161,7 +226,12 @@ export const ARCHIVED_SHORTCUTS: ShortcutAction[] = [
   { id: 'online-exams', labelKey: 'nav.online-exams', route: '/online-exams', icon: MonitorCheck, accent: 'cyan' },
   { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone, accent: 'blue' },
   { id: 'library', labelKey: 'nav.library', route: '/library', icon: Library, accent: 'emerald' },
+  { id: 'admissions', labelKey: 'nav.admissions', route: '/admissions', icon: UserPlus, accent: 'indigo' },
+  { id: 'enquiries', labelKey: 'nav.enquiries', route: '/enquiries', icon: PhoneCall, accent: 'pink' },
+  { id: 'certificates', labelKey: 'nav.certificates', route: '/certificates', icon: Award, accent: 'amber' },
+  { id: 'transport', labelKey: 'nav.transport', route: '/transport', icon: Bus, accent: 'teal' },
   { id: 'finance', labelKey: 'nav.finance', route: '/finance', icon: Wallet, accent: 'orange' },
+  { id: 'payroll', labelKey: 'nav.payroll', route: '/payroll', icon: Banknote, accent: 'orange' },
   { id: 'purchasing', labelKey: 'nav.purchasing', route: '/purchasing', icon: ShoppingCart, accent: 'rose' },
   { id: 'operations', labelKey: 'nav.operations', route: '/operations', icon: Package, accent: 'sky' },
   { id: 'statistics', labelKey: 'nav.statistics', route: '/statistics', icon: BarChart3, accent: 'teal' },
@@ -174,49 +244,40 @@ export const ARCHIVED_SHORTCUTS: ShortcutAction[] = [
   { id: 'settings', labelKey: 'nav.settings', route: '/settings', icon: Settings, accent: 'orange' },
 ];
 
-export interface QuickActionsCardProps {
+export interface QuickActionsCardProps extends DashboardAccessOptions {
   title: string;
   shortcuts?: ShortcutAction[];
-  role: string | null;
-  responsibilities: ResponsibilityLike[];
   className?: string;
 }
 
 export function QuickActionsCard({
   title,
   shortcuts = ARCHIVED_SHORTCUTS,
-  role,
-  responsibilities,
   className,
+  ...access
 }: QuickActionsCardProps) {
   const { t } = useTranslation();
   const visible = shortcuts.filter((action) =>
-    canAccessRoute(action.route, role, responsibilities)
+    isDashboardRouteAccessible(action.route, access, action.id)
   );
+  if (visible.length === 0) return null;
 
   return (
     <VFCard
       title={title}
-      headerClassName="py-2 px-3 shrink-0"
+      headerClassName="p-3 shrink-0"
       className={cn('border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0', className)}
-      bodyClassName="p-2 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+      bodyClassName="p-3 flex-1 min-h-0 overflow-y-auto"
       actions={
-        canAccessRoute('/shortcuts', role, responsibilities) ? (
-          <Link to="/shortcuts">
-            <VFButton
-              size="icon"
-              variant="outline"
-              className="h-7 w-7 bg-white hover:bg-slate-50 text-foreground border-border cursor-pointer shadow-xs rounded-[4px]"
-              title={t('action.edit')}
-              aria-label={t('action.edit')}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-foreground" />
-            </VFButton>
+        isDashboardRouteAccessible('/shortcuts', access) ? (
+          <Link to="/shortcuts" aria-label={t('action.edit')} title={t('action.edit')}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-border hover:bg-muted">
+            <SlidersHorizontal className="h-3.5 w-3.5" />
           </Link>
         ) : undefined
       }
     >
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
+      <div className="grid grid-cols-3 lg:grid-cols-6 gap-2">
         {visible.map((action) => {
           const Icon = action.icon;
           const style = SHORTCUT_ACCENT_STYLES[action.accent];

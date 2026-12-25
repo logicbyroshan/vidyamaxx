@@ -36,6 +36,18 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
         "tenant", "school", "default_branch"
     ).filter(user=user, is_active=True)
 
+    requested_membership = getattr(request, "requested_membership", None)
+    if requested_membership is not None:
+        from common.middleware import _parse_uuid
+
+        selected_id = _parse_uuid(requested_membership)
+        active_memberships = active_memberships.filter(id=selected_id)
+        if not active_memberships.exists():
+            raise TenantAccessDeniedError(
+                message="The selected workspace is unavailable.",
+                code="WORKSPACE_UNAVAILABLE",
+            )
+
     membership = None
     if requested_school_id:
         membership = active_memberships.filter(school_id=requested_school_id).first()

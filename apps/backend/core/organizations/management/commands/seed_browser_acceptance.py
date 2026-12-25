@@ -81,6 +81,11 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
+            "--restricted-plan",
+            action="store_true",
+            help="Enable a subset of modules for browser entitlement checks.",
+        )
+        parser.add_argument(
             "--dev-password",
             type=str,
             required=False,
@@ -231,6 +236,17 @@ class Command(BaseCommand):
                 "payment_method_last4": "1111",
             },
         )
+        if options["restricted_plan"]:
+            plan.features_json = {"modules": [
+                "students", "teachers", "academics", "attendance", "timetable",
+                "teaching", "homework", "examinations", "messages", "reports",
+                "transport", "alumni",
+            ]}
+            plan.save(update_fields=["features_json"])
+            sub.license_activated_at = timezone.now()
+            sub.current_period_start = timezone.localdate()
+            sub.current_period_end = sub.current_period_start + timedelta(days=30)
+            sub.save(update_fields=["license_activated_at", "current_period_start", "current_period_end"])
 
         PlatformInvoice.objects.get_or_create(
             invoice_number="ACC-PLAT-2026-001",

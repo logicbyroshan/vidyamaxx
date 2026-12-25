@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
 import {
   VFPageContainer,
   VFStatCard,
@@ -38,33 +38,36 @@ import {
 import {
   useGlobalStore,
   DEFAULT_DASHBOARD_KPIS,
+  hasCombinedPlatformScope,
 } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { API_ENDPOINTS, canAccessRoute, getUserTypeLabel } from '@vidyafloww/constants';
+import { API_ENDPOINTS, getUserTypeLabel } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { FamilyDashboard } from '../pages/FamilyDashboard';
-import { ALWAYS_ENABLED_MODULE_IDS, useSchoolDisabledModules } from '../lib/schoolModules';
+import { useSchoolModuleSettings } from '../lib/schoolModules';
+import {
+  ARCHIVED_SHORTCUTS,
+  QuickActionsCard,
+  isDashboardRouteAccessible,
+  type DashboardAccessOptions,
+} from '../components/dashboard/QuickActionsCard';
 
 export const Route = createFileRoute('/')({
   component: DashboardPage,
 });
 
-const HERO_WELCOME_DURATION_MS = 4500;
-const HERO_STATS_DURATION_MS = 15 * 60 * 1000;
-
-function useHeroSlideRotation() {
-  const [activeTopSlide, setActiveTopSlide] = React.useState<'welcome' | 'stats'>('welcome');
-
-  React.useEffect(() => {
-    const delay =
-      activeTopSlide === 'welcome' ? HERO_WELCOME_DURATION_MS : HERO_STATS_DURATION_MS;
-    const timer = window.setTimeout(() => {
-      setActiveTopSlide((prev) => (prev === 'welcome' ? 'stats' : 'welcome'));
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [activeTopSlide]);
-
-  return [activeTopSlide, setActiveTopSlide] as const;
+function useDashboardAccess(): DashboardAccessOptions {
+  const { activeMembership, currentUser, memberships, responsibilities, teacherModules } = useGlobalStore();
+  const schoolId = activeMembership?.school_id || currentUser?.active_school_id;
+  const settings = useSchoolModuleSettings(schoolId || 'platform');
+  return {
+    role: activeMembership?.user_type ?? currentUser?.user_type,
+    responsibilities,
+    teacherModules,
+    combinedPlatform: hasCombinedPlatformScope(activeMembership, memberships),
+    disabledModules: settings.data?.disabled,
+    moduleAccessKnown: !schoolId || Boolean(settings.data),
+  };
 }
 
 function renderNotifIcon(type: 'success' | 'error' | 'warning' | 'info') {
@@ -120,17 +123,16 @@ const LiveClock = React.memo(function LiveClock({ isHindi }: { isHindi: boolean 
   const timeFormatted = currentDateTime.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
+        hour12: true,
   });
 
   return (
-    <div className="flex flex-col md:items-end justify-center shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-white/20">
-      <div className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight tabular-nums leading-none">
+    <div className="flex shrink-0 flex-col items-end text-right">
+      <div className="text-sm font-bold tabular-nums text-foreground">
         {timeFormatted}
       </div>
-      <div className="text-xs sm:text-[13px] font-semibold text-orange-100 mt-1.5 flex items-center gap-1.5">
-        <Calendar className="h-3.5 w-3.5 text-orange-200 shrink-0" />
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
         <span>{dayName}, {dateFormatted}</span>
       </div>
     </div>
@@ -342,8 +344,6 @@ function AllNotificationsDialog({
 }
 
 interface HeroBannerProps {
-  activeSlide: 'welcome' | 'stats';
-  onChangeSlide: (slide: 'welcome' | 'stats') => void;
   title: string;
   subtitle: string;
   logoUrl?: string;
@@ -353,105 +353,30 @@ interface HeroBannerProps {
   statsContent: React.ReactNode;
 }
 
-function HeroBanner({
-  activeSlide,
-  onChangeSlide,
-  title,
-  subtitle,
-  logoUrl,
-  logoPreset,
-  showSchoolLogo,
-  isHindi,
-  statsContent,
-}: HeroBannerProps) {
+function HeroBanner({ title, subtitle, logoUrl, logoPreset, showSchoolLogo, isHindi, statsContent }: HeroBannerProps) {
   const [logoError, setLogoError] = React.useState(false);
-  React.useEffect(() => {
-    setLogoError(false);
-  }, [logoUrl]);
+  React.useEffect(() => setLogoError(false), [logoUrl]);
 
+  const metrics = React.Children.toArray(statsContent);
   return (
-    <div className="w-full relative shrink-0">
-      <div className="w-full relative overflow-hidden rounded-[4px] border border-orange-500/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 px-4 py-3 shadow-md shadow-orange-950/20 text-white">
-        <div
-          className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 z-0"
-          style={{
-            background: 'radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, transparent 70%)',
-          }}
-          aria-hidden="true"
-        />
-
-        <div className="relative z-10 w-full h-[80px] overflow-hidden">
-          <AnimatePresence initial={false}>
-            {activeSlide === 'welcome' ? (
-              <motion.div
-                key="welcome-slide"
-                initial={{ x: '100%' }}
-                animate={{ x: '0%' }}
-                exit={{ x: '-100%' }}
-                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute inset-0 w-full h-full flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-[4px] bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-                    {showSchoolLogo && logoUrl && !logoError ? (
-                      <img
-                        src={logoUrl}
-                        alt={title}
-                        onError={() => setLogoError(true)}
-                        className="h-full w-full object-contain p-1"
-                      />
-                    ) : (
-                      renderSchoolLogoPreset(showSchoolLogo ? logoPreset : 'shield')
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <h1 className="text-lg sm:text-xl lg:text-2xl font-black text-white tracking-tight leading-snug truncate">
-                      {title}
-                    </h1>
-                    <p className="text-xs sm:text-[13px] text-orange-100 font-medium leading-snug truncate mt-0.5">
-                      {subtitle}
-                    </p>
-                  </div>
-                </div>
-                <LiveClock isHindi={isHindi} />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="stats-slide"
-                initial={{ x: '100%' }}
-                animate={{ x: '0%' }}
-                exit={{ x: '-100%' }}
-                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute inset-0 w-full h-full grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 items-stretch"
-              >
-                {statsContent}
-              </motion.div>
-            )}
-          </AnimatePresence>
+    <div className="space-y-3 shrink-0">
+      <header className="flex items-center justify-between gap-3 rounded-[4px] border border-border bg-card p-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-primary">
+            {showSchoolLogo && logoUrl && !logoError ? (
+              <img src={logoUrl} alt="" onError={() => setLogoError(true)} className="h-full w-full object-contain p-1" />
+            ) : renderSchoolLogoPreset(showSchoolLogo ? logoPreset : 'shield')}
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-bold text-foreground">{title}</h1>
+            <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+          </div>
         </div>
-      </div>
-
-      {/* Slider Dots */}
-      <div className="flex items-center justify-center gap-1.5 pt-1.5">
-        <button
-          type="button"
-          onClick={() => onChangeSlide('welcome')}
-          aria-label={isHindi ? 'वेलकम बैनर दिखाएं' : 'Show welcome banner'}
-          className={cn(
-            'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
-            activeSlide === 'welcome' ? 'w-5 bg-primary' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-          )}
-        />
-        <button
-          type="button"
-          onClick={() => onChangeSlide('stats')}
-          aria-label={isHindi ? 'लाइव स्टैट्स दिखाएं' : 'Show live stats'}
-          className={cn(
-            'h-1.5 rounded-full transition-all duration-300 cursor-pointer',
-            activeSlide === 'stats' ? 'w-5 bg-primary' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-          )}
-        />
-      </div>
+        <LiveClock isHindi={isHindi} />
+      </header>
+      {metrics.length > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(165px,1fr))] gap-3">{metrics}</div>
+      )}
     </div>
   );
 }
@@ -514,27 +439,34 @@ interface StaffLeaveRow {
   status: 'pending' | 'approved' | 'rejected';
 }
 
+const STAFF_ROUTES = {
+  timetable: '/timetable',
+  homework: '/homework',
+  tasks: '/tasks',
+  leave: '/leave',
+} as const;
+
 function WorkspaceDashboard({ staff }: { staff: boolean }) {
   const {
     schoolProfile,
     activeSession,
     currentUser,
     activeMembership,
-    responsibilities,
     notifications,
     addNotification,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
-  const navigate = useNavigate();
   const isHindi = lang === 'hi';
   const role = activeMembership?.user_type ?? currentUser?.user_type ?? null;
   const roleLabel = getUserTypeLabel(role);
-  const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || 'platform');
-  const isModuleEnabled = (id: string) =>
-    ALWAYS_ENABLED_MODULE_IDS.has(id) || !disabledModules.includes(id);
+  const access = useDashboardAccess();
+  const canOpen = (route: string) => isDashboardRouteAccessible(route, access);
+  const showTimetable = staff && canOpen(STAFF_ROUTES.timetable);
+  const showHomework = staff && canOpen(STAFF_ROUTES.homework);
+  const showTasks = staff && canOpen(STAFF_ROUTES.tasks);
+  const showLeave = staff && canOpen(STAFF_ROUTES.leave);
 
   const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
-  const [activeTopSlide, setActiveTopSlide] = useHeroSlideRotation();
 
   React.useEffect(() => {
     document.title = t('page.dashboard') + ' \u2013 VidyaFloww';
@@ -545,38 +477,35 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
   const [homework, setHomework] = React.useState<StaffHomeworkRow[]>([]);
   const [tasks, setTasks] = React.useState<StaffTaskRow[]>([]);
   const [leaves, setLeaves] = React.useState<StaffLeaveRow[]>([]);
+  const [unavailable, setUnavailable] = React.useState<string[]>([]);
   const [togglingTaskId, setTogglingTaskId] = React.useState<string | null>(null);
 
-  const loadStaffWorkspace = React.useCallback(async () => {
-    if (!staff) return;
-    setLoading(true);
-    const [ttRes, hwRes, taskRes, leaveRes] = await Promise.allSettled([
-      apiClient.get(API_ENDPOINTS.TIMETABLE.ENTRIES, { params: { session: activeSession } }),
-      apiClient.get(API_ENDPOINTS.HOMEWORK.ASSIGNMENTS, { params: { session: activeSession } }),
-      apiClient.get('/api/v1/operations/tasks/'),
-      apiClient.get('/api/v1/operations/leave/'),
-    ]);
-
-    if (ttRes.status === 'fulfilled') {
-      setTimetable(extractApiList<StaffTimetableRow>(ttRes.value.data));
-    }
-    if (hwRes.status === 'fulfilled') {
-      setHomework(extractApiList<StaffHomeworkRow>(hwRes.value.data));
-    }
-    if (taskRes.status === 'fulfilled') {
-      const list = taskRes.value.data?.results;
-      setTasks(Array.isArray(list) ? list : extractApiList<StaffTaskRow>(taskRes.value.data));
-    }
-    if (leaveRes.status === 'fulfilled') {
-      const list = leaveRes.value.data?.results;
-      setLeaves(Array.isArray(list) ? list : extractApiList<StaffLeaveRow>(leaveRes.value.data));
-    }
-    setLoading(false);
-  }, [staff, activeSession]);
-
   React.useEffect(() => {
-    void loadStaffWorkspace();
-  }, [loadStaffWorkspace]);
+    if (!staff) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const params = { session: activeSession };
+    setLoading(true);
+    setUnavailable([]);
+    const load = async <T,>(id: string, url: string, setRows: (rows: T[]) => void) => {
+      try {
+        const response = await apiClient.get(url, { params, signal });
+        if (!signal.aborted) setRows(extractApiList<T>(response.data));
+      } catch {
+        if (!signal.aborted) {
+          setRows([]);
+          setUnavailable((previous) => [...previous, id]);
+        }
+      }
+    };
+    void Promise.all([
+      showTimetable && load('timetable', API_ENDPOINTS.TIMETABLE.ENTRIES, setTimetable),
+      showHomework && load('homework', API_ENDPOINTS.HOMEWORK.ASSIGNMENTS, setHomework),
+      showTasks && load('tasks', '/api/v1/operations/tasks/', setTasks),
+      showLeave && load('leave', '/api/v1/operations/leave/', setLeaves),
+    ]).then(() => { if (!signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [staff, activeSession, showTimetable, showHomework, showTasks, showLeave]);
 
   const handleToggleTask = async (task: StaffTaskRow) => {
     setTogglingTaskId(task.id);
@@ -631,7 +560,6 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
   }, [todayPeriods, timetable]);
 
   const pendingTasks = React.useMemo(() => tasks.filter((item) => !item.done), [tasks]);
-  const completedTasksCount = tasks.length - pendingTasks.length;
 
   const activeHomework = React.useMemo(
     () =>
@@ -657,37 +585,15 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     });
   }, [activeHomework]);
 
-  const pendingEvaluations = React.useMemo(
-    () =>
-      homework.reduce(
-        (sum, hw) => sum + Math.max(0, (hw.submitted_count ?? 0) - (hw.evaluated_count ?? 0)),
-        0
-      ),
-    [homework]
-  );
-
   const pendingLeaves = React.useMemo(
     () => leaves.filter((l) => l.status === 'pending'),
     [leaves]
   );
   const pendingLeavesCount = pendingLeaves.length;
-  const approvedLeavesCount = React.useMemo(
-    () => leaves.filter((l) => l.status === 'approved').length,
-    [leaves]
-  );
 
   const unreadNotifCount = React.useMemo(
     () => notifications.filter((n) => !n.read).length,
     [notifications]
-  );
-
-  const staffSections = [
-    { id: 'timetable', route: '/timetable' },
-    { id: 'homework', route: '/homework' },
-    { id: 'tasks', route: '/tasks' },
-    { id: 'leave', route: '/leave' },
-  ].filter(
-    (s) => canAccessRoute(s.route, role, responsibilities) && isModuleEnabled(s.id)
   );
 
   const platformSections = [
@@ -723,7 +629,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
       desc: isHindi ? 'कंप्लायंस व सुरक्षा इवेंट्स' : 'Immutable activity & compliance events',
       accent: 'text-sky-600 bg-sky-50 border-sky-200',
     },
-  ].filter((s) => canAccessRoute(s.route, role, responsibilities));
+  ].filter((section) => canOpen(section.route));
 
   const heroTitle = staff
     ? (schoolProfile.name || t('nav.dashboard'))
@@ -732,109 +638,27 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     ? `${currentUser.full_name} · ${roleLabel}${activeMembership?.school_name ? ` · ${activeMembership.school_name}` : ''}`
     : roleLabel;
 
-  const statsContent = staff ? (
-    <>
-      <button type="button" onClick={() => navigate({ to: '/timetable' })} className="relative h-full min-w-0 text-left cursor-pointer">
-        <VFStatCard
-          title={t('nav.timetable')}
-          value={loading ? '—' : String(timetable.length)}
-          icon={<Calendar className="h-5 w-5" />}
-          trend="up"
-          trendLabel={loading ? (isHindi ? 'लोड हो रहा है...' : 'Loading...') : `${todayPeriods.length} ${isHindi ? 'आज' : 'today'}`}
-          accentColor="blue"
-          showTopBar={false}
-          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
-        />
-      </button>
-      <button type="button" onClick={() => navigate({ to: '/homework' })} className="relative h-full min-w-0 text-left cursor-pointer">
-        <VFStatCard
-          title={t('nav.homework')}
-          value={loading ? '—' : String(activeHomework.length)}
-          icon={<BookMarked className="h-5 w-5" />}
-          trend={pendingEvaluations > 0 ? 'neutral' : 'up'}
-          trendLabel={loading ? (isHindi ? 'लोड हो रहा है...' : 'Loading...') : `${pendingEvaluations} ${isHindi ? 'समीक्षा बाकी' : 'to grade'}`}
-          accentColor="cyan"
-          showTopBar={false}
-          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
-        />
-      </button>
-      <button type="button" onClick={() => navigate({ to: '/tasks' })} className="relative h-full min-w-0 text-left cursor-pointer">
-        <VFStatCard
-          title={t('nav.tasks')}
-          value={loading ? '—' : String(pendingTasks.length)}
-          icon={<ListChecks className="h-5 w-5" />}
-          trend={pendingTasks.length === 0 ? 'up' : 'neutral'}
-          trendLabel={loading ? (isHindi ? 'लोड हो रहा है...' : 'Loading...') : `${completedTasksCount} ${isHindi ? 'पूर्ण' : 'completed'}`}
-          accentColor="emerald"
-          showTopBar={false}
-          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
-        />
-      </button>
-      <button type="button" onClick={() => navigate({ to: '/leave' })} className="relative h-full min-w-0 text-left cursor-pointer">
-        <VFStatCard
-          title={t('nav.leave')}
-          value={loading ? '—' : String(pendingLeavesCount)}
-          icon={<CalendarOff className="h-5 w-5" />}
-          trend="neutral"
-          trendLabel={loading ? (isHindi ? 'लोड हो रहा है...' : 'Loading...') : `${approvedLeavesCount} ${isHindi ? 'स्वीकृत' : 'approved'}`}
-          accentColor="purple"
-          showTopBar={false}
-          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
-        />
-      </button>
-    </>
-  ) : (
-    <>
-      <button type="button" onClick={() => navigate({ to: '/settings' })} className="relative h-full min-w-0 text-left cursor-pointer">
-        <VFStatCard
-          title={t('nav.settings')}
-          value={String(platformSections.length)}
-          icon={<Shield className="h-5 w-5" />}
-          trend="up"
-          trendLabel={roleLabel}
-          accentColor="blue"
-          showTopBar={false}
-          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
-        />
-      </button>
-      <button type="button" onClick={() => navigate({ to: '/audit' })} className="relative h-full min-w-0 text-left cursor-pointer">
-        <VFStatCard
-          title={t('nav.audit')}
-          value={String(unreadNotifCount)}
-          icon={<Bell className="h-5 w-5" />}
-          trend="neutral"
-          trendLabel={`${notifications.length} ${isHindi ? 'कुल' : 'total'}`}
-          accentColor="cyan"
-          showTopBar={false}
-          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
-        />
-      </button>
-      <div className="relative h-full min-w-0">
-        <VFStatCard
-          title={isHindi ? 'सक्रिय सत्र' : 'Active Session'}
-          value={activeSession}
-          icon={<Calendar className="h-5 w-5" />}
-          trend="up"
-          trendLabel={isHindi ? 'लाइव' : 'Current'}
-          accentColor="emerald"
-          showTopBar={false}
-          className="h-full bg-white/95 border-white/80 rounded-[4px] shadow-sm"
-        />
-      </div>
-      <button type="button" onClick={() => navigate({ to: '/security' })} className="relative h-full min-w-0 text-left cursor-pointer">
-        <VFStatCard
-          title={t('nav.security')}
-          value={isHindi ? 'सक्रिय' : 'Active'}
-          icon={<Key className="h-5 w-5" />}
-          trend="up"
-          trendLabel={isHindi ? 'मॉनिटरिंग चालू' : 'Monitoring'}
-          accentColor="purple"
-          showTopBar={false}
-          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
-        />
-      </button>
-    </>
-  );
+  const metrics = staff ? [
+    { id: 'timetable', visible: showTimetable, title: t('nav.timetable'), value: todayPeriods.length, icon: Calendar, accent: 'blue' },
+    { id: 'homework', visible: showHomework, title: t('nav.homework'), value: activeHomework.length, icon: BookMarked, accent: 'cyan' },
+    { id: 'tasks', visible: showTasks, title: t('nav.tasks'), value: pendingTasks.length, icon: ListChecks, accent: 'emerald' },
+    { id: 'leave', visible: showLeave, title: t('nav.leave'), value: pendingLeavesCount, icon: CalendarOff, accent: 'purple' },
+  ] as const : [
+    { id: 'permissions', visible: platformSections.length > 0, title: isHindi ? 'उपलब्ध प्रशासनिक मॉड्यूल' : 'Governance modules', value: platformSections.length, icon: Shield, accent: 'blue' },
+    { id: 'notifications', visible: true, title: isHindi ? 'अपठित सूचनाएँ' : 'Unread notifications', value: unreadNotifCount, icon: Bell, accent: 'cyan' },
+    { id: 'session', visible: Boolean(activeSession), title: isHindi ? 'सक्रिय सत्र' : 'Active session', value: activeSession, icon: Calendar, accent: 'emerald' },
+  ] as const;
+  const statsContent = metrics.filter((metric) => metric.visible).map(({ id, title, icon: Icon, value, accent }) => (
+    <VFStatCard
+      key={id}
+      title={title}
+      value={unavailable.includes(id) ? (isHindi ? 'अनुपलब्ध' : 'Unavailable') : value}
+      icon={<Icon className="h-5 w-5" />}
+      accentColor={accent}
+      isLoading={loading}
+    />
+  ));
+  const loadFailed = <p role="status" className="p-3 text-xs text-muted-foreground">{isHindi ? 'डेटा लोड नहीं हुआ।' : 'Could not load this section.'}</p>;
 
   const leaveBadgeVariant = (status: StaffLeaveRow['status']) =>
     status === 'approved' ? 'success' : status === 'rejected' ? 'danger' : 'warning';
@@ -849,7 +673,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
   // Balanced 2×2 daily cards so the dashboard always fills the full page cleanly
   const teacherDailyCards: React.ReactNode[] = [];
   if (staff) {
-    if (staffSections.some((s) => s.id === 'timetable')) {
+    if (showTimetable) {
       teacherDailyCards.push(
         <VFCard
           key="daily-timetable"
@@ -874,7 +698,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
         >
           {loading ? (
             <p className="text-xs text-muted-foreground p-2">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
-          ) : schedulePreview.rows.length === 0 ? (
+          ) : unavailable.includes('timetable') ? loadFailed : schedulePreview.rows.length === 0 ? (
             <VFEmptyState
               compact
               className="h-full border-0 bg-transparent"
@@ -914,7 +738,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
       );
     }
 
-    if (staffSections.some((s) => s.id === 'homework')) {
+    if (showHomework) {
       const hwDisplay = attentionHomework.length > 0 ? attentionHomework : activeHomework;
       teacherDailyCards.push(
         <VFCard
@@ -983,7 +807,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
       );
     }
 
-    if (staffSections.some((s) => s.id === 'tasks')) {
+    if (showTasks) {
       teacherDailyCards.push(
         <VFCard
           key="daily-tasks"
@@ -1010,7 +834,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
         >
           {loading ? (
             <p className="text-xs text-muted-foreground p-2">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
-          ) : pendingTasks.length === 0 ? (
+          ) : unavailable.includes('tasks') ? loadFailed : pendingTasks.length === 0 ? (
             <VFEmptyState
               compact
               className="h-full border-0 bg-transparent"
@@ -1053,7 +877,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
       );
     }
 
-    if (staffSections.some((s) => s.id === 'leave')) {
+    if (showLeave) {
       const leaveDisplay = pendingLeaves.length > 0 ? pendingLeaves : leaves.slice(0, 5);
       teacherDailyCards.push(
         <VFCard
@@ -1081,7 +905,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
         >
           {loading ? (
             <p className="text-xs text-muted-foreground p-2">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
-          ) : leaveDisplay.length === 0 ? (
+          ) : unavailable.includes('leave') ? loadFailed : leaveDisplay.length === 0 ? (
             <VFEmptyState
               compact
               className="h-full border-0 bg-transparent"
@@ -1117,8 +941,6 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
   return (
     <VFPageContainer className="overflow-hidden">
       <HeroBanner
-        activeSlide={activeTopSlide}
-        onChangeSlide={setActiveTopSlide}
         title={heroTitle}
         subtitle={heroSubtitle}
         logoUrl={schoolProfile.customLogoUrl}
@@ -1187,361 +1009,150 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
   );
 }
 
+interface SchoolSummary {
+  total_students?: number;
+  active_students?: number;
+  total_staff?: number;
+  active_staff?: number;
+  total_classes?: number;
+  open_grievances?: number;
+  pending_admissions?: number;
+  daily_attendance_pct?: string;
+  attendance_date?: string | null;
+  fee_collection_status?: string | null;
+  attendance_exceptions?: {
+    id: string;
+    student: string;
+    class_section: string;
+    roll_number: string;
+    remarks: string;
+    severity: 'danger' | 'warning';
+  }[];
+}
+
 function SchoolDashboard() {
   const {
-    dashboardKpiOrder,
-    schoolProfile,
-    activeSession,
-    activeMembership,
-    responsibilities,
-    currentUser,
+    dashboardKpiOrder, dashboardShortcuts, schoolProfile, activeSession, activeMembership, activeBranchId,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
-  const role = activeMembership?.user_type ?? currentUser?.user_type ?? null;
-  const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || 'platform');
-  const isModuleEnabled = (id: string) =>
-    ALWAYS_ENABLED_MODULE_IDS.has(id) || !disabledModules.includes(id);
-
+  const tr = (en: string, hi: string) => isHindi ? hi : en;
+  const access = useDashboardAccess();
+  const canOpen = (route: string) => isDashboardRouteAccessible(route, access);
   const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
-  const [activeTopSlide, setActiveTopSlide] = useHeroSlideRotation();
+  const summary = useQuery({
+    queryKey: ['school-dashboard', activeMembership?.id, activeBranchId, activeSession],
+    enabled: Boolean(activeMembership?.school_id),
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<{ data: SchoolSummary }>(API_ENDPOINTS.ANALYTICS.DASHBOARD, {
+        signal, params: { session: activeSession },
+      });
+      return response.data.data;
+    },
+  });
+  const data = summary.data;
+  const attendance = data?.attendance_date ? data.daily_attendance_pct : undefined;
+  const currentKpis = dashboardKpiOrder?.length === 4 ? dashboardKpiOrder : DEFAULT_DASHBOARD_KPIS;
+  const kpis = {
+    students: { title: t('nav.students'), value: data?.total_students, icon: Users, accent: 'blue', route: '/students' },
+    teachers: { title: t('nav.teachers'), value: data?.total_staff, icon: GraduationCap, accent: 'cyan', route: '/teachers' },
+    attendance: { title: t('nav.attendance'), value: attendance, icon: CalendarCheck, accent: 'emerald', route: '/attendance' },
+    admissions: { title: tr('Pending admissions', 'लंबित प्रवेश'), value: data?.pending_admissions, icon: FileText, accent: 'purple', route: '/admissions' },
+  } as const;
+  const formatNumber = (value: number) => value.toLocaleString(isHindi ? 'hi-IN' : 'en-IN');
+  const metrics = currentKpis.map((item) => {
+    const id = item === 'staff' ? 'teachers' : item;
+    const kpi = kpis[id as keyof typeof kpis];
+    if (!kpi || !canOpen(kpi.route) || (kpi.value === undefined && !summary.isPending)) return null;
+    const Icon = kpi.icon;
+    return <VFStatCard key={id} title={kpi.title}
+      value={typeof kpi.value === 'number' ? formatNumber(kpi.value) : kpi.value ?? '—'}
+      accentColor={kpi.accent} icon={<Icon className="h-5 w-5" />} isLoading={summary.isPending} />;
+  });
 
   React.useEffect(() => {
-    document.title = t('page.dashboard') + ' \u2013 VidyaFloww';
+    document.title = t('page.dashboard') + ' – VidyaFloww';
   }, [t]);
 
-  const currentKpis = React.useMemo(() => {
-    return dashboardKpiOrder && dashboardKpiOrder.length === 4
-      ? dashboardKpiOrder
-      : DEFAULT_DASHBOARD_KPIS;
-  }, [dashboardKpiOrder]);
-
-  const [dashboardData, setDashboardData] = React.useState<{
-    total_students: number;
-    active_students?: number;
-    total_staff: number;
-    active_staff?: number;
-    total_classes: number;
-    open_grievances: number;
-    pending_admissions: number;
-    daily_attendance_pct: string;
-    fee_collection_status: string;
-    attendance_exceptions?: Array<{
-      id: string;
-      admission_number: string;
-      student: string;
-      class_section: string;
-      roll_number: string;
-      status: string;
-      remarks: string;
-      severity: 'danger' | 'warning';
-    }>;
-  } | null>(null);
-
-  const [dashboardError, setDashboardError] = React.useState(false);
-
-  const fetchDashboardKpis = React.useCallback(async () => {
-    try {
-      setDashboardError(false);
-      const res = await apiClient.get(API_ENDPOINTS.ANALYTICS.DASHBOARD, {
-        params: { session: activeSession },
-      });
-      const d = res.data?.data ?? res.data;
-      if (d) setDashboardData(d);
-    } catch {
-      setDashboardError(true);
-    }
-  }, [activeSession]);
-
-  React.useEffect(() => {
-    void fetchDashboardKpis();
-  }, [fetchDashboardKpis]);
-
-  const studentExceptions = React.useMemo(() => {
-    const rows = dashboardData?.attendance_exceptions ?? [];
-    return rows.map((ex) => ({
-      id: ex.id,
-      student: ex.student,
-      class: `Class ${ex.class_section}${ex.roll_number ? ` · Roll #${ex.roll_number}` : ''}`,
-      alert: ex.remarks,
-      severity: ex.severity,
-    }));
-  }, [dashboardData]);
-
-  const renderKpiCard = (kpiId: string) => {
-    const fallbackLabel = dashboardError
-      ? (isHindi ? 'डेटा लोड नहीं हुआ' : 'Unavailable')
-      : (isHindi ? 'लोड हो रहा है...' : 'Loading...');
-    let kpiProps: {
-      title: string;
-      value: string;
-      icon: React.ReactNode;
-      trend: 'up' | 'down' | 'neutral';
-      trendLabel: string;
-      accentColor: 'blue' | 'cyan' | 'emerald' | 'purple';
-    } | null = null;
-    if (kpiId === 'students') {
-      kpiProps = {
-        title: t('nav.students'),
-        value: dashboardData ? dashboardData.total_students.toLocaleString('en-IN') : '—',
-        icon: <Users className="h-5 w-5" />,
-        trend: 'up',
-        trendLabel: dashboardData ? `${dashboardData.total_classes} Classes` : fallbackLabel,
-        accentColor: 'blue',
-      };
-    } else if (kpiId === 'staff' || kpiId === 'teachers') {
-      const staffCount = dashboardData?.total_staff ?? 0;
-      const activeStaff = dashboardData?.active_staff ?? staffCount;
-      const coverage = staffCount > 0 ? `${Math.round((activeStaff / staffCount) * 100)}%` : '0%';
-      kpiProps = {
-        title: t('nav.teachers'),
-        value: dashboardData ? `${staffCount}` : '—',
-        icon: <GraduationCap className="h-5 w-5" />,
-        trend: 'up',
-        trendLabel: dashboardData ? `${coverage} faculty` : fallbackLabel,
-        accentColor: 'cyan',
-      };
-    } else if (kpiId === 'attendance') {
-      kpiProps = {
-        title: t('nav.attendance'),
-        value: dashboardData?.daily_attendance_pct ?? '—',
-        icon: <CalendarCheck className="h-5 w-5" />,
-        trend: 'up',
-        trendLabel: dashboardData ? `${studentExceptions.length} exceptions` : fallbackLabel,
-        accentColor: 'emerald',
-      };
-    } else if (kpiId === 'admissions') {
-      kpiProps = {
-        title: t('nav.admissions'),
-        value: dashboardData ? String(dashboardData.pending_admissions) : '—',
-        icon: <FileText className="h-5 w-5" />,
-        trend: 'neutral',
-        trendLabel: dashboardData ? `${dashboardData.open_grievances} open` : fallbackLabel,
-        accentColor: 'purple',
-      };
-    }
-
-    if (!kpiProps) return null;
-
-    return (
-      <div key={kpiId} className="relative h-full min-w-0">
-        <VFStatCard
-          {...kpiProps}
-          showTopBar={false}
-          className="h-full bg-white/95 hover:bg-white border-white/80 hover:border-white rounded-[4px] shadow-sm transition-all"
-        />
-      </div>
-    );
-  };
+  const attendanceDescription = data?.attendance_date
+    ? new Intl.DateTimeFormat(isHindi ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(data.attendance_date))
+    : tr('No daily attendance register recorded.', 'दैनिक उपस्थिति रजिस्टर दर्ज नहीं है।');
+  const rows = [
+    { route: '/students', label: t('nav.students'), icon: GraduationCap, value: data?.total_students,
+      detail: data?.active_students === undefined ? undefined : tr('Active students', 'सक्रिय छात्र') + ' · ' + formatNumber(data.active_students) },
+    { route: '/teachers', label: t('nav.teachers'), icon: Users, value: data?.total_staff,
+      detail: data?.active_staff === undefined ? undefined : tr('Active staff', 'सक्रिय स्टाफ') + ' · ' + formatNumber(data.active_staff) },
+    { route: '/academics', label: t('nav.academics'), icon: GraduationCap, value: data?.total_classes,
+      detail: tr('Classes', 'कक्षाएँ') },
+    { route: '/admissions', label: t('nav.admissions'), icon: UserPlus, value: data?.pending_admissions,
+      detail: tr('Pending applications', 'लंबित आवेदन') },
+    { route: '/complaints', label: t('nav.complaints'), icon: MessageSquareWarning, value: data?.open_grievances,
+      detail: tr('Open complaints', 'खुली शिकायतें') },
+    { route: '/finance', label: t('nav.finance'), icon: Wallet, value: data?.fee_collection_status === 'On Track'
+      ? tr('On track', 'लक्ष्य पर') : data?.fee_collection_status === 'Attention Needed'
+        ? tr('Attention needed', 'ध्यान दें') : undefined,
+      detail: data?.fee_collection_status === null ? tr('No fees assessed', 'कोई शुल्क निर्धारित नहीं है') : tr('Collection status', 'संग्रह स्थिति') },
+  ].filter((row) => canOpen(row.route) && (row.value !== undefined || (row.route === '/finance' && data?.fee_collection_status === null)));
+  const visibleAttendance = canOpen('/attendance') && data?.attendance_exceptions !== undefined;
+  const shortcutItems = (dashboardShortcuts ?? []).map((id) => ARCHIVED_SHORTCUTS.find((shortcut) => shortcut.id === id))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <HeroBanner
-        activeSlide={activeTopSlide}
-        onChangeSlide={setActiveTopSlide}
-        title={schoolProfile.name}
-        subtitle={schoolProfile.tagline || activeSession}
-        logoUrl={schoolProfile.customLogoUrl}
-        logoPreset={schoolProfile.logoPreset}
-        showSchoolLogo={true}
-        isHindi={isHindi}
-        statsContent={currentKpis.map((kpiId) => renderKpiCard(kpiId))}
-      />
-
-      {/* ── MAIN CONTENT: LIVE SECTIONS (72%) + NOTIFICATIONS PANEL (28%) ── */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 items-stretch overflow-hidden">
-        <div className="w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 grid grid-cols-1 md:grid-cols-2 md:grid-rows-2 gap-3 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar">
-          {/* Attendance (matches Sidebar label) */}
-          {canAccessRoute('/attendance', role, responsibilities) && isModuleEnabled('attendance') && (
-            <VFCard
-              title={
-                <div className="flex items-center gap-2 min-w-0">
-                  <CalendarCheck className="h-4 w-4 text-primary shrink-0" />
-                  <span className="truncate">{t('nav.attendance')}</span>
-                </div>
-              }
-              headerClassName="py-2 px-3 shrink-0"
-              className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
-              bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"
-              actions={
-                <Link to="/attendance" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-                  {isHindi ? 'खोलें' : 'Open'}
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              }
-            >
-              <div className="flex items-center justify-between px-3 py-2 rounded-[4px] border border-emerald-200 bg-emerald-50/70">
-                <span className="text-xs font-semibold text-emerald-900">{isHindi ? 'दैनिक दर' : 'Daily Rate'}</span>
-                <span className="text-sm font-black text-emerald-700 font-mono">
-                  {dashboardData?.daily_attendance_pct ?? '—'}
-                </span>
+      <HeroBanner title={schoolProfile.name} subtitle={activeSession}
+        logoUrl={schoolProfile.customLogoUrl} logoPreset={schoolProfile.logoPreset}
+        isHindi={isHindi} showSchoolLogo statsContent={metrics} />
+      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
+        <div className="min-h-0 min-w-0 flex-[3] space-y-3 overflow-y-auto">
+          {summary.isError && <p role="status" className="rounded-[4px] border border-border p-3 text-sm text-muted-foreground">{tr('Could not load the school summary.', 'विद्यालय सारांश लोड नहीं हुआ।')}</p>}
+          {visibleAttendance && (
+            <VFCard title={t('nav.attendance')} headerClassName="p-3" bodyClassName="space-y-3 p-3"
+              actions={<Link to="/attendance" className="inline-flex items-center gap-1 text-xs font-semibold text-primary">{tr('Open register', 'रजिस्टर खोलें')} <ArrowRight className="h-3 w-3" /></Link>}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">{attendanceDescription}</p>
+                {attendance && <VFBadge variant="secondary">{attendance}</VFBadge>}
               </div>
-              {studentExceptions.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-4">
-                  {isHindi ? 'कोई उपस्थिति अपवाद नहीं' : 'No attendance exceptions logged'}
-                </p>
-              ) : (
-                <div className="space-y-1.5">
-                  {studentExceptions.map((ex) => (
-                    <div
-                      key={ex.id}
-                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white"
-                    >
+              {data.attendance_exceptions?.length ? (
+                <ul className="divide-y divide-border rounded-[4px] border border-border">
+                  {data.attendance_exceptions.slice(0, 5).map((exception) => (
+                    <li key={exception.id} className="flex items-center justify-between gap-3 p-3">
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-foreground truncate">{ex.student}</p>
-                        <p className="text-[11px] text-muted-foreground truncate">{ex.class} · {ex.alert}</p>
+                        <p className="truncate text-xs font-semibold">{exception.student}</p>
+                        <p className="truncate text-xs text-muted-foreground">{[exception.class_section, exception.roll_number, exception.remarks].filter(Boolean).join(' · ')}</p>
                       </div>
-                      <VFBadge variant={ex.severity === 'danger' ? 'danger' : 'warning'} className="rounded-[3px] text-[10px] shrink-0">
-                        {ex.severity === 'danger' ? (isHindi ? 'गंभीर' : 'Alert') : (isHindi ? 'ध्यान' : 'Note')}
-                      </VFBadge>
-                    </div>
+                      <VFBadge variant={exception.severity === 'danger' ? 'danger' : 'warning'}>{exception.severity === 'danger' ? tr('Alert', 'चेतावनी') : tr('Note', 'सूचना')}</VFBadge>
+                    </li>
                   ))}
-                </div>
-              )}
+                </ul>
+              ) : attendance ? (
+                <p className="text-xs text-muted-foreground">{tr('No exceptions recorded.', 'कोई अपवाद दर्ज नहीं है।')}</p>
+              ) : null}
             </VFCard>
           )}
-
-          {/* Students & Teachers (matches Sidebar labels) */}
-          {canAccessRoute('/students', role, responsibilities) && isModuleEnabled('students') && (
-            <VFCard
-              title={
-                <div className="flex items-center gap-2 min-w-0">
-                  <GraduationCap className="h-4 w-4 text-primary shrink-0" />
-                  <span className="truncate">{t('nav.students')}</span>
-                </div>
-              }
-              headerClassName="py-2 px-3 shrink-0"
-              className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
-              bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"
-              actions={
-                <Link to="/students" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-                  {isHindi ? 'खोलें' : 'Open'}
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              }
-            >
-              <div className="grid grid-cols-2 gap-2">
-                <div className="p-3 rounded-[4px] border border-border bg-slate-50/70">
-                  <p className="text-[11px] font-semibold text-muted-foreground">{t('nav.students')}</p>
-                  <p className="text-xl font-black text-foreground font-mono mt-0.5">
-                    {dashboardData ? dashboardData.total_students.toLocaleString('en-IN') : '—'}
-                  </p>
-                </div>
-                <div className="p-3 rounded-[4px] border border-border bg-slate-50/70">
-                  <p className="text-[11px] font-semibold text-muted-foreground">{t('nav.academics')}</p>
-                  <p className="text-xl font-black text-foreground font-mono mt-0.5">
-                    {dashboardData ? dashboardData.total_classes : '—'}
-                  </p>
-                </div>
-              </div>
-              {canAccessRoute('/teachers', role, responsibilities) && isModuleEnabled('teachers') && (
-                <Link
-                  to="/teachers"
-                  className="flex items-center justify-between px-3 py-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Users className="h-4 w-4 text-cyan-600 shrink-0" />
-                    <span className="text-xs font-bold text-foreground truncate">{t('nav.teachers')}</span>
-                  </div>
-                  <VFBadge variant="secondary" className="rounded-[3px] font-mono text-[10px]">
-                    {dashboardData ? `${dashboardData.active_staff ?? dashboardData.total_staff}/${dashboardData.total_staff}` : '—'}
-                  </VFBadge>
-                </Link>
-              )}
+          {rows.length > 0 && (
+            <VFCard title={tr('School overview', 'विद्यालय का सारांश')} headerClassName="p-3" bodyClassName="p-3">
+              <ul className="divide-y rounded-[4px] border border-border">
+                {rows.map(({ route, label, icon: Icon, value, detail }) => (
+                  <li key={route}>
+                    <Link to={route} className="flex items-center gap-3 p-3 hover:bg-muted/50">
+                      <Icon className="h-4 w-4 shrink-0 text-primary" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold">{label}</p>
+                        {detail && <p className="truncate text-xs text-muted-foreground">{detail}</p>}
+                      </div>
+                      {value !== undefined && <span className="text-xs font-semibold">{typeof value === 'number' ? formatNumber(value) : value}</span>}
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </VFCard>
           )}
-
-          {/* Admissions (matches Sidebar label) */}
-          {canAccessRoute('/admissions', role, responsibilities) && isModuleEnabled('admissions') && (
-            <VFCard
-              title={
-                <div className="flex items-center gap-2 min-w-0">
-                  <UserPlus className="h-4 w-4 text-primary shrink-0" />
-                  <span className="truncate">{t('nav.admissions')}</span>
-                </div>
-              }
-              headerClassName="py-2 px-3 shrink-0"
-              className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
-              bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"
-              actions={
-                <Link to="/admissions" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-                  {isHindi ? 'खोलें' : 'Open'}
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              }
-            >
-              <div className="flex items-center justify-between px-3 py-2.5 rounded-[4px] border border-border bg-slate-50/70">
-                <span className="text-xs font-semibold text-foreground">{isHindi ? 'लंबित आवेदन' : 'Pending Applications'}</span>
-                <VFBadge variant={(dashboardData?.pending_admissions ?? 0) > 0 ? 'warning' : 'success'} className="rounded-[3px] font-mono text-xs">
-                  {dashboardData ? dashboardData.pending_admissions : '—'}
-                </VFBadge>
-              </div>
-              {canAccessRoute('/complaints', role, responsibilities) && isModuleEnabled('complaints') && (
-                <Link
-                  to="/complaints"
-                  className="flex items-center justify-between px-3 py-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <MessageSquareWarning className="h-4 w-4 text-rose-600 shrink-0" />
-                    <span className="text-xs font-bold text-foreground truncate">{t('nav.complaints')}</span>
-                  </div>
-                  <VFBadge variant={(dashboardData?.open_grievances ?? 0) > 0 ? 'danger' : 'success'} className="rounded-[3px] font-mono text-[10px]">
-                    {dashboardData ? `${dashboardData.open_grievances} open` : '—'}
-                  </VFBadge>
-                </Link>
-              )}
-            </VFCard>
-          )}
-
-          {/* Finance (matches Sidebar label) */}
-          {canAccessRoute('/finance', role, responsibilities) && isModuleEnabled('finance') && (
-            <VFCard
-              title={
-                <div className="flex items-center gap-2 min-w-0">
-                  <Wallet className="h-4 w-4 text-primary shrink-0" />
-                  <span className="truncate">{t('nav.finance')}</span>
-                </div>
-              }
-              headerClassName="py-2 px-3 shrink-0"
-              className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[180px] lg:min-h-0 h-full"
-              bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"
-              actions={
-                <Link to="/finance" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-                  {isHindi ? 'खोलें' : 'Open'}
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              }
-            >
-              <div className="flex items-center justify-between px-3 py-2.5 rounded-[4px] border border-border bg-slate-50/70">
-                <span className="text-xs font-semibold text-foreground">{isHindi ? 'शुल्क संग्रह स्थिति' : 'Collection Status'}</span>
-                <VFBadge variant="secondary" className="rounded-[3px] text-xs font-mono">
-                  {dashboardData?.fee_collection_status || '—'}
-                </VFBadge>
-              </div>
-              {canAccessRoute('/reports', role, responsibilities) && isModuleEnabled('reports') && (
-                <Link
-                  to="/reports"
-                  className="flex items-center justify-between px-3 py-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="h-4 w-4 text-sky-600 shrink-0" />
-                    <span className="text-xs font-bold text-foreground truncate">{t('nav.reports')}</span>
-                  </div>
-                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                </Link>
-              )}
-            </VFCard>
-          )}
+          <QuickActionsCard title={t('dashboard.shortcuts')} shortcuts={shortcutItems} {...access} />
         </div>
-
         <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} />
       </div>
-
-      <AllNotificationsDialog
-        isOpen={isAllNotifsOpen}
-        onClose={() => setIsAllNotifsOpen(false)}
-        isHindi={isHindi}
-      />
+      <AllNotificationsDialog isOpen={isAllNotifsOpen} onClose={() => setIsAllNotifsOpen(false)} isHindi={isHindi} />
     </VFPageContainer>
   );
 }

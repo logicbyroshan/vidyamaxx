@@ -1,931 +1,325 @@
 import * as React from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import {
   VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
   VFButton,
   VFSelect,
   VFDatePicker,
-  VFInput,
   VFBadge,
   VFStatCard,
   VFDataTable,
   VFDrawer,
+  VFConfirmDialog,
   cn,
 } from '@vidyafloww/ui';
 import {
   CheckSquare,
-  Send,
-  MessageSquare,
   UserCheck,
   UserX,
   FileCheck,
   Check,
   X,
+  Clock,
+  AlertCircle,
   ChevronLeft,
   ChevronRight,
   Printer,
-  Plus,
-  FileText,
-  Paperclip,
   CheckCircle2,
   CalendarDays,
-  ExternalLink,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
-import { apiClient, extractApiList } from '@vidyafloww/api';
+import { apiClient } from '@vidyafloww/api';
 
 export const Route = createFileRoute('/attendance')({
   component: AttendancePage,
 });
 
-export interface LeaveRecord {
+interface AttendanceLeave {
   id: string;
-  type: 'Medical' | 'Casual' | 'Family' | 'Duty';
+  leave_type: string;
   reason: string;
-  dates: string;
-  appliedOn: string;
-  isApproved: boolean;
-  documentName?: string;
-  documentPhotoUrl?: string;
-  approvedBy?: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  from_date: string;
+  to_date: string;
 }
 
-export type DayStatus = 'Present' | 'Absent' | 'Late' | 'Leave' | 'Holiday' | 'Future';
+const attendanceStatuses = {
+  present: 'Present',
+  absent: 'Absent',
+  late: 'Late',
+  half_day: 'Half Day',
+  medical_leave: 'Leave',
+} as const;
+type SavedStatus = keyof typeof attendanceStatuses;
+type AttendanceStatus = (typeof attendanceStatuses)[SavedStatus] | 'Unmarked';
 
-export interface DayActivityBox {
+type AttendanceDay = {
+  attendance_date: string;
+  status: SavedStatus;
+  check_in_time: string;
+  remarks: string;
+};
+type RosterRow = {
+  id: string;
+  admission_number: string;
+  student_name: string;
+  roll_number: string;
+  class_section_label: string;
+  status: SavedStatus | null;
+  check_in_time: string;
+  can_mark: boolean;
+};
+type StudentAttendanceRecord = {
+  id: string;
+  admNo: string;
+  name: string;
+  rollNo: string;
+  class: string;
+  status: AttendanceStatus;
+  punchTime: string;
+  canMark: boolean;
+};
+type DayActivityBox = {
   dayNumber: number;
   dateStr: string;
   dayName: string;
-  dayOfWeek: number; // 0=Mon, 6=Sun
-  status: DayStatus;
+  status: AttendanceStatus;
   punchIn?: string;
-  punchOut?: string;
   note?: string;
-}
+};
 
-export interface MonthActivity {
-  monthIndex: number; // 0=Apr, 1=May, 2=Jun, 3=Jul, 4=Aug, 5=Sep
-  monthName: string;
-  year: number;
-  startOffset: number; // Mon=0, Sun=6 offset for 1st day of month
-  totalSchoolDays: number;
-  presentDays: number;
-  absentDays: number;
-  lateDays: number;
-  leaveDays: number;
-  rate: number;
-  days: DayActivityBox[];
-}
-
-export interface StudentAttendanceRecord {
-  id: string;
-  rollNo: string;
-  admNo: string;
-  name: string;
-  photoUrl?: string;
-  class: string;
-  phone: string;
-  guardianName: string;
-  status: 'Present' | 'Absent' | 'Late' | 'Leave';
-  punchTime?: string;
-  stats: {
-    presentDays: number;
-    absentDays: number;
-    lateDays: number;
-    leaveDays: number;
-    attendanceRate: number;
-  };
-  leaves: LeaveRecord[];
-  monthlyHeatmap: MonthActivity[];
-}
-
-// Generate calendar days with 7-column Mon-Sun grid offset
-function generateMonthCalendar(monthIndex: number, year: number, studentSeed: number): MonthActivity {
-  const monthNames = ['April', 'May', 'June', 'July', 'August', 'September'];
-  const monthDaysCount = [30, 31, 30, 31, 31, 30];
-  const actualMonth = monthIndex + 3; // 0=April (month 3 in 0-indexed Date), etc.
-  const daysInMonth = monthDaysCount[monthIndex] || 30;
-  const monthName = monthNames[monthIndex] || 'August';
-
-  // Calculate day of week for 1st of month (0=Sun, 1=Mon ... 6=Sat)
-  const firstDay = new Date(year, actualMonth, 1).getDay();
-  // Mon-first offset (Mon=0, Tue=1, Wed=2, Thu=3, Fri=4, Sat=5, Sun=6)
-  const startOffset = (firstDay + 6) % 7;
-
-  const days: DayActivityBox[] = [];
-  let presentCount = 0;
-  let absentCount = 0;
-  let lateCount = 0;
-  let leaveCount = 0;
-  let schoolDays = 0;
-
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dayDate = new Date(year, actualMonth, d);
-    const rawDow = dayDate.getDay();
-    const dayOfWeek = (rawDow + 6) % 7; // Mon=0 .. Sun=6
-    const isSunday = rawDow === 0;
-    const isSaturday = rawDow === 6;
-    const isWeekend = isSunday || (isSaturday && d >= 8 && d <= 14); // 2nd Sat off
-    const dateStr = `${year}-${String(actualMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const dayName = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][dayOfWeek];
-
-    if (isWeekend) {
-      days.push({
-        dayNumber: d,
-        dateStr,
-        dayName,
-        dayOfWeek,
-        status: 'Holiday',
-        note: isSunday ? 'Sunday Holiday' : '2nd Saturday Break',
-      });
-      continue;
-    }
-
-    // Summer vacation break in May
-    if (monthIndex === 1 && d >= 15) {
-      days.push({
-        dayNumber: d,
-        dateStr,
-        dayName,
-        dayOfWeek,
-        status: 'Holiday',
-        note: 'Summer Vacation',
-      });
-      continue;
-    }
-
-    // Future dates past Aug 20
-    if (monthIndex === 4 && d > 20) {
-      days.push({
-        dayNumber: d,
-        dateStr,
-        dayName,
-        dayOfWeek,
-        status: 'Future',
-        note: 'Upcoming School Day',
-      });
-      continue;
-    }
-
-    if (monthIndex === 5) {
-      days.push({
-        dayNumber: d,
-        dateStr,
-        dayName,
-        dayOfWeek,
-        status: 'Future',
-        note: 'Term 2 Scheduled Day',
-      });
-      continue;
-    }
-
-    schoolDays++;
-
-    const rand = (d * 19 + studentSeed * 29 + monthIndex * 37) % 100;
-    let status: DayStatus = 'Present';
-    let punchIn: string | undefined = '08:02 AM';
-    let punchOut: string | undefined = '02:30 PM';
-    let note = 'Gate Punch Verified';
-
-    if (rand < 4) {
-      status = 'Absent';
-      punchIn = undefined;
-      punchOut = undefined;
-      note = 'Uninformed Absence';
-      absentCount++;
-    } else if (rand < 8) {
-      status = 'Late';
-      punchIn = '08:22 AM';
-      note = 'Late Gate Arrival';
-      lateCount++;
-    } else if (rand < 12) {
-      status = 'Leave';
-      punchIn = undefined;
-      punchOut = undefined;
-      note = 'Sanctioned Leave';
-      leaveCount++;
-    } else {
-      presentCount++;
-    }
-
-    days.push({
-      dayNumber: d,
+function toRegisterDay(records: AttendanceDay[], month: string, hi: boolean) {
+  const [year, monthNum] = month.split('-').map(Number);
+  const first = new Date(year, monthNum - 1, 1);
+  const daysInMonth = new Date(year, monthNum, 0).getDate();
+  const rows = new Map(records.map((item) => [item.attendance_date, item]));
+  const presentDays = records.filter((item) => item.status === 'present' || item.status === 'late').length;
+  const absentDays = records.filter((item) => item.status === 'absent').length;
+  const days: DayActivityBox[] = Array.from({ length: daysInMonth }, (_, index) => {
+    const dayNumber = index + 1;
+    const dateStr = `${month}-${String(dayNumber).padStart(2, '0')}`;
+    const recorded = rows.get(dateStr);
+    const dayDate = new Date(year, monthNum - 1, dayNumber);
+    return {
+      dayNumber,
       dateStr,
-      dayName,
-      dayOfWeek,
-      status,
-      punchIn,
-      punchOut,
-      note,
-    });
-  }
-
-  const rate = schoolDays > 0 ? Number(((presentCount / schoolDays) * 100).toFixed(1)) : 100;
-
+      dayName: dayDate.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { weekday: 'short' }),
+      status: recorded ? attendanceStatuses[recorded.status] : 'Unmarked',
+      punchIn: recorded?.check_in_time || undefined,
+      note: recorded?.remarks,
+    };
+  });
   return {
-    monthIndex,
-    monthName,
     year,
-    startOffset,
-    totalSchoolDays: schoolDays,
-    presentDays: presentCount,
-    absentDays: absentCount,
-    lateDays: lateCount,
-    leaveDays: leaveCount,
-    rate,
+    monthName: first.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { month: 'long' }),
+    startOffset: (first.getDay() + 6) % 7,
+    totalSchoolDays: records.length,
+    presentDays,
+    absentDays,
+    rate: Math.round((presentDays / records.length) * 100),
     days,
   };
 }
 
-// 20 Full Realistic Class 8-A Student Records
-const INITIAL_ROSTER: StudentAttendanceRecord[] = [
-  {
-    id: '1',
-    rollNo: '801',
-    admNo: 'ADM-2026-0801',
-    name: 'Rahul Sharma',
-    photoUrl: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98765 43210',
-    guardianName: 'Rajesh Sharma',
-    status: 'Present',
-    punchTime: '08:02 AM',
-    stats: { presentDays: 92, absentDays: 2, lateDays: 1, leaveDays: 2, attendanceRate: 96.8 },
-    leaves: [
-      {
-        id: 'L-1',
-        type: 'Medical',
-        reason: 'Viral Fever & Doctor Advised Rest',
-        dates: 'Jul 12 – Jul 14, 2026',
-        appliedOn: 'Jul 11, 2026',
-        isApproved: true,
-        documentName: 'Medical_Prescription_DrMehta.pdf',
-        documentPhotoUrl: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=400&auto=format&fit=crop&q=80',
-        approvedBy: 'Dr. Rajesh Sharma (Head of Science)',
-      },
-    ],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 1)),
-  },
-  {
-    id: '2',
-    rollNo: '802',
-    admNo: 'ADM-2026-0802',
-    name: 'Amit Patel',
-    photoUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98123 45678',
-    guardianName: 'Dinesh Patel',
-    status: 'Absent',
-    stats: { presentDays: 78, absentDays: 12, lateDays: 4, leaveDays: 3, attendanceRate: 80.4 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 2)),
-  },
-  {
-    id: '3',
-    rollNo: '803',
-    admNo: 'ADM-2026-0803',
-    name: 'Neha Jain',
-    photoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 97654 32109',
-    guardianName: 'Sunita Jain',
-    status: 'Present',
-    punchTime: '08:05 AM',
-    stats: { presentDays: 94, absentDays: 1, lateDays: 0, leaveDays: 2, attendanceRate: 98.2 },
-    leaves: [
-      {
-        id: 'L-2',
-        type: 'Casual',
-        reason: 'National Olympiad Representation in Bangalore',
-        dates: 'Jun 10 – Jun 12, 2026',
-        appliedOn: 'Jun 05, 2026',
-        isApproved: true,
-        documentName: 'Olympiad_Invitation_Letter.pdf',
-        documentPhotoUrl: 'https://images.unsplash.com/photo-1589330694653-ded6df03f754?w=400&auto=format&fit=crop&q=80',
-        approvedBy: 'Principal Office',
-      },
-    ],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 3)),
-  },
-  {
-    id: '4',
-    rollNo: '804',
-    admNo: 'ADM-2026-0804',
-    name: 'Riya Singh',
-    photoUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 99887 76655',
-    guardianName: 'Vikram Singh',
-    status: 'Late',
-    punchTime: '08:24 AM',
-    stats: { presentDays: 86, absentDays: 4, lateDays: 5, leaveDays: 2, attendanceRate: 88.6 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 4)),
-  },
-  {
-    id: '5',
-    rollNo: '805',
-    admNo: 'ADM-2026-0805',
-    name: 'Vikas Kumar',
-    photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98234 56789',
-    guardianName: 'Sanjay Kumar',
-    status: 'Present',
-    punchTime: '07:58 AM',
-    stats: { presentDays: 95, absentDays: 0, lateDays: 1, leaveDays: 1, attendanceRate: 99.0 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 5)),
-  },
-  {
-    id: '6',
-    rollNo: '806',
-    admNo: 'ADM-2026-0806',
-    name: 'Kavya Nair',
-    photoUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98451 23456',
-    guardianName: 'Suresh Nair',
-    status: 'Leave',
-    stats: { presentDays: 89, absentDays: 2, lateDays: 1, leaveDays: 5, attendanceRate: 92.5 },
-    leaves: [
-      {
-        id: 'L-3',
-        type: 'Medical',
-        reason: 'Specialist Medical Checkup & Blood Diagnostics',
-        dates: 'Aug 20 – Aug 21, 2026',
-        appliedOn: 'Aug 19, 2026',
-        isApproved: false,
-        documentName: 'Clinic_Appointment_Slip_Nair.pdf',
-        documentPhotoUrl: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=400&auto=format&fit=crop&q=80',
-      },
-    ],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 6)),
-  },
-  {
-    id: '7',
-    rollNo: '807',
-    admNo: 'ADM-2026-0807',
-    name: 'Aditya Verma',
-    photoUrl: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 97112 34567',
-    guardianName: 'Arun Verma',
-    status: 'Leave',
-    stats: { presentDays: 91, absentDays: 1, lateDays: 0, leaveDays: 4, attendanceRate: 95.0 },
-    leaves: [
-      {
-        id: 'L-4',
-        type: 'Family',
-        reason: 'Elder Sibling Wedding in Jaipur (Outstation Travel)',
-        dates: 'Aug 20 – Aug 23, 2026',
-        appliedOn: 'Aug 15, 2026',
-        isApproved: true,
-        documentName: 'Wedding_Invitation_Parent_Letter.pdf',
-        documentPhotoUrl: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?w=400&auto=format&fit=crop&q=80',
-        approvedBy: 'Class Teacher & Principal',
-      },
-    ],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 7)),
-  },
-  {
-    id: '8',
-    rollNo: '808',
-    admNo: 'ADM-2026-0808',
-    name: 'Diya Sengupta',
-    photoUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98301 23456',
-    guardianName: 'Amit Sengupta',
-    status: 'Present',
-    punchTime: '08:01 AM',
-    stats: { presentDays: 93, absentDays: 1, lateDays: 1, leaveDays: 2, attendanceRate: 97.4 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 8)),
-  },
-  {
-    id: '9',
-    rollNo: '809',
-    admNo: 'ADM-2026-0809',
-    name: 'Kabir Singhania',
-    photoUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98105 67890',
-    guardianName: 'Pooja Singhania',
-    status: 'Present',
-    punchTime: '08:00 AM',
-    stats: { presentDays: 90, absentDays: 3, lateDays: 2, leaveDays: 1, attendanceRate: 94.2 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 9)),
-  },
-  {
-    id: '10',
-    rollNo: '810',
-    admNo: 'ADM-2026-0810',
-    name: 'Meera Iyer',
-    photoUrl: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98450 11223',
-    guardianName: 'Narayanan Iyer',
-    status: 'Present',
-    punchTime: '07:55 AM',
-    stats: { presentDays: 96, absentDays: 0, lateDays: 0, leaveDays: 1, attendanceRate: 99.2 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 10)),
-  },
-  {
-    id: '11',
-    rollNo: '811',
-    admNo: 'ADM-2026-0811',
-    name: 'Tanmay Deshmukh',
-    photoUrl: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 99304 55667',
-    guardianName: 'Sanjay Deshmukh',
-    status: 'Present',
-    punchTime: '08:04 AM',
-    stats: { presentDays: 91, absentDays: 2, lateDays: 3, leaveDays: 1, attendanceRate: 95.0 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 11)),
-  },
-  {
-    id: '12',
-    rollNo: '812',
-    admNo: 'ADM-2026-0812',
-    name: 'Ananya Rao',
-    photoUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98801 22334',
-    guardianName: 'Srinivas Rao',
-    status: 'Present',
-    punchTime: '08:03 AM',
-    stats: { presentDays: 93, absentDays: 1, lateDays: 1, leaveDays: 2, attendanceRate: 97.0 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 12)),
-  },
-  {
-    id: '13',
-    rollNo: '813',
-    admNo: 'ADM-2026-0813',
-    name: 'Rohan Mehra',
-    photoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98111 44556',
-    guardianName: 'Ashok Mehra',
-    status: 'Late',
-    punchTime: '08:18 AM',
-    stats: { presentDays: 88, absentDays: 3, lateDays: 6, leaveDays: 1, attendanceRate: 91.2 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 13)),
-  },
-  {
-    id: '14',
-    rollNo: '814',
-    admNo: 'ADM-2026-0814',
-    name: 'Ishita Ganguly',
-    photoUrl: 'https://images.unsplash.com/photo-1548142813-c348350df52b?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98310 99887',
-    guardianName: 'Debabrata Ganguly',
-    status: 'Present',
-    punchTime: '08:00 AM',
-    stats: { presentDays: 94, absentDays: 1, lateDays: 0, leaveDays: 2, attendanceRate: 98.0 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 14)),
-  },
-  {
-    id: '15',
-    rollNo: '815',
-    admNo: 'ADM-2026-0815',
-    name: 'Varun Chopra',
-    photoUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98712 33445',
-    guardianName: 'Kishore Chopra',
-    status: 'Present',
-    punchTime: '08:02 AM',
-    stats: { presentDays: 92, absentDays: 2, lateDays: 2, leaveDays: 1, attendanceRate: 95.8 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 15)),
-  },
-  {
-    id: '16',
-    rollNo: '816',
-    admNo: 'ADM-2026-0816',
-    name: 'Pooja Bhatt',
-    photoUrl: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98200 66778',
-    guardianName: 'Mahesh Bhatt',
-    status: 'Present',
-    punchTime: '07:56 AM',
-    stats: { presentDays: 95, absentDays: 0, lateDays: 1, leaveDays: 1, attendanceRate: 99.0 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 16)),
-  },
-  {
-    id: '17',
-    rollNo: '817',
-    admNo: 'ADM-2026-0817',
-    name: 'Siddharth Menon',
-    photoUrl: 'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98480 33445',
-    guardianName: 'Gopal Menon',
-    status: 'Absent',
-    stats: { presentDays: 82, absentDays: 8, lateDays: 3, leaveDays: 3, attendanceRate: 85.4 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 17)),
-  },
-  {
-    id: '18',
-    rollNo: '818',
-    admNo: 'ADM-2026-0818',
-    name: 'Tanya Kapoor',
-    photoUrl: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98199 11223',
-    guardianName: 'Rajeev Kapoor',
-    status: 'Present',
-    punchTime: '08:01 AM',
-    stats: { presentDays: 93, absentDays: 1, lateDays: 1, leaveDays: 2, attendanceRate: 97.2 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 18)),
-  },
-  {
-    id: '19',
-    rollNo: '819',
-    admNo: 'ADM-2026-0819',
-    name: 'Karan Malhotra',
-    photoUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98100 55667',
-    guardianName: 'Prem Malhotra',
-    status: 'Present',
-    punchTime: '08:06 AM',
-    stats: { presentDays: 91, absentDays: 2, lateDays: 3, leaveDays: 1, attendanceRate: 94.8 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 19)),
-  },
-  {
-    id: '20',
-    rollNo: '820',
-    admNo: 'ADM-2026-0820',
-    name: 'Sneha Kulkarni',
-    photoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160&auto=format&fit=crop&q=80',
-    class: 'Class 8-A',
-    phone: '+91 98220 88990',
-    guardianName: 'Anand Kulkarni',
-    status: 'Present',
-    punchTime: '08:00 AM',
-    stats: { presentDays: 94, absentDays: 1, lateDays: 0, leaveDays: 2, attendanceRate: 98.4 },
-    leaves: [],
-    monthlyHeatmap: [0, 1, 2, 3, 4, 5].map((m) => generateMonthCalendar(m, 2026, 20)),
-  },
-];
+function localDateString() {
+  const date = new Date();
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((piece) => String(piece).padStart(2, '0'))
+    .join('-');
+}
 
 function AttendancePage() {
-  const { addNotification, activeMembership, currentUser } = useGlobalStore();
+  const { activeMembership, currentUser, activeBranchId } = useGlobalStore();
   const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
-  React.useEffect(() => { document.title = t('page.attendance') + ' \u2013 VidyaFloww'; }, [t]);
-  const [selectedGrade, setSelectedGrade] = React.useState<string>('8');
-  const [selectedSection, setSelectedSection] = React.useState<string>('A');
-  const sectionOptions = React.useMemo(() => {
-    if (selectedGrade === '11' || selectedGrade === '12') {
-      return [
-        { label: isHindi ? 'साइंस (Sci)' : 'Science (Sci)', value: 'Sci' },
-        { label: isHindi ? 'कॉमर्स (Com)' : 'Commerce (Com)', value: 'Com' },
-        { label: isHindi ? 'आर्ट्स (Arts)' : 'Arts', value: 'Arts' },
-      ];
-    }
-    return [
-      { label: isHindi ? 'सेक्शन A' : 'Section A', value: 'A' },
-      { label: isHindi ? 'सेक्शन B' : 'Section B', value: 'B' },
-      { label: isHindi ? 'सेक्शन C' : 'Section C', value: 'C' },
-    ];
-  }, [selectedGrade, isHindi]);
-  const selectedClass = `Class ${selectedGrade}-${selectedSection}`;
-  const [selectedDate, setSelectedDate] = React.useState<string>(() => new Date().toISOString().slice(0, 10));
-  const [studentRoster, setStudentRoster] = React.useState<StudentAttendanceRecord[]>(INITIAL_ROSTER);
-  const [brokenPhotoIds, setBrokenPhotoIds] = React.useState<Record<string, boolean>>({});
+  React.useEffect(() => { document.title = t('page.attendance') + ' – VidyaFloww'; }, [t]);
+  const [classFilter, setClassFilter] = React.useState('');
+  const [selectedDate, setSelectedDate] = React.useState(localDateString);
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [isSavingBulk, setIsSavingBulk] = React.useState(false);
+  const [statusBanner, setStatusBanner] = React.useState<{ type: 'saved' | 'error'; message: string } | null>(null);
+  const [confirmAction, setConfirmAction] = React.useState<
+    { type: 'markAll' } | { type: 'leave'; id: string; name: string; decision: 'Approved' | 'Rejected' } | null
+  >(null);
 
-  // Sync daily attendance records & leaves from Django backend (/api/v1/attendance/)
-  React.useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const res = await apiClient.get(API_ENDPOINTS.ATTENDANCE.RECORDS, {
-          params: {
-            date: selectedDate,
-            class_section: selectedClass.replace('Class ', ''),
-          },
-        });
-        const rows = extractApiList<{
-          id: string;
-          admission_number: string;
-          student_name: string;
-          roll_number: string;
-          class_section_label: string;
-          status: string;
-          check_in_time: string;
-        }>(res);
-        if (!active) return;
-        if (rows.length > 0) {
-          const statusMap: Record<string, StudentAttendanceRecord['status']> = {
-            present: 'Present',
-            absent: 'Absent',
-            late: 'Late',
-            medical_leave: 'Leave',
-            half_day: 'Late',
-          };
-          setStudentRoster((prev) => {
-            const byAdm = new Map(prev.map((s) => [s.admNo, s]));
-            const merged = rows.map((r) => {
-              const existing = byAdm.get(r.admission_number);
-              if (existing && existing.class === selectedClass) {
-                return {
-                  ...existing,
-                  status: statusMap[r.status] || existing.status,
-                  punchTime: r.check_in_time || existing.punchTime,
-                };
-              }
-              return {
-                id: r.id,
-                admNo: r.admission_number,
-                name: r.student_name,
-                rollNo: r.roll_number || '1',
-                class: selectedClass,
-                phone: '',
-                guardianName: '',
-                status: statusMap[r.status] || 'Present',
-                punchTime: r.check_in_time || '08:00 AM',
-                stats: {
-                  presentDays: r.status === 'present' ? 1 : 0,
-                  absentDays: r.status === 'absent' ? 1 : 0,
-                  lateDays: r.status === 'late' || r.status === 'half_day' ? 1 : 0,
-                  leaveDays: r.status === 'medical_leave' ? 1 : 0,
-                  attendanceRate: r.status === 'present' || r.status === 'late' ? 100 : 0,
-                },
-                leaves: [],
-                monthlyHeatmap: [],
-              };
-            });
-            return merged;
-          });
-        } else {
-          setStudentRoster(selectedClass === 'Class 8-A' ? INITIAL_ROSTER : []);
-        }
-      } catch {
-        if (active) {
-          setStudentRoster(selectedClass === 'Class 8-A' ? INITIAL_ROSTER : []);
-        }
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [selectedClass, selectedDate]);
+  const datePickerId = React.useId();
+  const classSelectId = React.useId();
+  const searchInputId = React.useId();
+  const client = useQueryClient();
+  const schoolId = activeMembership?.school_id ?? currentUser?.active_school_id;
+  const key = ['attendance-register', activeMembership?.id, schoolId, activeBranchId];
+  const roster = useQuery({
+    queryKey: [...key, 'roster', selectedDate, classFilter],
+    queryFn: async ({ signal }) => (await apiClient.get<{
+      results: RosterRow[]; classes: string[]; class_section: string | null;
+    }>('/attendance/roster/', {
+      signal, params: { date: selectedDate, class_section: classFilter || undefined },
+    })).data,
+  });
+  const selectedClass = roster.data?.class_section ?? '';
+  const studentRoster: StudentAttendanceRecord[] = React.useMemo(() =>
+    (roster.data?.results ?? []).map((row) => ({
+      id: row.id, admNo: row.admission_number, name: row.student_name, rollNo: row.roll_number,
+      class: row.class_section_label, status: row.status ? attendanceStatuses[row.status] : 'Unmarked',
+      punchTime: row.check_in_time, canMark: row.can_mark,
+    })),
+  [roster.data]);
+  const isLoadingRoster = roster.isPending;
 
   // Drawer States
   const [selectedStudentIndex, setSelectedStudentIndex] = React.useState<number | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = React.useState<boolean>(false);
   const [drawerActiveTab, setDrawerActiveTab] = React.useState<'heatmap' | 'leaves'>('heatmap');
-  const [isApplyingNewLeave, setIsApplyingNewLeave] = React.useState<boolean>(false);
-  const [newLeaveType, setNewLeaveType] = React.useState<'Medical' | 'Casual' | 'Family' | 'Duty'>('Medical');
-  const [newLeaveDates, setNewLeaveDates] = React.useState<string>('Aug 21 – Aug 22, 2026');
-  const [newLeaveReason, setNewLeaveReason] = React.useState<string>('');
-
-  // Selected Heatmap Day for inspection detail
   const [inspectedDay, setInspectedDay] = React.useState<DayActivityBox | null>(null);
-
-  // Lightbox Modal for Leave Document Proof
-  const [previewingProof, setPreviewingProof] = React.useState<{
-    url: string;
-    title: string;
-    studentName: string;
-    dates: string;
-    reason: string;
-    type: string;
-  } | null>(null);
-
-  React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && previewingProof) {
-        setPreviewingProof(null);
-      }
-    };
-    if (previewingProof) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    } else {
-      document.body.style.overflow = 'unset';
+  const selectedStudent = selectedStudentIndex !== null ? studentRoster[selectedStudentIndex] : undefined;
+  const dossier = useQuery({
+    queryKey: [...key, 'dossier', selectedStudent?.id],
+    enabled: isDrawerOpen && Boolean(selectedStudent),
+    queryFn: async ({ signal }) => (await apiClient.get<{ records: AttendanceDay[]; leaves: AttendanceLeave[] }>(
+      `/attendance/roster/${selectedStudent?.id}/`, { signal },
+    )).data,
+  });
+  const activeStudent = React.useMemo(() => {
+    if (!selectedStudent) return undefined;
+    const records = dossier.data?.records ?? [];
+    const byMonth = new Map<string, AttendanceDay[]>();
+    for (const record of records) {
+      const month = record.attendance_date.slice(0, 7);
+      const days = byMonth.get(month) ?? [];
+      days.push(record);
+      byMonth.set(month, days);
     }
-    return () => {
-      document.body.style.overflow = 'unset';
-      window.removeEventListener('keydown', handleKeyDown);
+    const monthlyHeatmap = Array.from(byMonth, ([month, days]) => toRegisterDay(days, month, isHindi));
+    const presentDays = monthlyHeatmap.reduce((count, month) => count + month.presentDays, 0);
+    const absentDays = monthlyHeatmap.reduce((count, month) => count + month.absentDays, 0);
+    return {
+      ...selectedStudent,
+      monthlyHeatmap,
+      leaves: dossier.data?.leaves ?? [],
+      stats: { presentDays, absentDays, attendanceRate: records.length ? Math.round(100 * presentDays / records.length) : 0, totalDays: records.length },
     };
-  }, [previewingProof]);
-
-  const activeStudent =
-    selectedStudentIndex !== null && selectedStudentIndex >= 0 && selectedStudentIndex < studentRoster.length
-      ? studentRoster[selectedStudentIndex]
-      : null;
+  }, [selectedStudent, dossier.data, isHindi]);
 
   const openStudentDrawer = (student: StudentAttendanceRecord) => {
     const idx = studentRoster.findIndex((s) => s.id === student.id);
     setSelectedStudentIndex(idx >= 0 ? idx : 0);
-    setIsApplyingNewLeave(false);
     setInspectedDay(null);
     setIsDrawerOpen(true);
   };
 
-  const handlePrevStudent = () => {
+  const handlePrevStudent = React.useCallback(() => {
     if (selectedStudentIndex !== null && selectedStudentIndex > 0) {
       setSelectedStudentIndex(selectedStudentIndex - 1);
-      setIsApplyingNewLeave(false);
       setInspectedDay(null);
     }
-  };
+  }, [selectedStudentIndex]);
 
-  const handleNextStudent = () => {
+  const handleNextStudent = React.useCallback(() => {
     if (selectedStudentIndex !== null && selectedStudentIndex < studentRoster.length - 1) {
       setSelectedStudentIndex(selectedStudentIndex + 1);
-      setIsApplyingNewLeave(false);
       setInspectedDay(null);
     }
-  };
+  }, [selectedStudentIndex, studentRoster.length]);
 
-  const handleMarkAllPresent = async () => {
-    const entries = studentRoster
-      .filter((s) => !(s.status === 'Leave' && s.leaves.some((l) => l.isApproved)))
-      .map((s) => ({
-        admission_number: s.admNo,
-        student_name: s.name,
-        roll_number: s.rollNo,
-        status: 'present',
-      }));
-    try {
-      await apiClient.post(API_ENDPOINTS.ATTENDANCE.MARK_BULK, {
-        attendance_date: selectedDate,
-        class_section_label: selectedClass.replace('Class ', ''),
-        entries,
-      });
-      setStudentRoster((prev) =>
-        prev.map((s) =>
-          s.status === 'Leave' && s.leaves.some((l) => l.isApproved)
-            ? s
-            : { ...s, status: 'Present', punchTime: '08:00 AM' }
-        )
-      );
-      addNotification({
-        title: 'Roll Call Saved',
-        description: `All active students in ${selectedClass} persisted as Present for ${selectedDate}.`,
-        type: 'success',
-      });
-    } catch (err) {
-      addNotification({
-        title: 'Roll Call Save Failed',
-        description: err instanceof Error ? err.message : 'Unable to save bulk attendance.',
-        type: 'error',
-      });
-    }
-  };
-
-  const handleStatusToggle = async (id: string, newStatus: 'Present' | 'Absent' | 'Late' | 'Leave') => {
-    const target = studentRoster.find((s) => s.id === id);
-    if (!target) return;
-    try {
-      await apiClient.post(API_ENDPOINTS.ATTENDANCE.MARK_BULK, {
-        attendance_date: selectedDate,
-        class_section_label: selectedClass.replace('Class ', ''),
-        entries: [
-          {
-            admission_number: target.admNo,
-            student_name: target.name,
-            roll_number: target.rollNo,
-            status: newStatus === 'Leave' ? 'medical_leave' : newStatus.toLowerCase(),
-          },
-        ],
-      });
-      setStudentRoster((prev) =>
-        prev.map((s) =>
-          s.id === id
-            ? {
-                ...s,
-                status: newStatus,
-                punchTime: newStatus === 'Present' ? s.punchTime || '08:00 AM' : newStatus === 'Late' ? '08:20 AM' : undefined,
-              }
-            : s
-        )
-      );
-    } catch (err) {
-      addNotification({
-        title: 'Attendance Update Failed',
-        description: err instanceof Error ? err.message : 'Could not update student attendance.',
-        type: 'error',
-      });
-    }
-  };
-
-  const isBackendUuid = (val: string) =>
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
-
-  const handleApproveLeaveInDrawer = async (leaveId: string) => {
-    if (!activeStudent) return;
-    if (isBackendUuid(leaveId)) {
-      try {
-        await apiClient.post(API_ENDPOINTS.ATTENDANCE.LEAVE_DECIDE(leaveId), { status: 'Approved' });
-      } catch (err) {
-        addNotification({ title: 'Decision Failed', description: err instanceof Error ? err.message : 'Unable to approve leave.', type: 'error' });
-        return;
-      }
-    }
-    const updatedLeaves = activeStudent.leaves.map((l) =>
-      l.id === leaveId ? { ...l, isApproved: true, approvedBy: 'Authorized Administrator' } : l
-    );
-    setStudentRoster((prev) =>
-      prev.map((s) => (s.id === activeStudent.id ? { ...s, status: 'Leave', leaves: updatedLeaves } : s))
-    );
-    addNotification({
-      title: 'Leave Sanctioned',
-      description: `Official leave granted for ${activeStudent.name}.`,
-      type: 'success',
-    });
-  };
-
-  const handleRejectLeaveInDrawer = async (leaveId: string) => {
-    if (!activeStudent) return;
-    if (isBackendUuid(leaveId)) {
-      try {
-        await apiClient.post(API_ENDPOINTS.ATTENDANCE.LEAVE_DECIDE(leaveId), { status: 'Rejected' });
-      } catch (err) {
-        addNotification({ title: 'Decision Failed', description: err instanceof Error ? err.message : 'Unable to reject leave.', type: 'error' });
-        return;
-      }
-    }
-    const updatedLeaves = activeStudent.leaves.filter((l) => l.id !== leaveId);
-    setStudentRoster((prev) =>
-      prev.map((s) => (s.id === activeStudent.id ? { ...s, status: 'Absent', leaves: updatedLeaves } : s))
-    );
-    addNotification({
-      title: 'Leave Request Rejected',
-      description: `Application declined. ${activeStudent.name} is marked as Absent.`,
-      type: 'info',
-    });
-  };
-
-  const handleGrantNewLeave = () => {
-    if (!activeStudent || !newLeaveReason.trim()) {
-      addNotification({
-        title: 'Reason Required',
-        description: 'Please enter a valid reason for the leave slip.',
-        type: 'warning',
-      });
-      return;
-    }
-
-    const newLeave: LeaveRecord = {
-      id: `L-${Date.now()}`,
-      type: newLeaveType,
-      reason: newLeaveReason.trim(),
-      dates: newLeaveDates,
-      appliedOn: 'Today',
-      isApproved: true,
-      documentName: `${newLeaveType}_Leave_Grant_Slip.pdf`,
-      documentPhotoUrl: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=400&auto=format&fit=crop&q=80',
-      approvedBy: 'Direct Administrator Grant',
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isDrawerOpen || confirmAction) return;
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowLeft') handlePrevStudent();
+      if (e.key === 'ArrowRight') handleNextStudent();
     };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDrawerOpen, confirmAction, handlePrevStudent, handleNextStudent]);
 
-    setStudentRoster((prev) =>
-      prev.map((s) =>
-        s.id === activeStudent.id
-          ? {
-              ...s,
-              status: 'Leave',
-              leaves: [newLeave, ...s.leaves],
-            }
-          : s
-      )
-    );
-
-    setIsApplyingNewLeave(false);
-    setNewLeaveReason('');
-    addNotification({
-      title: 'Leave Granted',
-      description: `New ${newLeaveType} leave sanctioned for ${activeStudent.name}.`,
-      type: 'success',
-    });
+  const saveAttendance = async (students: StudentAttendanceRecord[], state: SavedStatus) => {
+    if (isSavingBulk || students.length === 0 || !selectedClass) return;
+    setIsSavingBulk(true);
+    setStatusBanner(null);
+    try {
+      await apiClient.post(API_ENDPOINTS.ATTENDANCE.MARK_BULK, {
+        attendance_date: selectedDate,
+        class_section_label: selectedClass,
+        entries: students.map((student) => ({
+          admission_number: student.admNo,
+          student_name: student.name,
+          roll_number: student.rollNo,
+          status: state,
+          check_in_time: state === 'absent' || state === 'medical_leave' ? '' : student.punchTime,
+        })),
+      });
+      await client.invalidateQueries({ queryKey: key });
+      setStatusBanner({
+        type: 'saved',
+        message: isHindi ? 'उपस्थिति सहेजी गई।' : 'Attendance saved.',
+      });
+    } catch {
+      setStatusBanner({
+        type: 'error',
+        message: isHindi ? 'उपस्थिति सहेजी नहीं जा सकी।' : 'Could not save attendance.',
+      });
+    } finally {
+      setConfirmAction(null);
+      setIsSavingBulk(false);
+    }
   };
+  const handleStatusToggle = (id: string, state: SavedStatus) => {
+    const target = studentRoster.find((student) => student.id === id && student.canMark);
+    if (target) void saveAttendance([target], state);
+  };
+  const handleMarkAllPresent = () => {
+    const eligible = studentRoster.filter((student) => student.canMark && student.status !== 'Leave');
+    void saveAttendance(eligible, 'present');
+  };
+  const saveLeaveDecision = async (id: string, decision: 'Approved' | 'Rejected') => {
+    setIsSavingBulk(true);
+    try {
+      await apiClient.post(API_ENDPOINTS.ATTENDANCE.LEAVE_DECIDE(id), { status: decision });
+      await client.invalidateQueries({ queryKey: key });
+      setStatusBanner({ type: 'saved', message: isHindi ? 'अवकाश का निर्णय सहेजा गया।' : 'Leave decision saved.' });
+      setConfirmAction(null);
+    } catch {
+      setStatusBanner({ type: 'error', message: isHindi ? 'अवकाश का निर्णय सहेजा नहीं जा सका।' : 'Could not save the leave decision.' });
+      setConfirmAction(null);
+    } finally {
+      setIsSavingBulk(false);
+    }
+  };
+
+  const statusLabel = (status: AttendanceStatus) => {
+    if (status === 'Present') return t('attendance.present');
+    if (status === 'Absent') return t('attendance.absent');
+    if (status === 'Late') return t('attendance.late');
+    if (status === 'Leave') return isHindi ? 'अवकाश' : 'On leave';
+    if (status === 'Half Day') return isHindi ? 'आधा दिन' : 'Half day';
+    return isHindi ? 'दर्ज नहीं' : 'Unmarked';
+  };
+
+  const filteredRoster = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return studentRoster;
+    return studentRoster.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.rollNo.toLowerCase().includes(q) ||
+        s.admNo.toLowerCase().includes(q) ||
+        s.class.toLowerCase().includes(q)
+    );
+  }, [studentRoster, searchQuery]);
 
   const presentCount = studentRoster.filter((s) => s.status === 'Present').length;
   const absentCount = studentRoster.filter((s) => s.status === 'Absent').length;
+  const lateCount = studentRoster.filter((s) => s.status === 'Late').length;
   const onLeaveCount = studentRoster.filter((s) => s.status === 'Leave').length;
   const attendanceRate =
-    studentRoster.length > 0 ? ((presentCount / studentRoster.length) * 100).toFixed(1) : '0.0';
+    studentRoster.length > 0 ? (((presentCount + lateCount) / studentRoster.length) * 100).toFixed(1) : '0.0';
 
   // Standard person-table rule: Photo -> Name -> ID/Roll No. -> Class -> Status
   const attendanceColumns = [
@@ -937,39 +331,30 @@ function AttendancePage() {
       sortable: false,
       cell: (r: StudentAttendanceRecord) => (
         <div className="flex items-center justify-center">
-          <div
-            className="h-[60px] w-12 rounded-[4px] overflow-hidden bg-muted border border-border shrink-0 shadow-xs group cursor-pointer"
+          <button
+            type="button"
+            className="h-[60px] w-12 rounded-[4px] overflow-hidden bg-muted border border-border shrink-0 shadow-xs group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
             onClick={() => openStudentDrawer(r)}
-            title={isHindi ? "स्टूडेंट अटेंडेंस प्रोफाइल देखें" : "View Student Attendance Dossier"}
+            aria-label={isHindi ? `${r.name} की अटेंडेंस प्रोफाइल देखें` : `View attendance dossier for ${r.name}`}
+            title={isHindi ? 'स्टूडेंट अटेंडेंस प्रोफाइल देखें' : 'View Student Attendance Dossier'}
           >
-            {r.photoUrl && !brokenPhotoIds[r.id] ? (
-              <img
-                src={r.photoUrl}
-                alt={r.name}
-                onError={() => setBrokenPhotoIds((prev) => ({ ...prev, [r.id]: true }))}
-                className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform"
-              />
-            ) : (
-              <div
-                className="w-full h-full bg-primary/10 text-primary font-black text-sm flex items-center justify-center border border-primary/20"
-              >
-                {r.name.slice(0, 2).toUpperCase()}
-              </div>
-            )}
-          </div>
+            <span className="flex h-full w-full items-center justify-center bg-primary/10 font-bold text-primary">
+              {r.name.slice(0, 2).toUpperCase()}
+            </span>
+          </button>
         </div>
       ),
     },
     {
       header: isHindi ? 'स्टूडेंट का नाम' : 'Student Name',
       accessorKey: 'name',
-      headerClassName: 'w-[34%] min-w-[220px]',
-      className: 'w-[34%] min-w-[220px]',
+      headerClassName: 'w-[30%] min-w-[200px]',
+      className: 'w-[30%] min-w-[200px]',
       cell: (r: StudentAttendanceRecord) => (
         <button
           type="button"
           onClick={() => openStudentDrawer(r)}
-          className="text-left font-bold text-foreground hover:text-primary transition-colors cursor-pointer text-sm leading-tight block truncate tracking-tight"
+          className="text-left font-bold text-foreground hover:text-primary transition-colors cursor-pointer text-sm leading-tight block truncate tracking-tight rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
         >
           {r.name}
         </button>
@@ -991,8 +376,8 @@ function AttendancePage() {
     {
       header: isHindi ? 'क्लास / सेक्शन' : 'Class / Section',
       accessorKey: 'class',
-      headerClassName: 'w-36 text-center',
-      className: 'w-36 text-center px-3',
+      headerClassName: 'w-32 text-center',
+      className: 'w-32 text-center px-3',
       cell: (r: StudentAttendanceRecord) => (
         <VFBadge variant="outline" className="text-xs font-semibold px-2.5 py-0.5 rounded-[4px] whitespace-nowrap">
           {r.class}
@@ -1002,25 +387,30 @@ function AttendancePage() {
     {
       header: t('attendance.todayStatus'),
       accessorKey: 'status',
-      headerClassName: 'w-[30%] min-w-[300px]',
-      className: 'w-[30%] min-w-[300px]',
+      headerClassName: 'w-[34%] min-w-[330px]',
+      className: 'w-[34%] min-w-[330px]',
       cell: (r: StudentAttendanceRecord) => {
-        const hasLeaveApp = r.leaves.length > 0;
-        const showOnLeave = hasLeaveApp && (r.status === 'Absent' || r.status === 'Leave');
+        const showOnLeave = r.canMark || r.status === 'Leave';
         return (
-          <div className="flex items-center gap-2 select-none">
-            <div className="inline-flex items-center h-8 p-0.5 rounded-[4px] bg-slate-100 border border-border gap-1 w-[196px] shrink-0">
+          <div
+            role="group"
+            aria-label={`${r.name} — ${t('attendance.todayStatus')}`}
+            className="flex items-center gap-2 select-none"
+          >
+            <div className="inline-flex items-center h-8 p-0.5 rounded-[4px] bg-slate-100 border border-border gap-1 w-[256px] shrink-0">
               {/* 1. Present */}
               <button
                 type="button"
-                onClick={() => handleStatusToggle(r.id, 'Present')}
+                aria-pressed={r.status === 'Present'}
+                disabled={!r.canMark || isSavingBulk}
+                onClick={() => handleStatusToggle(r.id, 'present')}
                 className={cn(
-                  'flex-1 h-7 rounded-[3px] px-2.5 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
+                  'flex-1 h-7 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
                   r.status === 'Present'
                     ? 'bg-emerald-600 text-white shadow-xs font-extrabold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white'
                 )}
-                title="Mark Present"
+                title={t('action.markPresent')}
               >
                 <Check className={cn('h-3.5 w-3.5', r.status === 'Present' ? 'text-white stroke-[3]' : 'text-emerald-600')} />
                 <span>{t('attendance.present')}</span>
@@ -1029,32 +419,54 @@ function AttendancePage() {
               {/* 2. Absent */}
               <button
                 type="button"
-                onClick={() => handleStatusToggle(r.id, 'Absent')}
+                aria-pressed={r.status === 'Absent'}
+                disabled={!r.canMark || isSavingBulk}
+                onClick={() => handleStatusToggle(r.id, 'absent')}
                 className={cn(
-                  'flex-1 h-7 rounded-[3px] px-2.5 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
+                  'flex-1 h-7 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
                   r.status === 'Absent'
                     ? 'bg-rose-600 text-white shadow-xs font-extrabold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white'
                 )}
-                title="Mark Absent"
+                title={t('action.markAbsent')}
               >
                 <X className={cn('h-3.5 w-3.5', r.status === 'Absent' ? 'text-white stroke-[3]' : 'text-rose-600')} />
                 <span>{t('attendance.absent')}</span>
               </button>
+
+              {/* 3. Late */}
+              <button
+                type="button"
+                aria-pressed={r.status === 'Late'}
+                disabled={!r.canMark || isSavingBulk}
+                onClick={() => handleStatusToggle(r.id, 'late')}
+                className={cn(
+                  'flex-1 h-7 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
+                  r.status === 'Late'
+                    ? 'bg-amber-600 text-white shadow-xs font-extrabold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+                )}
+                title={isHindi ? 'लेट मार्क करें' : 'Mark Late'}
+              >
+                <Clock className={cn('h-3.5 w-3.5', r.status === 'Late' ? 'text-white stroke-[2.5]' : 'text-amber-600')} />
+                <span>{t('attendance.late')}</span>
+              </button>
             </div>
 
-            {/* 3. On Leave — only shown for absent/leave students with a leave application */}
+            {r.status === 'Half Day' && <VFBadge variant="outline">{isHindi ? 'आधा दिन' : 'Half day'}</VFBadge>}
             {showOnLeave && (
               <button
                 type="button"
-                onClick={() => handleStatusToggle(r.id, 'Leave')}
+                aria-pressed={r.status === 'Leave'}
+                disabled={!r.canMark || isSavingBulk}
+                onClick={() => handleStatusToggle(r.id, 'medical_leave')}
                 className={cn(
-                  'h-8 px-2.5 rounded-[4px] border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0',
+                  'h-8 px-2.5 rounded-[4px] border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
                   r.status === 'Leave'
                     ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                     : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
                 )}
-                title={isHindi ? 'छुट्टी का आवेदन उपलब्ध है — ऑन लीव मार्क करें' : 'Leave application available — mark On Leave'}
+                title={isHindi ? 'अवकाश दर्ज करें' : 'Mark on leave'}
               >
                 <FileCheck className="h-3.5 w-3.5 shrink-0" />
                 <span>{isHindi ? 'छुट्टी पर' : 'On Leave'}</span>
@@ -1067,7 +479,7 @@ function AttendancePage() {
   ];
 
   return (
-    <VFPageContainer className="overflow-y-auto no-scrollbar">
+    <VFPageContainer className="overflow-hidden">
       {/* 4 Attendance KPI Stat Cards: Rate, Present, Absent, On Leave */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
         <VFStatCard
@@ -1104,74 +516,137 @@ function AttendancePage() {
         />
       </div>
 
-      {/* Main Attendance Table (Fixed Header/Stats, Content Scrolls Inside) */}
+      {/* Unified Class / Date / Search / Bulk Action Toolbar */}
+      <VFPageToolbar>
+        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+          <div className="w-[148px] shrink-0">
+            <label htmlFor={datePickerId} className="sr-only">
+              {isHindi ? 'अटेंडेंस की तारीख' : 'Attendance Date'}
+            </label>
+            <VFDatePicker
+              id={datePickerId}
+              size="sm"
+              placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
+              value={selectedDate}
+              disabled={isSavingBulk}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                setSelectedDate(e.target.value);
+                setStatusBanner(null);
+                setIsDrawerOpen(false);
+                setSelectedStudentIndex(null);
+              }}
+            />
+          </div>
+          <div className="w-40 shrink-0">
+            <label htmlFor={classSelectId} className="sr-only">{isHindi ? 'कक्षा / सेक्शन' : 'Class / section'}</label>
+            <VFSelect
+              id={classSelectId}
+              size="sm"
+              value={selectedClass}
+              placeholder={isHindi ? 'कक्षा चुनें' : 'Select class'}
+              disabled={isSavingBulk || !roster.data?.classes.length}
+              options={(roster.data?.classes ?? []).map((label) => ({ value: label, label }))}
+              onChange={(event) => {
+                setClassFilter(String(event.target.value));
+                setStatusBanner(null);
+                setIsDrawerOpen(false);
+                setSelectedStudentIndex(null);
+              }}
+            />
+          </div>
+          <div className="flex-1 min-w-[180px] max-w-xs">
+            <label htmlFor={searchInputId} className="sr-only">
+              {isHindi ? 'स्टूडेंट नाम या रोल नंबर से खोजें' : 'Search by student name or roll number'}
+            </label>
+            <VFSearchBar
+              id={searchInputId}
+              size="sm"
+              value={searchQuery}
+              onSearch={setSearchQuery}
+              aria-label={isHindi ? 'नाम या रोल नंबर से खोजें' : 'Search by student name or roll no'}
+              placeholder={isHindi ? 'नाम या रोल नंबर से खोजें...' : 'Search by student name or roll no...'}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {lateCount > 0 && (
+            <VFBadge variant="warning" className="h-8 px-2.5 rounded-[4px] text-xs font-bold">
+              {lateCount} {t('attendance.late')}
+            </VFBadge>
+          )}
+          <VFButton
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-[4px]"
+            disabled={!studentRoster.some((student) => student.canMark && student.status !== 'Leave') || isSavingBulk}
+            onClick={() => setConfirmAction({ type: 'markAll' })}
+            leftIcon={<CheckSquare className="h-3.5 w-3.5 text-emerald-700" />}
+          >
+            {t('attendance.markAll')}
+          </VFButton>
+        </div>
+      </VFPageToolbar>
+
+      {roster.isError && (
+        <div role="alert" className="flex shrink-0 items-center justify-between gap-2 rounded-[4px] border border-border bg-card p-3 text-sm">
+          {isHindi ? 'उपस्थिति रजिस्टर लोड नहीं हो सका।' : 'Could not load the attendance register.'}
+          <VFButton variant="outline" size="sm" onClick={() => void roster.refetch()}>{isHindi ? 'फिर कोशिश करें' : 'Retry'}</VFButton>
+        </div>
+      )}
+      {/* Inline Error / Save Status Banner */}
+      {statusBanner && (
+        <div
+          role={statusBanner.type === 'error' ? 'alert' : 'status'}
+          aria-live={statusBanner.type === 'error' ? 'assertive' : 'polite'}
+          className={cn(
+            'shrink-0 flex items-center justify-between gap-3 px-3 py-2 rounded-[4px] border text-xs font-semibold',
+            statusBanner.type === 'error'
+              ? 'border-destructive/40 bg-rose-50 text-rose-800'
+              : 'border-emerald-300 bg-emerald-50 text-emerald-800'
+          )}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {statusBanner.type === 'error' ? (
+              <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
+            )}
+            <span className="truncate">{statusBanner.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusBanner(null)}
+            aria-label={isHindi ? 'संदेश बंद करें' : 'Dismiss status message'}
+            className="h-6 w-6 rounded-[4px] flex items-center justify-center hover:bg-black/5 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Attendance Table (Fixed Toolbar/KPIs, Content Scrolls Inside) */}
       <VFDataTable
         columns={attendanceColumns}
-        data={studentRoster}
+        data={filteredRoster}
+        isLoading={isLoadingRoster}
+        showSearch={false}
         showColumnToggle={false}
-        filterPlaceholder={isHindi ? 'नाम या रोल नंबर से खोजें...' : 'Search by student name or roll no...'}
-        rightActions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="w-[148px]">
-              <VFDatePicker
-                size="sm"
-                placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
-                value={selectedDate}
-                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-              />
-            </div>
-            <VFSelect
-              size="sm"
-              aria-label={isHindi ? 'क्लास चुनें' : 'Class'}
-              value={selectedGrade}
-              onChange={(e) => {
-                const nextGrade = String(e.target.value);
-                setSelectedGrade(nextGrade);
-                setSelectedSection(nextGrade === '11' || nextGrade === '12' ? 'Sci' : 'A');
-              }}
-              options={[
-                { label: isHindi ? 'क्लास 8' : 'Class 8', value: '8' },
-                { label: isHindi ? 'क्लास 9' : 'Class 9', value: '9' },
-                { label: isHindi ? 'क्लास 10' : 'Class 10', value: '10' },
-                { label: isHindi ? 'क्लास 11' : 'Class 11', value: '11' },
-                { label: isHindi ? 'क्लास 12' : 'Class 12', value: '12' },
-              ]}
-              className="w-28 text-xs bg-white border-border rounded-[4px]"
-            />
-            <VFSelect
-              size="sm"
-              aria-label={isHindi ? 'सेक्शन चुनें' : 'Section'}
-              value={selectedSection}
-              onChange={(e) => setSelectedSection(String(e.target.value))}
-              options={sectionOptions}
-              className="w-36 text-xs bg-white border-border rounded-[4px]"
-            />
-            <VFButton
-              size="sm"
-              variant="outline"
-              className="rounded-[4px]"
-              disabled={studentRoster.length === 0}
-              onClick={handleMarkAllPresent}
-              leftIcon={<CheckSquare className="h-3.5 w-3.5 text-emerald-700" />}
-            >
-              {t('attendance.markAll')}
-            </VFButton>
-            <VFButton
-              size="sm"
-              className="rounded-[4px]"
-              disabled={absentCount === 0}
-              leftIcon={<Send className="h-3.5 w-3.5" />}
-              onClick={() =>
-                addNotification({
-                  title: 'Absence Broadcast Sent',
-                  description: `Automated WhatsApp/SMS alerts dispatched to ${absentCount} absentee parent${absentCount > 1 ? 's' : ''}.`,
-                  type: 'info',
-                })
-              }
-            >
-              {t('action.sendReminder')}
-            </VFButton>
-          </div>
+        emptyTitle={
+          searchQuery.trim()
+            ? (isHindi ? 'कोई मिलान नहीं मिला' : 'No matching students')
+            : t('attendance.noRecords')
+        }
+        emptyDescription={
+          searchQuery.trim()
+            ? (isHindi
+                ? `"${searchQuery}" के लिए कोई छात्र नहीं मिला। खोज साफ़ करें या दूसरी क्लास चुनें।`
+                : `No students matched "${searchQuery}" in ${selectedClass}. Clear your search or switch class.`)
+            : (isHindi
+                ? `${selectedClass} (${selectedDate}) के लिए अभी कोई उपस्थिति रोस्टर उपलब्ध नहीं है।`
+                : `No attendance roster is loaded for ${selectedClass} on ${selectedDate}.`)
         }
       />
 
@@ -1181,8 +656,7 @@ function AttendancePage() {
       <VFDrawer
         isOpen={isDrawerOpen}
         onClose={() => {
-          setIsApplyingNewLeave(false);
-          setInspectedDay(null);
+              setInspectedDay(null);
           setIsDrawerOpen(false);
         }}
         hideHeader={true}
@@ -1192,12 +666,14 @@ function AttendancePage() {
         footerActions={
           <div className="flex items-center justify-between w-full gap-3 flex-wrap">
             {/* Stepper Navigation */}
-            <div className="flex items-center gap-1.5 bg-muted/60 p-1.5 rounded-md border border-border">
+            <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-[4px] border border-border">
               <button
+                type="button"
                 onClick={handlePrevStudent}
                 disabled={selectedStudentIndex === 0}
-                className="p-1.5 rounded-md text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed hover:bg-muted cursor-pointer transition-colors"
-                title="Previous Student"
+                aria-label={isHindi ? 'पिछला स्टूडेंट' : 'Previous Student'}
+                className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed hover:bg-muted cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                title="Previous Student (←)"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -1205,10 +681,12 @@ function AttendancePage() {
                 {selectedStudentIndex !== null ? selectedStudentIndex + 1 : 1} of {studentRoster.length}
               </span>
               <button
+                type="button"
                 onClick={handleNextStudent}
                 disabled={selectedStudentIndex === studentRoster.length - 1}
-                className="p-1.5 rounded-md text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed hover:bg-muted cursor-pointer transition-colors"
-                title="Next Student"
+                aria-label={isHindi ? 'अगला स्टूडेंट' : 'Next Student'}
+                className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed hover:bg-muted cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                title="Next Student (→)"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -1217,15 +695,19 @@ function AttendancePage() {
             {/* Right Footer Actions */}
             <div className="flex items-center gap-2.5">
               <VFButton
+                type="button"
                 variant="outline"
                 size="sm"
+                className="h-8 rounded-[4px]"
                 onClick={() => setIsDrawerOpen(false)}
               >
                 {t('action.cancel')}
               </VFButton>
               <VFButton
+                type="button"
                 variant="outline"
                 size="sm"
+                className="h-8 rounded-[4px]"
                 leftIcon={<Printer className="h-4 w-4" />}
                 onClick={() => window.print()}
               >
@@ -1237,44 +719,36 @@ function AttendancePage() {
       >
         {activeStudent && (
           <div className="space-y-4">
+            {dossier.isPending && <p role="status" className="text-sm text-muted-foreground">{isHindi ? 'रिकॉर्ड लोड हो रहे हैं…' : 'Loading history…'}</p>}
+            {dossier.isError && (
+              <div role="alert" className="flex items-center justify-between rounded-[4px] border border-border p-3 text-sm">
+                {isHindi ? 'रिकॉर्ड लोड नहीं हो सके।' : 'Could not load attendance history.'}
+                <VFButton size="sm" variant="outline" onClick={() => void dossier.refetch()}>{isHindi ? 'फिर कोशिश करें' : 'Retry'}</VFButton>
+              </div>
+            )}
             {/* 1. Profile Header with Photo, Today's Status & Direct WhatsApp Action */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[4px] bg-card border border-border shadow-xs">
               <div className="flex items-center gap-4">
-                <div className="h-20 w-16 rounded-md border border-border/90 shadow-xs overflow-hidden bg-muted shrink-0 flex items-center justify-center">
-                  {activeStudent.photoUrl && !brokenPhotoIds[activeStudent.id] ? (
-                    <img
-                      src={activeStudent.photoUrl}
-                      alt={activeStudent.name}
-                      style={{ aspectRatio: '19.5 / 25' }}
-                      onError={() => setBrokenPhotoIds((prev) => ({ ...prev, [activeStudent.id]: true }))}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div
-                      style={{ aspectRatio: '19.5 / 25' }}
-                      className="w-full h-full bg-primary/10 text-primary font-black text-lg flex items-center justify-center border border-primary/20"
-                    >
-                      {activeStudent.name.slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
+                <div className="h-20 w-16 rounded-[4px] border border-border/90 shadow-xs overflow-hidden bg-muted shrink-0 flex items-center justify-center">
+                  <span className="flex h-full w-full items-center justify-center bg-primary/10 text-lg font-bold text-primary">
+                    {activeStudent.name.slice(0, 2).toUpperCase()}
+                  </span>
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="text-xl font-black text-foreground tracking-tight">{activeStudent.name}</h2>
                     <VFBadge
                       variant={
-                        activeStudent.status === 'Present'
-                          ? 'success'
-                          : activeStudent.status === 'Leave'
-                          ? 'outline'
-                          : 'danger'
+                        activeStudent.status === 'Present' ? 'success'
+                          : activeStudent.status === 'Late' ? 'warning'
+                          : activeStudent.status === 'Absent' ? 'danger' : 'outline'
                       }
                       className={cn(
-                        'text-xs px-2.5 py-0.5',
+                        'text-xs px-2.5 py-0.5 rounded-[4px]',
                         activeStudent.status === 'Leave' && 'border-indigo-300 bg-indigo-50 text-indigo-700'
                       )}
                     >
-                      Today: {activeStudent.status === 'Present' ? 'Present' : activeStudent.status === 'Leave' ? 'On Leave' : 'Absent'}
+                      {selectedDate}: {statusLabel(activeStudent.status)}
                     </VFBadge>
                   </div>
                   <div className="flex items-center gap-2 text-xs font-mono font-bold text-muted-foreground mt-1 flex-wrap">
@@ -1283,49 +757,22 @@ function AttendancePage() {
                     <span>{activeStudent.admNo}</span>
                     <span>•</span>
                     <span className="text-foreground">{activeStudent.class}</span>
-                    {(activeStudent.guardianName || activeStudent.phone) && (
-                      <>
-                        <span>•</span>
-                        <span className="text-muted-foreground font-sans font-medium">
-                          Guardian: {activeStudent.guardianName || '—'}
-                          {activeStudent.phone ? ` (${activeStudent.phone})` : ''}
-                        </span>
-                      </>
-                    )}
                   </div>
                 </div>
               </div>
 
               {/* Action Buttons in Drawer Header */}
               <div className="flex items-center gap-2 self-end sm:self-center flex-wrap">
-                {activeStudent.status === 'Absent' && activeStudent.phone && (
-                  <button
-                    onClick={() =>
-                      window.open(
-                        `https://wa.me/${activeStudent.phone.replace(/[^0-9]/g, '')}?text=Dear%20Parent,%20regarding%20${encodeURIComponent(
-                          activeStudent.name
-                        )}'s%20absence%20today%20at%20VidyaFloww%20Academy.%20Please%20submit%20a%20leave%20slip.`,
-                        '_blank',
-                        'noopener,noreferrer'
-                      )
-                    }
-                    className="h-9 px-3 rounded-[4px] bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-                    title="Send WhatsApp Absence Alert to Parent"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    <span>WhatsApp Parent</span>
-                  </button>
-                )}
-
                 {!isTeacher && activeStudent.status === 'Leave' && (
                   <VFButton
+                    type="button"
                     size="sm"
                     variant="outline"
+                    className="h-8 rounded-[4px]"
                     leftIcon={<FileCheck className="h-3.5 w-3.5" />}
                     onClick={() => {
                       setDrawerActiveTab('leaves');
-                      setIsApplyingNewLeave(false);
-                    }}
+                                    }}
                   >
                     View Leave Slips
                   </VFButton>
@@ -1344,7 +791,7 @@ function AttendancePage() {
                 </span>
                 <span className="text-[11px] text-muted-foreground mt-0.5 block font-medium">
                   {activeStudent.stats.presentDays} of{' '}
-                  {activeStudent.stats.presentDays + activeStudent.stats.absentDays}{' '}
+                  {activeStudent.stats.totalDays}{' '}
                   Days Present
                 </span>
               </div>
@@ -1355,7 +802,7 @@ function AttendancePage() {
                 <span className="text-xl font-black text-emerald-700 mt-1 block">
                   {activeStudent.stats.presentDays} Days
                 </span>
-                <span className="text-[11px] text-muted-foreground mt-0.5 block font-medium">This Session</span>
+                <span className="text-[11px] text-muted-foreground mt-0.5 block font-medium">{isHindi ? 'हाल के रिकॉर्ड' : 'Recent records'}</span>
               </div>
               <div className="p-3.5 rounded-[4px] bg-muted/40 border border-border">
                 <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
@@ -1369,17 +816,24 @@ function AttendancePage() {
                 >
                   {activeStudent.stats.absentDays} Days
                 </span>
-                <span className="text-[11px] text-muted-foreground mt-0.5 block font-medium">This Session</span>
+                <span className="text-[11px] text-muted-foreground mt-0.5 block font-medium">{isHindi ? 'हाल के रिकॉर्ड' : 'Recent records'}</span>
               </div>
             </div>
 
             {/* 3. Tab Navigation: Hide Leave Slips management for Teachers (office/admin task) */}
             {!isTeacher && (
-              <div className="flex items-center p-1 rounded-[4px] bg-muted/50 border border-border gap-1 my-1 w-fit">
+              <div
+                role="tablist"
+                aria-label={isHindi ? 'अटेंडेंस विवरण टैब' : 'Attendance details tabs'}
+                className="flex items-center p-1 rounded-[4px] bg-muted/50 border border-border gap-1 my-1 w-fit"
+              >
                 <button
+                  type="button"
+                  role="tab"
+                  aria-selected={drawerActiveTab === 'heatmap'}
                   onClick={() => setDrawerActiveTab('heatmap')}
                   className={cn(
-                    'h-8 px-3.5 rounded-[3px] text-xs font-bold transition-all cursor-pointer flex items-center gap-2',
+                    'h-8 px-3.5 rounded-[3px] text-xs font-bold transition-all cursor-pointer flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                     drawerActiveTab === 'heatmap'
                       ? 'bg-card text-foreground border border-border shadow-xs'
                       : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
@@ -1389,9 +843,12 @@ function AttendancePage() {
                   <span>{t('attendance.monthly')}</span>
                 </button>
                 <button
+                  type="button"
+                  role="tab"
+                  aria-selected={drawerActiveTab === 'leaves'}
                   onClick={() => setDrawerActiveTab('leaves')}
                   className={cn(
-                    'h-8 px-3.5 rounded-[3px] text-xs font-bold transition-all cursor-pointer flex items-center gap-2',
+                    'h-8 px-3.5 rounded-[3px] text-xs font-bold transition-all cursor-pointer flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                     drawerActiveTab === 'leaves'
                       ? 'bg-card text-foreground border border-border shadow-xs'
                       : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
@@ -1413,16 +870,16 @@ function AttendancePage() {
                       Legend:
                     </span>
                     <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 font-bold text-[11px]">
-                      <span className="h-2 w-2 rounded-xs bg-emerald-500" />
+                      <span className="h-2 w-2 rounded-[2px] bg-emerald-500" />
                       <span>Present</span>
                     </div>
                     <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-rose-500/10 border border-rose-500/25 text-rose-700 font-bold text-[11px]">
-                      <span className="h-2 w-2 rounded-xs bg-rose-500" />
+                      <span className="h-2 w-2 rounded-[2px] bg-rose-500" />
                       <span>Absent</span>
                     </div>
                     <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-muted/50 border border-border text-muted-foreground font-bold text-[11px]">
-                      <span className="h-2 w-2 rounded-xs bg-muted border border-border" />
-                      <span>Sun / Off</span>
+                      <span className="h-2 w-2 rounded-[2px] bg-muted border border-border" />
+                      <span>{isHindi ? 'दर्ज नहीं' : 'Unmarked'}</span>
                     </div>
                   </div>
 
@@ -1433,16 +890,20 @@ function AttendancePage() {
 
                 {/* Day Inspection Callout Banner (if day is clicked) */}
                 {inspectedDay && (
-                  <div className="p-3 rounded-md bg-card border border-border shadow-xs flex items-center justify-between gap-3 animate-fade-in">
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="p-3 rounded-[4px] bg-card border border-border shadow-xs flex items-center justify-between gap-3 animate-fade-in"
+                  >
                     <div className="flex items-center gap-3">
                       <span
                         className={cn(
-                          'h-3.5 w-3.5 rounded-xs shrink-0',
+                          'h-3.5 w-3.5 rounded-[2px] shrink-0',
                           inspectedDay.status === 'Present' && 'bg-emerald-500',
                           inspectedDay.status === 'Absent' && 'bg-rose-500',
                           inspectedDay.status === 'Late' && 'bg-amber-500',
                           inspectedDay.status === 'Leave' && 'bg-indigo-500',
-                          (inspectedDay.status === 'Holiday' || inspectedDay.status === 'Future') && 'bg-muted border border-border'
+                          (inspectedDay.status === 'Unmarked' || inspectedDay.status === 'Half Day') && 'bg-muted border border-border'
                         )}
                       />
                       <div>
@@ -1461,20 +922,22 @@ function AttendancePage() {
                                 : 'text-muted-foreground'
                             )}
                           >
-                            {inspectedDay.status}
+                            {statusLabel(inspectedDay.status)}
                           </span>
                         </p>
                         <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
                           {inspectedDay.punchIn
-                            ? `Entry Punch: ${inspectedDay.punchIn} • Exit: ${inspectedDay.punchOut || '02:30 PM'}`
+                            ? `${isHindi ? 'आगमन' : 'Check-in'}: ${inspectedDay.punchIn}`
                             : inspectedDay.note}
                           {inspectedDay.note && inspectedDay.punchIn ? ` • ${inspectedDay.note}` : ''}
                         </p>
                       </div>
                     </div>
                     <button
+                      type="button"
                       onClick={() => setInspectedDay(null)}
-                      className="h-6 w-6 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer transition-colors"
+                      aria-label={isHindi ? 'विवरण बंद करें' : 'Dismiss day details'}
+                      className="h-6 w-6 rounded-[4px] hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       title="Dismiss"
                     >
                       ✕
@@ -1483,7 +946,7 @@ function AttendancePage() {
                 )}
 
                 {/* Side-by-Side Monthly Mini-Calendars (7 Days per row: Mon-Sun) */}
-                {activeStudent.monthlyHeatmap.length === 0 ? (
+                {dossier.isPending || dossier.isError ? null : activeStudent.monthlyHeatmap.length === 0 ? (
                   <div className="p-8 rounded-[4px] bg-muted/20 border border-dashed border-border text-center text-xs text-muted-foreground">
                     {isHindi
                       ? 'इस छात्र के लिए मासिक कैलेंडर इतिहास अभी उपलब्ध नहीं है।'
@@ -1493,7 +956,7 @@ function AttendancePage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {activeStudent.monthlyHeatmap.map((month) => (
                     <div
-                      key={month.monthName}
+                      key={`${month.year}-${month.monthName}`}
                       className="rounded-[4px] bg-card border border-border shadow-xs flex flex-col justify-between overflow-hidden"
                     >
                       {/* Full-Width Month Header */}
@@ -1508,7 +971,7 @@ function AttendancePage() {
                         </div>
                         <span
                           className={cn(
-                            'text-xs font-mono font-bold px-2 py-0.5 rounded-md border select-none',
+                            'text-xs font-mono font-bold px-2 py-0.5 rounded-[4px] border select-none',
                             month.rate >= 90
                               ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'
                               : month.rate >= 75
@@ -1550,17 +1013,18 @@ function AttendancePage() {
                             return (
                               <button
                                 key={day.dayNumber}
+                                type="button"
+                                aria-pressed={isSelected}
+                                aria-label={`${day.dateStr} (${day.dayName}): ${day.status}`}
                                 onClick={() => setInspectedDay(day)}
-                                title={`${day.dateStr} (${day.dayName}): ${day.status}${day.punchIn ? ` (${day.punchIn})` : ''} - ${day.note}`}
+                                title={`${day.dateStr} (${day.dayName}): ${statusLabel(day.status)}${day.punchIn ? ` (${day.punchIn})` : ''}`}
                                 className={cn(
-                                  'aspect-square w-full rounded-sm flex items-center justify-center font-mono text-[10.5px] font-bold transition-all cursor-pointer relative group',
+                                  'aspect-square w-full rounded-[3px] flex items-center justify-center font-mono text-[10.5px] font-bold transition-all cursor-pointer relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
                                   (day.status === 'Present' || day.status === 'Late') &&
                                     'bg-emerald-500 text-white hover:bg-emerald-400 hover:scale-105 shadow-2xs',
                                   (day.status === 'Absent' || day.status === 'Leave') &&
                                     'bg-rose-500 text-white hover:bg-rose-400 hover:scale-105 shadow-2xs',
-                                  day.status === 'Holiday' &&
-                                    'bg-muted/40 text-muted-foreground/50 border border-border/40 hover:bg-muted/70',
-                                  day.status === 'Future' &&
+                                  (day.status === 'Unmarked' || day.status === 'Half Day') &&
                                     'bg-muted/20 text-muted-foreground/30 border border-dashed border-border/40',
                                   isSelected && 'ring-2 ring-foreground ring-offset-2 ring-offset-background scale-105 z-10 shadow-sm'
                                 )}
@@ -1575,11 +1039,11 @@ function AttendancePage() {
                       {/* Full-Width Month Footer with Clean Stats Bar (Present / Absent only) */}
                       <div className="px-4 py-2.5 bg-muted/20 border-t border-border flex items-center justify-between text-[11px] font-mono">
                         <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
-                          <span className="h-1.5 w-1.5 rounded-xs bg-emerald-500" />
+                          <span className="h-1.5 w-1.5 rounded-[2px] bg-emerald-500" />
                           <span>{month.presentDays}P</span>
                         </div>
                         <div className="flex items-center gap-1.5 text-rose-700 font-bold">
-                          <span className="h-1.5 w-1.5 rounded-xs bg-rose-500" />
+                          <span className="h-1.5 w-1.5 rounded-[2px] bg-rose-500" />
                           <span>{month.absentDays}A</span>
                         </div>
                       </div>
@@ -1590,226 +1054,39 @@ function AttendancePage() {
               </div>
             )}
 
-            {/* 5. TAB CONTENT 2: LEAVE APPLICATIONS & ATTACHED PROOFS (Admin/Office only) */}
             {!isTeacher && drawerActiveTab === 'leaves' && (
-              <div className="space-y-4">
-                {/* Header Action Bar in Leaves Tab */}
-                <div className="flex items-center justify-between p-3 rounded-md bg-card border border-border shadow-xs">
-                  <div>
-                    <h4 className="text-xs font-black text-foreground uppercase tracking-wider">
-                      Leave Records & Documentation ({activeStudent.leaves.length})
-                    </h4>
-                    <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
-                      Sanction official leaves, view submitted proofs, and track medical history
-                    </p>
-                  </div>
-                  <VFButton
-                    size="sm"
-                    variant={isApplyingNewLeave ? 'outline' : 'primary'}
-                    leftIcon={<Plus className="h-3.5 w-3.5" />}
-                    onClick={() => setIsApplyingNewLeave(!isApplyingNewLeave)}
-                  >
-                    {isApplyingNewLeave ? 'Close Form' : 'Grant New Leave Slip'}
-                  </VFButton>
-                </div>
-
-                {/* Form to Grant / Apply New Leave Slip (Expandable inside Leaves tab) */}
-                {isApplyingNewLeave && (
-                  <div className="p-4 rounded-md bg-card border border-border shadow-md space-y-3.5 animate-scale-in">
-                    <div className="flex items-center justify-between pb-2 border-b border-border">
-                      <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-foreground" />
-                        <h4 className="text-sm font-bold text-foreground">
-                          Grant Official Leave Slip · {activeStudent.name}
-                        </h4>
-                      </div>
-                      <button
-                        onClick={() => setIsApplyingNewLeave(false)}
-                        className="text-xs text-muted-foreground hover:text-foreground cursor-pointer px-1 py-0.5 rounded hover:bg-muted"
-                      >
-                        ✕
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <VFSelect
-                          label="Leave Category"
-                          value={newLeaveType}
-                          onChange={(e) => setNewLeaveType(e.target.value as any)}
-                          options={[
-                            { label: 'Medical Leave (Doctor Advised)', value: 'Medical' },
-                            { label: 'Casual Student Leave', value: 'Casual' },
-                            { label: 'Family Function / Travel', value: 'Family' },
-                            { label: 'Institutional Duty / Sports', value: 'Duty' },
-                          ]}
-                        />
-                      </div>
-                      <div>
-                        <VFInput
-                          label="Date Range"
-                          value={newLeaveDates}
-                          onChange={(e) => setNewLeaveDates(e.target.value)}
-                          placeholder="e.g. Aug 21 – Aug 22, 2026"
-                        />
-                      </div>
-                      <div>
-                        <VFInput
-                          label="Specific Reason / Notes"
-                          value={newLeaveReason}
-                          onChange={(e) => setNewLeaveReason(e.target.value)}
-                          placeholder="e.g. High Fever & Doctor Advice"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-1">
-                      <VFButton size="sm" variant="outline" onClick={() => setIsApplyingNewLeave(false)}>
-                        {t('action.cancel')}
-                      </VFButton>
-                      <VFButton size="sm" leftIcon={<Check className="h-3.5 w-3.5" />} onClick={handleGrantNewLeave}>
-                        {t('action.confirm')}
-                      </VFButton>
-                    </div>
-                  </div>
+              <div className="space-y-3">
+                {dossier.isSuccess && activeStudent.leaves.length === 0 && (
+                  <p className="rounded-[4px] border border-border bg-card p-3 text-sm text-muted-foreground">
+                    {isHindi ? 'कोई अवकाश आवेदन दर्ज नहीं है।' : 'No leave applications recorded.'}
+                  </p>
                 )}
-
-                {activeStudent.leaves.length === 0 ? (
-                  <div className="p-8 rounded-[4px] bg-card border border-border text-center space-y-2">
-                    <FileCheck className="h-8 w-8 text-muted-foreground mx-auto opacity-50" />
-                    <p className="text-sm font-bold text-foreground">No Leave Slips on Record</p>
-                    <p className="text-xs text-muted-foreground">
-                      This student has not submitted any formal medical or casual leave applications this term.
-                    </p>
-                    <div className="pt-2">
-                      <VFButton
-                        size="sm"
-                        variant="outline"
-                        leftIcon={<Plus className="h-3.5 w-3.5" />}
-                        onClick={() => setIsApplyingNewLeave(true)}
-                      >
-                        Grant New Leave Slip
-                      </VFButton>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {activeStudent.leaves.map((leave) => (
-                      <div
-                        key={leave.id}
-                        className="p-4 rounded-[4px] bg-card border border-border shadow-xs flex flex-col md:flex-row md:items-start justify-between gap-4"
-                      >
-                        <div className="flex items-start gap-3.5 min-w-0">
-                          {leave.documentPhotoUrl ? (
-                            <div
-                              onClick={() =>
-                                setPreviewingProof({
-                                  url: leave.documentPhotoUrl!,
-                                  title: leave.documentName || `${leave.type} Leave Document Proof`,
-                                  studentName: activeStudent.name,
-                                  dates: leave.dates,
-                                  reason: leave.reason,
-                                  type: leave.type,
-                                })
-                              }
-                              className="relative group shrink-0 cursor-pointer"
-                              title="Click to view document proof in lightbox modal"
-                            >
-                              <img
-                                src={leave.documentPhotoUrl}
-                                alt="Leave Document Proof"
-                                className="h-20 w-16 rounded-md object-cover border border-border shadow-xs group-hover:scale-105 transition-transform"
-                              />
-                              <div className="absolute inset-0 bg-black/60 rounded-md opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-[10px] font-bold">
-                                View Proof
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="h-20 w-16 rounded-md bg-muted border border-border flex items-center justify-center shrink-0">
-                              <Paperclip className="h-6 w-6 text-muted-foreground" />
-                            </div>
-                          )}
-
-                          <div className="space-y-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <VFBadge
-                                variant={leave.isApproved ? 'success' : 'warning'}
-                                className="text-[10px] px-2 py-0.5"
-                              >
-                                {leave.isApproved ? 'Approved Leave' : 'Pending Administrative Approval'}
-                              </VFBadge>
-                              <span className="text-xs font-mono font-bold text-foreground">{leave.type} Leave</span>
-                              <span className="text-xs text-muted-foreground">•</span>
-                              <span className="text-xs font-mono text-muted-foreground">{leave.dates}</span>
-                            </div>
-
-                            <p className="text-sm font-black text-foreground">{leave.reason}</p>
-
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1 flex-wrap">
-                              <span>Applied: {leave.appliedOn}</span>
-                              {leave.documentName && (
-                                <>
-                                  <span>•</span>
-                                  <button
-                                    onClick={() =>
-                                      setPreviewingProof({
-                                        url: leave.documentPhotoUrl || 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=800&auto=format&fit=crop&q=80',
-                                        title: leave.documentName || `${leave.type} Leave Document Proof`,
-                                        studentName: activeStudent.name,
-                                        dates: leave.dates,
-                                        reason: leave.reason,
-                                        type: leave.type,
-                                      })
-                                    }
-                                    className="font-mono text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <Paperclip className="h-3 w-3" />
-                                    {leave.documentName}
-                                  </button>
-                                </>
-                              )}
-                              {leave.approvedBy && (
-                                <>
-                                  <span>•</span>
-                                  <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                                    <CheckCircle2 className="h-3 w-3" />
-                                    {leave.approvedBy}
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Action Buttons for Leave Application */}
-                        <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-                          {!leave.isApproved ? (
-                            <>
-                              <button
-                                onClick={() => handleApproveLeaveInDrawer(leave.id)}
-                                className="h-8 px-3.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-700 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                <span>Approve Application</span>
-                              </button>
-                              <button
-                                onClick={() => handleRejectLeaveInDrawer(leave.id)}
-                                className="h-8 px-3 rounded-md bg-muted hover:bg-rose-500/20 text-muted-foreground hover:text-rose-700 border border-border hover:border-rose-500/40 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                                <span>{t('action.reject')}</span>
-                              </button>
-                            </>
-                          ) : (
-                            <VFBadge variant="outline" className="text-xs text-emerald-700 border-emerald-500/30 px-3 py-1">
-                              Officially Sanctioned
-                            </VFBadge>
-                          )}
-                        </div>
+                {activeStudent.leaves.map((leave) => (
+                  <div key={leave.id} className="flex items-start justify-between gap-3 rounded-[4px] border border-border bg-card p-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold">{leave.leave_type}</span>
+                        <VFBadge variant={leave.status === 'Approved' ? 'success' : leave.status === 'Rejected' ? 'danger' : 'warning'}>
+                          {isHindi ? ({ Approved: 'स्वीकृत', Rejected: 'अस्वीकृत', Pending: 'लंबित' }[leave.status]) : leave.status}
+                        </VFBadge>
                       </div>
-                    ))}
+                      <p className="text-xs text-muted-foreground">{leave.from_date} – {leave.to_date}</p>
+                      <p className="whitespace-pre-wrap break-words text-sm">{leave.reason}</p>
+                    </div>
+                    {leave.status === 'Pending' && (
+                      <div className="flex shrink-0 items-center gap-2">
+                        <VFButton size="sm" variant="outline" disabled={isSavingBulk} onClick={() =>
+                          setConfirmAction({ type: 'leave', id: leave.id, name: activeStudent.name, decision: 'Approved' })}>
+                          {isHindi ? 'स्वीकृत करें' : 'Approve'}
+                        </VFButton>
+                        <VFButton size="sm" variant="outline" disabled={isSavingBulk} onClick={() =>
+                          setConfirmAction({ type: 'leave', id: leave.id, name: activeStudent.name, decision: 'Rejected' })}>
+                          {t('action.reject')}
+                        </VFButton>
+                      </div>
+                    )}
                   </div>
-                )}
+                ))}
               </div>
             )}
           </div>
@@ -1817,71 +1094,30 @@ function AttendancePage() {
       </VFDrawer>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          DOCUMENT PROOF LIGHTBOX MODAL (CENTERED WITH BLURRED BACKDROP)
+          DOCUMENT PROOF LIGHTBOX DIALOG
           ═══════════════════════════════════════════════════════════════════════ */}
-      {previewingProof && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/45 backdrop-blur-md animate-fade-in"
-          onClick={() => setPreviewingProof(null)}
-        >
-          <div
-            className="relative max-w-2xl w-full bg-card border border-border rounded-[4px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-scale-in"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="px-5 py-3.5 bg-muted/30 border-b border-border flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <FileText className="h-4 w-4 text-foreground" />
-                <div>
-                  <h3 className="text-sm font-bold text-foreground leading-tight">
-                    {previewingProof.title}
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground font-medium">
-                    {previewingProof.studentName} · {previewingProof.type} Leave ({previewingProof.dates})
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <a
-                  href={previewingProof.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="h-7 px-2.5 rounded-md border border-border bg-muted/50 hover:bg-muted text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors"
-                  title="Open in new window"
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  <span>Open Full</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Document Photo Display in Center */}
-            <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-black/40 min-h-[340px] max-h-[62vh]">
-              <img
-                src={previewingProof.url}
-                alt={previewingProof.title}
-                className="max-h-[58vh] max-w-full object-contain rounded-md shadow-lg border border-border/60 select-none"
-              />
-            </div>
-
-            {/* Modal Footer with Notes */}
-            <div className="px-5 py-3 bg-muted/30 border-t border-border flex items-center justify-between text-xs flex-wrap gap-2">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <span className="font-bold text-foreground">Reason:</span>
-                <span>{previewingProof.reason}</span>
-              </div>
-              <VFButton
-                size="sm"
-                variant="outline"
-                onClick={() => setPreviewingProof(null)}
-              >
-                Close Preview
-              </VFButton>
-            </div>
-          </div>
-        </div>
-      )}
+      <VFConfirmDialog
+        isOpen={Boolean(confirmAction)}
+        onClose={() => { if (!isSavingBulk) setConfirmAction(null); }}
+        isLoading={isSavingBulk}
+        variant="warning"
+        title={confirmAction?.type === 'markAll'
+          ? (isHindi ? 'सभी को उपस्थित दर्ज करें?' : 'Mark eligible students present?')
+          : (isHindi ? 'अवकाश निर्णय की पुष्टि करें?' : 'Confirm leave decision?')}
+        description={confirmAction?.type === 'markAll'
+          ? (isHindi
+            ? `${selectedClass} (${selectedDate}) के पात्र छात्रों को उपस्थित दर्ज किया जाएगा। अवकाश दर्ज छात्र अपरिवर्तित रहेंगे।`
+            : `This will mark eligible students in ${selectedClass} as present for ${selectedDate}. Existing leave marks remain unchanged.`)
+          : confirmAction?.type === 'leave'
+            ? `${confirmAction.name} · ${isHindi ? (confirmAction.decision === 'Approved' ? 'स्वीकृत' : 'अस्वीकृत') : confirmAction.decision}`
+            : ''}
+        confirmLabel={confirmAction?.type === 'markAll' ? t('attendance.markAll') : t('action.confirm')}
+        cancelLabel={t('action.cancel')}
+        onConfirm={() => {
+          if (confirmAction?.type === 'markAll') handleMarkAllPresent();
+          if (confirmAction?.type === 'leave') void saveLeaveDecision(confirmAction.id, confirmAction.decision);
+        }}
+      />
     </VFPageContainer>
   );
 }

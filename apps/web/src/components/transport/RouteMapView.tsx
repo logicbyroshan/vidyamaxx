@@ -46,7 +46,7 @@ interface RouteMapViewProps {
   selectedRouteId: string | 'ALL';
   onSelectRoute: (routeId: string | 'ALL') => void;
   onEditRoute: (route: TransportRouteRow) => void;
-  onSaveMeta: (routeId: string, meta: TransportRouteMeta) => void;
+  onSaveMeta: (routeId: string, meta: TransportRouteMeta) => Promise<void>;
 }
 
 export function RouteMapView({
@@ -244,15 +244,17 @@ export function RouteMapView({
     const nextNum = meta.stops.length + 1;
     const newStop: RouteStop = {
       id: `stop-${Date.now()}`,
-      name: `Stop ${nextNum}`,
-      morningTime: '07:15',
-      afternoonTime: '14:30',
+      name: `${t('Stop', 'स्टॉप')} ${nextNum}`,
+      morningTime: '',
+      afternoonTime: '',
       lat: Number(lat.toFixed(5)),
       lng: Number(lng.toFixed(5)),
     };
-    onSaveMeta(selectedRouteId, { ...meta, stops: [...meta.stops, newStop] });
     setAddStopMode(false);
-    toast.success(`${newStop.name} ${t('added to route!', 'मार्ग में जोड़ा गया!')}`);
+    void onSaveMeta(selectedRouteId, { ...meta, stops: [...meta.stops, newStop] }).then(
+      () => toast.success(`${newStop.name} ${t('added to route!', 'मार्ग में जोड़ा गया!')}`),
+      () => toast.error(t('Could not save the stop.', 'स्टॉप सहेजा नहीं जा सका।')),
+    );
   };
 
   const selectedRouteObj =
@@ -391,7 +393,7 @@ export function RouteMapView({
             <span className="font-bold text-foreground truncate">
               {selectedRouteObj
                 ? `${selectedRouteObj.route_name} (${selectedRouteObj.vehicle_number})`
-                : t('Bhopal Bus Routes Map', 'भोपाल बस मार्ग मानचित्र')}
+                : t('Bus route map', 'बस मार्ग मानचित्र')}
             </span>
             {selectedRouteObj && routingDistance[selectedRouteObj.id] && (
               <VFBadge variant="outline" className="rounded-[3px] font-mono text-[10px] shrink-0">

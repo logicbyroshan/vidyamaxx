@@ -1,6 +1,7 @@
 from django.urls import path
 from .online import ExamAction, OnlineExams
 from .question_bank import QuestionBankDetailView, QuestionBankListCreateView
+from .seating_views import SeatingCycleOptionsView, SeatingPlanDetailView, SeatingPlanListView, SeatingRosterView
 from .views import (
     ExaminationCycleListCreateView,
     ExaminationCycleLockView,
@@ -15,4 +16,8 @@ urlpatterns = [
     path("cycles/", ExaminationCycleListCreateView.as_view(), name="exam-cycles"),
     path("cycles/<uuid:pk>/lock/", ExaminationCycleLockView.as_view(), name="exam-cycle-lock"),
     path("marks/", StudentExamMarkListCreateView.as_view(), name="exam-marks"),
+    path("seating/", SeatingPlanListView.as_view(), name="exam-seating-list"),
+    path("seating/cycles/", SeatingCycleOptionsView.as_view(), name="exam-seating-cycles"),
+    path("seating/roster/", SeatingRosterView.as_view(), name="exam-seating-roster"),
+    path("seating/<uuid:pk>/", SeatingPlanDetailView.as_view(), name="exam-seating-detail"),
 ]

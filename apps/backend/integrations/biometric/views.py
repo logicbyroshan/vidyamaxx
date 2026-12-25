@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import ForbiddenActionError
+from core.organizations.entitlements import require_school_module
 from core.organizations.models import School
 from .services import ingest_biometric_punch, verify_biometric_device_signature
 
@@ -36,6 +37,7 @@ class BiometricPunchIngestView(APIView):
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
         school = get_object_or_404(School, short_code=d["school_code"])
+        require_school_module(school, "attendance")
         rec, created = ingest_biometric_punch(
             school=school,
             device_id=d["device_id"],

@@ -2,11 +2,18 @@ import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import {
   VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
   VFDataTable,
   VFButton,
   VFBadge,
   VFSelect,
   VFDrawer,
+  VFInput,
+  VFCheckbox,
+  VFEmptyState,
+  VFLoadingTable,
+  cn,
 } from '@vidyafloww/ui';
 import {
   Download,
@@ -18,11 +25,12 @@ import {
   School,
   Shield,
   SlidersHorizontal,
-  X,
   Printer,
   Database,
   FileSpreadsheet,
   CheckCircle2,
+  RotateCcw,
+  FileText,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -364,7 +372,11 @@ function ReportsPage() {
   };
 
   // Catalog Table State
-  const [reports, setReports] = React.useState<ReportCatalogItem[]>(INITIAL_CATALOG);
+  const [reports, setReports] = React.useState<ReportCatalogItem[]>(() =>
+    isTeacher ? INITIAL_CATALOG.filter((r) => allowedDomains.includes(r.domain)) : []
+  );
+  const [isLoading, setIsLoading] = React.useState<boolean>(() => !isTeacher);
+  const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [categoryFilter, setCategoryFilter] = React.useState<string>('All');
 
   // Sync generated reports from Django backend (/api/v1/analytics/reports/)
@@ -372,8 +384,10 @@ function ReportsPage() {
   const loadReports = React.useCallback(async () => {
     if (isTeacher) {
       setReports(INITIAL_CATALOG.filter((r) => allowedDomains.includes(r.domain)));
+      setIsLoading(false);
       return;
     }
+    setIsLoading(true);
     try {
       const res = await apiClient.get(API_ENDPOINTS.ANALYTICS.REPORTS);
       const rows = extractApiList<{
@@ -400,6 +414,8 @@ function ReportsPage() {
       );
     } catch {
       setReports([]);
+    } finally {
+      setIsLoading(false);
     }
   }, [isTeacher]);
 
@@ -414,6 +430,7 @@ function ReportsPage() {
   const [selectedGrade, setSelectedGrade] = React.useState('All');
   const [selectedTimeframe, setSelectedTimeframe] = React.useState('Academic Year 2026-27');
   const [selectedFormat, setSelectedFormat] = React.useState<ExportFormat>('csv');
+  const [customFilename, setCustomFilename] = React.useState<string>('');
   const [selectedColumnKeys, setSelectedColumnKeys] = React.useState<string[]>(
     DOMAINS.students.columns.map((c) => c.key)
   );
@@ -423,6 +440,7 @@ function ReportsPage() {
     const domainDef = DOMAINS[selectedDomain] ?? DOMAINS.students;
     setSelectedColumnKeys(domainDef.columns.map((c) => c.key));
     setSelectedGrade('All');
+    setCustomFilename('');
   }, [selectedDomain]);
 
   const previewRows = React.useMemo(() => {
@@ -456,6 +474,16 @@ function ReportsPage() {
     }
   };
 
+  const handleResetDrawerBuilder = () => {
+    const domainDef = DOMAINS[selectedDomain] ?? DOMAINS.students;
+    setSelectedSession(activeSession || '2026-2027');
+    setSelectedGrade('All');
+    setSelectedTimeframe('Academic Year 2026-27');
+    setSelectedFormat('csv');
+    setCustomFilename('');
+    setSelectedColumnKeys(domainDef.columns.map((c) => c.key));
+  };
+
   // Perform full export generation
   const handleExecuteExport = () => {
     const domainDef = DOMAINS[selectedDomain];
@@ -477,7 +505,8 @@ function ReportsPage() {
       return;
     }
 
-    const filenameBase = `sample-${domainDef.defaultFilename}`;
+    const sanitizedCustom = customFilename.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filenameBase = sanitizedCustom || `sample-${domainDef.defaultFilename}`;
     const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
     if (selectedFormat === 'csv') {
@@ -579,9 +608,22 @@ function ReportsPage() {
     const scoped = isTeacher
       ? reports.filter((r) => allowedDomains.includes(r.domain))
       : reports;
-    if (categoryFilter === 'All') return scoped;
-    return scoped.filter((r) => r.domain === categoryFilter);
-  }, [reports, categoryFilter, isTeacher]);
+    const byCategory = categoryFilter === 'All'
+      ? scoped
+      : scoped.filter((r) => r.domain === categoryFilter);
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return byCategory;
+    return byCategory.filter((r) => {
+      const dom = DOMAINS[r.domain];
+      return (
+        r.code.toLowerCase().includes(q) ||
+        r.name.toLowerCase().includes(q) ||
+        r.format.toLowerCase().includes(q) ||
+        r.frequency.toLowerCase().includes(q) ||
+        (dom && (dom.labelEn.toLowerCase().includes(q) || dom.labelHi.toLowerCase().includes(q)))
+      );
+    });
+  }, [reports, categoryFilter, searchQuery, isTeacher]);
 
   const handleTeacherClassExport = async (domainOverride?: DomainType) => {
     const targetDomain = domainOverride ?? liveDomain;
@@ -714,136 +756,212 @@ function ReportsPage() {
     },
   ];
 
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setCategoryFilter('All');
+  };
+
+  const hasActiveFilters = searchQuery.trim().length > 0 || categoryFilter !== 'All';
+
+  const handleLiveSchoolExport = async () => {
+    if (isTeacher) {
+      await handleTeacherClassExport();
+      return;
+    }
+    setLivePending(true);
+    try {
+      const { data } = await apiClient.get<string>('/api/v1/analytics/reports/export/', {
+        params: { domain: liveDomain }, responseType: 'text',
+      });
+      downloadBlob(data, `school-${liveDomain}.csv`, 'text/csv;charset=utf-8');
+    } catch {
+      addNotification({
+        title: isHindi ? 'रिपोर्ट डाउनलोड नहीं हुई' : 'Report download failed',
+        type: 'error',
+      });
+    } finally {
+      setLivePending(false);
+    }
+  };
+
   return (
     <VFPageContainer className="overflow-hidden">
-      {(canExportLive || isTeacher) && (
-        <div className="flex flex-wrap items-end gap-2 rounded-[4px] border border-border bg-white p-2.5 shrink-0">
+      {/* 1. Unified Top Command Toolbar */}
+      <VFPageToolbar className="gap-2.5">
+        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+          <VFSearchBar
+            size="sm"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            onSearch={setSearchQuery}
+            placeholder={isHindi ? 'रिपोर्ट नाम, कोड या फॉर्मेट से खोजें...' : 'Search reports by name, code, or format...'}
+            className="w-full sm:w-64 md:w-72"
+          />
           <VFSelect
             size="sm"
-            label={isTeacher ? (isHindi ? 'मेरी क्लास रिपोर्ट' : 'My class report') : (isHindi ? 'स्कूल रिपोर्ट' : 'School report')}
-            value={liveDomain}
-            options={allowedDomains.map((domain) => ({
-              value: domain,
-              label: isHindi ? DOMAINS[domain].labelHi : DOMAINS[domain].labelEn,
-            }))}
-            onChange={(event) => setLiveDomain(event.target.value as typeof liveDomain)}
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(String(e.target.value))}
+            options={
+              isTeacher
+                ? [
+                    { label: isHindi ? 'सभी क्लास रिपोर्ट' : 'All Class Reports', value: 'All' },
+                    { label: isHindi ? 'स्टूडेंट डायरेक्टरी' : 'Student Master', value: 'students' },
+                    { label: isHindi ? 'अटेंडेंस' : 'Attendance', value: 'attendance' },
+                    { label: isHindi ? 'एग्जाम्स & मार्क्स' : 'Examinations', value: 'examinations' },
+                  ]
+                : [
+                    { label: isHindi ? 'सभी श्रेणियां' : 'All Domains', value: 'All' },
+                    { label: isHindi ? 'स्टूडेंट डायरेक्टरी' : 'Student Master', value: 'students' },
+                    { label: isHindi ? 'फीस लेजर' : 'Fee Ledgers', value: 'fees' },
+                    { label: isHindi ? 'अटेंडेंस' : 'Attendance', value: 'attendance' },
+                    { label: isHindi ? 'एग्जाम्स & मार्क्स' : 'Examinations', value: 'examinations' },
+                    { label: isHindi ? 'फैकल्टी वर्कलोड' : 'Faculty Workload', value: 'faculty' },
+                    { label: isHindi ? 'टीसी व कंप्लायंस' : 'TC & Compliance', value: 'compliance' },
+                  ]
+            }
+            className="w-44 sm:w-48 bg-white border-border h-8 text-xs rounded-[4px] shrink-0"
           />
-          <VFButton
-            size="sm"
-            disabled={livePending}
-            onClick={async () => {
-              if (isTeacher) {
-                await handleTeacherClassExport();
-                return;
-              }
-              setLivePending(true);
-              try {
-                const { data } = await apiClient.get<string>('/api/v1/analytics/reports/export/', {
-                  params: { domain: liveDomain }, responseType: 'text',
-                });
-                downloadBlob(data, `school-${liveDomain}.csv`, 'text/csv;charset=utf-8');
-              } catch {
-                addNotification({
-                  title: isHindi ? 'रिपोर्ट डाउनलोड नहीं हुई' : 'Report download failed',
-                  type: 'error',
-                });
-              } finally {
-                setLivePending(false);
-              }
-            }}
-          >
-            {isTeacher
-              ? (isHindi ? 'क्लास डेटा CSV' : 'Download my class CSV')
-              : (isHindi ? 'स्कूल डेटा CSV' : 'Download school data CSV')}
-          </VFButton>
         </div>
-      )}
-      {!isTeacher && (
-        <p className="text-xs text-muted-foreground">
-          {isHindi ? 'नीचे के कस्टम डाउनलोड में नमूना डेटा है।' : 'Custom downloads below contain sample data.'}
-        </p>
-      )}
-      {/* 1. Main Reports Table with Custom Drawer Trigger */}
-      <VFDataTable
-        columns={reportColumns}
-        data={filteredCatalog}
-        filterPlaceholder={isHindi ? 'रिपोर्ट नाम, कोड या फॉर्मेट से खोजें...' : 'Search reports by name, code, or format...'}
-        rightActions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <VFSelect
-              size="sm"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(String(e.target.value))}
-              options={
-                isTeacher
-                  ? [
-                      { label: isHindi ? 'सभी क्लास रिपोर्ट' : 'All Class Reports', value: 'All' },
-                      { label: isHindi ? 'स्टूडेंट डायरेक्टरी' : 'Student Master', value: 'students' },
-                      { label: isHindi ? 'अटेंडेंस' : 'Attendance', value: 'attendance' },
-                      { label: isHindi ? 'एग्जाम्स & मार्क्स' : 'Examinations', value: 'examinations' },
-                    ]
-                  : [
-                      { label: isHindi ? 'सभी श्रेणियां' : 'All Domains', value: 'All' },
-                      { label: isHindi ? 'स्टूडेंट डायरेक्टरी' : 'Student Master', value: 'students' },
-                      { label: isHindi ? 'फीस लेजर' : 'Fee Ledgers', value: 'fees' },
-                      { label: isHindi ? 'अटेंडेंस' : 'Attendance', value: 'attendance' },
-                      { label: isHindi ? 'एग्जाम्स & मार्क्स' : 'Examinations', value: 'examinations' },
-                      { label: isHindi ? 'फैकल्टी वर्कलोड' : 'Faculty Workload', value: 'faculty' },
-                      { label: isHindi ? 'टीसी व कंप्लायंस' : 'TC & Compliance', value: 'compliance' },
-                    ]
-              }
-              className="w-44 sm:w-48 bg-white border-border h-8 text-xs rounded-[4px]"
-            />
 
-            {!isTeacher && (
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {(canExportLive || isTeacher) && (
+            <>
+              <VFSelect
+                size="sm"
+                value={liveDomain}
+                options={allowedDomains.map((domain) => ({
+                  value: domain,
+                  label: isHindi ? DOMAINS[domain].labelHi : DOMAINS[domain].labelEn,
+                }))}
+                onChange={(event) => setLiveDomain(event.target.value as typeof liveDomain)}
+                className="w-44 sm:w-52 bg-white border-border h-8 text-xs rounded-[4px] shrink-0"
+              />
               <VFButton
                 size="sm"
-                onClick={() => setIsDrawerOpen(true)}
-                className="h-8 px-3 text-xs font-bold rounded-[4px]"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                variant="outline"
+                className="h-8 rounded-[4px] font-bold shrink-0"
+                leftIcon={<Download className="h-3.5 w-3.5" />}
+                isLoading={livePending}
+                disabled={livePending}
+                onClick={handleLiveSchoolExport}
               >
-                {isHindi ? 'नई रिपोर्ट तैयार करें' : 'Generate Custom Report'}
+                {isTeacher
+                  ? (isHindi ? 'क्लास डेटा CSV' : 'Download my class CSV')
+                  : (isHindi ? 'स्कूल डेटा CSV' : 'Download school data CSV')}
               </VFButton>
-            )}
-          </div>
-        }
-      />
+            </>
+          )}
 
-      {/* 2. Streamlined Custom Report Builder Side Drawer */}
+          {!isTeacher && (
+            <VFButton
+              size="sm"
+              onClick={() => setIsDrawerOpen(true)}
+              className="h-8 px-3 text-xs font-bold rounded-[4px] shrink-0"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              {isHindi ? 'नई रिपोर्ट तैयार करें' : 'Generate Custom Report'}
+            </VFButton>
+          )}
+        </div>
+      </VFPageToolbar>
+
+      {!isTeacher && (
+        <div className="flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground shrink-0">
+          <span>
+            {isHindi ? 'नीचे के कस्टम डाउनलोड में नमूना डेटा है।' : 'Custom downloads below contain sample data.'}
+          </span>
+          {!isLoading && (
+            <span className="font-mono text-[11px] font-semibold">
+              {filteredCatalog.length} {isHindi ? 'रिपोर्ट' : filteredCatalog.length === 1 ? 'report' : 'reports'}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* 2. Single Content Zone (Loading / Empty / Scrollable Table) */}
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        {isLoading ? (
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar rounded-[4px] border border-border bg-card p-4">
+            <VFLoadingTable rows={6} cols={reportColumns.length} />
+          </div>
+        ) : filteredCatalog.length === 0 ? (
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar flex items-center justify-center rounded-[4px] border border-border bg-card p-6">
+            <VFEmptyState
+              icon={<FileText className="h-5 w-5" />}
+              title={
+                hasActiveFilters
+                  ? (isHindi ? 'कोई मेल खाती रिपोर्ट नहीं मिली' : 'No matching reports found')
+                  : (isHindi ? 'कोई रिपोर्ट उपलब्ध नहीं है' : 'No compiled reports yet')
+              }
+              description={
+                hasActiveFilters
+                  ? (isHindi ? 'खोज या डोमेन फ़िल्टर बदलकर पुनः प्रयास करें।' : 'No catalog entries match your current search or domain filter.')
+                  : (isHindi ? 'नया कस्टम रिपोर्ट एक्सपोर्ट बनाने के लिए नीचे दिए बटन का उपयोग करें।' : 'No compiled reports have been synced yet. Use the custom report builder to generate an export.')
+              }
+              primaryAction={
+                hasActiveFilters
+                  ? {
+                      label: isHindi ? 'फ़िल्टर रीसेट करें' : 'Reset Filters',
+                      onClick: handleResetFilters,
+                    }
+                  : !isTeacher
+                  ? {
+                      label: isHindi ? 'नई रिपोर्ट तैयार करें' : 'Generate Custom Report',
+                      onClick: () => setIsDrawerOpen(true),
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        ) : (
+          <VFDataTable
+            columns={reportColumns}
+            data={filteredCatalog}
+            showSearch={false}
+            showColumnToggle={false}
+            className="flex-1 min-h-0"
+          />
+        )}
+      </div>
+
+      {/* 3. Custom Report Builder Side Drawer */}
       <VFDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         title={isHindi ? 'कस्टम रिपोर्ट एक्सपोर्ट' : 'Custom Report & Data Export'}
         description={isHindi ? 'डोमेन डेटासेट, फ़िल्टर स्कोप, कॉलम और फॉर्मेट चुनें' : 'Configure domain dataset, filter criteria, columns, and target format.'}
-        className="max-w-xl bg-slate-50 border-l border-border/90"
-        bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
-        headerActions={
-          <button
-            onClick={() => setIsDrawerOpen(false)}
-            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
-            title="Close Drawer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        }
+        className="max-w-2xl w-full"
+        bodyClassName="p-4 sm:p-5 space-y-4 text-xs no-scrollbar"
         footerActions={
-          <div className="flex items-center justify-between gap-3 w-full">
-            <div className="flex flex-col">
-              <span className="text-[11px] font-mono text-muted-foreground">
-                File: <span className="text-foreground font-semibold">{DOMAINS[selectedDomain].defaultFilename}.{selectedFormat}</span>
-              </span>
-              <span className="text-[10px] text-muted-foreground">
-                {previewRows.length} records · {selectedColumnKeys.length} columns included
-              </span>
+          <div className="flex items-center justify-between gap-3 w-full flex-wrap">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="h-2 w-2 rounded-[2px] bg-emerald-500 shrink-0" />
+              <div className="flex flex-col min-w-0">
+                <span className="text-[11px] font-mono text-muted-foreground truncate">
+                  File: <span className="text-foreground font-semibold">{(customFilename.trim().replace(/[^a-zA-Z0-9_-]/g, '_') || `sample-${DOMAINS[selectedDomain].defaultFilename}`)}.{selectedFormat}</span>
+                </span>
+                <span className="text-[10px] text-muted-foreground">
+                  {previewRows.length} records · {selectedColumnKeys.length} columns included
+                </span>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <VFButton
                 variant="outline"
                 size="sm"
-                className="h-8 text-xs font-bold rounded-[4px]"
+                className="h-8 rounded-[4px] font-semibold"
+                leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                onClick={handleResetDrawerBuilder}
+              >
+                {isHindi ? 'रीसेट' : 'Reset'}
+              </VFButton>
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-[4px] font-bold"
                 onClick={() => setIsDrawerOpen(false)}
               >
-                Cancel
+                {isHindi ? 'रद्द करें' : 'Cancel'}
               </VFButton>
               <VFButton
                 size="sm"
@@ -857,7 +975,35 @@ function ReportsPage() {
           </div>
         }
       >
-        <div className="space-y-3.5">
+        <div className="space-y-4">
+          {/* Context Summary Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-[4px] bg-muted/40 border border-border/80 text-xs">
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
+                {isHindi ? 'डोमेन' : 'Domain Dataset'}
+              </p>
+              <p className="font-bold text-foreground truncate mt-0.5">
+                {isHindi ? DOMAINS[selectedDomain].labelHi : DOMAINS[selectedDomain].labelEn}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
+                {isHindi ? 'सेशन व स्कोप' : 'Session & Scope'}
+              </p>
+              <p className="font-bold text-foreground truncate mt-0.5">
+                {selectedSession} · {selectedGrade}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
+                {isHindi ? 'चयनित डेटा' : 'Compiled Output'}
+              </p>
+              <p className="font-bold text-foreground font-mono truncate mt-0.5">
+                {previewRows.length} rows · {selectedColumnKeys.length} cols
+              </p>
+            </div>
+          </div>
+
           {/* Step 1: Select Domain Dataset */}
           <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
@@ -872,11 +1018,12 @@ function ReportsPage() {
                     key={domKey}
                     type="button"
                     onClick={() => setSelectedDomain(domKey)}
-                    className={`p-2.5 rounded-[4px] border text-left flex flex-col justify-between gap-1.5 transition-all cursor-pointer ${
+                    className={cn(
+                      'p-2.5 rounded-[4px] border text-left flex flex-col justify-between gap-1.5 transition-all cursor-pointer',
                       isSelected
-                        ? 'bg-slate-100 border-slate-300 text-foreground ring-1 ring-primary/20 shadow-xs'
+                        ? 'bg-slate-100 border-slate-400 text-foreground ring-1 ring-primary/20 shadow-xs'
                         : 'bg-white border-border/70 text-muted-foreground hover:text-foreground hover:border-border'
-                    }`}
+                    )}
                   >
                     <div className="flex items-center justify-between w-full">
                       {dom.icon}
@@ -893,62 +1040,61 @@ function ReportsPage() {
           </div>
 
           {/* Step 2: Scope & Filters */}
-          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
+          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-3">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
               {isHindi ? '2. फ़िल्टर स्कोप व अवधि' : '2. Filter Scope & Criteria'}
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground block">
-                  {isHindi ? 'एकेडमिक सेशन' : 'Academic Session'}
-                </label>
-                <VFSelect
-                  value={selectedSession}
-                  onChange={(e) => setSelectedSession(String(e.target.value))}
-                  options={[
-                    { label: '2026-2027 (Active)', value: '2026-2027' },
-                    { label: '2025-2026', value: '2025-2026' },
-                    { label: '2024-2025 (Archive)', value: '2024-2025' },
-                  ]}
-                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
-                />
-              </div>
+              <VFSelect
+                size="sm"
+                label={isHindi ? 'एकेडमिक सेशन' : 'Academic Session'}
+                value={selectedSession}
+                onChange={(e) => setSelectedSession(String(e.target.value))}
+                options={[
+                  { label: '2026-2027 (Active)', value: '2026-2027' },
+                  { label: '2025-2026', value: '2025-2026' },
+                  { label: '2024-2025 (Archive)', value: '2024-2025' },
+                ]}
+                className="bg-slate-50 border-border h-8 text-xs rounded-[4px] w-full"
+              />
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground block">
-                  {isHindi ? 'कक्षा / डिवीजन' : 'Class / Division'}
-                </label>
-                <VFSelect
-                  value={selectedGrade}
-                  onChange={(e) => setSelectedGrade(String(e.target.value))}
-                  options={[
-                    { label: 'All Classes', value: 'All' },
-                    { label: 'Class 10 (Secondary)', value: 'Class 10' },
-                    { label: 'Class 11 (Senior Sec)', value: 'Class 11' },
-                    { label: 'Class 12 (Senior Sec)', value: 'Class 12' },
-                    { label: 'Class 9 (High School)', value: 'Class 9' },
-                  ]}
-                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
-                />
-              </div>
+              <VFSelect
+                size="sm"
+                label={isHindi ? 'कक्षा / डिवीजन' : 'Class / Division'}
+                value={selectedGrade}
+                onChange={(e) => setSelectedGrade(String(e.target.value))}
+                options={[
+                  { label: 'All Classes', value: 'All' },
+                  { label: 'Class 10 (Secondary)', value: 'Class 10' },
+                  { label: 'Class 11 (Senior Sec)', value: 'Class 11' },
+                  { label: 'Class 12 (Senior Sec)', value: 'Class 12' },
+                  { label: 'Class 9 (High School)', value: 'Class 9' },
+                ]}
+                className="bg-slate-50 border-border h-8 text-xs rounded-[4px] w-full"
+              />
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground block">
-                  {isHindi ? 'समय सीमा' : 'Audit Timeframe'}
-                </label>
-                <VFSelect
-                  value={selectedTimeframe}
-                  onChange={(e) => setSelectedTimeframe(String(e.target.value))}
-                  options={[
-                    { label: 'Full Year (2026-27)', value: 'Academic Year 2026-27' },
-                    { label: 'Current Month (Sep)', value: 'Current Month' },
-                    { label: 'Quarter 2 (Jul–Sep)', value: 'Quarter 2' },
-                    { label: 'Quarter 1 (Apr–Jun)', value: 'Quarter 1' },
-                  ]}
-                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
-                />
-              </div>
+              <VFSelect
+                size="sm"
+                label={isHindi ? 'समय सीमा' : 'Audit Timeframe'}
+                value={selectedTimeframe}
+                onChange={(e) => setSelectedTimeframe(String(e.target.value))}
+                options={[
+                  { label: 'Full Year (2026-27)', value: 'Academic Year 2026-27' },
+                  { label: 'Current Month (Sep)', value: 'Current Month' },
+                  { label: 'Quarter 2 (Jul–Sep)', value: 'Quarter 2' },
+                  { label: 'Quarter 1 (Apr–Jun)', value: 'Quarter 1' },
+                ]}
+                className="bg-slate-50 border-border h-8 text-xs rounded-[4px] w-full"
+              />
             </div>
+
+            <VFInput
+              label={isHindi ? 'कस्टम फ़ाइल नाम (वैकल्पिक)' : 'Custom Export Filename (Optional)'}
+              value={customFilename}
+              onChange={(e) => setCustomFilename(e.target.value)}
+              placeholder={`sample-${DOMAINS[selectedDomain].defaultFilename}`}
+              className="h-8 text-xs font-mono rounded-[4px]"
+            />
           </div>
 
           {/* Step 3: Column Attributes Selector */}
@@ -976,25 +1122,25 @@ function ReportsPage() {
               </div>
             </div>
 
-            <div className="p-2 rounded-[4px] bg-slate-100 border border-border/70 flex flex-wrap gap-1.5">
+            <div className="p-2.5 rounded-[4px] bg-slate-50 border border-border/70 grid grid-cols-2 sm:grid-cols-3 gap-2">
               {DOMAINS[selectedDomain].columns.map((col) => {
                 const isChecked = selectedColumnKeys.includes(col.key);
                 return (
-                  <button
+                  <div
                     key={col.key}
-                    type="button"
-                    onClick={() => handleToggleColumn(col.key)}
-                    className={`px-2.5 py-1 rounded-[3px] text-xs font-semibold flex items-center gap-1.5 border transition-all cursor-pointer ${
+                    className={cn(
+                      'px-2.5 py-1.5 rounded-[4px] border transition-colors',
                       isChecked
-                        ? 'bg-white border-primary/50 text-foreground shadow-xs'
-                        : 'bg-slate-50 border-border/60 text-muted-foreground hover:text-foreground hover:bg-white'
-                    }`}
+                        ? 'bg-white border-border text-foreground shadow-2xs'
+                        : 'bg-transparent border-border/50 text-muted-foreground'
+                    )}
                   >
-                    <span
-                      className={`h-2 w-2 rounded-[1px] ${isChecked ? 'bg-primary' : 'bg-slate-300'}`}
+                    <VFCheckbox
+                      label={col.label}
+                      checked={isChecked}
+                      onChange={() => handleToggleColumn(col.key)}
                     />
-                    <span>{col.label}</span>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -1035,11 +1181,12 @@ function ReportsPage() {
                     key={fmt.id}
                     type="button"
                     onClick={() => setSelectedFormat(fmt.id)}
-                    className={`p-2.5 rounded-[4px] border text-left flex flex-col justify-between gap-1 transition-all cursor-pointer ${
+                    className={cn(
+                      'p-2.5 rounded-[4px] border text-left flex flex-col justify-between gap-1 transition-all cursor-pointer',
                       isSelected
-                        ? 'bg-slate-100 border-slate-300 text-foreground ring-1 ring-primary/20 shadow-xs'
+                        ? 'bg-slate-100 border-slate-400 text-foreground ring-1 ring-primary/20 shadow-xs'
                         : 'bg-white border-border/70 text-muted-foreground hover:text-foreground hover:border-border'
-                    }`}
+                    )}
                   >
                     <div className="flex items-center justify-between">
                       {fmt.icon}

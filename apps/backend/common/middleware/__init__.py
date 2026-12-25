@@ -58,6 +58,7 @@ class TenantContextMiddleware(MiddlewareMixin):
         raw_branch_id = request.META.get("HTTP_X_BRANCH_ID")
         request.requested_school_id = _parse_uuid(raw_school_id)
         request.requested_branch_id = _parse_uuid(raw_branch_id)
+        request.requested_membership = request.META.get("HTTP_X_MEMBERSHIP_ID")
         request.school = None
         request.branch = None
         request.membership = None

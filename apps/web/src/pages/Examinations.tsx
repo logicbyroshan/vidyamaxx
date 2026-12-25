@@ -22,10 +22,11 @@ import {
   VFTableRow,
   cn,
 } from '@vidyafloww/ui';
-import { ClipboardEdit, FileText, Lock, Save, Unlock } from 'lucide-react';
+import { ClipboardEdit, FileText, LayoutGrid, Lock, Save, Unlock } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { PaperDesigner } from '../components/examinations/PaperDesigner';
+import { ExamSeatingWorkspace, useSeatingAccess } from '../components/examinations/ExamSeatingWorkspace';
 
 type StudentRow = {
   id: string;
@@ -140,42 +141,59 @@ export default function Examinations() {
 function ExaminationsWorkspace() {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
-  const [activeTab, setActiveTab] = useState<'paper' | 'marks'>('paper');
+  const [activeTab, setActiveTab] = useState<'paper' | 'marks' | 'seating'>('paper');
+  const canViewSeating = useSeatingAccess();
+  const tabItems = [
+    {
+      id: 'paper',
+      label: t('Paper Format & Designer', 'पेपर फ़ॉर्मेट और डिज़ाइनर'),
+      icon: <FileText className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'marks',
+      label: t('Marks Entry', 'अंक प्रविष्टि'),
+      icon: <ClipboardEdit className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'seating',
+      label: t('Seating Plans', 'बैठक योजनाएँ'),
+      icon: <LayoutGrid className="h-3.5 w-3.5" />,
+    },
+  ] as const;
+
+  const tabs = (
+    <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[4px] border border-border/70">
+      {tabItems.filter((item) => item.id !== 'seating' || canViewSeating).map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          aria-pressed={activeTab === item.id}
+          onClick={() => setActiveTab(item.id)}
+          className={cn(
+            'px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer',
+            activeTab === item.id
+              ? 'bg-white text-foreground shadow-xs border border-border/80'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {item.icon}
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (activeTab === 'seating' && canViewSeating) {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <ExamSeatingWorkspace tabs={tabs} />
+      </VFPageContainer>
+    );
+  }
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <VFPageToolbar>
-        <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[4px] border border-border/70">
-          {([
-            {
-              id: 'paper',
-              label: t('Paper Format & Designer', 'पेपर फ़ॉर्मेट और डिज़ाइनर'),
-              icon: <FileText className="h-3.5 w-3.5" />,
-            },
-            {
-              id: 'marks',
-              label: t('Marks Entry', 'अंक प्रविष्टि'),
-              icon: <ClipboardEdit className="h-3.5 w-3.5" />,
-            },
-          ] as const).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={cn(
-                'px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer',
-                activeTab === item.id
-                  ? 'bg-white text-foreground shadow-xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {item.icon}
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </VFPageToolbar>
-
+      <VFPageToolbar>{tabs}</VFPageToolbar>
       {activeTab === 'paper' ? (
         <PaperDesigner />
       ) : (

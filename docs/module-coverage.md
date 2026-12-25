@@ -1,5 +1,16 @@
 # School ERP module coverage
 
+## Restricted-plan and advanced workflows
+
+| Area | Implemented and exercised | Open verification or scope |
+| --- | --- | --- |
+| Restricted plans | All seven browser roles opened an allowed page and were denied direct Finance access on a synthetic restricted plan. A dual-role teacher retained the selected membership after reload. API checks cover dashboard and statistics aggregates, reports and AI source domains, student ID cards and delivery management | Repeat critical paths on production-like hosts and verify integrations with real providers |
+| Exam seating | Principal assigned a student to a room and reopened the saved seat plan after reload | Family seat publication and notifications |
+| Transport | Principal started and ended a trip, recorded a manual location, and reopened the history after reload. Route stops and schedules are server-backed | Review old browser-local route details separately. Continuous hardware GPS, provider sandbox, and family pickup alerts remain open |
+| Alumni jobs | Principal posted a job and reopened it after reload. API tests cover application creation and status decisions | Alumni self-service and signed-in application acceptance |
+
+Apply the Examinations, Students and Transport migrations for these workflows. For isolated local acceptance, use the existing [browser runbook](browser-acceptance-runbook.md) with `seed_browser_acceptance --restricted-plan`.
+
 ## Portal workflow and licensing update
 
 | Area | Implemented | Acceptance still required |

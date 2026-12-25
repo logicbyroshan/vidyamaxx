@@ -223,6 +223,49 @@ class AlumniRecord(TenantScopedModel):
     position = models.CharField(max_length=120, blank=True)
 
 
+class AlumniJob(TenantScopedModel):
+    title = models.CharField(max_length=120)
+    organization = models.CharField(max_length=150)
+    location = models.CharField(max_length=120, blank=True)
+    description = models.TextField(blank=True, max_length=4000)
+    closes_on = models.DateField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "pk"]
+        indexes = [models.Index(fields=["school", "branch", "-created_at"], name="alumni_job_scope_recent_idx")]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(branch__isnull=False), name="alumni_job_requires_branch"),
+        ]
+
+
+class AlumniJobApplication(TenantScopedModel):
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+        SHORTLISTED = "shortlisted", "Shortlisted"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+
+    job = models.ForeignKey(AlumniJob, on_delete=models.PROTECT, related_name="applications")
+    alumnus = models.ForeignKey(AlumniRecord, on_delete=models.PROTECT, related_name="job_applications")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.SUBMITTED)
+    notes = models.TextField(blank=True, max_length=2000)
+
+    class Meta:
+        ordering = ["-created_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["job", "alumnus"], name="unique_alumni_job_application"),
+            models.CheckConstraint(
+                condition=models.Q(branch__isnull=False), name="alumni_application_requires_branch",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["submitted", "shortlisted", "accepted", "declined", "withdrawn"]),
+                name="valid_alumni_application_status",
+            ),
+        ]
+
+
 class StudentDossierFieldConfig(TenantScopedModel):
     """Customizable Student 360° dossier fields per school (backs /students field configurator)."""
 

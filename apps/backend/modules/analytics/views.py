@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
+from core.organizations.entitlements import enabled_school_modules, require_school_module
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from modules.academics.models import GradeClass, Section
@@ -24,6 +25,26 @@ from modules.lms.models import LessonPlan
 from modules.students.models import Student
 from modules.timetable.models import TimetableEntry
 from platform_services.reports.models import GeneratedReportRecord, StatutoryComplianceFiling
+
+
+REPORT_DOMAINS = {
+    "students": "students",
+    "staff": "teachers",
+    "faculty": "teachers",
+    "attendance": "attendance",
+    "finance": "finance",
+    "fees": "finance",
+    "academics": "academics",
+    "examinations": "examinations",
+}
+
+
+def licensed_metrics(payload, school, module_fields):
+    enabled = enabled_school_modules(school)
+    return {
+        key: value for key, value in payload.items()
+        if all(module in enabled for module in module_fields.get(key, ()))
+    }
 
 
 DECOUPLED_SUBSYSTEMS_REGISTRY = [
@@ -142,8 +163,8 @@ class DashboardCommandSummaryView(APIView):
         total_net = fee_agg["total_net"] or Decimal("0.00")
         total_paid = fee_agg["total_paid"] or Decimal("0.00")
         total_due = fee_agg["total_due"] or Decimal("0.00")
-        fee_pct = round(float(total_paid / total_net) * 100.0, 1) if total_net > 0 else 100.0
-        fee_status = "On Track" if fee_pct >= 80 else "Attention Needed"
+        fee_pct = round(float(total_paid / total_net) * 100.0, 1) if total_net > 0 else None
+        fee_status = None if fee_pct is None else ("On Track" if fee_pct >= 80 else "Attention Needed")
 
         # Real attendance exceptions from StudentAttendanceRecord (Absent / Late / Half Day / Medical Leave)
         exc_qs = StudentAttendanceRecord.objects.for_school(school.id).for_branch(branch_id).filter(
@@ -190,6 +211,16 @@ class DashboardCommandSummaryView(APIView):
             "attendance_exceptions": exceptions,
             "work_divisions_count": len(WorkDivision.values),
         }
+        payload = licensed_metrics(payload, school, {
+            "total_students": ("students",), "active_students": ("students",),
+            "total_staff": ("teachers",), "active_staff": ("teachers",),
+            "total_classes": ("academics",),
+            "open_grievances": ("complaints",), "pending_admissions": ("admissions",),
+            "daily_attendance_pct": ("attendance",), "attendance_date": ("attendance",),
+            "attendance_exceptions": ("attendance",),
+            "fee_collection_status": ("finance",), "fee_collection_pct": ("finance",),
+            "fee_total_paid_inr": ("finance",), "fee_total_due_inr": ("finance",),
+        })
         return Response({"success": True, "data": payload, **payload})
 
 
@@ -202,17 +233,18 @@ class InstitutionalStatisticsView(APIView):
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
         school = request.school
+        branch_id = getattr(request.branch, "id", None)
 
-        students_qs = Student.objects.for_school(school.id)
+        students_qs = Student.objects.for_school(school.id).for_branch(branch_id)
         total_students = students_qs.count()
-        total_staff = StaffProfile.objects.for_school(school.id).count()
+        total_staff = StaffProfile.objects.for_school(school.id).for_branch(branch_id).count()
         ratio_val = round(total_students / total_staff, 1) if total_staff > 0 else 0
         teacher_student_ratio = f"{ratio_val} : 1" if total_staff > 0 else "N/A"
 
-        att_pct, _ = _compute_daily_attendance_pct(school.id)
+        att_pct, _ = _compute_daily_attendance_pct(school.id, branch_id)
 
         # Single-pass computation over StudentExamMark values
-        marks_rows = list(StudentExamMark.objects.for_school(school.id).values_list("total_marks", "max_total_marks"))
+        marks_rows = list(StudentExamMark.objects.for_school(school.id).for_branch(branch_id).values_list("total_marks", "max_total_marks"))
         total_marks = len(marks_rows)
         passed = 0
         distinction_cnt = 0
@@ -249,7 +281,7 @@ class InstitutionalStatisticsView(APIView):
         # Real monthly trends from Admissions + Attendance
         adm_by_month = {
             row["m"].strftime("%b"): row["cnt"]
-            for row in AdmissionApplication.objects.for_school(school.id)
+            for row in AdmissionApplication.objects.for_school(school.id).for_branch(branch_id)
             .annotate(m=TruncMonth("created_at"))
             .values("m")
             .annotate(cnt=Count("id"))
@@ -257,7 +289,7 @@ class InstitutionalStatisticsView(APIView):
         }
         att_by_month = {}
         for row in (
-            StudentAttendanceRecord.objects.for_school(school.id)
+            StudentAttendanceRecord.objects.for_school(school.id).for_branch(branch_id)
             .annotate(m=TruncMonth("attendance_date"))
             .values("m")
             .annotate(
@@ -287,7 +319,7 @@ class InstitutionalStatisticsView(APIView):
         ]
 
         # Fee realization stats
-        fee_agg = StudentFeeInvoice.objects.for_school(school.id).aggregate(
+        fee_agg = StudentFeeInvoice.objects.for_school(school.id).for_branch(branch_id).aggregate(
             gross=Sum("gross_fee_inr"),
             paid=Sum("paid_amount_inr"),
             due=Sum("due_amount_inr"),
@@ -299,7 +331,7 @@ class InstitutionalStatisticsView(APIView):
         realization_pct = round(float(paid_val / gross_val) * 100.0, 1) if gross_val > 0 else 0.0
 
         # Live attendance breakdown on latest recorded date
-        att_qs = StudentAttendanceRecord.objects.for_school(school.id)
+        att_qs = StudentAttendanceRecord.objects.for_school(school.id).for_branch(branch_id)
         latest_att_date = att_qs.order_by("-attendance_date").values_list("attendance_date", flat=True).first()
         if latest_att_date:
             day_qs = att_qs.filter(attendance_date=latest_att_date)
@@ -316,7 +348,7 @@ class InstitutionalStatisticsView(APIView):
             present_cnt = late_cnt = absent_cnt = 0
 
         # Admissions funnel counts
-        adm_qs = AdmissionApplication.objects.for_school(school.id)
+        adm_qs = AdmissionApplication.objects.for_school(school.id).for_branch(branch_id)
         adm_total = adm_qs.count()
         adm_screened = adm_qs.filter(stage__in=["screened", "under_review", "interview", "interview_scheduled"]).count()
         adm_approved = adm_qs.filter(stage="approved").count()
@@ -324,8 +356,8 @@ class InstitutionalStatisticsView(APIView):
         adm_conv_pct = round(((adm_approved + adm_enrolled) / adm_total) * 100.0, 1) if adm_total > 0 else 0.0
 
         # Students gender & sections breakdown
-        sections_cnt = Section.objects.for_school(school.id).count()
-        classes_cnt = GradeClass.objects.for_school(school.id).count()
+        sections_cnt = Section.objects.for_school(school.id).for_branch(branch_id).count()
+        classes_cnt = GradeClass.objects.for_school(school.id).for_branch(branch_id).count()
         avg_per_section = round(total_students / sections_cnt, 1) if sections_cnt > 0 else float(total_students)
         male_cnt = students_qs.filter(gender__iexact="Male").count()
         female_cnt = students_qs.filter(gender__iexact="Female").count()
@@ -333,7 +365,7 @@ class InstitutionalStatisticsView(APIView):
         female_pct = round((female_cnt / total_students) * 100.0, 0) if total_students > 0 else 0
 
         # Academics syllabus average
-        avg_syllabus = LessonPlan.objects.for_school(school.id).aggregate(avg=Avg("completion_pct"))["avg"] or 0.0
+        avg_syllabus = LessonPlan.objects.for_school(school.id).for_branch(branch_id).aggregate(avg=Avg("completion_pct"))["avg"] or 0.0
 
         payload = {
             "total_students": total_students,
@@ -384,6 +416,16 @@ class InstitutionalStatisticsView(APIView):
                 "syllabus_avg_pct": round(float(avg_syllabus), 1),
             },
         }
+        payload = licensed_metrics(payload, school, {
+            "total_students": ("students",), "total_staff": ("teachers",),
+            "teacher_student_ratio": ("teachers", "students"),
+            "daily_attendance_avg": ("attendance",), "attendance_summary": ("attendance",),
+            "board_pass_rate": ("examinations",), "exam_summary": ("examinations",),
+            "monthly_trends": ("attendance", "admissions"),
+            "wing_breakdown": ("students",), "students_summary": ("students", "academics"),
+            "finance_summary": ("finance",), "admissions_summary": ("admissions",),
+            "academics_summary": ("academics", "teaching"),
+        })
         return Response({"success": True, "data": payload, **payload})
 
 
@@ -399,6 +441,10 @@ class ReportsListCreateView(APIView):
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
         qs = GeneratedReportRecord.objects.for_school(request.school.id).for_branch(request.branch.id if request.branch else None)
+        enabled = enabled_school_modules(request.school)
+        for domain, module in REPORT_DOMAINS.items():
+            if module not in enabled:
+                qs = qs.exclude(domain__iexact=domain)
         payload = GeneratedReportSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
@@ -406,6 +452,8 @@ class ReportsListCreateView(APIView):
         membership = resolve_user_tenant_context(request, require_school=True)
         data = dict(request.data)
         domain = str(data.get("domain", "students")).lower()
+        if domain in REPORT_DOMAINS:
+            require_school_module(request.school, REPORT_DOMAINS[domain])
 
         # Compute real row_count only when omitted by caller
         if not data.get("row_count"):
@@ -482,9 +530,11 @@ class CrossPlatformAIAssistView(APIView):
         capability = serializer.validated_data["capability"].lower()
         lower = prompt.lower()
         school = request.school
+        branch_id = getattr(request.branch, "id", None)
 
         if capability == "fee" or any(k in lower for k in ("fee", "defaulter", "dues", "invoice", "payment")):
-            invoices = StudentFeeInvoice.objects.for_school(school.id)
+            require_school_module(school, "finance")
+            invoices = StudentFeeInvoice.objects.for_school(school.id).for_branch(branch_id)
             agg = invoices.aggregate(
                 net=Sum("net_assessed_fee_inr"),
                 paid=Sum("paid_amount_inr"),
@@ -511,9 +561,11 @@ class CrossPlatformAIAssistView(APIView):
                 lines.append("\nAll recorded student fee invoices are currently cleared.")
             suggestion = "\n".join(lines)
         elif capability == "attendance" or any(k in lower for k in ("attendance", "absent", "radar", "biometric")):
-            att_pct, latest_date = _compute_daily_attendance_pct(school.id)
+            require_school_module(school, "attendance")
+            require_school_module(school, "students")
+            att_pct, latest_date = _compute_daily_attendance_pct(school.id, branch_id)
             low_students = list(
-                Student.objects.for_school(school.id)
+                Student.objects.for_school(school.id).for_branch(branch_id)
                 .filter(attendance_pct__lt=75)
                 .order_by("attendance_pct")[:5]
                 .values("admission_number", "full_name", "class_section_label", "attendance_pct")
@@ -521,7 +573,7 @@ class CrossPlatformAIAssistView(APIView):
             lines = [
                 f"**Live Attendance Compliance Radar — {school.name}**",
                 f"- Latest Attendance Rate: **{att_pct:.1f}%**" + (f" (as of {latest_date.isoformat()})" if latest_date else ""),
-                f"- Active Students Monitored: **{Student.objects.for_school(school.id).count()}**",
+                f"- Active Students Monitored: **{Student.objects.for_school(school.id).for_branch(branch_id).count()}**",
             ]
             if low_students:
                 lines.append("\n**Students Below 75% CBSE Minimum Threshold:**")
@@ -533,11 +585,13 @@ class CrossPlatformAIAssistView(APIView):
                 lines.append("\nNo enrolled students are currently below the 75% attendance threshold.")
             suggestion = "\n".join(lines)
         elif capability == "proxy" or any(k in lower for k in ("proxy", "substitute", "timetable", "leave")):
+            require_school_module(school, "timetable")
+            require_school_module(school, "teachers")
             busy_teachers = set(
-                TimetableEntry.objects.for_school(school.id).values_list("teacher_name", flat=True)
+                TimetableEntry.objects.for_school(school.id).for_branch(branch_id).values_list("teacher_name", flat=True)
             )
             candidates = list(
-                StaffProfile.objects.for_school(school.id)
+                StaffProfile.objects.for_school(school.id).for_branch(branch_id)
                 .filter(employment_status=StaffProfile.EmploymentStatus.ACTIVE)
                 .order_by("weekly_periods_load")[:5]
             )
@@ -553,6 +607,7 @@ class CrossPlatformAIAssistView(APIView):
             lines.append(f"\nCurrently scheduled faculty in timetable: {len(busy_teachers)}.")
             suggestion = "\n".join(lines)
         elif capability == "lesson_plan" or any(k in lower for k in ("lesson", "plan", "syllabus", "topic")):
+            require_school_module(school, "teaching")
             suggestion = (
                 f"**Structured 45-Minute Lesson Plan — {school.name}**\n"
                 f"**Topic Prompt**: {prompt}\n\n"
@@ -567,18 +622,22 @@ class CrossPlatformAIAssistView(APIView):
                 "- **00:37 – 00:45**: 3-question exit ticket & NCERT homework assignment."
             )
         else:
-            students_cnt = Student.objects.for_school(school.id).count()
-            staff_cnt = StaffProfile.objects.for_school(school.id).count()
-            open_tkt = GrievanceTicket.objects.for_school(school.id).filter(status="Open").count()
-            att_pct, _ = _compute_daily_attendance_pct(school.id)
-            suggestion = (
-                f"**{school.name} — Live Institutional Telemetry**\n"
-                f"- Enrolled Students: **{students_cnt}**\n"
-                f"- Active Staff Profiles: **{staff_cnt}**\n"
-                f"- Latest Attendance Rate: **{att_pct:.1f}%**\n"
-                f"- Open Grievances: **{open_tkt}**\n\n"
+            enabled = enabled_school_modules(school)
+            lines = [f"**{school.name} — Live Institutional Telemetry**"]
+            if "students" in enabled:
+                lines.append(f"- Enrolled Students: **{Student.objects.for_school(school.id).for_branch(branch_id).count()}**")
+            if "teachers" in enabled:
+                lines.append(f"- Active Staff Profiles: **{StaffProfile.objects.for_school(school.id).for_branch(branch_id).count()}**")
+            if "attendance" in enabled:
+                att_pct, _ = _compute_daily_attendance_pct(school.id, branch_id)
+                lines.append(f"- Latest Attendance Rate: **{att_pct:.1f}%**")
+            if "complaints" in enabled:
+                open_tkt = GrievanceTicket.objects.for_school(school.id).for_branch(branch_id).filter(status="Open").count()
+                lines.append(f"- Open Grievances: **{open_tkt}**")
+            lines.append(
                 f"Query processed: *\"{prompt}\"*. Ask specifically about **fee defaulters**, **attendance radar**, **proxy teacher substitutions**, or **lesson plans** for targeted live analysis."
             )
+            suggestion = "\n".join(lines)
 
         payload = {
             "capability": capability,
@@ -620,8 +679,6 @@ class PortalOverviewView(APIView):
     serializer_class = GeneratedReportSerializer
 
     def get(self, request):
-        from core.organizations.entitlements import enabled_school_modules
-
         membership = resolve_user_tenant_context(request, require_school=True)
         school = request.school
         modules = enabled_school_modules(school)

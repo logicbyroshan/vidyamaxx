@@ -28,6 +28,7 @@ export interface TransportRouteRow {
   driver_phone: string;
   capacity: number;
   assigned_students_count: number;
+  route_details?: Partial<TransportRouteMeta>;
 }
 
 export const ROUTE_COLORS = [
