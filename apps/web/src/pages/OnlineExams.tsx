@@ -511,15 +511,50 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   return (
     <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        <div className="w-full sm:w-72">
-          <VFSearchBar
-            size="sm"
-            showShortcut={false}
-            value={search}
-            onChange={(val) => setSearch(val)}
-            onSearch={(val) => setSearch(val)}
-            placeholder={tr('Search by title or class...', 'शीर्षक या कक्षा से खोजें...')}
-          />
+        <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
+          {!(isStudent && activeStudentExam && activeStudentExam.attempt) && (
+            <VFTabs
+              variant="pills"
+              activeTabId={statusFilter}
+              onTabChange={(id) => setStatusFilter(id as StatusFilter)}
+              items={[
+                {
+                  id: 'all',
+                  label: tr('All', 'सभी'),
+                  badge: exams.length,
+                },
+                ...(isAuthor
+                  ? [
+                      {
+                        id: 'draft',
+                        label: tr('Draft', 'ड्राफ्ट'),
+                        badge: stats.draft,
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'published',
+                  label: tr('Published', 'प्रकाशित'),
+                  badge: stats.published,
+                },
+                {
+                  id: 'released',
+                  label: tr('Released', 'जारी'),
+                  badge: stats.released,
+                },
+              ]}
+            />
+          )}
+          <div className="w-full sm:w-64">
+            <VFSearchBar
+              size="sm"
+              showShortcut={false}
+              value={search}
+              onChange={(val) => setSearch(val)}
+              onSearch={(val) => setSearch(val)}
+              placeholder={tr('Search by title or class...', 'शीर्षक या कक्षा से खोजें...')}
+            />
+          </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -581,45 +616,6 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
                 tr('Could not load online exams.', 'ऑनलाइन परीक्षाएँ लोड नहीं हो सकीं।'),
               )}
             </div>
-          )}
-
-          {!(isStudent && activeStudentExam && activeStudentExam.attempt) && (
-            <VFTabs
-              variant="top-bar"
-              className="shrink-0 rounded-[4px] border-x border-t border-border overflow-hidden"
-              activeTabId={statusFilter}
-              onTabChange={(id) => setStatusFilter(id as StatusFilter)}
-              items={[
-                {
-                  id: 'all',
-                  label: tr('All', 'सभी'),
-                  badge: exams.length,
-                  content: null,
-                },
-                ...(isAuthor
-                  ? [
-                      {
-                        id: 'draft',
-                        label: tr('Draft', 'ड्राफ्ट'),
-                        badge: stats.draft,
-                        content: null,
-                      },
-                    ]
-                  : []),
-                {
-                  id: 'published',
-                  label: tr('Published', 'प्रकाशित'),
-                  badge: stats.published,
-                  content: null,
-                },
-                {
-                  id: 'released',
-                  label: tr('Released', 'जारी'),
-                  badge: stats.released,
-                  content: null,
-                },
-              ]}
-            />
           )}
 
           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
@@ -1071,25 +1067,15 @@ function CreateExamForm({
       className="max-w-2xl"
       bodyClassName="p-4 space-y-4"
       headerActions={
-        <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-[4px] border border-border/70 text-xs">
-          {([
+        <VFTabs
+          variant="pills"
+          activeTabId={kind}
+          onTabChange={(id) => onKindChange(id as 'test' | 'quiz')}
+          items={[
             { id: 'test', label: tr('Online Test', 'ऑनलाइन टेस्ट') },
             { id: 'quiz', label: tr('Quick Quiz', 'क्विज़') },
-          ] as const).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onKindChange(item.id)}
-              className={`px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer ${
-                kind === item.id
-                  ? 'bg-primary text-white shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
       }
       footerActions={
         <div className="flex items-center justify-end gap-2 w-full">

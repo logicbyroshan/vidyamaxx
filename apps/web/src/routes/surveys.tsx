@@ -14,6 +14,7 @@ import {
   VFInput,
   VFSelect,
   VFTextarea,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   Vote,
@@ -271,34 +272,25 @@ function SurveysManagementPage() {
       <VFPageToolbar>
         {/* Left: 2 Tabs */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-[4px] border border-border/70">
-            <button
-              type="button"
-              id="tab-active"
-              onClick={() => setActiveTab('active')}
-              className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
-                activeTab === 'active'
-                  ? 'bg-white text-foreground shadow-xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Vote className="h-3.5 w-3.5" />
-              {isHindi ? 'एक्टिव सर्वे & पोल्स' : 'Active Surveys & Polls'}
-            </button>
-            <button
-              type="button"
-              id="tab-results"
-              onClick={() => setActiveTab('results')}
-              className={`px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer ${
-                activeTab === 'results'
-                  ? 'bg-white text-foreground shadow-xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <BarChart3 className="h-3.5 w-3.5" />
-              {isHindi ? 'सेंटीमेंट एनालिसिस & आर्काइव' : 'Sentiment & Archive'}
-            </button>
-          </div>
+          <VFTabs
+            variant="pills"
+            activeTabId={activeTab}
+            onTabChange={(id) => setActiveTab(id as 'active' | 'results')}
+            items={[
+              {
+                id: 'active',
+                buttonId: 'tab-active',
+                label: isHindi ? 'एक्टिव सर्वे & पोल्स' : 'Active Surveys & Polls',
+                icon: <Vote className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'results',
+                buttonId: 'tab-results',
+                label: isHindi ? 'सेंटीमेंट एनालिसिस & आर्काइव' : 'Sentiment & Archive',
+                icon: <BarChart3 className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
         </div>
 
         {/* Right: Actions */}

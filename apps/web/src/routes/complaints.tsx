@@ -15,6 +15,7 @@ import {
   VFSearchBar,
   VFSelect,
   VFTextarea,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   MessageSquareWarning,
@@ -218,34 +219,35 @@ function ComplaintsWorkspace() {
       <VFPageToolbar className="flex-wrap items-center justify-between gap-2.5">
         {/* Left: Tabs & Inline Dropdown Filters */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-[4px] border border-border/70">
-            <button
-              type="button"
-              id="tab-registry"
-              onClick={() => setActiveTab('registry')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'registry'
-                  ? 'bg-white text-foreground shadow-xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <MessageSquareWarning className="h-3.5 w-3.5" />
-              {isFamily ? (isHindi ? 'मेरी शिकायतें' : 'My complaints') : (isHindi ? 'शिकायत पंजिका' : 'Grievance Registry')}
-            </button>
-            {!isFamily && <button
-              type="button"
-              id="tab-queue"
-              onClick={() => setActiveTab('queue')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'queue'
-                  ? 'bg-white text-foreground shadow-xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Clock className="h-3.5 w-3.5" />
-              {isHindi ? 'सक्रिय कतार व एसएलए' : 'Action Queue & SLA'}
-            </button>}
-          </div>
+          <VFTabs
+            variant="pills"
+            activeTabId={activeTab}
+            onTabChange={(id) => setActiveTab(id as 'registry' | 'queue')}
+            items={[
+              {
+                id: 'registry',
+                buttonId: 'tab-registry',
+                label: isFamily
+                  ? isHindi
+                    ? 'मेरी शिकायतें'
+                    : 'My complaints'
+                  : isHindi
+                    ? 'शिकायत पंजिका'
+                    : 'Grievance Registry',
+                icon: <MessageSquareWarning className="h-3.5 w-3.5" />,
+              },
+              ...(!isFamily
+                ? [
+                    {
+                      id: 'queue',
+                      buttonId: 'tab-queue',
+                      label: isHindi ? 'सक्रिय कतार व एसएलए' : 'Action Queue & SLA',
+                      icon: <Clock className="h-3.5 w-3.5" />,
+                    },
+                  ]
+                : []),
+            ]}
+          />
 
           {/* Inline Dropdown Filters (Moved into top bar) */}
           {activeTab === 'registry' && (

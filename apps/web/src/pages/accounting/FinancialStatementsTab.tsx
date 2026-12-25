@@ -15,6 +15,7 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   AlertTriangle,
@@ -253,40 +254,24 @@ export function FinancialStatementsTab({
       {/* Controls & Statement Switcher */}
       <VFPageToolbar className="sm:flex-col sm:items-stretch gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-          <div
-            role="tablist"
+          <VFTabs
+            variant="pills"
             aria-label={tr('Financial Statement View', 'वित्तीय विवरण चुनें')}
-            className="inline-flex h-8 items-center rounded-[4px] border border-border bg-muted/40 p-0.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={statementMode === 'income'}
-              onClick={() => setStatementMode('income')}
-              className={
-                statementMode === 'income'
-                  ? 'inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-primary px-3 text-xs font-bold text-primary-foreground transition-colors'
-                  : 'inline-flex h-7 items-center gap-1.5 rounded-[4px] px-3 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors'
-              }
-            >
-              <BarChart3 className="h-3.5 w-3.5" />
-              {tr('Income & Expenditure (P&L)', 'आय एवं व्यय विवरण (P&L)')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={statementMode === 'balance-sheet'}
-              onClick={() => setStatementMode('balance-sheet')}
-              className={
-                statementMode === 'balance-sheet'
-                  ? 'inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-primary px-3 text-xs font-bold text-primary-foreground transition-colors'
-                  : 'inline-flex h-7 items-center gap-1.5 rounded-[4px] px-3 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors'
-              }
-            >
-              <Scale className="h-3.5 w-3.5" />
-              {tr('Balance Sheet', 'तुलन पत्र (बैलेंस शीट)')}
-            </button>
-          </div>
+            activeTabId={statementMode}
+            onTabChange={(id) => setStatementMode(id as StatementViewMode)}
+            items={[
+              {
+                id: 'income',
+                label: tr('Income & Expenditure (P&L)', 'आय एवं व्यय विवरण (P&L)'),
+                icon: <BarChart3 />,
+              },
+              {
+                id: 'balance-sheet',
+                label: tr('Balance Sheet', 'तुलन पत्र (बैलेंस शीट)'),
+                icon: <Scale />,
+              },
+            ]}
+          />
 
           <div className="flex flex-wrap items-center gap-2">
             <VFButton

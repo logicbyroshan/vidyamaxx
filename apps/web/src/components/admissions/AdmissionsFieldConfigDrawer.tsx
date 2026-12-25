@@ -5,6 +5,7 @@ import {
   VFCheckbox,
   VFInput,
   VFSelect,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import { FileText, Lock, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
@@ -172,53 +173,36 @@ export function AdmissionsFieldConfigBody({
     <div className="space-y-4">
       {/* Mode Switcher: Form Fields vs Documents Checklist */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
-        <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5">
-          <button
-            type="button"
-            onClick={() => setSubView('fields')}
-            className={cn(
-              'h-7 px-3 rounded-[3px] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer',
-              subView === 'fields'
-                ? 'bg-white text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>{tr('Form Fields', 'फ़ॉर्म फ़ील्ड')}</span>
-            <span className="font-mono text-[10px] text-muted-foreground">{enabledFieldsCount}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubView('documents')}
-            className={cn(
-              'h-7 px-3 rounded-[3px] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer',
-              subView === 'documents'
-                ? 'bg-white text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            <span>{tr('Documents List', 'दस्तावेज़ सूची')}</span>
-            <span className="font-mono text-[10px] text-muted-foreground">{enabledDocsCount}</span>
-          </button>
-        </div>
+        <VFTabs
+          variant="pills"
+          activeTabId={subView}
+          onTabChange={(id) => setSubView(id as 'fields' | 'documents')}
+          items={[
+            {
+              id: 'fields',
+              label: tr('Form Fields', 'फ़ॉर्म फ़ील्ड'),
+              icon: <SlidersHorizontal />,
+              badge: enabledFieldsCount,
+            },
+            {
+              id: 'documents',
+              label: tr('Documents List', 'दस्तावेज़ सूची'),
+              icon: <FileText />,
+              badge: enabledDocsCount,
+            },
+          ]}
+        />
 
         {subView === 'fields' && (
-          <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5">
-            {(['application', 'enquiry'] as const).map((tKey) => (
-              <button
-                key={tKey}
-                type="button"
-                onClick={() => setTarget(tKey)}
-                className={cn(
-                  'h-7 px-2.5 rounded-[3px] text-[11px] font-bold transition-colors cursor-pointer',
-                  target === tKey ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground',
-                )}
-              >
-                {tKey === 'application' ? tr('Application', 'आवेदन') : tr('Enquiry', 'पूछताछ')}
-              </button>
-            ))}
-          </div>
+          <VFTabs
+            variant="pills"
+            activeTabId={target}
+            onTabChange={(id) => setTarget(id as AdmissionFieldTarget)}
+            items={[
+              { id: 'application', label: tr('Application', 'आवेदन') },
+              { id: 'enquiry', label: tr('Enquiry', 'पूछताछ') },
+            ]}
+          />
         )}
       </div>
 

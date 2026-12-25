@@ -11,7 +11,7 @@ import {
   VFPageContainer,
   VFPageToolbar,
   VFSelect,
-  cn,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   ArrowDown,
@@ -526,42 +526,28 @@ function TransportWorkspace({ scope }: { scope: string }) {
   ];
 
   const viewSwitcher = (
-    <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
-      <button
-        type="button"
-        onClick={() => setTab('table')}
-        className={cn(
-          'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold cursor-pointer whitespace-nowrap leading-none',
-          tab === 'table' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-        )}
-      >
-        <Table2 className="h-3.5 w-3.5" />
-        <span>{t('Routes & Vehicles', 'मार्ग व वाहन')}</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => setTab('map')}
-        className={cn(
-          'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold cursor-pointer whitespace-nowrap leading-none',
-          tab === 'map' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-        )}
-      >
-        <MapPin className="h-3.5 w-3.5" />
-        <span>{t('Map View', 'मैप व्यू')}</span>
-      </button>
-      <button
-        type="button"
-        aria-pressed={tab === 'trips'}
-        onClick={() => setTab('trips')}
-        className={cn(
-          'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold cursor-pointer whitespace-nowrap leading-none',
-          tab === 'trips' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-        )}
-      >
-        <History className="h-3.5 w-3.5" />
-        <span>{t('Trips', 'यात्राएँ')}</span>
-      </button>
-    </div>
+    <VFTabs
+      variant="pills"
+      activeTabId={tab}
+      onTabChange={(id) => setTab(id as 'table' | 'map' | 'trips')}
+      items={[
+        {
+          id: 'table',
+          label: t('Routes & Vehicles', 'मार्ग व वाहन'),
+          icon: <Table2 className="h-3.5 w-3.5" />,
+        },
+        {
+          id: 'map',
+          label: t('Map View', 'मैप व्यू'),
+          icon: <MapPin className="h-3.5 w-3.5" />,
+        },
+        {
+          id: 'trips',
+          label: t('Trips', 'यात्राएँ'),
+          icon: <History className="h-3.5 w-3.5" />,
+        },
+      ]}
+    />
   );
 
   return (

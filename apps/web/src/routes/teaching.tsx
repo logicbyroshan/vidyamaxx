@@ -17,6 +17,7 @@ import {
   VFDatePicker,
   VFEmptyState,
   VFConfirmDialog,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -655,64 +656,37 @@ function TeachingPage() {
       {/* ── Unified Toolbar ── */}
       <VFPageToolbar>
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-[4px] border border-border/70">
-            <button
-              type="button"
-              id="tab-planner"
-              onClick={() => setActiveTab('planner')}
-              className={cn(
-                'px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer',
-                activeTab === 'planner'
-                  ? 'bg-white text-foreground shadow-xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <BookOpenCheck className="h-3.5 w-3.5" />
-              {isHindi ? 'लेसन प्लान्स' : 'Lesson Plans'}
-            </button>
-            <button
-              type="button"
-              id="tab-diary"
-              onClick={() => setActiveTab('diary')}
-              className={cn(
-                'px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer',
-                activeTab === 'diary'
-                  ? 'bg-white text-foreground shadow-xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <NotebookPen className="h-3.5 w-3.5" />
-              {isHindi ? 'टीचिंग डायरी' : 'Teaching Diary'}
-            </button>
-            <button
-              type="button"
-              id="tab-notes"
-              onClick={() => setActiveTab('notes')}
-              className={cn(
-                'px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer',
-                activeTab === 'notes'
-                  ? 'bg-white text-foreground shadow-xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <FileText className="h-3.5 w-3.5" />
-              {isHindi ? 'नोट्स' : 'Notes'}
-            </button>
-            <button
-              type="button"
-              id="tab-live"
-              onClick={() => setActiveTab('live')}
-              className={cn(
-                'px-3.5 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-2 cursor-pointer',
-                activeTab === 'live'
-                  ? 'bg-white text-foreground shadow-xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <Video className="h-3.5 w-3.5" />
-              {isHindi ? 'लाइव क्लासेज' : 'Live Classes'}
-            </button>
-          </div>
+          <VFTabs
+            variant="pills"
+            activeTabId={activeTab}
+            onTabChange={(id) => setActiveTab(id as 'planner' | 'diary' | 'notes' | 'live')}
+            items={[
+              {
+                id: 'planner',
+                buttonId: 'tab-planner',
+                label: isHindi ? 'लेसन प्लान्स' : 'Lesson Plans',
+                icon: <BookOpenCheck className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'diary',
+                buttonId: 'tab-diary',
+                label: isHindi ? 'टीचिंग डायरी' : 'Teaching Diary',
+                icon: <NotebookPen className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'notes',
+                buttonId: 'tab-notes',
+                label: isHindi ? 'नोट्स' : 'Notes',
+                icon: <FileText className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'live',
+                buttonId: 'tab-live',
+                label: isHindi ? 'लाइव क्लासेज' : 'Live Classes',
+                icon: <Video className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -868,23 +842,17 @@ function TeachingPage() {
                       </div>
 
                       <div className="flex items-center justify-between gap-2 flex-wrap pt-3 border-t border-border/80">
-                        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-[4px] border border-border/80">
-                          {(['Upcoming', 'In Progress', 'Completed'] as const).map((st) => (
-                            <button
-                              key={st}
-                              type="button"
-                              onClick={() => handleUpdatePlanStatus(activePlan, st)}
-                              className={cn(
-                                'px-2.5 py-1 text-xs font-bold rounded-[3px] transition-colors cursor-pointer',
-                                activePlan.status === st
-                                  ? 'bg-white text-foreground shadow-xs border border-border'
-                                  : 'text-muted-foreground hover:text-foreground'
-                              )}
-                            >
-                              {st}
-                            </button>
-                          ))}
-                        </div>
+                        <VFTabs
+                          variant="pills"
+                          activeTabId={activePlan.status}
+                          onTabChange={(id) =>
+                            handleUpdatePlanStatus(activePlan, id as LessonPlanItem['status'])
+                          }
+                          items={(['Upcoming', 'In Progress', 'Completed'] as const).map((st) => ({
+                            id: st,
+                            label: st,
+                          }))}
+                        />
 
                         <VFButton
                           size="sm"

@@ -14,8 +14,8 @@ import {
   VFPageToolbar,
   VFSearchBar,
   VFSelect,
+  VFTabs,
   VFTextarea,
-  cn,
 } from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -107,34 +107,23 @@ function CommunicationHub({
       <VFPageToolbar>
         <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
           {!isTeacher && (
-            <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setActiveTab('circulars')}
-                className={cn(
-                  'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
-                  activeTab === 'circulars'
-                    ? 'bg-white text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Megaphone className="h-3.5 w-3.5" />
-                <span>{t('Circulars', 'सूचनाएँ')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('delivery-sandbox')}
-                className={cn(
-                  'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
-                  activeTab === 'delivery-sandbox'
-                    ? 'bg-white text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <BellRing className="h-3.5 w-3.5" />
-                <span>{t('Alerts & Retries', 'अलर्ट व पुनः प्रयास')}</span>
-              </button>
-            </div>
+            <VFTabs
+              variant="pills"
+              activeTabId={activeTab}
+              onTabChange={(id) => setActiveTab(id as 'circulars' | 'delivery-sandbox')}
+              items={[
+                {
+                  id: 'circulars',
+                  label: t('Circulars', 'सूचनाएँ'),
+                  icon: <Megaphone className="h-3.5 w-3.5" />,
+                },
+                {
+                  id: 'delivery-sandbox',
+                  label: t('Alerts & Retries', 'अलर्ट व पुनः प्रयास'),
+                  icon: <BellRing className="h-3.5 w-3.5" />,
+                },
+              ]}
+            />
           )}
 
           {(isTeacher || activeTab === 'circulars') && (

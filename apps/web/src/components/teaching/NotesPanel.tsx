@@ -8,8 +8,8 @@ import {
   VFEmptyState,
   VFInput,
   VFSelect,
+  VFTabs,
   VFTextarea,
-  cn,
 } from '@vidyafloww/ui';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
@@ -726,40 +726,26 @@ export function NotesPanel({
       >
         <form onSubmit={handleSaveNote} className="space-y-3.5">
           {/* Mode Toggle */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-[4px] border border-border/80 w-fit">
-            <button
-              type="button"
-              onClick={() => {
-                setDrawerMode('create');
-                setFormError(null);
-              }}
-              className={cn(
-                'px-3 py-1.5 text-xs font-bold rounded-[3px] flex items-center gap-1.5 cursor-pointer transition-colors',
-                drawerMode === 'create'
-                  ? 'bg-white text-foreground shadow-xs border border-border'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <FilePlus2 className="h-3.5 w-3.5" />
-              {t('Create & Format PDF', 'नोट्स बनाकर PDF')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDrawerMode('upload');
-                setFormError(null);
-              }}
-              className={cn(
-                'px-3 py-1.5 text-xs font-bold rounded-[3px] flex items-center gap-1.5 cursor-pointer transition-colors',
-                drawerMode === 'upload'
-                  ? 'bg-white text-foreground shadow-xs border border-border'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              {t('Upload PDF / Link', 'PDF अपलोड / लिंक')}
-            </button>
-          </div>
+          <VFTabs
+            variant="pills"
+            activeTabId={drawerMode}
+            onTabChange={(id) => {
+              setDrawerMode(id as 'create' | 'upload');
+              setFormError(null);
+            }}
+            items={[
+              {
+                id: 'create',
+                label: t('Create & Format PDF', 'नोट्स बनाकर PDF'),
+                icon: <FilePlus2 />,
+              },
+              {
+                id: 'upload',
+                label: t('Upload PDF / Link', 'PDF अपलोड / लिंक'),
+                icon: <Upload />,
+              },
+            ]}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="sm:col-span-2">

@@ -13,8 +13,8 @@ import {
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
+  VFTabs,
   VFTextarea,
-  cn,
 } from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -61,34 +61,23 @@ function MessagesWorkspace({ scope, userType }: { scope: string; userType: strin
       <VFPageToolbar>
         <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
           {canUseInbox && (
-            <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setActiveTab('inbox')}
-                className={cn(
-                  'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
-                  resolvedTab === 'inbox'
-                    ? 'bg-white text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Mail className="h-3.5 w-3.5" />
-                <span>{t('Inbox', 'इनबॉक्स')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('preferences')}
-                className={cn(
-                  'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
-                  resolvedTab === 'preferences'
-                    ? 'bg-white text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Bell className="h-3.5 w-3.5" />
-                <span>{t('Preferences', 'प्राथमिकताएँ')}</span>
-              </button>
-            </div>
+            <VFTabs
+              variant="pills"
+              activeTabId={resolvedTab}
+              onTabChange={(id) => setActiveTab(id as 'inbox' | 'preferences')}
+              items={[
+                {
+                  id: 'inbox',
+                  label: t('Inbox', 'इनबॉक्स'),
+                  icon: <Mail className="h-3.5 w-3.5" />,
+                },
+                {
+                  id: 'preferences',
+                  label: t('Preferences', 'प्राथमिकताएँ'),
+                  icon: <Bell className="h-3.5 w-3.5" />,
+                },
+              ]}
+            />
           )}
 
           {resolvedTab === 'inbox' && (

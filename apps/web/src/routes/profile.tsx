@@ -9,6 +9,7 @@ import {
   VFEmptyState,
   VFPageContainer,
   VFPageToolbar,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -175,7 +176,7 @@ function ProfilePage() {
   const branchCode = staffProfile?.branch_code || activeBranch?.code || '';
   const branchCity = staffProfile?.branch_city || activeBranch?.city || schoolProfile.city || '';
 
-  const tabs: Array<{ id: ProfileTab; label: string; icon: React.ReactNode }> = [
+  const tabs: Array<{ id: ProfileTab; label: string; icon: React.ReactNode; badge?: number }> = [
     {
       id: 'profile',
       label: tr('Profile', 'प्रोफ़ाइल'),
@@ -192,6 +193,7 @@ function ProfilePage() {
             id: 'salary' as ProfileTab,
             label: tr('My Salary', 'मेरा वेतन'),
             icon: <Wallet className="h-3.5 w-3.5" />,
+            badge: payslips.length > 0 ? payslips.length : undefined,
           },
         ]
       : []),
@@ -252,32 +254,12 @@ function ProfilePage() {
   return (
     <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
-          {tabs.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap',
-                  active
-                    ? 'bg-white text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-                {tab.id === 'salary' && payslips.length > 0 && (
-                  <span className="ml-0.5 rounded-[3px] bg-slate-100 px-1.5 py-0.2 text-[10px] font-mono text-foreground">
-                    {payslips.length}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <VFTabs
+          variant="pills"
+          activeTabId={activeTab}
+          onTabChange={(id) => setActiveTab(id as ProfileTab)}
+          items={tabs}
+        />
         {isStaffMember && (
           <VFButton
             variant="outline"

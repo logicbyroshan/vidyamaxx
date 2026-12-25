@@ -22,6 +22,7 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
+  VFTabs,
   VFTextarea,
   cn,
 } from '@vidyafloww/ui';
@@ -807,33 +808,16 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
     <VFPageContainer className="overflow-hidden">
       {/* Unified h-8 Toolbar */}
       <VFPageToolbar>
-        <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
-          {(
-            [
-              { id: 'records', label: tr('Report Cards', 'रिपोर्ट कार्ड'), icon: FileSpreadsheet },
-              { id: 'template', label: tr('Template Form', 'टेम्पलेट फ़ॉर्म'), icon: LayoutTemplate },
-              { id: 'bulk', label: tr('Sync / Import', 'सिंक / इम्पोर्ट'), icon: Layers },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={cn(
-                  'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
-                  tab === item.id
-                    ? 'bg-white text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <VFTabs
+          variant="pills"
+          activeTabId={tab}
+          onTabChange={(id) => setTab(id as 'records' | 'template' | 'bulk')}
+          items={[
+            { id: 'records', label: tr('Report Cards', 'रिपोर्ट कार्ड'), icon: <FileSpreadsheet className="h-3.5 w-3.5" /> },
+            { id: 'template', label: tr('Template Form', 'टेम्पलेट फ़ॉर्म'), icon: <LayoutTemplate className="h-3.5 w-3.5" /> },
+            { id: 'bulk', label: tr('Sync / Import', 'सिंक / इम्पोर्ट'), icon: <Layers className="h-3.5 w-3.5" /> },
+          ]}
+        />
 
         {tab === 'records' && (
           <div className="flex items-center gap-2 flex-wrap">

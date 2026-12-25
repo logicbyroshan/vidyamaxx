@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer, VFSelect, VFStatCard } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFPageContainer, VFSelect, VFStatCard, VFTabs } from '@vidyafloww/ui';
 import { BookOpenCheck, CalendarCheck, GraduationCap, IndianRupee, LayoutDashboard, MessageSquare } from 'lucide-react';
 import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
 import { FamilyExamSeatsPanel } from '../components/examinations/FamilyExamSeatsPanel';
@@ -96,40 +96,24 @@ export function FamilyDashboard() {
   return (
     <VFPageContainer className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          role="tablist"
+        <VFTabs
+          variant="pills"
           aria-label={hi ? 'पोर्टल अनुभाग' : 'Portal sections'}
-          className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-card p-0.5 h-8"
-        >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'overview'}
-              onClick={() => setActiveTab('overview')}
-              className={`h-full px-3 text-xs font-bold rounded-[3px] transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'overview'
-                  ? 'bg-muted text-foreground border border-border/70'
-                  : 'text-muted-foreground hover:text-foreground border border-transparent'
-              }`}
-            >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              <span>{hi ? 'अवलोकन' : 'Overview'}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'discussions'}
-              onClick={() => setActiveTab('discussions')}
-              className={`h-full px-3 text-xs font-bold rounded-[3px] transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'discussions'
-                  ? 'bg-muted text-foreground border border-border/70'
-                  : 'text-muted-foreground hover:text-foreground border border-transparent'
-              }`}
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              <span>{hi ? 'चर्चा मंच' : 'Discussion Board'}</span>
-            </button>
-          </div>
+          activeTabId={activeTab}
+          onTabChange={(id) => setActiveTab(id as 'overview' | 'discussions')}
+          items={[
+            {
+              id: 'overview',
+              label: hi ? 'अवलोकन' : 'Overview',
+              icon: <LayoutDashboard />,
+            },
+            {
+              id: 'discussions',
+              label: hi ? 'चर्चा मंच' : 'Discussion Board',
+              icon: <MessageSquare />,
+            },
+          ]}
+        />
         <div className="flex items-center gap-2">
           {activeTab === 'overview' && data && data.children.length > 1 && (
             <VFSelect

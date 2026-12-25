@@ -6,6 +6,7 @@ import {
   VFInput,
   VFSearchBar,
   VFSelect,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -492,29 +493,17 @@ export function DiagramLibraryDrawer({
       bodyClassName="p-4 space-y-3"
     >
       {/* Mode Switcher */}
-      <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-[4px] border border-border/80 flex-wrap">
-        {([
-          { id: 'library', label: t('Library', 'लाइब्रेरी'), icon: <Shapes className="h-3.5 w-3.5" /> },
-          { id: 'create', label: t('Create Math Shape', 'आकृति बनाएँ'), icon: <ImagePlus className="h-3.5 w-3.5" /> },
-          { id: 'upload', label: t('Import File', 'फ़ाइल अपलोड'), icon: <Upload className="h-3.5 w-3.5" /> },
-          { id: 'search', label: t('Web Search (Optional)', 'ऑनलाइन खोज'), icon: <Search className="h-3.5 w-3.5" /> },
-        ] as const).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={cn(
-              'px-3 py-1.5 text-xs font-bold rounded-[3px] flex items-center gap-1.5 cursor-pointer transition-colors',
-              tab === item.id
-                ? 'bg-white text-foreground border border-border shadow-xs'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {item.icon}
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <VFTabs
+        variant="pills"
+        activeTabId={tab}
+        onTabChange={(id) => setTab(id as 'library' | 'create' | 'upload' | 'search')}
+        items={[
+          { id: 'library', label: t('Library', 'लाइब्रेरी'), icon: <Shapes /> },
+          { id: 'create', label: t('Create Math Shape', 'आकृति बनाएँ'), icon: <ImagePlus /> },
+          { id: 'upload', label: t('Import File', 'फ़ाइल अपलोड'), icon: <Upload /> },
+          { id: 'search', label: t('Web Search (Optional)', 'ऑनलाइन खोज'), icon: <Search /> },
+        ]}
+      />
 
       {/* 1. Built-in Common Diagrams Library */}
       {tab === 'library' && (
