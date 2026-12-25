@@ -100,6 +100,15 @@ Meaningful architectural and engineering decisions supported by the codebase, do
 
 ---
 
+### Decision 13: Single Unified Local Dev Institution Dataset
+* **Date**: 2026-12-25
+* **Decision**: Standardize all local development and manual testing on one single unified institutional dataset seeded by `python apps/backend/manage.py seed_foundation --dev-password "<local-password>"` (covering all role tiers and all domain modules), rather than mixing multiple competing seed fixtures in the local dev SQLite database.
+* **Reason**: Mixing `seed_foundation` and isolated test fixtures created conflicting school contexts and duplicate user lists during local testing. Keeping `seed_browser_acceptance` isolated strictly for ephemeral pytest runs ensures local dev/QA operates against one cohesive institution without credential sprawl.
+* **Impact**: Never run `seed_browser_acceptance` against the shared local dev database or invent ad-hoc user accounts when `seed_foundation` already covers every role; always apply dev passwords exclusively at runtime via `--dev-password` CLI argument and never store credentials in any tracked file.
+
+
+---
+
 ### Decision 13: Strict Role-Scoped Workspaces (Teacher vs. Executive) & Self-Scoped Staff Payroll
 * **Date**: 2026-12-22
 * **Decision**: Enforce strict separation of sidebar/route workspaces in `packages/constants/src/roles.ts` (`ROUTE_ACCESS_RULES`) so switching between `STAFF` (Teacher) and `SCHOOL_EXECUTIVE` (Executive) exposes only: (1) common shared modules, and (2) modules unique to that role.
