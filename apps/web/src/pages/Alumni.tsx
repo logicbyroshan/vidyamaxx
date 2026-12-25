@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
 import {
+  VFBadge,
   VFButton,
   VFConfirmDialog,
   VFDataTable,
@@ -18,6 +19,7 @@ import { Plus } from 'lucide-react';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { AlumniJobs } from './alumni/AlumniJobs';
+import { AlumniSelfServicePanel } from './alumni/AlumniSelfServicePanel';
 
 const outcomes = {
   unknown: ['Unknown', 'अज्ञात'],
@@ -34,6 +36,10 @@ type Row = {
   outcome: keyof typeof outcomes;
   organization: string;
   position: string;
+  is_verified?: boolean;
+  verified_user_id?: string | null;
+  verified_user_email?: string | null;
+  identity_verified_at?: string | null;
 };
 const url = '/api/v1/students/alumni/';
 
@@ -43,7 +49,11 @@ export default function Alumni() {
   const branch = useGlobalStore((s) => s.activeBranchId);
   const [register, setRegister] = useState('directory');
   const scope = [member?.id, member?.school_id, branch].join('/');
-  if (!member?.school_id || member.user_type !== 'SCHOOL_ADMIN') return null;
+  if (!member?.school_id) return null;
+
+  if (member.user_type !== 'SCHOOL_ADMIN') {
+    return <AlumniSelfServicePanel key={scope} scope={scope} />;
+  }
 
   const selector = (
     <VFSelect
@@ -54,9 +64,13 @@ export default function Alumni() {
       options={[
         { value: 'directory', label: hi ? 'पूर्व छात्र निर्देशिका' : 'Alumni directory' },
         { value: 'jobs', label: hi ? 'नौकरियाँ और आवेदन' : 'Jobs and applications' },
+        { value: 'self-service', label: hi ? 'स्व-सेवा दृश्य' : 'Self-service view' },
       ]}
     />
   );
+  if (register === 'self-service') {
+    return <AlumniSelfServicePanel key={scope} scope={scope} selector={selector} />;
+  }
   return register === 'jobs' ? (
     <AlumniJobs key={scope} scope={scope} hasBranch={Boolean(branch)} selector={selector} />
   ) : (
@@ -72,6 +86,10 @@ function Directory({ scope, selector }: { scope: string; selector: ReactNode }) 
   const [graduatedOn, setGraduatedOn] = useState('');
   const [graduation, setGraduation] = useState<Record<string, FormDataEntryValue> | null>(null);
   const [validation, setValidation] = useState('');
+  const [identityTarget, setIdentityTarget] = useState<Row | null>(null);
+  const [identityEmail, setIdentityEmail] = useState('');
+  const [identityValidation, setIdentityValidation] = useState('');
+  const [revokeTarget, setRevokeTarget] = useState<Row | null>(null);
   const cache = useQueryClient();
   const queryKey = ['alumni', scope];
   const list = useQuery({
@@ -88,6 +106,26 @@ function Directory({ scope, selector }: { scope: string; selector: ReactNode }) 
     },
     onSuccess: async () => {
       setDraft(null);
+      await cache.invalidateQueries({ queryKey });
+    },
+  });
+  const verifyIdentity = useMutation({
+    mutationFn: async ({ id, email }: { id: string; email: string }) => {
+      await apiClient.post(`${url}${id}/verify-identity/`, { email });
+    },
+    onSuccess: async () => {
+      setIdentityTarget(null);
+      setIdentityEmail('');
+      await cache.invalidateQueries({ queryKey });
+    },
+  });
+  const revokeIdentity = useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`${url}${id}/revoke-identity/`);
+    },
+    onSuccess: async () => {
+      setRevokeTarget(null);
+      setIdentityTarget(null);
       await cache.invalidateQueries({ queryKey });
     },
   });
@@ -159,13 +197,37 @@ function Directory({ scope, selector }: { scope: string; selector: ReactNode }) 
       cell: (row) => row.position || '—',
     },
     {
+      header: t('Identity', 'पहचान'),
+      accessorKey: 'is_verified',
+      cell: (row) => (
+        <VFBadge variant={row.is_verified ? 'success' : 'outline'} className="rounded-[4px]">
+          {row.is_verified ? t('Verified', 'सत्यापित') : t('Unverified', 'असत्यापित')}
+        </VFBadge>
+      ),
+    },
+    {
       header: t('Action', 'कार्रवाई'),
       accessorKey: 'actions',
       align: 'right',
       cell: (row) => (
-        <VFButton size="sm" variant="outline" onClick={() => open(row)}>
-          {t('Edit outcome', 'स्थिति बदलें')}
-        </VFButton>
+        <div className="flex justify-end gap-1.5">
+          <VFButton
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              verifyIdentity.reset();
+              revokeIdentity.reset();
+              setIdentityValidation('');
+              setIdentityEmail(row.verified_user_email ?? '');
+              setIdentityTarget(row);
+            }}
+          >
+            {row.is_verified ? t('Manage identity', 'पहचान प्रबंधित करें') : t('Verify identity', 'पहचान सत्यापित करें')}
+          </VFButton>
+          <VFButton size="sm" variant="outline" onClick={() => open(row)}>
+            {t('Edit outcome', 'स्थिति बदलें')}
+          </VFButton>
+        </div>
       ),
     },
   ];
@@ -329,6 +391,165 @@ function Directory({ scope, selector }: { scope: string; selector: ReactNode }) 
           if (!graduation || save.isPending) return;
           save.mutate({ data: graduation });
           setGraduation(null);
+        }}
+      />
+      <VFDrawer
+        isOpen={Boolean(identityTarget)}
+        onClose={() => {
+          if (!verifyIdentity.isPending && !revokeIdentity.isPending) setIdentityTarget(null);
+        }}
+        title={
+          identityTarget?.is_verified
+            ? t('Manage graduate identity', 'पूर्व छात्र पहचान प्रबंधित करें')
+            : t('Verify graduate identity', 'पूर्व छात्र पहचान सत्यापित करें')
+        }
+        description={
+          identityTarget ? `${identityTarget.full_name} · ${identityTarget.admission_number}` : undefined
+        }
+        footerActions={
+          identityTarget?.is_verified ? (
+            <>
+              <VFButton
+                size="sm"
+                variant="outline"
+                disabled={revokeIdentity.isPending}
+                onClick={() => setIdentityTarget(null)}
+              >
+                {cancel}
+              </VFButton>
+              <VFButton
+                size="sm"
+                variant="danger"
+                disabled={revokeIdentity.isPending}
+                onClick={() => {
+                  revokeIdentity.reset();
+                  setRevokeTarget(identityTarget);
+                }}
+              >
+                {t('Revoke verification', 'सत्यापन रद्द करें')}
+              </VFButton>
+            </>
+          ) : (
+            <>
+              <VFButton
+                size="sm"
+                variant="outline"
+                disabled={verifyIdentity.isPending}
+                onClick={() => setIdentityTarget(null)}
+              >
+                {cancel}
+              </VFButton>
+              <VFButton
+                size="sm"
+                type="submit"
+                form="alumni-identity-form"
+                isLoading={verifyIdentity.isPending}
+              >
+                {t('Verify identity', 'पहचान सत्यापित करें')}
+              </VFButton>
+            </>
+          )
+        }
+      >
+        {identityTarget &&
+          (identityTarget.is_verified ? (
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center gap-2">
+                <VFBadge variant="success" className="rounded-[4px]">
+                  {t('Verified', 'सत्यापित')}
+                </VFBadge>
+                <span className="text-muted-foreground">
+                  {identityTarget.identity_verified_at
+                    ? new Date(identityTarget.identity_verified_at).toLocaleDateString()
+                    : ''}
+                </span>
+              </div>
+              <div>
+                <div className="text-xs font-medium text-muted-foreground">
+                  {t('Linked account email', 'जुड़ा हुआ खाता ईमेल')}
+                </div>
+                <div className="font-medium">{identityTarget.verified_user_email || '—'}</div>
+              </div>
+              <p className="rounded-[4px] border border-border bg-muted/40 p-2.5 text-xs text-muted-foreground">
+                {t(
+                  'Revoking verification removes this user’s self-service access to same-school jobs and applications.',
+                  'सत्यापन रद्द करने पर इस उपयोगकर्ता की स्व-सेवा पहुँच हट जाएगी।',
+                )}
+              </p>
+            </div>
+          ) : (
+            <form
+              id="alumni-identity-form"
+              className="space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const trimmed = identityEmail.trim();
+                if (!trimmed) {
+                  setIdentityValidation(
+                    t('Enter the graduate’s account email.', 'पूर्व छात्र के खाते का ईमेल दर्ज करें।'),
+                  );
+                  return;
+                }
+                setIdentityValidation('');
+                verifyIdentity.mutate({ id: identityTarget.id, email: trimmed });
+              }}
+            >
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'Enter the email of an active member account in this school to link and verify this graduate’s self-service identity.',
+                  'इस पूर्व छात्र की स्व-सेवा पहचान सत्यापित करने के लिए इस विद्यालय के सक्रिय सदस्य खाते का ईमेल दर्ज करें।',
+                )}
+              </p>
+              <VFInput
+                label={t('Account email', 'खाता ईमेल')}
+                type="email"
+                required
+                value={identityEmail}
+                onChange={(e) => setIdentityEmail(e.target.value)}
+                placeholder="graduate@school.edu"
+              />
+              {(identityValidation || verifyIdentity.isError) && (
+                <p role="alert" className="text-sm text-destructive">
+                  {identityValidation ||
+                    t(
+                      'Could not verify identity. Ensure the user has an active membership in this school and is not already linked to another graduate.',
+                      'पहचान सत्यापित नहीं हो सकी। सुनिश्चित करें कि उपयोगकर्ता इस विद्यालय का सक्रिय सदस्य है और किसी अन्य पूर्व छात्र से जुड़ा नहीं है।',
+                    )}
+                </p>
+              )}
+            </form>
+          ))}
+      </VFDrawer>
+      <VFConfirmDialog
+        isOpen={Boolean(revokeTarget)}
+        title={t('Revoke graduate verification?', 'पूर्व छात्र सत्यापन रद्द करें?')}
+        description={
+          revokeIdentity.isError
+            ? t(
+                'Could not revoke verification. Refresh and try again.',
+                'सत्यापन रद्द नहीं हो सका। रीफ़्रेश करके फिर कोशिश करें।',
+              )
+            : revokeTarget
+              ? t(
+                  `Remove verified self-service access for ${revokeTarget.full_name} (${revokeTarget.verified_user_email ?? ''}).`,
+                  `${revokeTarget.full_name} (${revokeTarget.verified_user_email ?? ''}) की सत्यापित स्व-सेवा पहुँच हटाएँ।`,
+                )
+              : ''
+        }
+        confirmLabel={t('Revoke verification', 'सत्यापन रद्द करें')}
+        cancelLabel={cancel}
+        variant="warning"
+        isLoading={revokeIdentity.isPending}
+        onClose={() => {
+          if (!revokeIdentity.isPending) {
+            setRevokeTarget(null);
+            revokeIdentity.reset();
+          }
+        }}
+        onConfirm={() => {
+          if (revokeTarget && !revokeIdentity.isPending) {
+            revokeIdentity.mutate(revokeTarget.id);
+          }
         }}
       />
     </VFPageContainer>

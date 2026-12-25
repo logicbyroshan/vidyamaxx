@@ -221,6 +221,30 @@ class AlumniRecord(TenantScopedModel):
     outcome = models.CharField(max_length=16, choices=Outcome.choices, default=Outcome.UNKNOWN)
     organization = models.CharField(max_length=150, blank=True)
     position = models.CharField(max_length=120, blank=True)
+    verified_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="alumni_profiles",
+    )
+    identity_verified_at = models.DateTimeField(null=True, blank=True)
+    identity_verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="verified_alumni_records",
+    )
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "verified_user"],
+                condition=models.Q(verified_user__isnull=False),
+                name="uq_alumni_verified_user_per_school",
+            ),
+        ]
 
 
 class AlumniJob(TenantScopedModel):

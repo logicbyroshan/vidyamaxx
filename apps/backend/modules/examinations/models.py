@@ -3,6 +3,7 @@ VidyaFloww Examination Cycles & Lockable Student Marks Ledger Models
 """
 
 from decimal import Decimal
+from django.conf import settings
 from django.db import models
 from django.db.models.functions import Lower
 from common.models import TenantScopedModel
@@ -146,6 +147,15 @@ class ExamSeatingPlan(TenantScopedModel):
     sitting = models.CharField(max_length=12, choices=Sitting.choices)
     room = models.CharField(max_length=80)
     capacity = models.PositiveSmallIntegerField()
+    is_published = models.BooleanField(default=False, db_index=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="published_seating_plans",
+    )
 
     class Meta:
         db_table = "exams_seating_plan"

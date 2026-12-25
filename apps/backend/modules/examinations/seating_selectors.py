@@ -1,9 +1,10 @@
 from django.db.models import Count, Q
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from core.users.models import UserType
 from modules.students.models import Student
 
-from .models import ExamSeatingPlan, ExaminationCycle
+from .models import ExamSeat, ExamSeatingPlan, ExaminationCycle
 
 
 def seating_scope(request):
@@ -34,3 +35,40 @@ def seating_students(scope, cycle):
     if cycle.academic_session_id:
         students = students.filter(current_academic_session_id=cycle.academic_session_id)
     return students
+
+
+def family_exam_seats(request):
+    role = getattr(getattr(request, "membership", None), "user_type", None)
+    if role not in (UserType.STUDENT, UserType.PARENT):
+        raise PermissionDenied("Only student and parent accounts can access family exam seats.")
+
+    school = request.school
+    branch = getattr(request, "branch", None)
+
+    if role == UserType.STUDENT:
+        students = Student.objects.for_school(school.pk).filter(
+            user=request.user,
+            status=Student.Status.ACTIVE,
+        )
+    else:
+        students = Student.objects.for_school(school.pk).filter(
+            status=Student.Status.ACTIVE,
+            guardian_links__school=school,
+            guardian_links__guardian__user=request.user,
+        ).distinct()
+    if branch is not None:
+        students = students.filter(branch=branch)
+    student_ids = list(students.values_list("id", flat=True))
+
+    if not student_ids:
+        return ExamSeat.objects.none()
+
+    qs = ExamSeat.objects.filter(
+        school=school,
+        student_id__in=student_ids,
+        plan__is_published=True,
+    ).select_related("plan", "plan__examination", "student")
+    if branch is not None:
+        qs = qs.filter(branch=branch, plan__branch=branch)
+
+    return qs.order_by("plan__exam_date", "plan__sitting", "plan__room", "number")

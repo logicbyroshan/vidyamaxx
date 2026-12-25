@@ -5,11 +5,11 @@
 | Area | Implemented and exercised | Open verification or scope |
 | --- | --- | --- |
 | Restricted plans | All seven browser roles opened an allowed page and were denied direct Finance access on a synthetic restricted plan. A dual-role teacher retained the selected membership after reload. API checks cover dashboard and statistics aggregates, reports and AI source domains, student ID cards and delivery management | Repeat critical paths on production-like hosts and verify integrations with real providers |
-| Exam seating | Principal assigned a student to a room and reopened the saved seat plan after reload | Family seat publication and notifications |
-| Transport | Principal started and ended a trip, recorded a manual location, and reopened the history after reload. Route stops and schedules are server-backed | Review old browser-local route details separately. Continuous hardware GPS, provider sandbox, and family pickup alerts remain open |
-| Alumni jobs | Principal posted a job and reopened it after reload. API tests cover application creation and status decisions | Alumni self-service and signed-in application acceptance |
+| Exam seating | Principal assigned a student to a room, reopened the saved seat plan after reload, and can explicitly publish or unpublish plans with confirmation dialogs and audit events. Family portal (`FamilyExamSeatsPanel`) shows only published seats: students see only their own seat; parents see only linked children | Repeat publish/unpublish checks against real staging hosts |
+| Transport | Principal started and ended a trip, recorded manual or opt-in Browser GPS (`BROWSER_GPS`) locations, enabled or revoked live tracking, recorded deduplicated pickup events, and reopened history after reload. Family portal (`TransportFamilyLivePanel`) shows only active, enabled, unrevoked trips for linked students with local consent-aware simulated in-app alerts | External GPS hardware devices, live SMS/email/WhatsApp provider sandboxes, and old browser-local route details remain open |
+| Alumni jobs | Principal posted a job, reopened it after reload, and can verify or revoke graduate user identity per school. Verified alumni self-service allows browsing same-school open jobs, applying, viewing only their own applications, and withdrawing | Repeat full multi-role alumni flow on staging hosts |
 
-Apply the Examinations, Students and Transport migrations for these workflows. For isolated local acceptance, use the existing [browser runbook](browser-acceptance-runbook.md) with `seed_browser_acceptance --restricted-plan`.
+Apply the Examinations (`0005_seating_publication`), Students (`0004_alumni_verification`) and Transport (`0006_live_tracking_and_pickup_alerts`) migrations for these workflows. For isolated local acceptance, use the existing [browser runbook](browser-acceptance-runbook.md) with `seed_browser_acceptance --restricted-plan`.
 
 ## Portal workflow and licensing update
 

@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiClient } from '@vidyafloww/api';
 import {
+  VFBadge,
   VFButton,
   VFCheckbox,
   VFConfirmDialog,
@@ -25,6 +26,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { useGlobalStore } from '../../stores/globalStore';
 
 const endpoint = '/api/v1/examinations/seating/';
+const publishEndpoint = '/api/v1/examinations/seating-plans/';
 const pageSize = 25;
 
 type Sitting = 'morning' | 'afternoon';
@@ -46,6 +48,8 @@ type Plan = {
   room: string;
   capacity: number;
   assigned_count: number;
+  is_published: boolean;
+  published_at: string | null;
   updated_at: string;
 };
 type Detail = Plan & { seats: { number: number; student: Student }[] };
@@ -117,6 +121,7 @@ export function ExamSeatingWorkspace({ tabs }: { tabs: ReactNode }) {
     { mode: 'create' } | { mode: 'view' | 'edit'; plan: Plan } | null
   >(null);
   const [remove, setRemove] = useState<Plan | null>(null);
+  const [publishTarget, setPublishTarget] = useState<{ plan: Plan; publish: boolean } | null>(null);
   const queryKey = [endpoint, membership?.id, branch];
   const activePlan = drawer && drawer.mode !== 'create' ? drawer.plan : null;
   const register = useQuery({
@@ -150,6 +155,41 @@ export function ExamSeatingWorkspace({ tabs }: { tabs: ReactNode }) {
     onError: () =>
       toast.error(t('Could not delete the seating plan.', 'बैठक योजना हटाई नहीं जा सकी।')),
   });
+  const publication = useMutation({
+    mutationFn: ({ plan, publish }: { plan: Plan; publish: boolean }) =>
+      apiClient.post<Detail>(
+        `${publishEndpoint}${plan.id}/${publish ? 'publish' : 'unpublish'}/`,
+      ),
+    onSuccess: async (response, variables) => {
+      setPublishTarget(null);
+      setDrawer((current) =>
+        current && current.mode === 'view' && current.plan.id === variables.plan.id
+          ? { mode: 'view', plan: response.data }
+          : current,
+      );
+      await queryClient.invalidateQueries({ queryKey });
+      toast.success(
+        variables.publish
+          ? t('Seating plan published to families.', 'बैठक योजना परिवारों के लिए प्रकाशित की गई।')
+          : t('Seating plan moved back to draft.', 'बैठक योजना वापस ड्राफ्ट में रखी गई।'),
+      );
+    },
+    onError: (error, variables) => {
+      const msg =
+        error instanceof ApiError && error.message
+          ? error.message
+          : variables.publish
+            ? t(
+                'Could not publish the seating plan. Ensure at least one seat is assigned.',
+                'बैठक योजना प्रकाशित नहीं की जा सकी। सुनिश्चित करें कि कम से कम एक सीट आवंटित है।',
+              )
+            : t(
+                'Could not unpublish the seating plan.',
+                'बैठक योजना का प्रकाशन रद्द नहीं किया जा सका।',
+              );
+      toast.error(msg);
+    },
+  });
 
   if (!branch)
     return (
@@ -176,12 +216,33 @@ export function ExamSeatingWorkspace({ tabs }: { tabs: ReactNode }) {
       cell: (row) => `${row.assigned_count} / ${row.capacity}`,
     },
     {
+      accessorKey: 'is_published',
+      header: t('Status', 'स्थिति'),
+      cell: (row) => (
+        <VFBadge variant={row.is_published ? 'success' : 'default'}>
+          {row.is_published ? t('Published', 'प्रकाशित') : t('Draft', 'ड्राफ्ट')}
+        </VFBadge>
+      ),
+    },
+    {
       accessorKey: 'id',
       header: t('Actions', 'कार्रवाई'),
       cell: (plan) => (
-        <VFButton size="sm" variant="outline" onClick={() => setDrawer({ mode: 'view', plan })}>
-          {t('View seats', 'सीटें देखें')}
-        </VFButton>
+        <div className="flex items-center gap-1.5">
+          <VFButton size="sm" variant="outline" onClick={() => setDrawer({ mode: 'view', plan })}>
+            {t('View seats', 'सीटें देखें')}
+          </VFButton>
+          {canEdit && (
+            <VFButton
+              size="sm"
+              variant={plan.is_published ? 'outline' : 'primary'}
+              disabled={!plan.is_published && plan.assigned_count === 0}
+              onClick={() => setPublishTarget({ plan, publish: !plan.is_published })}
+            >
+              {plan.is_published ? t('Unpublish', 'प्रकाशन रद्द करें') : t('Publish', 'प्रकाशित करें')}
+            </VFButton>
+          )}
+        </div>
       ),
     },
   ];
@@ -265,9 +326,23 @@ export function ExamSeatingWorkspace({ tabs }: { tabs: ReactNode }) {
                 </VFButton>
               )}
               {canEdit && detail.data && (
-                <VFButton size="sm" onClick={() => setDrawer({ mode: 'edit', plan: drawer.plan })}>
-                  {t('Edit plan', 'योजना संपादित करें')}
-                </VFButton>
+                <>
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    disabled={!detail.data.is_published && detail.data.assigned_count === 0}
+                    onClick={() =>
+                      setPublishTarget({ plan: detail.data, publish: !detail.data.is_published })
+                    }
+                  >
+                    {detail.data.is_published
+                      ? t('Unpublish', 'प्रकाशन रद्द करें')
+                      : t('Publish', 'प्रकाशित करें')}
+                  </VFButton>
+                  <VFButton size="sm" onClick={() => setDrawer({ mode: 'edit', plan: drawer.plan })}>
+                    {t('Edit plan', 'योजना संपादित करें')}
+                  </VFButton>
+                </>
               )}
             </>
           }
@@ -277,7 +352,29 @@ export function ExamSeatingWorkspace({ tabs }: { tabs: ReactNode }) {
             <p role="alert">{t('Seats could not be loaded.', 'सीटें लोड नहीं हो सकीं।')}</p>
           )}
           {detail.data && (
-            <VFTable>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 rounded-[4px] border border-border bg-muted/40 px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <VFBadge variant={detail.data.is_published ? 'success' : 'default'}>
+                    {detail.data.is_published ? t('Published', 'प्रकाशित') : t('Draft', 'ड्राफ्ट')}
+                  </VFBadge>
+                  <span className="text-xs text-muted-foreground">
+                    {detail.data.is_published
+                      ? t(
+                          'Visible to linked students and parents.',
+                          'संबंधित विद्यार्थियों और अभिभावकों को दृश्यमान।',
+                        )
+                      : t(
+                          'Hidden from families until published.',
+                          'प्रकाशित होने तक परिवारों से छिपा हुआ।',
+                        )}
+                  </span>
+                </div>
+                <span className="text-xs font-medium text-muted-foreground">
+                  {`${detail.data.assigned_count} / ${detail.data.capacity}`}
+                </span>
+              </div>
+              <VFTable>
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell>{t('Seat', 'सीट')}</VFTableHeaderCell>
@@ -297,6 +394,7 @@ export function ExamSeatingWorkspace({ tabs }: { tabs: ReactNode }) {
                 ))}
               </VFTableBody>
             </VFTable>
+            </div>
           )}
         </VFDrawer>
       )}
@@ -329,6 +427,39 @@ export function ExamSeatingWorkspace({ tabs }: { tabs: ReactNode }) {
         }}
         onConfirm={() => {
           if (remove && !deletion.isPending) deletion.mutate(remove);
+        }}
+      />
+      <VFConfirmDialog
+        isOpen={Boolean(publishTarget)}
+        variant={publishTarget?.publish ? 'primary' : 'warning'}
+        title={
+          publishTarget?.publish
+            ? t('Publish seating plan?', 'बैठक योजना प्रकाशित करें?')
+            : t('Unpublish seating plan?', 'बैठक योजना का प्रकाशन रद्द करें?')
+        }
+        description={
+          publishTarget?.publish
+            ? t(
+                'Linked students and parents will be able to see their own room and seat number.',
+                'संबंधित विद्यार्थी और अभिभावक अपना कक्ष और सीट क्रमांक देख सकेंगे।',
+              )
+            : t(
+                'This room plan will be hidden immediately from students and parents.',
+                'यह कक्ष योजना विद्यार्थियों और अभिभावकों से तुरंत छिपा दी जाएगी।',
+              )
+        }
+        confirmLabel={
+          publishTarget?.publish
+            ? t('Publish plan', 'योजना प्रकाशित करें')
+            : t('Unpublish plan', 'प्रकाशन रद्द करें')
+        }
+        cancelLabel={t('Cancel', 'रद्द करें')}
+        isLoading={publication.isPending}
+        onClose={() => {
+          if (!publication.isPending) setPublishTarget(null);
+        }}
+        onConfirm={() => {
+          if (publishTarget && !publication.isPending) publication.mutate(publishTarget);
         }}
       />
     </section>

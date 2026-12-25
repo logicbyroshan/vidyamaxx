@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from common.exceptions import ConflictError
@@ -71,6 +72,34 @@ def save_seating_plan(scope, actor, data, pk=None):
         for position, student_id in enumerate(student_ids, start=1)
     ])
     _audit_plan(action, plan, actor)
+    return plan
+
+
+@transaction.atomic
+def publish_seating_plan(scope, actor, pk):
+    _lock_branch(scope)
+    plan = get_object_or_404(ExamSeatingPlan.objects.select_for_update().filter(**scope), pk=pk)
+    if not plan.seats.exists():
+        raise ValidationError({"seats": "Cannot publish a seating plan with no assigned seats."})
+    plan.is_published = True
+    plan.published_at = timezone.now()
+    plan.published_by = actor
+    plan.updated_by_id = actor.pk
+    plan.save(update_fields=["is_published", "published_at", "published_by", "updated_by_id", "updated_at"])
+    _audit_plan("SEATING_PLAN_PUBLISHED", plan, actor)
+    return plan
+
+
+@transaction.atomic
+def unpublish_seating_plan(scope, actor, pk):
+    _lock_branch(scope)
+    plan = get_object_or_404(ExamSeatingPlan.objects.select_for_update().filter(**scope), pk=pk)
+    plan.is_published = False
+    plan.published_at = None
+    plan.published_by = None
+    plan.updated_by_id = actor.pk
+    plan.save(update_fields=["is_published", "published_at", "published_by", "updated_by_id", "updated_at"])
+    _audit_plan("SEATING_PLAN_UNPUBLISHED", plan, actor)
     return plan
 
 
