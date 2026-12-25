@@ -492,7 +492,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     const load = async <T,>(id: string, url: string, setRows: (rows: T[]) => void) => {
       try {
         const response = await apiClient.get(url, { params, signal });
-        if (!signal.aborted) setRows(extractApiList<T>(response.data));
+        if (!signal.aborted) setRows(extractApiList<T>(response));
       } catch {
         if (!signal.aborted) {
           setRows([]);

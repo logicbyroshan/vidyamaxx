@@ -29,12 +29,14 @@ function BaseErrorPage({ title, description, icon, actionLabel = "Return Home", 
 }
 
 export function Error401() {
+  const navigate = useNavigate();
   return (
     <BaseErrorPage
       icon={<ShieldAlert className="h-8 w-8 text-warning" />}
       title="401 - Unauthorized Access"
       description="You must be logged in to access this page. Please authenticate and try again."
       actionLabel="Go to Login"
+      onAction={() => navigate({ to: '/login' })}
     />
   );
 }

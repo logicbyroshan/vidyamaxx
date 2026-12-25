@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { AccessDelegationDrawer } from '../components/permissions/AccessDelegationDrawer';
-import { SUBSYSTEMS, getSubsystemUrl, API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeHtml } from '@vidyafloww/utils';
 import JSZip from 'jszip';
@@ -2201,20 +2201,15 @@ function StudentsPage() {
                     </div>
 
                     <div className="flex justify-end">
-                      <VFButton
-                        size="sm"
-                        className="rounded-[4px] font-bold"
-                        rightIcon={<ExternalLink className="h-3.5 w-3.5" />}
-                        onClick={() =>
-                          window.open(
-                            getSubsystemUrl(SUBSYSTEMS.PAYMENTS, `?student=${encodeURIComponent(activeStudent.admNo)}`),
-                            '_blank',
-                            'noopener,noreferrer',
-                          )
-                        }
-                      >
-                        {isHindi ? 'फ़ीस मॉड्यूल खोलें' : 'Open Fees Module'}
-                      </VFButton>
+                      <Link to="/finance">
+                        <VFButton
+                          size="sm"
+                          className="rounded-[4px] font-bold"
+                          rightIcon={<ExternalLink className="h-3.5 w-3.5" />}
+                        >
+                          {isHindi ? 'फ़ीस मॉड्यूल खोलें' : 'Open Fees Module'}
+                        </VFButton>
+                      </Link>
                     </div>
                   </div>
                 );

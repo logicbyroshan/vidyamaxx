@@ -6,6 +6,7 @@ Uses strictly non-sensitive placeholder values (AGENTS.md Rule 6).
 
 from datetime import date, timedelta
 from decimal import Decimal
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
@@ -20,7 +21,7 @@ from core.organizations.models import (
     SubscriptionPlan,
 )
 from core.permissions.models import SecurityPolicy, WorkDivision
-from core.permissions.services import assign_staff_responsibility
+from core.permissions.services import assign_staff_responsibility, set_delegated_teacher_modules
 from core.users.models import Membership, UserType
 from modules.academics.models import (
     AcademicMilestone,
@@ -70,72 +71,69 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         dev_password = options.get("dev_password")
-        admin_user, created = User.objects.get_or_create(
-            email="principal@vidyafloww.edu.in",
-            defaults={
-                "phone": "+919876543210",
-                "full_name": "Dr. Rajesh Sharma",
-                "hindi_name": "डॉ. राजेश शर्मा",
-                "date_of_birth": date(1980, 5, 14),
-                "is_verified": True,
-                "is_active": True,
-                "is_staff": True,
-            },
-        )
-        if dev_password:
-            admin_user.set_password(dev_password)
-            admin_user.save(update_fields=["password"])
-        elif created:
-            admin_user.set_unusable_password()
-            admin_user.save(update_fields=["password"])
+        def upsert_user(email, phone, full_name, hindi_name="", dob=date(1990, 1, 15), is_staff=False):
+            user_obj, was_created = User.objects.get_or_create(
+                email=email,
+                defaults={
+                    "phone": phone,
+                    "full_name": full_name,
+                    "hindi_name": hindi_name,
+                    "date_of_birth": dob,
+                    "is_verified": True,
+                    "is_active": True,
+                    "is_staff": is_staff,
+                },
+            )
+            update_fields = []
+            if user_obj.full_name != full_name:
+                user_obj.full_name = full_name
+                update_fields.append("full_name")
+            if hindi_name and user_obj.hindi_name != hindi_name:
+                user_obj.hindi_name = hindi_name
+                update_fields.append("hindi_name")
+            if dev_password:
+                user_obj.set_password(dev_password)
+                update_fields.append("password")
+            elif was_created:
+                user_obj.set_unusable_password()
+                update_fields.append("password")
+            if not user_obj.is_verified:
+                user_obj.is_verified = True
+                update_fields.append("is_verified")
+            if not user_obj.is_active:
+                user_obj.is_active = True
+                update_fields.append("is_active")
+            if update_fields:
+                user_obj.save(update_fields=update_fields)
+            return user_obj
 
-        staff_user, s_created = User.objects.get_or_create(
-            email="faculty@vidyafloww.edu.in",
-            defaults={
-                "phone": "+919876500001",
-                "full_name": "Ms. Anita Verma",
-                "is_verified": True,
-                "is_active": True,
-            },
+        admin_user = upsert_user(
+            "principal@vidyafloww.edu.in", "+919876543210", "Dr. Rajesh Sharma", "डॉ. राजेश शर्मा", date(1980, 5, 14), is_staff=True
         )
-        if dev_password:
-            staff_user.set_password(dev_password)
-            staff_user.save(update_fields=["password"])
-        elif s_created:
-            staff_user.set_unusable_password()
-            staff_user.save(update_fields=["password"])
-
-        parent_user, p_created = User.objects.get_or_create(
-            email="parent@vidyafloww.edu.in",
-            defaults={
-                "phone": "+919876543211",
-                "full_name": "Vikram Patel",
-                "is_verified": True,
-                "is_active": True,
-            },
+        superadmin_user = upsert_user(
+            "superadmin@vidyafloww.edu.in", "+919876500010", "Arvind Mehta", "अरविंद मेहता", date(1978, 8, 22), is_staff=True
         )
-        if dev_password:
-            parent_user.set_password(dev_password)
-            parent_user.save(update_fields=["password"])
-        elif p_created:
-            parent_user.set_unusable_password()
-            parent_user.save(update_fields=["password"])
-
-        student_user, st_created = User.objects.get_or_create(
-            email="student@vidyafloww.edu.in",
-            defaults={
-                "phone": "+919876543212",
-                "full_name": "Aarav Sharma",
-                "is_verified": True,
-                "is_active": True,
-            },
+        superexec_user = upsert_user(
+            "superexec@vidyafloww.edu.in", "+919876500011", "Neha Kapoor", "नेहा कपूर", date(1985, 3, 19)
         )
-        if dev_password:
-            student_user.set_password(dev_password)
-            student_user.save(update_fields=["password"])
-        elif st_created:
-            student_user.set_unusable_password()
-            student_user.save(update_fields=["password"])
+        school_exec_user = upsert_user(
+            "executive@vidyafloww.edu.in", "+919876500012", "Priya Nair", "प्रिया नायर", date(1986, 7, 9)
+        )
+        staff_user = upsert_user(
+            "faculty@vidyafloww.edu.in", "+919876500001", "Ms. Anita Verma", "सुश्री अनीता वर्मा", date(1989, 11, 12)
+        )
+        staff2_user = upsert_user(
+            "staff@vidyafloww.edu.in", "+919876500002", "Mr. Vikramaditya Singh", "श्री विक्रमादित्य सिंह", date(1991, 2, 18)
+        )
+        parent_user = upsert_user(
+            "parent@vidyafloww.edu.in", "+919876543211", "Vikram Patel", "विक्रम पटेल", date(1982, 4, 3)
+        )
+        student_user = upsert_user(
+            "student@vidyafloww.edu.in", "+919876543212", "Aarav Sharma", "आरव शर्मा", date(2011, 5, 11)
+        )
+        alumni_user = upsert_user(
+            "alumni@vidyafloww.edu.in", "+919876500099", "Riya Mehta", "रिया मेहता", date(2007, 9, 14)
+        )
 
         tenant, _ = CustomerTenant.objects.get_or_create(
             slug="vidyafloww-academy-trust",
@@ -241,11 +239,30 @@ class Command(BaseCommand):
             school=None,
             user_type=UserType.SUPER_ADMIN,
         )
+        Membership.objects.get_or_create(
+            user=superadmin_user,
+            tenant=tenant,
+            school=None,
+            user_type=UserType.SUPER_ADMIN,
+        )
+        Membership.objects.get_or_create(
+            user=superexec_user,
+            tenant=tenant,
+            school=None,
+            user_type=UserType.SUPER_EXECUTIVE,
+        )
         m_school_admin, _ = Membership.objects.get_or_create(
             user=admin_user,
             tenant=tenant,
             school=school,
             user_type=UserType.SCHOOL_ADMIN,
+            defaults={"default_branch": primary_branch},
+        )
+        Membership.objects.get_or_create(
+            user=school_exec_user,
+            tenant=tenant,
+            school=school,
+            user_type=UserType.SCHOOL_EXECUTIVE,
             defaults={"default_branch": primary_branch},
         )
         m_staff, _ = Membership.objects.get_or_create(
@@ -255,30 +272,66 @@ class Command(BaseCommand):
             user_type=UserType.STAFF,
             defaults={"default_branch": primary_branch},
         )
-        Membership.objects.get_or_create(
+        m_staff2, _ = Membership.objects.get_or_create(
+            user=staff2_user,
+            tenant=tenant,
+            school=school,
+            user_type=UserType.STAFF,
+            defaults={"default_branch": primary_branch},
+        )
+        m_parent, _ = Membership.objects.get_or_create(
             user=parent_user,
             tenant=tenant,
             school=school,
             user_type=UserType.PARENT,
             defaults={"default_branch": primary_branch},
         )
-        Membership.objects.get_or_create(
+        m_student, _ = Membership.objects.get_or_create(
             user=student_user,
             tenant=tenant,
             school=school,
             user_type=UserType.STUDENT,
             defaults={"default_branch": primary_branch},
         )
+        m_alumni, _ = Membership.objects.get_or_create(
+            user=alumni_user,
+            tenant=tenant,
+            school=school,
+            user_type=UserType.STUDENT,
+            defaults={"default_branch": primary_branch},
+        )
 
-        if not m_staff.responsibility_assignments.exists():
-            assign_staff_responsibility(
-                school=school,
-                actor_membership=m_school_admin,
-                target_membership=m_staff,
-                work_division=WorkDivision.ATTENDANCE,
-                actions=["view", "create", "edit"],
-                notes="Class 6-A & 6-B Daily Attendance Responsibility",
-            )
+        # Grant full teaching responsibilities + teacher_modules to scoped faculty (`faculty@vidyafloww.edu.in`)
+        set_delegated_teacher_modules(
+            school=school,
+            actor_membership=m_school_admin,
+            target_membership=m_staff,
+            allowed_modules=[
+                "dashboard", "students", "attendance", "timetable", "calendar",
+                "academics", "teaching", "homework", "examinations", "online-exams",
+                "library", "communication", "leave", "tasks", "surveys", "reports",
+            ],
+        )
+
+        for div, acts, note in [
+            (WorkDivision.ATTENDANCE, ["view", "create", "edit"], "Class 10-A & 9-A Daily Attendance"),
+            (WorkDivision.HOMEWORK, ["view", "create", "edit"], "Class 10-A & 9-A Homework"),
+            (WorkDivision.TEACHING, ["view", "create", "edit"], "LMS Lesson Plans & Teaching Diary"),
+            (WorkDivision.LEARNING_RESOURCES, ["view", "create", "edit"], "Notes & Study Handouts"),
+            (WorkDivision.ONLINE_CLASSES, ["view", "create", "edit"], "Online Live Classes"),
+            (WorkDivision.EXAMINATIONS, ["view", "create", "edit"], "Marks Entry & Online Quizzes"),
+            (WorkDivision.COMMUNICATION, ["view", "create"], "Classroom Circulars"),
+            (WorkDivision.LIBRARY, ["view"], "Library Reference"),
+        ]:
+            if not m_staff.responsibility_assignments.filter(work_division=div, revoked_at__isnull=True).exists():
+                assign_staff_responsibility(
+                    school=school,
+                    actor_membership=m_school_admin,
+                    target_membership=m_staff,
+                    work_division=div,
+                    actions=acts,
+                    notes=note,
+                )
 
         if not AuditEvent.objects.filter(school_id=school.id).exists():
             AuditEvent.objects.create(
@@ -454,11 +507,11 @@ class Command(BaseCommand):
 
         staff_seed = [
             ("FAC-101", "Dr. Rajesh Kumar Verma", "HOD - Mathematics", "Mathematics", "Mathematics", "Ph.D. Mathematics, B.Ed.", 14, "+919811122001", "r.verma@vidyafloww.edu.in", ["Class 10-A", "Class 12-A"], 24, StaffProfile.EmploymentStatus.ACTIVE, m_school_admin),
-            ("FAC-102", "Ms. Sunita Nair", "Senior PGT - Physics", "Physics & Science", "Physics", "M.Sc. Physics, M.Ed.", 9, "+919811122002", "s.nair@vidyafloww.edu.in", ["Class 11-A", "Class 12-B"], 22, StaffProfile.EmploymentStatus.ACTIVE, m_staff),
-            ("FAC-103", "Mr. Vikramaditya Singh", "TGT - English Literature", "Languages", "English", "M.A. English, B.Ed.", 6, "+919811122003", "v.singh@vidyafloww.edu.in", ["Class 9-A", "Class 10-B"], 26, StaffProfile.EmploymentStatus.ACTIVE, None),
+            ("FAC-102", "Ms. Anita Verma", "Senior PGT - Physics", "Physics & Science", "Physics", "M.Sc. Physics, M.Ed.", 9, "+919876500001", "faculty@vidyafloww.edu.in", ["Class 10-A", "Class 11-A", "Class 12-B"], 22, StaffProfile.EmploymentStatus.ACTIVE, m_staff),
+            ("FAC-103", "Mr. Vikramaditya Singh", "TGT - English Literature", "Languages", "English", "M.A. English, B.Ed.", 6, "+919876500002", "staff@vidyafloww.edu.in", ["Class 9-A", "Class 10-A", "Class 10-B"], 26, StaffProfile.EmploymentStatus.ACTIVE, m_staff2),
         ]
         for emp_code, fn, desig, dept_lbl, prim_subj, qual, exp_y, ph, em, cls_list, wl, st, mem_obj in staff_seed:
-            StaffProfile.objects.get_or_create(
+            StaffProfile.objects.update_or_create(
                 school=school,
                 employee_code=emp_code,
                 defaults={
@@ -480,16 +533,17 @@ class Command(BaseCommand):
             )
 
         students_seed = [
-            ("ADM-2024-089", "Aarav Sharma", "Rajesh Sharma", "+919876543210", "Paid", "96.4", "Ashoka House", Student.Status.ACTIVE, Student.Gender.MALE),
-            ("ADM-2024-092", "Diya Patel", "Vikram Patel", "+919876543211", "Pending", "91.0", "Tagore House", Student.Status.ACTIVE, Student.Gender.FEMALE),
-            ("ADM-2024-104", "Rohan Verma", "Suresh Verma", "+919876543212", "Paid", "88.5", "Raman House", Student.Status.ACTIVE, Student.Gender.MALE),
+            ("ADM-2024-089", "Aarav Sharma", "Rajesh Sharma", "+919876543210", "Paid", "96.4", "Ashoka House", Student.Status.ACTIVE, Student.Gender.MALE, student_user, None),
+            ("ADM-2024-092", "Diya Patel", "Vikram Patel", "+919876543211", "Pending", "91.0", "Tagore House", Student.Status.ACTIVE, Student.Gender.FEMALE, None, parent_user),
+            ("ADM-2024-104", "Rohan Verma", "Suresh Verma", "+919876543212", "Overdue", "88.5", "Raman House", Student.Status.ACTIVE, Student.Gender.MALE, None, None),
         ]
-        for idx, (adm_no, f_name, g_name, g_phone, f_stat, att_str, h_lbl, st_lbl, gender_val) in enumerate(students_seed, start=1):
-            stu, _ = Student.objects.get_or_create(
+        for idx, (adm_no, f_name, g_name, g_phone, f_stat, att_str, h_lbl, st_lbl, gender_val, stu_usr, guard_usr) in enumerate(students_seed, start=1):
+            stu, _ = Student.objects.update_or_create(
                 school=school,
                 admission_number=adm_no,
                 defaults={
                     "branch": primary_branch,
+                    "user": stu_usr,
                     "full_name": f_name,
                     "gender": gender_val,
                     "date_of_birth": date(2011, 5, 10 + idx),
@@ -522,12 +576,13 @@ class Command(BaseCommand):
                         "enrollment_status": StudentEnrollment.EnrollmentStatus.ACTIVE,
                     },
                 )
-            guardian, _ = Guardian.objects.get_or_create(
+            guardian, _ = Guardian.objects.update_or_create(
                 school=school,
                 full_name=g_name,
                 phone=g_phone,
                 defaults={
                     "branch": primary_branch,
+                    "user": guard_usr,
                     "relationship": "father",
                 },
             )
@@ -791,8 +846,27 @@ class Command(BaseCommand):
             },
         )
 
+        from .seed_modules import seed_all_remaining_modules
+
+        seed_all_remaining_modules(
+            school=school,
+            primary_branch=primary_branch,
+            session_2627=session_2627,
+            admin_user=admin_user,
+            staff_user=staff_user,
+            staff2_user=staff2_user,
+            parent_user=parent_user,
+            student_user=student_user,
+            alumni_user=alumni_user,
+            m_school_admin=m_school_admin,
+            m_staff=m_staff,
+            m_staff2=m_staff2,
+            m_parent=m_parent,
+            m_student=m_student,
+        )
+
         self.stdout.write(
             self.style.SUCCESS(
-                f"Seeded school '{school.name}' ({school.id}) across all 30 Work Divisions (Phases 1–9) successfully."
+                f"Seeded school '{school.name}' ({school.id}) across all Work Divisions & roles cleanly."
             )
         )

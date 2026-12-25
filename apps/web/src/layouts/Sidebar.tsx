@@ -262,8 +262,10 @@ export function Sidebar() {
                 const label = t(item.labelKey);
                 const isActive =
                   item.route === '/'
-                    ? location.pathname === '/'
-                    : location.pathname.startsWith(item.route);
+                    ? location.pathname === '/' ||
+                      location.pathname === '/dashboard' ||
+                      location.pathname.startsWith('/dashboard/')
+                    : location.pathname === item.route || location.pathname.startsWith(`${item.route}/`);
 
                 return (
                   <Link

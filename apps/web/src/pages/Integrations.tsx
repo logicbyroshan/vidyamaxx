@@ -146,7 +146,7 @@ export default function Integrations() {
     retry: false,
     queryFn: async ({ signal }) => {
       const res = await apiClient.get(API_ENDPOINTS.FINANCE.INVOICES, { signal });
-      return extractApiList<FeeInvoiceRecord>(res.data);
+      return extractApiList<FeeInvoiceRecord>(res);
     },
   });
 
@@ -156,7 +156,7 @@ export default function Integrations() {
     retry: false,
     queryFn: async ({ signal }) => {
       const res = await apiClient.get(API_ENDPOINTS.ATTENDANCE.RECORDS, { signal });
-      return extractApiList<AttendanceRecord>(res.data);
+      return extractApiList<AttendanceRecord>(res);
     },
   });
 

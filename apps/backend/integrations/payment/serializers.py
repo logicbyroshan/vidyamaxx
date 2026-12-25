@@ -51,12 +51,6 @@ class CreateRefundSerializer(serializers.Serializer):
     sandbox = serializers.BooleanField(required=False, default=None, allow_null=True)
 
 
-class VerifyRazorpayCheckoutSerializer(serializers.Serializer):
-    razorpay_order_id = serializers.CharField(max_length=100)
-    razorpay_payment_id = serializers.CharField(max_length=100)
-    razorpay_signature = serializers.CharField(max_length=255)
-
-
 class PaymentWebhookInputSerializer(serializers.Serializer):
     invoice_id = serializers.UUIDField()
     payment_id = serializers.CharField(max_length=100)
