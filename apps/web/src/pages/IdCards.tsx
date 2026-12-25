@@ -10,7 +10,7 @@ import {
   VFInput,
   VFPageContainer,
   VFSelect,
-  cn,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
@@ -576,24 +576,16 @@ export default function IdCards() {
   const selectedRecords = stageRows.filter((r) => selectedIds.includes(r.id));
 
   const stageTabs = (
-    <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
-      {STAGES.map((st) => (
-        <button
-          key={st}
-          type="button"
-          onClick={() => setStage(st)}
-          className={cn(
-            'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
-            stage === st ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          <span>{hi ? STAGE_META[st].hi : STAGE_META[st].en}</span>
-          <span className="rounded-[3px] bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
-            {stageCounts[st]}
-          </span>
-        </button>
-      ))}
-    </div>
+    <VFTabs
+      variant="pills"
+      activeTabId={stage}
+      onTabChange={(id) => setStage(id as IdCardStage)}
+      items={STAGES.map((st) => ({
+        id: st,
+        label: hi ? STAGE_META[st].hi : STAGE_META[st].en,
+        badge: stageCounts[st],
+      }))}
+    />
   );
 
   const renderCardPreview = (student: AdarshIdCardRecord) => {

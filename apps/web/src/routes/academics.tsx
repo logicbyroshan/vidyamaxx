@@ -16,6 +16,7 @@ import {
   VFDatePicker,
   VFDrawer,
   VFTextarea,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   BookOpen,
@@ -1981,31 +1982,22 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                 className="max-w-xs"
               />
               {isTeacher && hasCtClasses && hasNonCtClasses && (
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80">
-                  <button
-                    type="button"
-                    onClick={() => setClassFilterMode('all')}
-                    className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors cursor-pointer ${
-                      classFilterMode === 'all'
-                        ? 'bg-white text-foreground shadow-xs border border-border/70'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {isHindi ? 'सभी' : 'All'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setClassFilterMode('ct')}
-                    className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1 ${
-                      classFilterMode === 'ct'
-                        ? 'bg-white text-primary shadow-xs border border-primary/40'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <ShieldCheck className="h-3 w-3" />
-                    {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
-                  </button>
-                </div>
+                <VFTabs
+                  variant="pills"
+                  activeTabId={classFilterMode}
+                  onTabChange={(id) => setClassFilterMode(id as 'all' | 'ct')}
+                  items={[
+                    {
+                      id: 'all',
+                      label: isHindi ? 'सभी' : 'All',
+                    },
+                    {
+                      id: 'ct',
+                      label: isHindi ? 'क्लास टीचर' : 'Class Teacher',
+                      icon: <ShieldCheck className="h-3.5 w-3.5" />,
+                    },
+                  ]}
+                />
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -2187,46 +2179,32 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               <div className="h-5 w-[1px] bg-border/80 hidden sm:block" />
 
               {/* View Tab Switchers */}
-              <div className="flex items-center gap-1 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80">
-                <button
-                  type="button"
-                  onClick={() => setActiveView('subjects')}
-                  className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    activeView === 'subjects'
-                      ? 'bg-white text-foreground shadow-xs border border-border/70'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  {isHindi ? 'सब्जेक्ट्स' : 'Subjects'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('overview')}
-                  className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    activeView === 'overview'
-                      ? 'bg-white text-foreground shadow-xs border border-border/70'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <Grid className="h-3.5 w-3.5" />
-                  {isHindi ? 'ओवरव्यू' : 'Overview'}
-                </button>
-                {isClassTeacherOfSelected && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('class-teacher')}
-                    className={`h-full px-2.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                      activeView === 'class-teacher'
-                        ? 'bg-white text-primary shadow-xs border border-primary/40'
-                        : 'text-primary/80 hover:text-primary'
-                    }`}
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
-                  </button>
-                )}
-              </div>
+              <VFTabs
+                variant="pills"
+                activeTabId={activeView}
+                onTabChange={(id) => setActiveView(id as 'subjects' | 'overview' | 'class-teacher')}
+                items={[
+                  {
+                    id: 'subjects',
+                    label: isHindi ? 'सब्जेक्ट्स' : 'Subjects',
+                    icon: <BookOpen className="h-3.5 w-3.5" />,
+                  },
+                  {
+                    id: 'overview',
+                    label: isHindi ? 'ओवरव्यू' : 'Overview',
+                    icon: <Grid className="h-3.5 w-3.5" />,
+                  },
+                  ...(isClassTeacherOfSelected
+                    ? [
+                        {
+                          id: 'class-teacher',
+                          label: isHindi ? 'क्लास टीचर' : 'Class Teacher',
+                          icon: <ShieldCheck className="h-3.5 w-3.5" />,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             </div>
 
             {/* Right: Actions */}

@@ -23,6 +23,7 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -508,26 +509,16 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
       {/* Unified Suite Toolbar */}
       <VFPageToolbar>
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex h-8 box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 shrink-0">
-            {([
+          <VFTabs
+            variant="pills"
+            activeTabId={tab}
+            onTabChange={(id) => setTab(id as 'issued' | 'studio' | 'bulk')}
+            items={[
               { id: 'issued', label: t('Issued', 'जारी'), icon: <Award className="h-3.5 w-3.5" /> },
               { id: 'studio', label: t('Certificate Form', 'प्रमाणपत्र फ़ॉर्म'), icon: <LayoutTemplate className="h-3.5 w-3.5" /> },
               { id: 'bulk', label: t('Bulk Issue', 'थोक जारी'), icon: <Layers className="h-3.5 w-3.5" /> },
-            ] as const).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={cn(
-                  'inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none cursor-pointer whitespace-nowrap',
-                  tab === item.id ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
+            ]}
+          />
 
           {tab === 'issued' && (
             <>

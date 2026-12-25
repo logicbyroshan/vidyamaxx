@@ -10,6 +10,7 @@ import {
   VFSearchBar,
   VFDrawer,
   VFConfirmDialog,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   Package,
@@ -364,23 +365,16 @@ function CampusOperationsHubPage() {
   return (
     <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        <div className="inline-flex flex-wrap items-center gap-0.5 rounded-[4px] border border-border/80 bg-slate-100 p-0.5">
-          {OPS_TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`h-7 px-2.5 rounded-[3px] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                activeTab === t.id
-                  ? 'bg-white text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t.icon}
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </div>
+        <VFTabs
+          variant="pills"
+          activeTabId={activeTab}
+          onTabChange={(id) => setActiveTab(id as OpsTab)}
+          items={OPS_TABS.map((t) => ({
+            id: t.id,
+            label: t.label,
+            icon: t.icon,
+          }))}
+        />
         <div className="flex items-center gap-2 flex-wrap shrink-0">
           <div className="w-full sm:w-56">
             <VFSearchBar

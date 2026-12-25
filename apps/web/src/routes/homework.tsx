@@ -18,6 +18,7 @@ import {
   VFDatePicker,
   VFSearchBar,
   VFConfirmDialog,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -464,42 +465,28 @@ function HomeworkPage() {
       {/* ── UNIFIED HEADER TOOLBAR ── */}
       <VFPageToolbar>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80 text-xs">
-            <button
-              type="button"
-              id="tab-assign"
-              onClick={() => {
-                setActiveTab('give');
-                setDetailHW(null);
-              }}
-              className={cn(
-                'h-full px-3 font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1.5',
-                activeTab === 'give'
-                  ? 'bg-white text-foreground shadow-xs border border-border/70'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {isHindi ? 'होमवर्क दें' : 'Give Homework'}
-            </button>
-            <button
-              type="button"
-              id="tab-review"
-              onClick={() => {
-                setActiveTab('review');
-                setDetailHW(null);
-              }}
-              className={cn(
-                'h-full px-3 font-bold rounded-[3px] transition-colors cursor-pointer flex items-center gap-1.5',
-                activeTab === 'review'
-                  ? 'bg-white text-foreground shadow-xs border border-border/70'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              {isHindi ? 'रिव्यू करें' : 'Review'}
-            </button>
-          </div>
+          <VFTabs
+            variant="pills"
+            activeTabId={activeTab}
+            onTabChange={(id) => {
+              setActiveTab(id as 'give' | 'review');
+              setDetailHW(null);
+            }}
+            items={[
+              {
+                id: 'give',
+                buttonId: 'tab-assign',
+                label: isHindi ? 'होमवर्क दें' : 'Give Homework',
+                icon: <Plus className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'review',
+                buttonId: 'tab-review',
+                label: isHindi ? 'रिव्यू करें' : 'Review',
+                icon: <Eye className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
 
           {activeTab === 'review' && detailHW && (
             <>
@@ -521,32 +508,21 @@ function HomeworkPage() {
         {/* Right Controls */}
         {activeTab === 'give' && (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80 text-xs">
-              <button
-                type="button"
-                onClick={() => setAssignStatus('Published')}
-                className={cn(
-                  'h-full px-2.5 rounded-[3px] font-bold transition-colors cursor-pointer',
-                  assignStatus === 'Published'
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {isHindi ? 'अभी भेजें' : 'Publish Now'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setAssignStatus('Draft')}
-                className={cn(
-                  'h-full px-2.5 rounded-[3px] font-bold transition-colors cursor-pointer',
-                  assignStatus === 'Draft'
-                    ? 'bg-amber-50 text-amber-800 border border-amber-300 shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {isHindi ? 'ड्राफ्ट' : 'Draft'}
-              </button>
-            </div>
+            <VFTabs
+              variant="pills"
+              activeTabId={assignStatus}
+              onTabChange={(id) => setAssignStatus(id as 'Published' | 'Draft')}
+              items={[
+                {
+                  id: 'Published',
+                  label: isHindi ? 'अभी भेजें' : 'Publish Now',
+                },
+                {
+                  id: 'Draft',
+                  label: isHindi ? 'ड्राफ्ट' : 'Draft',
+                },
+              ]}
+            />
             <VFButton
               size="sm"
               disabled={isSubmittingHW}

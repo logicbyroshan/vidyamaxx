@@ -4,6 +4,7 @@ import {
   VFButton,
   VFCheckbox,
   VFInput,
+  VFTabs,
   VFTextarea,
   cn,
 } from '@vidyafloww/ui';
@@ -658,30 +659,23 @@ export function AdmissionFormDesigner({
           >
             {t('Back', 'वापस')}
           </VFButton>
-          <div className="inline-flex h-8 items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5">
-            <button
-              type="button"
-              onClick={() => setPanel('template')}
-              className={cn(
-                'h-7 px-3 rounded-[3px] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer',
-                panel === 'template' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <LayoutTemplate className="h-3.5 w-3.5" />
-              {t('Templates & Layout', 'टेम्पलेट व लेआउट')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPanel('fields')}
-              className={cn(
-                'h-7 px-3 rounded-[3px] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer',
-                panel === 'fields' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              {t('Fields & Docs', 'फ़ील्ड व दस्तावेज़')}
-            </button>
-          </div>
+          <VFTabs
+            variant="pills"
+            activeTabId={panel}
+            onTabChange={(id) => setPanel(id as 'template' | 'fields')}
+            items={[
+              {
+                id: 'template',
+                label: t('Templates & Layout', 'टेम्पलेट व लेआउट'),
+                icon: <LayoutTemplate />,
+              },
+              {
+                id: 'fields',
+                label: t('Fields & Docs', 'फ़ील्ड व दस्तावेज़'),
+                icon: <SlidersHorizontal />,
+              },
+            ]}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

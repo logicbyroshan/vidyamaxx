@@ -20,6 +20,7 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import { ClipboardEdit, FileText, LayoutGrid, Lock, Save, Unlock } from 'lucide-react';
@@ -162,25 +163,12 @@ function ExaminationsWorkspace() {
   ] as const;
 
   const tabs = (
-    <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[4px] border border-border/70">
-      {tabItems.filter((item) => item.id !== 'seating' || canViewSeating).map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          aria-pressed={activeTab === item.id}
-          onClick={() => setActiveTab(item.id)}
-          className={cn(
-            'px-3 py-1.5 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer',
-            activeTab === item.id
-              ? 'bg-white text-foreground shadow-xs border border-border/80'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {item.icon}
-          {item.label}
-        </button>
-      ))}
-    </div>
+    <VFTabs
+      variant="pills"
+      activeTabId={activeTab}
+      onTabChange={(id) => setActiveTab(id as 'paper' | 'marks' | 'seating')}
+      items={tabItems.filter((item) => item.id !== 'seating' || canViewSeating)}
+    />
   );
 
   if (activeTab === 'seating' && canViewSeating) {

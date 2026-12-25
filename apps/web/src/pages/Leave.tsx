@@ -13,6 +13,7 @@ import {
   VFLoadingTable,
   VFPageContainer,
   VFPageToolbar,
+  VFTabs,
   VFTextarea,
 } from '@vidyafloww/ui';
 import {
@@ -169,30 +170,17 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
   return (
     <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        <div className="flex items-center gap-1 bg-slate-100 p-0.5 h-8 rounded-[4px] border border-border/80">
-          {([
-            { id: 'all', label: tr('All', 'सभी'), count: counts.all },
-            { id: 'pending', label: labels.pending, count: counts.pending },
-            { id: 'approved', label: labels.approved, count: counts.approved },
-            { id: 'rejected', label: labels.rejected, count: counts.rejected },
-          ] as const).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`h-full px-3 text-xs font-bold rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeTab === tab.id
-                  ? 'bg-white text-foreground shadow-xs border border-border/70'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span className="font-mono text-[10px] px-1.5 rounded-[3px] bg-slate-200/70 text-foreground/80">
-                {tab.count}
-              </span>
-            </button>
-          ))}
-        </div>
+        <VFTabs
+          variant="pills"
+          activeTabId={activeTab}
+          onTabChange={(id) => setActiveTab(id as StatusTab)}
+          items={[
+            { id: 'all', label: tr('All', 'सभी'), badge: counts.all },
+            { id: 'pending', label: labels.pending, badge: counts.pending },
+            { id: 'approved', label: labels.approved, badge: counts.approved },
+            { id: 'rejected', label: labels.rejected, badge: counts.rejected },
+          ]}
+        />
 
         <div className="flex items-center gap-2 shrink-0">
           <VFButton

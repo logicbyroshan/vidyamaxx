@@ -6,9 +6,10 @@ export interface VFTabItem {
   id: string;
   label: string;
   icon?: React.ReactNode;
-  content: React.ReactNode;
+  content?: React.ReactNode;
   badge?: string | number;
   disabled?: boolean;
+  buttonId?: string;
 }
 
 export type TabItem = VFTabItem;
@@ -51,14 +52,80 @@ export function VFTabs({
   };
 
   const activeItem = items.find((item) => item.id === activeId);
+  const hasContent = items.some((item) => item.content !== null && item.content !== undefined);
+
+  if (variant === 'pills') {
+    const tabList = (
+      <div
+        role="tablist"
+        className={cn(
+          "inline-flex h-8 max-w-full box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 overflow-x-auto no-scrollbar shrink-0",
+          !hasContent && !rightActions && className
+        )}
+        {...(!hasContent && !rightActions ? props : {})}
+      >
+        {items.map((item) => {
+          const isActive = item.id === activeId;
+          return (
+            <button
+              key={item.id}
+              id={item.buttonId}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              disabled={item.disabled}
+              onClick={() => handleTabClick(item.id, item.disabled)}
+              className={cn(
+                "inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none transition-colors outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
+                isActive
+                  ? "bg-white text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+                item.disabled && "opacity-40 cursor-not-allowed"
+              )}
+            >
+              {item.icon && (
+                <span className={cn("inline-flex items-center shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5", isActive ? "text-foreground" : "text-muted-foreground")}>
+                  {item.icon}
+                </span>
+              )}
+              <span>{item.label}</span>
+              {item.badge !== undefined && (
+                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-[3px] bg-slate-200/70 text-foreground/80 leading-none">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+
+    if (!hasContent && !rightActions) {
+      return tabList;
+    }
+
+    return (
+      <div className={cn("flex flex-col w-full space-y-3", className)} {...props}>
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          {tabList}
+          {rightActions && <div className="flex items-center gap-2 shrink-0">{rightActions}</div>}
+        </div>
+        {activeItem && activeItem.content !== null && activeItem.content !== undefined && (
+          <div className={cn("w-full min-w-0", panelClassName)} role="tabpanel">
+            {activeItem.content}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (variant === 'top-bar') {
     return (
       <div className={cn("flex flex-col w-full bg-background", className)} {...props}>
         {/* Top Sub-Navigation Header - Clean open tabs without outer enclosing box */}
-        <div className="w-full border-b border-border bg-card px-5 flex items-center justify-between shrink-0 sticky top-0 z-20 h-[52px]">
+        <div className="w-full border-b border-border bg-card px-4 flex items-center justify-between shrink-0 sticky top-0 z-20 h-[46px]">
           <div
-            className="flex items-center gap-7 max-w-full overflow-x-auto no-scrollbar h-full"
+            className="flex items-center gap-6 max-w-full overflow-x-auto no-scrollbar h-full"
             role="tablist"
           >
             {items.map((item) => {
@@ -66,27 +133,29 @@ export function VFTabs({
               return (
                 <button
                   key={item.id}
+                  id={item.buttonId}
+                  type="button"
                   role="tab"
                   aria-selected={isActive}
                   disabled={item.disabled}
                   onClick={() => handleTabClick(item.id, item.disabled)}
                   className={cn(
-                    "relative inline-flex items-center gap-2 h-full text-sm transition-all outline-none select-none cursor-pointer whitespace-nowrap shrink-0 font-medium",
+                    "relative inline-flex items-center gap-1.5 h-full text-xs transition-colors outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
                     isActive
                       ? "text-foreground font-bold"
-                      : "text-muted-foreground hover:text-foreground",
+                      : "text-muted-foreground hover:text-foreground font-semibold",
                     item.disabled && "opacity-40 cursor-not-allowed"
                   )}
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-1.5">
                     {item.icon && (
-                      <span className={cn("transition-colors", isActive ? "text-foreground" : "text-muted-foreground")}>
+                      <span className={cn("inline-flex items-center transition-colors [&>svg]:h-3.5 [&>svg]:w-3.5", isActive ? "text-foreground" : "text-muted-foreground")}>
                         {item.icon}
                       </span>
                     )}
                     <span>{item.label}</span>
                     {item.badge !== undefined && (
-                      <span className="ml-1 px-1.5 py-0.2 rounded-md text-xs font-semibold bg-muted text-muted-foreground border border-border">
+                      <span className="ml-0.5 px-1.5 py-0.5 rounded-[3px] text-[10px] font-mono font-semibold bg-muted text-muted-foreground border border-border leading-none">
                         {item.badge}
                       </span>
                     )}
@@ -96,7 +165,7 @@ export function VFTabs({
                   {isActive && (
                     <motion.div
                       layoutId="activeTabUnderline"
-                      className="absolute bottom-0 left-0 right-0 h-[2px] bg-foreground z-10 rounded-t-full"
+                      className="absolute bottom-0 left-0 right-0 h-[2px] bg-foreground z-10"
                       transition={{ type: "spring", stiffness: 500, damping: 35 }}
                     />
                   )}
@@ -105,7 +174,7 @@ export function VFTabs({
             })}
           </div>
 
-          {rightActions && <div className="ml-4 shrink-0 flex items-center gap-2.5 py-1.5">{rightActions}</div>}
+          {rightActions && <div className="ml-4 shrink-0 flex items-center gap-2 py-1.5">{rightActions}</div>}
         </div>
 
         {/* Tab Content (only rendered when active tab actually supplies content) */}
@@ -132,7 +201,7 @@ export function VFTabs({
   return (
     <div className={cn("w-full space-y-4", className)} {...props}>
       <div
-        className="flex items-center max-w-full overflow-x-auto no-scrollbar border-b border-border gap-7"
+        className="flex items-center max-w-full overflow-x-auto no-scrollbar border-b border-border gap-6"
         role="tablist"
       >
         {items.map((item) => {
@@ -141,21 +210,23 @@ export function VFTabs({
           return (
             <button
               key={item.id}
+              id={item.buttonId}
+              type="button"
               role="tab"
               aria-selected={isActive}
               disabled={item.disabled}
               onClick={() => handleTabClick(item.id, item.disabled)}
               className={cn(
-                "relative inline-flex items-center gap-2.5 py-3 text-base font-medium transition-all outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
+                "relative inline-flex items-center gap-2 py-2.5 text-xs transition-colors outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
                 isActive
                   ? "text-foreground font-bold"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground hover:text-foreground font-semibold",
                 item.disabled && "opacity-40 cursor-not-allowed"
               )}
             >
-              <span className="flex items-center gap-2.5">
+              <span className="flex items-center gap-1.5">
                 {item.icon && (
-                  <span className={cn("transition-colors", isActive ? "text-foreground" : "text-muted-foreground")}>
+                  <span className={cn("inline-flex items-center transition-colors [&>svg]:h-3.5 [&>svg]:w-3.5", isActive ? "text-foreground" : "text-muted-foreground")}>
                     {item.icon}
                   </span>
                 )}
@@ -165,7 +236,7 @@ export function VFTabs({
               {isActive && (
                 <motion.div
                   layoutId="activeTabUnderlineGeneral"
-                  className="absolute bottom-0 left-0 right-0 h-[2px] bg-foreground z-10 rounded-t-full"
+                  className="absolute bottom-0 left-0 right-0 h-[2px] bg-foreground z-10"
                   transition={{ type: "spring", stiffness: 500, damping: 35 }}
                 />
               )}
@@ -174,20 +245,22 @@ export function VFTabs({
         })}
       </div>
 
-      <div className="w-full" role="tabpanel">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeId}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full"
-          >
-            {activeItem ? activeItem.content : null}
-          </motion.div>
-        </AnimatePresence>
-      </div>
+      {hasContent && (
+        <div className="w-full" role="tabpanel">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeId}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full"
+            >
+              {activeItem ? activeItem.content : null}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      )}
     </div>
   );
 }
