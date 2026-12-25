@@ -15,17 +15,28 @@ import {
   VFPageToolbar,
   VFSearchBar,
   VFSelect,
+  VFTabs,
+  VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
   VFTextarea,
   cn,
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
   ArrowRight,
+  Calendar,
   Camera,
   Check,
   CheckCircle2,
   Copy,
+  Eye,
+  LayoutGrid,
   LayoutTemplate,
+  List,
   Mail,
   MessageCircle,
   Phone,
@@ -119,7 +130,40 @@ type Candidate = {
 
 type Grade = { id: string; name: string; sections: { id: string; name: string }[] };
 type PipelineColumn = 'pending' | 'approved' | 'enrolled';
-type DrawerMode = 'create' | 'config' | 'detail' | 'share' | null;
+type EnquiryStage = 'OPEN' | 'FOLLOW_UP' | 'VISIT_SCHEDULED' | 'CONVERTED' | 'CLOSED';
+type DrawerMode = 'create' | 'config' | 'detail' | 'enquiry-detail' | 'share' | null;
+
+const ENQUIRY_FUNNEL_STEPS: Array<{
+  key: 'OPEN' | 'FOLLOW_UP' | 'VISIT_SCHEDULED' | 'CONVERTED';
+  step: number;
+  labelEn: string;
+  labelHi: string;
+  variant: 'warning' | 'info' | 'primary' | 'success';
+}> = [
+  { key: 'OPEN', step: 1, labelEn: '1. New Enquiry', labelHi: '1. नई पूछताछ', variant: 'warning' },
+  { key: 'FOLLOW_UP', step: 2, labelEn: '2. Follow-Up', labelHi: '2. फ़ॉलो-अप', variant: 'info' },
+  { key: 'VISIT_SCHEDULED', step: 3, labelEn: '3. Visit & Counselling', labelHi: '3. विज़िट व काउंसलिंग', variant: 'primary' },
+  { key: 'CONVERTED', step: 4, labelEn: '4. Converted', labelHi: '4. प्रवेश में बदला', variant: 'success' },
+];
+
+const ENQUIRY_STATUS_META: Record<
+  EnquiryStage,
+  { labelEn: string; labelHi: string; variant: 'warning' | 'info' | 'primary' | 'success' | 'outline' }
+> = {
+  OPEN: { labelEn: 'New Enquiry', labelHi: 'नई पूछताछ', variant: 'warning' },
+  FOLLOW_UP: { labelEn: 'Follow-Up', labelHi: 'फ़ॉलो-अप', variant: 'info' },
+  VISIT_SCHEDULED: { labelEn: 'Visit & Counselling', labelHi: 'विज़िट व काउंसलिंग', variant: 'primary' },
+  CONVERTED: { labelEn: 'Converted', labelHi: 'प्रवेश में बदला', variant: 'success' },
+  CLOSED: { labelEn: 'Closed', labelHi: 'बंद', variant: 'outline' },
+};
+
+function normalizeEnquiryStatus(status?: string): EnquiryStage {
+  const upper = (status || 'OPEN').toUpperCase();
+  if (upper === 'FOLLOW_UP' || upper === 'VISIT_SCHEDULED' || upper === 'CONVERTED' || upper === 'CLOSED') {
+    return upper;
+  }
+  return 'OPEN';
+}
 
 const STAGE_BADGE_MAP: Record<
   string,
@@ -179,6 +223,9 @@ function AdmissionsWorkspace({
 
   const tab = mode;
   const [viewMode, setViewMode] = useState<'pipeline' | 'designer'>('pipeline');
+  const [appStageFilter, setAppStageFilter] = useState<'all' | PipelineColumn>('all');
+  const [enquiryViewMode, setEnquiryViewMode] = useState<'funnel' | 'list'>('funnel');
+  const [enquiryStatusFilter, setEnquiryStatusFilter] = useState<'all' | EnquiryStage>('all');
   const [search, setSearch] = useState('');
   const [copiedKey, setCopiedKey] = useState<'link' | 'message' | null>(null);
   const autoOpenedFromUrlRef = useRef(false);
@@ -187,7 +234,12 @@ function AdmissionsWorkspace({
   const [drawerMode, setDrawerMode] = useState<DrawerMode>(null);
   const [returnToMode, setReturnToMode] = useState<'create' | null>(null);
   const [createMode, setCreateMode] = useState<'application' | 'enquiry'>('application');
+  const [convertingEnquiryId, setConvertingEnquiryId] = useState<string | null>(null);
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
+  const [selectedEnquiry, setSelectedEnquiry] = useState<Candidate | null>(null);
+  const [enquiryNotesDraft, setEnquiryNotesDraft] = useState('');
+  const [enquiryNextDateDraft, setEnquiryNextDateDraft] = useState('');
+  const [enquiryStatusDraft, setEnquiryStatusDraft] = useState<EnquiryStage>('OPEN');
   const [formError, setFormError] = useState<string | null>(null);
 
   // Unified dynamic form values + photo + checked documents
@@ -241,6 +293,7 @@ function AdmissionsWorkspace({
   const closeDrawer = () => {
     setDrawerMode(null);
     setReturnToMode(null);
+    setConvertingEnquiryId(null);
     setFormError(null);
     setActionError(null);
   };
@@ -261,6 +314,40 @@ function AdmissionsWorkspace({
     },
     onError: (err) => {
       setFormError(formatApiError(err, t, t('Could not save record.', 'रिकॉर्ड सेव नहीं हो सका।')));
+    },
+  });
+
+  const enquiryStepMutation = useMutation({
+    mutationFn: async ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Record<string, string | null>;
+    }) => {
+      const res = await apiClient.patch<{ enquiry?: Candidate; data?: Candidate }>(
+        `/admissions/enquiries/${id}/`,
+        payload,
+      );
+      return res.data.enquiry ?? res.data.data ?? null;
+    },
+    onSuccess: async (updated) => {
+      setActionError(null);
+      setConfirmAction(null);
+      if (updated) {
+        setSelectedEnquiry(updated);
+        setEnquiryStatusDraft(normalizeEnquiryStatus(updated.status));
+        setEnquiryNotesDraft(updated.follow_up_notes || '');
+        setEnquiryNextDateDraft(updated.next_follow_up_date || '');
+      }
+      toast.success(t('Enquiry funnel updated', 'पूछताछ फ़नल अपडेट हो गया'));
+      await refreshAll();
+    },
+    onError: (err) => {
+      setConfirmAction(null);
+      setActionError(
+        formatApiError(err, t, t('Could not update enquiry.', 'पूछताछ अपडेट नहीं हो सकी।')),
+      );
     },
   });
 
@@ -292,6 +379,7 @@ function AdmissionsWorkspace({
 
   const openCreateDrawer = (mode: 'application' | 'enquiry', seed?: Candidate) => {
     setCreateMode(mode);
+    setConvertingEnquiryId(mode === 'application' && seed?.id ? seed.id : null);
     setFormError(null);
     setReturnToMode(null);
     const defaultSession = sessions.find((s) => s.is_current)?.id ?? sessions[0]?.id ?? '';
@@ -338,6 +426,16 @@ function AdmissionsWorkspace({
     );
     setSectionId(matchedGrade?.sections?.[0]?.id ?? '');
     setDrawerMode('detail');
+  };
+
+  const openEnquiryDetailDrawer = (row: Candidate) => {
+    setSelectedEnquiry(row);
+    setEnquiryStatusDraft(normalizeEnquiryStatus(row.status));
+    setEnquiryNotesDraft(row.follow_up_notes || '');
+    setEnquiryNextDateDraft(row.next_follow_up_date || '');
+    setActionError(null);
+    setReturnToMode(null);
+    setDrawerMode('enquiry-detail');
   };
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -417,6 +515,9 @@ function AdmissionsWorkspace({
       if (extraLines.length > 0) {
         const existing = String(payload.decision_remarks || '').trim();
         payload.decision_remarks = [existing, ...extraLines].filter(Boolean).join('\n');
+      }
+      if (convertingEnquiryId) {
+        payload.source_enquiry_id = convertingEnquiryId;
       }
       createMutation.mutate({ url: '/admissions/applications/', payload });
     } else {
@@ -504,6 +605,9 @@ function AdmissionsWorkspace({
   const q = search.trim().toLowerCase();
   const filteredApps = useMemo(() => {
     return apps.filter((r) => {
+      if (appStageFilter !== 'all' && toPipelineColumn(r.stage) !== appStageFilter) {
+        return false;
+      }
       if (!q) return true;
       return [
         r.candidate_name,
@@ -517,20 +621,47 @@ function AdmissionsWorkspace({
         .toLowerCase()
         .includes(q);
     });
-  }, [apps, q]);
+  }, [apps, appStageFilter, q]);
 
   const filteredEnquiries = useMemo(() => {
-    if (!q) return enquiries;
-    return enquiries.filter((r) =>
-      [r.candidate_name, r.enquiry_number, r.applied_grade_label, r.guardian_name, r.phone]
+    return enquiries.filter((r) => {
+      const stage = normalizeEnquiryStatus(r.status);
+      if (enquiryViewMode === 'list' && enquiryStatusFilter !== 'all' && stage !== enquiryStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return [r.candidate_name, r.enquiry_number, r.applied_grade_label, r.guardian_name, r.phone, r.source]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
-        .includes(q),
-    );
-  }, [enquiries, q]);
+        .includes(q);
+    });
+  }, [enquiries, enquiryViewMode, enquiryStatusFilter, q]);
 
   const columns: PipelineColumn[] = ['pending', 'approved', 'enrolled'];
+  const appStageCounts = useMemo(
+    () => ({
+      all: apps.length,
+      pending: apps.filter((a) => toPipelineColumn(a.stage) === 'pending').length,
+      approved: apps.filter((a) => toPipelineColumn(a.stage) === 'approved').length,
+      enrolled: apps.filter((a) => toPipelineColumn(a.stage) === 'enrolled').length,
+    }),
+    [apps],
+  );
+  const enquiryFunnelCounts = useMemo(() => {
+    const counts: Record<EnquiryStage, number> = {
+      OPEN: 0,
+      FOLLOW_UP: 0,
+      VISIT_SCHEDULED: 0,
+      CONVERTED: 0,
+      CLOSED: 0,
+    };
+    for (const row of enquiries) {
+      counts[normalizeEnquiryStatus(row.status)] += 1;
+    }
+    return counts;
+  }, [enquiries]);
+  const [closeEnquiryTarget, setCloseEnquiryTarget] = useState<Candidate | null>(null);
 
   const selectedGrade = selectedCandidate
     ? gradesQuery.data?.find(
@@ -729,7 +860,9 @@ function AdmissionsWorkspace({
           ? createMode === 'application'
             ? t('New Admission Application', 'नया प्रवेश आवेदन')
             : t('Log Admission Enquiry', 'नई प्रवेश पूछताछ')
-          : selectedCandidate?.candidate_name || '';
+          : drawerMode === 'enquiry-detail'
+            ? selectedEnquiry?.candidate_name || t('Enquiry Funnel Step', 'पूछताछ चरण')
+            : selectedCandidate?.candidate_name || '';
 
   const drawerDescription =
     drawerMode === 'share'
@@ -737,10 +870,14 @@ function AdmissionsWorkspace({
       : drawerMode === 'config'
         ? t('Customize fields, photo option, and required admission documents.', 'फ़ील्ड, फ़ोटो विकल्प व अनिवार्य दस्तावेज़ चुनें।')
         : drawerMode === 'create'
-          ? t('Complete details below and submit into the pipeline.', 'विवरण भरकर पाइपलाइन में जमा करें।')
-          : selectedCandidate
-            ? `${selectedCandidate.application_number || ''} · ${selectedCandidate.applied_grade_label || ''}`
-            : '';
+          ? createMode === 'application'
+            ? t('Enter applicant details and submit a new admission form.', 'आवेदक विवरण भरकर नया प्रवेश फ़ॉर्म जमा करें।')
+            : t('Log a lead into Step 1 (New Enquiry) of the enquiry funnel.', 'पूछताछ फ़नल के पहले चरण में नया लीड दर्ज करें।')
+          : drawerMode === 'enquiry-detail' && selectedEnquiry
+            ? `${selectedEnquiry.enquiry_number || ''} · ${selectedEnquiry.applied_grade_label || ''}`
+            : selectedCandidate
+              ? `${selectedCandidate.application_number || ''} · ${selectedCandidate.applied_grade_label || ''}`
+              : '';
 
   return (
     <VFPageContainer className="overflow-hidden">
@@ -778,9 +915,29 @@ function AdmissionsWorkspace({
                 }
                 className="w-56 sm:w-64"
               />
-              <span className="rounded-[3px] border border-border bg-slate-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-slate-600">
-                {tab === 'applications' ? apps.length : enquiries.length}
-              </span>
+              {tab === 'applications' ? (
+                <VFTabs
+                  variant="pills"
+                  activeTabId={appStageFilter}
+                  onTabChange={(id) => setAppStageFilter(id as 'all' | PipelineColumn)}
+                  items={[
+                    { id: 'all', label: t('All', 'सभी'), badge: appStageCounts.all },
+                    { id: 'pending', label: t('Pending', 'लंबित'), badge: appStageCounts.pending },
+                    { id: 'approved', label: t('Approved', 'स्वीकृत'), badge: appStageCounts.approved },
+                    { id: 'enrolled', label: t('Enrolled', 'नामांकित'), badge: appStageCounts.enrolled },
+                  ]}
+                />
+              ) : (
+                <VFTabs
+                  variant="pills"
+                  activeTabId={enquiryViewMode}
+                  onTabChange={(id) => setEnquiryViewMode(id as 'funnel' | 'list')}
+                  items={[
+                    { id: 'funnel', label: t('Funnel Board', 'फ़नल बोर्ड'), icon: <LayoutGrid /> },
+                    { id: 'list', label: t('All Enquiries', 'सभी पूछताछ'), icon: <List />, badge: enquiries.length },
+                  ]}
+                />
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -815,6 +972,22 @@ function AdmissionsWorkspace({
                   </VFButton>
                 </>
               )}
+              {tab === 'enquiries' && enquiryViewMode === 'list' && (
+                <VFSelect
+                  size="sm"
+                  wrapperClassName="w-40"
+                  value={enquiryStatusFilter}
+                  onChange={(e) => setEnquiryStatusFilter(String(e.target.value) as 'all' | EnquiryStage)}
+                  options={[
+                    { value: 'all', label: t('All Stages', 'सभी चरण') },
+                    ...ENQUIRY_FUNNEL_STEPS.map((s) => ({
+                      value: s.key,
+                      label: hi ? s.labelHi : s.labelEn,
+                    })),
+                    { value: 'CLOSED', label: t('Closed', 'बंद') },
+                  ]}
+                />
+              )}
               <VFButton
                 size="sm"
                 className="h-8 rounded-[4px] font-bold"
@@ -822,176 +995,392 @@ function AdmissionsWorkspace({
                 onClick={() => openCreateDrawer(tab === 'applications' ? 'application' : 'enquiry')}
               >
                 {tab === 'applications'
-                  ? t('New Application', 'नया आवेदन')
+                  ? t('New Admission', 'नया प्रवेश फ़ॉर्म')
                   : t('New Enquiry', 'नई पूछताछ')}
               </VFButton>
             </div>
           </VFPageToolbar>
 
           {/* Main Content */}
-          <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+          <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-3">
             {isLoading ? (
               <div className="rounded-[4px] border border-border bg-white p-4">
                 <VFLoadingTable rows={5} cols={4} />
               </div>
             ) : tab === 'applications' ? (
-              <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
-                {columns.map((colKey) => {
-                  const colItems = filteredApps.filter((a) => toPipelineColumn(a.stage) === colKey);
-                  const colMeta = STAGE_BADGE_MAP[colKey];
-                  return (
-                    <div
-                      key={colKey}
-                      className="rounded-[4px] border border-border bg-slate-50/70 flex flex-col min-h-0 overflow-hidden"
-                    >
-                  <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-2">
-                      <VFBadge variant={colMeta.variant} className="rounded-[3px] text-[10px] font-bold">
-                        {hi ? colMeta.labelHi : colMeta.labelEn}
-                      </VFBadge>
-                      <span className="text-xs font-mono font-bold text-muted-foreground">
-                        {colItems.length}
-                      </span>
-                    </div>
+              <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+                {filteredApps.length === 0 ? (
+                  <div className="rounded-[4px] border border-border bg-white p-8">
+                    <VFEmptyState
+                      icon={<UserPlus className="h-5 w-5" />}
+                      title={t('No admission applications found', 'कोई प्रवेश आवेदन नहीं मिला')}
+                      description={t(
+                        'Start a new admission form or adjust your search and stage filters.',
+                        'नया प्रवेश फ़ॉर्म भरें या खोज/चरण फ़िल्टर बदलें।',
+                      )}
+                      primaryAction={{
+                        label: t('New Admission', 'नया प्रवेश फ़ॉर्म'),
+                        onClick: () => openCreateDrawer('application'),
+                      }}
+                    />
                   </div>
-                  <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 space-y-2">
-                    {colItems.length === 0 ? (
-                      <div className="p-4 text-center text-xs text-muted-foreground rounded-[4px] border border-dashed border-border bg-white/60">
-                        {t('No candidates in this stage', 'इस चरण में कोई आवेदक नहीं')}
-                      </div>
-                    ) : (
-                      colItems.map((row) => {
+                ) : (
+                  <VFTable>
+                    <VFTableHead>
+                      <VFTableRow>
+                        <VFTableHeaderCell sticky={false}>{t('App No.', 'आवेदन क्र.')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('Candidate', 'आवेदक')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('Class', 'कक्षा')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('Guardian', 'अभिभावक')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('Phone', 'फ़ोन')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('Stage', 'चरण')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="right">{t('Actions', 'कार्य')}</VFTableHeaderCell>
+                      </VFTableRow>
+                    </VFTableHead>
+                    <VFTableBody>
+                      {filteredApps.map((row) => {
                         const badge = STAGE_BADGE_MAP[row.stage || 'pending'] ?? STAGE_BADGE_MAP.pending;
                         const phoneVal = row.guardian_phone || row.phone || '';
                         const guardianVal = row.primary_guardian_name || row.guardian_name || '—';
                         return (
-                          <div
+                          <VFTableRow
                             key={row.id}
+                            className="cursor-pointer"
                             onClick={() => openDetailDrawer(row)}
-                            className="p-3 rounded-[4px] border border-border bg-white hover:border-slate-400 transition-colors cursor-pointer space-y-2 shadow-xs"
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="text-xs font-black text-foreground truncate">
-                                  {row.candidate_name}
-                                </p>
-                                <p className="text-[11px] font-mono text-muted-foreground mt-0.5">
-                                  {row.application_number || '—'}
-                                </p>
-                              </div>
-                              <VFBadge variant="outline" className="rounded-[3px] text-[10px] shrink-0">
+                            <VFTableCell className="font-mono font-semibold whitespace-nowrap">
+                              {row.application_number || '—'}
+                            </VFTableCell>
+                            <VFTableCell className="font-bold text-foreground">
+                              {row.candidate_name}
+                            </VFTableCell>
+                            <VFTableCell className="whitespace-nowrap">
+                              <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
                                 {row.applied_grade_label || '—'}
                               </VFBadge>
-                            </div>
-                            {row.stage && row.stage !== colKey && (
-                              <VFBadge variant={badge.variant} className="rounded-[3px] text-[9px]">
-                                {hi ? badge.labelHi : badge.labelEn}
-                              </VFBadge>
-                            )}
-                            <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2 text-[11px]">
-                              <span className="text-muted-foreground truncate">{guardianVal}</span>
-                              {phoneVal && (
+                            </VFTableCell>
+                            <VFTableCell className="text-muted-foreground">{guardianVal}</VFTableCell>
+                            <VFTableCell className="whitespace-nowrap">
+                              {phoneVal ? (
                                 <a
                                   href={`tel:${phoneVal}`}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="inline-flex items-center gap-1 font-mono font-semibold text-primary hover:underline shrink-0"
+                                  className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
                                 >
                                   <Phone className="h-3 w-3" />
                                   {phoneVal}
                                 </a>
+                              ) : (
+                                '—'
                               )}
-                            </div>
-                          </div>
+                            </VFTableCell>
+                            <VFTableCell className="whitespace-nowrap">
+                              <VFBadge variant={badge.variant} className="rounded-[3px] text-[10px]">
+                                {hi ? badge.labelHi : badge.labelEn}
+                              </VFBadge>
+                            </VFTableCell>
+                            <VFTableCell align="right" className="whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                {toPipelineColumn(row.stage) === 'pending' && (
+                                  <VFButton
+                                    size="sm"
+                                    variant="primary"
+                                    className="h-7 rounded-[4px] text-[11px] font-bold"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      triggerApprove(row);
+                                    }}
+                                  >
+                                    {t('Approve', 'स्वीकृत करें')}
+                                  </VFButton>
+                                )}
+                                <VFButton
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 rounded-[4px] text-[11px]"
+                                  leftIcon={<Eye className="h-3 w-3" />}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openDetailDrawer(row);
+                                  }}
+                                >
+                                  {row.stage === 'approved'
+                                    ? t('Enroll', 'नामांकन')
+                                    : t('Open', 'खोलें')}
+                                </VFButton>
+                              </div>
+                            </VFTableCell>
+                          </VFTableRow>
                         );
-                      })
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex-1 min-h-0 rounded-[4px] border border-border bg-white overflow-y-auto no-scrollbar">
-            {filteredEnquiries.length === 0 ? (
-              <div className="p-8">
-                <VFEmptyState
-                  icon={<UserPlus className="h-5 w-5" />}
-                  title={t('No enquiries found', 'कोई पूछताछ नहीं मिली')}
-                  description={t(
-                    'Log walk-in or phone enquiries and convert them directly into applications.',
-                    'वॉक-इन या फ़ोन पूछताछ दर्ज करें और उन्हें सीधे आवेदन में बदलें।',
-                  )}
-                />
+                      })}
+                    </VFTableBody>
+                  </VFTable>
+                )}
               </div>
             ) : (
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-50 border-b border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground z-10">
-                  <tr>
-                    <th className="px-4 py-2.5">{t('Enquiry No.', 'क्रमांक')}</th>
-                    <th className="px-4 py-2.5">{t('Candidate', 'आवेदक')}</th>
-                    <th className="px-4 py-2.5">{t('Class', 'कक्षा')}</th>
-                    <th className="px-4 py-2.5">{t('Guardian', 'अभिभावक')}</th>
-                    <th className="px-4 py-2.5">{t('Phone', 'फ़ोन')}</th>
-                    <th className="px-4 py-2.5">{t('Source', 'स्रोत')}</th>
-                    <th className="px-4 py-2.5">{t('Status', 'स्थिति')}</th>
-                    <th className="px-4 py-2.5 text-right">{t('Action', 'कार्य')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filteredEnquiries.map((row) => (
-                    <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-4 py-3 font-mono font-semibold text-foreground whitespace-nowrap">
-                        {row.enquiry_number || '—'}
-                      </td>
-                      <td className="px-4 py-3 font-bold text-foreground">{row.candidate_name}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
-                          {row.applied_grade_label || '—'}
-                        </VFBadge>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {row.guardian_name || '—'}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        {row.phone ? (
-                          <a
-                            href={`tel:${row.phone}`}
-                            className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
-                          >
-                            <Phone className="h-3 w-3" />
-                            {row.phone}
-                          </a>
-                        ) : (
-                          '—'
+              <>
+                {/* 4-Step Enquiry Funnel Progress Strip */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
+                  {ENQUIRY_FUNNEL_STEPS.map((st, idx) => {
+                    const count = enquiryFunnelCounts[st.key];
+                    const convPct =
+                      enquiries.length > 0 ? Math.round((count / enquiries.length) * 100) : 0;
+                    const active = enquiryViewMode === 'list' && enquiryStatusFilter === st.key;
+                    return (
+                      <button
+                        key={st.key}
+                        type="button"
+                        onClick={() => {
+                          setEnquiryViewMode('list');
+                          setEnquiryStatusFilter(active ? 'all' : st.key);
+                        }}
+                        className={cn(
+                          'p-2.5 rounded-[4px] border bg-white text-left transition-colors cursor-pointer flex items-center justify-between gap-2 shadow-2xs',
+                          active ? 'border-primary bg-orange-50/40' : 'border-border hover:border-slate-300',
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                        {row.source || 'Walk-In'}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <VFBadge variant="warning" className="rounded-[3px] text-[10px]">
-                          {row.status || 'OPEN'}
-                        </VFBadge>
-                      </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          className="h-7 rounded-[4px] text-[11px] font-bold"
-                          rightIcon={<ArrowRight className="h-3 w-3" />}
-                          onClick={() => openCreateDrawer('application', row)}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <VFBadge variant={st.variant} className="rounded-[3px] text-[10px]">
+                              {hi ? st.labelHi : st.labelEn}
+                            </VFBadge>
+                            {idx < ENQUIRY_FUNNEL_STEPS.length - 1 && (
+                              <ArrowRight className="h-3 w-3 text-muted-foreground/60 hidden xl:inline" />
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+                            {convPct}% {t('of funnel', 'कुल लीड')}
+                          </p>
+                        </div>
+                        <span className="text-xl font-black font-mono text-foreground shrink-0">
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {enquiryViewMode === 'funnel' ? (
+                  <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 overflow-hidden">
+                    {ENQUIRY_FUNNEL_STEPS.map((stepMeta, stepIdx) => {
+                      const colItems = filteredEnquiries.filter(
+                        (row) => normalizeEnquiryStatus(row.status) === stepMeta.key,
+                      );
+                      const nextStep =
+                        stepIdx < 2 ? ENQUIRY_FUNNEL_STEPS[stepIdx + 1] : null;
+                      return (
+                        <div
+                          key={stepMeta.key}
+                          className="rounded-[4px] border border-border bg-slate-50/70 flex flex-col min-h-0 overflow-hidden"
                         >
-                          {t('Convert', 'आवेदन बनाएँ')}
-                        </VFButton>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                          <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between shrink-0">
+                            <VFBadge variant={stepMeta.variant} className="rounded-[3px] text-[10px] font-bold">
+                              {hi ? stepMeta.labelHi : stepMeta.labelEn}
+                            </VFBadge>
+                            <span className="text-xs font-mono font-bold text-muted-foreground">
+                              {colItems.length}
+                            </span>
+                          </div>
+
+                          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 space-y-2">
+                            {colItems.length === 0 ? (
+                              <div className="p-4 text-center text-xs text-muted-foreground rounded-[4px] border border-dashed border-border bg-white/60">
+                                {t('No enquiries in this step', 'इस चरण में कोई पूछताछ नहीं')}
+                              </div>
+                            ) : (
+                              colItems.map((row) => (
+                                <div
+                                  key={row.id}
+                                  onClick={() => openEnquiryDetailDrawer(row)}
+                                  className="p-3 rounded-[4px] border border-border bg-white hover:border-slate-400 transition-colors cursor-pointer space-y-2 shadow-xs"
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-black text-foreground truncate">
+                                        {row.candidate_name}
+                                      </p>
+                                      <p className="text-[11px] font-mono text-muted-foreground mt-0.5">
+                                        {row.enquiry_number || '—'} · {row.source || 'Walk-In'}
+                                      </p>
+                                    </div>
+                                    <VFBadge variant="outline" className="rounded-[3px] text-[10px] shrink-0">
+                                      {row.applied_grade_label || '—'}
+                                    </VFBadge>
+                                  </div>
+
+                                  {row.next_follow_up_date && (
+                                    <p className="text-[11px] font-mono text-amber-700 flex items-center gap-1">
+                                      <Calendar className="h-3 w-3 shrink-0" />
+                                      {t('Follow-up:', 'फ़ॉलो-अप:')} {row.next_follow_up_date}
+                                    </p>
+                                  )}
+
+                                  <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2 text-[11px]">
+                                    <span className="text-muted-foreground truncate">
+                                      {row.guardian_name || '—'}
+                                    </span>
+                                    {row.phone && (
+                                      <a
+                                        href={`tel:${row.phone}`}
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="inline-flex items-center gap-1 font-mono font-semibold text-primary hover:underline shrink-0"
+                                      >
+                                        <Phone className="h-3 w-3" />
+                                        {row.phone}
+                                      </a>
+                                    )}
+                                  </div>
+
+                                  {stepMeta.key !== 'CONVERTED' && (
+                                    <div className="flex items-center gap-1.5 pt-1">
+                                      {nextStep && (
+                                        <VFButton
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-7 flex-1 rounded-[4px] text-[11px]"
+                                          disabled={enquiryStepMutation.isPending}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            enquiryStepMutation.mutate({
+                                              id: row.id,
+                                              payload: { status: nextStep.key },
+                                            });
+                                          }}
+                                        >
+                                          {t('Next Step', 'अगला चरण')}
+                                        </VFButton>
+                                      )}
+                                      <VFButton
+                                        size="sm"
+                                        variant="primary"
+                                        className="h-7 flex-1 rounded-[4px] text-[11px] font-bold"
+                                        rightIcon={<ArrowRight className="h-3 w-3" />}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          openCreateDrawer('application', row);
+                                        }}
+                                      >
+                                        {t('Convert', 'आवेदन बनाएँ')}
+                                      </VFButton>
+                                    </div>
+                                  )}
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+                    {filteredEnquiries.length === 0 ? (
+                      <div className="rounded-[4px] border border-border bg-white p-8">
+                        <VFEmptyState
+                          icon={<UserPlus className="h-5 w-5" />}
+                          title={t('No enquiries found', 'कोई पूछताछ नहीं मिली')}
+                          description={t(
+                            'Log walk-in or phone enquiries and guide them through the funnel into new admissions.',
+                            'वॉक-इन या फ़ोन पूछताछ दर्ज करें और फ़नल चरणों के माध्यम से प्रवेश आवेदन में बदलें।',
+                          )}
+                        />
+                      </div>
+                    ) : (
+                      <VFTable>
+                        <VFTableHead>
+                          <VFTableRow>
+                            <VFTableHeaderCell sticky={false}>{t('Enquiry No.', 'क्रमांक')}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false}>{t('Candidate', 'आवेदक')}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false}>{t('Class', 'कक्षा')}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false}>{t('Guardian', 'अभिभावक')}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false}>{t('Phone', 'फ़ोन')}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false}>{t('Funnel Step', 'फ़नल चरण')}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false} align="right">{t('Action', 'कार्य')}</VFTableHeaderCell>
+                          </VFTableRow>
+                        </VFTableHead>
+                        <VFTableBody>
+                          {filteredEnquiries.map((row) => {
+                            const st = normalizeEnquiryStatus(row.status);
+                            const meta = ENQUIRY_STATUS_META[st];
+                            return (
+                              <VFTableRow
+                                key={row.id}
+                                className="cursor-pointer"
+                                onClick={() => openEnquiryDetailDrawer(row)}
+                              >
+                                <VFTableCell className="font-mono font-semibold whitespace-nowrap">
+                                  {row.enquiry_number || '—'}
+                                </VFTableCell>
+                                <VFTableCell className="font-bold text-foreground">
+                                  {row.candidate_name}
+                                </VFTableCell>
+                                <VFTableCell className="whitespace-nowrap">
+                                  <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
+                                    {row.applied_grade_label || '—'}
+                                  </VFBadge>
+                                </VFTableCell>
+                                <VFTableCell className="text-muted-foreground">
+                                  {row.guardian_name || '—'}
+                                </VFTableCell>
+                                <VFTableCell className="whitespace-nowrap">
+                                  {row.phone ? (
+                                    <a
+                                      href={`tel:${row.phone}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
+                                    >
+                                      <Phone className="h-3 w-3" />
+                                      {row.phone}
+                                    </a>
+                                  ) : (
+                                    '—'
+                                  )}
+                                </VFTableCell>
+                                <VFTableCell className="whitespace-nowrap">
+                                  <VFBadge variant={meta.variant} className="rounded-[3px] text-[10px]">
+                                    {hi ? meta.labelHi : meta.labelEn}
+                                  </VFBadge>
+                                </VFTableCell>
+                                <VFTableCell align="right" className="whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <VFButton
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 rounded-[4px] text-[11px]"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openEnquiryDetailDrawer(row);
+                                      }}
+                                    >
+                                      {t('Steps', 'चरण')}
+                                    </VFButton>
+                                    {st !== 'CONVERTED' && st !== 'CLOSED' && (
+                                      <VFButton
+                                        size="sm"
+                                        variant="primary"
+                                        className="h-7 rounded-[4px] text-[11px] font-bold"
+                                        rightIcon={<ArrowRight className="h-3 w-3" />}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          openCreateDrawer('application', row);
+                                        }}
+                                      >
+                                        {t('Convert', 'आवेदन बनाएँ')}
+                                      </VFButton>
+                                    )}
+                                  </div>
+                                </VFTableCell>
+                              </VFTableRow>
+                            );
+                          })}
+                        </VFTableBody>
+                      </VFTable>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </div>
-        )}
-      </div>
         </>
       )}
 
@@ -1096,6 +1485,56 @@ function AdmissionsWorkspace({
                     ? t('Submit Application', 'आवेदन जमा करें')
                     : t('Save Enquiry', 'पूछताछ सेव करें')}
               </VFButton>
+            </div>
+          ) : drawerMode === 'enquiry-detail' && selectedEnquiry ? (
+            <div className="flex items-center justify-between gap-2 w-full">
+              <div className="flex items-center gap-2">
+                {normalizeEnquiryStatus(selectedEnquiry.status) !== 'CLOSED' &&
+                  normalizeEnquiryStatus(selectedEnquiry.status) !== 'CONVERTED' && (
+                    <VFButton
+                      variant="outline"
+                      size="sm"
+                      className="rounded-[4px] text-destructive"
+                      disabled={enquiryStepMutation.isPending}
+                      onClick={() => setCloseEnquiryTarget(selectedEnquiry)}
+                    >
+                      {t('Close Lead', 'पूछताछ बंद करें')}
+                    </VFButton>
+                  )}
+              </div>
+              <div className="flex items-center gap-2">
+                <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={closeDrawer}>
+                  {t('Close', 'बंद करें')}
+                </VFButton>
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="rounded-[4px] font-bold"
+                  isLoading={enquiryStepMutation.isPending}
+                  onClick={() =>
+                    enquiryStepMutation.mutate({
+                      id: selectedEnquiry.id,
+                      payload: {
+                        status: enquiryStatusDraft,
+                        follow_up_notes: enquiryNotesDraft,
+                        next_follow_up_date: enquiryNextDateDraft || null,
+                      },
+                    })
+                  }
+                >
+                  {t('Save Step', 'चरण सहेजें')}
+                </VFButton>
+                {normalizeEnquiryStatus(selectedEnquiry.status) !== 'CONVERTED' && (
+                  <VFButton
+                    size="sm"
+                    className="rounded-[4px] font-bold"
+                    rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                    onClick={() => openCreateDrawer('application', selectedEnquiry)}
+                  >
+                    {t('Convert to Admission', 'प्रवेश आवेदन बनाएँ')}
+                  </VFButton>
+                )}
+              </div>
             </div>
           ) : drawerMode === 'detail' && selectedCandidate ? (
             <div className="flex items-center justify-end gap-2 w-full">
@@ -1487,6 +1926,125 @@ function AdmissionsWorkspace({
             )}
           </div>
         )}
+        {drawerMode === 'enquiry-detail' && selectedEnquiry && (
+          <div className="space-y-4">
+            {actionError && (
+              <div
+                role="alert"
+                className="p-3 rounded-[4px] border border-destructive/30 bg-destructive/10 text-xs text-destructive"
+              >
+                {actionError}
+              </div>
+            )}
+
+            {/* 4-Step Enquiry Funnel Stepper */}
+            <div className="rounded-[4px] border border-border bg-white p-3.5 space-y-2.5">
+              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                {t('Enquiry Funnel Steps', 'पूछताछ फ़नल चरण')}
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {ENQUIRY_FUNNEL_STEPS.map((st, idx) => {
+                  const currentIdx = ENQUIRY_FUNNEL_STEPS.findIndex(
+                    (s) => s.key === enquiryStatusDraft,
+                  );
+                  const active = enquiryStatusDraft === st.key;
+                  const reached = currentIdx >= 0 && idx <= currentIdx;
+                  return (
+                    <button
+                      key={st.key}
+                      type="button"
+                      onClick={() => setEnquiryStatusDraft(st.key)}
+                      className={cn(
+                        'h-8 px-2 rounded-[3px] border text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors',
+                        active
+                          ? 'bg-orange-50 border-primary text-primary'
+                          : reached
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                          : 'bg-slate-50 border-border text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {reached && <CheckCircle2 className="h-3 w-3 shrink-0" />}
+                      <span className="truncate">{hi ? st.labelHi : st.labelEn}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Lead Contact Card */}
+            <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+              <div className="px-4 py-2 bg-slate-50 border-b border-border text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                {t('Lead & Guardian Contact', 'लीड व अभिभावक संपर्क')}
+              </div>
+              <div className="p-4 grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Guardian', 'अभिभावक')}</p>
+                  <p className="font-bold text-foreground mt-0.5">{selectedEnquiry.guardian_name || '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Phone', 'फ़ोन')}</p>
+                  {selectedEnquiry.phone ? (
+                    <a
+                      href={`tel:${selectedEnquiry.phone}`}
+                      className="inline-flex items-center gap-1 font-mono font-bold text-primary hover:underline mt-0.5"
+                    >
+                      <Phone className="h-3 w-3" />
+                      {selectedEnquiry.phone}
+                    </a>
+                  ) : (
+                    <p className="text-foreground mt-0.5">—</p>
+                  )}
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Source', 'स्रोत')}</p>
+                  <p className="font-semibold text-foreground mt-0.5">{selectedEnquiry.source || 'Walk-In'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Email', 'ईमेल')}</p>
+                  <p className="font-semibold text-foreground mt-0.5 break-all">{selectedEnquiry.email || '—'}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Follow-Up Step Form */}
+            <div className="rounded-[4px] border border-border bg-white p-4 space-y-3">
+              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                {t('Update Funnel Step & Follow-Up', 'फ़नल चरण व फ़ॉलो-अप अपडेट करें')}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <VFSelect
+                  size="sm"
+                  label={t('Current Step', 'वर्तमान चरण')}
+                  value={enquiryStatusDraft}
+                  onChange={(e) => setEnquiryStatusDraft(String(e.target.value) as EnquiryStage)}
+                  options={[
+                    ...ENQUIRY_FUNNEL_STEPS.map((s) => ({
+                      value: s.key,
+                      label: hi ? s.labelHi : s.labelEn,
+                    })),
+                    { value: 'CLOSED', label: t('Closed / Dropped', 'बंद') },
+                  ]}
+                />
+                <VFInput
+                  type="date"
+                  label={t('Next Follow-Up Date', 'अगली फ़ॉलो-अप तिथि')}
+                  value={enquiryNextDateDraft}
+                  onChange={(e) => setEnquiryNextDateDraft(e.target.value)}
+                />
+              </div>
+              <VFTextarea
+                label={t('Counselling / Follow-Up Notes', 'काउंसलिंग / फ़ॉलो-अप नोट्स')}
+                rows={3}
+                value={enquiryNotesDraft}
+                onChange={(e) => setEnquiryNotesDraft(e.target.value)}
+                placeholder={t(
+                  'Campus visit feedback, parent queries, fee discussion...',
+                  'कैंपस विज़िट प्रतिक्रिया, अभिभावक प्रश्न, शुल्क चर्चा...',
+                )}
+              />
+            </div>
+          </div>
+        )}
       </VFDrawer>
 
       {/* Approve / Enroll Confirmation Modal */}
@@ -1503,6 +2061,32 @@ function AdmissionsWorkspace({
         onConfirm={() => {
           if (confirmAction) {
             stageMutation.mutate({ url: confirmAction.url, payload: confirmAction.payload });
+          }
+        }}
+      />
+
+      {/* Close Enquiry Confirmation Modal */}
+      <VFConfirmDialog
+        isOpen={Boolean(closeEnquiryTarget)}
+        onClose={() => {
+          if (!enquiryStepMutation.isPending) setCloseEnquiryTarget(null);
+        }}
+        title={t('Close Enquiry Lead?', 'पूछताछ लीड बंद करें?')}
+        description={
+          closeEnquiryTarget
+            ? `${closeEnquiryTarget.candidate_name} (${closeEnquiryTarget.enquiry_number || ''})`
+            : ''
+        }
+        confirmLabel={t('Close Lead', 'बंद करें')}
+        cancelLabel={t('Cancel', 'रद्द करें')}
+        variant="warning"
+        isLoading={enquiryStepMutation.isPending}
+        onConfirm={() => {
+          if (closeEnquiryTarget) {
+            enquiryStepMutation.mutate(
+              { id: closeEnquiryTarget.id, payload: { status: 'CLOSED' } },
+              { onSuccess: () => setCloseEnquiryTarget(null) },
+            );
           }
         }}
       />
