@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
@@ -8,6 +9,7 @@ from common.exceptions import ConflictError
 from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from modules.academics.models import Section
+from platform_services.audit.services import record_audit_event
 from .models import AdmissionApplication, AdmissionEnquiry
 from .services import approve_admission_application, enroll_applicant_to_student
 
@@ -113,6 +115,38 @@ class AdmissionEnquiryListCreateView(APIView):
         )
 
 
+class AdmissionEnquiryDetailView(APIView):
+    work_division = WorkDivision.ADMISSIONS
+    serializer_class = AdmissionEnquirySerializer
+    permission_classes = [HasWorkDivisionAccess]
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        enquiry = get_object_or_404(
+            AdmissionEnquiry.objects.for_school(request.school.id).for_branch(branch_id).select_for_update(),
+            id=pk,
+        )
+        serializer = AdmissionEnquirySerializer(enquiry, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        updated = serializer.save(updated_by_id=membership.user_id)
+        record_audit_event(
+            school_id=updated.school_id,
+            tenant_id=membership.tenant_id,
+            actor_user_id=membership.user_id,
+            actor_name=membership.user.full_name,
+            actor_role_label=membership.user_type,
+            category="Students",
+            action="ENQUIRY_FUNNEL_UPDATED",
+            target_type="AdmissionEnquiry",
+            target_id=str(updated.id),
+            metadata={"enquiry_number": updated.enquiry_number, "status": updated.status},
+        )
+        payload = AdmissionEnquirySerializer(updated).data
+        return Response({"success": True, "data": payload, "enquiry": payload})
+
+
 class AdmissionApplicationListCreateView(APIView):
     work_division = WorkDivision.ADMISSIONS
     serializer_class = AdmissionApplicationSerializer
@@ -136,11 +170,13 @@ class AdmissionApplicationListCreateView(APIView):
         payload = AdmissionApplicationSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
+    @transaction.atomic
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         branch = getattr(request, "branch", None)
         branch_id = getattr(branch, "id", None)
         data = dict(request.data)
+        source_enquiry_id = data.pop("source_enquiry_id", None)
         if "applied_class_id" in data and "applied_class" not in data:
             data["applied_class"] = data["applied_class_id"]
         serializer = AdmissionApplicationSerializer(data=data)
@@ -160,6 +196,14 @@ class AdmissionApplicationListCreateView(APIView):
             branch=branch,
             created_by_id=membership.user_id,
         )
+        if source_enquiry_id:
+            enquiry = AdmissionEnquiry.objects.for_school(request.school.id).for_branch(branch_id).filter(
+                id=source_enquiry_id
+            ).first()
+            if enquiry and enquiry.status != AdmissionEnquiry.Status.CONVERTED:
+                enquiry.status = AdmissionEnquiry.Status.CONVERTED
+                enquiry.updated_by_id = membership.user_id
+                enquiry.save(update_fields=["status", "updated_by_id", "updated_at"])
         payload = AdmissionApplicationSerializer(app_obj).data
         return Response(
             {"success": True, "data": payload, "application": payload},

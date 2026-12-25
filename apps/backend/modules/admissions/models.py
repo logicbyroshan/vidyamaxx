@@ -13,6 +13,7 @@ class AdmissionEnquiry(TenantScopedModel):
     class Status(models.TextChoices):
         OPEN = "OPEN", "Open"
         FOLLOW_UP = "FOLLOW_UP", "Follow-Up"
+        VISIT_SCHEDULED = "VISIT_SCHEDULED", "Visit / Counselling"
         CONVERTED = "CONVERTED", "Converted"
         CLOSED = "CLOSED", "Closed"
 
