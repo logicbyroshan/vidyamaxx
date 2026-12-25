@@ -15,7 +15,6 @@ import {
   Users,
   GraduationCap,
   CalendarCheck,
-  FileText,
   Calendar,
   BookMarked,
   MessageSquareWarning,
@@ -23,6 +22,9 @@ import {
   BookOpen,
   Award,
   Building2,
+  School,
+  ScrollText,
+  Settings,
   Bell,
   CheckCircle2,
   AlertCircle,
@@ -609,7 +611,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
       id: 'settings',
       title: t('nav.settings'),
       route: '/settings',
-      icon: Building2,
+      icon: Settings,
       desc: isHindi ? 'स्कूल प्रोफ़ाइल व ब्रांच नियंत्रण' : 'School identity, branding & campuses',
       accent: 'text-orange-600 bg-orange-50 border-orange-200',
     },
@@ -625,7 +627,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
       id: 'audit',
       title: t('nav.audit'),
       route: '/audit',
-      icon: FileText,
+      icon: ScrollText,
       desc: isHindi ? 'कंप्लायंस व सुरक्षा इवेंट्स' : 'Immutable activity & compliance events',
       accent: 'text-sky-600 bg-sky-50 border-sky-200',
     },
@@ -1054,10 +1056,10 @@ function SchoolDashboard() {
   const attendance = data?.attendance_date ? data.daily_attendance_pct : undefined;
   const currentKpis = dashboardKpiOrder?.length === 4 ? dashboardKpiOrder : DEFAULT_DASHBOARD_KPIS;
   const kpis = {
-    students: { title: t('nav.students'), value: data?.total_students, icon: Users, accent: 'blue', route: '/students' },
-    teachers: { title: t('nav.teachers'), value: data?.total_staff, icon: GraduationCap, accent: 'cyan', route: '/teachers' },
+    students: { title: t('nav.students'), value: data?.total_students, icon: GraduationCap, accent: 'blue', route: '/students' },
+    teachers: { title: t('nav.teachers'), value: data?.total_staff, icon: Users, accent: 'cyan', route: '/teachers' },
     attendance: { title: t('nav.attendance'), value: attendance, icon: CalendarCheck, accent: 'emerald', route: '/attendance' },
-    admissions: { title: tr('Pending admissions', 'लंबित प्रवेश'), value: data?.pending_admissions, icon: FileText, accent: 'purple', route: '/admissions' },
+    admissions: { title: tr('Pending admissions', 'लंबित प्रवेश'), value: data?.pending_admissions, icon: UserPlus, accent: 'purple', route: '/admissions' },
   } as const;
   const formatNumber = (value: number) => value.toLocaleString(isHindi ? 'hi-IN' : 'en-IN');
   const metrics = currentKpis.map((item) => {
@@ -1082,7 +1084,7 @@ function SchoolDashboard() {
       detail: data?.active_students === undefined ? undefined : tr('Active students', 'सक्रिय छात्र') + ' · ' + formatNumber(data.active_students) },
     { route: '/teachers', label: t('nav.teachers'), icon: Users, value: data?.total_staff,
       detail: data?.active_staff === undefined ? undefined : tr('Active staff', 'सक्रिय स्टाफ') + ' · ' + formatNumber(data.active_staff) },
-    { route: '/academics', label: t('nav.academics'), icon: GraduationCap, value: data?.total_classes,
+    { route: '/academics', label: t('nav.academics'), icon: School, value: data?.total_classes,
       detail: tr('Classes', 'कक्षाएँ') },
     { route: '/admissions', label: t('nav.admissions'), icon: UserPlus, value: data?.pending_admissions,
       detail: tr('Pending applications', 'लंबित आवेदन') },

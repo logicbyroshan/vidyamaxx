@@ -38,7 +38,7 @@ export const MODULE_REGISTRY: ModuleConfig[] = [
     code: '02',
     label: 'Students',
     route: '/students',
-    iconName: 'Users',
+    iconName: 'GraduationCap',
     description: 'Student 360° directory, guardian linkages, section allocations, and history',
     submodules: [
       { id: 'dashboard', label: 'Student Dashboard' },
@@ -66,7 +66,7 @@ export const MODULE_REGISTRY: ModuleConfig[] = [
     code: '03',
     label: 'Academics',
     route: '/academics',
-    iconName: 'GraduationCap',
+    iconName: 'School',
     description: 'Curriculum structure, subject allocations, academic sessions, and syllabus tracking',
     submodules: [
       { id: 'dashboard', label: 'Academic Dashboard' },
@@ -224,7 +224,7 @@ export const MODULE_REGISTRY: ModuleConfig[] = [
     code: '10',
     label: 'Surveys & Polls',
     route: '/surveys',
-    iconName: 'HelpCircle',
+    iconName: 'Vote',
     description: 'Campus-wide opinion polling, satisfaction surveys, and student feedback',
     submodules: [
       { id: 'dashboard', label: 'Surveys Dashboard' },
@@ -238,7 +238,7 @@ export const MODULE_REGISTRY: ModuleConfig[] = [
     code: '11',
     label: 'Reports & Analytics',
     route: '/reports',
-    iconName: 'BarChart3',
+    iconName: 'FileSpreadsheet',
     description: 'Executive reporting, compliance exports, student demographics, and analytics',
     submodules: [
       { id: 'dashboard', label: 'Reports Dashboard' },
@@ -252,7 +252,7 @@ export const MODULE_REGISTRY: ModuleConfig[] = [
     code: '12',
     label: 'Operations Statistics',
     route: '/statistics',
-    iconName: 'PieChart',
+    iconName: 'BarChart3',
     description: 'Operational metrics, attendance trends, staff productivity, and performance',
     submodules: [
       { id: 'dashboard', label: 'Statistics Overview' },
