@@ -2,6 +2,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied
 
+from common.permissions import request_has_role
 from core.users.models import UserType
 from .models import FamilyThread, ThreadMessage
 from .selectors import inbox
@@ -12,7 +13,7 @@ def send(request, body, subject=None, pk=None):
     scope = dict(school=request.school, branch=getattr(request, "branch", None))
     actor_id = request.user.id
     if pk is None:
-        if request.membership.user_type == UserType.SCHOOL_ADMIN:
+        if request_has_role(request, UserType.SCHOOL_ADMIN):
             raise PermissionDenied("School administrators cannot initiate unsolicited family threads.")
         thread = FamilyThread.objects.create(
             **scope,

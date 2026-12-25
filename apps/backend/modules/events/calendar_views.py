@@ -13,7 +13,9 @@ from rest_framework.views import APIView
 from common.permissions import (
     HasWorkDivisionAccess,
     IsAuthenticatedTenantMember,
+    effective_roles,
     evaluate_staff_responsibility,
+    request_has_role,
     resolve_user_tenant_context,
 )
 from core.permissions.models import WorkDivision
@@ -61,15 +63,22 @@ def _resolve_current_session(school):
     return code, f"Academic Session {code}", date(start_year, 4, 1), date(start_year + 1, 3, 31)
 
 
-def _can_manage_calendar(membership, branch_id):
-    if membership.user_type in {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+def _can_manage_calendar(request, membership, branch_id):
+    if request_has_role(
+        request,
+        UserType.SCHOOL_ADMIN,
+        UserType.SCHOOL_EXECUTIVE,
+        UserType.PLATFORM_ADMIN,
+        UserType.PLATFORM_EXECUTIVE,
+    ):
         return True
-    if membership.user_type == UserType.STAFF:
+    if UserType.TEACHER in effective_roles(request):
         return evaluate_staff_responsibility(
             membership,
             work_division=WorkDivision.EVENTS_CALENDAR,
             action="create",
             branch_id=branch_id,
+            effective_user_types=effective_roles(request),
         )
     return False
 
@@ -139,7 +148,7 @@ class YearlyCalendarView(APIView):
         exam_qs = ExaminationCycle.objects.filter(
             Q(school=request.school) & branch_q & Q(start_date__lte=window_end) & Q(end_date__gte=window_start)
         ).order_by("start_date", "name")
-        if membership.user_type in {UserType.STUDENT, UserType.PARENT}:
+        if request_has_role(request, UserType.STUDENT, UserType.PARENT):
             exam_qs = exam_qs.filter(Q(is_published=True) | Q(status=ExaminationCycle.Status.PUBLISHED))
         exam_cycles = [
             {
@@ -156,8 +165,13 @@ class YearlyCalendarView(APIView):
 
         # 3. Role-scoped leaves overlapping the window (strict privacy)
         leaves = []
-        role = membership.user_type
-        if role in {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+        if request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
             staff_leaves = (
                 StaffLeave.objects.filter(
                     Q(school=request.school)
@@ -202,7 +216,13 @@ class YearlyCalendarView(APIView):
                         "end_date": al.to_date.isoformat(),
                     }
                 )
-        elif role == UserType.STAFF:
+        elif UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
             own_leaves = (
                 StaffLeave.objects.filter(
                     Q(school=request.school)
@@ -226,9 +246,9 @@ class YearlyCalendarView(APIView):
                         "end_date": sl.end.isoformat(),
                     }
                 )
-        elif role in {UserType.STUDENT, UserType.PARENT}:
+        elif request_has_role(request, UserType.STUDENT, UserType.PARENT):
             students_qs = Student.objects.for_school(request.school.id).for_branch(branch.id if branch else None)
-            if role == UserType.STUDENT:
+            if request_has_role(request, UserType.STUDENT):
                 students_qs = students_qs.filter(user=request.user)
             else:
                 students_qs = students_qs.filter(guardian_links__guardian__user=request.user).distinct()
@@ -265,7 +285,7 @@ class YearlyCalendarView(APIView):
                     "start_date": session_start.isoformat(),
                     "end_date": session_end.isoformat(),
                 },
-                "can_manage": _can_manage_calendar(membership, branch_id),
+                "can_manage": _can_manage_calendar(request, membership, branch_id),
                 "summary": {
                     "total_events": len(events_data),
                     "holiday_days": len(holiday_dates),

@@ -15,8 +15,9 @@ import {
 } from '@vidyafloww/ui';
 import { Check, Lock, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
-import { hasCombinedPlatformScope, useGlobalStore } from '../stores/globalStore';
+import { useGlobalStore } from '../stores/globalStore';
 import { NAVIGATION_GROUPS } from '../layouts/Sidebar';
 import {
   platformModuleSchoolsPath,
@@ -30,8 +31,8 @@ export default function ModuleControl() {
 
   const activeMembership = useGlobalStore((s) => s.activeMembership);
   const memberships = useGlobalStore((s) => s.memberships);
-  const canManage = activeMembership?.user_type === 'SUPER_ADMIN' ||
-    hasCombinedPlatformScope(activeMembership, memberships);
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const canManage = effectiveRoles.includes(ROLES.PLATFORM_ADMIN);
   const activeSchoolId = useGlobalStore((s) => s.currentUser?.active_school_id);
   const [selectedSchool, setSelectedSchool] = useState('');
   const queryClient = useQueryClient();

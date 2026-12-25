@@ -2,8 +2,10 @@
 from .views import (
     CurrentSchoolView,
     LicenseActivationView,
+    PlatformDualAdminView,
     PlatformModuleSchoolsView,
     PlatformSchoolModuleSettingsView,
+    PlatformSubscriptionCreateView,
     SchoolModuleSettingsView,
     PlatformSubscriptionView,
     SubscriptionCancelView,
@@ -17,6 +19,8 @@ urlpatterns = [
     path("platform/subscription/activate/", LicenseActivationView.as_view(), name="subscription-activate"),
     path("schools/current/", CurrentSchoolView.as_view(), name="school-current"),
     path("platform/subscription/", PlatformSubscriptionView.as_view(), name="platform-subscription"),
+    path("platform/subscriptions/create/", PlatformSubscriptionCreateView.as_view(), name="platform-subscription-create"),
+    path("platform/dual-admin/", PlatformDualAdminView.as_view(), name="platform-dual-admin"),
     path("platform/subscription/payment-method/", SubscriptionPaymentMethodView.as_view(), name="subscription-payment-method"),
     path("platform/subscription/cancel/", SubscriptionCancelView.as_view(), name="subscription-cancel"),
 ]

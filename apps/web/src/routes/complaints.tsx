@@ -2,7 +2,7 @@ import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFPageContainer,
@@ -61,9 +61,19 @@ function ComplaintsManagementPage() {
 
 function ComplaintsWorkspace() {
   const { t, lang } = useTranslation();
-  const { activeMembership, addNotification, hasDivisionAccess } = useGlobalStore();
-  const isFamily = activeMembership?.user_type === 'PARENT' || activeMembership?.user_type === 'STUDENT' || activeMembership?.user_type === 'STAFF';
-  const canResolve = activeMembership?.user_type !== 'STAFF' && hasDivisionAccess('complaints_grievances', 'edit');
+  const { activeMembership, memberships, addNotification, hasDivisionAccess } = useGlobalStore();
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const hasAdminOrExec =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
+  const isFamily =
+    !hasAdminOrExec &&
+    (effectiveRoles.includes(ROLES.PARENT) ||
+      effectiveRoles.includes(ROLES.STUDENT) ||
+      effectiveRoles.includes(ROLES.TEACHER));
+  const canResolve =
+    (hasAdminOrExec || !effectiveRoles.includes(ROLES.TEACHER)) &&
+    hasDivisionAccess('complaints_grievances', 'edit');
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {

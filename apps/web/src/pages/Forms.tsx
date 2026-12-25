@@ -21,6 +21,7 @@ import {
   VFTableRow,
   VFTextarea,
 } from '@vidyafloww/ui';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 
@@ -38,10 +39,12 @@ const blank = () => ({ label: '', required: true, choices: '' });
 
 export default function Forms() {
   const member = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
+  const effectiveRoles = getEffectiveRoles(member, memberships);
   const scope = [member?.id, member?.school_id, branch, member?.user_type].join('/');
   return member?.school_id ? (
-    <Workspace key={scope} scope={scope} admin={member.user_type === 'SCHOOL_ADMIN'} />
+    <Workspace key={scope} scope={scope} admin={effectiveRoles.includes(ROLES.SCHOOL_ADMIN)} />
   ) : null;
 }
 

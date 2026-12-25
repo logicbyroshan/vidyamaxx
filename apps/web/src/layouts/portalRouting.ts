@@ -28,7 +28,7 @@ export const moduleHosts = new Map([
 const portals: Record<UserTier, string> = {
   platform: 'https://admin.vidyafloww.com',
   school: 'https://school.vidyafloww.com',
-  staff: 'https://staff.vidyafloww.com',
+  teacher: 'https://staff.vidyafloww.com',
   end_user: 'https://portal.vidyafloww.com',
 };
 
@@ -50,7 +50,7 @@ export function portalRedirect(
   const target = portals[tier];
   const familyModule = (path: string) =>
     path === '/forms' || path === '/messages' || (path === '/online-exams' && role === 'STUDENT');
-  if (tier === 'school' || tier === 'staff' ||
+  if (tier === 'school' || tier === 'teacher' ||
       (tier === 'end_user' && familyModule(pathname === '/' ? modulePath ?? '' : pathname))) {
     if (modulePath && pathname === '/') return origin + modulePath;
     const host = moduleHosts.get(pathname);

@@ -10,11 +10,16 @@ import {
   Sparkles,
   Building2,
 } from 'lucide-react';
-import { useGlobalStore } from '../stores/globalStore';
+import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { cn, VFBadge } from '@vidyafloww/ui';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import {
+  API_ENDPOINTS,
+  ROLES,
+  formatEffectiveRoleLabels,
+  type Role,
+} from '@vidyafloww/constants';
 
 interface HeaderProps {
   onSearchClick: () => void;
@@ -37,6 +42,7 @@ export function Header({ onSearchClick }: HeaderProps) {
     isAIDrawerOpen,
     currentUser,
     activeMembership,
+    memberships,
   } = useGlobalStore();
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
@@ -45,8 +51,24 @@ export function Header({ onSearchClick }: HeaderProps) {
   const sessionMenuRef = React.useRef<HTMLDivElement>(null);
   const branchMenuRef = React.useRef<HTMLDivElement>(null);
   const activeBranch = branches.find((b) => b.id === activeBranchId) ?? branches[0] ?? null;
-  const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
-  const isTeacher = userType === 'STAFF';
+  const effectiveRoles = getEffectiveUserRoles(
+    activeMembership,
+    memberships,
+    currentUser?.user_type,
+  );
+  const isTeacherOnly = effectiveRoles.length === 1 && effectiveRoles[0] === ROLES.TEACHER;
+  const roleLabel = formatEffectiveRoleLabels(effectiveRoles);
+  const canUseCopilot = Boolean(
+    activeMembership?.school_id &&
+    effectiveRoles.some((role) =>
+      ([
+        ROLES.SCHOOL_ADMIN,
+        ROLES.SCHOOL_EXECUTIVE,
+        ROLES.PLATFORM_ADMIN,
+        ROLES.PLATFORM_EXECUTIVE,
+      ] as Role[]).includes(role)
+    )
+  );
 
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -82,7 +104,7 @@ export function Header({ onSearchClick }: HeaderProps) {
 
         <div className="h-5 w-px bg-border mx-0.5 shrink-0" />
 
-        {isTeacher ? (
+        {isTeacherOnly ? (
           <div
             className="flex items-center gap-2 px-3 h-9 rounded-[4px] bg-slate-50 border border-border text-foreground shrink-0"
             title={isHindi ? 'वर्तमान एकेडमिक वर्ष' : 'Current Academic Year'}
@@ -155,9 +177,9 @@ export function Header({ onSearchClick }: HeaderProps) {
         </div>
         )}
 
-        {/* Campus Branch: static read-only label for Teachers (assigned to one campus), switcher for other roles */}
+        {/* Campus Branch: static read-only label for Teacher-only users (assigned to one campus), switcher for other roles */}
         {branches.length > 0 && activeBranch && (
-          isTeacher ? (
+          isTeacherOnly ? (
             <div
               className="flex items-center gap-2 px-3 h-9 rounded-[4px] bg-slate-50 border border-border text-foreground max-w-[220px]"
               title={activeBranch.name}
@@ -217,10 +239,20 @@ export function Header({ onSearchClick }: HeaderProps) {
         )}
       </div>
 
-      {/* Right: AI Copilot, Search & Language */}
+      {/* Right: Role Label, AI Copilot, Search & Language */}
       <div className="flex items-center gap-2 shrink-0">
+        {effectiveRoles.length > 0 && (
+          <VFBadge
+            variant="secondary"
+            className="h-9 px-2.5 rounded-[4px] border border-border bg-slate-50 text-xs font-bold text-slate-700 shrink-0 hidden md:inline-flex items-center"
+            title={roleLabel}
+          >
+            {roleLabel}
+          </VFBadge>
+        )}
+
         {/* VidyaFloww AI Copilot Trigger */}
-        {activeMembership?.school_id && ['SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE', 'SUPER_ADMIN', 'SUPER_EXECUTIVE'].includes(userType) && <button
+        {canUseCopilot && <button
           onClick={toggleAIDrawer}
           type="button"
           className={cn(

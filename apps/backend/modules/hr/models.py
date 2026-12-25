@@ -13,7 +13,7 @@ from common.models import ActiveTenantManager, SoftDeleteMixin, TenantManager, T
 class StaffProfile(TenantScopedModel, SoftDeleteMixin):
     """
     Canonical employee record for all teaching and non-teaching staff.
-    Links to `accounts.User` and a `Membership(user_type=STAFF)`.
+    Links to `accounts.User` and a `Membership(user_type=TEACHER)`.
     Never uses job-title auth roles; capabilities come from `StaffResponsibilityAssignment`.
     """
 

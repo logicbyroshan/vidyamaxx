@@ -2,7 +2,7 @@
 Automated tests for Standalone Question Bank & Learning Outcome Mapping API:
 - CRUD lifecycle, rich filtering, and summary metadata
 - Choice/correct-index/marks validation failures
-- Role & WorkDivision.EXAMINATIONS authorization (SCHOOL_ADMIN, SCHOOL_EXECUTIVE, STAFF, STUDENT, PARENT)
+- Role & WorkDivision.EXAMINATIONS authorization (SCHOOL_ADMIN, SCHOOL_EXECUTIVE, TEACHER, STUDENT, PARENT)
 - Strict two-school and two-branch isolation
 """
 
@@ -341,7 +341,7 @@ def test_question_bank_role_and_work_division_authorization(saas_ecosystem):
     assert client.get(BANK_URL, **headers).status_code == 403
     assert client.post(BANK_URL, _sample_question(), format="json", **headers).status_code == 403
 
-    # Unscoped STAFF (no WorkDivision.EXAMINATIONS) is denied
+    # Unscoped TEACHER (no WorkDivision.EXAMINATIONS) is denied
     client.force_authenticate(user=env["staff_a"])
     assert client.get(BANK_URL, **headers).status_code == 403
     assert client.post(BANK_URL, _sample_question(), format="json", **headers).status_code == 403
@@ -352,7 +352,7 @@ def test_question_bank_role_and_work_division_authorization(saas_ecosystem):
     assert exec_create.status_code == 201
     assert client.get(BANK_URL, **headers).status_code == 200
 
-    # Assign EXAMINATIONS division (view, create, edit — without delete) to STAFF
+    # Assign EXAMINATIONS division (view, create, edit — without delete) to TEACHER
     assign_staff_responsibility(
         school=env["school_a"],
         actor_membership=env["m_admin_a"],

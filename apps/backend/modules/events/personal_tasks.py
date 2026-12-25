@@ -1,14 +1,14 @@
 from rest_framework import generics, serializers
 
-from common.permissions import IsAuthenticatedTenantMember
+from common.permissions import IsAuthenticatedTenantMember, request_has_role
 from core.users.models import UserType
 from .models import PersonalTask
 
 
 class TaskAccess(IsAuthenticatedTenantMember):
     def has_permission(self, request, view):
-        return super().has_permission(request, view) and request.membership.user_type in (
-            UserType.STAFF, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE,
+        return super().has_permission(request, view) and request_has_role(
+            request, UserType.TEACHER, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE,
         )
 
 

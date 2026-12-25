@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeCsvCell, escapeHtml } from '@vidyafloww/utils';
 
@@ -346,15 +346,24 @@ const INITIAL_CATALOG: ReportCatalogItem[] = [
 ];
 
 function ReportsPage() {
-  const { addNotification, activeSession, schoolProfile, activeMembership } = useGlobalStore();
-  const isTeacher = activeMembership?.user_type === 'STAFF';
+  const { addNotification, activeSession, schoolProfile, activeMembership, memberships } = useGlobalStore();
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const hasAdminScope =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
+    effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
+    effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
+  const isTeacher = effectiveRoles.includes(ROLES.TEACHER) && !hasAdminScope;
   const allowedDomains: DomainType[] = isTeacher
     ? ['students', 'attendance', 'examinations']
     : (Object.keys(DOMAINS) as DomainType[]);
   const [liveDomain, setLiveDomain] = React.useState<DomainType>('students');
   const [livePending, setLivePending] = React.useState(false);
-  const canExportLive = Boolean(activeMembership?.school_id &&
-    ['SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE'].includes(activeMembership.user_type));
+  const canExportLive = Boolean(
+    activeMembership?.school_id &&
+      (effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+        effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)),
+  );
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
 
@@ -380,7 +389,7 @@ function ReportsPage() {
   const [categoryFilter, setCategoryFilter] = React.useState<string>('All');
 
   // Sync generated reports from Django backend (/api/v1/analytics/reports/)
-  // Teachers (STAFF) do not hold REPORTS_ANALYTICS division access, so skip to avoid 403.
+  // Teachers (TEACHER) do not hold REPORTS_ANALYTICS division access, so skip to avoid 403.
   const loadReports = React.useCallback(async () => {
     if (isTeacher) {
       setReports(INITIAL_CATALOG.filter((r) => allowedDomains.includes(r.domain)));

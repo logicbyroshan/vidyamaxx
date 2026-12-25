@@ -40,6 +40,7 @@ import {
   Trash2,
   Wallet,
 } from 'lucide-react';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { AccountingPeriodsTab } from './accounting/AccountingPeriodsTab';
@@ -204,7 +205,9 @@ function accountTypeBadgeVariant(
 export default function Accounting() {
   const { lang } = useTranslation();
   const membership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branchId = useGlobalStore((s) => s.activeBranchId);
+  const effectiveRoles = getEffectiveRoles(membership, memberships);
   const tr = (en: string, hi: string) => (lang === 'hi' ? hi : en);
 
   if (!membership?.school_id) {
@@ -222,7 +225,7 @@ export default function Accounting() {
     );
   }
 
-  if (membership.user_type !== 'SCHOOL_ADMIN') {
+  if (!effectiveRoles.includes(ROLES.SCHOOL_ADMIN)) {
     return (
       <VFPageContainer>
         <VFCard className="p-6 border-destructive/30">

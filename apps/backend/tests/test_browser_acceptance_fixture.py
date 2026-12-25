@@ -68,15 +68,15 @@ def test_seed_browser_acceptance_idempotent_and_complete(api_client):
     branch_east = Branch.objects.get(school=school_north, code="ACC-N-EAST")
     branch_south = Branch.objects.get(school=school_south, code="ACC-S-MAIN")
 
-    # Verify all 7 role types (+ unscoped staff + south principal) can log in
+    # Verify all 7 role types (+ unscoped teacher + south school admin) can log in
     expected_accounts = [
-        ("acc.superadmin@acceptance.vidyafloww.local", UserType.SUPER_ADMIN),
-        ("acc.superexec@acceptance.vidyafloww.local", UserType.SUPER_EXECUTIVE),
+        ("acc.superadmin@acceptance.vidyafloww.local", UserType.PLATFORM_ADMIN),
+        ("acc.superexec@acceptance.vidyafloww.local", UserType.PLATFORM_EXECUTIVE),
         ("acc.principal@acceptance.vidyafloww.local", UserType.SCHOOL_ADMIN),
         ("acc.south.principal@acceptance.vidyafloww.local", UserType.SCHOOL_ADMIN),
         ("acc.exec@acceptance.vidyafloww.local", UserType.SCHOOL_EXECUTIVE),
-        ("acc.teacher@acceptance.vidyafloww.local", UserType.STAFF),
-        ("acc.unscoped@acceptance.vidyafloww.local", UserType.STAFF),
+        ("acc.teacher@acceptance.vidyafloww.local", UserType.TEACHER),
+        ("acc.unscoped@acceptance.vidyafloww.local", UserType.TEACHER),
         ("acc.student@acceptance.vidyafloww.local", UserType.STUDENT),
         ("acc.parent@acceptance.vidyafloww.local", UserType.PARENT),
     ]
@@ -92,11 +92,11 @@ def test_seed_browser_acceptance_idempotent_and_complete(api_client):
         assert payload["user"]["user_type"] == expected_role
         assert any(row["user_type"] == expected_role for row in payload["memberships"])
 
-    # Verify scoped vs unscoped STAFF responsibilities
+    # Verify scoped vs unscoped TEACHER responsibilities
     teacher_membership = Membership.objects.get(
         user__email="acc.teacher@acceptance.vidyafloww.local",
         school=school_north,
-        user_type=UserType.STAFF,
+        user_type=UserType.TEACHER,
     )
     granted_divisions = set(
         StaffResponsibilityAssignment.objects.filter(

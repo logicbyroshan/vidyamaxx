@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { clearSessionTokens, setTenantHeaders } from '@vidyafloww/api';
+import {
+  ROLES,
+  getEffectiveRoles,
+  normalizeUserType,
+  type Role,
+} from '@vidyafloww/constants';
 
 // Theme is permanently light — crisp white architectural surfaces
 export type Theme = 'light';
@@ -32,13 +38,15 @@ export interface UserMembership {
   preferences?: Record<string, unknown>;
 }
 
-export function hasCombinedPlatformScope(
-  active: UserMembership | null,
-  memberships: UserMembership[],
-) {
-  return active?.user_type === 'SCHOOL_ADMIN' && !!active.tenant_id &&
-    memberships.some((membership) =>
-      membership.user_type === 'SUPER_ADMIN' && membership.tenant_id === active.tenant_id);
+export function getEffectiveUserRoles(
+  activeMembership: UserMembership | null | undefined,
+  memberships: UserMembership[] = [],
+  fallbackUserType?: string | null,
+): Role[] {
+  const effective = getEffectiveRoles(activeMembership, memberships);
+  if (effective.length > 0) return effective;
+  const fallback = normalizeUserType(fallbackUserType);
+  return fallback ? [fallback] : [];
 }
 
 export interface StaffResponsibilityScope {
@@ -304,8 +312,13 @@ export const useGlobalStore = create<GlobalState>()(
         }),
       setActiveBranch: (branchId) => {
         const state = get();
-        // Teachers belong to a single assigned campus and cannot switch branches
-        if (state.activeMembership?.user_type === 'STAFF') return;
+        const effectiveRoles = getEffectiveUserRoles(
+          state.activeMembership,
+          state.memberships,
+          state.currentUser?.user_type,
+        );
+        // Teacher-only users belong to a single assigned campus and cannot switch branches
+        if (effectiveRoles.length === 1 && effectiveRoles[0] === ROLES.TEACHER) return;
         const schoolId = state.activeMembership?.school_id ?? state.currentUser?.active_school_id ?? null;
         setTenantHeaders(schoolId, branchId);
         set({ activeBranchId: branchId });
@@ -344,18 +357,24 @@ export const useGlobalStore = create<GlobalState>()(
           };
         }),
       hasDivisionAccess: (division, action = 'view') => {
-        const { activeMembership, responsibilities } = get();
-        if (!activeMembership) return false;
-        const ut = activeMembership.user_type;
-        if (['SUPER_ADMIN', 'SUPER_EXECUTIVE'].includes(ut)) {
+        const { activeMembership, memberships, responsibilities } = get();
+        const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+        if (effectiveRoles.length === 0) return false;
+        if (
+          effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
+          effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE)
+        ) {
           return true;
         }
-        if (['SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE'].includes(ut)) {
+        if (
+          effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+          effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
+        ) {
           if (division === 'security_audit') return false;
           if (division === 'school_administration' && action !== 'view') return false;
           return true;
         }
-        if (ut === 'STAFF') {
+        if (effectiveRoles.includes(ROLES.TEACHER)) {
           return responsibilities.some(
             (r) =>
               r.work_division === division &&

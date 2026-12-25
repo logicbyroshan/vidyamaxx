@@ -602,7 +602,7 @@ def create_staff_member(*, school, branch, actor_membership, validated_data: dic
             user=user,
             tenant=school.tenant,
             school=school,
-            user_type=UserType.STAFF,
+            user_type=UserType.TEACHER,
             defaults={"default_branch": branch, "is_active": True},
         )
 

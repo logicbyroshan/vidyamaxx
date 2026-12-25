@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
 
 export const Route = createFileRoute('/attendance')({
@@ -142,8 +142,12 @@ function localDateString() {
 }
 
 function AttendancePage() {
-  const { activeMembership, currentUser, activeBranchId } = useGlobalStore();
-  const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
+  const { activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const isTeacher =
+    effectiveRoles.length > 0
+      ? effectiveRoles.includes(ROLES.TEACHER) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+      : (activeMembership?.user_type || currentUser?.user_type) === ROLES.TEACHER;
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.attendance') + ' – VidyaFloww'; }, [t]);

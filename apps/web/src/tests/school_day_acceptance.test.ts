@@ -5,6 +5,9 @@ import {
   type Role,
   type ResponsibilityLike,
   canAccessRoute,
+  canAccessRouteForRoles,
+  formatEffectiveRoleLabels,
+  getEffectiveRoles,
 } from '@vidyafloww/constants';
 import { useGlobalStore, type StaffResponsibilityScope, type UserMembership } from '../stores/globalStore';
 
@@ -38,10 +41,10 @@ function setRoleSession(
     user_type: role,
     tenant_id: 'tenant-syn-1',
     tenant_name: 'Synthetic Education Trust',
-    school_id: role === ROLES.SUPER_ADMIN || role === ROLES.SUPER_EXECUTIVE ? null : 'school-syn-1',
-    school_name: role === ROLES.SUPER_ADMIN || role === ROLES.SUPER_EXECUTIVE ? null : 'Synthetic Academy',
-    school_code: role === ROLES.SUPER_ADMIN || role === ROLES.SUPER_EXECUTIVE ? null : 'SYN-01',
-    default_branch_id: role === ROLES.SUPER_ADMIN || role === ROLES.SUPER_EXECUTIVE ? null : 'branch-syn-a',
+    school_id: role === ROLES.PLATFORM_ADMIN || role === ROLES.PLATFORM_EXECUTIVE ? null : 'school-syn-1',
+    school_name: role === ROLES.PLATFORM_ADMIN || role === ROLES.PLATFORM_EXECUTIVE ? null : 'Synthetic Academy',
+    school_code: role === ROLES.PLATFORM_ADMIN || role === ROLES.PLATFORM_EXECUTIVE ? null : 'SYN-01',
+    default_branch_id: role === ROLES.PLATFORM_ADMIN || role === ROLES.PLATFORM_EXECUTIVE ? null : 'branch-syn-a',
     ...overrides,
   };
   useGlobalStore.getState().setAuthSession({
@@ -60,7 +63,7 @@ function setRoleSession(
 
 describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', () => {
   const expectedBaseMatrix: Record<Role, Record<SchoolDayRoute, boolean>> = {
-    [ROLES.SUPER_ADMIN]: {
+    [ROLES.PLATFORM_ADMIN]: {
       '/admissions': false,
       '/students': false,
       '/attendance': false,
@@ -69,7 +72,7 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/online-exams': false,
       '/dashboard': true,
     },
-    [ROLES.SUPER_EXECUTIVE]: {
+    [ROLES.PLATFORM_EXECUTIVE]: {
       '/admissions': false,
       '/students': false,
       '/attendance': false,
@@ -96,7 +99,7 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/online-exams': false,
       '/dashboard': true,
     },
-    [ROLES.STAFF]: {
+    [ROLES.TEACHER]: {
       '/admissions': false,
       '/students': true,
       '/attendance': true,
@@ -135,7 +138,7 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
     }
   });
 
-  it('keeps STAFF on teaching-only routes; extra tasks like admissions require switching to SCHOOL_EXECUTIVE', () => {
+  it('keeps TEACHER on teaching-only routes; extra tasks like admissions require SCHOOL_EXECUTIVE', () => {
     const admissionsGrant: ResponsibilityLike[] = [
       { work_division: 'admissions', actions: ['view', 'create'] },
     ];
@@ -143,12 +146,12 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       { work_division: 'examinations', actions: ['view', 'create'] },
     ];
 
-    expect(canAccessRoute('/admissions', ROLES.STAFF, admissionsGrant)).toBe(false);
+    expect(canAccessRoute('/admissions', ROLES.TEACHER, admissionsGrant)).toBe(false);
     expect(canAccessRoute('/admissions', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/examinations', ROLES.STAFF)).toBe(true);
-    expect(canAccessRoute('/online-exams', ROLES.STAFF)).toBe(true);
+    expect(canAccessRoute('/examinations', ROLES.TEACHER)).toBe(true);
+    expect(canAccessRoute('/online-exams', ROLES.TEACHER)).toBe(true);
 
-    // Non-STAFF end-user roles cannot unlock admin routes via responsibilities
+    // Non-TEACHER end-user roles cannot unlock admin routes via responsibilities
     expect(canAccessRoute('/admissions', ROLES.STUDENT, admissionsGrant)).toBe(false);
     expect(canAccessRoute('/examinations', ROLES.PARENT, examsGrant)).toBe(false);
   });
@@ -169,7 +172,7 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
   });
 
   it('grants school-day work divisions to Platform and School tiers while enforcing governance boundaries', () => {
-    for (const platformRole of [ROLES.SUPER_ADMIN, ROLES.SUPER_EXECUTIVE]) {
+    for (const platformRole of [ROLES.PLATFORM_ADMIN, ROLES.PLATFORM_EXECUTIVE]) {
       setRoleSession(platformRole);
       for (const division of SCHOOL_DAY_DIVISIONS) {
         expect(useGlobalStore.getState().hasDivisionAccess(division, 'view')).toBe(true);
@@ -192,16 +195,16 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
     }
   });
 
-  it('enforces granular action-level work divisions for STAFF base vs scoped teacher accounts', () => {
-    // Base STAFF without assignments has zero division permissions
-    setRoleSession(ROLES.STAFF, []);
+  it('enforces granular action-level work divisions for TEACHER base vs scoped teacher accounts', () => {
+    // Base TEACHER without assignments has zero division permissions
+    setRoleSession(ROLES.TEACHER, []);
     for (const division of SCHOOL_DAY_DIVISIONS) {
       expect(useGlobalStore.getState().hasDivisionAccess(division, 'view')).toBe(false);
       expect(useGlobalStore.getState().hasDivisionAccess(division, 'create')).toBe(false);
     }
 
     // Scoped classroom teacher assigned attendance, homework, and examinations (no approve)
-    setRoleSession(ROLES.STAFF, [
+    setRoleSession(ROLES.TEACHER, [
       { id: 'r-att', work_division: 'attendance', actions: ['view', 'create'] },
       { id: 'r-hw', work_division: 'homework', actions: ['view', 'create', 'edit'] },
       { id: 'r-ex', work_division: 'examinations', actions: ['view', 'create'] },
@@ -221,10 +224,86 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
     expect(useGlobalStore.getState().hasDivisionAccess('students', 'create')).toBe(false);
 
     // Granting 'manage' on examinations unlocks lock/publish approval
-    setRoleSession(ROLES.STAFF, [
+    setRoleSession(ROLES.TEACHER, [
       { id: 'r-ex-mgr', work_division: 'examinations', actions: ['manage'] },
     ]);
     expect(useGlobalStore.getState().hasDivisionAccess('examinations', 'approve')).toBe(true);
+  });
+
+  it('grants combined route and division access when holding PLATFORM_ADMIN + SCHOOL_ADMIN or TEACHER + SCHOOL_EXECUTIVE', () => {
+    const mPlatform: UserMembership = {
+      id: 'm-pa',
+      user_type: ROLES.PLATFORM_ADMIN,
+      tenant_id: 'tenant-syn-1',
+      tenant_name: 'Synthetic Education Trust',
+      school_id: null,
+      school_name: null,
+      school_code: null,
+      default_branch_id: null,
+    };
+    const mSchoolAdmin: UserMembership = {
+      id: 'm-sa',
+      user_type: ROLES.SCHOOL_ADMIN,
+      tenant_id: 'tenant-syn-1',
+      tenant_name: 'Synthetic Education Trust',
+      school_id: 'school-syn-1',
+      school_name: 'Synthetic Academy',
+      school_code: 'SYN-01',
+      default_branch_id: 'branch-syn-a',
+    };
+
+    const platformSchoolRoles = getEffectiveRoles(mPlatform, [mPlatform, mSchoolAdmin]);
+    expect(platformSchoolRoles).toEqual([ROLES.PLATFORM_ADMIN, ROLES.SCHOOL_ADMIN]);
+    expect(formatEffectiveRoleLabels(platformSchoolRoles)).toBe('Platform Admin + School Admin');
+    for (const route of ['/license', '/audit', '/schools', '/operations', '/finance', '/students', '/settings']) {
+      expect(canAccessRouteForRoles(route, platformSchoolRoles), route).toBe(true);
+    }
+
+    const mTeacher: UserMembership = {
+      ...mSchoolAdmin,
+      id: 'm-t',
+      user_type: ROLES.TEACHER,
+    };
+    const mExec: UserMembership = {
+      ...mSchoolAdmin,
+      id: 'm-se',
+      user_type: ROLES.SCHOOL_EXECUTIVE,
+    };
+
+    const teacherExecRoles = getEffectiveRoles(mTeacher, [mTeacher, mExec]);
+    expect(teacherExecRoles).toEqual([ROLES.TEACHER, ROLES.SCHOOL_EXECUTIVE]);
+    expect(formatEffectiveRoleLabels(teacherExecRoles)).toBe('School Executive + Teacher');
+    for (const route of [
+      '/teaching',
+      '/homework',
+      '/academics',
+      '/attendance',
+      '/examinations',
+      '/students',
+      '/admissions',
+      '/finance',
+      '/operations',
+      '/library',
+      '/hostel',
+      '/transport',
+    ]) {
+      expect(canAccessRouteForRoles(route, teacherExecRoles), route).toBe(true);
+    }
+
+    useGlobalStore.getState().setAuthSession({
+      user: {
+        id: 'u-te',
+        full_name: 'Teacher Executive',
+        email: 'te@synthetic.example',
+        phone: null,
+        is_verified: true,
+      },
+      activeMembership: mTeacher,
+      memberships: [mTeacher, mExec],
+      responsibilities: [],
+    });
+    expect(useGlobalStore.getState().hasDivisionAccess('admissions', 'create')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('security_audit', 'view')).toBe(false);
   });
 
   it('blocks STUDENT and PARENT from all institutional work divisions even if responsibilities are present', () => {

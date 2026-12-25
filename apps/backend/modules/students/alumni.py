@@ -8,7 +8,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import resolve_user_tenant_context
+from common.permissions import request_has_role, resolve_user_tenant_context
 from core.users.models import UserType
 from platform_services.audit.services import record_audit_event
 from .models import AlumniRecord, Student, StudentEnrollment, StudentLifecycleEvent
@@ -20,7 +20,7 @@ class SchoolAdmin(BasePermission):
         if not request.user.is_authenticated:
             return False
         member = resolve_user_tenant_context(request, require_school=True)
-        return bool(member and member.user_type == UserType.SCHOOL_ADMIN)
+        return bool(member and request_has_role(request, UserType.SCHOOL_ADMIN))
 
 
 class GraduationInput(serializers.Serializer):

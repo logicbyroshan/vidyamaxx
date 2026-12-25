@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import IsAuthenticatedTenantMember
+from common.permissions import IsAuthenticatedTenantMember, request_has_role
 from core.users.models import UserType
 from . import services
 from .selectors import visible_forms
@@ -16,12 +16,11 @@ class FormAccess(IsAuthenticatedTenantMember):
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
-        role = request.membership.user_type
         if isinstance(view, Forms) and request.method == "GET":
-            return role in (UserType.SCHOOL_ADMIN, UserType.STUDENT, UserType.PARENT)
+            return request_has_role(request, UserType.SCHOOL_ADMIN, UserType.STUDENT, UserType.PARENT)
         if isinstance(view, Respond):
-            return role in (UserType.STUDENT, UserType.PARENT)
-        return role == UserType.SCHOOL_ADMIN
+            return request_has_role(request, UserType.STUDENT, UserType.PARENT)
+        return request_has_role(request, UserType.SCHOOL_ADMIN)
 
 
 class Forms(APIView):

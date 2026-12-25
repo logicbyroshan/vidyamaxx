@@ -40,6 +40,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
@@ -132,24 +133,26 @@ function formatPlannerError(err: unknown, fallback: string): string {
 
 export default function Scheduler() {
   const membership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const { lang } = useTranslation();
   const hi = lang === 'hi';
+  const effectiveRoles = getEffectiveRoles(membership, memberships);
   const scope = [membership?.id, membership?.school_id, branch].join('/');
 
   useEffect(() => {
     document.title = (hi ? 'स्वचालित समय सारणी' : 'Auto Timetable') + ' – VidyaFloww';
   }, [hi]);
 
-  if (membership?.user_type !== 'SCHOOL_ADMIN') {
+  if (!effectiveRoles.includes(ROLES.SCHOOL_ADMIN)) {
     return (
       <VFPageContainer className="overflow-hidden">
         <VFEmptyState
           icon={<ShieldAlert className="h-5 w-5" />}
-          title={hi ? 'पहुँच सीमित' : 'Principal Access Required'}
+          title={hi ? 'पहुँच सीमित' : 'School Admin Access Required'}
           description={
             hi
-              ? 'स्वचालित समय सारणी केवल विद्यालय प्रशासक (प्रधानाचार्य) के लिए उपलब्ध है।'
+              ? 'स्वचालित समय सारणी केवल विद्यालय प्रशासक (School Admin) के लिए उपलब्ध है।'
               : 'Auto Timetable generation is restricted to School Administrators.'
           }
         />

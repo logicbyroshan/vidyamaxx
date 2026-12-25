@@ -11,8 +11,12 @@ import {
 } from '@vidyafloww/api';
 import {
   ROLES,
+  ROLE_LABELS,
   USER_TIERS,
   canAccessRoute,
+  canAccessRouteForRoles,
+  formatEffectiveRoleLabels,
+  getEffectiveRoles,
   getUserTier,
   getUserTypeLabel,
 } from '@vidyafloww/constants';
@@ -61,13 +65,13 @@ describe('useGlobalStore RBAC & auth state', () => {
     useGlobalStore.getState().clearAuthSession();
   });
 
-  it('enforces division access for SCHOOL_ADMIN vs scoped STAFF', () => {
+  it('enforces division access for SCHOOL_ADMIN vs scoped TEACHER', () => {
     const store = useGlobalStore.getState();
     store.setAuthSession({
-      user: { id: 'u1', full_name: 'Principal', email: 'p@vf.in', phone: null, is_verified: true },
+      user: { id: 'u1', full_name: 'School Admin', email: 'sa@vf.in', phone: null, is_verified: true },
       activeMembership: {
         id: 'm1',
-        user_type: 'SCHOOL_ADMIN',
+        user_type: ROLES.SCHOOL_ADMIN,
         tenant_id: 't1',
         tenant_name: 'VidyaFloww Trust',
         school_id: 's1',
@@ -84,12 +88,12 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'view')).toBe(true);
     expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(false);
 
-    // Switch to scoped STAFF with only transport responsibility
+    // Switch to scoped TEACHER with only transport responsibility
     store.setAuthSession({
       user: { id: 'u2', full_name: 'Teacher', email: 't@vf.in', phone: null, is_verified: true },
       activeMembership: {
         id: 'm2',
-        user_type: 'STAFF',
+        user_type: ROLES.TEACHER,
         tenant_id: 't1',
         tenant_name: 'VidyaFloww Trust',
         school_id: 's1',
@@ -104,32 +108,55 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(useGlobalStore.getState().hasDivisionAccess('counselling_support')).toBe(false);
   });
 
+  it('defines exactly 7 canonical ROLES and ROLE_LABELS across all 4 tiers', () => {
+    expect(Object.keys(ROLES)).toHaveLength(7);
+    expect(Object.values(ROLES)).toEqual([
+      'PLATFORM_ADMIN',
+      'PLATFORM_EXECUTIVE',
+      'SCHOOL_ADMIN',
+      'SCHOOL_EXECUTIVE',
+      'TEACHER',
+      'STUDENT',
+      'PARENT',
+    ]);
+    expect(Object.keys(ROLE_LABELS)).toHaveLength(7);
+    expect(ROLE_LABELS).toEqual({
+      PLATFORM_ADMIN: 'Platform Admin',
+      PLATFORM_EXECUTIVE: 'Platform Executive',
+      SCHOOL_ADMIN: 'School Admin',
+      SCHOOL_EXECUTIVE: 'School Executive',
+      TEACHER: 'Teacher',
+      STUDENT: 'Student',
+      PARENT: 'Parent',
+    });
+  });
+
   it('maps all 4 tiers, 7 user types, exact labels, and separate module access', () => {
-    expect(getUserTypeLabel(ROLES.SUPER_ADMIN)).toBe('Super Admin');
-    expect(getUserTypeLabel(ROLES.SUPER_EXECUTIVE)).toBe('Super Executive');
-    expect(getUserTypeLabel(ROLES.SCHOOL_ADMIN)).toBe('Principal');
-    expect(getUserTypeLabel(ROLES.SCHOOL_EXECUTIVE)).toBe('Executive');
-    expect(getUserTypeLabel(ROLES.STAFF)).toBe('Teacher');
+    expect(getUserTypeLabel(ROLES.PLATFORM_ADMIN)).toBe('Platform Admin');
+    expect(getUserTypeLabel(ROLES.PLATFORM_EXECUTIVE)).toBe('Platform Executive');
+    expect(getUserTypeLabel(ROLES.SCHOOL_ADMIN)).toBe('School Admin');
+    expect(getUserTypeLabel(ROLES.SCHOOL_EXECUTIVE)).toBe('School Executive');
+    expect(getUserTypeLabel(ROLES.TEACHER)).toBe('Teacher');
     expect(getUserTypeLabel(ROLES.STUDENT)).toBe('Student');
     expect(getUserTypeLabel(ROLES.PARENT)).toBe('Parent');
 
-    expect(getUserTier(ROLES.SUPER_ADMIN)).toBe(USER_TIERS.PLATFORM);
-    expect(getUserTier(ROLES.SUPER_EXECUTIVE)).toBe(USER_TIERS.PLATFORM);
+    expect(getUserTier(ROLES.PLATFORM_ADMIN)).toBe(USER_TIERS.PLATFORM);
+    expect(getUserTier(ROLES.PLATFORM_EXECUTIVE)).toBe(USER_TIERS.PLATFORM);
     expect(getUserTier(ROLES.SCHOOL_ADMIN)).toBe(USER_TIERS.SCHOOL);
     expect(getUserTier(ROLES.SCHOOL_EXECUTIVE)).toBe(USER_TIERS.SCHOOL);
-    expect(getUserTier(ROLES.STAFF)).toBe(USER_TIERS.STAFF);
+    expect(getUserTier(ROLES.TEACHER)).toBe(USER_TIERS.TEACHER);
     expect(getUserTier(ROLES.STUDENT)).toBe(USER_TIERS.END_USER);
     expect(getUserTier(ROLES.PARENT)).toBe(USER_TIERS.END_USER);
 
-    // Platform Tier owns license, settings, security, audit; Principal & Executive do not
-    expect(canAccessRoute('/license', ROLES.SUPER_ADMIN)).toBe(true);
-    expect(canAccessRoute('/settings', ROLES.SUPER_ADMIN)).toBe(true);
-    expect(canAccessRoute('/security', ROLES.SUPER_ADMIN)).toBe(true);
-    expect(canAccessRoute('/audit', ROLES.SUPER_ADMIN)).toBe(true);
-    expect(canAccessRoute('/license', ROLES.SUPER_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/homework', ROLES.SUPER_ADMIN)).toBe(false);
+    // Platform Tier owns license, settings, security, audit; School Admin & School Executive do not
+    expect(canAccessRoute('/license', ROLES.PLATFORM_ADMIN)).toBe(true);
+    expect(canAccessRoute('/settings', ROLES.PLATFORM_ADMIN)).toBe(true);
+    expect(canAccessRoute('/security', ROLES.PLATFORM_ADMIN)).toBe(true);
+    expect(canAccessRoute('/audit', ROLES.PLATFORM_ADMIN)).toBe(true);
+    expect(canAccessRoute('/license', ROLES.PLATFORM_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/homework', ROLES.PLATFORM_ADMIN)).toBe(false);
 
-    // School Tier (Principal & Executive) has ZERO platform governance modules
+    // School Tier (School Admin & School Executive) has ZERO platform governance modules
     expect(canAccessRoute('/license', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/settings', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/security', ROLES.SCHOOL_ADMIN)).toBe(false);
@@ -146,14 +173,14 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(canAccessRoute('/students', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
-    // Teacher (STAFF) gets teaching + scoped self-service routes; finance/purchasing require SCHOOL_EXECUTIVE
-    expect(canAccessRoute('/teaching', ROLES.STAFF)).toBe(true);
-    expect(canAccessRoute('/examinations', ROLES.STAFF)).toBe(true);
-    expect(canAccessRoute('/communication', ROLES.STAFF)).toBe(true);
-    expect(canAccessRoute('/complaints', ROLES.STAFF)).toBe(true);
-    expect(canAccessRoute('/reports', ROLES.STAFF)).toBe(true);
-    expect(canAccessRoute('/finance', ROLES.STAFF)).toBe(false);
-    expect(canAccessRoute('/purchasing', ROLES.STAFF)).toBe(false);
+    // Teacher gets teaching + common routes; finance/purchasing require SCHOOL_EXECUTIVE
+    expect(canAccessRoute('/teaching', ROLES.TEACHER)).toBe(true);
+    expect(canAccessRoute('/examinations', ROLES.TEACHER)).toBe(true);
+    expect(canAccessRoute('/communication', ROLES.TEACHER)).toBe(true);
+    expect(canAccessRoute('/complaints', ROLES.TEACHER)).toBe(true);
+    expect(canAccessRoute('/reports', ROLES.TEACHER)).toBe(true);
+    expect(canAccessRoute('/finance', ROLES.TEACHER)).toBe(false);
+    expect(canAccessRoute('/purchasing', ROLES.TEACHER)).toBe(false);
     expect(canAccessRoute('/reports', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     // End-User tier isolation
@@ -184,5 +211,114 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(useGlobalStore.getState().hasDivisionAccess('security_audit')).toBe(false);
     expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'view')).toBe(true);
     expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(false);
+  });
+
+  it('combines PLATFORM_ADMIN and SCHOOL_ADMIN on an active school into a union of routes and divisions', () => {
+    const platformMembership = {
+      id: 'm-pa',
+      user_type: ROLES.PLATFORM_ADMIN,
+      tenant_id: 't1',
+      tenant_name: 'VidyaFloww Trust',
+      school_id: null,
+      school_name: null,
+      school_code: null,
+      default_branch_id: null,
+    };
+    const schoolAdminMembership = {
+      id: 'm-sa',
+      user_type: ROLES.SCHOOL_ADMIN,
+      tenant_id: 't1',
+      tenant_name: 'VidyaFloww Trust',
+      school_id: 's1',
+      school_name: 'DPS',
+      school_code: 'DPS-01',
+      default_branch_id: 'b1',
+    };
+    const memberships = [platformMembership, schoolAdminMembership];
+
+    const effectiveFromPlatform = getEffectiveRoles(platformMembership, memberships);
+    expect(effectiveFromPlatform).toEqual([ROLES.PLATFORM_ADMIN, ROLES.SCHOOL_ADMIN]);
+    expect(formatEffectiveRoleLabels(effectiveFromPlatform)).toBe('Platform Admin + School Admin');
+
+    const effectiveFromSchool = getEffectiveRoles(schoolAdminMembership, memberships);
+    expect(effectiveFromSchool).toHaveLength(2);
+    expect(effectiveFromSchool).toContain(ROLES.PLATFORM_ADMIN);
+    expect(effectiveFromSchool).toContain(ROLES.SCHOOL_ADMIN);
+    expect(formatEffectiveRoleLabels(effectiveFromSchool)).toBe('Platform Admin + School Admin');
+
+    for (const route of [
+      '/license',
+      '/audit',
+      '/settings',
+      '/security',
+      '/modules',
+      '/schools',
+      '/operations',
+      '/finance',
+      '/students',
+      '/accounting',
+      '/teaching',
+    ]) {
+      expect(canAccessRouteForRoles(route, effectiveFromPlatform), route).toBe(true);
+      expect(canAccessRouteForRoles(route, effectiveFromSchool), route).toBe(true);
+    }
+
+    useGlobalStore.getState().setAuthSession({
+      user: { id: 'u-combo-pa', full_name: 'Platform + School Admin', email: 'combo@vf.in', phone: null, is_verified: true },
+      activeMembership: schoolAdminMembership,
+      memberships,
+      responsibilities: [],
+    });
+    expect(useGlobalStore.getState().hasDivisionAccess('security_audit', 'manage')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('fees_finance', 'manage')).toBe(true);
+  });
+
+  it('combines TEACHER and SCHOOL_EXECUTIVE on an active school into a union of classroom and operational modules', () => {
+    const teacherMembership = {
+      id: 'm-t',
+      user_type: ROLES.TEACHER,
+      tenant_id: 't1',
+      tenant_name: 'VidyaFloww Trust',
+      school_id: 's1',
+      school_name: 'DPS',
+      school_code: 'DPS-01',
+      default_branch_id: 'b1',
+    };
+    const executiveMembership = {
+      id: 'm-se',
+      user_type: ROLES.SCHOOL_EXECUTIVE,
+      tenant_id: 't1',
+      tenant_name: 'VidyaFloww Trust',
+      school_id: 's1',
+      school_name: 'DPS',
+      school_code: 'DPS-01',
+      default_branch_id: 'b1',
+    };
+    const otherSchoolExecutive = {
+      ...executiveMembership,
+      id: 'm-se-other',
+      school_id: 's2',
+    };
+
+    const memberships = [teacherMembership, executiveMembership];
+    const effective = getEffectiveRoles(teacherMembership, memberships);
+    expect(effective).toEqual([ROLES.TEACHER, ROLES.SCHOOL_EXECUTIVE]);
+    expect(formatEffectiveRoleLabels(effective)).toBe('School Executive + Teacher');
+
+    const teacherRoutes = ['/teaching', '/homework', '/academics', '/attendance', '/examinations', '/timetable', '/online-exams'];
+    const executiveRoutes = ['/students', '/admissions', '/finance', '/operations', '/library', '/hostel', '/transport', '/payroll', '/purchasing'];
+    for (const route of [...teacherRoutes, ...executiveRoutes]) {
+      expect(canAccessRouteForRoles(route, effective), route).toBe(true);
+    }
+
+    // Platform governance and School Admin-only modules stay restricted
+    expect(canAccessRouteForRoles('/license', effective)).toBe(false);
+    expect(canAccessRouteForRoles('/audit', effective)).toBe(false);
+    expect(canAccessRouteForRoles('/accounting', effective)).toBe(false);
+
+    // Executive membership on a different school does NOT leak into s1
+    const isolatedRoles = getEffectiveRoles(teacherMembership, [teacherMembership, otherSchoolExecutive]);
+    expect(isolatedRoles).toEqual([ROLES.TEACHER]);
+    expect(canAccessRouteForRoles('/finance', isolatedRoles)).toBe(false);
   });
 });

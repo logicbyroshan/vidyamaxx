@@ -65,7 +65,7 @@ def phase5_env(db):
         tenant=tenant,
         school=school,
         default_branch=branch,
-        user_type=UserType.STAFF,
+        user_type=UserType.TEACHER,
     )
 
     client = APIClient()
@@ -168,7 +168,7 @@ def test_all_school_operational_domains_and_staff_division_rbac(phase5_env):
         **headers,
     ).status_code == 201
 
-    # 5. Verify unified STAFF user without FRONT_OFFICE responsibility is blocked from creating visitor pass,
+    # 5. Verify TEACHER user without FRONT_OFFICE responsibility is blocked from creating visitor pass,
     #    then succeeds once assigned FRONT_OFFICE responsibility!
     staff_client = APIClient()
     staff_client.force_authenticate(user=phase5_env["staff_user"])

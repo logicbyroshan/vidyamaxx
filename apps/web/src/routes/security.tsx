@@ -215,7 +215,7 @@ function SecurityManagementPage() {
             <span>{isHindi ? 'एंटरप्राइज मॉड्यूल ऑथराइजेशन मैट्रिक्स' : 'Enterprise Module Authorization Matrix'}</span>
           </div>
         }
-        description={isHindi ? 'मॉड्यूल एक्सेस टॉगल करने के लिए किसी भी सेल पर क्लिक करें। टीचर परमिशन्स सीधे स्कूल प्रिंसिपल द्वारा मैनेज की जाती हैं।' : 'Click any cell to toggle module capabilities. Faculty permissions are managed directly by the School Principal.'}
+        description={isHindi ? 'मॉड्यूल एक्सेस टॉगल करने के लिए किसी भी सेल पर क्लिक करें। टीचर परमिशन्स सीधे स्कूल एडमिन द्वारा मैनेज की जाती हैं।' : 'Click any cell to toggle module capabilities. Faculty permissions are managed directly by the School Admin.'}
         className="bg-slate-50 border-border/90"
         bodyClassName="p-0 overflow-hidden"
       >
@@ -225,13 +225,13 @@ function SecurityManagementPage() {
               <VFTableHeaderCell sticky={false}>{isHindi ? 'ERP मॉड्यूल्स' : 'Core Portal Module'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky={false} align="center">
                 <div className="flex flex-col items-center leading-tight">
-                  <span>{isHindi ? 'सुपर एडमिन' : 'Super Admin'}</span>
+                  <span>{isHindi ? 'प्लेटफ़ॉर्म एडमिन' : 'Platform Admin'}</span>
                   <span className="text-[9px] text-muted-foreground font-normal lowercase">{isHindi ? '(फुल रूट एक्सेस)' : '(full root)'}</span>
                 </div>
               </VFTableHeaderCell>
               <VFTableHeaderCell sticky={false} align="center">
                 <div className="flex flex-col items-center leading-tight">
-                  <span>{isHindi ? 'स्कूल प्रिंसिपल' : 'School Principal'}</span>
+                  <span>{isHindi ? 'स्कूल एडमिन' : 'School Admin'}</span>
                   <span className="text-[9px] text-primary font-bold lowercase">{isHindi ? '(फैकल्टी गवर्नेंस)' : '(faculty governance)'}</span>
                 </div>
               </VFTableHeaderCell>
@@ -260,19 +260,19 @@ function SecurityManagementPage() {
               <VFTableRow key={idx} className="hover:bg-slate-100">
                 <VFTableCell className="font-bold text-foreground">{row.module}</VFTableCell>
 
-                {/* Super Admin */}
+                {/* Platform Admin */}
                 <VFTableCell align="center">
                   <button
                     type="button"
                     disabled
                     className="h-5 w-5 rounded-[3px] bg-emerald-500/20 text-emerald-700 border border-emerald-500/40 inline-flex items-center justify-center cursor-not-allowed"
-                    title="Super Admin has immutable full root privileges"
+                    title="Platform Admin has immutable full root privileges"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                   </button>
                 </VFTableCell>
 
-                {/* Principal */}
+                {/* School Admin */}
                 <VFTableCell align="center">
                   <button
                     type="button"
@@ -394,7 +394,7 @@ function SecurityManagementPage() {
               </VFBadge>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Mandatory for Super Administrators, Department Heads, and Bursar Accounts on new device logins.
+              Mandatory for Platform Administrators, Department Heads, and Bursar Accounts on new device logins.
             </p>
             {isEditingPolicies && (
               <div className="pt-2">

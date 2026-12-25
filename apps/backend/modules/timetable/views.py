@@ -3,7 +3,12 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.permissions import (
+    IsAuthenticatedTenantMember,
+    effective_roles,
+    request_has_role,
+    resolve_user_tenant_context,
+)
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from rest_framework.permissions import BasePermission
@@ -20,7 +25,7 @@ class IsSchoolAdminOnly(BasePermission):
         if not request.user or not request.user.is_authenticated:
             return False
         membership = resolve_user_tenant_context(request, require_school=True)
-        return membership.user_type == UserType.SCHOOL_ADMIN
+        return bool(membership and request_has_role(request, UserType.SCHOOL_ADMIN))
 
 
 class TimetableEntrySerializer(serializers.ModelSerializer):
@@ -73,7 +78,9 @@ class TimetableEntryListCreateView(APIView):
         qs = TimetableEntry.objects.for_school(request.school.id).for_branch(
             getattr(request, "branch", None).id if getattr(request, "branch", None) else None
         )
-        if membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+        ):
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             if teacher_name:
                 qs = qs.filter(teacher_name__iexact=teacher_name)

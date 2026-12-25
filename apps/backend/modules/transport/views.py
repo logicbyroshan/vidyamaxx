@@ -3,7 +3,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember
+from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, request_has_role
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from . import selectors, services
@@ -140,7 +140,7 @@ class FamilyLiveTracking(APIView):
 
     def get(self, request):
         membership = getattr(request, "membership", None)
-        if membership is None or membership.user_type not in {UserType.STUDENT, UserType.PARENT}:
+        if membership is None or not request_has_role(request, UserType.STUDENT, UserType.PARENT):
             raise PermissionDenied("Only linked student and parent accounts can access family live tracking.")
         results = selectors.family_live_tracking_payload(request)
         return Response({"results": results, "is_simulated_alerts": True})

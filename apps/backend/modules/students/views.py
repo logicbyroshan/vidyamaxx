@@ -5,7 +5,13 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
+from common.permissions import (
+    HasWorkDivisionAccess,
+    IsInstitutionalStaffOrAdmin,
+    effective_roles,
+    request_has_role,
+    resolve_user_tenant_context,
+)
 from core.permissions.models import StaffResponsibilityAssignment, WorkDivision
 from core.permissions.services import get_active_class_scope
 from core.users.models import UserType
@@ -33,15 +39,41 @@ def _scope_students_for_membership(qs, request, membership):
       - SCHOOL_ADMIN / Platform: all students in school.
       - SCHOOL_EXECUTIVE: DEFAULT all students when no class_scope assignment exists;
         otherwise strictly restricted to assigned grade_class_ids / section_ids.
-      - STAFF (Teacher): DEFAULT NO students when no class_scope assignment exists;
+      - TEACHER: DEFAULT NO students when no class_scope assignment exists;
         otherwise strictly restricted to assigned grade_class_ids / section_ids.
     """
-    if membership.user_type not in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE):
+    if request_has_role(
+        request,
+        UserType.SCHOOL_ADMIN,
+        UserType.PLATFORM_ADMIN,
+        UserType.PLATFORM_EXECUTIVE,
+    ):
         return qs
 
-    scope = get_active_class_scope(request.school.id, membership)
-    if scope is None:
-        return qs if membership.user_type == UserType.SCHOOL_EXECUTIVE else qs.none()
+    roles = effective_roles(request)
+    if UserType.SCHOOL_EXECUTIVE in roles:
+        exec_membership = membership
+        if exec_membership.user_type != UserType.SCHOOL_EXECUTIVE:
+            from core.users.models import Membership as MembershipModel
+
+            exec_membership = (
+                MembershipModel.objects.filter(
+                    user_id=membership.user_id,
+                    school_id=request.school.id,
+                    user_type=UserType.SCHOOL_EXECUTIVE,
+                    is_active=True,
+                ).first()
+                or membership
+            )
+        scope = get_active_class_scope(request.school.id, exec_membership)
+        if scope is None:
+            return qs
+    elif roles == {UserType.TEACHER}:
+        scope = get_active_class_scope(request.school.id, membership)
+        if scope is None:
+            return qs.none()
+    else:
+        return qs
 
     grade_ids = scope["grade_class_ids"]
     section_ids = scope["section_ids"]

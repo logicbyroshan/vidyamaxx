@@ -2,8 +2,8 @@ import * as React from 'react';
 import { Command } from 'cmdk';
 import { motion, AnimatePresence } from 'framer-motion';
 import { VFBadge } from '@vidyafloww/ui';
-import { API_ENDPOINTS, MODULE_REGISTRY, canAccessRoute } from '@vidyafloww/constants';
-import { useGlobalStore } from '../stores/globalStore';
+import { API_ENDPOINTS, MODULE_REGISTRY, ROLES, canAccessRouteForRoles } from '@vidyafloww/constants';
+import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import {
   Search,
@@ -62,8 +62,11 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
 export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const { lang } = useTranslation();
-  const { currentUser, activeMembership, responsibilities } = useGlobalStore();
-  const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
+  const { currentUser, activeMembership, memberships, responsibilities, teacherModules } = useGlobalStore();
+  const effectiveRoles = React.useMemo(
+    () => getEffectiveUserRoles(activeMembership, memberships, currentUser?.user_type),
+    [activeMembership, memberships, currentUser?.user_type],
+  );
   const isHindi = lang === 'hi';
   const [search, setSearch] = React.useState('');
   const [activeCategory, setActiveCategory] = React.useState<'all' | 'modules' | 'actions'>('all');
@@ -81,7 +84,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
     const timer = setTimeout(async () => {
       try {
         const q = encodeURIComponent(search.trim());
-        const canSearchStaff = canAccessRoute('/teachers', activeUserType, responsibilities);
+        const canSearchStaff = canAccessRouteForRoles('/teachers', effectiveRoles, responsibilities);
         const [stuRes, staffRes] = await Promise.allSettled([
           apiClient.get(`${API_ENDPOINTS.STUDENTS.LIST}?search=${q}`),
           canSearchStaff ? apiClient.get(`${API_ENDPOINTS.STAFF.LIST}?search=${q}`) : Promise.resolve(null),
@@ -121,7 +124,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [search, isOpen, activeUserType, responsibilities]);
+  }, [search, isOpen, effectiveRoles, responsibilities]);
 
   const commands = React.useMemo(() => {
     const moduleCommands = MODULE_REGISTRY.map((mod) => ({
@@ -212,10 +215,25 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
       },
     ];
 
-    return [...moduleCommands, ...actionCommands].filter((cmd) =>
-      canAccessRoute(cmd.route, activeUserType, responsibilities)
-    );
-  }, [navigate, onClose, activeUserType, responsibilities]);
+    const applyTeacherModuleFilter =
+      effectiveRoles.includes(ROLES.TEACHER) &&
+      !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+      !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+      teacherModules !== null;
+
+    return [...moduleCommands, ...actionCommands].filter((cmd) => {
+      if (!canAccessRouteForRoles(cmd.route, effectiveRoles, responsibilities)) {
+        return false;
+      }
+      if (applyTeacherModuleFilter) {
+        const modId = cmd.route === '/' ? 'dashboard' : cmd.route.split('/').filter(Boolean)[0] ?? '';
+        if (!['dashboard', 'profile', 'shortcuts'].includes(modId) && !teacherModules.includes(modId)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [navigate, onClose, effectiveRoles, responsibilities, teacherModules]);
 
   // Filter commands by active category tab
   const filteredCommands = React.useMemo(() => {

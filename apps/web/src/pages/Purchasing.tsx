@@ -34,6 +34,7 @@ import {
   ShoppingCart,
   Wrench,
 } from 'lucide-react';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { StockIssuesTab } from './inventory/StockIssuesTab';
@@ -59,27 +60,31 @@ export default function Purchasing() {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const member = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const responsibilities = useGlobalStore((s) => s.responsibilities);
 
-  const isPrincipal = member?.user_type === 'SCHOOL_ADMIN';
-  const defaultTab = isPrincipal ? 'purchase-orders' : 'stock-issues';
+  const effectiveRoles = getEffectiveRoles(member, memberships);
+  const isSchoolAdmin = effectiveRoles.includes(ROLES.SCHOOL_ADMIN);
+  const defaultTab = isSchoolAdmin ? 'purchase-orders' : 'stock-issues';
   const [activeTab, setActiveTab] = useState(defaultTab);
 
   if (!member?.school_id) return null;
 
   const scope = [member.school_id, member.id, branch].join('/');
   const canMutate = (action: 'create' | 'edit') =>
-    isPrincipal || member.user_type === 'SCHOOL_EXECUTIVE' ||
-    (member.user_type === 'STAFF' && responsibilities.some((assignment) =>
-      ['inventory', 'assets_maintenance'].includes(assignment.work_division) &&
-      (!assignment.branch_ids?.length || (branch !== null && assignment.branch_ids.includes(branch))) &&
-      assignment.actions.some((grant) => grant === action || grant === 'manage' || grant === '*')));
+    isSchoolAdmin ||
+    effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
+    (effectiveRoles.includes(ROLES.TEACHER) &&
+      responsibilities.some((assignment) =>
+        ['inventory', 'assets_maintenance'].includes(assignment.work_division) &&
+        (!assignment.branch_ids?.length || (branch !== null && assignment.branch_ids.includes(branch))) &&
+        assignment.actions.some((grant) => grant === action || grant === 'manage' || grant === '*')));
   const canCreate = canMutate('create');
   const canEdit = canMutate('edit');
 
   const tabs = [
-    ...(isPrincipal
+    ...(isSchoolAdmin
       ? [
           {
             id: 'purchase-orders',
@@ -121,7 +126,7 @@ export default function Purchasing() {
         items={tabs}
       />
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden" role="tabpanel">
-        {currentTab === 'purchase-orders' && isPrincipal && <PurchaseOrdersTab scope={scope} />}
+        {currentTab === 'purchase-orders' && isSchoolAdmin && <PurchaseOrdersTab scope={scope} />}
         {currentTab === 'stock-issues' && (
           <StockIssuesTab scope={scope} canCreate={canCreate} canEdit={canEdit} />
         )}
@@ -269,8 +274,8 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
         {orders.isError && (
           <p role="alert" className="text-sm font-medium text-destructive">
             {t(
-              'Could not load purchase orders. Principal access is required for purchase order management.',
-              'खरीद आदेश लोड नहीं हुए। खरीद आदेश प्रबंधन के लिए प्रधानाचार्य अनुमति आवश्यक है।',
+              'Could not load purchase orders. School Admin access is required for purchase order management.',
+              'खरीद आदेश लोड नहीं हुए। खरीद आदेश प्रबंधन के लिए स्कूल एडमिन अनुमति आवश्यक है।',
             )}
           </p>
         )}

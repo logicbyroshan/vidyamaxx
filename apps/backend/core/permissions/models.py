@@ -2,7 +2,7 @@
 VidyaFloww Scoped Work Responsibility & Security Policy Models
 
 Implements the 30 finalized School Workspace Work Divisions and granular
-branch/class/section/subject/student scoped assignments for unified STAFF users.
+branch/class/section/subject/student scoped assignments for Teacher memberships.
 """
 
 from django.db import models
@@ -56,7 +56,7 @@ ALLOWED_ACTIONS = ("view", "create", "edit", "delete", "approve", "export", "man
 
 class StaffResponsibilityAssignment(TenantScopedModel):
     """
-    Grants scoped operational capability inside a school to a STAFF Membership.
+    Grants scoped operational capability inside a school to a Teacher Membership.
     Supports division-level, sub-module, action, branch, class, section, subject,
     student, and time-bounded temporary assignments.
     """

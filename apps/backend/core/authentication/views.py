@@ -70,7 +70,7 @@ def _serialize_membership(m: Membership) -> dict:
         "id": str(m.id),
         "user_type": m.user_type,
         "user_type_label": m.get_user_type_display(),
-        "tier": USER_TYPE_TIER_MAP.get(m.user_type, "staff"),
+        "tier": USER_TYPE_TIER_MAP.get(m.user_type, "teacher"),
         "tenant_id": str(m.tenant_id),
         "tenant_name": m.tenant.name,
         "school_id": str(m.school_id) if m.school_id else None,
@@ -294,6 +294,8 @@ class MeView(APIView):
     serializer_class = MePreferencesSerializer
 
     def get(self, request):
+        from common.permissions import effective_roles
+
         membership = resolve_user_tenant_context(request, require_school=False)
         memberships = list(
             Membership.objects.select_related("tenant", "school", "default_branch")
@@ -305,11 +307,24 @@ class MeView(APIView):
         responsibilities = []
         teacher_modules = None
         class_scope = None
-        if membership and membership.school_id and membership.user_type in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE):
-            raw_scope = get_active_class_scope(membership.school_id, membership)
+        roles = effective_roles(request)
+        active_school_id = (
+            getattr(getattr(request, "school", None), "id", None)
+            or (membership.school_id if membership else None)
+        )
+        school_mems = [
+            m for m in memberships
+            if active_school_id and m.school_id == active_school_id and m.user_type in (UserType.TEACHER, UserType.SCHOOL_EXECUTIVE)
+        ]
+        teacher_mem = next((m for m in school_mems if m.user_type == UserType.TEACHER), None)
+        exec_mem = next((m for m in school_mems if m.user_type == UserType.SCHOOL_EXECUTIVE), None)
+
+        if active_school_id and (exec_mem or teacher_mem) and UserType.SCHOOL_ADMIN not in roles:
+            scope_target = exec_mem or teacher_mem
+            raw_scope = get_active_class_scope(active_school_id, scope_target)
             if raw_scope is None:
                 class_scope = {
-                    "restricted": membership.user_type == UserType.STAFF,
+                    "restricted": exec_mem is None,
                     "grade_class_ids": [],
                     "section_ids": [],
                 }
@@ -320,11 +335,12 @@ class MeView(APIView):
                     "section_ids": raw_scope["section_ids"],
                 }
 
-        if membership and membership.user_type == UserType.STAFF and membership.school_id:
-            teacher_modules = get_active_teacher_modules(membership.school_id, membership)
+        if teacher_mem and active_school_id:
+            if UserType.SCHOOL_EXECUTIVE not in roles and UserType.SCHOOL_ADMIN not in roles:
+                teacher_modules = get_active_teacher_modules(active_school_id, teacher_mem)
             now = timezone.now()
             assignments = StaffResponsibilityAssignment.objects.filter(
-                membership=membership,
+                membership=teacher_mem,
                 revoked_at__isnull=True,
                 valid_from__lte=now,
             )

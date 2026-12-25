@@ -7,7 +7,12 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, evaluate_staff_responsibility, resolve_user_tenant_context
+from common.permissions import (
+    HasWorkDivisionAccess,
+    effective_roles,
+    evaluate_staff_responsibility,
+    resolve_user_tenant_context,
+)
 from common.utils import get_client_ip
 from core.permissions.models import WorkDivision
 from .models import BookHold, BookLoan, LibraryBookSummary, LibraryFine
@@ -571,6 +576,7 @@ class LibraryScanPermission(HasWorkDivisionAccess):
             work_division=WorkDivision.LIBRARY,
             action=action,
             branch_id=str(request.branch.id) if getattr(request, "branch", None) else None,
+            effective_user_types=effective_roles(request),
         )
 
 

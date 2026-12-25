@@ -13,20 +13,28 @@ from common.permissions import (
     HasWorkDivisionAccess,
     IsAuthenticatedPlatformUser,
     IsAuthenticatedTenantMember,
-    IsSuperAdminOnly,
+    IsPlatformAdminOnly,
+    effective_roles,
     resolve_user_tenant_context,
 )
 from core.permissions.models import WorkDivision
+from core.users.models import Membership, UserType
 from platform_services.audit.services import record_audit_event
-from .models import CustomerSubscription, School
+from .models import CustomerSubscription, School, SubscriptionPlan
 from .entitlements import SERVER_CONTROLLED_MODULES, current_subscription, plan_modules
 from .serializers import SchoolSerializer, SubscriptionSerializer
-from .services import cancel_customer_subscription, update_school_profile, update_subscription_payment_method
+from .services import (
+    cancel_customer_subscription,
+    provision_subscription_with_admin,
+    set_platform_admin_school_admin_access,
+    update_school_profile,
+    update_subscription_payment_method,
+)
 
 
 class SchoolModuleSettingsView(APIView):
     def get_permissions(self):
-        return [IsSuperAdminOnly() if self.request.method == "PATCH" else IsAuthenticatedTenantMember()]
+        return [IsPlatformAdminOnly() if self.request.method == "PATCH" else IsAuthenticatedTenantMember()]
 
     def response(self, school):
         included = plan_modules(current_subscription(school.tenant_id))
@@ -77,7 +85,7 @@ class PlatformModuleSchoolsView(APIView):
 
 class PlatformSchoolModuleSettingsView(SchoolModuleSettingsView):
     def get_permissions(self):
-        return [IsSuperAdminOnly() if self.request.method == "PATCH" else IsAuthenticatedPlatformUser()]
+        return [IsPlatformAdminOnly() if self.request.method == "PATCH" else IsAuthenticatedPlatformUser()]
 
     def school(self, request, school_id):
         return get_object_or_404(School, id=school_id, tenant_id=request.membership.tenant_id, is_active=True)
@@ -94,7 +102,7 @@ class LicenseActivationInput(drf_serializers.Serializer):
 
 
 class LicenseActivationView(APIView):
-    permission_classes = [IsSuperAdminOnly]
+    permission_classes = [IsPlatformAdminOnly]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "license_activation"
 
@@ -192,7 +200,7 @@ class SubscriptionCancelInputSerializer(drf_serializers.Serializer):
 
 @extend_schema(request=PaymentMethodUpdateInputSerializer, responses={200: SubscriptionSerializer})
 class SubscriptionPaymentMethodView(APIView):
-    """Allows Super Admin or delegated Super Executive to update payment card summary."""
+    """Allows Platform Admin or Platform Executive to update payment card summary."""
 
     permission_classes = [IsAuthenticatedPlatformUser]
 
@@ -208,16 +216,20 @@ class SubscriptionPaymentMethodView(APIView):
         if len(last4) < 4 or not last4[-4:].isdigit():
             raise VidyaFlowError(message="Valid last 4 digits required.", code="VALIDATION_ERROR")
         updated = update_subscription_payment_method(
-            subscription=sub, actor_membership=membership, brand=brand, last4=last4
+            subscription=sub,
+            actor_membership=membership,
+            brand=brand,
+            last4=last4,
+            actor_roles=effective_roles(request),
         )
         return Response({"success": True, "subscription": SubscriptionSerializer(updated).data})
 
 
 @extend_schema(request=SubscriptionCancelInputSerializer, responses={200: SubscriptionSerializer})
 class SubscriptionCancelView(APIView):
-    """Strictly Super Admin only; Super Executive receives 403 Forbidden."""
+    """Strictly Platform Admin only; Platform Executive receives 403 Forbidden."""
 
-    permission_classes = [IsSuperAdminOnly]
+    permission_classes = [IsPlatformAdminOnly]
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=False)
@@ -230,5 +242,133 @@ class SubscriptionCancelView(APIView):
             subscription=sub,
             actor_membership=membership,
             reason=serializer.validated_data.get("reason", ""),
+            actor_roles=effective_roles(request),
         )
         return Response({"success": True, "subscription": SubscriptionSerializer(updated).data})
+
+
+class SubscriptionProvisionInputSerializer(drf_serializers.Serializer):
+    plan_code = drf_serializers.CharField(max_length=40)
+    school_name = drf_serializers.CharField(max_length=200)
+    school_short_code = drf_serializers.CharField(max_length=24)
+    city = drf_serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    platform_admin_email = drf_serializers.EmailField()
+    platform_admin_name = drf_serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+    mark_platform_admin_as_school_admin = drf_serializers.BooleanField(default=False)
+    billing_cycle = drf_serializers.ChoiceField(choices=["annual", "monthly"], default="annual")
+
+
+class PlatformSubscriptionCreateView(APIView):
+    """
+    Create a new subscription + school and optionally mark the Platform Admin email
+    as School Admin as well so that account sees all modules of both roles.
+    """
+
+    permission_classes = [IsPlatformAdminOnly]
+    serializer_class = SubscriptionProvisionInputSerializer
+
+    def get(self, request):
+        plans = SubscriptionPlan.objects.filter(is_active=True).order_by("price_annual_inr").values(
+            "code", "name", "price_monthly_inr", "price_annual_inr", "max_schools", "max_students"
+        )
+        return Response({"success": True, "plans": list(plans)})
+
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=False)
+        serializer = SubscriptionProvisionInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        result = provision_subscription_with_admin(
+            actor_membership=membership,
+            actor_roles=effective_roles(request),
+            plan_code=d["plan_code"],
+            school_name=d["school_name"],
+            school_short_code=d["school_short_code"],
+            platform_admin_email=d["platform_admin_email"],
+            platform_admin_name=d.get("platform_admin_name", ""),
+            mark_as_school_admin=d["mark_platform_admin_as_school_admin"],
+            billing_cycle=d["billing_cycle"],
+            city=d.get("city", ""),
+        )
+        return Response(
+            {
+                "success": True,
+                "subscription": SubscriptionSerializer(result["subscription"]).data,
+                "school": SchoolSerializer(result["school"]).data,
+                "platform_admin_email": result["user"].email,
+                "is_school_admin": result["is_school_admin"],
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class DualAdminToggleInputSerializer(drf_serializers.Serializer):
+    email = drf_serializers.EmailField()
+    school_id = drf_serializers.UUIDField()
+    is_school_admin = drf_serializers.BooleanField()
+
+
+class PlatformDualAdminView(APIView):
+    """
+    Lists Platform Admin accounts on the tenant and lets Platform Admin mark/unmark
+    any Platform Admin email as School Admin on a school.
+    """
+
+    permission_classes = [IsPlatformAdminOnly]
+    serializer_class = DualAdminToggleInputSerializer
+
+    def get(self, request):
+        membership = resolve_user_tenant_context(request, require_school=False)
+        platform_admins = (
+            Membership.objects.select_related("user")
+            .filter(tenant_id=membership.tenant_id, user_type=UserType.PLATFORM_ADMIN, is_active=True)
+            .order_by("user__full_name")
+        )
+        schools = list(
+            School.objects.filter(tenant_id=membership.tenant_id, is_active=True)
+            .order_by("name")
+            .values("id", "name", "short_code")
+        )
+        school_admin_pairs = set(
+            Membership.objects.filter(
+                tenant_id=membership.tenant_id, user_type=UserType.SCHOOL_ADMIN, is_active=True, school__isnull=False
+            ).values_list("user_id", "school_id")
+        )
+        admins_payload = []
+        seen_users = set()
+        for pm in platform_admins:
+            if pm.user_id in seen_users:
+                continue
+            seen_users.add(pm.user_id)
+            admins_payload.append(
+                {
+                    "user_id": str(pm.user_id),
+                    "email": pm.user.email,
+                    "full_name": pm.user.full_name,
+                    "school_admin_school_ids": [
+                        str(s["id"]) for s in schools if (pm.user_id, s["id"]) in school_admin_pairs
+                    ],
+                }
+            )
+        return Response(
+            {
+                "success": True,
+                "platform_admins": admins_payload,
+                "schools": [{"id": str(s["id"]), "name": s["name"], "short_code": s["short_code"]} for s in schools],
+            }
+        )
+
+    def put(self, request):
+        membership = resolve_user_tenant_context(request, require_school=False)
+        serializer = DualAdminToggleInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        school = get_object_or_404(School, id=d["school_id"], tenant_id=membership.tenant_id, is_active=True)
+        updated = set_platform_admin_school_admin_access(
+            actor_membership=membership,
+            actor_roles=effective_roles(request),
+            school=school,
+            email=d["email"],
+            is_school_admin=d["is_school_admin"],
+        )
+        return Response({"success": True, **updated})

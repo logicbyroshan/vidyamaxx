@@ -29,12 +29,12 @@ def _client(user: User, school: School) -> APIClient:
 @pytest.mark.django_db
 class TestPhase12PostgresCeleryEmailAndWorkflows:
     def _seed_school(self):
-        admin = User.objects.create_user(email="p12admin@school.edu.in", password="Password@123", full_name="P12 Principal")
+        admin = User.objects.create_user(email="p12admin@school.edu.in", password="Password@123", full_name="P12 School Admin")
         staff = User.objects.create_user(email="p12staff@school.edu.in", password="Password@123", full_name="P12 Teacher")
         tenant = CustomerTenant.objects.create(name="P12 Trust", slug="p12-trust", owner_user=admin)
         school = School.objects.create(tenant=tenant, name="P12 Academy", short_code="P12-AC")
         Membership.objects.create(user=admin, tenant=tenant, school=school, user_type=UserType.SCHOOL_ADMIN)
-        Membership.objects.create(user=staff, tenant=tenant, school=school, user_type=UserType.STAFF)
+        Membership.objects.create(user=staff, tenant=tenant, school=school, user_type=UserType.TEACHER)
         return school, admin, staff
 
     def test_end_to_end_admission_to_enrollment_to_fee_to_reversal_and_stats(self):

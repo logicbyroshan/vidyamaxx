@@ -22,20 +22,20 @@ def test_staff_leave(phase5_env):
     assert submit(start="2030-03-04").status_code == 400
     url = f"{URL}{first.data['id']}/decision/"
     assert client.post(url, {"status": "approved"}, **headers).status_code == 403
-    principal = env["m_admin"]
-    client.force_authenticate(user=principal.user)
-    principal.user_type = UserType.STAFF
-    principal.save(update_fields=["user_type"])
+    school_admin = env["m_admin"]
+    client.force_authenticate(user=school_admin.user)
+    school_admin.user_type = UserType.TEACHER
+    school_admin.save(update_fields=["user_type"])
     assert client.get(URL, **headers).data["results"] == []
-    principal.user_type = UserType.SCHOOL_ADMIN
-    principal.save(update_fields=["user_type"])
+    school_admin.user_type = UserType.SCHOOL_ADMIN
+    school_admin.save(update_fields=["user_type"])
     assert len(client.get(URL, **headers).data["results"]) == 1
     assert client.post(url, {"status": "rejected"}, **headers).status_code == 200
     assert client.post(url, {"status": "approved"}, **headers).status_code == 400
     client.force_authenticate(user=env["staff_user"])
     replacement = submit()
     assert replacement.status_code == 201
-    client.force_authenticate(user=principal.user)
+    client.force_authenticate(user=school_admin.user)
     url = f"{URL}{replacement.data['id']}/decision/"
     assert client.post(url, {"status": "approved"}, **headers).status_code == 200
     client.force_authenticate(user=env["staff_user"])

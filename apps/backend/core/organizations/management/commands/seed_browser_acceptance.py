@@ -134,34 +134,34 @@ class Command(BaseCommand):
                 "--dev-password is required and must be a non-empty string."
             )
 
-        # ── 1. Synthetic Users across all 7 Role Types (+ unscoped STAFF control) ──
-        super_admin = self._upsert_user(
+        # ── 1. Synthetic Users across all 7 Role Types (+ unscoped TEACHER control) ──
+        platform_admin = self._upsert_user(
             email="acc.superadmin@acceptance.vidyafloww.local",
             phone="+919900010001",
-            full_name="Acceptance Super Admin",
-            hindi_name="स्वीकृति सुपर एडमिन",
+            full_name="Acceptance Platform Admin",
+            hindi_name="स्वीकृति प्लेटफ़ॉर्म एडमिन",
             dev_password=dev_password,
             is_staff=True,
         )
-        super_exec = self._upsert_user(
+        platform_exec = self._upsert_user(
             email="acc.superexec@acceptance.vidyafloww.local",
             phone="+919900010002",
-            full_name="Acceptance Super Executive",
-            hindi_name="स्वीकृति सुपर कार्यपालक",
+            full_name="Acceptance Platform Executive",
+            hindi_name="स्वीकृति प्लेटफ़ॉर्म कार्यपालक",
             dev_password=dev_password,
         )
-        principal_north = self._upsert_user(
+        school_admin_north = self._upsert_user(
             email="acc.principal@acceptance.vidyafloww.local",
             phone="+919900010003",
-            full_name="Acceptance North Principal",
-            hindi_name="स्वीकृति उत्तर प्राचार्य",
+            full_name="Acceptance North School Admin",
+            hindi_name="स्वीकृति उत्तर विद्यालय एडमिन",
             dev_password=dev_password,
         )
-        principal_south = self._upsert_user(
+        school_admin_south = self._upsert_user(
             email="acc.south.principal@acceptance.vidyafloww.local",
             phone="+919900010004",
-            full_name="Acceptance South Principal",
-            hindi_name="स्वीकृति दक्षिण प्राचार्य",
+            full_name="Acceptance South School Admin",
+            hindi_name="स्वीकृति दक्षिण विद्यालय एडमिन",
             dev_password=dev_password,
         )
         school_exec = self._upsert_user(
@@ -178,11 +178,11 @@ class Command(BaseCommand):
             hindi_name="स्वीकृति शिक्षक",
             dev_password=dev_password,
         )
-        unscoped_staff = self._upsert_user(
+        unscoped_teacher = self._upsert_user(
             email="acc.unscoped@acceptance.vidyafloww.local",
             phone="+919900010007",
-            full_name="Acceptance Unscoped Staff",
-            hindi_name="स्वीकृति असीमित कर्मचारी",
+            full_name="Acceptance Unscoped Teacher",
+            hindi_name="स्वीकृति असीमित शिक्षक",
             dev_password=dev_password,
         )
         student_user = self._upsert_user(
@@ -205,7 +205,7 @@ class Command(BaseCommand):
             slug="acceptance-testing-trust",
             defaults={
                 "name": "Acceptance Testing Education Trust",
-                "owner_user": super_admin,
+                "owner_user": platform_admin,
                 "contact_email": "trust@acceptance.vidyafloww.local",
                 "contact_phone": "+919900010001",
                 "gstin": "07AAACA9999A1Z5",
@@ -344,28 +344,28 @@ class Command(BaseCommand):
                 },
             )
 
-        # ── 3. Memberships & Scoped Staff Responsibilities ──
+        # ── 3. Memberships & Scoped Teacher Responsibilities ──
         Membership.objects.get_or_create(
-            user=super_admin,
+            user=platform_admin,
             tenant=tenant,
             school=None,
-            user_type=UserType.SUPER_ADMIN,
+            user_type=UserType.PLATFORM_ADMIN,
         )
         Membership.objects.get_or_create(
-            user=super_exec,
+            user=platform_exec,
             tenant=tenant,
             school=None,
-            user_type=UserType.SUPER_EXECUTIVE,
+            user_type=UserType.PLATFORM_EXECUTIVE,
         )
-        m_principal_north, _ = Membership.objects.get_or_create(
-            user=principal_north,
+        m_school_admin_north, _ = Membership.objects.get_or_create(
+            user=school_admin_north,
             tenant=tenant,
             school=school_north,
             user_type=UserType.SCHOOL_ADMIN,
             defaults={"default_branch": branch_n_main},
         )
         Membership.objects.get_or_create(
-            user=principal_south,
+            user=school_admin_south,
             tenant=tenant,
             school=school_south,
             user_type=UserType.SCHOOL_ADMIN,
@@ -382,7 +382,7 @@ class Command(BaseCommand):
             user=teacher_user,
             tenant=tenant,
             school=school_north,
-            user_type=UserType.STAFF,
+            user_type=UserType.TEACHER,
             defaults={"default_branch": branch_n_main},
         )
         # Secondary Executive membership so teacher can switch roles when assigned operational tasks
@@ -394,10 +394,10 @@ class Command(BaseCommand):
             defaults={"default_branch": branch_n_main},
         )
         m_unscoped, _ = Membership.objects.get_or_create(
-            user=unscoped_staff,
+            user=unscoped_teacher,
             tenant=tenant,
             school=school_north,
-            user_type=UserType.STAFF,
+            user_type=UserType.TEACHER,
             defaults={"default_branch": branch_n_main},
         )
         Membership.objects.get_or_create(
@@ -415,7 +415,7 @@ class Command(BaseCommand):
             defaults={"default_branch": branch_n_main},
         )
 
-        # Ensure unscoped staff has zero active responsibilities
+        # Ensure unscoped teacher has zero active responsibilities
         StaffResponsibilityAssignment.objects.filter(
             school=school_north,
             membership=m_unscoped,
@@ -442,7 +442,7 @@ class Command(BaseCommand):
             if not exists:
                 assign_staff_responsibility(
                     school=school_north,
-                    actor_membership=m_principal_north,
+                    actor_membership=m_school_admin_north,
                     target_membership=m_teacher,
                     work_division=division,
                     actions=["view", "create", "edit", "manage"],

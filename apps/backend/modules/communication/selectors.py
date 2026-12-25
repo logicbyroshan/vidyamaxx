@@ -1,3 +1,4 @@
+from common.permissions import request_has_role
 from core.users.models import UserType
 from .models import FamilyThread, ThreadMessage
 
@@ -15,7 +16,7 @@ def inbox(request, *, with_related: bool = True):
     )
     if with_related:
         threads = threads.select_related("family__user")
-    if membership.user_type == UserType.SCHOOL_ADMIN:
+    if request_has_role(request, UserType.SCHOOL_ADMIN):
         return threads
     return threads.filter(family=membership)
 

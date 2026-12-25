@@ -31,6 +31,8 @@ export const API_ENDPOINTS = {
 
   PLATFORM: {
     SUBSCRIPTION: `${V1}/platform/subscription/`,
+    SUBSCRIPTION_CREATE: `${V1}/platform/subscriptions/create/`,
+    DUAL_ADMIN: `${V1}/platform/dual-admin/`,
     PAYMENT_METHOD: `${V1}/platform/subscription/payment-method/`,
     CANCEL_SUBSCRIPTION: `${V1}/platform/subscription/cancel/`,
   },

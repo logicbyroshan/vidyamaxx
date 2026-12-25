@@ -93,7 +93,7 @@ def test_otp_registration_password_reset_and_username_lookup(api_client, saas_ec
             "phone": "9811122334",
             "school_code": "CBSE-DEL-401",
             "password": "StrongPassword!123",
-            "user_type": "STAFF",
+            "user_type": "TEACHER",
             "agreed_to_terms": True,
         },
         format="json",
@@ -184,7 +184,7 @@ def test_cross_school_isolation_and_multi_school_membership(api_client, saas_eco
         user=saas_ecosystem["school_admin_a"],
         tenant=saas_ecosystem["school_b"].tenant,
         school=saas_ecosystem["school_b"],
-        user_type=UserType.STAFF,
+        user_type=UserType.TEACHER,
     )
     ambiguous = api_client.get("/api/v1/schools/current/")
     assert ambiguous.status_code == 403
@@ -192,7 +192,7 @@ def test_cross_school_isolation_and_multi_school_membership(api_client, saas_eco
 
 
 @pytest.mark.django_db
-def test_super_executive_cannot_cancel_subscription_while_super_admin_can(api_client, saas_ecosystem):
+def test_platform_executive_cannot_cancel_subscription_while_platform_admin_can(api_client, saas_ecosystem):
     exec_tok = api_client.post(
         "/api/v1/auth/login/",
         {"identifier": "exec@vidyafloww.edu.in", "password": "StrongPassword!123"},
@@ -200,7 +200,7 @@ def test_super_executive_cannot_cancel_subscription_while_super_admin_can(api_cl
     ).json()["access_token"]
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {exec_tok}")
 
-    # Super Executive can read subscription and update payment card
+    # Platform Executive can read subscription and update payment card
     assert api_client.get("/api/v1/platform/subscription/").status_code == 200
     upd = api_client.post(
         "/api/v1/platform/subscription/payment-method/",
@@ -210,7 +210,7 @@ def test_super_executive_cannot_cancel_subscription_while_super_admin_can(api_cl
     assert upd.status_code == 200
     assert upd.json()["subscription"]["payment_method_last4"] == "8899"
 
-    # Super Executive MUST BE BLOCKED from cancelling subscription
+    # Platform Executive MUST BE BLOCKED from cancelling subscription
     cancel_attempt = api_client.post(
         "/api/v1/platform/subscription/cancel/",
         {"reason": "Unauthorized attempt"},
@@ -218,7 +218,7 @@ def test_super_executive_cannot_cancel_subscription_while_super_admin_can(api_cl
     )
     assert cancel_attempt.status_code == 403
 
-    # Super Admin CAN cancel subscription
+    # Platform Admin CAN cancel subscription
     admin_tok = api_client.post(
         "/api/v1/auth/login/",
         {"identifier": "owner@vidyafloww.edu.in", "password": "StrongPassword!123"},
@@ -242,7 +242,7 @@ def test_scoped_staff_responsibility_and_expiry_and_history(api_client, saas_eco
     sa = saas_ecosystem["sec_a_id"]
     sb = saas_ecosystem["sec_b_id"]
 
-    # Initially STAFF has zero access
+    # Initially TEACHER has zero access
     assert not evaluate_staff_responsibility(m_staff, work_division=WorkDivision.ATTENDANCE, action="create", grade_class_id=str(c6))
 
     # Assign scoped Class 6-A Attendance access

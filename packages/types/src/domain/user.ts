@@ -4,14 +4,14 @@
 
 import type { Auditable, ISODateTime, UUID } from '../common';
 
-export type UserTier = 'platform' | 'school' | 'staff' | 'end_user';
+export type UserTier = 'platform' | 'school' | 'teacher' | 'end_user';
 
 export type UserRole =
-  | 'SUPER_ADMIN'
-  | 'SUPER_EXECUTIVE'
+  | 'PLATFORM_ADMIN'
+  | 'PLATFORM_EXECUTIVE'
   | 'SCHOOL_ADMIN'
   | 'SCHOOL_EXECUTIVE'
-  | 'STAFF'
+  | 'TEACHER'
   | 'STUDENT'
   | 'PARENT';
 

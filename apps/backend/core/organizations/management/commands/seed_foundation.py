@@ -108,22 +108,19 @@ class Command(BaseCommand):
             return user_obj
 
         admin_user = upsert_user(
-            "principal@vidyafloww.edu.in", "+919876543210", "Dr. Rajesh Sharma", "डॉ. राजेश शर्मा", date(1980, 5, 14), is_staff=True
+            "schooladmin@vidyafloww.edu.in", "+919876543210", "Dr. Rajesh Sharma", "डॉ. राजेश शर्मा", date(1980, 5, 14), is_staff=True
         )
-        superadmin_user = upsert_user(
-            "superadmin@vidyafloww.edu.in", "+919876500010", "Arvind Mehta", "अरविंद मेहता", date(1978, 8, 22), is_staff=True
+        platformadmin_user = upsert_user(
+            "platformadmin@vidyafloww.edu.in", "+919876500010", "Arvind Mehta", "अरविंद मेहता", date(1978, 8, 22), is_staff=True
         )
-        superexec_user = upsert_user(
-            "superexec@vidyafloww.edu.in", "+919876500011", "Neha Kapoor", "नेहा कपूर", date(1985, 3, 19)
+        platformexec_user = upsert_user(
+            "platformexec@vidyafloww.edu.in", "+919876500011", "Neha Kapoor", "नेहा कपूर", date(1985, 3, 19)
         )
-        school_exec_user = upsert_user(
-            "executive@vidyafloww.edu.in", "+919876500012", "Priya Nair", "प्रिया नायर", date(1986, 7, 9)
+        schoolexec_user = upsert_user(
+            "schoolexec@vidyafloww.edu.in", "+919876500012", "Priya Nair", "प्रिया नायर", date(1986, 7, 9)
         )
-        staff_user = upsert_user(
-            "faculty@vidyafloww.edu.in", "+919876500001", "Ms. Anita Verma", "सुश्री अनीता वर्मा", date(1989, 11, 12)
-        )
-        staff2_user = upsert_user(
-            "staff@vidyafloww.edu.in", "+919876500002", "Mr. Vikramaditya Singh", "श्री विक्रमादित्य सिंह", date(1991, 2, 18)
+        teacher_user = upsert_user(
+            "teacher@vidyafloww.edu.in", "+919876500001", "Ms. Anita Verma", "सुश्री अनीता वर्मा", date(1989, 11, 12)
         )
         parent_user = upsert_user(
             "parent@vidyafloww.edu.in", "+919876543211", "Vikram Patel", "विक्रम पटेल", date(1982, 4, 3)
@@ -234,22 +231,16 @@ class Command(BaseCommand):
         )
 
         Membership.objects.get_or_create(
-            user=admin_user,
+            user=platformadmin_user,
             tenant=tenant,
             school=None,
-            user_type=UserType.SUPER_ADMIN,
+            user_type=UserType.PLATFORM_ADMIN,
         )
         Membership.objects.get_or_create(
-            user=superadmin_user,
+            user=platformexec_user,
             tenant=tenant,
             school=None,
-            user_type=UserType.SUPER_ADMIN,
-        )
-        Membership.objects.get_or_create(
-            user=superexec_user,
-            tenant=tenant,
-            school=None,
-            user_type=UserType.SUPER_EXECUTIVE,
+            user_type=UserType.PLATFORM_EXECUTIVE,
         )
         m_school_admin, _ = Membership.objects.get_or_create(
             user=admin_user,
@@ -259,24 +250,17 @@ class Command(BaseCommand):
             defaults={"default_branch": primary_branch},
         )
         Membership.objects.get_or_create(
-            user=school_exec_user,
+            user=schoolexec_user,
             tenant=tenant,
             school=school,
             user_type=UserType.SCHOOL_EXECUTIVE,
             defaults={"default_branch": primary_branch},
         )
-        m_staff, _ = Membership.objects.get_or_create(
-            user=staff_user,
+        m_teacher, _ = Membership.objects.get_or_create(
+            user=teacher_user,
             tenant=tenant,
             school=school,
-            user_type=UserType.STAFF,
-            defaults={"default_branch": primary_branch},
-        )
-        m_staff2, _ = Membership.objects.get_or_create(
-            user=staff2_user,
-            tenant=tenant,
-            school=school,
-            user_type=UserType.STAFF,
+            user_type=UserType.TEACHER,
             defaults={"default_branch": primary_branch},
         )
         m_parent, _ = Membership.objects.get_or_create(
@@ -301,11 +285,11 @@ class Command(BaseCommand):
             defaults={"default_branch": primary_branch},
         )
 
-        # Grant full teaching responsibilities + teacher_modules to scoped faculty (`faculty@vidyafloww.edu.in`)
+        # Grant full teaching responsibilities + teacher_modules to canonical Teacher (`teacher@vidyafloww.edu.in`)
         set_delegated_teacher_modules(
             school=school,
             actor_membership=m_school_admin,
-            target_membership=m_staff,
+            target_membership=m_teacher,
             allowed_modules=[
                 "dashboard", "students", "attendance", "timetable", "calendar",
                 "academics", "teaching", "homework", "examinations", "online-exams",
@@ -323,11 +307,11 @@ class Command(BaseCommand):
             (WorkDivision.COMMUNICATION, ["view", "create"], "Classroom Circulars"),
             (WorkDivision.LIBRARY, ["view"], "Library Reference"),
         ]:
-            if not m_staff.responsibility_assignments.filter(work_division=div, revoked_at__isnull=True).exists():
+            if not m_teacher.responsibility_assignments.filter(work_division=div, revoked_at__isnull=True).exists():
                 assign_staff_responsibility(
                     school=school,
                     actor_membership=m_school_admin,
-                    target_membership=m_staff,
+                    target_membership=m_teacher,
                     work_division=div,
                     actions=acts,
                     notes=note,
@@ -507,8 +491,8 @@ class Command(BaseCommand):
 
         staff_seed = [
             ("FAC-101", "Dr. Rajesh Kumar Verma", "HOD - Mathematics", "Mathematics", "Mathematics", "Ph.D. Mathematics, B.Ed.", 14, "+919811122001", "r.verma@vidyafloww.edu.in", ["Class 10-A", "Class 12-A"], 24, StaffProfile.EmploymentStatus.ACTIVE, m_school_admin),
-            ("FAC-102", "Ms. Anita Verma", "Senior PGT - Physics", "Physics & Science", "Physics", "M.Sc. Physics, M.Ed.", 9, "+919876500001", "faculty@vidyafloww.edu.in", ["Class 10-A", "Class 11-A", "Class 12-B"], 22, StaffProfile.EmploymentStatus.ACTIVE, m_staff),
-            ("FAC-103", "Mr. Vikramaditya Singh", "TGT - English Literature", "Languages", "English", "M.A. English, B.Ed.", 6, "+919876500002", "staff@vidyafloww.edu.in", ["Class 9-A", "Class 10-A", "Class 10-B"], 26, StaffProfile.EmploymentStatus.ACTIVE, m_staff2),
+            ("FAC-102", "Ms. Anita Verma", "Senior PGT - Physics", "Physics & Science", "Physics", "M.Sc. Physics, M.Ed.", 9, "+919876500001", "teacher@vidyafloww.edu.in", ["Class 10-A", "Class 11-A", "Class 12-B"], 22, StaffProfile.EmploymentStatus.ACTIVE, m_teacher),
+            ("FAC-103", "Mr. Vikramaditya Singh", "TGT - English Literature", "Languages", "English", "M.A. English, B.Ed.", 6, "+919876500002", "v.singh@vidyafloww.edu.in", ["Class 9-A", "Class 10-A", "Class 10-B"], 26, StaffProfile.EmploymentStatus.ACTIVE, None),
         ]
         for emp_code, fn, desig, dept_lbl, prim_subj, qual, exp_y, ph, em, cls_list, wl, st, mem_obj in staff_seed:
             StaffProfile.objects.update_or_create(
@@ -853,14 +837,14 @@ class Command(BaseCommand):
             primary_branch=primary_branch,
             session_2627=session_2627,
             admin_user=admin_user,
-            staff_user=staff_user,
-            staff2_user=staff2_user,
+            staff_user=teacher_user,
+            staff2_user=None,
             parent_user=parent_user,
             student_user=student_user,
             alumni_user=alumni_user,
             m_school_admin=m_school_admin,
-            m_staff=m_staff,
-            m_staff2=m_staff2,
+            m_staff=m_teacher,
+            m_staff2=None,
             m_parent=m_parent,
             m_student=m_student,
         )

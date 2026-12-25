@@ -8,7 +8,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import ConflictError
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
+from common.permissions import (
+    HasWorkDivisionAccess,
+    IsAuthenticatedTenantMember,
+    effective_roles,
+    request_has_role,
+    resolve_user_tenant_context,
+)
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from modules.students.models import Student
@@ -125,7 +131,7 @@ class HomeworkAssignmentListCreateView(APIView):
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = HomeworkAssignment.objects.for_school(request.school.id).for_branch(branch_id)
 
-        if membership.user_type == UserType.STUDENT:
+        if request_has_role(request, UserType.STUDENT):
             labels = list(
                 Student.objects.for_school(request.school.id)
                 .for_branch(branch_id)
@@ -137,7 +143,7 @@ class HomeworkAssignmentListCreateView(APIView):
                 qs = qs.none()
             else:
                 qs = qs.filter(_class_section_q(labels)).exclude(status=HomeworkAssignment.Status.DRAFT)
-        elif membership.user_type == UserType.PARENT:
+        elif request_has_role(request, UserType.PARENT):
             labels = list(
                 Student.objects.for_school(request.school.id)
                 .for_branch(branch_id)
@@ -155,7 +161,9 @@ class HomeworkAssignmentListCreateView(APIView):
             else:
                 qs = qs.filter(_class_section_q(labels)).exclude(status=HomeworkAssignment.Status.DRAFT)
 
-        elif membership.user_type == UserType.STAFF:
+        elif UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+        ):
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             staff_q = Q(created_by_id=membership.user_id)
             if teacher_name:
@@ -223,7 +231,7 @@ class HomeworkSubmissionListCreateView(APIView):
             id=pk,
         )
 
-        if membership.user_type == UserType.STUDENT:
+        if request_has_role(request, UserType.STUDENT):
             linked = list(
                 Student.objects.for_school(request.school.id)
                 .for_branch(branch_id)
@@ -236,7 +244,7 @@ class HomeworkSubmissionListCreateView(APIView):
             stu_ids = [s.id for s in linked]
             adm_nos = [s.admission_number for s in linked]
             qs = hw.submissions.filter(Q(student_id__in=stu_ids) | Q(admission_number__in=adm_nos))
-        elif membership.user_type == UserType.PARENT:
+        elif request_has_role(request, UserType.PARENT):
             linked = list(
                 Student.objects.for_school(request.school.id)
                 .for_branch(branch_id)
@@ -274,10 +282,10 @@ class HomeworkSubmissionListCreateView(APIView):
             id=pk,
         )
 
-        if membership.user_type == UserType.PARENT:
+        if request_has_role(request, UserType.PARENT):
             raise PermissionDenied("Parents cannot submit or grade homework assignments.")
 
-        if membership.user_type == UserType.STUDENT:
+        if request_has_role(request, UserType.STUDENT):
             linked_students = list(
                 Student.objects.for_school(request.school.id)
                 .for_branch(branch_id)

@@ -10,7 +10,7 @@ import { ToastContainer } from './ToastContainer';
 import { AIChatDrawer } from '../components/AIChatDrawer';
 import {
   useGlobalStore,
-  hasCombinedPlatformScope,
+  getEffectiveUserRoles,
   initTheme,
   type AcademicSessionSummary,
   type BranchSummary,
@@ -22,7 +22,14 @@ import {
   registerAuthFailureHandler,
   refreshAccessToken,
 } from '@vidyafloww/api';
-import { API_ENDPOINTS, canAccessRoute, getUserTierLabel, getUserTypeLabel } from '@vidyafloww/constants';
+import {
+  API_ENDPOINTS,
+  ROLES,
+  canAccessRouteForRoles,
+  formatEffectiveRoleLabels,
+  getUserTierLabel,
+  type Role,
+} from '@vidyafloww/constants';
 import { VFPage } from '@vidyafloww/ui';
 import { Monitor, Smartphone, Laptop, ArrowRight, RefreshCw, ShieldAlert } from 'lucide-react';
 
@@ -154,6 +161,7 @@ export function AppShell() {
     authStatus,
     currentUser,
     activeMembership,
+    memberships,
     responsibilities,
     teacherModules,
     setAuthStatus,
@@ -370,9 +378,23 @@ export function AppShell() {
   }, [isFullScreenPage, addNotification]);
 
   const activeUserType = activeMembership?.user_type || currentUser?.user_type || null;
+  const effectiveRoles = getEffectiveUserRoles(
+    activeMembership,
+    memberships,
+    currentUser?.user_type,
+  );
   const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || currentUser?.active_school_id || 'platform');
-  const canUseCopilot = Boolean(activeMembership?.school_id && activeUserType &&
-    ['SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE', 'SUPER_ADMIN', 'SUPER_EXECUTIVE'].includes(activeUserType));
+  const canUseCopilot = Boolean(
+    activeMembership?.school_id &&
+    effectiveRoles.some((role) =>
+      ([
+        ROLES.SCHOOL_ADMIN,
+        ROLES.SCHOOL_EXECUTIVE,
+        ROLES.PLATFORM_ADMIN,
+        ROLES.PLATFORM_EXECUTIVE,
+      ] as Role[]).includes(role)
+    )
+  );
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -424,11 +446,14 @@ export function AppShell() {
     );
   }
 
-  const combinedPlatform = hasCombinedPlatformScope(activeMembership, useGlobalStore.getState().memberships);
   const routeSegment = location.pathname.split('/').filter(Boolean)[0] ?? 'dashboard';
+  const applyTeacherModuleFilter =
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    teacherModules !== null;
   const teacherModuleAllowed =
-    activeUserType !== 'STAFF' ||
-    teacherModules === null ||
+    !applyTeacherModuleFilter ||
     location.pathname === '/' ||
     location.pathname === '/dashboard' ||
     location.pathname === '/profile' ||
@@ -436,8 +461,7 @@ export function AppShell() {
   const hasRouteAccess =
     !disabledModules.includes(routeSegment) &&
     teacherModuleAllowed &&
-    (canAccessRoute(location.pathname, activeUserType, responsibilities) ||
-      (combinedPlatform && ['/modules', '/license', '/settings', '/security', '/audit'].includes(location.pathname)));
+    canAccessRouteForRoles(location.pathname, effectiveRoles, responsibilities);
 
   return (
     <div className="w-full bg-background min-h-screen">
@@ -457,7 +481,7 @@ export function AppShell() {
                     </div>
                     <h2 className="text-lg font-black text-foreground">Access Restricted</h2>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Your role (<strong>{getUserTypeLabel(activeUserType)}</strong> · {getUserTierLabel(activeUserType)}) does not have access to <code className="font-mono text-foreground">{location.pathname}</code>.
+                      Your role (<strong>{formatEffectiveRoleLabels(effectiveRoles)}</strong> · {getUserTierLabel(effectiveRoles[0] ?? activeUserType)}) does not have access to <code className="font-mono text-foreground">{location.pathname}</code>.
                     </p>
                     <button
                       type="button"

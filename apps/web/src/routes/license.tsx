@@ -7,6 +7,7 @@ import {
   VFCard,
   VFButton,
   VFBadge,
+  VFCheckbox,
   VFDialog,
   VFDrawer,
   VFInput,
@@ -27,8 +28,11 @@ import {
   Edit3,
   Sparkles,
   Lock,
+  Plus,
+  Users,
 } from 'lucide-react';
-import { hasCombinedPlatformScope, useGlobalStore } from '../stores/globalStore';
+import { getEffectiveRoles, ROLES } from '@vidyafloww/constants';
+import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 
@@ -54,12 +58,13 @@ function LicenseManagementPage() {
 }
 
 function LicenseManagement() {
-  const { schoolProfile, addNotification, activeMembership, memberships } = useGlobalStore();
+  const { schoolProfile, addNotification, activeMembership, memberships, currentUser } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const queryClient = useQueryClient();
-  const canActivate = activeMembership?.user_type === 'SUPER_ADMIN' ||
-    hasCombinedPlatformScope(activeMembership, memberships);
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const isPlatformAdmin = effectiveRoles.includes(ROLES.PLATFORM_ADMIN);
+  const canActivate = isPlatformAdmin;
   const activateLabel = isHindi ? 'लाइसेंस सक्रिय करें' : 'Activate license';
 
   React.useEffect(() => {
@@ -73,6 +78,36 @@ function LicenseManagement() {
   const [isUpdateCardModalOpen, setIsUpdateCardModalOpen] = React.useState(false);
   const [isPayEarlyModalOpen, setIsPayEarlyModalOpen] = React.useState(false);
   const [isProcessingPayment, setIsProcessingPayment] = React.useState(false);
+  const [isCreateSubOpen, setIsCreateSubOpen] = React.useState(false);
+  const [isCreatingSub, setIsCreatingSub] = React.useState(false);
+  const [availablePlans, setAvailablePlans] = React.useState<Array<{
+    code: string;
+    name: string;
+    price_monthly_inr?: string | number;
+    price_annual_inr?: string | number;
+    max_schools?: number;
+    max_students?: number;
+  }>>([]);
+  const [subForm, setSubForm] = React.useState({
+    plan_code: 'ENTERPRISE',
+    school_name: '',
+    school_short_code: '',
+    city: '',
+    platform_admin_email: currentUser?.email || '',
+    platform_admin_name: currentUser?.full_name || '',
+    billing_cycle: 'annual' as 'annual' | 'monthly',
+    mark_platform_admin_as_school_admin: true,
+  });
+  const [dualAdminData, setDualAdminData] = React.useState<{
+    platform_admins: Array<{
+      user_id: string;
+      email: string;
+      full_name: string;
+      school_admin_school_ids: string[];
+    }>;
+    schools: Array<{ id: string; name: string; short_code: string }>;
+  } | null>(null);
+  const [updatingDualKey, setUpdatingDualKey] = React.useState<string | null>(null);
 
   const [cardholderName, setCardholderName] = React.useState(schoolProfile.name || 'VidyaFloww International Academy');
   const [cardNumber, setCardNumber] = React.useState('•••• •••• •••• 4242');
@@ -113,9 +148,38 @@ function LicenseManagement() {
     }
   }, []);
 
+  const loadPlatformAccessControls = React.useCallback(async () => {
+    if (!getAuthToken() || !isPlatformAdmin) return;
+    try {
+      const [plansRes, dualRes] = await Promise.allSettled([
+        apiClient.get('/platform/subscriptions/create/'),
+        apiClient.get('/platform/dual-admin/'),
+      ]);
+      if (plansRes.status === 'fulfilled' && Array.isArray(plansRes.value.data?.plans)) {
+        const plans = plansRes.value.data.plans;
+        setAvailablePlans(plans);
+        if (plans.length > 0) {
+          setSubForm((prev) => ({
+            ...prev,
+            plan_code: plans.some((p: { code: string }) => p.code === prev.plan_code) ? prev.plan_code : plans[0].code,
+          }));
+        }
+      }
+      if (dualRes.status === 'fulfilled' && dualRes.value.data) {
+        setDualAdminData({
+          platform_admins: Array.isArray(dualRes.value.data.platform_admins) ? dualRes.value.data.platform_admins : [],
+          schools: Array.isArray(dualRes.value.data.schools) ? dualRes.value.data.schools : [],
+        });
+      }
+    } catch {
+      // handled gracefully
+    }
+  }, [isPlatformAdmin]);
+
   React.useEffect(() => {
     loadSubscription();
-  }, [loadSubscription]);
+    void loadPlatformAccessControls();
+  }, [loadSubscription, loadPlatformAccessControls]);
 
   const invoicesList: Array<Omit<InvoiceRecord, 'status'> & { status: 'Paid' | 'Processing' | 'Scheduled' | 'Failed' }> = React.useMemo(() => {
     const rows = subscriptionData?.invoices ?? [];
@@ -270,6 +334,79 @@ function LicenseManagement() {
     }
   };
 
+  const handleCreateSubscription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subForm.school_name.trim() || !subForm.school_short_code.trim() || !subForm.platform_admin_email.trim()) {
+      addNotification({
+        title: isHindi ? 'अधूरी जानकारी' : 'Missing Required Fields',
+        description: isHindi ? 'स्कूल नाम, कोड और प्लेटफॉर्म एडमिन ईमेल आवश्यक हैं।' : 'School name, short code, and Platform Admin email are required.',
+        type: 'error',
+      });
+      return;
+    }
+    setIsCreatingSub(true);
+    try {
+      await apiClient.post('/platform/subscriptions/create/', {
+        plan_code: subForm.plan_code,
+        school_name: subForm.school_name.trim(),
+        school_short_code: subForm.school_short_code.trim().toUpperCase(),
+        city: subForm.city.trim(),
+        platform_admin_email: subForm.platform_admin_email.trim(),
+        platform_admin_name: subForm.platform_admin_name.trim(),
+        billing_cycle: subForm.billing_cycle,
+        mark_platform_admin_as_school_admin: subForm.mark_platform_admin_as_school_admin,
+      });
+      setIsCreateSubOpen(false);
+      setSubForm((prev) => ({ ...prev, school_name: '', school_short_code: '', city: '' }));
+      await Promise.all([loadSubscription(), loadPlatformAccessControls()]);
+      addNotification({
+        title: isHindi ? 'सदस्यता तैयार हुई' : 'Subscription Created',
+        description: subForm.mark_platform_admin_as_school_admin
+          ? (isHindi
+              ? 'प्लेटफॉर्म एडमिन ईमेल को स्कूल एडमिन के रूप में भी सक्रिय किया गया है।'
+              : 'Platform Admin email is also marked as School Admin for all modules of both roles.')
+          : (isHindi ? 'नई स्कूल सदस्यता सफलतापूर्वक जोड़ी गई।' : 'New school subscription provisioned successfully.'),
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'त्रुटि' : 'Subscription Creation Failed',
+        description: err instanceof Error ? err.message : 'Unable to provision subscription.',
+        type: 'error',
+      });
+    } finally {
+      setIsCreatingSub(false);
+    }
+  };
+
+  const handleToggleDualAdmin = async (email: string, schoolId: string, nextValue: boolean) => {
+    const key = `${email}:${schoolId}`;
+    setUpdatingDualKey(key);
+    try {
+      await apiClient.put('/platform/dual-admin/', {
+        email,
+        school_id: schoolId,
+        is_school_admin: nextValue,
+      });
+      await loadPlatformAccessControls();
+      addNotification({
+        title: isHindi ? 'एक्सेस अपडेट हुआ' : 'Combined Access Updated',
+        description: nextValue
+          ? `${email} — ${isHindi ? 'अब स्कूल एडमिन मॉड्यूल भी सक्रिय हैं।' : 'now has both Platform Admin and School Admin modules.'}`
+          : `${email} — ${isHindi ? 'स्कूल एडमिन भूमिका हटाई गई।' : 'School Admin access removed.'}`,
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'अपडेट विफल' : 'Update Failed',
+        description: err instanceof Error ? err.message : 'Could not update dual-admin mapping.',
+        type: 'error',
+      });
+    } finally {
+      setUpdatingDualKey(null);
+    }
+  };
+
   const handleProcessEarlyPayment = async () => {
     setIsProcessingPayment(true);
     try {
@@ -307,6 +444,16 @@ function LicenseManagement() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {isPlatformAdmin && (
+            <VFButton
+              size="sm"
+              variant="outline"
+              onClick={() => setIsCreateSubOpen(true)}
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              {isHindi ? 'नई सदस्यता बनाएँ' : 'Create Subscription'}
+            </VFButton>
+          )}
           {canActivate && activationRequired && isUsableSubscription && (
             <VFButton
               size="sm"
@@ -495,7 +642,59 @@ function LicenseManagement() {
         </VFCard>
       </div>
 
-      {/* 3. Payment History & Tax Invoices Table */}
+      {/* 3. Platform Admin + School Admin Combined Access (per Subscription/School) */}
+      {isPlatformAdmin && dualAdminData && dualAdminData.platform_admins.length > 0 && dualAdminData.schools.length > 0 && (
+        <VFCard
+          title={
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-primary" />
+              <span>{isHindi ? 'प्लेटफॉर्म एडमिन + स्कूल एडमिन संयुक्त एक्सेस' : 'Platform Admin + School Admin Access'}</span>
+            </div>
+          }
+          description={
+            isHindi
+              ? 'चुनें कि किस प्लेटफॉर्म एडमिन ईमेल को स्कूल एडमिन के सभी मॉड्यूल भी दिखें।'
+              : 'Mark any Platform Admin email as School Admin too so they see all modules of both Platform Admin and School Admin.'
+          }
+          className="bg-slate-50 border-border/90"
+          bodyClassName="p-3 sm:p-3.5 space-y-2.5"
+        >
+          {dualAdminData.platform_admins.map((admin) => (
+            <div
+              key={admin.user_id}
+              className="p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="text-xs font-extrabold text-foreground">{admin.full_name || admin.email}</p>
+                  <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
+                    {isHindi ? 'प्लेटफॉर्म एडमिन' : 'Platform Admin'}
+                  </VFBadge>
+                </div>
+                <p className="text-[11px] font-mono text-muted-foreground truncate mt-0.5">{admin.email}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {dualAdminData.schools.map((school) => {
+                  const checked = admin.school_admin_school_ids.includes(school.id);
+                  const key = `${admin.email}:${school.id}`;
+                  return (
+                    <div key={school.id} className="px-2.5 py-1.5 rounded-[4px] border border-border bg-slate-50">
+                      <VFCheckbox
+                        label={`${school.short_code} · ${isHindi ? 'स्कूल एडमिन भी' : 'Also School Admin'}`}
+                        checked={checked}
+                        disabled={updatingDualKey === key}
+                        onChange={(e) => void handleToggleDualAdmin(admin.email, school.id, e.target.checked)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </VFCard>
+      )}
+
+      {/* 4. Payment History & Tax Invoices Table */}
       <VFCard
         title={
           <div className="flex items-center gap-2">
@@ -678,6 +877,153 @@ function LicenseManagement() {
           </p>}
         </form>
       </VFDrawer>}
+
+      {/* Create Subscription Drawer */}
+      {isPlatformAdmin && (
+        <VFDrawer
+          isOpen={isCreateSubOpen}
+          onClose={() => !isCreatingSub && setIsCreateSubOpen(false)}
+          title={isHindi ? 'नई स्कूल सदस्यता बनाएँ' : 'Create School Subscription'}
+          description={
+            isHindi
+              ? 'नया विद्यालय व सदस्यता जोड़ें और चाहें तो प्लेटफॉर्म एडमिन ईमेल को स्कूल एडमिन भी बनाएँ।'
+              : 'Provision a subscription and optionally mark the Platform Admin email as School Admin too.'
+          }
+          className="max-w-lg"
+          bodyClassName="p-4 sm:p-5"
+          footerActions={
+            <div className="flex items-center justify-end gap-2 w-full">
+              <VFButton
+                variant="outline"
+                size="sm"
+                className="rounded-[4px]"
+                disabled={isCreatingSub}
+                onClick={() => setIsCreateSubOpen(false)}
+              >
+                {isHindi ? 'रद्द करें' : 'Cancel'}
+              </VFButton>
+              <VFButton
+                type="submit"
+                form="create-subscription-form"
+                size="sm"
+                className="rounded-[4px] font-bold"
+                isLoading={isCreatingSub}
+              >
+                {isHindi ? 'सदस्यता बनाएँ' : 'Create Subscription'}
+              </VFButton>
+            </div>
+          }
+        >
+          <form id="create-subscription-form" onSubmit={handleCreateSubscription} className="space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-foreground mb-1">
+                  {isHindi ? 'प्लान' : 'Subscription Plan'}
+                </label>
+                <select
+                  value={subForm.plan_code}
+                  onChange={(e) => setSubForm((prev) => ({ ...prev, plan_code: e.target.value }))}
+                  className="w-full h-9 rounded-[4px] border border-border bg-white px-2.5 text-xs font-medium text-foreground"
+                >
+                  {(availablePlans.length > 0
+                    ? availablePlans
+                    : [{ code: 'ENTERPRISE', name: 'Enterprise' }]
+                  ).map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.name} ({p.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-foreground mb-1">
+                  {isHindi ? 'बिलिंग चक्र' : 'Billing Cycle'}
+                </label>
+                <select
+                  value={subForm.billing_cycle}
+                  onChange={(e) =>
+                    setSubForm((prev) => ({
+                      ...prev,
+                      billing_cycle: e.target.value === 'monthly' ? 'monthly' : 'annual',
+                    }))
+                  }
+                  className="w-full h-9 rounded-[4px] border border-border bg-white px-2.5 text-xs font-medium text-foreground"
+                >
+                  <option value="annual">{isHindi ? 'वार्षिक' : 'Annual'}</option>
+                  <option value="monthly">{isHindi ? 'मासिक' : 'Monthly'}</option>
+                </select>
+              </div>
+            </div>
+
+            <VFInput
+              label={isHindi ? 'विद्यालय का नाम' : 'School Name'}
+              required
+              value={subForm.school_name}
+              onChange={(e) => setSubForm((prev) => ({ ...prev, school_name: e.target.value }))}
+              placeholder="e.g. VidyaFloww Academy North"
+              className="rounded-[4px]"
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <VFInput
+                label={isHindi ? 'शॉर्ट कोड' : 'School Short Code'}
+                required
+                value={subForm.school_short_code}
+                onChange={(e) => setSubForm((prev) => ({ ...prev, school_short_code: e.target.value }))}
+                placeholder="e.g. VFA-NORTH"
+                className="rounded-[4px]"
+              />
+              <VFInput
+                label={isHindi ? 'शहर' : 'City'}
+                value={subForm.city}
+                onChange={(e) => setSubForm((prev) => ({ ...prev, city: e.target.value }))}
+                placeholder="e.g. New Delhi"
+                className="rounded-[4px]"
+              />
+            </div>
+
+            <VFInput
+              label={isHindi ? 'प्लेटफॉर्म एडमिन ईमेल' : 'Platform Admin Email'}
+              type="email"
+              required
+              value={subForm.platform_admin_email}
+              onChange={(e) => setSubForm((prev) => ({ ...prev, platform_admin_email: e.target.value }))}
+              placeholder="platform.admin@example.edu"
+              className="rounded-[4px]"
+            />
+
+            <VFInput
+              label={isHindi ? 'प्लेटफॉर्म एडमिन नाम' : 'Platform Admin Full Name'}
+              value={subForm.platform_admin_name}
+              onChange={(e) => setSubForm((prev) => ({ ...prev, platform_admin_name: e.target.value }))}
+              placeholder="Platform Administrator"
+              className="rounded-[4px]"
+            />
+
+            <div className="p-3 rounded-[4px] border border-border bg-slate-50 space-y-1.5">
+              <VFCheckbox
+                label={
+                  isHindi
+                    ? 'इस प्लेटफॉर्म एडमिन ईमेल को स्कूल एडमिन भी चिह्नित करें (दोनों के सभी मॉड्यूल)'
+                    : 'Also mark this Platform Admin email as School Admin (all modules of both roles)'
+                }
+                checked={subForm.mark_platform_admin_as_school_admin}
+                onChange={(e) =>
+                  setSubForm((prev) => ({
+                    ...prev,
+                    mark_platform_admin_as_school_admin: e.target.checked,
+                  }))
+                }
+              />
+              <p className="text-[11px] text-muted-foreground pl-6">
+                {isHindi
+                  ? 'सक्रिय होने पर यह ईमेल इसी सदस्यता में प्लेटफॉर्म एडमिन और स्कूल एडमिन दोनों मॉड्यूल देख सकेगा।'
+                  : 'When checked, this email sees every Platform Admin and School Admin module for this school.'}
+              </p>
+            </div>
+          </form>
+        </VFDrawer>
+      )}
 
       {/* 5. Update Corporate Payment Method Modal */}
       <VFDrawer

@@ -8,7 +8,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import ForbiddenActionError, VidyaFlowError
-from common.permissions import IsAuthenticatedTenantMember, evaluate_staff_responsibility, resolve_user_tenant_context
+from common.permissions import (
+    IsAuthenticatedTenantMember,
+    effective_roles,
+    evaluate_staff_responsibility,
+    request_has_role,
+    resolve_user_tenant_context,
+)
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from .models import StoredFile
@@ -76,14 +82,18 @@ class FileDownloadView(APIView):
         membership = resolve_user_tenant_context(request, require_school=True)
         stored = get_object_or_404(StoredFile, id=pk, school=request.school)
         if stored.visibility == StoredFile.Visibility.PRIVATE and stored.uploaded_by_id != membership.user_id:
-            is_admin = membership.user_type in (
-                UserType.SUPER_ADMIN,
-                UserType.SUPER_EXECUTIVE,
+            is_admin = request_has_role(
+                request,
+                UserType.PLATFORM_ADMIN,
+                UserType.PLATFORM_EXECUTIVE,
                 UserType.SCHOOL_ADMIN,
                 UserType.SCHOOL_EXECUTIVE,
             )
-            has_audit = membership.user_type == UserType.STAFF and evaluate_staff_responsibility(
-                membership, work_division=WorkDivision.SECURITY_AUDIT, action="view"
+            has_audit = UserType.TEACHER in effective_roles(request) and evaluate_staff_responsibility(
+                membership,
+                work_division=WorkDivision.SECURITY_AUDIT,
+                action="view",
+                effective_user_types=effective_roles(request),
             )
             if not (is_admin or has_audit):
                 raise ForbiddenActionError(message="You do not have access to this private file.")

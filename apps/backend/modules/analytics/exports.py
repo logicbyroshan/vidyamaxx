@@ -6,7 +6,7 @@ from django.http import HttpResponse
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.views import APIView
 
-from common.permissions import IsAuthenticatedTenantMember
+from common.permissions import IsAuthenticatedTenantMember, request_has_role
 from core.organizations.entitlements import require_school_module
 from core.users.models import UserType
 from modules.attendance.models import StudentAttendanceRecord
@@ -48,7 +48,13 @@ class SchoolReportExport(APIView):
     permission_classes = [IsAuthenticatedTenantMember]
 
     def get(self, request):
-        if request.membership.user_type not in (UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE):
+        if not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
             raise PermissionDenied("Live exports require a school administrative membership.")
         domain = request.query_params.get("domain")
         if domain not in REPORTS:

@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from common.permissions import (
     HasWorkDivisionAccess,
     IsAuthenticatedTenantMember,
+    effective_roles,
     evaluate_staff_responsibility,
     resolve_user_tenant_context,
 )
@@ -78,6 +79,7 @@ class NotificationConsentView(APIView):
                 work_division=WorkDivision.COMMUNICATION,
                 action="view",
                 branch_id=str(branch.id) if branch else None,
+                effective_user_types=effective_roles(request),
             )
             if not allowed:
                 raise PermissionDenied(
@@ -124,7 +126,7 @@ class NotificationConsentView(APIView):
 class NotificationDeliveryListCreateView(APIView):
     """
     Local simulated notification dispatch & ledger endpoint.
-    Authorized strictly for SCHOOL_ADMIN, SCHOOL_EXECUTIVE, and COMMUNICATION-scoped STAFF.
+    Authorized strictly for SCHOOL_ADMIN, SCHOOL_EXECUTIVE, and COMMUNICATION-scoped TEACHER.
     """
 
     work_division = WorkDivision.COMMUNICATION

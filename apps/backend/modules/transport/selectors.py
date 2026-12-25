@@ -1,4 +1,5 @@
 from django.db.models import Count, Q
+from common.permissions import request_has_role
 from core.users.models import Membership, UserType
 from modules.students.models import Student, StudentGuardianLink
 from .models import TransportPass, TransportPickupEvent, TransportRouteRecord, TransportTrip
@@ -55,9 +56,9 @@ def family_students(request):
     if membership is None:
         return Student.objects.none()
 
-    if membership.user_type == UserType.STUDENT:
+    if request_has_role(request, UserType.STUDENT):
         qs = Student.objects.for_school(school.pk).filter(user=request.user, status=Student.Status.ACTIVE)
-    elif membership.user_type == UserType.PARENT:
+    elif request_has_role(request, UserType.PARENT):
         student_ids = StudentGuardianLink.objects.filter(
             school_id=school.pk,
             guardian__school_id=school.pk,

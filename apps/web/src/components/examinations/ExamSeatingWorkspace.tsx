@@ -22,6 +22,7 @@ import {
 } from '@vidyafloww/ui';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useGlobalStore } from '../../stores/globalStore';
 
@@ -56,13 +57,17 @@ type Detail = Plan & { seats: { number: number; student: Student }[] };
 
 export function useSeatingAccess(action = 'view') {
   return useGlobalStore((state) => {
-    const type = state.activeMembership?.user_type;
-    if (
-      ['SUPER_ADMIN', 'SUPER_EXECUTIVE', 'SCHOOL_ADMIN', 'SCHOOL_EXECUTIVE'].includes(type ?? '')
-    ) {
+    const roles = getEffectiveRoles(state.activeMembership, state.memberships);
+    const privilegedRoles: readonly string[] = [
+      ROLES.PLATFORM_ADMIN,
+      ROLES.PLATFORM_EXECUTIVE,
+      ROLES.SCHOOL_ADMIN,
+      ROLES.SCHOOL_EXECUTIVE,
+    ];
+    if (roles.some((r) => privilegedRoles.includes(r))) {
       return true;
     }
-    if (type !== 'STAFF') return false;
+    if (!roles.includes(ROLES.TEACHER)) return false;
     return state.responsibilities.some(
       (grant) =>
         grant.work_division === 'examinations' &&

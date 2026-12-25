@@ -1,5 +1,5 @@
 """
-VidyaFloww Multi-School User Membership & User Types
+VidyaFloww Multi-School User Membership & User Types (7 Canonical Roles)
 """
 
 from django.conf import settings
@@ -13,30 +13,30 @@ from common.models import TimestampedModel
 class UserTier(models.TextChoices):
     PLATFORM = "platform", "Platform Tier"
     SCHOOL = "school", "School Tier"
-    STAFF = "staff", "Staff Tier"
+    TEACHER = "teacher", "Teacher Tier"
     END_USER = "end_user", "End-User Tier"
 
 
 class UserType(models.TextChoices):
     # Platform Tier
-    SUPER_ADMIN = "SUPER_ADMIN", "Super Admin"
-    SUPER_EXECUTIVE = "SUPER_EXECUTIVE", "Super Executive"
+    PLATFORM_ADMIN = "PLATFORM_ADMIN", "Platform Admin"
+    PLATFORM_EXECUTIVE = "PLATFORM_EXECUTIVE", "Platform Executive"
     # School Tier
-    SCHOOL_ADMIN = "SCHOOL_ADMIN", "Principal"
-    SCHOOL_EXECUTIVE = "SCHOOL_EXECUTIVE", "Executive"
-    # Staff Tier (authorization via StaffResponsibilityAssignment)
-    STAFF = "STAFF", "Teacher"
+    SCHOOL_ADMIN = "SCHOOL_ADMIN", "School Admin"
+    SCHOOL_EXECUTIVE = "SCHOOL_EXECUTIVE", "School Executive"
+    # Teacher Tier (authorization via StaffResponsibilityAssignment; can also hold SCHOOL_EXECUTIVE)
+    TEACHER = "TEACHER", "Teacher"
     # End-User Tier
     STUDENT = "STUDENT", "Student"
     PARENT = "PARENT", "Parent"
 
 
 USER_TYPE_TIER_MAP = {
-    UserType.SUPER_ADMIN: UserTier.PLATFORM,
-    UserType.SUPER_EXECUTIVE: UserTier.PLATFORM,
+    UserType.PLATFORM_ADMIN: UserTier.PLATFORM,
+    UserType.PLATFORM_EXECUTIVE: UserTier.PLATFORM,
     UserType.SCHOOL_ADMIN: UserTier.SCHOOL,
     UserType.SCHOOL_EXECUTIVE: UserTier.SCHOOL,
-    UserType.STAFF: UserTier.STAFF,
+    UserType.TEACHER: UserTier.TEACHER,
     UserType.STUDENT: UserTier.END_USER,
     UserType.PARENT: UserTier.END_USER,
 }
@@ -44,8 +44,9 @@ USER_TYPE_TIER_MAP = {
 
 class Membership(TimestampedModel):
     """
-    Links a platform User to a CustomerTenant and (for school/staff/end-users) a specific School.
-    A user may hold multiple Memberships across multiple schools with different responsibilities.
+    Links a platform User to a CustomerTenant and (for school/teacher/end-users) a specific School.
+    A user may hold multiple Memberships across multiple roles (e.g. PLATFORM_ADMIN + SCHOOL_ADMIN,
+    or TEACHER + SCHOOL_EXECUTIVE).
     """
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memberships")

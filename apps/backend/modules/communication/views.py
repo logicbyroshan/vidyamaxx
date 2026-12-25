@@ -3,7 +3,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import IsAuthenticatedTenantMember
+from common.permissions import IsAuthenticatedTenantMember, request_has_role
 from core.users.models import UserType
 from .selectors import inbox, thread_messages
 from .serializers import Message, Reply, Start, Summary
@@ -12,7 +12,8 @@ from .services import send
 
 class InboxPermission(IsAuthenticatedTenantMember):
     def has_permission(self, request, view):
-        return super().has_permission(request, view) and request.membership.user_type in (
+        return super().has_permission(request, view) and request_has_role(
+            request,
             UserType.PARENT,
             UserType.STUDENT,
             UserType.SCHOOL_ADMIN,
@@ -30,7 +31,7 @@ class Inbox(APIView):
         )
 
     def post(self, request):
-        if request.membership.user_type == UserType.SCHOOL_ADMIN:
+        if request_has_role(request, UserType.SCHOOL_ADMIN):
             raise PermissionDenied("School administrators cannot initiate unsolicited family threads.")
         payload = Start(data=request.data)
         payload.is_valid(raise_exception=True)

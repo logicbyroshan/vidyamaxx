@@ -5,7 +5,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
+from common.permissions import HasWorkDivisionAccess, effective_roles, resolve_user_tenant_context
 from core.users.models import Membership, UserType
 from modules.academics.models import GradeClass
 from .models import ResponsibilityAssignmentHistory, SecurityPolicy, StaffResponsibilityAssignment, WorkDivision
@@ -23,6 +23,7 @@ from .services import (
     revoke_staff_responsibility,
     set_delegated_class_scope,
     set_delegated_teacher_modules,
+    set_teacher_executive_access,
     update_security_policy,
 )
 
@@ -125,13 +126,13 @@ class SecurityPolicyView(APIView):
 
 
 class IsSchoolAdminOrExecutive(BasePermission):
-    message = "Only School Administrators or Executives can manage class and module delegation."
+    message = "Only School Admins or School Executives can manage class and module delegation."
 
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
         membership = resolve_user_tenant_context(request, require_school=True)
-        return bool(membership and membership.user_type in (UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE))
+        return bool(membership and (effective_roles(request) & {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE, UserType.PLATFORM_ADMIN}))
 
 
 class DelegationUpdateSerializer(serializers.Serializer):
@@ -143,12 +144,13 @@ class DelegationUpdateSerializer(serializers.Serializer):
         required=False,
         allow_null=True,
     )
+    also_school_executive = serializers.BooleanField(required=False)
 
 
 class DelegationTargetsView(APIView):
     """
     Lists delegatable memberships + assignable classes/sections scoped to what the actor can see.
-    - SCHOOL_ADMIN: sees Executives & Teachers + all school classes/sections.
+    - SCHOOL_ADMIN: sees School Executives & Teachers + all school classes/sections.
     - SCHOOL_EXECUTIVE: sees Teachers only + ONLY classes/sections the Executive can view.
     """
 
@@ -156,13 +158,19 @@ class DelegationTargetsView(APIView):
 
     def get(self, request):
         actor = resolve_user_tenant_context(request, require_school=True)
-        is_admin = actor.user_type == UserType.SCHOOL_ADMIN
+        roles = effective_roles(request)
+        is_admin = bool(roles & {UserType.SCHOOL_ADMIN, UserType.PLATFORM_ADMIN})
 
-        target_types = [UserType.SCHOOL_EXECUTIVE, UserType.STAFF] if is_admin else [UserType.STAFF]
+        target_types = [UserType.SCHOOL_EXECUTIVE, UserType.TEACHER] if is_admin else [UserType.TEACHER]
         memberships_qs = (
             Membership.objects.select_related("user")
             .filter(school=request.school, user_type__in=target_types, is_active=True)
             .order_by("user_type", "user__full_name")
+        )
+        exec_user_ids = set(
+            Membership.objects.filter(
+                school=request.school, user_type=UserType.SCHOOL_EXECUTIVE, is_active=True
+            ).values_list("user_id", flat=True)
         )
 
         actor_scope = None if is_admin else get_active_class_scope(request.school.id, actor)
@@ -200,7 +208,7 @@ class DelegationTargetsView(APIView):
             scope = get_active_class_scope(request.school.id, m)
             teacher_mods = (
                 get_active_teacher_modules(request.school.id, m)
-                if m.user_type == UserType.STAFF
+                if m.user_type == UserType.TEACHER
                 else None
             )
             targets.append(
@@ -210,6 +218,7 @@ class DelegationTargetsView(APIView):
                     "full_name": m.user.full_name,
                     "email": m.user.email,
                     "user_type": m.user_type,
+                    "is_school_executive": m.user_id in exec_user_ids,
                     "class_scope": (
                         {
                             "restricted": False,
@@ -238,7 +247,7 @@ class DelegationTargetsView(APIView):
         return Response(
             {
                 "success": True,
-                "actor_role": actor.user_type,
+                "actor_role": UserType.SCHOOL_ADMIN if is_admin else actor.user_type,
                 "actor_restricted": actor_scope is not None,
                 "targets": targets,
                 "assignable_classes": assignable_classes,
@@ -253,6 +262,7 @@ class DelegationUpdateView(APIView):
 
     def put(self, request, membership_id):
         actor = resolve_user_tenant_context(request, require_school=True)
+        roles = effective_roles(request)
         target = get_object_or_404(Membership, id=membership_id, school=request.school, is_active=True)
         serializer = DelegationUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -267,6 +277,7 @@ class DelegationUpdateView(APIView):
                 all_classes=bool(data.get("all_classes", False)),
                 grade_class_ids=[str(x) for x in data.get("grade_class_ids", [])],
                 section_ids=[str(x) for x in data.get("section_ids", [])],
+                actor_roles=roles,
             )
 
         updated_modules = None
@@ -276,12 +287,26 @@ class DelegationUpdateView(APIView):
                 actor_membership=actor,
                 target_membership=target,
                 allowed_modules=data.get("teacher_modules"),
+                actor_roles=roles,
+            )
+
+        is_exec_result = Membership.objects.filter(
+            user=target.user, school=request.school, user_type=UserType.SCHOOL_EXECUTIVE, is_active=True
+        ).exists()
+        if "also_school_executive" in data:
+            is_exec_result = set_teacher_executive_access(
+                school=request.school,
+                actor_membership=actor,
+                target_membership=target,
+                grant_executive=bool(data["also_school_executive"]),
+                actor_roles=roles,
             )
 
         return Response(
             {
                 "success": True,
                 "membership_id": str(target.id),
+                "is_school_executive": is_exec_result,
                 "class_scope": updated_scope
                 if updated_scope is not None
                 else get_active_class_scope(request.school.id, target),

@@ -41,7 +41,7 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 
 export const Route = createFileRoute('/academics')({
@@ -1025,9 +1025,13 @@ function AcademicsPage() {
 }
 
 function AcademicsWorkspace({ scope }: { scope: string }) {
-  const { addNotification, activeMembership, currentUser } = useGlobalStore();
+  const { addNotification, activeMembership, memberships, currentUser } = useGlobalStore();
   const navigate = useNavigate();
-  const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const isTeacher =
+    effectiveRoles.length > 0
+      ? effectiveRoles.includes(ROLES.TEACHER) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+      : (activeMembership?.user_type || currentUser?.user_type) === ROLES.TEACHER;
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const currentTeacherName = (currentUser?.full_name || '').trim().toLowerCase();

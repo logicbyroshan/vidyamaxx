@@ -35,15 +35,20 @@ import {
   Clock,
   ArrowRight,
   Key,
+  SlidersHorizontal,
   UserPlus,
 } from 'lucide-react';
 import {
   useGlobalStore,
   DEFAULT_DASHBOARD_KPIS,
-  hasCombinedPlatformScope,
+  getEffectiveUserRoles,
 } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { API_ENDPOINTS, getUserTypeLabel } from '@vidyafloww/constants';
+import {
+  API_ENDPOINTS,
+  ROLES,
+  formatEffectiveRoleLabels,
+} from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { FamilyDashboard } from '../pages/FamilyDashboard';
 import { useSchoolModuleSettings } from '../lib/schoolModules';
@@ -62,11 +67,15 @@ function useDashboardAccess(): DashboardAccessOptions {
   const { activeMembership, currentUser, memberships, responsibilities, teacherModules } = useGlobalStore();
   const schoolId = activeMembership?.school_id || currentUser?.active_school_id;
   const settings = useSchoolModuleSettings(schoolId || 'platform');
+  const effectiveRoles = getEffectiveUserRoles(
+    activeMembership,
+    memberships,
+    currentUser?.user_type,
+  );
   return {
-    role: activeMembership?.user_type ?? currentUser?.user_type,
+    effectiveRoles,
     responsibilities,
     teacherModules,
-    combinedPlatform: hasCombinedPlatformScope(activeMembership, memberships),
     disabledModules: settings.data?.disabled,
     moduleAccessKnown: !schoolId || Boolean(settings.data),
   };
@@ -384,22 +393,35 @@ function HeroBanner({ title, subtitle, logoUrl, logoPreset, showSchoolLogo, isHi
 }
 
 export function DashboardPage() {
-  const role = useGlobalStore((s) => s.activeMembership?.user_type ?? s.currentUser?.user_type);
+  const currentUser = useGlobalStore((s) => s.currentUser);
   const membership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
-  if (role === 'PARENT' || role === 'STUDENT') return <FamilyDashboard key={membership?.id} />;
-  if (role === 'STAFF' || !membership?.school_id) {
+  const effectiveRoles = getEffectiveUserRoles(
+    membership,
+    memberships,
+    currentUser?.user_type,
+  );
+  if (
+    effectiveRoles.includes(ROLES.PARENT) ||
+    effectiveRoles.includes(ROLES.STUDENT)
+  ) {
+    return <FamilyDashboard key={membership?.id} />;
+  }
+  const isTeacherOnly =
+    effectiveRoles.length === 1 && effectiveRoles[0] === ROLES.TEACHER;
+  if (isTeacherOnly || !membership?.school_id) {
     return (
       <WorkspaceDashboard
         key={`${membership?.id ?? 'anon'}:${branch ?? ''}`}
-        staff={role === 'STAFF'}
+        isTeacher={effectiveRoles.includes(ROLES.TEACHER)}
       />
     );
   }
   return <SchoolDashboard key={`${membership.id}:${branch ?? ''}`} />;
 }
 
-interface StaffTimetableRow {
+interface TeacherTimetableRow {
   id: string;
   class_section_label?: string;
   day_of_week?: string;
@@ -411,7 +433,7 @@ interface StaffTimetableRow {
   room_label?: string;
 }
 
-interface StaffHomeworkRow {
+interface TeacherHomeworkRow {
   id: string;
   assignment_code?: string;
   title?: string;
@@ -424,7 +446,7 @@ interface StaffHomeworkRow {
   status?: string;
 }
 
-interface StaffTaskRow {
+interface TeacherTaskRow {
   id: string;
   title: string;
   due_date: string;
@@ -432,7 +454,7 @@ interface StaffTaskRow {
   done: boolean;
 }
 
-interface StaffLeaveRow {
+interface TeacherLeaveRow {
   id: string;
   name?: string;
   start: string;
@@ -441,49 +463,86 @@ interface StaffLeaveRow {
   status: 'pending' | 'approved' | 'rejected';
 }
 
-const STAFF_ROUTES = {
+const TEACHER_ROUTES = {
   timetable: '/timetable',
   homework: '/homework',
   tasks: '/tasks',
   leave: '/leave',
 } as const;
 
-function WorkspaceDashboard({ staff }: { staff: boolean }) {
-  const {
-    schoolProfile,
-    activeSession,
-    currentUser,
-    activeMembership,
-    notifications,
-    addNotification,
-  } = useGlobalStore();
+function getPlatformGovernanceSections(
+  t: (key: any) => string,
+  isHindi: boolean,
+  canOpen: (route: string) => boolean,
+) {
+  return [
+    {
+      id: 'modules',
+      title: t('nav.modules'),
+      route: '/modules',
+      icon: SlidersHorizontal,
+      desc: isHindi ? 'विद्यालय मॉड्यूल और फीचर नियंत्रण' : 'School module enablement & feature control',
+      accent: 'text-indigo-600 bg-indigo-50 border-indigo-200',
+    },
+    {
+      id: 'license',
+      title: t('nav.license'),
+      route: '/license',
+      icon: Key,
+      desc: isHindi ? 'सब्सक्रिप्शन व प्लान स्थिति' : 'Subscription plan & billing details',
+      accent: 'text-violet-600 bg-violet-50 border-violet-200',
+    },
+    {
+      id: 'settings',
+      title: t('nav.settings'),
+      route: '/settings',
+      icon: Settings,
+      desc: isHindi ? 'स्कूल प्रोफ़ाइल व ब्रांच नियंत्रण' : 'School identity, branding & campuses',
+      accent: 'text-orange-600 bg-orange-50 border-orange-200',
+    },
+    {
+      id: 'security',
+      title: t('nav.security'),
+      route: '/security',
+      icon: Shield,
+      desc: isHindi ? 'सुरक्षा नीतियाँ व अधिकार मैट्रिक्स' : 'Policies & scoped teacher responsibilities',
+      accent: 'text-rose-600 bg-rose-50 border-rose-200',
+    },
+    {
+      id: 'audit',
+      title: t('nav.audit'),
+      route: '/audit',
+      icon: ScrollText,
+      desc: isHindi ? 'कंप्लायंस व सुरक्षा इवेंट्स' : 'Immutable activity & compliance events',
+      accent: 'text-sky-600 bg-sky-50 border-sky-200',
+    },
+  ].filter((section) => canOpen(section.route));
+}
+
+function useTeacherClassroomWorkspace(
+  enabled: boolean,
+  activeSession: string,
+  access: DashboardAccessOptions,
+) {
+  const { addNotification } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
-  const role = activeMembership?.user_type ?? currentUser?.user_type ?? null;
-  const roleLabel = getUserTypeLabel(role);
-  const access = useDashboardAccess();
   const canOpen = (route: string) => isDashboardRouteAccessible(route, access);
-  const showTimetable = staff && canOpen(STAFF_ROUTES.timetable);
-  const showHomework = staff && canOpen(STAFF_ROUTES.homework);
-  const showTasks = staff && canOpen(STAFF_ROUTES.tasks);
-  const showLeave = staff && canOpen(STAFF_ROUTES.leave);
+  const showTimetable = enabled && canOpen(TEACHER_ROUTES.timetable);
+  const showHomework = enabled && canOpen(TEACHER_ROUTES.homework);
+  const showTasks = enabled && canOpen(TEACHER_ROUTES.tasks);
+  const showLeave = enabled && canOpen(TEACHER_ROUTES.leave);
 
-  const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
-
-  React.useEffect(() => {
-    document.title = t('page.dashboard') + ' \u2013 VidyaFloww';
-  }, [t]);
-
-  const [loading, setLoading] = React.useState(staff);
-  const [timetable, setTimetable] = React.useState<StaffTimetableRow[]>([]);
-  const [homework, setHomework] = React.useState<StaffHomeworkRow[]>([]);
-  const [tasks, setTasks] = React.useState<StaffTaskRow[]>([]);
-  const [leaves, setLeaves] = React.useState<StaffLeaveRow[]>([]);
+  const [loading, setLoading] = React.useState(enabled);
+  const [timetable, setTimetable] = React.useState<TeacherTimetableRow[]>([]);
+  const [homework, setHomework] = React.useState<TeacherHomeworkRow[]>([]);
+  const [tasks, setTasks] = React.useState<TeacherTaskRow[]>([]);
+  const [leaves, setLeaves] = React.useState<TeacherLeaveRow[]>([]);
   const [unavailable, setUnavailable] = React.useState<string[]>([]);
   const [togglingTaskId, setTogglingTaskId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (!staff) return;
+    if (!enabled) return;
     const controller = new AbortController();
     const { signal } = controller;
     const params = { session: activeSession };
@@ -507,9 +566,9 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
       showLeave && load('leave', '/api/v1/operations/leave/', setLeaves),
     ]).then(() => { if (!signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [staff, activeSession, showTimetable, showHomework, showTasks, showLeave]);
+  }, [enabled, activeSession, showTimetable, showHomework, showTasks, showLeave]);
 
-  const handleToggleTask = async (task: StaffTaskRow) => {
+  const handleToggleTask = async (task: TeacherTaskRow) => {
     setTogglingTaskId(task.id);
     try {
       const nextDone = !task.done;
@@ -572,7 +631,6 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     [homework]
   );
 
-  // Attention-only homework: submissions waiting to be graded OR overdue/due within 3 days
   const attentionHomework = React.useMemo(() => {
     const todayMs = new Date(new Date().toDateString()).getTime();
     const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
@@ -591,92 +649,23 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     () => leaves.filter((l) => l.status === 'pending'),
     [leaves]
   );
-  const pendingLeavesCount = pendingLeaves.length;
 
-  const unreadNotifCount = React.useMemo(
-    () => notifications.filter((n) => !n.read).length,
-    [notifications]
-  );
-
-  const platformSections = [
-    {
-      id: 'license',
-      title: t('nav.license'),
-      route: '/license',
-      icon: Key,
-      desc: isHindi ? 'सब्सक्रिप्शन व प्लान स्थिति' : 'Subscription plan & billing details',
-      accent: 'text-indigo-600 bg-indigo-50 border-indigo-200',
-    },
-    {
-      id: 'settings',
-      title: t('nav.settings'),
-      route: '/settings',
-      icon: Settings,
-      desc: isHindi ? 'स्कूल प्रोफ़ाइल व ब्रांच नियंत्रण' : 'School identity, branding & campuses',
-      accent: 'text-orange-600 bg-orange-50 border-orange-200',
-    },
-    {
-      id: 'security',
-      title: t('nav.security'),
-      route: '/security',
-      icon: Shield,
-      desc: isHindi ? 'सुरक्षा नीतियाँ व अधिकार मैट्रिक्स' : 'Policies & scoped staff responsibilities',
-      accent: 'text-rose-600 bg-rose-50 border-rose-200',
-    },
-    {
-      id: 'audit',
-      title: t('nav.audit'),
-      route: '/audit',
-      icon: ScrollText,
-      desc: isHindi ? 'कंप्लायंस व सुरक्षा इवेंट्स' : 'Immutable activity & compliance events',
-      accent: 'text-sky-600 bg-sky-50 border-sky-200',
-    },
-  ].filter((section) => canOpen(section.route));
-
-  const heroTitle = staff
-    ? (schoolProfile.name || t('nav.dashboard'))
-    : (isHindi ? 'प्लेटफ़ॉर्म डैशबोर्ड' : 'Platform Governance Console');
-  const heroSubtitle = currentUser?.full_name
-    ? `${currentUser.full_name} · ${roleLabel}${activeMembership?.school_name ? ` · ${activeMembership.school_name}` : ''}`
-    : roleLabel;
-
-  const metrics = staff ? [
-    { id: 'timetable', visible: showTimetable, title: t('nav.timetable'), value: todayPeriods.length, icon: Calendar, accent: 'blue' },
-    { id: 'homework', visible: showHomework, title: t('nav.homework'), value: activeHomework.length, icon: BookMarked, accent: 'cyan' },
-    { id: 'tasks', visible: showTasks, title: t('nav.tasks'), value: pendingTasks.length, icon: ListChecks, accent: 'emerald' },
-    { id: 'leave', visible: showLeave, title: t('nav.leave'), value: pendingLeavesCount, icon: CalendarOff, accent: 'purple' },
-  ] as const : [
-    { id: 'permissions', visible: platformSections.length > 0, title: isHindi ? 'उपलब्ध प्रशासनिक मॉड्यूल' : 'Governance modules', value: platformSections.length, icon: Shield, accent: 'blue' },
-    { id: 'notifications', visible: true, title: isHindi ? 'अपठित सूचनाएँ' : 'Unread notifications', value: unreadNotifCount, icon: Bell, accent: 'cyan' },
-    { id: 'session', visible: Boolean(activeSession), title: isHindi ? 'सक्रिय सत्र' : 'Active session', value: activeSession, icon: Calendar, accent: 'emerald' },
-  ] as const;
-  const statsContent = metrics.filter((metric) => metric.visible).map(({ id, title, icon: Icon, value, accent }) => (
-    <VFStatCard
-      key={id}
-      title={title}
-      value={unavailable.includes(id) ? (isHindi ? 'अनुपलब्ध' : 'Unavailable') : value}
-      icon={<Icon className="h-5 w-5" />}
-      accentColor={accent}
-      isLoading={loading}
-    />
-  ));
   const loadFailed = <p role="status" className="p-3 text-xs text-muted-foreground">{isHindi ? 'डेटा लोड नहीं हुआ।' : 'Could not load this section.'}</p>;
 
-  const leaveBadgeVariant = (status: StaffLeaveRow['status']) =>
+  const leaveBadgeVariant = (status: TeacherLeaveRow['status']) =>
     status === 'approved' ? 'success' : status === 'rejected' ? 'danger' : 'warning';
 
-  const leaveStatusLabel = (status: StaffLeaveRow['status']) =>
+  const leaveStatusLabel = (status: TeacherLeaveRow['status']) =>
     status === 'approved'
       ? (isHindi ? 'स्वीकृत' : 'Approved')
       : status === 'rejected'
       ? (isHindi ? 'अस्वीकृत' : 'Rejected')
       : (isHindi ? 'लंबित' : 'Pending');
 
-  // Balanced 2×2 daily cards so the dashboard always fills the full page cleanly
-  const teacherDailyCards: React.ReactNode[] = [];
-  if (staff) {
+  const cards: React.ReactNode[] = [];
+  if (enabled) {
     if (showTimetable) {
-      teacherDailyCards.push(
+      cards.push(
         <VFCard
           key="daily-timetable"
           title={
@@ -742,7 +731,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
 
     if (showHomework) {
       const hwDisplay = attentionHomework.length > 0 ? attentionHomework : activeHomework;
-      teacherDailyCards.push(
+      cards.push(
         <VFCard
           key="daily-homework"
           title={
@@ -768,7 +757,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
         >
           {loading ? (
             <p className="text-xs text-muted-foreground p-2">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
-          ) : hwDisplay.length === 0 ? (
+          ) : unavailable.includes('homework') ? loadFailed : hwDisplay.length === 0 ? (
             <VFEmptyState
               compact
               className="h-full border-0 bg-transparent"
@@ -810,7 +799,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     }
 
     if (showTasks) {
-      teacherDailyCards.push(
+      cards.push(
         <VFCard
           key="daily-tasks"
           title={
@@ -881,7 +870,7 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
 
     if (showLeave) {
       const leaveDisplay = pendingLeaves.length > 0 ? pendingLeaves : leaves.slice(0, 5);
-      teacherDailyCards.push(
+      cards.push(
         <VFCard
           key="daily-leave"
           title={
@@ -940,6 +929,71 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
     }
   }
 
+  return {
+    loading,
+    unavailable,
+    cards,
+    metrics: [
+      { id: 'timetable', visible: showTimetable, title: t('nav.timetable'), value: todayPeriods.length, icon: Calendar, accent: 'blue' },
+      { id: 'homework', visible: showHomework, title: t('nav.homework'), value: activeHomework.length, icon: BookMarked, accent: 'cyan' },
+      { id: 'tasks', visible: showTasks, title: t('nav.tasks'), value: pendingTasks.length, icon: ListChecks, accent: 'emerald' },
+      { id: 'leave', visible: showLeave, title: t('nav.leave'), value: pendingLeaves.length, icon: CalendarOff, accent: 'purple' },
+    ] as const,
+  };
+}
+
+function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
+  const {
+    schoolProfile,
+    activeSession,
+    currentUser,
+    activeMembership,
+    notifications,
+  } = useGlobalStore();
+  const { t, lang } = useTranslation();
+  const isHindi = lang === 'hi';
+  const access = useDashboardAccess();
+  const roleLabel = formatEffectiveRoleLabels(access.effectiveRoles);
+  const canOpen = (route: string) => isDashboardRouteAccessible(route, access);
+
+  const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    document.title = t('page.dashboard') + ' \u2013 VidyaFloww';
+  }, [t]);
+
+  const teacherWorkspace = useTeacherClassroomWorkspace(isTeacher, activeSession, access);
+
+  const unreadNotifCount = React.useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
+  const platformSections = getPlatformGovernanceSections(t, isHindi, canOpen);
+
+  const heroTitle = isTeacher
+    ? (schoolProfile.name || t('nav.dashboard'))
+    : (isHindi ? 'प्लेटफ़ॉर्म डैशबोर्ड' : 'Platform Governance Console');
+  const heroSubtitle = currentUser?.full_name
+    ? `${currentUser.full_name} · ${roleLabel}${activeMembership?.school_name ? ` · ${activeMembership.school_name}` : ''}`
+    : roleLabel;
+
+  const metrics = isTeacher ? teacherWorkspace.metrics : [
+    { id: 'permissions', visible: platformSections.length > 0, title: isHindi ? 'उपलब्ध प्रशासनिक मॉड्यूल' : 'Governance modules', value: platformSections.length, icon: Shield, accent: 'blue' },
+    { id: 'notifications', visible: true, title: isHindi ? 'अपठित सूचनाएँ' : 'Unread notifications', value: unreadNotifCount, icon: Bell, accent: 'cyan' },
+    { id: 'session', visible: Boolean(activeSession), title: isHindi ? 'सक्रिय सत्र' : 'Active session', value: activeSession, icon: Calendar, accent: 'emerald' },
+  ] as const;
+  const statsContent = metrics.filter((metric) => metric.visible).map(({ id, title, icon: Icon, value, accent }) => (
+    <VFStatCard
+      key={id}
+      title={title}
+      value={teacherWorkspace.unavailable.includes(id) ? (isHindi ? 'अनुपलब्ध' : 'Unavailable') : value}
+      icon={<Icon className="h-5 w-5" />}
+      accentColor={accent}
+      isLoading={isTeacher ? teacherWorkspace.loading : false}
+    />
+  ));
+
   return (
     <VFPageContainer className="overflow-hidden">
       <HeroBanner
@@ -947,57 +1001,62 @@ function WorkspaceDashboard({ staff }: { staff: boolean }) {
         subtitle={heroSubtitle}
         logoUrl={schoolProfile.customLogoUrl}
         logoPreset={schoolProfile.logoPreset}
-        showSchoolLogo={staff}
+        showSchoolLogo={isTeacher}
         isHindi={isHindi}
         statsContent={statsContent}
       />
 
-      {/* ── MAIN CONTENT: BALANCED 2×2 WORKSPACE (72%) + NOTIFICATIONS (28%) ── */}
+      {/* ── MAIN CONTENT: WORKSPACE (72%) + NOTIFICATIONS (28%) ── */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 items-stretch overflow-hidden">
-        <div
-          className={cn(
-            'w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 grid gap-3 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar',
-            'grid-cols-1 md:grid-cols-2 md:grid-rows-2',
-          )}
-        >
-          {staff ? (
-            teacherDailyCards
-          ) : (
-            platformSections.map((section) => {
-              const Icon = section.icon;
-              return (
-                <VFCard
-                  key={section.id}
-                  title={
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className={cn('h-7 w-7 rounded-[4px] border flex items-center justify-center shrink-0', section.accent)}>
-                        <Icon className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="truncate">{section.title}</span>
-                    </div>
-                  }
-                  headerClassName="py-2 px-3 shrink-0"
-                  className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[140px] lg:min-h-0 h-full"
-                  bodyClassName="p-3 flex flex-col justify-between flex-1 min-h-0"
-                  actions={
-                    <Link to={section.route} className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-                      {isHindi ? 'खोलें' : 'Open'}
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  }
-                >
-                  <p className="text-xs text-muted-foreground leading-relaxed">{section.desc}</p>
-                  <Link
-                    to={section.route}
-                    className="mt-3 inline-flex items-center justify-center h-8 px-3 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-xs font-bold text-foreground transition-colors w-fit"
+        {isTeacher ? (
+          <div
+            className={cn(
+              'w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 grid gap-3 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar',
+              'grid-cols-1 md:grid-cols-2 md:grid-rows-2',
+            )}
+          >
+            {teacherWorkspace.cards}
+          </div>
+        ) : (
+          <div className="w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 flex flex-col gap-3 overflow-y-auto no-scrollbar">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {platformSections.map((section) => {
+                const Icon = section.icon;
+                return (
+                  <VFCard
+                    key={section.id}
+                    title={
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={cn('h-7 w-7 rounded-[4px] border flex items-center justify-center shrink-0', section.accent)}>
+                          <Icon className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="truncate">{section.title}</span>
+                      </div>
+                    }
+                    headerClassName="py-2 px-3 shrink-0"
+                    className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col"
+                    bodyClassName="p-3 flex flex-col justify-between"
+                    actions={
+                      <Link to={section.route} className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                        {isHindi ? 'खोलें' : 'Open'}
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    }
                   >
-                    {section.title}
-                  </Link>
-                </VFCard>
-              );
-            })
-          )}
-        </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{section.desc}</p>
+                    <Link
+                      to={section.route}
+                      className="mt-3 inline-flex items-center justify-center h-8 px-3 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-xs font-bold text-foreground transition-colors w-fit"
+                    >
+                      {section.title}
+                    </Link>
+                  </VFCard>
+                );
+              })}
+            </div>
+            <QuickActionsCard title={t('dashboard.shortcuts')} {...access} />
+          </div>
+        )}
 
         <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} />
       </div>
@@ -1041,6 +1100,18 @@ function SchoolDashboard() {
   const tr = (en: string, hi: string) => isHindi ? hi : en;
   const access = useDashboardAccess();
   const canOpen = (route: string) => isDashboardRouteAccessible(route, access);
+  const effectiveRoles = access.effectiveRoles;
+  const roleLabel = formatEffectiveRoleLabels(effectiveRoles);
+  const hasPlatformScope =
+    effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
+    effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
+  const hasTeacherScope = effectiveRoles.includes(ROLES.TEACHER);
+  const hasDualTeacherExecutive =
+    hasTeacherScope && effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
+  const teacherWorkspace = useTeacherClassroomWorkspace(hasTeacherScope, activeSession, access);
+  const platformSections = hasPlatformScope
+    ? getPlatformGovernanceSections(t, isHindi, canOpen)
+    : [];
   const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
   const summary = useQuery({
     queryKey: ['school-dashboard', activeMembership?.id, activeBranchId, activeSession],
@@ -1096,12 +1167,27 @@ function SchoolDashboard() {
       detail: data?.fee_collection_status === null ? tr('No fees assessed', 'कोई शुल्क निर्धारित नहीं है') : tr('Collection status', 'संग्रह स्थिति') },
   ].filter((row) => canOpen(row.route) && (row.value !== undefined || (row.route === '/finance' && data?.fee_collection_status === null)));
   const visibleAttendance = canOpen('/attendance') && data?.attendance_exceptions !== undefined;
-  const shortcutItems = (dashboardShortcuts ?? []).map((id) => ARCHIVED_SHORTCUTS.find((shortcut) => shortcut.id === id))
+  const shortcutIds = React.useMemo(() => {
+    const ids = [...(dashboardShortcuts ?? [])];
+    if (hasPlatformScope) {
+      for (const id of ['modules', 'license', 'security', 'audit', 'settings']) {
+        if (!ids.includes(id)) ids.push(id);
+      }
+    }
+    if (hasDualTeacherExecutive) {
+      for (const id of ['admissions', 'finance', 'teachers', 'timetable', 'homework', 'tasks', 'leave']) {
+        if (!ids.includes(id)) ids.push(id);
+      }
+    }
+    return ids;
+  }, [dashboardShortcuts, hasPlatformScope, hasDualTeacherExecutive]);
+  const shortcutItems = shortcutIds
+    .map((id) => ARCHIVED_SHORTCUTS.find((shortcut) => shortcut.id === id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <HeroBanner title={schoolProfile.name} subtitle={activeSession}
+      <HeroBanner title={schoolProfile.name} subtitle={`${roleLabel} · ${activeSession}`}
         logoUrl={schoolProfile.customLogoUrl} logoPreset={schoolProfile.logoPreset}
         isHindi={isHindi} showSchoolLogo statsContent={metrics} />
       <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
@@ -1129,6 +1215,40 @@ function SchoolDashboard() {
               ) : attendance ? (
                 <p className="text-xs text-muted-foreground">{tr('No exceptions recorded.', 'कोई अपवाद दर्ज नहीं है।')}</p>
               ) : null}
+            </VFCard>
+          )}
+          {hasTeacherScope && teacherWorkspace.cards.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {teacherWorkspace.cards}
+            </div>
+          )}
+          {hasPlatformScope && platformSections.length > 0 && (
+            <VFCard
+              title={tr('Platform Governance', 'प्लेटफ़ॉर्म प्रशासन')}
+              headerClassName="p-3"
+              bodyClassName="p-3"
+              className="rounded-[4px] border-border/80 bg-card shadow-xs"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {platformSections.map((section) => {
+                  const Icon = section.icon;
+                  return (
+                    <Link
+                      key={section.id}
+                      to={section.route}
+                      className="flex items-start gap-2.5 p-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
+                    >
+                      <span className={cn('h-7 w-7 rounded-[4px] border flex items-center justify-center shrink-0', section.accent)}>
+                        <Icon className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-foreground truncate">{section.title}</p>
+                        <p className="text-[11px] text-muted-foreground line-clamp-2">{section.desc}</p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
             </VFCard>
           )}
           {rows.length > 0 && (
