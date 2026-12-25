@@ -6,6 +6,7 @@ from core.accounts.models import User
 from core.campuses.models import Branch
 from core.permissions.models import StaffResponsibilityAssignment, WorkDivision
 from core.users.models import Membership, UserType
+from modules.academics.models import AcademicSession
 from modules.attendance.models import LeaveApplication
 from modules.events.models import SchoolCalendarEvent
 from modules.examinations.models import ExaminationCycle
@@ -192,3 +193,60 @@ def test_yearly_calendar_crud_leaves_privacy_and_isolation(api_client, saas_ecos
     denied = api_client.get(f"{YEAR_URL}?year=2026", **headers_a1)
     assert denied.status_code == 403
     assert denied.json()["code"] == "MODULE_UNAVAILABLE"
+
+
+@pytest.mark.django_db
+def test_yearly_calendar_defaults_to_current_academic_session_for_all_roles(api_client, saas_ecosystem):
+    fx = saas_ecosystem
+    school = fx["school_a"]
+    branch = fx["branch_a1"]
+    headers = {"HTTP_X_SCHOOL_ID": str(school.id), "HTTP_X_BRANCH_ID": str(branch.id)}
+
+    AcademicSession.objects.create(
+        school=school,
+        branch=branch,
+        code="2026-2027",
+        name="Academic Session 2026-2027",
+        start_date=date(2026, 4, 1),
+        end_date=date(2027, 3, 31),
+        is_current=True,
+    )
+    stu_user, _ = _make_member(school, branch, "cal.sess.s@example.test", "Session Student", UserType.STUDENT)
+    parent_user, _ = _make_member(school, branch, "cal.sess.p@example.test", "Session Parent", UserType.PARENT)
+    student = Student.objects.create(
+        school=school, branch=branch, user=stu_user, admission_number="CAL-SESS-01", full_name="Session Student",
+    )
+    guardian = Guardian.objects.create(school=school, branch=branch, user=parent_user, full_name="Session Parent")
+    StudentGuardianLink.objects.create(school=school, branch=branch, student=student, guardian=guardian)
+
+    # Event inside current session (Jan 2027) and one outside (Feb 2026)
+    SchoolCalendarEvent.objects.create(
+        school=school, branch=branch, title="Republic Day", category="Holiday",
+        start_date=date(2027, 1, 26), end_date=date(2027, 1, 26), is_holiday=True,
+    )
+    SchoolCalendarEvent.objects.create(
+        school=school, branch=branch, title="Board Practical Exam", category="Exam",
+        start_date=date(2027, 2, 10), end_date=date(2027, 2, 12), is_holiday=False,
+    )
+    SchoolCalendarEvent.objects.create(
+        school=school, branch=branch, title="Old Session Event", category="Cultural",
+        start_date=date(2026, 2, 15), end_date=date(2026, 2, 15), is_holiday=False,
+    )
+
+    for actor, expected_manage in [
+        (fx["school_admin_a"], True),
+        (fx["staff_a"], False),
+        (stu_user, False),
+        (parent_user, False),
+    ]:
+        api_client.force_authenticate(actor)
+        res = api_client.get(YEAR_URL, **headers)
+        assert res.status_code == 200
+        assert res.data["session"] == {
+            "code": "2026-2027",
+            "name": "Academic Session 2026-2027",
+            "start_date": "2026-04-01",
+            "end_date": "2027-03-31",
+        }
+        assert res.data["can_manage"] is expected_manage
+        assert [ev["title"] for ev in res.data["events"]] == ["Republic Day", "Board Practical Exam"]
