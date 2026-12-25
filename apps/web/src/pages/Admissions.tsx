@@ -15,7 +15,6 @@ import {
   VFPageToolbar,
   VFSearchBar,
   VFSelect,
-  VFStatCard,
   VFTextarea,
   cn,
 } from '@vidyafloww/ui';
@@ -25,10 +24,7 @@ import {
   Camera,
   Check,
   CheckCircle2,
-  Clock,
   Copy,
-  FileCheck2,
-  GraduationCap,
   LayoutTemplate,
   Mail,
   MessageCircle,
@@ -534,14 +530,6 @@ function AdmissionsWorkspace({
     );
   }, [enquiries, q]);
 
-  const counts = useMemo(() => {
-    const pending = apps.filter((a) => toPipelineColumn(a.stage) === 'pending').length;
-    const approved = apps.filter((a) => a.stage === 'approved').length;
-    const enrolled = apps.filter((a) => a.stage === 'enrolled').length;
-    const conversionPct = apps.length > 0 ? Math.round((enrolled / apps.length) * 100) : 0;
-    return { pending, approved, enrolled, total: apps.length, conversionPct };
-  }, [apps]);
-
   const columns: PipelineColumn[] = ['pending', 'approved', 'enrolled'];
 
   const selectedGrade = selectedCandidate
@@ -776,34 +764,6 @@ function AdmissionsWorkspace({
         />
       ) : (
         <>
-          {tab === 'applications' && (
-            <div className="grid grid-cols-3 gap-3 shrink-0">
-              <VFStatCard
-                title={t('Pending Review', 'समीक्षाधीन')}
-                value={counts.pending}
-                icon={<Clock className="h-4 w-4" />}
-                accentColor="amber"
-                isLoading={appsQuery.isLoading}
-              />
-              <VFStatCard
-                title={t('Approved', 'स्वीकृत')}
-                value={counts.approved}
-                icon={<FileCheck2 className="h-4 w-4" />}
-                accentColor="purple"
-                isLoading={appsQuery.isLoading}
-              />
-              <VFStatCard
-                title={t('Enrolled', 'नामांकित')}
-                value={counts.enrolled}
-                trend="up"
-                trendLabel={`${counts.conversionPct}% ${t('conversion', 'दर')}`}
-                icon={<GraduationCap className="h-4 w-4" />}
-                accentColor="emerald"
-                isLoading={appsQuery.isLoading}
-              />
-            </div>
-          )}
-
           {/* Unified Toolbar */}
           <VFPageToolbar>
             <div className="flex flex-wrap items-center gap-2.5">

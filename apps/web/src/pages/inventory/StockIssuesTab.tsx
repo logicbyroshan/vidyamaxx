@@ -220,12 +220,11 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
       </VFPageToolbar>
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <VFStatCard
             title={t('Active Issues', 'सक्रिय निर्गमन')}
             value={summary?.active_issues ?? 0}
             accentColor="blue"
-            showTopBar
             isLoading={issuesQuery.isLoading}
             icon={<ArrowUpRight size={18} />}
           />
@@ -233,7 +232,6 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
             title={t('Total Units Issued', 'कुल जारी इकाइयाँ')}
             value={summary?.total_units_issued ?? 0}
             accentColor="primary"
-            showTopBar
             isLoading={issuesQuery.isLoading}
             icon={<Boxes size={18} />}
           />
@@ -241,7 +239,6 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
             title={t('Outstanding Unreturned', 'शेष अवापस इकाइयाँ')}
             value={summary?.total_units_outstanding ?? 0}
             accentColor="amber"
-            showTopBar
             isLoading={issuesQuery.isLoading}
             icon={<PackageOpen size={18} />}
           />

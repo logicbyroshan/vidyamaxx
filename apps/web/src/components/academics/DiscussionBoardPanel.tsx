@@ -12,14 +12,12 @@ import {
   VFInput,
   VFLoadingTable,
   VFSearchBar,
-  VFStatCard,
   VFTextarea,
 } from '@vidyafloww/ui';
 import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   EyeOff,
   MessageSquare,
   Plus,
@@ -136,7 +134,7 @@ function getRoleLabel(role: string, tr: TranslateFn): string {
   return tr('Member', 'सदस्य');
 }
 
-export function DiscussionBoardPanel({ compact = false }: DiscussionBoardPanelProps) {
+export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBoardPanelProps) {
   const { lang } = useTranslation();
   const tr = useCallback<TranslateFn>((en, hi) => (lang === 'hi' ? hi : en), [lang]);
 
@@ -191,8 +189,7 @@ export function DiscussionBoardPanel({ compact = false }: DiscussionBoardPanelPr
         (t.comments ?? []).filter((c) => c.state === 'hidden').length,
       0,
     );
-    const totalReplies = threads.reduce((acc, t) => acc + (t.comments?.length ?? 0), 0);
-    return { totalThreads, publishedThreads, pendingItems, hiddenItems, totalReplies };
+    return { totalThreads, publishedThreads, pendingItems, hiddenItems };
   }, [threads]);
 
   const filteredThreads = useMemo(() => {
@@ -374,50 +371,6 @@ export function DiscussionBoardPanel({ compact = false }: DiscussionBoardPanelPr
 
   return (
     <div className="space-y-4">
-      {/* KPI Row (full mode) */}
-      {!compact && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <VFStatCard
-            title={tr('Discussion Threads', 'कुल चर्चा विषय')}
-            value={stats.totalThreads}
-            icon={<MessageSquare className="h-4 w-4" />}
-            accentColor="blue"
-            isLoading={discussionsQuery.isLoading}
-          />
-          <VFStatCard
-            title={tr('Published Topics', 'प्रकाशित विषय')}
-            value={stats.publishedThreads}
-            icon={<CheckCircle2 className="h-4 w-4" />}
-            accentColor="emerald"
-            isLoading={discussionsQuery.isLoading}
-          />
-          {isAdmin || canCreateThread ? (
-            <VFStatCard
-              title={tr('Pending Moderation', 'समीक्षाधीन पोस्ट')}
-              value={stats.pendingItems}
-              icon={<Clock className="h-4 w-4" />}
-              accentColor="amber"
-              isLoading={discussionsQuery.isLoading}
-            />
-          ) : (
-            <VFStatCard
-              title={tr('Total Replies', 'कुल उत्तर')}
-              value={stats.totalReplies}
-              icon={<MessageSquare className="h-4 w-4" />}
-              accentColor="cyan"
-              isLoading={discussionsQuery.isLoading}
-            />
-          )}
-          <VFStatCard
-            title={isAdmin ? tr('Hidden Posts', 'छिपाई गई पोस्ट') : tr('Total Replies', 'कुल उत्तर')}
-            value={isAdmin ? stats.hiddenItems : stats.totalReplies}
-            icon={isAdmin ? <EyeOff className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
-            accentColor={isAdmin ? 'rose' : 'cyan'}
-            isLoading={discussionsQuery.isLoading}
-          />
-        </div>
-      )}
-
       {/* Privacy Guarantee Notice */}
       <div
         role="note"

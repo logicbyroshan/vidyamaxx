@@ -481,37 +481,29 @@ function AttendancePage() {
   return (
     <VFPageContainer className="overflow-hidden">
       {/* 4 Attendance KPI Stat Cards: Rate, Present, Absent, On Leave */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
         <VFStatCard
           title={isHindi ? 'अटेंडेंस रेट' : 'Attendance Rate'}
           value={`${attendanceRate}%`}
-          icon={<UserCheck className="h-5 w-5" />}
-          trend="up"
-          trendLabel={`${presentCount} / ${studentRoster.length} Present`}
+          icon={<UserCheck className="h-[18px] w-[18px]" />}
           accentColor="blue"
         />
         <VFStatCard
           title={t('attendance.present')}
           value={String(presentCount)}
-          icon={<Check className="h-5 w-5" />}
-          trend="up"
-          trendLabel={`${presentCount} / ${studentRoster.length}`}
+          icon={<Check className="h-[18px] w-[18px]" />}
           accentColor="emerald"
         />
         <VFStatCard
           title={t('attendance.absent')}
           value={String(absentCount)}
-          icon={<UserX className="h-5 w-5" />}
-          trend={absentCount > 0 ? 'down' : 'up'}
-          trendLabel={absentCount > 0 ? `${absentCount} Absent` : 'Zero Absentees'}
+          icon={<UserX className="h-[18px] w-[18px]" />}
           accentColor="rose"
         />
         <VFStatCard
           title={isHindi ? 'छुट्टी पर' : 'On Leave'}
           value={String(onLeaveCount)}
-          icon={<FileCheck className="h-5 w-5" />}
-          trend="neutral"
-          trendLabel={onLeaveCount > 0 ? (isHindi ? 'आवेदन के साथ' : 'With Application') : (isHindi ? 'कोई नहीं' : 'Zero On Leave')}
+          icon={<FileCheck className="h-[18px] w-[18px]" />}
           accentColor="indigo"
         />
       </div>

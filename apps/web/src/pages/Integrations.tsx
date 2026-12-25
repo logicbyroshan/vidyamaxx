@@ -249,7 +249,39 @@ export default function Integrations() {
   const school = schoolQuery.data;
 
   const statusTabContent = (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <VFStatCard
+          title={hi ? 'गेटवे शुल्क रसीदें' : 'Gateway Receipts'}
+          value={gatewayReceipts.length}
+          icon={<CreditCard className="h-5 w-5" />}
+          accentColor="emerald"
+          isLoading={invoicesQuery.isLoading}
+        />
+        <VFStatCard
+          title={hi ? 'ऑनलाइन संग्रहण' : 'Online Collected'}
+          value={currencyFmt.format(totalOnlineCollected)}
+          icon={<CheckCircle2 className="h-5 w-5" />}
+          accentColor="blue"
+          isLoading={invoicesQuery.isLoading}
+        />
+        <VFStatCard
+          title={hi ? 'बायोमेट्रिक पंच' : 'Biometric Punches'}
+          value={biometricRecords.length}
+          icon={<Fingerprint className="h-5 w-5" />}
+          accentColor="indigo"
+          isLoading={attendanceQuery.isLoading}
+        />
+        <VFStatCard
+          title={hi ? 'सक्रिय गेट डिवाइस' : 'Active Gate Devices'}
+          value={activeDevices.length}
+          icon={<Server className="h-5 w-5" />}
+          accentColor="amber"
+          isLoading={attendanceQuery.isLoading}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <VFCard className="rounded-[4px]">
         <VFCardHeader className="border-b border-border/70 pb-4">
           <div className="flex items-start justify-between gap-3">
@@ -412,6 +444,7 @@ export default function Integrations() {
           </div>
         </VFCardContent>
       </VFCard>
+      </div>
     </div>
   );
 
@@ -581,47 +614,6 @@ export default function Integrations() {
             ? 'API कुंजियाँ, वेबहुक सीक्रेट और बायोमेट्रिक डिवाइस हस्ताक्षर केवल सर्वर एनवायरनमेंट में सुरक्षित रहते हैं। यह पृष्ठ कोई क्रेडेंशियल प्रदर्शित या एकत्र नहीं करता है।'
             : 'Gateway API keys, webhook secrets, and biometric device HMAC secrets are managed exclusively on the server and are never displayed or collected in the browser.'}
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <VFStatCard
-          title={hi ? 'गेटवे शुल्क रसीदें' : 'Gateway Receipts'}
-          value={gatewayReceipts.length}
-          icon={<CreditCard className="h-5 w-5" />}
-          accentColor="emerald"
-          isLoading={invoicesQuery.isLoading}
-          description={hi ? 'ऑनलाइन / वेबहुक द्वारा निपटान' : 'Settled via online / webhook'}
-        />
-        <VFStatCard
-          title={hi ? 'ऑनलाइन संग्रहण' : 'Online Collected'}
-          value={currencyFmt.format(totalOnlineCollected)}
-          icon={<CheckCircle2 className="h-5 w-5" />}
-          accentColor="blue"
-          isLoading={invoicesQuery.isLoading}
-          description={hi ? 'सत्यापित गैर-उलट रसीदें' : 'Verified non-reversed receipts'}
-        />
-        <VFStatCard
-          title={hi ? 'बायोमेट्रिक पंच' : 'Biometric Punches'}
-          value={biometricRecords.length}
-          icon={<Fingerprint className="h-5 w-5" />}
-          accentColor="indigo"
-          isLoading={attendanceQuery.isLoading}
-          description={hi ? 'गेट टर्नस्टाइल उपस्थिति लॉग' : 'Gate turnstile attendance logs'}
-        />
-        <VFStatCard
-          title={hi ? 'सक्रिय गेट डिवाइस' : 'Active Gate Devices'}
-          value={activeDevices.length}
-          icon={<Server className="h-5 w-5" />}
-          accentColor="amber"
-          isLoading={attendanceQuery.isLoading}
-          description={
-            school?.short_code
-              ? `${hi ? 'स्कूल कोड' : 'School Code'}: ${school.short_code}`
-              : hi
-                ? 'स्कूल कोड लोड हो रहा है'
-                : 'Loading school code'
-          }
-        />
       </div>
 
       <VFTabs

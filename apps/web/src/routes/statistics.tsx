@@ -244,9 +244,9 @@ function StatisticsPage() {
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3.5 pr-0.5">
         {isLoading ? (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               {[0, 1, 2, 3].map((idx) => (
-                <VFStatCard key={idx} value="—" isLoading className="min-h-[82px]" />
+                <VFStatCard key={idx} value="—" isLoading />
               ))}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
@@ -286,7 +286,7 @@ function StatisticsPage() {
           <>
             {/* 1. Top Executive KPI Metric Cards (only for licensed domains returned by API) */}
             {kpiCardsCount > 0 && (
-              <div className={`grid ${kpiGridColsClass} gap-3.5`}>
+              <div className={`grid ${kpiGridColsClass} gap-3`}>
                 {stats?.total_students !== undefined && (
                   <Link to="/students" className="block group focus:outline-none">
                     <VFStatCard
@@ -296,7 +296,6 @@ function StatisticsPage() {
                       trend="up"
                       trendLabel={`Session ${activeSession}`}
                       accentColor="blue"
-                      className="group-hover:border-slate-300 transition-colors"
                     />
                   </Link>
                 )}
@@ -309,7 +308,6 @@ function StatisticsPage() {
                       trend="neutral"
                       trendLabel="Live Staff Ratio"
                       accentColor="cyan"
-                      className="group-hover:border-slate-300 transition-colors"
                     />
                   </Link>
                 )}
@@ -322,7 +320,6 @@ function StatisticsPage() {
                       trend="up"
                       trendLabel="Live Attendance Feed"
                       accentColor="emerald"
-                      className="group-hover:border-slate-300 transition-colors"
                     />
                   </Link>
                 )}
@@ -340,7 +337,6 @@ function StatisticsPage() {
                       trend="up"
                       trendLabel="From Exam Marks Ledger"
                       accentColor="primary"
-                      className="group-hover:border-slate-300 transition-colors"
                     />
                   </a>
                 )}

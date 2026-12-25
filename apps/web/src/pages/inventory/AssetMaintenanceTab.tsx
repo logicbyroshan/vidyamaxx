@@ -248,12 +248,11 @@ export function AssetMaintenanceTab({ scope, canCreate, canEdit }: { scope: stri
       </VFPageToolbar>
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <VFStatCard
             title={t('Open Maintenance Jobs', 'सक्रिय रखरखाव कार्य')}
             value={summary?.open_count ?? 0}
             accentColor="amber"
-            showTopBar
             isLoading={maintenanceQuery.isLoading}
             icon={<Wrench size={18} />}
           />
@@ -261,7 +260,6 @@ export function AssetMaintenanceTab({ scope, canCreate, canEdit }: { scope: stri
             title={t('Completed Jobs', 'पूर्ण कार्य')}
             value={summary?.completed_count ?? 0}
             accentColor="emerald"
-            showTopBar
             isLoading={maintenanceQuery.isLoading}
             icon={<CheckCircle2 size={18} />}
           />
@@ -269,7 +267,6 @@ export function AssetMaintenanceTab({ scope, canCreate, canEdit }: { scope: stri
             title={t('Total Maintenance Cost', 'कुल रखरखाव लागत')}
             value={formatInr(summary?.total_cost_inr ?? '0.00', locale)}
             accentColor="indigo"
-            showTopBar
             isLoading={maintenanceQuery.isLoading}
             icon={<IndianRupee size={18} />}
           />

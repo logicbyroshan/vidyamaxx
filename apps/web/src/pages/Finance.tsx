@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, RefreshCw } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  IndianRupee,
+  Plus,
+  Receipt as ReceiptIcon,
+  RefreshCw,
+} from 'lucide-react';
 import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFBadge,
@@ -419,28 +426,32 @@ function Ledger() {
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
         {/* Finance KPI Summary Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <VFStatCard
             title={t('Total Assessed', 'कुल देय शुल्क')}
             value={`₹${(rows.data ?? []).reduce((a, r) => a + Number(r.net_assessed_fee_inr || 0), 0).toLocaleString('en-IN')}`}
+            icon={<IndianRupee className="h-4 w-4" />}
             accentColor="blue"
             isLoading={rows.isLoading}
           />
           <VFStatCard
             title={t('Collected', 'एकत्रित शुल्क')}
             value={`₹${(rows.data ?? []).reduce((a, r) => a + Number(r.paid_amount_inr || 0), 0).toLocaleString('en-IN')}`}
+            icon={<CheckCircle2 className="h-4 w-4" />}
             accentColor="emerald"
             isLoading={rows.isLoading}
           />
           <VFStatCard
             title={t('Outstanding Due', 'बकाया राशि')}
             value={`₹${(rows.data ?? []).reduce((a, r) => a + Number(r.due_amount_inr || 0), 0).toLocaleString('en-IN')}`}
+            icon={<Clock className="h-4 w-4" />}
             accentColor="amber"
             isLoading={rows.isLoading}
           />
           <VFStatCard
             title={t('Cleared Invoices', 'चुकता बिल')}
             value={`${(rows.data ?? []).filter((r) => r.status === 'Cleared').length} / ${(rows.data ?? []).length}`}
+            icon={<ReceiptIcon className="h-4 w-4" />}
             accentColor="purple"
             isLoading={rows.isLoading}
           />

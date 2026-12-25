@@ -21,6 +21,8 @@ import {
 } from '@vidyafloww/ui';
 import {
   AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
   BarChart3,
   BookOpen,
   Calendar,
@@ -31,6 +33,7 @@ import {
   RotateCcw,
   Scale,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
@@ -903,21 +906,25 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
                   <VFStatCard
                     title={tr('Opening Balance', 'प्रारंभिक शेष')}
                     value={formatInr(ledgerQuery.data.opening_balance_inr)}
+                    icon={<Wallet className="h-4 w-4" />}
                     accentColor="blue"
                   />
                   <VFStatCard
                     title={tr('Period Debits', 'अवधि डेबिट')}
                     value={formatInr(ledgerQuery.data.total_debit_inr)}
+                    icon={<ArrowUpRight className="h-4 w-4" />}
                     accentColor="emerald"
                   />
                   <VFStatCard
                     title={tr('Period Credits', 'अवधि क्रेडिट')}
                     value={formatInr(ledgerQuery.data.total_credit_inr)}
+                    icon={<ArrowDownLeft className="h-4 w-4" />}
                     accentColor="amber"
                   />
                   <VFStatCard
                     title={tr('Closing Balance', 'अंतिम शेष')}
                     value={formatInr(ledgerQuery.data.closing_balance_inr)}
+                    icon={<Scale className="h-4 w-4" />}
                     accentColor="indigo"
                   />
                 </div>
@@ -1021,31 +1028,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
             </VFPageToolbar>
 
             {trialBalanceQuery.data && (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <VFStatCard
-                    title={tr('Total Debits', 'कुल डेबिट')}
-                    value={formatInr(trialBalanceQuery.data.totals.total_debit_inr)}
-                    accentColor="blue"
-                  />
-                  <VFStatCard
-                    title={tr('Total Credits', 'कुल क्रेडिट')}
-                    value={formatInr(trialBalanceQuery.data.totals.total_credit_inr)}
-                    accentColor="emerald"
-                  />
-                  <VFStatCard
-                    title={tr('Net Debit Column', 'शुद्ध डेबिट')}
-                    value={formatInr(trialBalanceQuery.data.totals.net_debit_inr)}
-                    accentColor="indigo"
-                  />
-                  <VFStatCard
-                    title={tr('Net Credit Column', 'शुद्ध क्रेडिट')}
-                    value={formatInr(trialBalanceQuery.data.totals.net_credit_inr)}
-                    accentColor="purple"
-                  />
-                </div>
-
-                <VFCard className="p-0 overflow-hidden">
+              <VFCard className="p-0 overflow-hidden">
                   <VFTable>
                     <VFTableHead>
                       <VFTableRow>
@@ -1104,7 +1087,6 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
                     </VFTableBody>
                   </VFTable>
                 </VFCard>
-              </>
             )}
           </div>
         )}
