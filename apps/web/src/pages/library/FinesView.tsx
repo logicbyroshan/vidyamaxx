@@ -5,14 +5,23 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFConfirmDialog,
+  VFDrawer,
   VFEmptyState,
+  VFInput,
   VFLoadingTable,
   VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
+  VFSelect,
   VFStatCard,
   VFTable,
   VFTableBody,
+  VFTableCell,
   VFTableHead,
+  VFTableHeaderCell,
   VFTableRow,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   AlertCircle,
@@ -36,9 +45,6 @@ import {
 } from './types';
 
 type FineFilter = 'all' | FineStatus;
-
-const INPUT_CLASS =
-  'w-full rounded-[4px] border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary';
 
 export function FinesView() {
   const membership = useGlobalStore((s) => s.activeMembership);
@@ -87,6 +93,7 @@ function FinesContent({
   const [waiverReason, setWaiverReason] = useState('');
   const [actionNotes, setActionNotes] = useState('');
   const [actionValidationError, setActionValidationError] = useState<string | null>(null);
+  const [confirmWaiveOpen, setConfirmWaiveOpen] = useState(false);
 
   const finesQueryKey = ['library-fines', membershipId, schoolId, branchId];
   const loansQueryKey = ['library-loans', membershipId, schoolId, branchId];
@@ -156,11 +163,15 @@ function FinesContent({
       });
     },
     onSuccess: async () => {
+      setConfirmWaiveOpen(false);
       setActiveAction(null);
       setWaiverReason('');
       setActionNotes('');
       setActionValidationError(null);
       await invalidateAll();
+    },
+    onError: () => {
+      setConfirmWaiveOpen(false);
     },
   });
 
@@ -225,215 +236,135 @@ function FinesContent({
   const activeFine = activeAction ? allFines.find((f) => f.id === activeAction.fineId) : null;
 
   return (
-    <VFPageContainer className="space-y-4">
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-xl font-bold text-foreground">
-          {hi ? 'पुस्तकालय जुर्माना खाता' : 'Library fines ledger'}
-        </h1>
-        <VFButton
-          variant="outline"
-          size="sm"
-          disabled={finesQuery.isFetching}
-          onClick={() => void finesQuery.refetch()}
-          leftIcon={<RefreshCw size={14} />}
-        >
-          {hi ? 'रीफ़्रेश करें' : 'Refresh'}
-        </VFButton>
-        <VFButton
-          size="sm"
-          leftIcon={<Plus size={14} />}
-          disabled={showAssessForm}
-          onClick={() => {
-            assessMutation.reset();
-            setShowAssessForm(true);
-          }}
-        >
-          {hi ? 'अतिदेय जुर्माना लगाएँ' : 'Assess overdue fine'}
-        </VFButton>
-      </header>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <VFStatCard
-          title={hi ? 'अवैतनिक जुर्माना' : 'Unpaid Fines'}
-          value={formatInr(finesQuery.data?.total_unpaid_inr ?? '0.00', locale)}
-          accentColor="rose"
-          isLoading={finesQuery.isLoading}
-          icon={<AlertCircle size={18} />}
-        />
-        <VFStatCard
-          title={hi ? 'एकत्रित जुर्माना' : 'Collected Fines'}
-          value={formatInr(finesQuery.data?.total_paid_inr ?? '0.00', locale)}
-          accentColor="emerald"
-          isLoading={finesQuery.isLoading}
-          icon={<CheckCircle2 size={18} />}
-        />
-        <VFStatCard
-          title={hi ? 'माफ किया गया जुर्माना' : 'Waived Fines'}
-          value={formatInr(finesQuery.data?.total_waived_inr ?? '0.00', locale)}
-          accentColor="amber"
-          isLoading={finesQuery.isLoading}
-          icon={<ShieldCheck size={18} />}
-        />
-      </div>
-
-      {showAssessForm && (
-        <VFCard
-          title={hi ? 'अतिदेय निर्गमन पर जुर्माना लगाएँ' : 'Assess fine on overdue loan'}
-          description={
-            hi
-              ? 'अतिदेय सक्रिय या वापस किए गए निर्गमन का चयन करें। दैनिक दर के अनुसार जुर्माना स्वतः गणना होगा।'
-              : 'Select an overdue active or returned loan. Fine amount is calculated automatically from overdue days.'
-          }
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!assessMutation.isPending && selectedLoanId) {
-                assessMutation.mutate();
-              }
+    <VFPageContainer className="overflow-hidden">
+      <VFPageToolbar>
+        <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0">
+          <VFSearchBar
+            size="sm"
+            showShortcut={false}
+            className="sm:w-64 lg:w-72"
+            value={search}
+            onChange={setSearch}
+            onSearch={setSearch}
+            aria-label={hi ? 'जुर्माना खोजें' : 'Search fines'}
+            placeholder={
+              hi
+                ? 'छात्र, प्रवेश संख्या, पुस्तक या रसीद खोजें'
+                : 'Search student, admission no., book, or receipt'
+            }
+          />
+          <VFTabs
+            variant="pills"
+            activeTabId={statusFilter}
+            onTabChange={(id) => setStatusFilter(id as FineFilter)}
+            items={filterButtons.map((btn) => ({
+              id: btn.id,
+              label: `${btn.label} (${btn.count})`,
+            }))}
+          />
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            disabled={finesQuery.isFetching}
+            onClick={() => void finesQuery.refetch()}
+            leftIcon={<RefreshCw size={14} />}
+          >
+            {hi ? 'रीफ़्रेश करें' : 'Refresh'}
+          </VFButton>
+          <VFButton
+            size="sm"
+            className="h-8 rounded-[4px] font-bold"
+            leftIcon={<Plus size={14} />}
+            onClick={() => {
+              assessMutation.reset();
+              setShowAssessForm(true);
             }}
           >
-            <fieldset disabled={assessMutation.isPending} className="grid grid-cols-1 gap-3 md:grid-cols-12">
-              <label className="grid gap-1 text-xs font-semibold md:col-span-6">
-                <span>{hi ? 'अतिदेय निर्गमन' : 'Overdue loan'}</span>
-                <select
-                  className={INPUT_CLASS}
-                  required
-                  value={selectedLoanId}
-                  onChange={(e) => setSelectedLoanId(e.target.value)}
-                >
-                  <option value="">
-                    {assessableLoans.length
-                      ? hi
-                        ? 'अतिदेय निर्गमन चुनें'
-                        : 'Select an overdue loan'
-                      : hi
-                        ? 'कोई पात्र अतिदेय निर्गमन नहीं'
-                        : 'No eligible overdue loans'}
-                  </option>
-                  {assessableLoans.map((loan) => (
-                    <option key={loan.id} value={loan.id}>
-                      {loan.student_name} ({loan.admission_number}) — {loan.title} ·{' '}
-                      {hi ? 'देय' : 'Due'} {loan.due_date}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {hi ? 'अतिदेय जुर्माना लगाएँ' : 'Assess overdue fine'}
+          </VFButton>
+        </div>
+      </VFPageToolbar>
 
-              <label className="grid gap-1 text-xs font-semibold md:col-span-2">
-                <span>{hi ? 'दैनिक दर (₹)' : 'Daily rate (INR)'}</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  className={INPUT_CLASS}
-                  value={dailyRate}
-                  onChange={(e) => setDailyRate(e.target.value)}
-                />
-              </label>
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <VFStatCard
+            title={hi ? 'अवैतनिक जुर्माना' : 'Unpaid Fines'}
+            value={formatInr(finesQuery.data?.total_unpaid_inr ?? '0.00', locale)}
+            accentColor="rose"
+            isLoading={finesQuery.isLoading}
+            icon={<AlertCircle size={18} />}
+          />
+          <VFStatCard
+            title={hi ? 'एकत्रित जुर्माना' : 'Collected Fines'}
+            value={formatInr(finesQuery.data?.total_paid_inr ?? '0.00', locale)}
+            accentColor="emerald"
+            isLoading={finesQuery.isLoading}
+            icon={<CheckCircle2 size={18} />}
+          />
+          <VFStatCard
+            title={hi ? 'माफ किया गया जुर्माना' : 'Waived Fines'}
+            value={formatInr(finesQuery.data?.total_waived_inr ?? '0.00', locale)}
+            accentColor="amber"
+            isLoading={finesQuery.isLoading}
+            icon={<ShieldCheck size={18} />}
+          />
+        </div>
 
-              <label className="grid gap-1 text-xs font-semibold md:col-span-4">
-                <span>{hi ? 'टिप्पणी (वैकल्पिक)' : 'Notes (optional)'}</span>
-                <input
-                  type="text"
-                  maxLength={255}
-                  className={INPUT_CLASS}
-                  placeholder={hi ? 'विलंब शुल्क टिप्पणी' : 'Late fee note'}
-                  value={assessNotes}
-                  onChange={(e) => setAssessNotes(e.target.value)}
-                />
-              </label>
-
-              <div className="col-span-full flex items-center justify-end gap-2">
-                {assessMutation.isError && (
-                  <span role="alert" className="mr-auto text-xs font-medium text-destructive">
-                    {extractApiError(
-                      assessMutation.error,
-                      hi ? 'जुर्माना दर्ज नहीं हो सका।' : 'Unable to assess fine.',
-                    )}
-                  </span>
-                )}
-                <VFButton
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    assessMutation.reset();
-                    setShowAssessForm(false);
-                  }}
-                >
-                  {hi ? 'रद्द करें' : 'Cancel'}
-                </VFButton>
-                <VFButton
-                  type="submit"
-                  isLoading={assessMutation.isPending}
-                  disabled={!selectedLoanId}
-                >
-                  {hi ? 'जुर्माना गणना करें' : 'Assess fine'}
-                </VFButton>
-              </div>
-            </fieldset>
-          </form>
-        </VFCard>
-      )}
-
-      {activeAction && activeFine && (
-        <VFCard
-          accentColor={activeAction.type === 'pay' ? 'emerald' : 'amber'}
-          title={
-            activeAction.type === 'pay'
-              ? hi
-                ? `भुगतान एकत्र करें — ${activeFine.student_name}`
-                : `Collect Payment — ${activeFine.student_name}`
-              : hi
-                ? `जुर्माना माफ करें — ${activeFine.student_name}`
-                : `Waive Fine — ${activeFine.student_name}`
-          }
-          description={`${activeFine.book_title} (${activeFine.isbn_or_code}) · ${
-            activeFine.overdue_days
-          } ${hi ? 'दिन' : 'day(s)'} · ${formatInr(activeFine.amount_inr, locale)}`}
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setActionValidationError(null);
-              if (activeAction.type === 'pay') {
-                payMutation.mutate(activeAction.fineId);
-              } else {
-                if (!waiverReason.trim()) {
-                  setActionValidationError(
-                    hi ? 'माफी का कारण आवश्यक है।' : 'Waiver reason is required.',
-                  );
-                  return;
+        {activeAction && activeFine && (
+          <VFCard
+            accentColor={activeAction.type === 'pay' ? 'emerald' : 'amber'}
+            title={
+              activeAction.type === 'pay'
+                ? hi
+                  ? `भुगतान एकत्र करें — ${activeFine.student_name}`
+                  : `Collect Payment — ${activeFine.student_name}`
+                : hi
+                  ? `जुर्माना माफ करें — ${activeFine.student_name}`
+                  : `Waive Fine — ${activeFine.student_name}`
+            }
+            description={`${activeFine.book_title} (${activeFine.isbn_or_code}) · ${
+              activeFine.overdue_days
+            } ${hi ? 'दिन' : 'day(s)'} · ${formatInr(activeFine.amount_inr, locale)}`}
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setActionValidationError(null);
+                if (activeAction.type === 'pay') {
+                  payMutation.mutate(activeAction.fineId);
+                } else {
+                  if (!waiverReason.trim()) {
+                    setActionValidationError(
+                      hi ? 'माफी का कारण आवश्यक है।' : 'Waiver reason is required.',
+                    );
+                    return;
+                  }
+                  setConfirmWaiveOpen(true);
                 }
-                waiveMutation.mutate(activeAction.fineId);
-              }
-            }}
-          >
-            <fieldset
-              disabled={payMutation.isPending || waiveMutation.isPending}
-              className="grid grid-cols-1 gap-3 md:grid-cols-2"
+              }}
             >
-              {activeAction.type === 'pay' ? (
-                <label className="grid gap-1 text-xs font-semibold">
-                  <span>{hi ? 'रसीद संदर्भ संख्या (वैकल्पिक)' : 'Receipt reference (optional)'}</span>
-                  <input
+              <fieldset
+                disabled={payMutation.isPending || waiveMutation.isPending}
+                className="grid grid-cols-1 gap-3 md:grid-cols-2"
+              >
+                {activeAction.type === 'pay' ? (
+                  <VFInput
+                    label={hi ? 'रसीद संदर्भ संख्या (वैकल्पिक)' : 'Receipt reference (optional)'}
                     type="text"
                     maxLength={80}
-                    className={INPUT_CLASS}
                     placeholder={hi ? 'जैसे RCPT-LIB-2026-01' : 'e.g. RCPT-LIB-2026-01'}
                     value={receiptRef}
                     onChange={(e) => setReceiptRef(e.target.value)}
                   />
-                </label>
-              ) : (
-                <label className="grid gap-1 text-xs font-semibold">
-                  <span>{hi ? 'माफी का कारण *' : 'Waiver reason *'}</span>
-                  <input
-                    type="text"
+                ) : (
+                  <VFInput
+                    label={hi ? 'माफी का कारण' : 'Waiver reason'}
                     required
+                    type="text"
                     maxLength={255}
-                    className={INPUT_CLASS}
                     placeholder={
                       hi
                         ? 'जैसे चिकित्सा अवकाश / प्रधानाचार्य अनुमोदन'
@@ -442,181 +373,280 @@ function FinesContent({
                     value={waiverReason}
                     onChange={(e) => setWaiverReason(e.target.value)}
                   />
-                </label>
-              )}
+                )}
 
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{hi ? 'अतिरिक्त टिप्पणी' : 'Additional notes'}</span>
-                <input
+                <VFInput
+                  label={hi ? 'अतिरिक्त टिप्पणी' : 'Additional notes'}
                   type="text"
                   maxLength={255}
-                  className={INPUT_CLASS}
                   value={actionNotes}
                   onChange={(e) => setActionNotes(e.target.value)}
                 />
-              </label>
 
-              <div className="col-span-full flex items-center justify-end gap-2">
-                {(actionValidationError || payMutation.isError || waiveMutation.isError) && (
-                  <span role="alert" className="mr-auto text-xs font-medium text-destructive">
-                    {actionValidationError ||
-                      extractApiError(
-                        payMutation.error || waiveMutation.error,
-                        hi ? 'कार्रवाई असफल रही।' : 'Unable to update fine.',
-                      )}
-                  </span>
-                )}
-                <VFButton
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setActiveAction(null);
-                    setActionValidationError(null);
-                  }}
-                >
-                  {hi ? 'रद्द करें' : 'Cancel'}
-                </VFButton>
-                <VFButton
-                  type="submit"
-                  variant={activeAction.type === 'pay' ? 'success' : 'warning'}
-                  isLoading={payMutation.isPending || waiveMutation.isPending}
-                >
-                  {activeAction.type === 'pay'
-                    ? hi
-                      ? 'भुगतान दर्ज करें'
-                      : 'Confirm Payment'
-                    : hi
-                      ? 'जुर्माना माफ करें'
-                      : 'Confirm Waiver'}
-                </VFButton>
-              </div>
-            </fieldset>
-          </form>
-        </VFCard>
-      )}
-
-      <VFCard>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-          <input
-            type="search"
-            className={`${INPUT_CLASS} max-w-sm`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label={hi ? 'जुर्माना खोजें' : 'Search fines'}
-            placeholder={
-              hi
-                ? 'छात्र, प्रवेश संख्या, पुस्तक या रसीद खोजें'
-                : 'Search student, admission no., book, or receipt'
-            }
-          />
-          <div className="flex flex-wrap items-center gap-1.5">
-            {filterButtons.map((btn) => (
-              <VFButton
-                key={btn.id}
-                size="sm"
-                variant={statusFilter === btn.id ? 'primary' : 'outline'}
-                onClick={() => setStatusFilter(btn.id)}
-              >
-                {btn.label} ({btn.count})
-              </VFButton>
-            ))}
-          </div>
-        </div>
-
-        {finesQuery.isError ? (
-          <p role="alert" className="p-3 text-sm text-destructive">
-            {hi ? 'जुर्माना सूची लोड नहीं हो सकी।' : 'Unable to load library fines.'}
-          </p>
-        ) : finesQuery.isLoading ? (
-          <VFLoadingTable rows={5} cols={7} />
-        ) : !visibleFines.length ? (
-          <VFEmptyState
-            icon={<IndianRupee size={22} />}
-            title={hi ? 'कोई जुर्माना प्रविष्टि नहीं' : 'No fine records found'}
-            description={
-              hi
-                ? 'अतिदेय पुस्तकों की वापसी पर जुर्माना स्वतः दर्ज होता है या ऊपर से जोड़ा जा सकता है।'
-                : 'Fines are created automatically when overdue books are returned, or can be assessed above.'
-            }
-          />
-        ) : (
-          <VFTable>
-            <VFTableHead>
-              <tr>
-                <th className="p-3">{hi ? 'छात्र' : 'Student'}</th>
-                <th className="p-3">{hi ? 'पुस्तक' : 'Book'}</th>
-                <th className="p-3">{hi ? 'अतिदेय दिन' : 'Overdue days'}</th>
-                <th className="p-3">{hi ? 'राशि (₹)' : 'Amount'}</th>
-                <th className="p-3">{hi ? 'स्थिति' : 'Status'}</th>
-                <th className="p-3">{hi ? 'निपटान विवरण' : 'Settlement'}</th>
-                <th className="p-3 text-right">{hi ? 'कार्रवाई' : 'Actions'}</th>
-              </tr>
-            </VFTableHead>
-            <VFTableBody>
-              {visibleFines.map((fine) => (
-                <VFTableRow key={fine.id}>
-                  <td className="p-3 font-medium">
-                    <div>{fine.student_name}</div>
-                    <div className="text-xs text-muted-foreground">{fine.admission_number}</div>
-                  </td>
-                  <td className="p-3">
-                    <div className="font-medium">{fine.book_title}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {fine.isbn_or_code} · {hi ? 'देय' : 'Due'} {fine.due_date}
-                    </div>
-                  </td>
-                  <td className="p-3">
-                    <div>{fine.overdue_days}</div>
-                    <div className="text-xs text-muted-foreground">
-                      @{formatInr(fine.daily_rate_inr, locale)}/{hi ? 'दिन' : 'day'}
-                    </div>
-                  </td>
-                  <td className="p-3 font-bold text-foreground">
-                    {formatInr(fine.amount_inr, locale)}
-                  </td>
-                  <td className="p-3">{statusBadge(fine.status)}</td>
-                  <td className="p-3 text-xs text-muted-foreground">
-                    {fine.status === 'paid' && (
-                      <div>
-                        <span className="font-semibold text-foreground">{fine.receipt_reference}</span>
-                        {fine.settled_at && <div>{fine.settled_at.slice(0, 10)}</div>}
-                      </div>
-                    )}
-                    {fine.status === 'waived' && (
-                      <div title={fine.waiver_reason} className="max-w-[200px] truncate">
-                        {fine.waiver_reason}
-                      </div>
-                    )}
-                    {fine.status === 'unpaid' && '—'}
-                  </td>
-                  <td className="p-2 text-right">
-                    {fine.status === 'unpaid' && (
-                      <div className="inline-flex items-center gap-1.5">
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          leftIcon={<IndianRupee size={13} />}
-                          onClick={() => openAction(fine, 'pay')}
-                        >
-                          {hi ? 'भुगतान लें' : 'Collect'}
-                        </VFButton>
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          leftIcon={<Ban size={13} />}
-                          onClick={() => openAction(fine, 'waive')}
-                        >
-                          {hi ? 'माफ करें' : 'Waive'}
-                        </VFButton>
-                      </div>
-                    )}
-                  </td>
-                </VFTableRow>
-              ))}
-            </VFTableBody>
-          </VFTable>
+                <div className="col-span-full flex items-center justify-end gap-2">
+                  {(actionValidationError || payMutation.isError || waiveMutation.isError) && (
+                    <span role="alert" className="mr-auto text-xs font-medium text-destructive">
+                      {actionValidationError ||
+                        extractApiError(
+                          payMutation.error || waiveMutation.error,
+                          hi ? 'कार्रवाई असफल रही।' : 'Unable to update fine.',
+                        )}
+                    </span>
+                  )}
+                  <VFButton
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setActiveAction(null);
+                      setActionValidationError(null);
+                    }}
+                  >
+                    {hi ? 'रद्द करें' : 'Cancel'}
+                  </VFButton>
+                  <VFButton
+                    type="submit"
+                    size="sm"
+                    variant={activeAction.type === 'pay' ? 'success' : 'warning'}
+                    isLoading={payMutation.isPending || waiveMutation.isPending}
+                  >
+                    {activeAction.type === 'pay'
+                      ? hi
+                        ? 'भुगतान दर्ज करें'
+                        : 'Confirm Payment'
+                      : hi
+                        ? 'जुर्माना माफ करें'
+                        : 'Confirm Waiver'}
+                  </VFButton>
+                </div>
+              </fieldset>
+            </form>
+          </VFCard>
         )}
-      </VFCard>
+
+        <VFCard bodyClassName="p-0">
+          {finesQuery.isError ? (
+            <p role="alert" className="p-4 text-sm text-destructive">
+              {hi ? 'जुर्माना सूची लोड नहीं हो सकी।' : 'Unable to load library fines.'}
+            </p>
+          ) : finesQuery.isLoading ? (
+            <VFLoadingTable className="border-0 rounded-none" rows={5} cols={7} />
+          ) : !visibleFines.length ? (
+            <div className="p-4">
+              <VFEmptyState
+                icon={<IndianRupee size={22} />}
+                title={hi ? 'कोई जुर्माना प्रविष्टि नहीं' : 'No fine records found'}
+                description={
+                  hi
+                    ? 'अतिदेय पुस्तकों की वापसी पर जुर्माना स्वतः दर्ज होता है या ऊपर से जोड़ा जा सकता है।'
+                    : 'Fines are created automatically when overdue books are returned, or can be assessed above.'
+                }
+              />
+            </div>
+          ) : (
+            <VFTable containerClassName="border-0 rounded-none">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{hi ? 'पुस्तक' : 'Book'}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{hi ? 'अतिदेय दिन' : 'Overdue days'}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{hi ? 'राशि (₹)' : 'Amount'}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{hi ? 'निपटान विवरण' : 'Settlement'}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="right">{hi ? 'कार्रवाई' : 'Actions'}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {visibleFines.map((fine) => (
+                  <VFTableRow key={fine.id}>
+                    <VFTableCell className="font-medium">
+                      <div>{fine.student_name}</div>
+                      <div className="text-xs text-muted-foreground">{fine.admission_number}</div>
+                    </VFTableCell>
+                    <VFTableCell>
+                      <div className="font-medium">{fine.book_title}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {fine.isbn_or_code} · {hi ? 'देय' : 'Due'} {fine.due_date}
+                      </div>
+                    </VFTableCell>
+                    <VFTableCell>
+                      <div>{fine.overdue_days}</div>
+                      <div className="text-xs text-muted-foreground">
+                        @{formatInr(fine.daily_rate_inr, locale)}/{hi ? 'दिन' : 'day'}
+                      </div>
+                    </VFTableCell>
+                    <VFTableCell className="font-bold text-foreground">
+                      {formatInr(fine.amount_inr, locale)}
+                    </VFTableCell>
+                    <VFTableCell>{statusBadge(fine.status)}</VFTableCell>
+                    <VFTableCell className="text-xs text-muted-foreground">
+                      {fine.status === 'paid' && (
+                        <div>
+                          <span className="font-semibold text-foreground">{fine.receipt_reference}</span>
+                          {fine.settled_at && <div>{fine.settled_at.slice(0, 10)}</div>}
+                        </div>
+                      )}
+                      {fine.status === 'waived' && (
+                        <div title={fine.waiver_reason} className="max-w-[200px] truncate">
+                          {fine.waiver_reason}
+                        </div>
+                      )}
+                      {fine.status === 'unpaid' && '—'}
+                    </VFTableCell>
+                    <VFTableCell align="right">
+                      {fine.status === 'unpaid' && (
+                        <div className="inline-flex items-center gap-1.5">
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            leftIcon={<IndianRupee size={13} />}
+                            onClick={() => openAction(fine, 'pay')}
+                          >
+                            {hi ? 'भुगतान लें' : 'Collect'}
+                          </VFButton>
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            leftIcon={<Ban size={13} />}
+                            onClick={() => openAction(fine, 'waive')}
+                          >
+                            {hi ? 'माफ करें' : 'Waive'}
+                          </VFButton>
+                        </div>
+                      )}
+                    </VFTableCell>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          )}
+        </VFCard>
+      </div>
+
+      <VFDrawer
+        isOpen={showAssessForm}
+        onClose={() => {
+          if (!assessMutation.isPending) {
+            assessMutation.reset();
+            setShowAssessForm(false);
+          }
+        }}
+        title={hi ? 'अतिदेय निर्गमन पर जुर्माना लगाएँ' : 'Assess fine on overdue loan'}
+        description={
+          hi
+            ? 'अतिदेय सक्रिय या वापस किए गए निर्गमन का चयन करें। दैनिक दर के अनुसार जुर्माना स्वतः गणना होगा।'
+            : 'Select an overdue active or returned loan. Fine amount is calculated automatically from overdue days.'
+        }
+        className="max-w-lg"
+        bodyClassName="p-5"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={assessMutation.isPending}
+              onClick={() => {
+                assessMutation.reset();
+                setShowAssessForm(false);
+              }}
+            >
+              {hi ? 'रद्द करें' : 'Cancel'}
+            </VFButton>
+            <VFButton
+              type="submit"
+              form="assess-fine-form"
+              size="sm"
+              isLoading={assessMutation.isPending}
+              disabled={!selectedLoanId}
+            >
+              {hi ? 'जुर्माना गणना करें' : 'Assess fine'}
+            </VFButton>
+          </div>
+        }
+      >
+        <form
+          id="assess-fine-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!assessMutation.isPending && selectedLoanId) {
+              assessMutation.mutate();
+            }
+          }}
+        >
+          <fieldset disabled={assessMutation.isPending} className="grid grid-cols-1 gap-4">
+            <VFSelect
+              label={hi ? 'अतिदेय निर्गमन' : 'Overdue loan'}
+              required
+              placeholder={
+                assessableLoans.length
+                  ? hi
+                    ? 'अतिदेय निर्गमन चुनें'
+                    : 'Select an overdue loan'
+                  : hi
+                    ? 'कोई पात्र अतिदेय निर्गमन नहीं'
+                    : 'No eligible overdue loans'
+              }
+              value={selectedLoanId}
+              onChange={(e) => setSelectedLoanId(String(e.target.value))}
+              options={assessableLoans.map((loan) => ({
+                value: loan.id,
+                label: `${loan.student_name} (${loan.admission_number}) — ${loan.title} · ${hi ? 'देय' : 'Due'} ${loan.due_date}`,
+              }))}
+            />
+
+            <VFInput
+              label={hi ? 'दैनिक दर (₹)' : 'Daily rate (INR)'}
+              type="number"
+              step="0.01"
+              min="0.01"
+              required
+              value={dailyRate}
+              onChange={(e) => setDailyRate(e.target.value)}
+            />
+
+            <VFInput
+              label={hi ? 'टिप्पणी (वैकल्पिक)' : 'Notes (optional)'}
+              type="text"
+              maxLength={255}
+              placeholder={hi ? 'विलंब शुल्क टिप्पणी' : 'Late fee note'}
+              value={assessNotes}
+              onChange={(e) => setAssessNotes(e.target.value)}
+            />
+
+            {assessMutation.isError && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {extractApiError(
+                  assessMutation.error,
+                  hi ? 'जुर्माना दर्ज नहीं हो सका।' : 'Unable to assess fine.',
+                )}
+              </p>
+            )}
+          </fieldset>
+        </form>
+      </VFDrawer>
+
+      <VFConfirmDialog
+        isOpen={confirmWaiveOpen}
+        onClose={() => {
+          if (!waiveMutation.isPending) setConfirmWaiveOpen(false);
+        }}
+        title={hi ? 'जुर्माना माफ करने की पुष्टि करें?' : 'Confirm Fine Waiver?'}
+        description={
+          activeFine
+            ? `${activeFine.student_name} (${activeFine.admission_number}) · ${activeFine.book_title} · ${formatInr(activeFine.amount_inr, locale)}`
+            : ''
+        }
+        confirmLabel={hi ? 'जुर्माना माफ करें' : 'Confirm Waiver'}
+        cancelLabel={hi ? 'वापस' : 'Back'}
+        variant="warning"
+        isLoading={waiveMutation.isPending}
+        onConfirm={() => {
+          if (activeAction?.type === 'waive') {
+            waiveMutation.mutate(activeAction.fineId);
+          }
+        }}
+      />
     </VFPageContainer>
   );
 }

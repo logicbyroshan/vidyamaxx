@@ -737,10 +737,11 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               onChange={(e) => setBulkType(String(e.target.value))}
               options={CERTIFICATE_TYPES.map((ct) => ({ value: ct, label: ct }))}
             />
-            <div className="space-y-1">
-              <span className="block text-xs font-semibold text-foreground">{t('Issue Date', 'जारी तिथि')}</span>
-              <VFDatePicker value={bulkDate} onChange={(e) => setBulkDate(e.target.value)} />
-            </div>
+            <VFDatePicker
+              label={t('Issue Date', 'जारी तिथि')}
+              value={bulkDate}
+              onChange={(e) => setBulkDate(e.target.value)}
+            />
             <VFInput
               label={t('Reason / Purpose', 'उद्देश्य')}
               value={bulkReason}
@@ -751,28 +752,15 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                 {t('Recipient Source', 'प्राप्तकर्ता स्रोत')}
               </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setBulkSource('students')}
-                  className={cn(
-                    'h-8 rounded-[4px] border text-xs font-bold cursor-pointer',
-                    bulkSource === 'students' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-border text-muted-foreground',
-                  )}
-                >
-                  {t('Class Students', 'कक्षा छात्र')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBulkSource('csv')}
-                  className={cn(
-                    'h-8 rounded-[4px] border text-xs font-bold cursor-pointer',
-                    bulkSource === 'csv' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-border text-muted-foreground',
-                  )}
-                >
-                  CSV Upload
-                </button>
-              </div>
+              <VFTabs
+                variant="pills"
+                activeTabId={bulkSource}
+                onTabChange={(id) => setBulkSource(id as 'students' | 'csv')}
+                items={[
+                  { id: 'students', label: t('Class Students', 'कक्षा छात्र') },
+                  { id: 'csv', label: 'CSV Upload' },
+                ]}
+              />
             </div>
 
             {bulkSource === 'csv' && (
@@ -820,20 +808,24 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                       ...classOptions.map((c) => ({ value: c, label: c })),
                     ]}
                   />
-                  <button
+                  <VFButton
                     type="button"
-                    className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs font-bold text-primary"
                     onClick={() => setSelectedStudentIds(filteredBulkStudents.map((s) => s.id))}
                   >
                     {t('Select All', 'सभी चुनें')}
-                  </button>
-                  <button
+                  </VFButton>
+                  <VFButton
                     type="button"
-                    className="text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs font-bold text-muted-foreground"
                     onClick={() => setSelectedStudentIds([])}
                   >
                     {t('Clear', 'हटाएँ')}
-                  </button>
+                  </VFButton>
                 </div>
               )}
             </div>
@@ -846,6 +838,33 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                   </div>
                 ) : (
                   <VFTable containerClassName="flex-1 min-h-0">
+                    <VFTableHead>
+                      <VFTableRow>
+                        <VFTableHeaderCell className="w-10">
+                          <VFCheckbox
+                            label=""
+                            aria-label={t('Select all students', 'सभी छात्र चुनें')}
+                            checked={
+                              filteredBulkStudents.length > 0 &&
+                              filteredBulkStudents.every((s) => selectedStudentIds.includes(s.id))
+                            }
+                            onChange={() => {
+                              const allSelected =
+                                filteredBulkStudents.length > 0 &&
+                                filteredBulkStudents.every((s) => selectedStudentIds.includes(s.id));
+                              setSelectedStudentIds((prev) =>
+                                allSelected
+                                  ? prev.filter((id) => !filteredBulkStudents.some((s) => s.id === id))
+                                  : Array.from(new Set([...prev, ...filteredBulkStudents.map((s) => s.id)])),
+                              );
+                            }}
+                          />
+                        </VFTableHeaderCell>
+                        <VFTableHeaderCell>{t('Student Name', 'छात्र का नाम')}</VFTableHeaderCell>
+                        <VFTableHeaderCell>{t('Adm No.', 'प्रवेश क्र.')}</VFTableHeaderCell>
+                        <VFTableHeaderCell align="right">{t('Class', 'कक्षा')}</VFTableHeaderCell>
+                      </VFTableRow>
+                    </VFTableHead>
                     <VFTableBody>
                       {filteredBulkStudents.map((st) => {
                         const checked = selectedStudentIds.includes(st.id);
@@ -1012,10 +1031,11 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                 onChange={(e) => setIssueForm((p) => ({ ...p, class_or_dept: e.target.value }))}
               />
             </div>
-            <div className="space-y-1">
-              <span className="block text-xs font-semibold text-foreground">{t('Issue Date', 'जारी तिथि')}</span>
-              <VFDatePicker value={issueForm.issue_date} onChange={(e) => setIssueForm((p) => ({ ...p, issue_date: e.target.value }))} />
-            </div>
+            <VFDatePicker
+              label={t('Issue Date', 'जारी तिथि')}
+              value={issueForm.issue_date}
+              onChange={(e) => setIssueForm((p) => ({ ...p, issue_date: e.target.value }))}
+            />
             <VFInput
               label={t('Reason / Purpose', 'उद्देश्य')}
               value={issueForm.reason}

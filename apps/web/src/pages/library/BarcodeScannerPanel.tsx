@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFBadge, VFButton, VFCard } from '@vidyafloww/ui';
+import { VFBadge, VFButton, VFCard, VFDatePicker, VFInput } from '@vidyafloww/ui';
 import { AlertTriangle, Barcode, CheckCircle2, RotateCcw, Search, X } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import {
@@ -15,9 +15,6 @@ import {
 interface BarcodeScannerPanelProps {
   onCirculationChanged: () => Promise<void>;
 }
-
-const INPUT_CLASS =
-  'w-full rounded-[4px] border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary';
 
 export function BarcodeScannerPanel({ onCirculationChanged }: BarcodeScannerPanelProps) {
   const { lang } = useTranslation();
@@ -138,52 +135,49 @@ export function BarcodeScannerPanel({ onCirculationChanged }: BarcodeScannerPane
     >
       <form onSubmit={handleSubmit} className="space-y-3">
         <fieldset disabled={scanMutation.isPending} className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <label className="grid gap-1 text-xs font-semibold text-foreground md:col-span-5">
-            <span>{hi ? 'बारकोड / ISBN कोड' : 'Barcode / ISBN code'}</span>
-            <input
+          <div className="md:col-span-5">
+            <VFInput
               ref={codeInputRef}
+              label={hi ? 'बारकोड / ISBN कोड' : 'Barcode / ISBN code'}
               type="text"
               autoComplete="off"
-              className={INPUT_CLASS}
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder={hi ? 'बारकोड स्कैन करें या ISBN लिखें…' : 'Scan barcode or type ISBN…'}
               aria-label={hi ? 'बारकोड या ISBN कोड' : 'Barcode or ISBN code'}
             />
-          </label>
+          </div>
 
           {mode !== 'lookup' && (
-            <label className="grid gap-1 text-xs font-semibold text-foreground md:col-span-3">
-              <span>
-                {mode === 'issue'
-                  ? hi
-                    ? 'प्रवेश संख्या *'
-                    : 'Admission number *'
-                  : hi
-                    ? 'प्रवेश संख्या (वैकल्पिक)'
-                    : 'Admission no. (optional)'}
-              </span>
-              <input
+            <div className="md:col-span-3">
+              <VFInput
+                label={
+                  mode === 'issue'
+                    ? hi
+                      ? 'प्रवेश संख्या'
+                      : 'Admission number'
+                    : hi
+                      ? 'प्रवेश संख्या (वैकल्पिक)'
+                      : 'Admission no. (optional)'
+                }
+                required={mode === 'issue'}
                 type="text"
                 autoComplete="off"
-                className={INPUT_CLASS}
                 value={admissionNumber}
                 onChange={(e) => setAdmissionNumber(e.target.value)}
                 placeholder={hi ? 'जैसे ADM-2026-001' : 'e.g. ADM-2026-001'}
               />
-            </label>
+            </div>
           )}
 
           {mode === 'issue' && (
-            <label className="grid gap-1 text-xs font-semibold text-foreground md:col-span-2">
-              <span>{hi ? 'देय तिथि' : 'Due date'}</span>
-              <input
-                type="date"
-                className={INPUT_CLASS}
+            <div className="md:col-span-2">
+              <VFDatePicker
+                label={hi ? 'देय तिथि' : 'Due date'}
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
               />
-            </label>
+            </div>
           )}
 
           <div

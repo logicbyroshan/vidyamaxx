@@ -7,9 +7,17 @@ import {
   VFButton,
   VFBadge,
   VFDrawer,
+  VFDialog,
   VFInput,
   VFSelect,
   VFDatePicker,
+  VFTabs,
+  VFTable,
+  VFTableHead,
+  VFTableBody,
+  VFTableRow,
+  VFTableHeaderCell,
+  VFTableCell,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -929,7 +937,7 @@ function StaffPage() {
               openStaffDrawer(r);
             }
           }}
-          className="overflow-hidden rounded-md border border-border/80 shadow-xs w-10 h-[50px] bg-white shrink-0 cursor-pointer group relative hover:border-foreground/40 transition-colors flex items-center justify-center"
+          className="overflow-hidden rounded-[4px] border border-border/80 shadow-xs w-10 h-[50px] bg-white shrink-0 cursor-pointer group relative hover:border-foreground/40 transition-colors flex items-center justify-center"
           title={r.avatarUrl && !brokenAvatarIds[r.id] ? 'Click to view full photo' : 'Open faculty profile'}
         >
           {r.avatarUrl && !brokenAvatarIds[r.id] ? (
@@ -1095,7 +1103,6 @@ function StaffPage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 sm:space-y-3.5 lg:space-y-4">
       {/* MAIN STAFF DATA TABLE */}
       <VFDataTable
         columns={staffColumns}
@@ -1141,7 +1148,7 @@ function StaffPage() {
             {isEditingStaff ? (
               <>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold text-slate-900 bg-slate-50 px-2.5 h-8 flex items-center rounded-md border border-slate-200">
+                  <span className="text-xs font-mono font-bold text-slate-900 bg-slate-50 px-2.5 h-8 flex items-center rounded-[4px] border border-slate-200">
                     {staffFormData?.code || activeStaff?.code}
                   </span>
                   <span className="text-xs font-medium text-slate-600">
@@ -1168,7 +1175,7 @@ function StaffPage() {
             ) : (
               <>
                 {/* Stepper Navigation */}
-                <div className="flex items-center gap-1 bg-white h-8 px-1.5 rounded-md border border-slate-200">
+                <div className="flex items-center gap-1 bg-white h-8 px-1.5 rounded-[4px] border border-slate-200">
                   <button
                     onClick={handlePrevStaff}
                     disabled={selectedStaffIndex === 0}
@@ -1440,38 +1447,36 @@ function StaffPage() {
                     </div>
                   )}
 
-                  <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-border text-[10px] font-bold uppercase text-muted-foreground">
-                          <th className="py-2 px-3 text-left">{isHindi ? 'दिन' : 'Day'}</th>
-                          <th className="py-2 px-3 text-left">{isHindi ? 'पीरियड' : 'Period'}</th>
-                          <th className="py-2 px-3 text-left">{t('col.class')}</th>
-                          <th className="py-2 px-3 text-left">{isHindi ? 'विषय' : 'Subject'}</th>
-                          <th className="py-2 px-3 text-right">{isHindi ? 'कक्ष' : 'Room'}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {activeStaff.schedule.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="py-8 text-center text-xs text-muted-foreground">
-                              {isHindi ? 'अभी कोई समय-सारणी आवंटित नहीं है।' : 'No timetable slots assigned yet.'}
-                            </td>
-                          </tr>
-                        ) : (
-                          activeStaff.schedule.map((row, idx) => (
-                            <tr key={idx}>
-                              <td className="py-2 px-3 font-semibold text-foreground">{row.day}</td>
-                              <td className="py-2 px-3 font-mono text-muted-foreground">{row.period}</td>
-                              <td className="py-2 px-3 font-bold text-foreground">{row.classSection}</td>
-                              <td className="py-2 px-3 text-foreground">{row.subject}</td>
-                              <td className="py-2 px-3 text-right font-mono text-muted-foreground">{row.room}</td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                  <VFTable className="text-xs">
+                    <VFTableHead>
+                      <VFTableRow>
+                        <VFTableHeaderCell sticky={false}>{isHindi ? 'दिन' : 'Day'}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{isHindi ? 'पीरियड' : 'Period'}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('col.class')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{isHindi ? 'विषय' : 'Subject'}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'कक्ष' : 'Room'}</VFTableHeaderCell>
+                      </VFTableRow>
+                    </VFTableHead>
+                    <VFTableBody>
+                      {activeStaff.schedule.length === 0 ? (
+                        <VFTableRow>
+                          <VFTableCell colSpan={5} className="py-8 text-center text-xs text-muted-foreground">
+                            {isHindi ? 'अभी कोई समय-सारणी आवंटित नहीं है।' : 'No timetable slots assigned yet.'}
+                          </VFTableCell>
+                        </VFTableRow>
+                      ) : (
+                        activeStaff.schedule.map((row, idx) => (
+                          <VFTableRow key={idx}>
+                            <VFTableCell className="font-semibold text-foreground">{row.day}</VFTableCell>
+                            <VFTableCell className="font-mono text-muted-foreground">{row.period}</VFTableCell>
+                            <VFTableCell className="font-bold text-foreground">{row.classSection}</VFTableCell>
+                            <VFTableCell className="text-foreground">{row.subject}</VFTableCell>
+                            <VFTableCell align="right" className="font-mono text-muted-foreground">{row.room}</VFTableCell>
+                          </VFTableRow>
+                        ))
+                      )}
+                    </VFTableBody>
+                  </VFTable>
                 </div>
               )}
 
@@ -1572,7 +1577,7 @@ function StaffPage() {
           {/* Header Bar */}
           <div className="w-full bg-slate-50 border-b border-slate-200 p-4 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-900">
+              <div className="h-8 w-8 rounded-[4px] bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-900">
                 <Plus className="h-4 w-4" />
               </div>
               <div>
@@ -1580,38 +1585,16 @@ function StaffPage() {
                 <p className="text-xs text-slate-600">Institutional Onboarding Dossier & Class Allocations</p>
               </div>
             </div>
-            <div className="flex items-center gap-1 bg-white p-1 rounded-md border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setAddStaffStep('personal')}
-                className={cn(
-                  'px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer',
-                  addStaffStep === 'personal' ? 'bg-slate-100 text-slate-900 border border-slate-200' : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                1. Personal & Contact
-              </button>
-              <button
-                type="button"
-                onClick={() => setAddStaffStep('academic')}
-                className={cn(
-                  'px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer',
-                  addStaffStep === 'academic' ? 'bg-slate-100 text-slate-900 border border-slate-200' : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                2. Academic & Classes
-              </button>
-              <button
-                type="button"
-                onClick={() => setAddStaffStep('payroll')}
-                className={cn(
-                  'px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer',
-                  addStaffStep === 'payroll' ? 'bg-slate-100 text-slate-900 border border-slate-200' : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                3. Salary & Bank
-              </button>
-            </div>
+            <VFTabs
+              variant="pills"
+              activeTabId={addStaffStep}
+              onTabChange={(id) => setAddStaffStep(id as 'personal' | 'academic' | 'payroll')}
+              items={[
+                { id: 'personal', label: '1. Personal & Contact' },
+                { id: 'academic', label: '2. Academic & Classes' },
+                { id: 'payroll', label: '3. Salary & Bank' },
+              ]}
+            />
           </div>
 
           {/* Form Body */}
@@ -1859,71 +1842,59 @@ function StaffPage() {
       </VFDrawer>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          5. PHOTO CENTERED PREVIEW MODAL (WITH DARK BACKDROP BLUR)
+          5. PHOTO CENTERED PREVIEW MODAL
           ═══════════════════════════════════════════════════════════════════════ */}
-      {isPhotoModalOpen && previewPhotoData && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-md animate-fade-in"
-          onClick={() => setIsPhotoModalOpen(false)}
-        >
-          <div
-            className="relative max-w-sm w-full bg-slate-50 border border-slate-200 rounded-[4px] shadow-2xl overflow-hidden animate-scale-in"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">{previewPhotoData.name}</h3>
-                <p className="text-xs text-slate-600">{previewPhotoData.designation} · {previewPhotoData.code}</p>
-              </div>
-              <button
-                onClick={() => setIsPhotoModalOpen(false)}
-                className="h-7 w-7 rounded-md hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center cursor-pointer transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="p-5 flex flex-col items-center justify-center bg-slate-50">
-              <div className="w-48 h-60 rounded-md overflow-hidden border border-slate-200 shadow-md flex items-center justify-center bg-white">
-                {previewPhotoData.avatarUrl ? (
-                  <img
-                    src={previewPhotoData.avatarUrl}
-                    alt={previewPhotoData.name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-primary/10 text-primary font-black text-4xl flex items-center justify-center">
-                    {previewPhotoData.name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s*/i, '').slice(0, 2).toUpperCase()}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="p-3.5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
-              <VFButton
-                size="sm"
-                variant="outline"
-                onClick={() => setIsPhotoModalOpen(false)}
-              >
-                Close
-              </VFButton>
-              <VFButton
-                size="sm"
-                disabled={!previewPhotoData.avatarUrl}
-                leftIcon={<Download className="h-3.5 w-3.5" />}
-                onClick={() => {
-                  if (!previewPhotoData.avatarUrl) return;
-                  const a = document.createElement('a');
-                  a.href = previewPhotoData.avatarUrl;
-                  a.download = `${previewPhotoData.name.replace(/\s+/g, '_')}_Photo.jpg`;
-                  a.target = '_blank';
-                  a.click();
-                }}
-              >
-                Download Photo
-              </VFButton>
+      <VFDialog
+        isOpen={Boolean(isPhotoModalOpen && previewPhotoData)}
+        onClose={() => setIsPhotoModalOpen(false)}
+        title={previewPhotoData?.name}
+        description={previewPhotoData ? `${previewPhotoData.designation} · ${previewPhotoData.code}` : undefined}
+        className="max-w-sm"
+        footerActions={
+          <>
+            <VFButton
+              size="sm"
+              variant="outline"
+              onClick={() => setIsPhotoModalOpen(false)}
+            >
+              Close
+            </VFButton>
+            <VFButton
+              size="sm"
+              disabled={!previewPhotoData?.avatarUrl}
+              leftIcon={<Download className="h-3.5 w-3.5" />}
+              onClick={() => {
+                if (!previewPhotoData?.avatarUrl) return;
+                const a = document.createElement('a');
+                a.href = previewPhotoData.avatarUrl;
+                a.download = `${previewPhotoData.name.replace(/\s+/g, '_')}_Photo.jpg`;
+                a.target = '_blank';
+                a.click();
+              }}
+            >
+              Download Photo
+            </VFButton>
+          </>
+        }
+      >
+        {previewPhotoData && (
+          <div className="flex flex-col items-center justify-center">
+            <div className="w-48 h-60 rounded-[4px] overflow-hidden border border-slate-200 shadow-md flex items-center justify-center bg-white">
+              {previewPhotoData.avatarUrl ? (
+                <img
+                  src={previewPhotoData.avatarUrl}
+                  alt={previewPhotoData.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full bg-primary/10 text-primary font-black text-4xl flex items-center justify-center">
+                  {previewPhotoData.name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s*/i, '').slice(0, 2).toUpperCase()}
+                </div>
+              )}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </VFDialog>
 
       {/* ═══════════════════════════════════════════════════════════════════════
           6. MULTI-FORMAT EXPORT ROSTER MODAL
@@ -1934,7 +1905,7 @@ function StaffPage() {
         title="Export Faculty & Staff Roster"
         description="Generate formatted spreadsheet reports, printable PDF lists, or digital identity packages"
         className="max-w-lg"
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-4 sm:p-5 space-y-4"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -1956,13 +1927,13 @@ function StaffPage() {
           </div>
         }
       >
-        <div className="p-4 sm:p-5 space-y-4">
+        <div className="space-y-4">
           <div className="grid grid-cols-3 gap-2.5">
             <button
               type="button"
               onClick={() => setExportFormat('bundle')}
               className={cn(
-                'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
+                'p-3 rounded-[4px] border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'bundle'
                   ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
                   : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -1977,7 +1948,7 @@ function StaffPage() {
               type="button"
               onClick={() => setExportFormat('csv')}
               className={cn(
-                'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
+                'p-3 rounded-[4px] border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'csv'
                   ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
                   : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -1992,7 +1963,7 @@ function StaffPage() {
               type="button"
               onClick={() => setExportFormat('pdf')}
               className={cn(
-                'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
+                'p-3 rounded-[4px] border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'pdf'
                   ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
                   : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -2005,14 +1976,13 @@ function StaffPage() {
           </div>
 
           {isExporting && (
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700 flex items-center gap-2">
+            <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700 flex items-center gap-2">
               <span className="animate-spin text-slate-900">⟳</span>
               <span>{exportProgressText || 'Processing...'}</span>
             </div>
           )}
         </div>
       </VFDrawer>
-      </div>
     </VFPageContainer>
   );
 }

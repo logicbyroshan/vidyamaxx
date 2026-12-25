@@ -12,7 +12,14 @@ import {
   VFDrawer,
   VFEmptyState,
   VFInput,
+  VFSearchBar,
   VFSelect,
+  VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
   VFTextarea,
   VFTabs,
 } from '@vidyafloww/ui';
@@ -84,6 +91,7 @@ function SurveysManagementPage() {
   }, [isHindi]);
 
   const [activeTab, setActiveTab] = React.useState<'active' | 'results'>('active');
+  const [searchQuery, setSearchQuery] = React.useState('');
   const [surveys, setSurveys] = React.useState<InstitutionalSurvey[]>([]);
 
   // Sync surveys from Django backend (/api/v1/engagement/surveys/)
@@ -156,6 +164,32 @@ function SurveysManagementPage() {
       }));
     return completedLive.length > 0 ? completedLive : archives;
   }, [surveys, archives]);
+
+  const q = searchQuery.trim().toLowerCase();
+  const visibleActiveSurveys = React.useMemo(
+    () =>
+      activeSurveys.filter(
+        (s) =>
+          !q ||
+          s.title.toLowerCase().includes(q) ||
+          s.id.toLowerCase().includes(q) ||
+          s.category.toLowerCase().includes(q) ||
+          s.targetAudience.toLowerCase().includes(q)
+      ),
+    [activeSurveys, q]
+  );
+
+  const visibleArchivedRows = React.useMemo(
+    () =>
+      archivedRows.filter(
+        (a) =>
+          !q ||
+          a.title.toLowerCase().includes(q) ||
+          a.id.toLowerCase().includes(q) ||
+          a.audience.toLowerCase().includes(q)
+      ),
+    [archivedRows, q]
+  );
 
   const handleDownloadArchiveSummary = (a: HistoricalSurvey) => {
     const headers = ['Survey ID', 'Title', 'Audience', 'Completed Date', 'Total Responses', 'Final Rating'];
@@ -270,8 +304,8 @@ function SurveysManagementPage() {
     <VFPageContainer className="overflow-hidden">
       {/* ── SINGLE UNIFIED HEADER (No Double Header, No Stat Cards) ── */}
       <VFPageToolbar>
-        {/* Left: 2 Tabs */}
-        <div className="flex items-center gap-3">
+        {/* Left: 2 Tabs + Search */}
+        <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
           <VFTabs
             variant="pills"
             activeTabId={activeTab}
@@ -290,6 +324,15 @@ function SurveysManagementPage() {
                 icon: <BarChart3 className="h-3.5 w-3.5" />,
               },
             ]}
+          />
+          <VFSearchBar
+            size="sm"
+            className="w-48 sm:w-64"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            onSearch={setSearchQuery}
+            placeholder={isHindi ? 'सर्वे खोजें...' : 'Search surveys...'}
+            showShortcut={false}
           />
         </div>
 
@@ -311,22 +354,26 @@ function SurveysManagementPage() {
           ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'active' && (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-          {activeSurveys.length === 0 ? (
+          {visibleActiveSurveys.length === 0 ? (
             <VFEmptyState
               compact
               icon={<Vote className="h-5 w-5" />}
               title={isHindi ? 'कोई एक्टिव सर्वे नहीं है' : 'No Active Surveys Running'}
               description={
-                canCreateSurvey
+                q
                   ? isHindi
-                    ? 'पेरेंट्स, स्टूडेंट्स या फैकल्टी से फीडबैक लेने के लिए नया सर्वे बनाएं।'
-                    : 'Launch a new institutional survey to gather feedback from parents, students, or faculty.'
-                  : isHindi
-                    ? 'प्रबंधन द्वारा साझा किए गए नए सर्वे यहाँ दिखाई देंगे।'
-                    : 'New school surveys and polls shared with faculty will appear here.'
+                    ? 'आपकी खोज से मेल खाने वाला कोई सर्वे नहीं मिला।'
+                    : 'No active surveys match your search.'
+                  : canCreateSurvey
+                    ? isHindi
+                      ? 'पेरेंट्स, स्टूडेंट्स या फैकल्टी से फीडबैक लेने के लिए नया सर्वे बनाएं।'
+                      : 'Launch a new institutional survey to gather feedback from parents, students, or faculty.'
+                    : isHindi
+                      ? 'प्रबंधन द्वारा साझा किए गए नए सर्वे यहाँ दिखाई देंगे।'
+                      : 'New school surveys and polls shared with faculty will appear here.'
               }
               primaryAction={
-                canCreateSurvey
+                !q && canCreateSurvey
                   ? {
                       label: isHindi ? 'न्यू सर्वे क्रिएट करें' : 'Create Survey',
                       onClick: () => setIsNewSurveyModalOpen(true),
@@ -336,7 +383,7 @@ function SurveysManagementPage() {
             />
           ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {activeSurveys.map((s) => {
+            {visibleActiveSurveys.map((s) => {
               const progressPct = s.totalTarget > 0 ? Math.round((s.responsesCount / s.totalTarget) * 100) : 0;
               const hasVoted = votedIds.includes(s.backendId);
 
@@ -386,7 +433,7 @@ function SurveysManagementPage() {
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       {hasVoted ? (
-                        <VFBadge variant="success" className="text-[11px] h-7 px-2 rounded-[4px]">
+                        <VFBadge variant="success" className="text-[11px] h-8 px-2.5 rounded-[4px]">
                           <CheckCircle2 className="h-3 w-3 mr-1" />
                           {isHindi ? 'सबमिट हो गया' : 'Responded'}
                         </VFBadge>
@@ -394,7 +441,7 @@ function SurveysManagementPage() {
                         <VFButton
                           size="sm"
                           variant="primary"
-                          className="h-7 px-2.5 text-xs rounded-[4px] font-bold"
+                          className="h-8 px-2.5 text-xs rounded-[4px] font-bold"
                           leftIcon={<Vote className="h-3 w-3" />}
                           onClick={() => {
                             setVoteTarget(s);
@@ -405,8 +452,10 @@ function SurveysManagementPage() {
                           {isHindi ? 'प्रतिक्रिया दें' : 'Respond'}
                         </VFButton>
                       )}
-                      <button
+                      <VFButton
                         type="button"
+                        size="sm"
+                        variant="outline"
                         onClick={async () => {
                           try {
                             await navigator.clipboard.writeText(getSubsystemUrl(SUBSYSTEMS.PORTAL, `/survey/${s.id.toLowerCase()}`));
@@ -423,19 +472,21 @@ function SurveysManagementPage() {
                             });
                           }
                         }}
-                        className="h-7 px-2.5 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="h-8 px-2.5 rounded-[4px]"
+                        leftIcon={<Copy className="h-3.5 w-3.5" />}
                         title="Copy Shareable Link"
                       >
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Link</span>
-                      </button>
-                      <button
+                        Link
+                      </VFButton>
+                      <VFButton
                         type="button"
+                        size="sm"
+                        variant="outline"
                         onClick={() => setSelectedSurvey(s)}
-                        className="h-7 px-3 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="h-8 px-3 rounded-[4px]"
                       >
-                        <span>{isHindi ? 'इनसाइट्स' : 'Insights'}</span>
-                      </button>
+                        {isHindi ? 'इनसाइट्स' : 'Insights'}
+                      </VFButton>
                     </div>
                   </div>
                 </div>
@@ -505,47 +556,75 @@ function SurveysManagementPage() {
                   {isHindi ? 'डाउनलोडेबल ऑडिट & इंस्टीट्यूशनल कंप्लायंस रिपोर्ट्स' : 'Past feedback surveys with verified community participation logs'}
                 </p>
               </div>
-              <VFBadge variant="outline" className="font-mono text-xs px-2.5 py-1 rounded-[3px]">
-                {archivedRows.length} Archived Audits
+              <VFBadge variant="outline" className="font-mono text-xs px-2.5 py-1 rounded-[4px]">
+                {visibleArchivedRows.length} Archived Audits
               </VFBadge>
             </div>
-            <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full">
-              <table className="w-full min-w-full text-left border-collapse text-xs table-auto">
-                <thead>
-                  <tr className="border-b border-border/80 bg-white text-muted-foreground font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
-                    <th className="py-2.5 px-3 text-center w-12">#</th>
-                    <th className="py-2.5 px-3">{isHindi ? 'सर्वे टाइटल' : 'Survey Title'}</th>
-                    <th className="py-2.5 px-3">{isHindi ? 'टारगेट ऑडियंस' : 'Audience'}</th>
-                    <th className="py-2.5 px-3">{isHindi ? 'कंप्लीशन डेट' : 'Completion Date'}</th>
-                    <th className="py-2.5 px-3 text-center">{isHindi ? 'टोटल रिस्पॉन्स' : 'Total Responses'}</th>
-                    <th className="py-2.5 px-3 text-center">{isHindi ? 'फाइनल रेटिंग' : 'Final Rating'}</th>
-                    <th className="py-2.5 px-3 text-center w-20">{t('col.action')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
-                  {archivedRows.map((a) => (
-                    <tr key={a.id} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
-                      <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground text-center">{a.id}</td>
-                      <td className="py-2.5 px-3 font-bold text-foreground text-xs sm:text-sm max-w-[220px] sm:max-w-[280px] truncate" title={a.title}>{a.title}</td>
-                      <td className="py-2.5 px-3 text-xs text-muted-foreground font-medium">{a.audience}</td>
-                      <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground">{a.completedDate}</td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-xs text-foreground text-center">{a.totalResponses}</td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-xs text-emerald-700 text-center">{a.finalRating}</td>
-                      <td className="py-2.5 px-3 text-center">
-                        <button
+            <VFTable containerClassName="border-0 rounded-none">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell align="center" width="3rem">#</VFTableHeaderCell>
+                  <VFTableHeaderCell>{isHindi ? 'सर्वे टाइटल' : 'Survey Title'}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{isHindi ? 'टारगेट ऑडियंस' : 'Audience'}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{isHindi ? 'कंप्लीशन डेट' : 'Completion Date'}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="center">{isHindi ? 'टोटल रिस्पॉन्स' : 'Total Responses'}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="center">{isHindi ? 'फाइनल रेटिंग' : 'Final Rating'}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="center" width="5rem">{t('col.action')}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {visibleArchivedRows.length === 0 ? (
+                  <VFTableRow>
+                    <VFTableCell colSpan={7} className="p-6">
+                      <VFEmptyState
+                        compact
+                        icon={<BarChart3 className="h-5 w-5" />}
+                        title={isHindi ? 'कोई आर्काइव सर्वे नहीं मिला' : 'No archived surveys found'}
+                        description={
+                          q
+                            ? isHindi
+                              ? 'आपकी खोज से मेल खाने वाला कोई आर्काइव सर्वे नहीं मिला।'
+                              : 'No archived surveys match your search.'
+                            : isHindi
+                              ? 'पूर्ण किए गए सर्वे यहाँ दिखाई देंगे।'
+                              : 'Completed surveys will appear here.'
+                        }
+                      />
+                    </VFTableCell>
+                  </VFTableRow>
+                ) : (
+                  visibleArchivedRows.map((a) => (
+                    <VFTableRow key={a.id}>
+                      <VFTableCell align="center" className="font-mono text-xs text-muted-foreground">{a.id}</VFTableCell>
+                      <VFTableCell
+                        truncate
+                        maxWidth="280px"
+                        className="font-bold text-foreground text-xs sm:text-sm"
+                        title={a.title}
+                      >
+                        {a.title}
+                      </VFTableCell>
+                      <VFTableCell className="text-xs text-muted-foreground font-medium">{a.audience}</VFTableCell>
+                      <VFTableCell className="font-mono text-xs text-muted-foreground">{a.completedDate}</VFTableCell>
+                      <VFTableCell align="center" className="font-mono font-bold text-xs text-foreground">{a.totalResponses}</VFTableCell>
+                      <VFTableCell align="center" className="font-mono font-bold text-xs text-emerald-700">{a.finalRating}</VFTableCell>
+                      <VFTableCell align="center">
+                        <VFButton
                           type="button"
+                          size="sm"
+                          variant="outline"
                           onClick={() => handleDownloadArchiveSummary(a)}
-                          className="px-2.5 py-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer mx-auto"
+                          className="h-8 rounded-[4px] mx-auto"
+                          leftIcon={<Download className="h-3.5 w-3.5" />}
                         >
-                          <Download className="h-3.5 w-3.5" />
-                          <span>CSV</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          CSV
+                        </VFButton>
+                      </VFTableCell>
+                    </VFTableRow>
+                  ))
+                )}
+              </VFTableBody>
+            </VFTable>
           </div>
         </div>
       )}
@@ -564,7 +643,7 @@ function SurveysManagementPage() {
               variant="outline"
               size="sm"
               onClick={() => setIsNewSurveyModalOpen(false)}
-              className="rounded-[3px]"
+              className="rounded-[4px]"
             >
               {isHindi ? 'कैंसिल' : 'Cancel'}
             </VFButton>
@@ -572,7 +651,7 @@ function SurveysManagementPage() {
               size="sm"
               disabled={!surveyTitle.trim() || isSubmittingSurvey}
               onClick={() => handleCreateSurvey()}
-              className="rounded-[3px]"
+              className="rounded-[4px]"
             >
               {isSubmittingSurvey
                 ? (isHindi ? 'पब्लिश हो रहा है...' : 'Publishing...')
@@ -634,10 +713,10 @@ function SurveysManagementPage() {
         bodyClassName="p-4 sm:p-5 space-y-4"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
-            <VFButton variant="outline" size="sm" onClick={() => setVoteTarget(null)}>
+            <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={() => setVoteTarget(null)}>
               {isHindi ? 'रद्द करें' : 'Cancel'}
             </VFButton>
-            <VFButton size="sm" isLoading={isVoting} onClick={handleSubmitVote}>
+            <VFButton size="sm" className="rounded-[4px]" isLoading={isVoting} onClick={handleSubmitVote}>
               {isHindi ? 'सबमिट करें' : 'Submit Response'}
             </VFButton>
           </div>
@@ -650,18 +729,16 @@ function SurveysManagementPage() {
             </span>
             <div className="grid grid-cols-5 gap-2">
               {[1, 2, 3, 4, 5].map((n) => (
-                <button
+                <VFButton
                   key={n}
                   type="button"
+                  size="sm"
+                  variant={voteRating === n ? 'primary' : 'outline'}
                   onClick={() => setVoteRating(n)}
-                  className={`h-10 rounded-[4px] border font-mono text-sm font-bold cursor-pointer transition-colors ${
-                    voteRating === n
-                      ? 'bg-primary text-white border-primary'
-                      : 'bg-white text-foreground border-border hover:bg-slate-50'
-                  }`}
+                  className="h-10 rounded-[4px] font-mono text-sm font-bold"
                 >
                   {n}
-                </button>
+                </VFButton>
               ))}
             </div>
           </div>
@@ -690,7 +767,7 @@ function SurveysManagementPage() {
               variant="outline"
               size="sm"
               onClick={() => setSelectedSurvey(null)}
-              className="rounded-[3px]"
+              className="rounded-[4px]"
             >
               {isHindi ? 'क्लोज़ करें' : 'Close'}
             </VFButton>

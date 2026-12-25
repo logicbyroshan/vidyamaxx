@@ -3,12 +3,19 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   VFPageContainer,
+  VFPageToolbar,
   VFCard,
   VFButton,
   VFBadge,
   VFDialog,
   VFDrawer,
   VFInput,
+  VFTable,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableBody,
+  VFTableRow,
+  VFTableCell,
 } from '@vidyafloww/ui';
 import {
   ShieldCheck,
@@ -283,6 +290,43 @@ function LicenseManagement() {
 
   return (
     <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+      <VFPageToolbar>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
+          <span className="text-xs font-extrabold text-foreground">
+            {subscriptionData?.plan_name || (isHindi ? 'एंटरप्राइज लाइसेंस' : 'Enterprise License')}
+          </span>
+          <VFBadge variant={isActive ? 'success' : 'outline'} className="rounded-[3px] text-[10px] font-mono font-bold">
+            {statusLabel}
+          </VFBadge>
+          {remainingDays !== null && (
+            <span className="text-[11px] font-mono text-muted-foreground">
+              {isHindi ? `${remainingDays} दिन शेष` : `${remainingDays} days remaining`}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {canActivate && activationRequired && isUsableSubscription && (
+            <VFButton
+              size="sm"
+              variant="outline"
+              onClick={() => setIsActivationOpen(true)}
+              leftIcon={<Key className="h-3.5 w-3.5" />}
+            >
+              {activateLabel}
+            </VFButton>
+          )}
+          <VFButton
+            size="sm"
+            onClick={() => setIsPayEarlyModalOpen(true)}
+            leftIcon={<Sparkles className="h-3.5 w-3.5" />}
+          >
+            {isHindi ? 'जल्दी भुगतान / रिन्यू करें' : 'Pay Early / Renew Plan'}
+          </VFButton>
+        </div>
+      </VFPageToolbar>
+
       {/* 1. Subscription Status & Early Payment Hero Banner */}
       <VFCard
         className="bg-slate-50 border-border/90"
@@ -479,35 +523,34 @@ function LicenseManagement() {
         className="bg-slate-50 border-border/90"
         bodyClassName="p-0 overflow-hidden"
       >
-        <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full">
-          <table className="w-full min-w-full text-left text-xs border-collapse table-auto">
-            <thead>
-              <tr className="border-b border-border bg-slate-50 text-muted-foreground font-bold uppercase tracking-wider text-[10px] whitespace-nowrap">
-                <th className="py-2.5 px-3">{isHindi ? 'इनवॉइस #' : 'Invoice #'}</th>
-                <th className="py-2.5 px-3">{t('col.date')}</th>
-                <th className="py-2.5 px-3">{t('col.description')}</th>
-                <th className="py-2.5 px-3">{t('col.amount')}</th>
-                <th className="py-2.5 px-3">{isHindi ? 'पेमेंट मेथड' : 'Payment Method'}</th>
-                <th className="py-2.5 px-3 text-center">{t('col.status')}</th>
-                <th className="py-2.5 px-3 text-center w-24">{t('col.action')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60 text-foreground font-medium">
-              {invoicesList.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-10 text-center text-xs text-muted-foreground">
-                    {isHindi ? 'अभी कोई टैक्स इनवॉइस उपलब्ध नहीं है।' : 'No tax invoices recorded for this subscription yet.'}
-                  </td>
-                </tr>
-              ) : (
-                invoicesList.map((inv) => (
-                <tr key={inv.id} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
-                  <td className="py-2.5 px-3 font-mono font-bold text-foreground">{inv.invoiceNo}</td>
-                  <td className="py-2.5 px-3 font-mono text-muted-foreground">{inv.date}</td>
-                  <td className="py-2.5 px-3 text-foreground font-semibold max-w-[220px] sm:max-w-[280px] truncate" title={inv.description}>{inv.description}</td>
-                  <td className="py-2.5 px-3 font-mono font-extrabold text-foreground">{inv.amount}</td>
-                  <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground">{inv.method}</td>
-                  <td className="py-2.5 px-3 text-center">
+        <VFTable containerClassName="border-0 rounded-none">
+          <VFTableHead className="bg-slate-50">
+            <VFTableRow>
+              <VFTableHeaderCell sticky={false}>{isHindi ? 'इनवॉइस #' : 'Invoice #'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false}>{t('col.date')}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false}>{t('col.description')}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false}>{t('col.amount')}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false}>{isHindi ? 'पेमेंट मेथड' : 'Payment Method'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false} align="center">{t('col.status')}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false} align="center" className="w-24">{t('col.action')}</VFTableHeaderCell>
+            </VFTableRow>
+          </VFTableHead>
+          <VFTableBody>
+            {invoicesList.length === 0 ? (
+              <VFTableRow>
+                <VFTableCell colSpan={7} className="py-10 text-center text-xs text-muted-foreground">
+                  {isHindi ? 'अभी कोई टैक्स इनवॉइस उपलब्ध नहीं है।' : 'No tax invoices recorded for this subscription yet.'}
+                </VFTableCell>
+              </VFTableRow>
+            ) : (
+              invoicesList.map((inv) => (
+                <VFTableRow key={inv.id} className="hover:bg-slate-100">
+                  <VFTableCell className="font-mono font-bold text-foreground">{inv.invoiceNo}</VFTableCell>
+                  <VFTableCell className="font-mono text-muted-foreground">{inv.date}</VFTableCell>
+                  <VFTableCell className="text-foreground font-semibold max-w-[220px] sm:max-w-[280px]" truncate title={inv.description}>{inv.description}</VFTableCell>
+                  <VFTableCell className="font-mono font-extrabold text-foreground">{inv.amount}</VFTableCell>
+                  <VFTableCell className="font-mono text-muted-foreground">{inv.method}</VFTableCell>
+                  <VFTableCell align="center">
                     <VFBadge
                       variant={
                         inv.status === 'Paid'
@@ -522,24 +565,23 @@ function LicenseManagement() {
                     >
                       {inv.status === 'Paid' && <Check className="h-3 w-3" />} {inv.status}
                     </VFBadge>
-                  </td>
-                  <td className="py-2.5 px-3 text-center">
+                  </VFTableCell>
+                  <VFTableCell align="center">
                     <VFButton
                       size="sm"
                       variant="outline"
                       onClick={() => handleDownloadInvoice(inv.invoiceNo)}
-                      className="h-7 px-2.5 text-xs font-bold rounded-[4px] text-primary border-primary/40 hover:bg-primary/10 mx-auto"
-                      leftIcon={<Download className="h-3 w-3" />}
+                      className="text-primary border-primary/40 hover:bg-primary/10"
+                      leftIcon={<Download className="h-3.5 w-3.5" />}
                     >
                       Invoice
                     </VFButton>
-                  </td>
-                </tr>
+                  </VFTableCell>
+                </VFTableRow>
               ))
-              )}
-            </tbody>
-          </table>
-        </div>
+            )}
+          </VFTableBody>
+        </VFTable>
       </VFCard>
 
       {/* 4. Pay Early / Renewal Modal */}
@@ -610,14 +652,14 @@ function LicenseManagement() {
         className="max-w-md"
         bodyClassName="p-4"
         footerActions={
-          <>
+          <div className="flex items-center justify-end gap-2 w-full">
             <VFButton variant="outline" size="sm" onClick={closeActivation} disabled={isActivating}>
               {isHindi ? 'रद्द करें' : 'Cancel'}
             </VFButton>
             <VFButton type="submit" form="license-activation" size="sm" isLoading={isActivating} disabled={!activationKey.trim()}>
               {activateLabel}
             </VFButton>
-          </>
+          </div>
         }
       >
         <form id="license-activation" onSubmit={handleActivate} className="space-y-3">

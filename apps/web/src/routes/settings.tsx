@@ -6,6 +6,7 @@ import {
   VFButton,
   VFCard,
   VFBadge,
+  VFConfirmDialog,
   VFDrawer,
   VFInput,
 } from '@vidyafloww/ui';
@@ -82,6 +83,7 @@ function SchoolAdministrationPage() {
   // Campus master data state
   const [campuses, setCampuses] = React.useState<CampusRecord[]>(INITIAL_CAMPUSES);
   const [pendingDeleteCampusCode, setPendingDeleteCampusCode] = React.useState<string | null>(null);
+  const [isDeletingCampus, setIsDeletingCampus] = React.useState(false);
   const [brokenCoverIds, setBrokenCoverIds] = React.useState<Record<string, boolean>>({});
   const [isAddCampusModalOpen, setIsAddCampusModalOpen] = React.useState(false);
   const [editingCampus, setEditingCampus] = React.useState<CampusRecord | null>(null);
@@ -278,6 +280,7 @@ function SchoolAdministrationPage() {
   const handleDeleteCampus = async (code: string) => {
     const target = campuses.find((c) => c.code === code);
     if (!target?.id) return;
+    setIsDeletingCampus(true);
     try {
       await apiClient.delete(`/schools/branches/${target.id}/`);
       setCampuses((prev) => prev.filter((c) => c.id !== target.id));
@@ -293,6 +296,8 @@ function SchoolAdministrationPage() {
         description: err instanceof Error ? err.message : 'Delete failed.',
         type: 'error',
       });
+    } finally {
+      setIsDeletingCampus(false);
     }
   };
 
@@ -386,113 +391,71 @@ function SchoolAdministrationPage() {
         <form onSubmit={handleSaveBranding} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {/* School Name */}
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {isHindi ? 'स्कूल नेम *' : 'School Name *'}
-              </label>
-              <input
-                type="text"
-                required
-                disabled={!isEditingBranding}
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
-                  isEditingBranding
-                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
-                }`}
-              />
-            </div>
+            <VFInput
+              label={isHindi ? 'स्कूल नेम' : 'School Name'}
+              required
+              disabled={!isEditingBranding}
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className={`h-8 text-xs font-semibold ${
+                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
+              }`}
+            />
 
             {/* Board Affiliation */}
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {isHindi ? 'एफिलिएशन कोड' : 'Affiliation Code'}
-              </label>
-              <input
-                type="text"
-                disabled={!isEditingBranding}
-                value={formData.affiliation}
-                onChange={(e) => setFormData({ ...formData, affiliation: e.target.value })}
-                className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
-                  isEditingBranding
-                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
-                }`}
-              />
-            </div>
+            <VFInput
+              label={isHindi ? 'एफिलिएशन कोड' : 'Affiliation Code'}
+              disabled={!isEditingBranding}
+              value={formData.affiliation}
+              onChange={(e) => setFormData({ ...formData, affiliation: e.target.value })}
+              className={`h-8 text-xs font-semibold ${
+                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
+              }`}
+            />
 
             {/* City */}
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {isHindi ? 'सिटी / स्टेट' : 'City / Region'}
-              </label>
-              <input
-                type="text"
-                disabled={!isEditingBranding}
-                value={formData.city}
-                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
-                  isEditingBranding
-                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
-                }`}
-              />
-            </div>
+            <VFInput
+              label={isHindi ? 'सिटी / स्टेट' : 'City / Region'}
+              disabled={!isEditingBranding}
+              value={formData.city}
+              onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+              className={`h-8 text-xs font-semibold ${
+                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
+              }`}
+            />
 
             {/* Principal Name */}
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {isHindi ? 'प्रिंसिपल इन-चार्ज' : 'Principal In-Charge'}
-              </label>
-              <input
-                type="text"
-                disabled={!isEditingBranding}
-                value={formData.principalName}
-                onChange={(e) => setFormData({ ...formData, principalName: e.target.value })}
-                className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
-                  isEditingBranding
-                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
-                }`}
-              />
-            </div>
+            <VFInput
+              label={isHindi ? 'प्रिंसिपल इन-चार्ज' : 'Principal In-Charge'}
+              disabled={!isEditingBranding}
+              value={formData.principalName}
+              onChange={(e) => setFormData({ ...formData, principalName: e.target.value })}
+              className={`h-8 text-xs font-semibold ${
+                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
+              }`}
+            />
 
             {/* Tagline */}
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {isHindi ? 'स्कूल मोटो / टैगलाइन' : 'School Motto / Tagline'}
-              </label>
-              <input
-                type="text"
-                disabled={!isEditingBranding}
-                value={formData.tagline}
-                onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
-                className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
-                  isEditingBranding
-                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
-                }`}
-              />
-            </div>
+            <VFInput
+              label={isHindi ? 'स्कूल मोटो / टैगलाइन' : 'School Motto / Tagline'}
+              disabled={!isEditingBranding}
+              value={formData.tagline}
+              onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
+              className={`h-8 text-xs font-semibold ${
+                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
+              }`}
+            />
 
             {/* Short Code */}
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {isHindi ? 'शॉर्ट कोड' : 'Short Identifier'}
-              </label>
-              <input
-                type="text"
-                disabled={!isEditingBranding}
-                value={formData.shortCode}
-                onChange={(e) => setFormData({ ...formData, shortCode: e.target.value })}
-                className={`w-full px-3 py-2 text-xs border rounded-[4px] font-semibold h-8 transition-colors ${
-                  isEditingBranding
-                    ? 'border-border bg-slate-100 text-foreground focus:ring-1 focus:ring-primary/40'
-                    : 'border-border/60 bg-white text-foreground cursor-not-allowed opacity-90'
-                }`}
-              />
-            </div>
+            <VFInput
+              label={isHindi ? 'शॉर्ट कोड' : 'Short Identifier'}
+              disabled={!isEditingBranding}
+              value={formData.shortCode}
+              onChange={(e) => setFormData({ ...formData, shortCode: e.target.value })}
+              className={`h-8 text-xs font-semibold ${
+                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
+              }`}
+            />
           </div>
 
           {/* School Logo Section */}
@@ -608,47 +571,33 @@ function SchoolAdministrationPage() {
 
                 {/* Top Action Buttons (Edit & Delete on top where image is) */}
                 <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
-                  <button
+                  <VFButton
                     type="button"
+                    size="sm"
+                    variant="outline"
                     onClick={() => {
                       setEditingCampus(branch);
                       setNewCampus(branch);
                       setIsAddCampusModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] text-[11px] font-bold bg-black/75 hover:bg-black/95 text-white border border-white/20 backdrop-blur-xs transition-colors cursor-pointer shadow-xs"
+                    leftIcon={<Edit2 className="h-3 w-3 text-primary" />}
+                    className="px-2.5 bg-black/75 hover:bg-black/95 text-white border-white/20 backdrop-blur-xs"
                     title={isHindi ? 'ब्रांच एडिट करें' : 'Edit Branch'}
                   >
-                    <Edit2 className="h-3 w-3 text-primary" />
-                    <span>{isHindi ? 'एडिट करें' : 'Edit'}</span>
-                  </button>
+                    {isHindi ? 'एडिट करें' : 'Edit'}
+                  </VFButton>
                   {branch.status !== 'Active Primary' && (
-                    pendingDeleteCampusCode === branch.code ? (
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCampus(branch.code)}
-                          className="px-2 py-1 rounded-[3px] text-[10px] font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer shadow-xs"
-                        >
-                          {isHindi ? 'पुष्टि' : 'Confirm'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPendingDeleteCampusCode(null)}
-                          className="px-1.5 py-1 rounded-[3px] text-[10px] font-bold bg-black/80 hover:bg-black text-white cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setPendingDeleteCampusCode(branch.code)}
-                        className="p-1 rounded-[3px] bg-black/75 hover:bg-rose-600/90 text-white/80 hover:text-white border border-white/20 backdrop-blur-xs transition-colors cursor-pointer shadow-xs"
-                        title={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )
+                    <VFButton
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      onClick={() => setPendingDeleteCampusCode(branch.code)}
+                      className="bg-black/75 hover:bg-rose-600/90 text-white/80 hover:text-white border-white/20 backdrop-blur-xs"
+                      title={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
+                      aria-label={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </VFButton>
                   )}
                 </div>
               </div>
@@ -765,6 +714,29 @@ function SchoolAdministrationPage() {
           />
         </form>
       </VFDrawer>
+
+      <VFConfirmDialog
+        variant="danger"
+        isOpen={Boolean(pendingDeleteCampusCode)}
+        onClose={() => {
+          if (!isDeletingCampus) setPendingDeleteCampusCode(null);
+        }}
+        onConfirm={() => {
+          if (pendingDeleteCampusCode) void handleDeleteCampus(pendingDeleteCampusCode);
+        }}
+        title={isHindi ? 'कैंपस ब्रांच हटाएं' : 'Remove Campus Branch'}
+        description={(() => {
+          const target = campuses.find((c) => c.code === pendingDeleteCampusCode);
+          return target
+            ? (isHindi
+                ? `क्या आप वाकई "${target.name}" (${target.code}) को हटाना चाहते हैं?`
+                : `Delete campus branch "${target.name}" (${target.code})?`)
+            : (isHindi ? 'क्या आप इस कैंपस ब्रांच को हटाना चाहते हैं?' : 'Delete this campus branch?');
+        })()}
+        confirmLabel={isHindi ? 'हटाएं' : 'Delete'}
+        cancelLabel={t('action.cancel')}
+        isLoading={isDeletingCampus}
+      />
     </VFPageContainer>
   );
 }

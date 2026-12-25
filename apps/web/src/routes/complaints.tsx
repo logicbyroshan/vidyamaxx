@@ -9,11 +9,18 @@ import {
   VFPageToolbar,
   VFButton,
   VFBadge,
+  VFConfirmDialog,
   VFDrawer,
   VFEmptyState,
   VFInput,
   VFSearchBar,
   VFSelect,
+  VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
   VFTextarea,
   VFTabs,
 } from '@vidyafloww/ui';
@@ -121,6 +128,8 @@ function ComplaintsWorkspace() {
 
   const [isLodgeModalOpen, setIsLodgeModalOpen] = React.useState(false);
   const [viewingTicket, setViewingTicket] = React.useState<GrievanceTicket | null>(null);
+  const [resolveTargetId, setResolveTargetId] = React.useState<string | null>(null);
+  const [isResolving, setIsResolving] = React.useState(false);
 
   // New Grievance form
   const [complainantName, setComplainantName] = React.useState('');
@@ -329,99 +338,97 @@ function ComplaintsWorkspace() {
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
 
           {/* Table */}
-          <div className="border border-border/80 rounded-[4px] overflow-hidden bg-card w-full min-w-full">
-            <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full">
-              <table className="w-full min-w-full text-left border-collapse text-xs table-auto">
-                <thead>
-                  <tr className="border-b border-border/80 bg-white text-muted-foreground font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
-                    <th className="py-2.5 px-3">{isHindi ? 'टिकट आईडी' : 'Ticket ID'}</th>
-                    <th className="py-2.5 px-3">{isHindi ? 'शिकायतकर्ता' : 'Complainant'}</th>
-                    <th className="py-2.5 px-3">{isHindi ? 'विभाग' : 'Category'}</th>
-                    <th className="py-2.5 px-3">{isHindi ? 'विषय' : 'Subject'}</th>
-                    <th className="py-2.5 px-3 text-center">{isHindi ? 'प्राथमिकता' : 'Priority'}</th>
-                    <th className="py-2.5 px-3 text-center">{isHindi ? 'दर्ज तिथि' : 'Lodged'}</th>
-                    <th className="py-2.5 px-3 text-center">{t('col.status')}</th>
-                    <th className="py-2.5 px-3 text-center">{t('col.action')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
-                  {(() => {
-                    const q = searchGrievance.trim().toLowerCase();
-                    const filtered = grievances
-                      .filter((g) => (statusFilter === 'All' ? true : g.status === statusFilter))
-                      .filter((g) => (categoryFilter === 'All' ? true : g.category === categoryFilter))
-                      .filter(
-                        (g) =>
-                          !q ||
-                          g.subject.toLowerCase().includes(q) ||
-                          g.complainantName.toLowerCase().includes(q) ||
-                          g.id.toLowerCase().includes(q)
-                      );
-                    if (filtered.length === 0) {
-                      return (
-                        <tr>
-                          <td colSpan={8} className="p-6">
-                            <VFEmptyState
-                              compact
-                              icon={<MessageSquareWarning className="h-5 w-5" />}
-                              title={isHindi ? 'कोई शिकायत नहीं मिली' : 'No complaints found'}
-                              description={isHindi ? 'नई शिकायत दर्ज करने के लिए "शिकायत दर्ज करें" दबाएं।' : 'Click "Lodge Grievance" to submit feedback or an issue.'}
-                              primaryAction={{
-                                label: isHindi ? 'शिकायत दर्ज करें' : 'Lodge Grievance',
-                                onClick: () => setIsLodgeModalOpen(true),
-                              }}
-                            />
-                          </td>
-                        </tr>
-                      );
-                    }
-                    return filtered.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
-                        <td className="py-2.5 px-3 font-mono font-bold text-xs text-primary">{item.id}</td>
-                        <td className="py-2.5 px-3">
-                          <div className="text-xs sm:text-sm font-bold text-foreground max-w-[170px] truncate" title={item.complainantName}>{item.complainantName}</div>
-                          <div className="text-[11px] text-muted-foreground mt-0.5 truncate max-w-[170px]">{item.complainantType}</div>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <VFBadge variant="outline" className="text-xs px-2 py-0.5 rounded-[3px]">{item.category}</VFBadge>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <div className="text-xs sm:text-sm font-bold text-foreground max-w-[240px] lg:max-w-[300px] truncate" title={item.subject}>{item.subject}</div>
-                          <div className="text-[11px] text-muted-foreground truncate max-w-[240px] lg:max-w-[300px] mt-0.5" title={item.description}>{item.description}</div>
-                        </td>
-                        <td className="py-2.5 px-3 text-center">
-                          <VFBadge
-                            variant={item.priority === 'Urgent' ? 'danger' : item.priority === 'High' ? 'warning' : 'outline'}
-                            className="text-xs px-2 py-0.5 rounded-[3px]"
-                          >
-                            {item.priority}
-                          </VFBadge>
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground text-center">{item.lodgedDate}</td>
-                        <td className="py-2.5 px-3 text-center">
-                          <VFBadge
-                            variant={item.status === 'Resolved' ? 'success' : item.status === 'In Progress' ? 'warning' : 'danger'}
-                            className="text-xs px-2 py-0.5 rounded-[3px]"
-                          >
-                            {item.status}
-                          </VFBadge>
-                        </td>
-                        <td className="py-2.5 px-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setViewingTicket(item)}
-                            className="px-2.5 py-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground transition-colors cursor-pointer mx-auto"
-                          >
-                            {isHindi ? 'डिटेल्स' : 'Details'}
-                          </button>
-                        </td>
-                      </tr>
-                    ));
-                  })()}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <VFTable>
+            <VFTableHead>
+              <VFTableRow>
+                <VFTableHeaderCell>{isHindi ? 'टिकट आईडी' : 'Ticket ID'}</VFTableHeaderCell>
+                <VFTableHeaderCell>{isHindi ? 'शिकायतकर्ता' : 'Complainant'}</VFTableHeaderCell>
+                <VFTableHeaderCell>{isHindi ? 'विभाग' : 'Category'}</VFTableHeaderCell>
+                <VFTableHeaderCell>{isHindi ? 'विषय' : 'Subject'}</VFTableHeaderCell>
+                <VFTableHeaderCell align="center">{isHindi ? 'प्राथमिकता' : 'Priority'}</VFTableHeaderCell>
+                <VFTableHeaderCell align="center">{isHindi ? 'दर्ज तिथि' : 'Lodged'}</VFTableHeaderCell>
+                <VFTableHeaderCell align="center">{t('col.status')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="center">{t('col.action')}</VFTableHeaderCell>
+              </VFTableRow>
+            </VFTableHead>
+            <VFTableBody>
+              {(() => {
+                const q = searchGrievance.trim().toLowerCase();
+                const filtered = grievances
+                  .filter((g) => (statusFilter === 'All' ? true : g.status === statusFilter))
+                  .filter((g) => (categoryFilter === 'All' ? true : g.category === categoryFilter))
+                  .filter(
+                    (g) =>
+                      !q ||
+                      g.subject.toLowerCase().includes(q) ||
+                      g.complainantName.toLowerCase().includes(q) ||
+                      g.id.toLowerCase().includes(q)
+                  );
+                if (filtered.length === 0) {
+                  return (
+                    <VFTableRow>
+                      <VFTableCell colSpan={8} className="p-6">
+                        <VFEmptyState
+                          compact
+                          icon={<MessageSquareWarning className="h-5 w-5" />}
+                          title={isHindi ? 'कोई शिकायत नहीं मिली' : 'No complaints found'}
+                          description={isHindi ? 'नई शिकायत दर्ज करने के लिए "शिकायत दर्ज करें" दबाएं।' : 'Click "Lodge Grievance" to submit feedback or an issue.'}
+                          primaryAction={{
+                            label: isHindi ? 'शिकायत दर्ज करें' : 'Lodge Grievance',
+                            onClick: () => setIsLodgeModalOpen(true),
+                          }}
+                        />
+                      </VFTableCell>
+                    </VFTableRow>
+                  );
+                }
+                return filtered.map((item) => (
+                  <VFTableRow key={item.id}>
+                    <VFTableCell className="font-mono font-bold text-xs text-primary">{item.id}</VFTableCell>
+                    <VFTableCell>
+                      <div className="text-xs sm:text-sm font-bold text-foreground max-w-[170px] truncate" title={item.complainantName}>{item.complainantName}</div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5 truncate max-w-[170px]">{item.complainantType}</div>
+                    </VFTableCell>
+                    <VFTableCell>
+                      <VFBadge variant="outline" className="text-xs px-2 py-0.5 rounded-[4px]">{item.category}</VFBadge>
+                    </VFTableCell>
+                    <VFTableCell>
+                      <div className="text-xs sm:text-sm font-bold text-foreground max-w-[240px] lg:max-w-[300px] truncate" title={item.subject}>{item.subject}</div>
+                      <div className="text-[11px] text-muted-foreground truncate max-w-[240px] lg:max-w-[300px] mt-0.5" title={item.description}>{item.description}</div>
+                    </VFTableCell>
+                    <VFTableCell align="center">
+                      <VFBadge
+                        variant={item.priority === 'Urgent' ? 'danger' : item.priority === 'High' ? 'warning' : 'outline'}
+                        className="text-xs px-2 py-0.5 rounded-[4px]"
+                      >
+                        {item.priority}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-muted-foreground">{item.lodgedDate}</VFTableCell>
+                    <VFTableCell align="center">
+                      <VFBadge
+                        variant={item.status === 'Resolved' ? 'success' : item.status === 'In Progress' ? 'warning' : 'danger'}
+                        className="text-xs px-2 py-0.5 rounded-[4px]"
+                      >
+                        {item.status}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell align="center">
+                      <VFButton
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setViewingTicket(item)}
+                        className="h-8 rounded-[4px]"
+                      >
+                        {isHindi ? 'डिटेल्स' : 'Details'}
+                      </VFButton>
+                    </VFTableCell>
+                  </VFTableRow>
+                ));
+              })()}
+            </VFTableBody>
+          </VFTable>
         </div>
       )}
 
@@ -429,7 +436,7 @@ function ComplaintsWorkspace() {
           TAB 2: ACTION QUEUE & RESOLUTION SLA
           ────────────────────────────────────────────────────────────────────────── */}
       {!isFamily && activeTab === 'queue' && (
-        <div className="flex-1 min-h-0 flex flex-col space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2 space-y-4">
           <div className="border border-border/80 rounded-[4px] overflow-hidden bg-card">
             <div className="p-3.5 bg-white border-b border-border/80 flex items-center justify-between">
               <div>
@@ -482,9 +489,9 @@ function ComplaintsWorkspace() {
                       {canResolve && <VFButton
                         size="sm"
                         variant="success"
-                        className="h-7 px-3 text-xs rounded-[3px] font-bold"
+                        className="h-8 px-3 text-xs rounded-[4px] font-bold"
                         leftIcon={<Check className="h-3.5 w-3.5" />}
-                        onClick={() => handleMarkResolved(item.id)}
+                        onClick={() => setResolveTargetId(item.id)}
                       >
                         {isHindi ? 'समाधान करें' : 'Mark Resolved'}
                       </VFButton>}
@@ -571,7 +578,7 @@ function ComplaintsWorkspace() {
               variant="outline"
               size="sm"
               onClick={() => setIsLodgeModalOpen(false)}
-              className="rounded-[3px]"
+              className="rounded-[4px]"
             >
               {isHindi ? 'रद्द करें' : 'Cancel'}
             </VFButton>
@@ -579,7 +586,7 @@ function ComplaintsWorkspace() {
               size="sm"
               disabled={(!isFamily && !complainantName.trim()) || !ticketSubject.trim() || isSubmittingTicket}
               onClick={() => handleLodgeSubmit()}
-              className="rounded-[3px]"
+              className="rounded-[4px]"
             >
               {isSubmittingTicket
                 ? (isHindi ? 'सबमिट हो रहा है...' : 'Submitting...')
@@ -681,11 +688,8 @@ function ComplaintsWorkspace() {
                   <VFButton
                     size="sm"
                     variant="success"
-                    className="rounded-[3px] text-xs font-bold"
-                    onClick={async () => {
-                      const ok = await handleMarkResolved(viewingTicket.id);
-                      if (ok) setViewingTicket(null);
-                    }}
+                    className="rounded-[4px] text-xs font-bold"
+                    onClick={() => setResolveTargetId(viewingTicket.id)}
                   >
                     {isHindi ? 'समाधान मार्क करें' : 'Mark Resolved'}
                   </VFButton>
@@ -694,7 +698,7 @@ function ComplaintsWorkspace() {
                   variant="outline"
                   size="sm"
                   onClick={() => setViewingTicket(null)}
-                  className="rounded-[3px]"
+                  className="rounded-[4px]"
                 >
                   {isHindi ? 'बंद करें' : 'Close'}
                 </VFButton>
@@ -726,6 +730,35 @@ function ComplaintsWorkspace() {
           </div>
         </VFDrawer>
       )}
+
+      <VFConfirmDialog
+        isOpen={Boolean(resolveTargetId)}
+        onClose={() => {
+          if (!isResolving) setResolveTargetId(null);
+        }}
+        onConfirm={async () => {
+          if (!resolveTargetId) return;
+          setIsResolving(true);
+          const ok = await handleMarkResolved(resolveTargetId);
+          setIsResolving(false);
+          if (ok) {
+            if (viewingTicket?.id === resolveTargetId) setViewingTicket(null);
+            setResolveTargetId(null);
+          }
+        }}
+        variant="primary"
+        isLoading={isResolving}
+        title={isHindi ? 'शिकायत समाधान की पुष्टि करें' : 'Confirm Grievance Resolution'}
+        description={
+          resolveTargetId
+            ? isHindi
+              ? `क्या आप टिकट ${resolveTargetId} को निस्तारित (Resolved) चिह्नित करना चाहते हैं?`
+              : `Mark grievance ticket ${resolveTargetId} as Resolved?`
+            : ''
+        }
+        confirmLabel={isHindi ? 'समाधान करें' : 'Mark Resolved'}
+        cancelLabel={isHindi ? 'रद्द करें' : 'Cancel'}
+      />
     </VFPageContainer>
   );
 }

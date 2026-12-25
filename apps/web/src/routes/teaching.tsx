@@ -995,14 +995,17 @@ function TeachingPage() {
                     >
                       {isHindi ? 'क्लास समाप्त करें' : 'End Class'}
                     </VFButton>
-                    <button
+                    <VFButton
                       type="button"
+                      size="icon"
+                      variant="ghost"
                       onClick={() => setActiveMeetingSession(null)}
-                      className="h-7 w-7 rounded-[4px] bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center cursor-pointer"
+                      className="h-7 w-7 rounded-[4px] bg-white/10 hover:bg-white/20 border border-white/20 text-white hover:text-white"
                       title={isHindi ? 'रूम बंद करें' : 'Close Room'}
+                      aria-label={isHindi ? 'रूम बंद करें' : 'Close Room'}
                     >
                       <X className="h-3.5 w-3.5 text-white" />
-                    </button>
+                    </VFButton>
                   </div>
                 </div>
 
@@ -1205,14 +1208,12 @@ function TeachingPage() {
           <div className="grid grid-cols-2 gap-3">
             <VFSelect
               label={isHindi ? 'क्लास' : 'Class'}
-              size="sm"
               value={liveClass}
               onChange={(e) => setLiveClass(String(e.target.value))}
               options={classOptions}
             />
             <VFSelect
               label={isHindi ? 'सब्जेक्ट' : 'Subject'}
-              size="sm"
               value={liveSubject}
               onChange={(e) => setLiveSubject(String(e.target.value))}
               options={subjectOptions}
@@ -1220,17 +1221,12 @@ function TeachingPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {isHindi ? 'तारीख' : 'Date'}
-              </label>
-              <VFDatePicker
-                size="sm"
-                placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
-                value={liveDate}
-                onChange={(e) => setLiveDate(e.target.value)}
-              />
-            </div>
+            <VFDatePicker
+              label={isHindi ? 'तारीख' : 'Date'}
+              placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
+              value={liveDate}
+              onChange={(e) => setLiveDate(e.target.value)}
+            />
             <VFInput
               label={isHindi ? 'शुरू होने का समय' : 'Start Time'}
               type="time"
@@ -1351,14 +1347,12 @@ function TeachingPage() {
           <div className="grid grid-cols-2 gap-3">
             <VFSelect
               label={isHindi ? 'क्लास' : 'Class'}
-              size="sm"
               value={newClass}
               onChange={(e) => setNewClass(String(e.target.value))}
               options={classOptions}
             />
             <VFSelect
               label={isHindi ? 'सब्जेक्ट' : 'Subject'}
-              size="sm"
               value={newSubject}
               onChange={(e) => setNewSubject(String(e.target.value))}
               options={subjectOptions}
@@ -1366,17 +1360,12 @@ function TeachingPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {isHindi ? 'तारीख' : 'Scheduled Date'}
-              </label>
-              <VFDatePicker
-                size="sm"
-                placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
-              />
-            </div>
+            <VFDatePicker
+              label={isHindi ? 'तारीख' : 'Scheduled Date'}
+              placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
+              value={newDate}
+              onChange={(e) => setNewDate(e.target.value)}
+            />
             <VFInput
               label={isHindi ? 'अवधि (मिनट)' : 'Duration (mins)'}
               type="number"
@@ -1434,29 +1423,22 @@ function TeachingPage() {
         }
       >
         <form onSubmit={handleCreateDiary} className="space-y-3.5">
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">
-              {isHindi ? 'तारीख' : 'Date'}
-            </label>
-            <VFDatePicker
-              size="sm"
-              placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
-              value={diaryDate}
-              onChange={(e) => setDiaryDate(e.target.value)}
-            />
-          </div>
+          <VFDatePicker
+            label={isHindi ? 'तारीख' : 'Date'}
+            placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
+            value={diaryDate}
+            onChange={(e) => setDiaryDate(e.target.value)}
+          />
 
           <div className="grid grid-cols-2 gap-3">
             <VFSelect
               label={isHindi ? 'क्लास' : 'Class'}
-              size="sm"
               value={diaryClass}
               onChange={(e) => setDiaryClass(String(e.target.value))}
               options={classOptions}
             />
             <VFSelect
               label={isHindi ? 'सब्जेक्ट' : 'Subject'}
-              size="sm"
               value={diarySubject}
               onChange={(e) => setDiarySubject(String(e.target.value))}
               options={subjectOptions}

@@ -8,6 +8,8 @@ import {
   VFSelect,
   VFInput,
   VFDrawer,
+  VFTabs,
+  VFConfirmDialog,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -396,6 +398,7 @@ function TimetablePage() {
 
   // New Proxy Form state
   const [isAssigningProxy, setIsAssigningProxy] = React.useState<boolean>(false);
+  const [deleteProxyTarget, setDeleteProxyTarget] = React.useState<ProxySubstitution | null>(null);
   const [newAbsentTeacher, setNewAbsentTeacher] = React.useState<string>('Dr. Rajesh Sharma');
   const [newProxyTeacher, setNewProxyTeacher] = React.useState<string>('Mrs. Sunita Verma');
   const [newProxyPeriod, setNewProxyPeriod] = React.useState<string>('Period 4 (10:30 – 11:15 AM)');
@@ -716,12 +719,13 @@ function TimetablePage() {
         <VFPageToolbar>
           <div className="flex items-center gap-2 flex-wrap">
             {isTeacher ? (
-              <div className="flex items-center gap-2 px-3 h-9 rounded-[4px] bg-orange-50 border border-orange-200 text-xs font-bold text-orange-800">
+              <div className="flex items-center gap-2 px-3 h-8 rounded-[4px] bg-orange-50 border border-orange-200 text-xs font-bold text-orange-800">
                 <Clock className="h-4 w-4 text-primary shrink-0" />
                 <span>{isHindi ? 'मेरा टाइमटेबल' : 'My Timetable'}</span>
               </div>
             ) : (
               <VFSelect
+                size="sm"
                 value={selectedClass}
                 onChange={(e) => handleClassChange(String(e.target.value))}
                 options={[
@@ -733,7 +737,7 @@ function TimetablePage() {
                 className="w-48"
               />
             )}
-            <div className="flex items-center gap-2 px-3 h-9 rounded-[4px] bg-white border border-slate-200 text-xs">
+            <div className="flex items-center gap-2 px-3 h-8 rounded-[4px] bg-white border border-slate-200 text-xs">
               <School className="h-4 w-4 text-slate-600 shrink-0" />
               <span className="font-medium text-slate-600">{t('teachers.classTeacher')}:</span>
               <span className="font-bold text-slate-900">{isTeacher ? (currentUser?.full_name || classTeacher) : classTeacher}</span>
@@ -794,7 +798,7 @@ function TimetablePage() {
         </VFPageToolbar>
 
         {/* Sleek Deep Dark Grid with Mathematically Equal Height & Width Distribution */}
-        <div className="flex-1 min-h-0 border border-slate-200 rounded-[4px] bg-slate-50 overflow-x-auto overflow-y-hidden no-scrollbar shadow-sm flex flex-col min-w-[900px]">
+        <div className="flex-1 min-h-0 border border-slate-200 rounded-[4px] bg-slate-50 overflow-auto no-scrollbar shadow-sm flex flex-col min-w-[900px]">
           {/* Header Row */}
           <div className="grid grid-cols-[130px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50 shrink-0">
             <div className="p-3 font-black text-xs text-slate-600 uppercase tracking-wider border-r border-slate-200 select-none flex items-center justify-center text-center">
@@ -878,7 +882,7 @@ function TimetablePage() {
 
                         {/* Bottom Row: Room Badge & Edit trigger */}
                         <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-xs">
-                          <span className="font-mono text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200 text-[11px] font-semibold flex items-center gap-1.5 shadow-2xs group-hover:border-slate-300 truncate">
+                          <span className="font-mono text-slate-700 bg-slate-100 px-2.5 py-1 rounded-[4px] border border-slate-200 text-[11px] font-semibold flex items-center gap-1.5 shadow-2xs group-hover:border-slate-300 truncate">
                             <MapPin className="h-3 w-3 shrink-0 text-primary" />
                             {slot.room}
                           </span>
@@ -966,14 +970,14 @@ function TimetablePage() {
             {periodConfig.map((p, idx) => (
               <div
                 key={p.id}
-                className="p-3 rounded-md bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3 rounded-[4px] bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <span className="h-7 w-7 rounded bg-slate-50 border border-slate-200 flex items-center justify-center font-mono text-xs font-bold text-slate-900 shrink-0">
                     {idx + 1}
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
-                    <input
+                    <VFInput
                       type="text"
                       value={p.name}
                       onChange={(e) => {
@@ -981,30 +985,34 @@ function TimetablePage() {
                         updated[idx] = { ...p, name: e.target.value };
                         setPeriodConfig(updated);
                       }}
-                      className="h-8 px-2.5 rounded bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 outline-none focus:border-primary"
+                      className="h-8 text-xs font-bold bg-slate-50"
                     />
                     <div className="flex items-center gap-1">
-                      <input
-                        type="text"
-                        value={p.start}
-                        onChange={(e) => {
-                          const updated = [...periodConfig];
-                          updated[idx] = { ...p, start: e.target.value };
-                          setPeriodConfig(updated);
-                        }}
-                        className="h-8 px-2 rounded bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 outline-none w-20 text-center"
-                      />
+                      <div className="w-20 shrink-0">
+                        <VFInput
+                          type="text"
+                          value={p.start}
+                          onChange={(e) => {
+                            const updated = [...periodConfig];
+                            updated[idx] = { ...p, start: e.target.value };
+                            setPeriodConfig(updated);
+                          }}
+                          className="h-8 px-2 text-xs font-mono text-center bg-slate-50"
+                        />
+                      </div>
                       <span className="text-slate-500 text-xs">to</span>
-                      <input
-                        type="text"
-                        value={p.end}
-                        onChange={(e) => {
-                          const updated = [...periodConfig];
-                          updated[idx] = { ...p, end: e.target.value };
-                          setPeriodConfig(updated);
-                        }}
-                        className="h-8 px-2 rounded bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 outline-none w-20 text-center"
-                      />
+                      <div className="w-20 shrink-0">
+                        <VFInput
+                          type="text"
+                          value={p.end}
+                          onChange={(e) => {
+                            const updated = [...periodConfig];
+                            updated[idx] = { ...p, end: e.target.value };
+                            setPeriodConfig(updated);
+                          }}
+                          className="h-8 px-2 text-xs font-mono text-center bg-slate-50"
+                        />
+                      </div>
                     </div>
                     <div className="flex items-center gap-1.5 justify-end">
                       <span className="text-[11px] font-mono text-slate-600 bg-slate-50 px-2 py-1 rounded border border-slate-200">
@@ -1077,7 +1085,7 @@ function TimetablePage() {
                 type="button"
                 onClick={() => setWorkingDaysMode('5days')}
                 className={cn(
-                  'p-3.5 rounded-md border text-left transition-all cursor-pointer flex flex-col justify-between shadow-xs',
+                  'p-3.5 rounded-[4px] border text-left transition-all cursor-pointer flex flex-col justify-between shadow-xs',
                   workingDaysMode === '5days'
                     ? 'bg-slate-100 border-primary text-slate-900 ring-1 ring-primary/40'
                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -1094,7 +1102,7 @@ function TimetablePage() {
                 type="button"
                 onClick={() => setWorkingDaysMode('6days')}
                 className={cn(
-                  'p-3.5 rounded-md border text-left transition-all cursor-pointer flex flex-col justify-between shadow-xs',
+                  'p-3.5 rounded-[4px] border text-left transition-all cursor-pointer flex flex-col justify-between shadow-xs',
                   workingDaysMode === '6days'
                     ? 'bg-slate-100 border-primary text-slate-900 ring-1 ring-primary/40'
                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -1290,49 +1298,34 @@ function TimetablePage() {
       >
         <div className="p-4 sm:p-5 space-y-4">
           {/* Drawer Segmented Tab Control */}
-          <div className="flex items-center p-1 rounded-md bg-slate-50 border border-slate-200 gap-1 w-full">
-            <button
-              onClick={() => setWorkloadDrawerTab('substitutions')}
-              className={cn(
-                'flex-1 h-8 px-3 rounded text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
-                workloadDrawerTab === 'substitutions'
-                  ? 'bg-slate-100 text-slate-900 border border-slate-200 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              )}
-            >
-              <UserCheck className="h-3.5 w-3.5" />
-              <span>Today's Proxies ({substitutionsList.length})</span>
-            </button>
-            <button
-              onClick={() => setWorkloadDrawerTab('faculty')}
-              className={cn(
-                'flex-1 h-8 px-3 rounded text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
-                workloadDrawerTab === 'faculty'
-                  ? 'bg-slate-100 text-slate-900 border border-slate-200 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              )}
-            >
-              <Users className="h-3.5 w-3.5" />
-              <span>Faculty Workload ({facultyList.length})</span>
-            </button>
-            <button
-              onClick={() => setWorkloadDrawerTab('rooms')}
-              className={cn(
-                'flex-1 h-8 px-3 rounded text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5',
-                workloadDrawerTab === 'rooms'
-                  ? 'bg-slate-100 text-slate-900 border border-slate-200 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              )}
-            >
-              <School className="h-3.5 w-3.5" />
-              <span>Lab & Room Load ({roomList.length})</span>
-            </button>
-          </div>
+          <VFTabs
+            variant="pills"
+            className="w-full"
+            activeTabId={workloadDrawerTab}
+            onTabChange={(id) => setWorkloadDrawerTab(id as 'substitutions' | 'faculty' | 'rooms')}
+            items={[
+              {
+                id: 'substitutions',
+                label: `Today's Proxies (${substitutionsList.length})`,
+                icon: <UserCheck className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'faculty',
+                label: `Faculty Workload (${facultyList.length})`,
+                icon: <Users className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'rooms',
+                label: `Lab & Room Load (${roomList.length})`,
+                icon: <School className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
 
           {/* TAB 1: SUBSTITUTIONS */}
           {workloadDrawerTab === 'substitutions' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between p-3 rounded-md bg-slate-50 border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                     Active Substitution Slips ({substitutionsList.length})
@@ -1352,7 +1345,7 @@ function TimetablePage() {
               </div>
 
               {isAssigningProxy && (
-                <div className="p-4 rounded-md bg-slate-50 border border-slate-200 shadow-md space-y-3 animate-scale-in">
+                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 shadow-md space-y-3 animate-scale-in">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                     <div className="flex items-center gap-2">
                       <UserCheck className="h-4 w-4 text-slate-900" />
@@ -1475,8 +1468,10 @@ function TimetablePage() {
                     </div>
 
                     <div className="shrink-0 flex items-center gap-2">
-                      <button
+                      <VFButton
                         type="button"
+                        size="sm"
+                        variant="outline"
                         onClick={() => {
                           const nextStatus = sub.status === 'Assigned' ? 'Confirmed' : sub.status === 'Confirmed' ? 'Completed' : 'Assigned';
                           setSubstitutionsList(substitutionsList.map((s) => s.id === sub.id ? { ...s, status: nextStatus } : s));
@@ -1487,34 +1482,30 @@ function TimetablePage() {
                           });
                         }}
                         className={cn(
-                          'text-xs font-mono font-bold px-2.5 py-1 rounded border cursor-pointer transition-all flex items-center gap-1',
+                          'h-7 px-2.5 text-xs font-mono font-bold rounded-[4px]',
                           sub.status === 'Confirmed'
-                            ? 'bg-sky-50 text-sky-700 border-sky-200'
+                            ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100 hover:border-sky-300'
                             : sub.status === 'Completed'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
                             : 'bg-slate-100 text-slate-700 border-slate-200 hover:text-slate-900'
                         )}
+                        leftIcon={<Check className="h-3 w-3" />}
                         title="Click to toggle status (Assigned -> Confirmed -> Completed)"
                       >
-                        <Check className="h-3 w-3" />
                         {sub.status}
-                      </button>
+                      </VFButton>
 
-                      <button
+                      <VFButton
                         type="button"
-                        onClick={() => {
-                          setSubstitutionsList(substitutionsList.filter((s) => s.id !== sub.id));
-                          addNotification({
-                            title: 'Proxy Appointment Removed',
-                            description: `Substitute coverage record for ${sub.absentTeacher} dismissed.`,
-                            type: 'info',
-                          });
-                        }}
-                        className="h-7 w-7 rounded bg-slate-50 border border-slate-200 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 text-slate-500 flex items-center justify-center cursor-pointer transition-colors"
+                        size="icon"
+                        variant="outline"
+                        onClick={() => setDeleteProxyTarget(sub)}
+                        className="h-7 w-7 rounded-[4px] bg-slate-50 border-slate-200 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 text-slate-500"
                         title="Remove proxy appointment"
+                        aria-label="Remove proxy appointment"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      </VFButton>
                     </div>
                   </div>
                 ))
@@ -1526,7 +1517,7 @@ function TimetablePage() {
           {/* TAB 2: FACULTY WORKLOAD */}
           {workloadDrawerTab === 'faculty' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
+              <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                     Weekly Teaching Quotas & Allocation
@@ -1581,7 +1572,7 @@ function TimetablePage() {
           {/* TAB 3: ROOM UTILIZATION */}
           {workloadDrawerTab === 'rooms' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
+              <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                     Infrastructure & Lab Utilization
@@ -1636,7 +1627,7 @@ function TimetablePage() {
         title="Export Academic Timetable"
         description={`Download weekly period schedules, matrix spreadsheets, and archive packages for ${selectedClass}`}
         className="max-w-lg"
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-4 sm:p-5 space-y-4"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -1658,14 +1649,14 @@ function TimetablePage() {
           </div>
         }
       >
-        <div className="p-4 sm:p-5 space-y-4">
+        <div className="space-y-4">
           <div className={cn('grid gap-2.5', isTeacher ? 'grid-cols-2' : 'grid-cols-3')}>
             {!isTeacher && (
               <button
                 type="button"
                 onClick={() => setExportFormat('bundle')}
                 className={cn(
-                  'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
+                  'p-3 rounded-[4px] border text-center transition-all cursor-pointer space-y-1',
                   exportFormat === 'bundle'
                     ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
                     : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -1681,7 +1672,7 @@ function TimetablePage() {
               type="button"
               onClick={() => setExportFormat('csv')}
               className={cn(
-                'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
+                'p-3 rounded-[4px] border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'csv'
                   ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
                   : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -1696,7 +1687,7 @@ function TimetablePage() {
               type="button"
               onClick={() => setExportFormat('pdf')}
               className={cn(
-                'p-3 rounded-md border text-center transition-all cursor-pointer space-y-1',
+                'p-3 rounded-[4px] border text-center transition-all cursor-pointer space-y-1',
                 exportFormat === 'pdf'
                   ? 'bg-slate-100 border-slate-300 text-slate-900 shadow-xs'
                   : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -1709,13 +1700,38 @@ function TimetablePage() {
           </div>
 
           {isExporting && (
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700 flex items-center gap-2">
+            <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700 flex items-center gap-2">
               <span className="animate-spin text-slate-900">⟳</span>
               <span>{exportProgressText || 'Processing...'}</span>
             </div>
           )}
         </div>
       </VFDrawer>
+
+      <VFConfirmDialog
+        isOpen={Boolean(deleteProxyTarget)}
+        onClose={() => setDeleteProxyTarget(null)}
+        onConfirm={() => {
+          if (deleteProxyTarget) {
+            setSubstitutionsList(substitutionsList.filter((s) => s.id !== deleteProxyTarget.id));
+            addNotification({
+              title: 'Proxy Appointment Removed',
+              description: `Substitute coverage record for ${deleteProxyTarget.absentTeacher} dismissed.`,
+              type: 'info',
+            });
+            setDeleteProxyTarget(null);
+          }
+        }}
+        variant="danger"
+        title={isHindi ? 'प्रॉक्सी नियुक्ति हटाएं?' : 'Remove Proxy Appointment?'}
+        description={
+          deleteProxyTarget
+            ? `Are you sure you want to dismiss substitute coverage by ${deleteProxyTarget.proxyTeacher} for ${deleteProxyTarget.absentTeacher}?`
+            : ''
+        }
+        confirmLabel={isHindi ? 'हटाएं' : 'Remove'}
+        cancelLabel={t('action.cancel')}
+      />
     </VFPageContainer>
   );
 }

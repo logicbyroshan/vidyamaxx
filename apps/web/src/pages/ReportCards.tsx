@@ -526,11 +526,27 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const selectedRecords = filteredCards.filter((c) => selectedIds.includes(c.id));
+  const allFilteredSelected =
+    filteredCards.length > 0 && selectedRecords.length === filteredCards.length;
 
   // Standard universal person-table column rule: Photo -> Name -> Adm No. -> Class -> ...
   const columns = [
     {
-      header: '',
+      header: (
+        <VFCheckbox
+          label=""
+          aria-label={tr('Select all report cards', 'सभी रिपोर्ट कार्ड चुनें')}
+          checked={allFilteredSelected}
+          disabled={filteredCards.length === 0}
+          onChange={() =>
+            setSelectedIds((prev) =>
+              allFilteredSelected
+                ? prev.filter((id) => !filteredCards.some((c) => c.id === id))
+                : Array.from(new Set([...prev, ...filteredCards.map((c) => c.id)])),
+            )
+          }
+        />
+      ) as unknown as string,
       accessorKey: 'select',
       sortable: false,
       width: 40,
@@ -931,32 +947,15 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
             <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
               {tr('Data Source', 'डेटा स्रोत')}
             </p>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => setBulkSource('exam_sync')}
-                className={cn(
-                  'h-8 rounded-[4px] border text-xs font-bold cursor-pointer',
-                  bulkSource === 'exam_sync'
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white border-border text-muted-foreground',
-                )}
-              >
-                {tr('Exam Marks', 'परीक्षा अंक')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setBulkSource('csv')}
-                className={cn(
-                  'h-8 rounded-[4px] border text-xs font-bold cursor-pointer',
-                  bulkSource === 'csv'
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white border-border text-muted-foreground',
-                )}
-              >
-                CSV Import
-              </button>
-            </div>
+            <VFTabs
+              variant="pills"
+              activeTabId={bulkSource}
+              onTabChange={(id) => setBulkSource(id as 'exam_sync' | 'csv')}
+              items={[
+                { id: 'exam_sync', label: tr('Exam Marks', 'परीक्षा अंक') },
+                { id: 'csv', label: 'CSV Import' },
+              ]}
+            />
 
             {bulkSource === 'exam_sync' ? (
               <div className="space-y-3 pt-2 border-t border-border">
@@ -1222,13 +1221,11 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
                 value={form.session}
                 onChange={(e) => setForm((p) => ({ ...p, session: e.target.value }))}
               />
-              <div className="space-y-1">
-                <span className="block text-xs font-semibold text-foreground">{tr('Issue Date', 'जारी तिथि')}</span>
-                <VFDatePicker
-                  value={form.issue_date}
-                  onChange={(e) => setForm((p) => ({ ...p, issue_date: e.target.value }))}
-                />
-              </div>
+              <VFDatePicker
+                label={tr('Issue Date', 'जारी तिथि')}
+                value={form.issue_date}
+                onChange={(e) => setForm((p) => ({ ...p, issue_date: e.target.value }))}
+              />
             </div>
 
             {/* Subject Marks Editor */}

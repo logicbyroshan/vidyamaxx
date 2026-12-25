@@ -5,9 +5,11 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFDatePicker,
   VFEmptyState,
   VFLoadingTable,
   VFPageToolbar,
+  VFSelect,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -39,9 +41,6 @@ import {
   extractAccountingError,
   formatAccountingInr,
 } from './types';
-
-const FILTER_INPUT_CLASS =
-  'h-8 w-full rounded-[4px] border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
 
 type StatementViewMode = 'income' | 'balance-sheet';
 
@@ -297,59 +296,51 @@ export function FinancialStatementsTab({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-          <label className="grid gap-1 text-xs font-medium text-foreground md:col-span-2">
-            {tr('Accounting Period', 'लेखांकन अवधि')}
-            <select
-              value={selectedPeriodId}
-              onChange={(e) => onSelectPeriodId(e.target.value)}
-              className={FILTER_INPUT_CLASS}
-            >
-              <option value="">
-                {tr('Custom Date Range / All Dates', 'कस्टम तिथि सीमा / सभी तिथियाँ')}
-              </option>
-              {periods.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.start_date} – {p.end_date}) [
-                  {p.status === 'CLOSED' ? tr('Closed', 'बंद') : tr('Open', 'खुला')}]
-                </option>
-              ))}
-            </select>
-          </label>
+          <VFSelect
+            size="sm"
+            label={tr('Accounting Period', 'लेखांकन अवधि')}
+            wrapperClassName="md:col-span-2"
+            value={selectedPeriodId}
+            onChange={(e) => onSelectPeriodId(String(e.target.value))}
+            options={[
+              {
+                value: '',
+                label: tr('Custom Date Range / All Dates', 'कस्टम तिथि सीमा / सभी तिथियाँ'),
+              },
+              ...periods.map((p) => ({
+                value: p.id,
+                label: `${p.name} (${p.start_date} – ${p.end_date}) [${
+                  p.status === 'CLOSED' ? tr('Closed', 'बंद') : tr('Open', 'खुला')
+                }]`,
+              })),
+            ]}
+          />
 
           {!selectedPeriodId && statementMode === 'income' && (
             <>
-              <label className="grid gap-1 text-xs font-medium text-foreground">
-                {tr('From Date', 'आरंभ तिथि')}
-                <input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                  className={FILTER_INPUT_CLASS}
-                />
-              </label>
-              <label className="grid gap-1 text-xs font-medium text-foreground">
-                {tr('To Date', 'अंतिम तिथि')}
-                <input
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                  className={FILTER_INPUT_CLASS}
-                />
-              </label>
+              <VFDatePicker
+                size="sm"
+                label={tr('From Date', 'आरंभ तिथि')}
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+              />
+              <VFDatePicker
+                size="sm"
+                label={tr('To Date', 'अंतिम तिथि')}
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+              />
             </>
           )}
 
           {!selectedPeriodId && statementMode === 'balance-sheet' && (
             <>
-              <label className="grid gap-1 text-xs font-medium text-foreground">
-                {tr('As Of Date', 'तिथि तक')}
-                <input
-                  type="date"
-                  value={asOfDate}
-                  onChange={(e) => setAsOfDate(e.target.value)}
-                  className={FILTER_INPUT_CLASS}
-                />
-              </label>
+              <VFDatePicker
+                size="sm"
+                label={tr('As Of Date', 'तिथि तक')}
+                value={asOfDate}
+                onChange={(e) => setAsOfDate(e.target.value)}
+              />
               {asOfDate && (
                 <VFButton
                   type="button"
@@ -493,7 +484,7 @@ export function FinancialStatementsTab({
                       />
                     </div>
                   ) : (
-                    <VFTable>
+                    <VFTable containerClassName="border-0 rounded-none">
                       <VFTableHead>
                         <VFTableRow>
                           <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>
@@ -549,7 +540,7 @@ export function FinancialStatementsTab({
                       />
                     </div>
                   ) : (
-                    <VFTable>
+                    <VFTable containerClassName="border-0 rounded-none">
                       <VFTableHead>
                         <VFTableRow>
                           <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>
@@ -705,7 +696,7 @@ export function FinancialStatementsTab({
                       />
                     </div>
                   ) : (
-                    <VFTable>
+                    <VFTable containerClassName="border-0 rounded-none">
                       <VFTableHead>
                         <VFTableRow>
                           <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>
@@ -752,11 +743,18 @@ export function FinancialStatementsTab({
                       </VFBadge>
                     </div>
                     {bsData.liability_rows.length === 0 ? (
-                      <div className="p-5 text-xs text-muted-foreground">
-                        {tr('No liability accounts recorded.', 'कोई देयता खाता दर्ज नहीं है।')}
+                      <div className="p-4">
+                        <VFEmptyState
+                          compact
+                          title={tr('No liability accounts', 'कोई देयता खाता नहीं')}
+                          description={tr(
+                            'No liability accounts recorded.',
+                            'कोई देयता खाता दर्ज नहीं है।',
+                          )}
+                        />
                       </div>
                     ) : (
-                      <VFTable>
+                      <VFTable containerClassName="border-0 rounded-none">
                         <VFTableHead>
                           <VFTableRow>
                             <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>
@@ -800,7 +798,7 @@ export function FinancialStatementsTab({
                         {formatAccountingInr(equityPlusSurplus, lang)}
                       </VFBadge>
                     </div>
-                    <VFTable>
+                    <VFTable containerClassName="border-0 rounded-none">
                       <VFTableHead>
                         <VFTableRow>
                           <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>

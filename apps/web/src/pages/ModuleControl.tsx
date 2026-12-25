@@ -4,7 +4,9 @@ import { apiClient } from '@vidyafloww/api';
 import {
   VFBadge,
   VFButton,
+  VFCard,
   VFCheckbox,
+  VFEmptyState,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
@@ -156,17 +158,29 @@ export default function ModuleControl() {
       </VFPageToolbar>
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-3">
-        {(!settings || isError) && (
-          <p className="p-3 text-xs text-muted-foreground">
-            {schoolsQuery.isError
-              ? tr('Could not load schools.', 'विद्यालय लोड नहीं हो सके।')
-              : moduleScopeId === 'platform'
-              ? tr('Select a school to manage module access.', 'मॉड्यूल पहुँच प्रबंधित करने के लिए विद्यालय चुनें।')
-              : isError
-                ? tr('Could not load school module access.', 'विद्यालय की मॉड्यूल पहुँच लोड नहीं हुई।')
-                : tr('Loading school module access…', 'विद्यालय की मॉड्यूल पहुँच लोड हो रही है…')}
-          </p>
-        )}
+        {schoolsQuery.isError || isError ? (
+          <VFCard className="border-destructive/40 bg-destructive/5" bodyClassName="p-4">
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {schoolsQuery.isError
+                ? tr('Could not load schools.', 'विद्यालय लोड नहीं हो सके।')
+                : tr('Could not load school module access.', 'विद्यालय की मॉड्यूल पहुँच लोड नहीं हुई।')}
+            </p>
+          </VFCard>
+        ) : !settings ? (
+          <VFEmptyState
+            compact
+            title={
+              moduleScopeId === 'platform'
+                ? tr('Select a School', 'विद्यालय चुनें')
+                : tr('Loading Module Access', 'मॉड्यूल पहुँच लोड हो रही है')
+            }
+            description={
+              moduleScopeId === 'platform'
+                ? tr('Select a school to manage module access.', 'मॉड्यूल पहुँच प्रबंधित करने के लिए विद्यालय चुनें।')
+                : tr('Loading school module access…', 'विद्यालय की मॉड्यूल पहुँच लोड हो रही है…')
+            }
+          />
+        ) : null}
         {settings && groups.map((group) => (
           <div key={group.id} className="rounded-[4px] border border-border bg-white overflow-hidden">
             <div className="px-3.5 py-2 bg-slate-50 border-b border-border flex items-center justify-between">

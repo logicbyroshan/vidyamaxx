@@ -7,13 +7,14 @@ import {
   VFConfirmDialog,
   VFDataTable,
   VFDrawer,
+  VFEmptyState,
   VFInput,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
   type ColumnDef,
 } from '@vidyafloww/ui';
-import { Plus } from 'lucide-react';
+import { AlertCircle, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
@@ -255,15 +256,19 @@ function HostelWorkspace({ scope }: { scope: string }) {
       </VFPageToolbar>
 
       {bedsQuery.isError ? (
-        <div
+        <VFEmptyState
           role="alert"
-          className="flex items-center gap-3 rounded-[4px] border border-border bg-card p-3 text-sm"
-        >
-          {t('Could not load the bed register.', 'बिस्तर रजिस्टर लोड नहीं हुआ।')}
-          <VFButton size="sm" variant="outline" onClick={() => void bedsQuery.refetch()}>
-            {t('Retry', 'फिर कोशिश करें')}
-          </VFButton>
-        </div>
+          icon={<AlertCircle className="h-5 w-5 text-destructive" />}
+          title={t('Could not load the bed register.', 'बिस्तर रजिस्टर लोड नहीं हुआ।')}
+          description={t(
+            'Check your connection or permissions and try again.',
+            'अपना कनेक्शन या अनुमतियाँ जाँचें और फिर कोशिश करें।',
+          )}
+          primaryAction={{
+            label: t('Retry', 'फिर कोशिश करें'),
+            onClick: () => void bedsQuery.refetch(),
+          }}
+        />
       ) : (
         <VFDataTable
           columns={columns}

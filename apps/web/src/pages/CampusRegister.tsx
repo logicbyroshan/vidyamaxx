@@ -1,7 +1,23 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer, VFPageToolbar, VFTable } from '@vidyafloww/ui';
+import {
+  VFButton,
+  VFCard,
+  VFDrawer,
+  VFEmptyState,
+  VFInput,
+  VFLoadingTable,
+  VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
+  VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
+} from '@vidyafloww/ui';
 import { Plus, RefreshCw } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -59,20 +75,32 @@ function Register({ title, path, fields, scope, limit }: RegisterProps & { scope
       fields.some(([key]) => String(row[key]).toLowerCase().includes(search.trim().toLowerCase())),
     ) ?? [];
   const invalid = draft && limit && Number(draft[limit[0]]) > Number(draft[limit[1]]);
-  const input =
-    'w-full rounded-[4px] border border-border bg-background px-3 py-2 text-sm font-normal focus:outline-primary';
   const edit = (row: Row | null) => {
     save.reset();
     setDraft(row);
   };
 
   return (
-    <VFPageContainer className="space-y-3 overflow-hidden">
+    <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
-          {title[hi ? 1 : 0]}
-        </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3 flex-wrap flex-1 min-w-0">
+          <span className="text-xs font-black uppercase tracking-wider text-muted-foreground shrink-0">
+            {title[hi ? 1 : 0]}
+          </span>
+          <div className="flex-1 min-w-[200px] max-w-xs">
+            <VFSearchBar
+              size="sm"
+              value={search}
+              onSearch={setSearch}
+              aria-label={hi ? 'खोजें' : 'Search records'}
+              placeholder={hi ? 'खोजें...' : 'Search records...'}
+            />
+          </div>
+          <span className="text-xs text-muted-foreground font-mono shrink-0">
+            {visible.length} {hi ? 'प्रविष्टियाँ' : 'records'}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
           <VFButton
             variant="outline"
             size="sm"
@@ -94,113 +122,121 @@ function Register({ title, path, fields, scope, limit }: RegisterProps & { scope
           </VFButton>
         </div>
       </VFPageToolbar>
-      {draft && (
-        <VFCard
-          title={draft.id ? (hi ? 'संपादन' : 'Edit record') : hi ? 'नई प्रविष्टि' : 'New record'}
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!invalid && !save.isPending) save.mutate(draft);
-            }}
-          >
-            <fieldset disabled={save.isPending} className="grid grid-cols-3 gap-4">
-              {fields.map(([key, en, hindi, length, type]) => (
-                <label className="grid gap-1 text-sm font-semibold" key={key}>
-                  {hi ? hindi : en}
-                  <input
-                    className={input}
-                    required
-                    type={type ?? 'text'}
-                    min={0}
-                    max={32767}
-                    maxLength={length}
-                    pattern={type === 'number' ? undefined : '.*\\S.*'}
-                    value={draft[key] ?? ''}
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                  />
-                </label>
-              ))}
-              <div className="col-span-full flex items-center justify-end gap-2">
-                {invalid && (
-                  <span role="alert">
-                    {hi ? 'संख्या कुल क्षमता से अधिक है।' : 'Count exceeds the total capacity.'}
-                  </span>
-                )}
-                {save.isError && (
-                  <span role="alert">
-                    {hi
-                      ? 'डेटा और अनुमति जाँचें।'
-                      : 'Unable to save. Check values and permissions.'}
-                  </span>
-                )}
-                <VFButton type="button" variant="outline" onClick={() => edit(null)}>
-                  {hi ? 'रद्द करें' : 'Cancel'}
-                </VFButton>
-                <VFButton type="submit" disabled={!!invalid || save.isPending}>
-                  {hi ? 'सहेजें' : 'Save'}
-                </VFButton>
-              </div>
-            </fieldset>
-          </form>
-        </VFCard>
-      )}
-      <VFCard>
-        <div className="mb-3 flex items-center justify-between gap-4 text-sm">
-          <input
-            type="search"
-            className={input + ' max-w-sm'}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label={hi ? 'खोजें' : 'Search records'}
-            placeholder={hi ? 'खोजें' : 'Search records'}
-          />
-          <span>
-            {visible.length} {hi ? 'प्रविष्टियाँ' : 'records'}
-          </span>
-        </div>
+
+      <VFCard
+        className="flex-1 min-h-0 flex flex-col overflow-hidden"
+        bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
         {records.isError ? (
-          <p role="alert">{hi ? 'डेटा लोड नहीं हुआ।' : 'Unable to load records.'}</p>
+          <VFEmptyState
+            title={hi ? 'डेटा लोड नहीं हुआ' : 'Unable to load records'}
+            description={hi ? 'कृपया पुनः प्रयास करें।' : 'Could not fetch records from the server.'}
+            primaryAction={{ label: hi ? 'पुनः प्रयास करें' : 'Retry', onClick: () => void records.refetch() }}
+          />
         ) : records.isLoading ? (
-          <p>{hi ? 'लोड हो रहा है…' : 'Loading…'}</p>
+          <div className="p-4">
+            <VFLoadingTable rows={5} cols={fields.length + 1} />
+          </div>
         ) : !visible.length ? (
-          <p>{hi ? 'कोई प्रविष्टि नहीं मिली।' : 'No records found.'}</p>
+          <VFEmptyState
+            title={hi ? 'कोई प्रविष्टि नहीं मिली' : 'No records found'}
+            description={hi ? 'खोज बदलें या नई प्रविष्टि जोड़ें।' : 'Adjust your search or add a new record.'}
+          />
         ) : (
-          <VFTable>
-            <thead className="bg-muted">
-              <tr>
+          <VFTable containerClassName="border-0 rounded-none flex-1 min-h-0">
+            <VFTableHead>
+              <VFTableRow>
                 {fields.map(([key, en, hindi]) => (
-                  <th className="p-3" key={key}>
+                  <VFTableHeaderCell key={key}>
                     {hi ? hindi : en}
-                  </th>
+                  </VFTableHeaderCell>
                 ))}
-                <th />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
+                <VFTableHeaderCell align="right">{hi ? 'कार्रवाई' : 'Action'}</VFTableHeaderCell>
+              </VFTableRow>
+            </VFTableHead>
+            <VFTableBody>
               {visible.map((row) => (
-                <tr key={row.id} className="hover:bg-muted/50">
+                <VFTableRow key={row.id}>
                   {fields.map(([key]) => (
-                    <td className="p-3" key={key}>
-                      {row[key]}
-                    </td>
+                    <VFTableCell key={key}>{row[key]}</VFTableCell>
                   ))}
-                  <td className="p-2">
+                  <VFTableCell align="right">
                     <VFButton
                       size="sm"
                       variant="outline"
+                      className="h-8 rounded-[4px]"
                       disabled={!!draft}
                       onClick={() => edit(row)}
                     >
                       {hi ? 'संपादन' : 'Edit'}
                     </VFButton>
-                  </td>
-                </tr>
+                  </VFTableCell>
+                </VFTableRow>
               ))}
-            </tbody>
+            </VFTableBody>
           </VFTable>
         )}
       </VFCard>
+
+      <VFDrawer
+        isOpen={Boolean(draft)}
+        onClose={() => edit(null)}
+        title={draft?.id ? (hi ? 'संपादन' : 'Edit record') : (hi ? 'नई प्रविष्टि' : 'New record')}
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton type="button" variant="outline" size="sm" className="h-8 rounded-[4px]" onClick={() => edit(null)}>
+              {hi ? 'रद्द करें' : 'Cancel'}
+            </VFButton>
+            <VFButton
+              type="submit"
+              form="campus-register-form"
+              size="sm"
+              className="h-8 rounded-[4px]"
+              disabled={!!invalid || save.isPending}
+              isLoading={save.isPending}
+            >
+              {hi ? 'सहेजें' : 'Save'}
+            </VFButton>
+          </div>
+        }
+      >
+        {draft && (
+          <form
+            id="campus-register-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!invalid && !save.isPending) save.mutate(draft);
+            }}
+          >
+            <fieldset disabled={save.isPending} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {fields.map(([key, en, hindi, length, type]) => (
+                <VFInput
+                  key={key}
+                  label={hi ? hindi : en}
+                  required
+                  type={type ?? 'text'}
+                  min={0}
+                  max={32767}
+                  maxLength={length}
+                  pattern={type === 'number' ? undefined : '.*\\S.*'}
+                  value={String(draft[key] ?? '')}
+                  onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                />
+              ))}
+              {invalid && (
+                <p role="alert" className="col-span-full text-xs font-semibold text-destructive">
+                  {hi ? 'संख्या कुल क्षमता से अधिक है।' : 'Count exceeds the total capacity.'}
+                </p>
+              )}
+              {save.isError && (
+                <p role="alert" className="col-span-full text-xs font-semibold text-destructive">
+                  {hi ? 'डेटा और अनुमति जाँचें।' : 'Unable to save. Check values and permissions.'}
+                </p>
+              )}
+            </fieldset>
+          </form>
+        )}
+      </VFDrawer>
     </VFPageContainer>
   );
 }

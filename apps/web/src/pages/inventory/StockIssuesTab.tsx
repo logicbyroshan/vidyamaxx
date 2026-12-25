@@ -5,22 +5,27 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFDatePicker,
   VFDrawer,
   VFEmptyState,
+  VFInput,
   VFLoadingTable,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
+  VFSelect,
   VFStatCard,
   VFTable,
   VFTableBody,
+  VFTableCell,
   VFTableHead,
+  VFTableHeaderCell,
   VFTableRow,
+  VFTabs,
 } from '@vidyafloww/ui';
 import { ArrowDownLeft, ArrowUpRight, Boxes, PackageOpen, Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import {
-  FIELD_CLASS,
   StockIssueStatus,
   StockIssuesResponse,
   extractApiError,
@@ -176,19 +181,15 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
             aria-label={t('Search stock issues', 'स्टॉक निर्गमन खोजें')}
             placeholder={t('Search SKU, item, department, or purpose', 'SKU, सामग्री, विभाग या उद्देश्य खोजें')}
           />
-          <div className="flex flex-wrap items-center gap-1.5">
-            {filterButtons.map((btn) => (
-              <VFButton
-                key={btn.id}
-                size="sm"
-                className="h-8 rounded-[4px]"
-                variant={statusFilter === btn.id ? 'primary' : 'outline'}
-                onClick={() => setStatusFilter(btn.id)}
-              >
-                {btn.label}
-              </VFButton>
-            ))}
-          </div>
+          <VFTabs
+            variant="pills"
+            activeTabId={statusFilter}
+            onTabChange={(id) => setStatusFilter(id as IssueFilter)}
+            items={filterButtons.map((btn) => ({
+              id: btn.id,
+              label: btn.label,
+            }))}
+          />
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <VFButton
@@ -244,9 +245,9 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
           />
         </div>
 
-        <VFCard>
+        <VFCard bodyClassName="p-0">
           {returnMutation.isError && (
-            <p role="alert" className="mb-3 text-xs font-medium text-destructive">
+            <p role="alert" className="px-4 pt-3 text-xs font-medium text-destructive">
               {extractApiError(
                 returnMutation.error,
                 t('Unable to record stock return.', 'स्टॉक वापसी दर्ज नहीं हो सकी।'),
@@ -255,31 +256,33 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
           )}
 
           {issuesQuery.isError ? (
-            <p role="alert" className="p-3 text-sm text-destructive">
+            <p role="alert" className="p-4 text-sm text-destructive">
               {t('Could not load stock issue records.', 'स्टॉक निर्गमन खाता लोड नहीं हुआ।')}
             </p>
           ) : issuesQuery.isLoading ? (
-            <VFLoadingTable rows={5} cols={6} />
+            <VFLoadingTable className="border-0 rounded-none" rows={5} cols={6} />
           ) : !visibleRows.length ? (
-            <VFEmptyState
-              icon={<PackageOpen size={22} />}
-              title={t('No stock issues recorded', 'कोई स्टॉक निर्गमन दर्ज नहीं')}
-              description={t(
-                'Issued consumable stock records for this branch will appear here.',
-                'इस शाखा के लिए जारी उपभोज्य सामग्री के अभिलेख यहाँ दिखाई देंगे।',
-              )}
-            />
+            <div className="p-4">
+              <VFEmptyState
+                icon={<PackageOpen size={22} />}
+                title={t('No stock issues recorded', 'कोई स्टॉक निर्गमन दर्ज नहीं')}
+                description={t(
+                  'Issued consumable stock records for this branch will appear here.',
+                  'इस शाखा के लिए जारी उपभोज्य सामग्री के अभिलेख यहाँ दिखाई देंगे।',
+                )}
+              />
+            </div>
           ) : (
-            <VFTable>
+            <VFTable containerClassName="border-0 rounded-none">
               <VFTableHead>
-                <tr>
-                  <th className="p-3">{t('Item', 'सामग्री')}</th>
-                  <th className="p-3">{t('Issued To', 'प्राप्तकर्ता')}</th>
-                  <th className="p-3">{t('Issued On', 'तिथि')}</th>
-                  <th className="p-3">{t('Issued / Returned', 'जारी / वापस')}</th>
-                  <th className="p-3">{t('Status', 'स्थिति')}</th>
-                  <th className="p-3 text-right">{t('Record Return', 'वापसी दर्ज करें')}</th>
-                </tr>
+                <VFTableRow>
+                  <VFTableHeaderCell>{t('Item', 'सामग्री')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Issued To', 'प्राप्तकर्ता')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Issued On', 'तिथि')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Issued / Returned', 'जारी / वापस')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="right">{t('Record Return', 'वापसी दर्ज करें')}</VFTableHeaderCell>
+                </VFTableRow>
               </VFTableHead>
               <VFTableBody>
                 {visibleRows.map((row) => {
@@ -287,18 +290,18 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
                   const returningThis = returnMutation.isPending && returnMutation.variables?.id === row.id;
                   return (
                     <VFTableRow key={row.id}>
-                      <td className="p-3">
+                      <VFTableCell>
                         <div className="font-semibold text-foreground">{row.item_name}</div>
                         <div className="text-xs text-muted-foreground">
                           {row.sku_code} · {t('On hand', 'उपलब्ध')}: {row.item_quantity_on_hand} {row.unit_label}
                         </div>
-                      </td>
-                      <td className="p-3">
+                      </VFTableCell>
+                      <VFTableCell>
                         <div className="font-medium">{row.issued_to}</div>
                         {row.purpose && <div className="text-xs text-muted-foreground">{row.purpose}</div>}
-                      </td>
-                      <td className="p-3 text-xs">{row.issued_on}</td>
-                      <td className="p-3">
+                      </VFTableCell>
+                      <VFTableCell className="text-xs">{row.issued_on}</VFTableCell>
+                      <VFTableCell>
                         <span className="font-semibold">
                           {row.quantity_issued} / {row.quantity_returned} {row.unit_label}
                         </span>
@@ -307,9 +310,9 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
                             {t('Remaining', 'शेष')}: {row.quantity_remaining}
                           </div>
                         )}
-                      </td>
-                      <td className="p-3">{statusBadge(row.status)}</td>
-                      <td className="p-2 text-right">
+                      </VFTableCell>
+                      <VFTableCell>{statusBadge(row.status)}</VFTableCell>
+                      <VFTableCell align="right">
                         {row.quantity_remaining > 0 ? (
                           <form
                             className="inline-flex items-center gap-1.5"
@@ -321,18 +324,20 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
                               }
                             }}
                           >
-                            <input
-                              type="number"
-                              min={1}
-                              max={row.quantity_remaining}
-                              required
-                              aria-label={t('Return quantity', 'वापसी मात्रा')}
-                              className={`${FIELD_CLASS} w-20`}
-                              value={inputVal}
-                              onChange={(e) =>
-                                setReturnInputs((prev) => ({ ...prev, [row.id]: e.target.value }))
-                              }
-                            />
+                            <div className="w-20 shrink-0">
+                              <VFInput
+                                type="number"
+                                min={1}
+                                max={row.quantity_remaining}
+                                required
+                                aria-label={t('Return quantity', 'वापसी मात्रा')}
+                                className="h-8 text-xs"
+                                value={inputVal}
+                                onChange={(e) =>
+                                  setReturnInputs((prev) => ({ ...prev, [row.id]: e.target.value }))
+                                }
+                              />
+                            </div>
                             <VFButton
                               type="submit"
                               size="sm"
@@ -349,7 +354,7 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
                             {row.returned_at ? row.returned_at.slice(0, 10) : t('Closed', 'पूर्ण')}
                           </span>
                         )}
-                      </td>
+                      </VFTableCell>
                     </VFTableRow>
                   );
                 })}
@@ -409,74 +414,60 @@ export function StockIssuesTab({ scope, canCreate, canEdit }: { scope: string; c
               disabled={!canCreate || issueMutation.isPending || !stock.length}
               className="grid grid-cols-1 gap-3.5 sm:grid-cols-2"
             >
-              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
-                <span>{t('Stock item & available balance *', 'सामग्री और उपलब्ध स्टॉक *')}</span>
-                <select
-                  className={FIELD_CLASS}
+              <div className="sm:col-span-2">
+                <VFSelect
+                  label={t('Stock item & available balance', 'सामग्री और उपलब्ध स्टॉक')}
                   required
+                  placeholder={t('Select item', 'सामग्री चुनें')}
                   value={itemId}
                   onChange={(e) => {
-                    setItemId(e.target.value);
+                    setItemId(String(e.target.value));
                     setValidationError(null);
                   }}
-                >
-                  <option value="">{t('Select item', 'सामग्री चुनें')}</option>
-                  {stock.map((s) => (
-                    <option key={s.id} value={s.id} disabled={s.quantity_on_hand <= 0}>
-                      {s.sku_code} · {s.item_name} ({s.quantity_on_hand} {s.unit_label})
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={stock.map((s) => ({
+                    value: s.id,
+                    label: `${s.sku_code} · ${s.item_name} (${s.quantity_on_hand} ${s.unit_label})`,
+                    disabled: s.quantity_on_hand <= 0,
+                  }))}
+                />
+              </div>
 
-              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
-                <span>{t('Issued to (Dept / Lab / Staff) *', 'किसे जारी (विभाग / लैब / कर्मचारी) *')}</span>
-                <input
-                  className={FIELD_CLASS}
+              <div className="sm:col-span-2">
+                <VFInput
+                  label={t('Issued to (Dept / Lab / Staff)', 'किसे जारी (विभाग / लैब / कर्मचारी)')}
                   required
                   maxLength={150}
                   value={issuedTo}
                   onChange={(e) => setIssuedTo(e.target.value)}
                   placeholder={t('e.g. Chemistry Lab 2', 'जैसे रसायन विज्ञान लैब 2')}
                 />
-              </label>
+              </div>
 
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>
-                  {t('Quantity *', 'मात्रा *')}
-                  {selectedStock ? ` (max ${selectedStock.quantity_on_hand})` : ''}
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={selectedStock ? Math.max(selectedStock.quantity_on_hand, 1) : 1000000}
-                  required
-                  className={FIELD_CLASS}
-                  value={quantityIssued}
-                  onChange={(e) => setQuantityIssued(e.target.value)}
-                />
-              </label>
+              <VFInput
+                label={`${t('Quantity', 'मात्रा')}${selectedStock ? ` (max ${selectedStock.quantity_on_hand})` : ''}`}
+                type="number"
+                min={1}
+                max={selectedStock ? Math.max(selectedStock.quantity_on_hand, 1) : 1000000}
+                required
+                value={quantityIssued}
+                onChange={(e) => setQuantityIssued(e.target.value)}
+              />
 
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Issued on', 'जारी तिथि')}</span>
-                <input
-                  type="date"
-                  className={FIELD_CLASS}
-                  value={issuedOn}
-                  onChange={(e) => setIssuedOn(e.target.value)}
-                />
-              </label>
+              <VFDatePicker
+                label={t('Issued on', 'जारी तिथि')}
+                value={issuedOn}
+                onChange={(e) => setIssuedOn(e.target.value)}
+              />
 
-              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
-                <span>{t('Purpose / Notes', 'उद्देश्य / टिप्पणी')}</span>
-                <input
-                  className={FIELD_CLASS}
+              <div className="sm:col-span-2">
+                <VFInput
+                  label={t('Purpose / Notes', 'उद्देश्य / टिप्पणी')}
                   maxLength={255}
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}
                   placeholder={t('e.g. Term-2 practical examination supplies', 'जैसे टर्म-2 प्रायोगिक परीक्षा सामग्री')}
                 />
-              </label>
+              </div>
             </fieldset>
 
             {(validationError || issueMutation.isError) && (

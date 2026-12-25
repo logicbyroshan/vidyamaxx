@@ -6,6 +6,15 @@ import {
   VFCard,
   VFButton,
   VFBadge,
+  VFCheckbox,
+  VFConfirmDialog,
+  VFInput,
+  VFTable,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableBody,
+  VFTableRow,
+  VFTableCell,
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
@@ -62,6 +71,7 @@ function SecurityManagementPage() {
   });
   const [isEditingPolicies, setIsEditingPolicies] = React.useState(false);
   const [pendingRevokeId, setPendingRevokeId] = React.useState<string | null>(null);
+  const [isRevoking, setIsRevoking] = React.useState(false);
   const [liveResponsibilities, setLiveResponsibilities] = React.useState<
     Array<{ id: string; work_division: string; actions: string[]; staff_name?: string; notes?: string; is_active?: boolean }>
   >([]);
@@ -101,6 +111,7 @@ function SecurityManagementPage() {
   }, [loadSecurityData]);
 
   const handleRevokeResponsibility = async (id: string) => {
+    setIsRevoking(true);
     try {
       await apiClient.delete(`/permissions/responsibilities/${id}/`);
       setLiveResponsibilities((prev) => prev.filter((r) => r.id !== id));
@@ -108,6 +119,8 @@ function SecurityManagementPage() {
       addNotification({ title: 'Responsibility Revoked', description: 'Scoped staff responsibility revoked & audited.', type: 'warning' });
     } catch (err) {
       addNotification({ title: 'Revoke Failed', description: err instanceof Error ? err.message : 'Unable to revoke.', type: 'error' });
+    } finally {
+      setIsRevoking(false);
     }
   };
 
@@ -204,57 +217,67 @@ function SecurityManagementPage() {
         }
         description={isHindi ? 'मॉड्यूल एक्सेस टॉगल करने के लिए किसी भी सेल पर क्लिक करें। टीचर परमिशन्स सीधे स्कूल प्रिंसिपल द्वारा मैनेज की जाती हैं।' : 'Click any cell to toggle module capabilities. Faculty permissions are managed directly by the School Principal.'}
         className="bg-slate-50 border-border/90"
-        bodyClassName="p-0 overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full"
+        bodyClassName="p-0 overflow-hidden"
       >
-        <table className="w-full min-w-full text-xs text-left border-collapse table-auto">
-          <thead>
-            <tr className="border-b border-border/80 bg-white text-muted-foreground font-extrabold uppercase tracking-wider text-[10px] whitespace-nowrap">
-              <th className="py-2.5 px-3">{isHindi ? 'ERP मॉड्यूल्स' : 'Core Portal Module'}</th>
-              <th className="py-2.5 px-3 text-center">
-                {isHindi ? 'सुपर एडमिन' : 'Super Admin'}
-                <span className="block text-[9px] text-muted-foreground font-normal lowercase">{isHindi ? '(फुल रूट एक्सेस)' : '(full root)'}</span>
-              </th>
-              <th className="py-2.5 px-3 text-center">
-                {isHindi ? 'स्कूल प्रिंसिपल' : 'School Principal'}
-                <span className="block text-[9px] text-primary font-bold lowercase">{isHindi ? '(फैकल्टी गवर्नेंस)' : '(faculty governance)'}</span>
-              </th>
-              <th className="py-2.5 px-3 text-center">
-                {isHindi ? 'फ्रंट ऑफिस' : 'Front Office'}
-                <span className="block text-[9px] text-amber-600 font-normal lowercase">{isHindi ? '(एडमिशन & रिकॉर्ड्स)' : '(intake & records)'}</span>
-              </th>
-              <th className="py-2.5 px-3 text-center">
-                {isHindi ? 'अकाउंटेंट' : 'Accountant'}
-                <span className="block text-[9px] text-purple-600 font-normal lowercase">{isHindi ? '(फाइनेंस & फीस)' : '(finance & fees)'}</span>
-              </th>
-              <th className="py-2.5 px-3 text-center">
-                {isHindi ? 'पैरेंट & स्टूडेंट' : 'Parent & Student'}
-                <span className="block text-[9px] text-blue-600 font-normal lowercase">{isHindi ? '(पोर्टल एक्सेस)' : '(self-service)'}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border/60">
+        <VFTable containerClassName="border-0 rounded-none">
+          <VFTableHead className="bg-white">
+            <VFTableRow>
+              <VFTableHeaderCell sticky={false}>{isHindi ? 'ERP मॉड्यूल्स' : 'Core Portal Module'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false} align="center">
+                <div className="flex flex-col items-center leading-tight">
+                  <span>{isHindi ? 'सुपर एडमिन' : 'Super Admin'}</span>
+                  <span className="text-[9px] text-muted-foreground font-normal lowercase">{isHindi ? '(फुल रूट एक्सेस)' : '(full root)'}</span>
+                </div>
+              </VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false} align="center">
+                <div className="flex flex-col items-center leading-tight">
+                  <span>{isHindi ? 'स्कूल प्रिंसिपल' : 'School Principal'}</span>
+                  <span className="text-[9px] text-primary font-bold lowercase">{isHindi ? '(फैकल्टी गवर्नेंस)' : '(faculty governance)'}</span>
+                </div>
+              </VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false} align="center">
+                <div className="flex flex-col items-center leading-tight">
+                  <span>{isHindi ? 'फ्रंट ऑफिस' : 'Front Office'}</span>
+                  <span className="text-[9px] text-amber-600 font-normal lowercase">{isHindi ? '(एडमिशन & रिकॉर्ड्स)' : '(intake & records)'}</span>
+                </div>
+              </VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false} align="center">
+                <div className="flex flex-col items-center leading-tight">
+                  <span>{isHindi ? 'अकाउंटेंट' : 'Accountant'}</span>
+                  <span className="text-[9px] text-purple-600 font-normal lowercase">{isHindi ? '(फाइनेंस & फीस)' : '(finance & fees)'}</span>
+                </div>
+              </VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false} align="center">
+                <div className="flex flex-col items-center leading-tight">
+                  <span>{isHindi ? 'पैरेंट & स्टूडेंट' : 'Parent & Student'}</span>
+                  <span className="text-[9px] text-blue-600 font-normal lowercase">{isHindi ? '(पोर्टल एक्सेस)' : '(self-service)'}</span>
+                </div>
+              </VFTableHeaderCell>
+            </VFTableRow>
+          </VFTableHead>
+          <VFTableBody>
             {permissions.map((row, idx) => (
-              <tr key={idx} className="hover:bg-slate-100 transition-colors whitespace-nowrap">
-                <td className="py-2.5 px-3 font-bold text-foreground">{row.module}</td>
-                
+              <VFTableRow key={idx} className="hover:bg-slate-100">
+                <VFTableCell className="font-bold text-foreground">{row.module}</VFTableCell>
+
                 {/* Super Admin */}
-                <td className="py-3.5 px-3 text-center">
+                <VFTableCell align="center">
                   <button
                     type="button"
                     disabled
-                    className="h-5 w-5 rounded-[3px] bg-emerald-500/20 text-emerald-700 border border-emerald-500/40 inline-flex items-center justify-center cursor-not-allowed mx-auto"
+                    className="h-5 w-5 rounded-[3px] bg-emerald-500/20 text-emerald-700 border border-emerald-500/40 inline-flex items-center justify-center cursor-not-allowed"
                     title="Super Admin has immutable full root privileges"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                   </button>
-                </td>
+                </VFTableCell>
 
                 {/* Principal */}
-                <td className="py-3.5 px-3 text-center">
+                <VFTableCell align="center">
                   <button
                     type="button"
                     onClick={() => handleTogglePermission(idx, 'principal')}
-                    className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors mx-auto ${
+                    className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
                       row.principal
                         ? 'bg-primary/20 text-primary border-primary/40'
                         : 'bg-white text-muted-foreground/40 border-border/60 hover:border-border'
@@ -262,14 +285,14 @@ function SecurityManagementPage() {
                   >
                     {row.principal && <CheckCircle2 className="h-3.5 w-3.5" />}
                   </button>
-                </td>
+                </VFTableCell>
 
                 {/* Front Office */}
-                <td className="py-3.5 px-3 text-center">
+                <VFTableCell align="center">
                   <button
                     type="button"
                     onClick={() => handleTogglePermission(idx, 'frontOffice')}
-                    className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors mx-auto ${
+                    className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
                       row.frontOffice
                         ? 'bg-amber-500/20 text-amber-700 border-amber-500/40'
                         : 'bg-white text-muted-foreground/40 border-border/60 hover:border-border'
@@ -277,14 +300,14 @@ function SecurityManagementPage() {
                   >
                     {row.frontOffice && <CheckCircle2 className="h-3.5 w-3.5" />}
                   </button>
-                </td>
+                </VFTableCell>
 
                 {/* Accountant */}
-                <td className="py-3.5 px-3 text-center">
+                <VFTableCell align="center">
                   <button
                     type="button"
                     onClick={() => handleTogglePermission(idx, 'accountant')}
-                    className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors mx-auto ${
+                    className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
                       row.accountant
                         ? 'bg-purple-500/20 text-purple-700 border-purple-500/40'
                         : 'bg-white text-muted-foreground/40 border-border/60 hover:border-border'
@@ -292,14 +315,14 @@ function SecurityManagementPage() {
                   >
                     {row.accountant && <CheckCircle2 className="h-3.5 w-3.5" />}
                   </button>
-                </td>
+                </VFTableCell>
 
                 {/* Parent Portal */}
-                <td className="py-3.5 px-3 text-center">
+                <VFTableCell align="center">
                   <button
                     type="button"
                     onClick={() => handleTogglePermission(idx, 'parent')}
-                    className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors mx-auto ${
+                    className={`h-5 w-5 rounded-[3px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
                       row.parent
                         ? 'bg-blue-500/20 text-blue-700 border-blue-500/40'
                         : 'bg-white text-muted-foreground/40 border-border/60 hover:border-border'
@@ -307,11 +330,11 @@ function SecurityManagementPage() {
                   >
                     {row.parent && <CheckCircle2 className="h-3.5 w-3.5" />}
                   </button>
-                </td>
-              </tr>
+                </VFTableCell>
+              </VFTableRow>
             ))}
-          </tbody>
-        </table>
+          </VFTableBody>
+        </VFTable>
       </VFCard>
 
       {/* 4. Network Perimeter & Session Governance */}
@@ -374,16 +397,12 @@ function SecurityManagementPage() {
               Mandatory for Super Administrators, Department Heads, and Bursar Accounts on new device logins.
             </p>
             {isEditingPolicies && (
-              <div className="pt-2 flex items-center gap-2">
-                <label className="flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={twoFactorEnforced}
-                    onChange={(e) => setTwoFactorEnforced(e.target.checked)}
-                    className="rounded-[2px] border-border bg-white text-primary"
-                  />
-                  Enforce 2FA globally
-                </label>
+              <div className="pt-2">
+                <VFCheckbox
+                  label="Enforce 2FA globally"
+                  checked={twoFactorEnforced}
+                  onChange={(e) => setTwoFactorEnforced(e.target.checked)}
+                />
               </div>
             )}
           </div>
@@ -430,12 +449,11 @@ function SecurityManagementPage() {
               Restricts financial fee disbursement and master grade publishing to registered institutional static IPs.
             </p>
             {isEditingPolicies ? (
-              <input
-                type="text"
+              <VFInput
                 value={whitelistSubnet}
                 onChange={(e) => setWhitelistSubnet(e.target.value)}
                 placeholder="e.g. 103.21.244.0/24 (leave blank for any IP)"
-                className="w-full px-3 py-1.5 text-xs border border-border rounded-[4px] bg-white text-foreground font-mono"
+                className="h-8 text-xs font-mono"
               />
             ) : (
               <code className="px-2.5 py-1 rounded-[3px] bg-slate-50 border border-border/60 text-foreground font-mono text-xs block">
@@ -467,40 +485,40 @@ function SecurityManagementPage() {
                     Actions: {resp.actions.join(', ')}{resp.notes ? ` · ${resp.notes}` : ''}
                   </p>
                 </div>
-                {pendingRevokeId === resp.id ? (
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <VFButton
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleRevokeResponsibility(resp.id)}
-                      className="h-7 px-2.5 text-[11px] bg-rose-600 text-white border-rose-600 hover:bg-rose-700 rounded-[4px]"
-                    >
-                      Confirm Revoke
-                    </VFButton>
-                    <VFButton
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setPendingRevokeId(null)}
-                      className="h-7 px-2 text-[11px] rounded-[4px]"
-                    >
-                      Cancel
-                    </VFButton>
-                  </div>
-                ) : (
-                  <VFButton
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setPendingRevokeId(resp.id)}
-                    className="h-7 px-2.5 text-[11px] text-rose-700 border-rose-500/30 hover:bg-rose-500/10 rounded-[4px] shrink-0"
-                  >
-                    Revoke
-                  </VFButton>
-                )}
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPendingRevokeId(resp.id)}
+                  className="text-rose-700 border-rose-500/30 hover:bg-rose-500/10 shrink-0"
+                >
+                  Revoke
+                </VFButton>
               </div>
             ))}
           </div>
         )}
       </VFCard>
+
+      <VFConfirmDialog
+        variant="danger"
+        isOpen={Boolean(pendingRevokeId)}
+        onClose={() => {
+          if (!isRevoking) setPendingRevokeId(null);
+        }}
+        onConfirm={() => {
+          if (pendingRevokeId) void handleRevokeResponsibility(pendingRevokeId);
+        }}
+        title="Revoke Scoped Responsibility"
+        description={(() => {
+          const target = liveResponsibilities.find((r) => r.id === pendingRevokeId);
+          return target
+            ? `Revoke ${target.work_division} access for ${target.staff_name || 'Staff Member'}?`
+            : 'Revoke this scoped staff responsibility?';
+        })()}
+        confirmLabel="Confirm Revoke"
+        cancelLabel={t('action.cancel')}
+        isLoading={isRevoking}
+      />
     </VFPageContainer>
   );
 }

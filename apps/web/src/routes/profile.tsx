@@ -447,30 +447,32 @@ function ProfilePage() {
                     {tr('Display Language', 'भाषा चुनें')}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
-                    <button
+                    <VFButton
                       type="button"
+                      size="sm"
+                      variant="outline"
                       onClick={() => handleLanguageChange('en')}
                       className={cn(
-                        'h-9 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
                         lang === 'en'
-                          ? 'bg-orange-50 border-orange-300 text-orange-800'
+                          ? 'bg-orange-50 border-orange-300 text-orange-800 hover:bg-orange-50 hover:border-orange-300'
                           : 'bg-white border-border text-muted-foreground hover:bg-slate-50'
                       )}
                     >
                       English
-                    </button>
-                    <button
+                    </VFButton>
+                    <VFButton
                       type="button"
+                      size="sm"
+                      variant="outline"
                       onClick={() => handleLanguageChange('hi')}
                       className={cn(
-                        'h-9 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
                         lang === 'hi'
-                          ? 'bg-orange-50 border-orange-300 text-orange-800'
+                          ? 'bg-orange-50 border-orange-300 text-orange-800 hover:bg-orange-50 hover:border-orange-300'
                           : 'bg-white border-border text-muted-foreground hover:bg-slate-50'
                       )}
                     >
                       हिन्दी
-                    </button>
+                    </VFButton>
                   </div>
                 </div>
 

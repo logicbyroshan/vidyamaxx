@@ -270,6 +270,7 @@ function Requests({ scope, principal }: { scope: string; principal: boolean }) {
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/70">
                     <div className="flex-1 min-w-[180px]">
                       <VFInput
+                        className="h-8 text-xs"
                         placeholder={tr('Optional decision note', 'वैकल्पिक टिप्पणी')}
                         maxLength={255}
                         value={remarksMap[row.id] ?? ''}
