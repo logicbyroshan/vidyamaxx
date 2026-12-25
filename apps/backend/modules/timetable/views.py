@@ -70,7 +70,9 @@ class TimetableEntryListCreateView(APIView):
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        qs = TimetableEntry.objects.for_school(request.school.id)
+        qs = TimetableEntry.objects.for_school(request.school.id).for_branch(
+            getattr(request, "branch", None).id if getattr(request, "branch", None) else None
+        )
         if membership.user_type == UserType.STAFF:
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             if teacher_name:
@@ -127,7 +129,9 @@ class ProxySubstitutionListCreateView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = ProxySubstitution.objects.for_school(request.school.id)
+        qs = ProxySubstitution.objects.for_school(request.school.id).for_branch(
+            getattr(request, "branch", None).id if getattr(request, "branch", None) else None
+        )
         payload = ProxySubstitutionSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
