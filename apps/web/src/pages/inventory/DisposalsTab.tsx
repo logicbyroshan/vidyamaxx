@@ -249,12 +249,11 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
       </VFPageToolbar>
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <VFStatCard
             title={t('Total Disposals', 'कुल निपटान')}
             value={summary?.total_records ?? 0}
             accentColor="rose"
-            showTopBar
             isLoading={disposalsQuery.isLoading}
             icon={<Trash2 size={18} />}
           />
@@ -262,7 +261,6 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
             title={t('Assets Retired', 'सेवानिवृत्त संपत्तियाँ')}
             value={summary?.assets_retired ?? 0}
             accentColor="amber"
-            showTopBar
             isLoading={disposalsQuery.isLoading}
             icon={<ArchiveX size={18} />}
           />
@@ -270,7 +268,6 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
             title={t('Stock Written Off', 'स्टॉक राइट-ऑफ़ इकाइयाँ')}
             value={summary?.stock_units_written_off ?? 0}
             accentColor="primary"
-            showTopBar
             isLoading={disposalsQuery.isLoading}
             icon={<PackageMinus size={18} />}
           />
@@ -278,7 +275,6 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
             title={t('Salvage Recovered', 'प्राप्त अवशेष मूल्य')}
             value={formatInr(summary?.total_salvage_inr ?? '0.00', locale)}
             accentColor="emerald"
-            showTopBar
             isLoading={disposalsQuery.isLoading}
             icon={<IndianRupee size={18} />}
           />

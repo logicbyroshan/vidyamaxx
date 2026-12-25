@@ -8,7 +8,6 @@ import {
   VFBadge,
   VFDrawer,
   VFInput,
-  VFStatCard,
 } from '@vidyafloww/ui';
 import {
   Building,
@@ -23,10 +22,6 @@ import {
   Shield,
   Terminal,
   Lock,
-  UserCheck,
-  Users,
-  CreditCard,
-  GraduationCap,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -303,93 +298,38 @@ function SchoolAdministrationPage() {
 
   return (
     <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
-      {/* Role-Based Access Control (RBAC) & Governance Stat Cards Bar */}
-      <div className="space-y-2.5">
-        <VFPageToolbar>
-          <div className="flex items-center gap-2">
-            <Lock className="h-3.5 w-3.5 text-rose-700" />
-            <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-bold font-mono">
-              {isHindi ? '5 एक्टिव टियर्स' : '5 Active Tiers'}
-            </VFBadge>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <Link to="/audit">
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-8 px-3 text-xs font-bold rounded-[4px]"
-                leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-700" />}
-              >
-                {isHindi ? 'लाइव ऑडिट लॉग्स ↗' : 'Audit Logs ↗'}
-              </VFButton>
-            </Link>
-            <Link to="/security">
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-8 px-3 text-xs font-bold rounded-[4px]"
-                leftIcon={<Shield className="h-3.5 w-3.5 text-rose-700" />}
-              >
-                {isHindi ? 'सिक्योरिटी & रोल्स ↗' : 'Security & Roles ↗'}
-              </VFButton>
-            </Link>
-          </div>
-        </VFPageToolbar>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-          <VFStatCard
-            title={isHindi ? 'सुपर एडमिन' : 'Super Administrator'}
-            value="2 Accounts"
-            icon={<Shield className="h-5 w-5 text-rose-700" />}
-            trend="up"
-            trendLabel="Full Root"
-            description={isHindi ? 'रूट डेटाबेस, लाइसेंस और API क्रेडेंशियल्स' : 'Root database, license keys & API'}
-            accentColor="rose"
-            className="rounded-[4px]"
-          />
-          <VFStatCard
-            title={isHindi ? 'स्कूल प्रिंसिपल' : 'School Principal'}
-            value="2 Accounts"
-            icon={<UserCheck className="h-5 w-5 text-primary" />}
-            trend="up"
-            trendLabel="Executive"
-            description={isHindi ? 'फैकल्टी वर्कलोड, एडमिशन और एग्जाम सुपरविजन' : 'Faculty workload & admissions'}
-            accentColor="primary"
-            className="rounded-[4px]"
-          />
-          <VFStatCard
-            title={isHindi ? 'फ्रंट ऑफिस / रजिस्ट्रार' : 'Front Office / Registrar'}
-            value="6 Accounts"
-            icon={<Users className="h-5 w-5 text-amber-700" />}
-            trend="neutral"
-            trendLabel="Operations"
-            description={isHindi ? 'एडमिशन रजिस्ट्रेशन, रसीदें और TC डॉक्यूमेंट्स' : 'Admissions, receipts & TC generation'}
-            accentColor="amber"
-            className="rounded-[4px]"
-          />
-          <VFStatCard
-            title={isHindi ? 'अकाउंटेंट / कोषाध्यक्ष' : 'Accountant / Bursar'}
-            value="3 Accounts"
-            icon={<CreditCard className="h-5 w-5 text-emerald-700" />}
-            trend="up"
-            trendLabel="Finance"
-            description={isHindi ? 'फीस रजिस्टर, रिफंड्स और बैंक रिकॉन्सिलेशन' : 'Fee registers & bank reconciliations'}
-            accentColor="emerald"
-            className="rounded-[4px]"
-          />
-          <VFStatCard
-            title={isHindi ? 'पैरेंट & स्टूडेंट पोर्टल' : 'Parent & Student Portal'}
-            value="2,450+"
-            icon={<GraduationCap className="h-5 w-5 text-purple-700" />}
-            trend="up"
-            trendLabel="Self-Service"
-            description={isHindi ? 'स्टूडेंट प्रोफाइल्स, टाइमटेबल और ऑनलाइन फीस' : 'Dossiers, timetable & online fees'}
-            accentColor="purple"
-            className="rounded-[4px]"
-          />
+      {/* Role-Based Access Control (RBAC) & Governance Toolbar */}
+      <VFPageToolbar>
+        <div className="flex items-center gap-2">
+          <Lock className="h-3.5 w-3.5 text-rose-700" />
+          <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-bold font-mono">
+            {isHindi ? '5 एक्टिव टियर्स' : '5 Active Tiers'}
+          </VFBadge>
         </div>
-      </div>
+
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <Link to="/audit">
+            <VFButton
+              size="sm"
+              variant="outline"
+              className="h-8 px-3 text-xs font-bold rounded-[4px]"
+              leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-700" />}
+            >
+              {isHindi ? 'लाइव ऑडिट लॉग्स ↗' : 'Audit Logs ↗'}
+            </VFButton>
+          </Link>
+          <Link to="/security">
+            <VFButton
+              size="sm"
+              variant="outline"
+              className="h-8 px-3 text-xs font-bold rounded-[4px]"
+              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-700" />}
+            >
+              {isHindi ? 'सिक्योरिटी & रोल्स ↗' : 'Security & Roles ↗'}
+            </VFButton>
+          </Link>
+        </div>
+      </VFPageToolbar>
 
       {/* 1. School Profile & Identity Card */}
       <VFCard

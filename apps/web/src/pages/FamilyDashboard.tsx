@@ -183,7 +183,7 @@ export function FamilyDashboard() {
           <p className="font-semibold">
             {child.full_name} · {child.class_section}
           </p>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <VFStatCard
               title={hi ? 'उपस्थिति' : 'Attendance'}
               value={child.attendance_pct + '%'}

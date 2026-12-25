@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
 import {
@@ -10,7 +10,6 @@ import {
   VFEmptyState,
   VFLoadingTable,
   VFPageToolbar,
-  VFStatCard,
   VFTable,
   VFTableBody,
   VFTableCell,
@@ -73,16 +72,6 @@ export function AccountingPeriodsTab({
   const [reopeningPeriod, setReopeningPeriod] = useState<AccountingPeriod | null>(null);
   const [reopenReason, setReopenReason] = useState('');
   const [reopenError, setReopenError] = useState<string | null>(null);
-
-  const stats = useMemo(() => {
-    let openCount = 0;
-    let closedCount = 0;
-    for (const p of periods) {
-      if (p.status === 'CLOSED') closedCount += 1;
-      else openCount += 1;
-    }
-    return { total: periods.length, openCount, closedCount };
-  }, [periods]);
 
   const createPeriodMutation = useMutation({
     mutationFn: async () =>
@@ -227,31 +216,6 @@ export function AccountingPeriodsTab({
           {tr('Create Period', 'अवधि बनाएँ')}
         </VFButton>
       </VFPageToolbar>
-
-      {/* KPI Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <VFStatCard
-          title={tr('Total Periods', 'कुल अवधियाँ')}
-          value={stats.total}
-          icon={<Calendar className="h-5 w-5" />}
-          accentColor="blue"
-          isLoading={isLoading}
-        />
-        <VFStatCard
-          title={tr('Open Periods', 'खुली अवधियाँ')}
-          value={stats.openCount}
-          icon={<Unlock className="h-5 w-5" />}
-          accentColor="emerald"
-          isLoading={isLoading}
-        />
-        <VFStatCard
-          title={tr('Closed Periods', 'बंद अवधियाँ')}
-          value={stats.closedCount}
-          icon={<Lock className="h-5 w-5" />}
-          accentColor="amber"
-          isLoading={isLoading}
-        />
-      </div>
 
       {/* Create Period Drawer */}
       <VFDrawer

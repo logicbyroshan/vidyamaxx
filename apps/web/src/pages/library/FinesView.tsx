@@ -252,12 +252,11 @@ function FinesContent({
         </VFButton>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <VFStatCard
           title={hi ? 'अवैतनिक जुर्माना' : 'Unpaid Fines'}
           value={formatInr(finesQuery.data?.total_unpaid_inr ?? '0.00', locale)}
           accentColor="rose"
-          showTopBar
           isLoading={finesQuery.isLoading}
           icon={<AlertCircle size={18} />}
         />
@@ -265,7 +264,6 @@ function FinesContent({
           title={hi ? 'एकत्रित जुर्माना' : 'Collected Fines'}
           value={formatInr(finesQuery.data?.total_paid_inr ?? '0.00', locale)}
           accentColor="emerald"
-          showTopBar
           isLoading={finesQuery.isLoading}
           icon={<CheckCircle2 size={18} />}
         />
@@ -273,7 +271,6 @@ function FinesContent({
           title={hi ? 'माफ किया गया जुर्माना' : 'Waived Fines'}
           value={formatInr(finesQuery.data?.total_waived_inr ?? '0.00', locale)}
           accentColor="amber"
-          showTopBar
           isLoading={finesQuery.isLoading}
           icon={<ShieldCheck size={18} />}
         />

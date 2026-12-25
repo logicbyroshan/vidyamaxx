@@ -21,8 +21,13 @@ import {
   BarChart3,
   CheckCircle2,
   Download,
+  Landmark,
   RefreshCw,
   Scale,
+  ShieldCheck,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
 } from 'lucide-react';
 import {
   ACCOUNTING_BASE_URL,
@@ -436,11 +441,13 @@ export function FinancialStatementsTab({
                 <VFStatCard
                   title={tr('Total Income', 'कुल आय')}
                   value={formatAccountingInr(incomeData.total_income_inr, lang)}
+                  icon={<TrendingUp className="h-4 w-4" />}
                   accentColor="emerald"
                 />
                 <VFStatCard
                   title={tr('Total Expenditure', 'कुल व्यय')}
                   value={formatAccountingInr(incomeData.total_expense_inr, lang)}
+                  icon={<TrendingDown className="h-4 w-4" />}
                   accentColor="rose"
                 />
                 <VFStatCard
@@ -450,6 +457,7 @@ export function FinancialStatementsTab({
                       : tr('Net Deficit', 'शुद्ध घाटा')
                   }
                   value={formatAccountingInr(incomeData.net_surplus_inr, lang)}
+                  icon={<Scale className="h-4 w-4" />}
                   accentColor={incomeData.is_surplus ? 'indigo' : 'amber'}
                 />
               </div>
@@ -661,21 +669,31 @@ export function FinancialStatementsTab({
                 <VFStatCard
                   title={tr('Total Assets', 'कुल संपत्ति')}
                   value={formatAccountingInr(bsData.total_assets_inr, lang)}
+                  icon={<Landmark className="h-4 w-4" />}
                   accentColor="blue"
                 />
                 <VFStatCard
                   title={tr('Total Liabilities', 'कुल देयताएँ')}
                   value={formatAccountingInr(bsData.total_liabilities_inr, lang)}
+                  icon={<ShieldCheck className="h-4 w-4" />}
                   accentColor="amber"
                 />
                 <VFStatCard
                   title={tr('Equity + Retained Surplus', 'पूंजी + संचित अधिशेष')}
                   value={formatAccountingInr(equityPlusSurplus, lang)}
+                  icon={<Wallet className="h-4 w-4" />}
                   accentColor="indigo"
                 />
                 <VFStatCard
                   title={tr('Liabilities & Equity', 'देयताएँ एवं पूंजी')}
                   value={formatAccountingInr(bsData.total_liabilities_and_equity_inr, lang)}
+                  icon={
+                    bsData.is_balanced ? (
+                      <CheckCircle2 className="h-4 w-4" />
+                    ) : (
+                      <AlertTriangle className="h-4 w-4" />
+                    )
+                  }
                   accentColor={bsData.is_balanced ? 'emerald' : 'rose'}
                 />
               </div>

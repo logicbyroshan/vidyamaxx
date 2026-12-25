@@ -239,12 +239,11 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
       </VFPageToolbar>
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <VFStatCard
             title={t('Open Purchase Orders', 'सक्रिय खरीद आदेश')}
             value={openOrdersCount}
             accentColor="blue"
-            showTopBar
             isLoading={orders.isLoading}
             icon={<ClipboardList size={18} />}
           />
@@ -252,7 +251,6 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
             title={t('Completed Deliveries', 'पूर्ण आपूर्तियाँ')}
             value={completedOrdersCount}
             accentColor="emerald"
-            showTopBar
             isLoading={orders.isLoading}
             icon={<PackageCheck size={18} />}
           />
@@ -260,7 +258,6 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
             title={t('Active Order Value', 'सक्रिय आदेश मूल्य')}
             value={formatInr(totalCommittedValue, locale)}
             accentColor="primary"
-            showTopBar
             isLoading={orders.isLoading}
             icon={<IndianRupee size={18} />}
           />

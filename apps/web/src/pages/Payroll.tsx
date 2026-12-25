@@ -697,7 +697,7 @@ function PayrollLedger() {
 
       {/* KPI Strip for Selected Run */}
       {activeRun && (
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <VFStatCard
             title={t('Staff Payslips', 'स्टाफ पेस्लिप')}
             value={activeRun.total_staff_count}
