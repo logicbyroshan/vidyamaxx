@@ -1,3 +1,4 @@
+import re
 from datetime import date, timedelta
 
 from django.db import transaction
@@ -17,6 +18,7 @@ from common.permissions import (
 )
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
+from modules.academics.models import AcademicSession
 from modules.attendance.models import LeaveApplication
 from modules.examinations.models import ExaminationCycle
 from modules.students.models import Student
@@ -34,6 +36,29 @@ def _branch_filter(request):
     if branch is None:
         return Q(branch__isnull=True)
     return Q(branch=branch) | Q(branch__isnull=True)
+
+
+def _resolve_current_session(school):
+    """Resolve the school's active academic session (read-only current session window)."""
+    sess = (
+        AcademicSession.objects.filter(school=school, is_current=True)
+        .order_by("-start_date")
+        .first()
+    )
+    if sess:
+        return sess.code, sess.name, sess.start_date, sess.end_date
+
+    label = (getattr(school, "active_academic_session_label", "") or "").strip()
+    match = re.match(r"^(\d{4})\s*[-/]\s*(\d{4})$", label)
+    if match:
+        y1, y2 = int(match.group(1)), int(match.group(2))
+        if y2 >= y1:
+            return f"{y1}-{y2}", f"Academic Session {y1}-{y2}", date(y1, 4, 1), date(y2, 3, 31)
+
+    today = timezone.localdate()
+    start_year = today.year if today.month >= 4 else today.year - 1
+    code = f"{start_year}-{start_year + 1}"
+    return code, f"Academic Session {code}", date(start_year, 4, 1), date(start_year + 1, 3, 31)
 
 
 def _can_manage_calendar(membership, branch_id):
@@ -71,6 +96,7 @@ class YearlyCalendarView(APIView):
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        session_code, session_name, session_start, session_end = _resolve_current_session(request.school)
         raw_year = request.query_params.get("year")
         if raw_year:
             try:
@@ -79,11 +105,13 @@ class YearlyCalendarView(APIView):
                 raise ValidationError({"year": "Enter a valid calendar year."})
             if not 2000 <= year <= 2100:
                 raise ValidationError({"year": "Year must be between 2000 and 2100."})
+            window_start = date(year, 1, 1)
+            window_end = date(year, 12, 31)
         else:
-            year = timezone.localdate().year
+            year = session_start.year
+            window_start = session_start
+            window_end = session_end
 
-        year_start = date(year, 1, 1)
-        year_end = date(year, 12, 31)
         branch = getattr(request, "branch", None)
         branch_id = str(branch.id) if branch else None
         branch_q = _branch_filter(request)
@@ -91,25 +119,25 @@ class YearlyCalendarView(APIView):
         # 1. School calendar events & holidays
         events_qs = (
             SchoolCalendarEvent.objects.filter(
-                Q(school=request.school) & branch_q & Q(start_date__lte=year_end) & Q(end_date__gte=year_start)
+                Q(school=request.school) & branch_q & Q(start_date__lte=window_end) & Q(end_date__gte=window_start)
             )
             .order_by("start_date", "title")
         )
         events_data = SchoolCalendarEventSerializer(events_qs, many=True).data
 
-        # Count unique holiday days inside this calendar year
+        # Count unique holiday days inside this calendar window
         holiday_dates = set()
         for ev in events_qs:
             if ev.is_holiday or (ev.category or "").strip().lower() in HOLIDAY_CATEGORIES:
-                cur = max(ev.start_date, year_start)
-                stop = min(ev.end_date, year_end)
+                cur = max(ev.start_date, window_start)
+                stop = min(ev.end_date, window_end)
                 while cur <= stop:
                     holiday_dates.add(cur)
                     cur += timedelta(days=1)
 
-        # 2. Examination cycles overlapping the year
+        # 2. Examination cycles overlapping the window
         exam_qs = ExaminationCycle.objects.filter(
-            Q(school=request.school) & branch_q & Q(start_date__lte=year_end) & Q(end_date__gte=year_start)
+            Q(school=request.school) & branch_q & Q(start_date__lte=window_end) & Q(end_date__gte=window_start)
         ).order_by("start_date", "name")
         if membership.user_type in {UserType.STUDENT, UserType.PARENT}:
             exam_qs = exam_qs.filter(Q(is_published=True) | Q(status=ExaminationCycle.Status.PUBLISHED))
@@ -126,7 +154,7 @@ class YearlyCalendarView(APIView):
             for c in exam_qs
         ]
 
-        # 3. Role-scoped leaves overlapping the year (strict privacy)
+        # 3. Role-scoped leaves overlapping the window (strict privacy)
         leaves = []
         role = membership.user_type
         if role in {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
@@ -135,8 +163,8 @@ class YearlyCalendarView(APIView):
                     Q(school=request.school)
                     & branch_q
                     & Q(status=StaffLeave.Status.APPROVED)
-                    & Q(start__lte=year_end)
-                    & Q(end__gte=year_start)
+                    & Q(start__lte=window_end)
+                    & Q(end__gte=window_start)
                 )
                 .select_related("employee__user")
                 .order_by("start")
@@ -158,8 +186,8 @@ class YearlyCalendarView(APIView):
                 Q(school=request.school)
                 & branch_q
                 & Q(status=LeaveApplication.Status.APPROVED)
-                & Q(from_date__lte=year_end)
-                & Q(to_date__gte=year_start)
+                & Q(from_date__lte=window_end)
+                & Q(to_date__gte=window_start)
             ).order_by("from_date")
             for al in student_leaves:
                 leaves.append(
@@ -179,8 +207,8 @@ class YearlyCalendarView(APIView):
                 StaffLeave.objects.filter(
                     Q(school=request.school)
                     & Q(employee=membership)
-                    & Q(start__lte=year_end)
-                    & Q(end__gte=year_start)
+                    & Q(start__lte=window_end)
+                    & Q(end__gte=window_start)
                 )
                 .select_related("employee__user")
                 .order_by("start")
@@ -211,8 +239,8 @@ class YearlyCalendarView(APIView):
                     & branch_q
                     & Q(applicant_type=LeaveApplication.ApplicantType.STUDENT)
                     & Q(applicant_code__in=adm_numbers)
-                    & Q(from_date__lte=year_end)
-                    & Q(to_date__gte=year_start)
+                    & Q(from_date__lte=window_end)
+                    & Q(to_date__gte=window_start)
                 ).order_by("from_date")
                 for al in scoped_leaves:
                     leaves.append(
@@ -231,6 +259,12 @@ class YearlyCalendarView(APIView):
         return Response(
             {
                 "year": year,
+                "session": {
+                    "code": session_code,
+                    "name": session_name,
+                    "start_date": session_start.isoformat(),
+                    "end_date": session_end.isoformat(),
+                },
                 "can_manage": _can_manage_calendar(membership, branch_id),
                 "summary": {
                     "total_events": len(events_data),

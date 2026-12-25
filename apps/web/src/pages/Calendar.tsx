@@ -7,6 +7,7 @@ import {
   VFCard,
   VFCheckbox,
   VFConfirmDialog,
+  VFDatePicker,
   VFDrawer,
   VFEmptyState,
   VFInput,
@@ -30,9 +31,6 @@ import {
   BookOpen,
   Calendar as CalendarIcon,
   CalendarDays,
-  CalendarOff,
-  ChevronLeft,
-  ChevronRight,
   LayoutGrid,
   List,
   Pencil,
@@ -70,38 +68,42 @@ interface ExamCycleItem {
   status: string;
 }
 
-interface CalendarLeaveItem {
-  id: string;
-  kind: 'staff_leave' | 'student_leave';
-  person_name: string;
-  role_label: string;
-  leave_type: string;
-  status: string;
+interface SessionMetadata {
+  code: string;
+  name: string;
   start_date: string;
   end_date: string;
 }
 
 interface YearlyCalendarResponse {
   year: number;
+  session?: SessionMetadata;
   can_manage: boolean;
   summary: {
     total_events: number;
     holiday_days: number;
-    approved_leaves: number;
     exam_windows: number;
   };
   events: CalendarEventItem[];
   exam_cycles: ExamCycleItem[];
-  leaves: CalendarLeaveItem[];
 }
 
 interface DayEntry {
   id: string;
-  kind: 'holiday' | 'event' | 'leave' | 'exam';
+  kind: 'holiday' | 'event' | 'exam';
   title: string;
-  subtitle: string;
-  dateRange: string;
+  detail: string;
+  startDate: string;
+  endDate: string;
   rawEvent?: CalendarEventItem;
+}
+
+interface HoveredDayState {
+  key: string;
+  left: number;
+  top: number;
+  bottom: number;
+  entries: DayEntry[];
 }
 
 const MONTHS_EN = [
@@ -125,6 +127,71 @@ function isoDate(year: number, monthIndex: number, day: number): string {
   return `${year}-${pad2(monthIndex + 1)}-${pad2(day)}`;
 }
 
+function formatReadableDate(iso: string, hi: boolean): string {
+  const parts = iso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return iso;
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return dt.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function formatReadableFullDate(iso: string, hi: boolean): string {
+  const parts = iso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return iso;
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return dt.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function formatDateRange(start: string, end: string, hi: boolean): string {
+  if (!end || start === end) return formatReadableDate(start, hi);
+  return `${formatReadableDate(start, hi)} – ${formatReadableDate(end, hi)}`;
+}
+
+function getFallbackSession(): SessionMetadata {
+  const now = new Date();
+  const startYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return {
+    code: `${startYear}-${startYear + 1}`,
+    name: `Academic Session ${startYear}-${startYear + 1}`,
+    start_date: `${startYear}-04-01`,
+    end_date: `${startYear + 1}-03-31`,
+  };
+}
+
+function getSessionMonths(startDate: string, endDate: string): Array<{ year: number; monthIdx: number }> {
+  const [sy, sm] = startDate.split('-').map(Number);
+  const [ey, em] = endDate.split('-').map(Number);
+  if (!sy || !sm || !ey || !em) return [];
+  const months: Array<{ year: number; monthIdx: number }> = [];
+  let y = sy;
+  let m = sm - 1;
+  const endTotal = ey * 12 + (em - 1);
+  while (y * 12 + m <= endTotal && months.length < 18) {
+    months.push({ year: y, monthIdx: m });
+    m += 1;
+    if (m >= 12) {
+      m = 0;
+      y += 1;
+    }
+  }
+  return months;
+}
+
+function clampDateToSession(dateStr: string, session: SessionMetadata): string {
+  if (dateStr >= session.start_date && dateStr <= session.end_date) return dateStr;
+  return session.start_date;
+}
+
 function formatApiError(err: unknown, fallback: string): string {
   if (err instanceof ApiError && err.message) return err.message;
   if (err instanceof Error && err.message) return err.message;
@@ -141,20 +208,20 @@ export default function CalendarPage() {
   const activeBranchId = useGlobalStore((s) => s.activeBranchId);
   const scope = [activeMembership?.id, activeMembership?.school_id, activeBranchId].join(':');
 
-  const currentYear = new Date().getFullYear();
-  const [year, setYear] = useState<number>(currentYear);
   const [viewMode, setViewMode] = useState<'year' | 'agenda'>('year');
-  const [filterKind, setFilterKind] = useState<'all' | 'holiday' | 'event' | 'leave' | 'exam'>('all');
+  const [filterKind, setFilterKind] = useState<'all' | 'holiday' | 'event' | 'exam'>('all');
   const [search, setSearch] = useState('');
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [hoveredDay, setHoveredDay] = useState<HoveredDayState | null>(null);
 
   // Add / Edit Event Drawer
+  const fallbackSession = useMemo(() => getFallbackSession(), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEventItem | null>(null);
   const [formTitle, setFormTitle] = useState('');
   const [formCategory, setFormCategory] = useState<string>('Holiday');
-  const [formStartDate, setFormStartDate] = useState(`${currentYear}-01-01`);
-  const [formEndDate, setFormEndDate] = useState(`${currentYear}-01-01`);
+  const [formStartDate, setFormStartDate] = useState(fallbackSession.start_date);
+  const [formEndDate, setFormEndDate] = useState(fallbackSession.start_date);
   const [formVenue, setFormVenue] = useState('Campus');
   const [formAudience, setFormAudience] = useState('All Classes');
   const [formIsHoliday, setFormIsHoliday] = useState(true);
@@ -167,14 +234,20 @@ export default function CalendarPage() {
   }, [hi]);
 
   const calendarQuery = useQuery({
-    queryKey: ['yearly-calendar', scope, year],
+    queryKey: ['yearly-calendar', scope],
     enabled: Boolean(activeMembership?.school_id),
     queryFn: async ({ signal }) =>
-      (await apiClient.get<YearlyCalendarResponse>(`${YEAR_URL}?year=${year}`, { signal })).data,
+      (await apiClient.get<YearlyCalendarResponse>(YEAR_URL, { signal })).data,
   });
 
   const payload = calendarQuery.data;
+  const activeSession = payload?.session ?? fallbackSession;
   const canManage = Boolean(payload?.can_manage);
+
+  const sessionMonths = useMemo(
+    () => getSessionMonths(activeSession.start_date, activeSession.end_date),
+    [activeSession.start_date, activeSession.end_date],
+  );
 
   const saveEventMutation = useMutation({
     mutationFn: async () => {
@@ -214,6 +287,7 @@ export default function CalendarPage() {
     onSuccess: async () => {
       toast.success(tr('Calendar entry removed.', 'कैलेंडर प्रविष्टि हटाई गई।'));
       setDeleteTarget(null);
+      setSelectedDay(null);
       await queryClient.invalidateQueries({ queryKey: ['yearly-calendar'] });
     },
     onError: (err) => {
@@ -223,12 +297,14 @@ export default function CalendarPage() {
   });
 
   const openCreateDrawer = (initialDate?: string) => {
-    const d = initialDate || `${year}-01-26`;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const defaultDate = initialDate || clampDateToSession(todayIso, activeSession);
+    setHoveredDay(null);
     setEditingEvent(null);
     setFormTitle('');
     setFormCategory('Holiday');
-    setFormStartDate(d);
-    setFormEndDate(d);
+    setFormStartDate(defaultDate);
+    setFormEndDate(defaultDate);
     setFormVenue('Campus');
     setFormAudience('All Classes');
     setFormIsHoliday(true);
@@ -238,6 +314,7 @@ export default function CalendarPage() {
   };
 
   const openEditDrawer = (ev: CalendarEventItem) => {
+    setHoveredDay(null);
     setEditingEvent(ev);
     setFormTitle(ev.title);
     setFormCategory(ev.category);
@@ -251,19 +328,27 @@ export default function CalendarPage() {
     setDrawerOpen(true);
   };
 
-  // Unified normalized entries across events, holidays, exam windows, and leaves
+  // Single unified school calendar entries (Holidays, Events, and Exams) visible identically to all roles
   const allEntries = useMemo<DayEntry[]>(() => {
     if (!payload) return [];
     const list: DayEntry[] = [];
     for (const ev of payload.events) {
-      const isHol =
-        ev.is_holiday || ['holiday', 'vacation', 'break'].includes((ev.category || '').toLowerCase());
+      const cat = (ev.category || '').trim().toLowerCase();
+      const isHol = ev.is_holiday || ['holiday', 'vacation', 'break'].includes(cat);
+      const isExam = !isHol && cat === 'exam';
+      const detailParts = [
+        ev.category,
+        ev.venue && ev.venue !== 'Campus' ? ev.venue : '',
+        ev.description ? ev.description.trim() : '',
+      ].filter(Boolean);
+
       list.push({
         id: `ev-${ev.id}`,
-        kind: isHol ? 'holiday' : 'event',
+        kind: isHol ? 'holiday' : isExam ? 'exam' : 'event',
         title: ev.title,
-        subtitle: `${ev.category}${ev.venue ? ` · ${ev.venue}` : ''}`,
-        dateRange: ev.start_date === ev.end_date ? ev.start_date : `${ev.start_date} → ${ev.end_date}`,
+        detail: detailParts.join(' · '),
+        startDate: ev.start_date,
+        endDate: ev.end_date,
         rawEvent: ev,
       });
     }
@@ -271,42 +356,38 @@ export default function CalendarPage() {
       list.push({
         id: `ex-${ex.id}`,
         kind: 'exam',
-        title: `${ex.name} (${ex.code})`,
-        subtitle: `${ex.term_label} · ${ex.status}`,
-        dateRange: ex.start_date === ex.end_date ? ex.start_date : `${ex.start_date} → ${ex.end_date}`,
+        title: ex.name,
+        detail: [ex.code, ex.term_label].filter(Boolean).join(' · '),
+        startDate: ex.start_date,
+        endDate: ex.end_date,
       });
     }
-    for (const lv of payload.leaves) {
-      list.push({
-        id: `lv-${lv.id}`,
-        kind: 'leave',
-        title: `${lv.person_name} — ${lv.leave_type}`,
-        subtitle: `${lv.role_label} · ${lv.status}`,
-        dateRange: lv.start_date === lv.end_date ? lv.start_date : `${lv.start_date} → ${lv.end_date}`,
-      });
-    }
+    list.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title));
     return list;
   }, [payload]);
+
+  const examEntriesCount = useMemo(() => allEntries.filter((e) => e.kind === 'exam').length, [allEntries]);
+  const eventEntriesCount = useMemo(() => allEntries.filter((e) => e.kind === 'event').length, [allEntries]);
 
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allEntries.filter((entry) => {
       if (filterKind !== 'all' && entry.kind !== filterKind) return false;
       if (!q) return true;
-      return `${entry.title} ${entry.subtitle} ${entry.dateRange}`.toLowerCase().includes(q);
+      return `${entry.title} ${entry.detail} ${entry.startDate} ${entry.endDate}`.toLowerCase().includes(q);
     });
   }, [allEntries, filterKind, search]);
 
-  // Day -> entry lookup map for the 12-month grid
+  // Day -> entry lookup map across the active academic session
   const dayLookup = useMemo(() => {
     const map = new Map<string, DayEntry[]>();
     if (!payload) return map;
-    const yearStart = `${year}-01-01`;
-    const yearEnd = `${year}-12-31`;
+    const rangeStart = activeSession.start_date;
+    const rangeEnd = activeSession.end_date;
 
-    const addSpan = (startStr: string, endStr: string, entry: DayEntry) => {
-      const start = startStr < yearStart ? yearStart : startStr;
-      const end = endStr > yearEnd ? yearEnd : endStr;
+    const addSpan = (entry: DayEntry) => {
+      const start = entry.startDate < rangeStart ? rangeStart : entry.startDate;
+      const end = entry.endDate > rangeEnd ? rangeEnd : entry.endDate;
       if (end < start) return;
       const cur = new Date(`${start}T00:00:00Z`);
       const stop = new Date(`${end}T00:00:00Z`);
@@ -320,22 +401,16 @@ export default function CalendarPage() {
     };
 
     for (const entry of filteredEntries) {
-      const [s, e] = entry.dateRange.includes(' → ')
-        ? entry.dateRange.split(' → ')
-        : [entry.dateRange, entry.dateRange];
-      addSpan(s, e, entry);
+      addSpan(entry);
     }
     return map;
-  }, [filteredEntries, payload, year]);
+  }, [filteredEntries, payload, activeSession.start_date, activeSession.end_date]);
 
   const selectedDayEntries = selectedDay ? dayLookup.get(selectedDay) ?? [] : [];
 
   const kindBadge = (kind: DayEntry['kind']) => {
     if (kind === 'holiday') {
       return <VFBadge variant="danger">{tr('Holiday', 'अवकाश')}</VFBadge>;
-    }
-    if (kind === 'leave') {
-      return <VFBadge variant="warning">{tr('Leave', 'छुट्टी')}</VFBadge>;
     }
     if (kind === 'exam') {
       return <VFBadge variant="info">{tr('Exam', 'परीक्षा')}</VFBadge>;
@@ -346,57 +421,65 @@ export default function CalendarPage() {
   const monthNames = hi ? MONTHS_HI : MONTHS_EN;
   const weekdayInitials = hi ? WEEKDAY_INITIALS_HI : WEEKDAY_INITIALS_EN;
 
-  const yearOptions = [currentYear - 1, currentYear, currentYear + 1, currentYear + 2].map((y) => ({
-    value: String(y),
-    label: String(y),
-  }));
+  const handleDayClick = (dateKey: string, items: DayEntry[]) => {
+    setHoveredDay(null);
+    if (canManage && items.length === 0) {
+      openCreateDrawer(dateKey);
+      return;
+    }
+    setSelectedDay(dateKey);
+  };
+
+  const handleDayHover = (dateKey: string, items: DayEntry[], target: HTMLElement) => {
+    const rect = target.getBoundingClientRect();
+    setHoveredDay({
+      key: dateKey,
+      left: rect.left + rect.width / 2,
+      top: rect.top,
+      bottom: rect.bottom,
+      entries: items,
+    });
+  };
+
+  const hoveredStyle = useMemo(() => {
+    if (!hoveredDay || typeof window === 'undefined') return undefined;
+    const width = 288;
+    const margin = 12;
+    const maxLeft = Math.max(margin, window.innerWidth - width - margin);
+    const left = Math.min(Math.max(margin, hoveredDay.left - width / 2), maxLeft);
+    const showAbove = window.innerHeight - hoveredDay.bottom < 190 && hoveredDay.top > 190;
+    return {
+      left: `${left}px`,
+      ...(showAbove ? { bottom: `${window.innerHeight - hoveredDay.top + 8}px` } : { top: `${hoveredDay.bottom + 8}px` }),
+    };
+  }, [hoveredDay]);
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Pinned Toolbar */}
+      {/* Pinned Toolbar — Always Current Session (Read-Only) */}
       <VFPageToolbar>
         <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
-          <div className="inline-flex items-center gap-1">
-            <VFButton
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-8 w-8 rounded-[4px]"
-              aria-label={tr('Previous year', 'पिछला वर्ष')}
-              onClick={() => setYear((y) => Math.max(2000, y - 1))}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </VFButton>
-            <VFSelect
-              size="sm"
-              wrapperClassName="w-24"
-              aria-label={tr('Calendar year', 'कैलेंडर वर्ष')}
-              value={String(year)}
-              onChange={(e) => {
-                setYear(Number(e.target.value));
-                setSelectedDay(null);
-              }}
-              options={yearOptions}
-            />
-            <VFButton
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-8 w-8 rounded-[4px]"
-              aria-label={tr('Next year', 'अगला वर्ष')}
-              onClick={() => setYear((y) => Math.min(2100, y + 1))}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </VFButton>
+          <div
+            className="inline-flex items-center gap-2 h-8 px-2.5 rounded-[4px] border border-border bg-slate-50 text-xs font-bold text-foreground shrink-0 select-none"
+            title={activeSession.name}
+          >
+            <CalendarIcon className="h-3.5 w-3.5 text-primary shrink-0" />
+            <span>{tr('Session', 'सत्र')}: {activeSession.code}</span>
+            <span className="text-[11px] font-medium text-muted-foreground hidden sm:inline">
+              ({formatReadableDate(activeSession.start_date, hi)} – {formatReadableDate(activeSession.end_date, hi)})
+            </span>
           </div>
 
           <VFTabs
             variant="pills"
             activeTabId={viewMode}
-            onTabChange={(id) => setViewMode(id as 'year' | 'agenda')}
+            onTabChange={(id) => {
+              setHoveredDay(null);
+              setViewMode(id as 'year' | 'agenda');
+            }}
             items={[
               { id: 'year', label: tr('Year View', 'वार्षिक दृश्य'), icon: <LayoutGrid /> },
-              { id: 'agenda', label: tr('List & Leaves', 'सूची व अवकाश'), icon: <List /> },
+              { id: 'agenda', label: tr('Holiday & Event List', 'अवकाश व कार्यक्रम सूची'), icon: <List /> },
             ]}
           />
 
@@ -407,11 +490,10 @@ export default function CalendarPage() {
             value={filterKind}
             onChange={(e) => setFilterKind(String(e.target.value) as typeof filterKind)}
             options={[
-              { value: 'all', label: tr('All Entries', 'सभी प्रविष्टियाँ') },
-              { value: 'holiday', label: tr('Holidays', 'सार्वजनिक अवकाश') },
-              { value: 'leave', label: tr('Leaves', 'छुट्टियाँ') },
-              { value: 'exam', label: tr('Exam Windows', 'परीक्षा तिथियाँ') },
+              { value: 'all', label: tr('All Items', 'सभी प्रविष्टियाँ') },
+              { value: 'holiday', label: tr('Holidays', 'अवकाश') },
               { value: 'event', label: tr('School Events', 'स्कूल कार्यक्रम') },
+              { value: 'exam', label: tr('Exams', 'परीक्षाएँ') },
             ]}
           />
 
@@ -422,7 +504,7 @@ export default function CalendarPage() {
             value={search}
             onChange={setSearch}
             onSearch={setSearch}
-            placeholder={tr('Search holidays, leaves...', 'अवकाश या कार्यक्रम खोजें...')}
+            placeholder={tr('Search holidays, events, exams...', 'अवकाश, कार्यक्रम या परीक्षा खोजें...')}
           />
         </div>
 
@@ -454,9 +536,14 @@ export default function CalendarPage() {
       </VFPageToolbar>
 
       {/* Main Scrollable Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-        {/* Summary KPI Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div
+        className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2"
+        onScroll={() => {
+          if (hoveredDay) setHoveredDay(null);
+        }}
+      >
+        {/* Unified 3-Metric Summary Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <VFStatCard
             title={tr('Holiday Days', 'अवकाश दिवस')}
             value={payload?.summary.holiday_days ?? 0}
@@ -465,22 +552,15 @@ export default function CalendarPage() {
             isLoading={calendarQuery.isLoading}
           />
           <VFStatCard
-            title={tr('Leaves Recorded', 'दर्ज अवकाश')}
-            value={payload?.summary.approved_leaves ?? 0}
-            icon={<CalendarOff />}
-            accentColor="amber"
-            isLoading={calendarQuery.isLoading}
-          />
-          <VFStatCard
-            title={tr('Exam Windows', 'परीक्षा अवधि')}
-            value={payload?.summary.exam_windows ?? 0}
+            title={tr('Examinations', 'परीक्षा तिथियाँ')}
+            value={examEntriesCount}
             icon={<BookOpen />}
             accentColor="blue"
             isLoading={calendarQuery.isLoading}
           />
           <VFStatCard
-            title={tr('Events & Holidays', 'कुल कार्यक्रम')}
-            value={payload?.summary.total_events ?? 0}
+            title={tr('School Events', 'स्कूल कार्यक्रम')}
+            value={eventEntriesCount}
             icon={<CalendarDays />}
             accentColor="emerald"
             isLoading={calendarQuery.isLoading}
@@ -492,15 +572,11 @@ export default function CalendarPage() {
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               <span className="h-2.5 w-2.5 rounded-[2px] bg-rose-500 inline-block" />
-              {tr('Holiday / Vacation', 'सार्वजनिक अवकाश')}
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-              <span className="h-2.5 w-2.5 rounded-[2px] bg-amber-500 inline-block" />
-              {tr('Leave (Scoped)', 'छुट्टी (अनुमति अनुसार)')}
+              {tr('Holiday / Vacation', 'अवकाश')}
             </span>
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               <span className="h-2.5 w-2.5 rounded-[2px] bg-blue-500 inline-block" />
-              {tr('Examination Window', 'परीक्षा अवधि')}
+              {tr('Examination', 'परीक्षा')}
             </span>
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-500 inline-block" />
@@ -508,10 +584,15 @@ export default function CalendarPage() {
             </span>
           </div>
           <span className="text-[11px] text-muted-foreground">
-            {tr(
-              'Click any date to inspect entries or add a holiday.',
-              'प्रविष्टियाँ देखने या अवकाश जोड़ने के लिए किसी भी तिथि पर क्लिक करें।',
-            )}
+            {canManage
+              ? tr(
+                  'Hover any date for details, or click a date to add or edit entries.',
+                  'विवरण देखने के लिए किसी तिथि पर होवर करें, या जोड़ने/संपादित करने के लिए क्लिक करें।',
+                )
+              : tr(
+                  'Hover or click any date to view school holidays, events, and exams.',
+                  'अवकाश, कार्यक्रम और परीक्षा देखने के लिए किसी भी तिथि पर होवर या क्लिक करें।',
+                )}
           </span>
         </div>
 
@@ -531,16 +612,17 @@ export default function CalendarPage() {
             />
           </VFCard>
         ) : calendarQuery.isLoading ? (
-          <VFLoadingTable rows={6} cols={4} />
+          <VFLoadingTable rows={6} cols={3} />
         ) : viewMode === 'year' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
-            {monthNames.map((monthName, monthIdx) => {
+            {sessionMonths.map(({ year, monthIdx }) => {
+              const monthName = monthNames[monthIdx];
               const firstWeekday = new Date(Date.UTC(year, monthIdx, 1)).getUTCDay();
               const daysInMonth = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
               const todayStr = new Date().toISOString().slice(0, 10);
 
               return (
-                <VFCard key={monthName} className="p-3 space-y-2">
+                <VFCard key={`${year}-${monthIdx}`} className="p-3 space-y-2">
                   <div className="flex items-center justify-between border-b border-border/70 pb-1.5">
                     <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
                       {monthName} {year}
@@ -572,7 +654,6 @@ export default function CalendarPage() {
                       const key = isoDate(year, monthIdx, day);
                       const items = dayLookup.get(key) ?? [];
                       const hasHol = items.some((x) => x.kind === 'holiday');
-                      const hasLeave = items.some((x) => x.kind === 'leave');
                       const hasExam = items.some((x) => x.kind === 'exam');
                       const hasEvent = items.some((x) => x.kind === 'event');
                       const isToday = key === todayStr;
@@ -583,20 +664,22 @@ export default function CalendarPage() {
                         <button
                           key={key}
                           type="button"
-                          onClick={() => setSelectedDay(key)}
-                          title={items.map((x) => x.title).join('\n') || key}
+                          aria-label={`${formatReadableDate(key, hi)}${items.length ? `: ${items.map((x) => x.title).join(', ')}` : ''}`}
+                          onMouseEnter={(e) => handleDayHover(key, items, e.currentTarget)}
+                          onMouseLeave={() => setHoveredDay((prev) => (prev?.key === key ? null : prev))}
+                          onFocus={(e) => handleDayHover(key, items, e.currentTarget)}
+                          onBlur={() => setHoveredDay((prev) => (prev?.key === key ? null : prev))}
+                          onClick={() => handleDayClick(key, items)}
                           className={cn(
-                            'h-7 rounded-[3px] border text-[11px] font-semibold flex flex-col items-center justify-center relative transition-colors cursor-pointer select-none',
+                            'h-7 rounded-[3px] border text-[11px] font-semibold flex flex-col items-center justify-center relative transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                             isSelected
                               ? 'border-primary bg-orange-50 text-primary font-black'
                               : hasHol
-                              ? 'border-rose-200 bg-rose-50 text-rose-700 font-bold'
+                              ? 'border-rose-200 bg-rose-50 text-rose-700 font-bold hover:bg-rose-100/80'
                               : hasExam
-                              ? 'border-blue-200 bg-blue-50 text-blue-700 font-bold'
-                              : hasLeave
-                              ? 'border-amber-200 bg-amber-50 text-amber-800 font-bold'
+                              ? 'border-blue-200 bg-blue-50 text-blue-700 font-bold hover:bg-blue-100/80'
                               : hasEvent
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 font-bold'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 font-bold hover:bg-emerald-100/80'
                               : isToday
                               ? 'border-foreground/50 bg-slate-100 text-foreground font-black'
                               : isSunday
@@ -608,7 +691,6 @@ export default function CalendarPage() {
                           {items.length > 0 && (
                             <span className="flex items-center gap-0.5 mt-0.5">
                               {hasHol && <span className="h-1 w-1 rounded-[1px] bg-rose-500" />}
-                              {hasLeave && <span className="h-1 w-1 rounded-[1px] bg-amber-500" />}
                               {hasExam && <span className="h-1 w-1 rounded-[1px] bg-blue-500" />}
                               {hasEvent && <span className="h-1 w-1 rounded-[1px] bg-emerald-500" />}
                             </span>
@@ -626,10 +708,10 @@ export default function CalendarPage() {
             <VFEmptyState
               compact
               icon={<CalendarIcon className="h-5 w-5" />}
-              title={tr('No calendar entries found', 'कोई कैलेंडर प्रविष्टि नहीं मिली')}
+              title={tr('No holidays, events, or exams found', 'कोई अवकाश, कार्यक्रम या परीक्षा नहीं मिली')}
               description={tr(
-                `No holidays, leaves, exams, or events match your filters for ${year}.`,
-                `${year} के लिए वर्तमान फ़िल्टर से कोई प्रविष्टि मेल नहीं खाती।`,
+                `No entries match your filters for session ${activeSession.code}.`,
+                `सत्र ${activeSession.code} के लिए वर्तमान फ़िल्टर से कोई प्रविष्टि मेल नहीं खाती।`,
               )}
               primaryAction={
                 canManage
@@ -645,12 +727,14 @@ export default function CalendarPage() {
           <VFTable>
             <VFTableHead>
               <VFTableRow>
-                <VFTableHeaderCell sticky={false}>{tr('Type', 'प्रकार')}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky={false}>{tr('Title / Person', 'शीर्षक / नाम')}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky={false}>{tr('Details', 'विवरण')}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky={false}>{tr('Dates', 'तिथियाँ')}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky={false} className="w-48">
+                  {tr('Date', 'तिथि')}
+                </VFTableHeaderCell>
+                <VFTableHeaderCell sticky={false}>
+                  {tr('Holiday / Event / Exam', 'अवकाश / कार्यक्रम / परीक्षा')}
+                </VFTableHeaderCell>
                 {canManage && (
-                  <VFTableHeaderCell sticky={false} align="right">
+                  <VFTableHeaderCell sticky={false} align="right" className="w-24">
                     {tr('Actions', 'कार्य')}
                   </VFTableHeaderCell>
                 )}
@@ -659,10 +743,20 @@ export default function CalendarPage() {
             <VFTableBody>
               {filteredEntries.map((entry) => (
                 <VFTableRow key={entry.id}>
-                  <VFTableCell>{kindBadge(entry.kind)}</VFTableCell>
-                  <VFTableCell className="font-semibold text-foreground">{entry.title}</VFTableCell>
-                  <VFTableCell className="text-xs text-muted-foreground">{entry.subtitle}</VFTableCell>
-                  <VFTableCell className="font-mono text-xs">{entry.dateRange}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+                    {formatDateRange(entry.startDate, entry.endDate, hi)}
+                  </VFTableCell>
+                  <VFTableCell>
+                    <div className="flex items-start gap-2.5">
+                      <span className="shrink-0 pt-0.5">{kindBadge(entry.kind)}</span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-foreground">{entry.title}</p>
+                        {entry.detail && (
+                          <p className="text-[11px] text-muted-foreground mt-0.5">{entry.detail}</p>
+                        )}
+                      </div>
+                    </div>
+                  </VFTableCell>
                   {canManage && (
                     <VFTableCell align="right">
                       {entry.rawEvent ? (
@@ -671,7 +765,7 @@ export default function CalendarPage() {
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7"
+                            className="h-7 w-7 rounded-[4px]"
                             aria-label={tr('Edit entry', 'संपादित करें')}
                             onClick={() => openEditDrawer(entry.rawEvent!)}
                           >
@@ -681,7 +775,7 @@ export default function CalendarPage() {
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                            className="h-7 w-7 rounded-[4px] text-muted-foreground hover:text-destructive"
                             aria-label={tr('Delete entry', 'हटाएँ')}
                             onClick={() => setDeleteTarget(entry.rawEvent!)}
                           >
@@ -700,50 +794,108 @@ export default function CalendarPage() {
         )}
       </div>
 
+      {/* Rich Floating Hover Card for Calendar Date Cells */}
+      {hoveredDay && hoveredStyle && (
+        <div
+          role="tooltip"
+          style={hoveredStyle}
+          className="fixed z-50 pointer-events-none w-72 rounded-[4px] border border-border bg-white shadow-lg p-3 space-y-2"
+        >
+          <div className="flex items-center justify-between border-b border-border/70 pb-1.5">
+            <span className="text-xs font-black text-foreground">
+              {formatReadableFullDate(hoveredDay.key, hi)}
+            </span>
+            {hoveredDay.entries.length > 0 && (
+              <span className="text-[10px] font-mono font-bold text-muted-foreground">
+                {hoveredDay.entries.length}
+              </span>
+            )}
+          </div>
+          {hoveredDay.entries.length === 0 ? (
+            <p className="text-[11px] text-muted-foreground">
+              {canManage
+                ? tr('Regular school day · Click date to add entry', 'सामान्य कार्य दिवस · जोड़ने के लिए क्लिक करें')
+                : tr('Regular school day', 'सामान्य कार्य दिवस')}
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {hoveredDay.entries.slice(0, 4).map((entry) => (
+                <div key={entry.id} className="flex items-start gap-2">
+                  <span className="shrink-0 mt-0.5">{kindBadge(entry.kind)}</span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-foreground leading-snug">{entry.title}</p>
+                    {entry.detail && (
+                      <p className="text-[11px] text-muted-foreground leading-snug truncate">{entry.detail}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {hoveredDay.entries.length > 4 && (
+                <p className="text-[10px] font-semibold text-primary">
+                  +{hoveredDay.entries.length - 4} {tr('more items (click date)', 'और प्रविष्टियाँ (क्लिक करें)')}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Selected Day Inspection Drawer */}
       <VFDrawer
         isOpen={Boolean(selectedDay)}
         onClose={() => setSelectedDay(null)}
-        title={selectedDay ? `${tr('Schedule for', 'दिनांक')} ${selectedDay}` : ''}
+        title={selectedDay ? formatReadableFullDate(selectedDay, hi) : ''}
         description={tr(
-          'Holidays, approved leaves, exam windows, and events on this date',
-          'इस तिथि पर अवकाश, स्वीकृत छुट्टियाँ, परीक्षा अवधि और कार्यक्रम',
+          'School holidays, events, and examination schedule on this date',
+          'इस तिथि पर विद्यालय अवकाश, कार्यक्रम और परीक्षा विवरण',
         )}
         className="max-w-lg"
-        headerActions={
-          canManage && selectedDay ? (
-            <VFButton
-              type="button"
-              size="sm"
-              variant="primary"
-              className="h-7 rounded-[4px] text-xs font-bold"
-              leftIcon={<Plus className="h-3 w-3" />}
-              onClick={() => {
-                const target = selectedDay;
-                setSelectedDay(null);
-                openCreateDrawer(target);
-              }}
-            >
-              {tr('Add', 'जोड़ें')}
-            </VFButton>
-          ) : undefined
-        }
         footerActions={
-          <VFButton variant="outline" size="sm" onClick={() => setSelectedDay(null)}>
-            {tr('Close', 'बंद करें')}
-          </VFButton>
+          <div className="flex items-center justify-between gap-2 w-full">
+            {canManage && selectedDay ? (
+              <VFButton
+                type="button"
+                size="sm"
+                variant="primary"
+                className="h-8 rounded-[4px] font-bold"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  const target = selectedDay;
+                  setSelectedDay(null);
+                  openCreateDrawer(target);
+                }}
+              >
+                {tr('Add on This Date', 'इस तिथि पर जोड़ें')}
+              </VFButton>
+            ) : <div />}
+            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px]" onClick={() => setSelectedDay(null)}>
+              {tr('Close', 'बंद करें')}
+            </VFButton>
+          </div>
         }
       >
-        <div className="p-4 sm:p-5 space-y-3">
+        <div className="space-y-3">
           {selectedDayEntries.length === 0 ? (
             <VFEmptyState
               compact
               icon={<CalendarIcon className="h-5 w-5" />}
               title={tr('No entries on this date', 'इस तिथि पर कोई प्रविष्टि नहीं')}
               description={tr(
-                'Regular working day with no recorded holidays, leaves, or events.',
-                'इस दिन कोई अवकाश, छुट्टी या कार्यक्रम दर्ज नहीं है।',
+                'Regular school day with no recorded holidays, events, or exams.',
+                'इस दिन कोई अवकाश, कार्यक्रम या परीक्षा दर्ज नहीं है।',
               )}
+              primaryAction={
+                canManage && selectedDay
+                  ? {
+                      label: tr('Add Holiday / Event', 'अवकाश / कार्यक्रम जोड़ें'),
+                      onClick: () => {
+                        const target = selectedDay;
+                        setSelectedDay(null);
+                        openCreateDrawer(target);
+                      },
+                    }
+                  : undefined
+              }
             />
           ) : (
             selectedDayEntries.map((entry) => (
@@ -755,21 +907,20 @@ export default function CalendarPage() {
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       {kindBadge(entry.kind)}
-                      <span className="text-xs font-mono text-muted-foreground">{entry.dateRange}</span>
+                      <span className="text-xs font-mono text-muted-foreground">
+                        {formatDateRange(entry.startDate, entry.endDate, hi)}
+                      </span>
                     </div>
                     <p className="text-sm font-bold text-foreground">{entry.title}</p>
-                    <p className="text-xs text-muted-foreground">{entry.subtitle}</p>
-                    {entry.rawEvent?.description && (
-                      <p className="text-xs text-foreground/80 pt-1">{entry.rawEvent.description}</p>
-                    )}
+                    {entry.detail && <p className="text-xs text-muted-foreground">{entry.detail}</p>}
                   </div>
                   {canManage && entry.rawEvent && (
                     <div className="flex items-center gap-1 shrink-0">
                       <VFButton
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         size="icon"
-                        className="h-7 w-7"
+                        className="h-7 w-7 rounded-[4px]"
                         aria-label={tr('Edit entry', 'संपादित करें')}
                         onClick={() => {
                           setSelectedDay(null);
@@ -780,9 +931,9 @@ export default function CalendarPage() {
                       </VFButton>
                       <VFButton
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        className="h-7 w-7 rounded-[4px] text-muted-foreground hover:text-destructive"
                         aria-label={tr('Delete entry', 'हटाएँ')}
                         onClick={() => setDeleteTarget(entry.rawEvent!)}
                       >
@@ -797,7 +948,7 @@ export default function CalendarPage() {
         </div>
       </VFDrawer>
 
-      {/* Add / Edit Holiday or Event Drawer */}
+      {/* Add / Edit Holiday, Event or Exam Drawer */}
       <VFDrawer
         isOpen={drawerOpen}
         onClose={() => {
@@ -806,20 +957,20 @@ export default function CalendarPage() {
         title={
           editingEvent
             ? tr('Edit Calendar Entry', 'कैलेंडर प्रविष्टि संपादित करें')
-            : tr('Add Holiday or Event', 'अवकाश या कार्यक्रम जोड़ें')
+            : tr('Add Holiday, Event or Exam', 'अवकाश, कार्यक्रम या परीक्षा जोड़ें')
         }
         description={tr(
-          'Publish school-wide holidays, vacations, and academic calendar events',
-          'पूरे विद्यालय के लिए अवकाश और शैक्षणिक कार्यक्रम प्रकाशित करें',
+          `Session ${activeSession.code} — visible across all school staff, students, and parents`,
+          `सत्र ${activeSession.code} — सभी शिक्षकों, छात्रों और अभिभावकों के लिए दृश्यमान`,
         )}
         className="max-w-lg"
-        bodyClassName="p-4 sm:p-5 bg-slate-50/40"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
               type="button"
               variant="outline"
               size="sm"
+              className="h-8 rounded-[4px]"
               disabled={saveEventMutation.isPending}
               onClick={() => setDrawerOpen(false)}
             >
@@ -830,6 +981,7 @@ export default function CalendarPage() {
               form="calendar-event-form"
               variant="primary"
               size="sm"
+              className="h-8 rounded-[4px] font-bold"
               isLoading={saveEventMutation.isPending}
             >
               {editingEvent ? tr('Save Changes', 'बदलाव सहेजें') : tr('Save Entry', 'प्रविष्टि सहेजें')}
@@ -844,6 +996,10 @@ export default function CalendarPage() {
             setFormError(null);
             if (!formTitle.trim()) {
               setFormError(tr('Title is required.', 'शीर्षक आवश्यक है।'));
+              return;
+            }
+            if (!formStartDate || !formEndDate) {
+              setFormError(tr('Start and end dates are required.', 'प्रारंभ और अंतिम तिथि आवश्यक है।'));
               return;
             }
             if (formEndDate < formStartDate) {
@@ -863,49 +1019,18 @@ export default function CalendarPage() {
             </div>
           )}
 
-          <VFInput
-            required
-            label={tr('Title', 'शीर्षक')}
-            placeholder={tr('e.g. Diwali Break / Annual Sports Day', 'जैसे: दिवाली अवकाश / वार्षिक खेल दिवस')}
-            maxLength={180}
-            value={formTitle}
-            onChange={(e) => setFormTitle(e.target.value)}
-          />
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <VFSelect
-              size="sm"
-              label={tr('Category', 'श्रेणी')}
-              value={formCategory}
-              onChange={(e) => {
-                const cat = String(e.target.value);
-                setFormCategory(cat);
-                if (cat === 'Holiday' || cat === 'Vacation') setFormIsHoliday(true);
-              }}
-              options={CATEGORIES.map((c) => ({ value: c, label: c }))}
-            />
-            <VFInput
-              label={tr('Audience', 'लक्षित वर्ग')}
-              placeholder="All Classes"
-              maxLength={80}
-              value={formAudience}
-              onChange={(e) => setFormAudience(e.target.value)}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <VFInput
-              type="date"
+            <VFDatePicker
               required
               label={tr('Start Date', 'प्रारंभ तिथि')}
               value={formStartDate}
               onChange={(e) => {
-                setFormStartDate(e.target.value);
-                if (formEndDate < e.target.value) setFormEndDate(e.target.value);
+                const next = e.target.value;
+                setFormStartDate(next);
+                if (!formEndDate || formEndDate < next) setFormEndDate(next);
               }}
             />
-            <VFInput
-              type="date"
+            <VFDatePicker
               required
               label={tr('End Date', 'अंतिम तिथि')}
               value={formEndDate}
@@ -914,27 +1039,52 @@ export default function CalendarPage() {
           </div>
 
           <VFInput
-            label={tr('Venue / Note', 'स्थान')}
-            placeholder={tr('e.g. Campus Closed / Main Auditorium', 'जैसे: विद्यालय बंद / मुख्य सभागार')}
-            maxLength={120}
-            value={formVenue}
-            onChange={(e) => setFormVenue(e.target.value)}
+            required
+            label={tr('What is on this date? (Title)', 'इस दिन क्या है? (शीर्षक)')}
+            placeholder={tr('e.g. Diwali Break / Unit Test / Sports Day', 'जैसे: दिवाली अवकाश / यूनिट टेस्ट / खेल दिवस')}
+            maxLength={180}
+            value={formTitle}
+            onChange={(e) => setFormTitle(e.target.value)}
           />
 
-          <div className="p-3 rounded-[4px] border border-border bg-white">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <VFSelect
+              label={tr('Category', 'श्रेणी')}
+              value={formCategory}
+              onChange={(e) => {
+                const cat = String(e.target.value);
+                setFormCategory(cat);
+                if (!editingEvent) {
+                  setFormIsHoliday(cat === 'Holiday' || cat === 'Vacation');
+                } else if (cat === 'Holiday' || cat === 'Vacation') {
+                  setFormIsHoliday(true);
+                }
+              }}
+              options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+            />
+            <VFInput
+              label={tr('Venue / Note', 'स्थान')}
+              placeholder={tr('e.g. Campus Closed / Main Auditorium', 'जैसे: विद्यालय बंद / मुख्य सभागार')}
+              maxLength={120}
+              value={formVenue}
+              onChange={(e) => setFormVenue(e.target.value)}
+            />
+          </div>
+
+          <div className="p-3 rounded-[4px] border border-border bg-muted/20">
             <VFCheckbox
               checked={formIsHoliday}
               onChange={(e) => setFormIsHoliday(e.target.checked)}
-              label={tr('Mark as official school holiday (non-working day)', 'आधिकारिक विद्यालय अवकाश (गैर-कार्य दिवस) चिह्नित करें')}
+              label={tr('Official school holiday (non-working day)', 'आधिकारिक विद्यालय अवकाश (गैर-कार्य दिवस)')}
             />
           </div>
 
           <VFTextarea
-            label={tr('Description (Optional)', 'विवरण (वैकल्पिक)')}
+            label={tr('Details / Instructions (Optional)', 'विवरण (वैकल्पिक)')}
             rows={3}
             value={formDescription}
             onChange={(e) => setFormDescription(e.target.value)}
-            placeholder={tr('Additional details for staff and families...', 'स्टाफ और अभिभावकों के लिए अतिरिक्त जानकारी...')}
+            placeholder={tr('Schedule details for teachers, students, and parents...', 'शिक्षकों, छात्रों और अभिभावकों के लिए विवरण...')}
           />
         </form>
       </VFDrawer>
@@ -951,8 +1101,8 @@ export default function CalendarPage() {
         description={
           deleteTarget
             ? tr(
-                `Remove "${deleteTarget.title}" (${deleteTarget.start_date}) from the yearly calendar.`,
-                `वार्षिक कैलेंडर से "${deleteTarget.title}" (${deleteTarget.start_date}) हटाएँ।`,
+                `Remove "${deleteTarget.title}" (${formatReadableDate(deleteTarget.start_date, hi)}) from the yearly calendar.`,
+                `वार्षिक कैलेंडर से "${deleteTarget.title}" (${formatReadableDate(deleteTarget.start_date, hi)}) हटाएँ।`,
               )
             : ''
         }
