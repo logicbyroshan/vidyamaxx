@@ -369,8 +369,8 @@ function Inbox({
 
         <VFCard className="h-full min-h-0 flex flex-col overflow-hidden" bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden">
           {active ? (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5 shrink-0">
                 <div>
                   <h2 className="text-base font-bold text-foreground">{active.subject}</h2>
                   {admin && (
@@ -383,7 +383,7 @@ function Inbox({
               </div>
 
               <div
-                className="max-h-[28rem] space-y-3 overflow-y-auto pr-1"
+                className="flex-1 min-h-0 space-y-3 overflow-y-auto no-scrollbar pr-1"
                 aria-live="polite"
               >
                 {conversation.isPending && (
@@ -423,7 +423,7 @@ function Inbox({
 
               <form
                 noValidate
-                className="space-y-2 border-t border-border pt-3"
+                className="space-y-2 border-t border-border pt-3 shrink-0"
                 onSubmit={handleSendReply}
               >
                 <VFTextarea
@@ -447,6 +447,8 @@ function Inbox({
                 <div className="flex justify-end">
                   <VFButton
                     type="submit"
+                    size="sm"
+                    className="rounded-[4px] font-bold"
                     isLoading={send.isPending}
                     leftIcon={<Send className="h-3.5 w-3.5" />}
                   >

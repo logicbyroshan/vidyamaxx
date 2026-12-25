@@ -7,18 +7,27 @@ import {
   VFButton,
   VFCard,
   VFConfirmDialog,
+  VFDatePicker,
   VFDrawer,
+  VFEmptyState,
+  VFInput,
+  VFLoadingTable,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
   VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
+  VFTabs,
 } from '@vidyafloww/ui';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
 const base = '/operations/library/';
-const fieldClass = 'h-9 rounded-[4px] border border-border bg-background px-2 text-sm';
 const localDate = new Intl.DateTimeFormat('sv-SE');
 const sections = ['search', 'loans', 'holds', 'fines'] as const;
 type Section = (typeof sections)[number];
@@ -67,12 +76,7 @@ function endpoint({ action, row }: Selection) {
 }
 
 function Field({ label, name, ...props }: React.ComponentProps<'input'> & { label: string }) {
-  return (
-    <label className="grid gap-1 text-sm font-medium">
-      {label}
-      <input className={fieldClass} name={name} {...props} />
-    </label>
-  );
+  return <VFInput label={label} name={name} {...props} />;
 }
 
 export default function Library() {
@@ -93,6 +97,8 @@ function LibraryRegister({ scope }: { scope: string }) {
   const [search, setSearch] = useState('');
   const query = useDebounce(search.trim());
   const [selection, setSelection] = useState<Selection>();
+  const [dueDate, setDueDate] = useState('');
+  const [dueDateError, setDueDateError] = useState<string | null>(null);
   const queryKey = ['library-register', scope];
   const records = useQuery({
     queryKey: [...queryKey, section, query],
@@ -150,15 +156,23 @@ function LibraryRegister({ scope }: { scope: string }) {
   const close = () => {
     if (update.isPending) return;
     update.reset();
+    setDueDate('');
+    setDueDateError(null);
     setSelection(undefined);
   };
   const open = (action: Action, row?: Row) => {
     update.reset();
+    setDueDate('');
+    setDueDateError(null);
     setSelection({ action, row });
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selection) return;
+    if (selection.action === 'issue' && !dueDate) {
+      setDueDateError(tr('Due date is required.', 'वापसी की तारीख आवश्यक है।'));
+      return;
+    }
     const values = Object.fromEntries(new FormData(event.currentTarget));
     const payload = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== ''));
     if (selection.action === 'hold' || selection.action === 'issue')
@@ -250,24 +264,21 @@ function LibraryRegister({ scope }: { scope: string }) {
     );
 
   return (
-    <VFPageContainer>
+    <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        <div className="flex gap-1" aria-label={tr('Library registers', 'पुस्तकालय रजिस्टर')}>
-          {sections.map((item) => (
-            <VFButton
-              key={item}
-              size="sm"
-              variant={section === item ? 'primary' : 'ghost'}
-              aria-pressed={section === item}
-              onClick={() => {
-                setSection(item);
-                setSearch('');
-              }}
-            >
-              {tabs[item]}
-            </VFButton>
-          ))}
-        </div>
+        <VFTabs
+          variant="pills"
+          aria-label={tr('Library registers', 'पुस्तकालय रजिस्टर')}
+          activeTabId={section}
+          onTabChange={(id) => {
+            setSection(id as Section);
+            setSearch('');
+          }}
+          items={sections.map((item) => ({
+            id: item,
+            label: tabs[item],
+          }))}
+        />
         <div className="ml-auto flex items-center gap-2">
           <VFSearchBar
             size="sm"
@@ -288,49 +299,62 @@ function LibraryRegister({ scope }: { scope: string }) {
           )}
         </div>
       </VFPageToolbar>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-        <VFCard className="overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto no-scrollbar">
+        <VFCard bodyClassName="p-0" className="overflow-hidden">
           {records.isError ? (
-            <div role="alert" className="flex items-center gap-3 p-4 text-sm">
-              {tr('Library records could not be loaded.', 'पुस्तकालय रिकॉर्ड लोड नहीं हुए।')}
-              <VFButton size="sm" variant="outline" onClick={() => void records.refetch()}>
-                {tr('Retry', 'फिर प्रयास करें')}
-              </VFButton>
+            <div role="alert" className="p-4">
+              <VFEmptyState
+                compact
+                title={tr('Library records could not be loaded.', 'पुस्तकालय रिकॉर्ड लोड नहीं हुए।')}
+                description={tr('Check your connection and try again.', 'अपना कनेक्शन जाँचें और फिर प्रयास करें।')}
+                primaryAction={{
+                  label: tr('Retry', 'फिर प्रयास करें'),
+                  onClick: () => void records.refetch(),
+                }}
+              />
             </div>
-          ) : records.isPending || !records.data?.length ? (
-            <p role="status" className="p-4 text-sm text-muted-foreground">
-              {records.isPending
-                ? tr('Loading library records…', 'पुस्तकालय रिकॉर्ड लोड हो रहे हैं…')
-                : tr('No matching records.', 'कोई मेल खाता रिकॉर्ड नहीं मिला।')}
-            </p>
+          ) : records.isPending ? (
+            <VFLoadingTable
+              className="border-0 rounded-none"
+              rows={5}
+              cols={headers[section].length + (showActions ? 1 : 0)}
+            />
+          ) : !records.data?.length ? (
+            <div className="p-4">
+              <VFEmptyState
+                title={tr('No matching records.', 'कोई मेल खाता रिकॉर्ड नहीं मिला।')}
+                description={tr(
+                  'Records for this library register will appear here.',
+                  'इस पुस्तकालय रजिस्टर के रिकॉर्ड यहाँ दिखाई देंगे।',
+                )}
+              />
+            </div>
           ) : (
-            <VFTable>
-              <thead>
-                <tr className="border-b bg-muted/30">
+            <VFTable containerClassName="border-0 rounded-none">
+              <VFTableHead>
+                <VFTableRow>
                   {headers[section].map((title) => (
-                    <th key={title} scope="col" className="px-3 py-2 text-left">
+                    <VFTableHeaderCell key={title} scope="col">
                       {title}
-                    </th>
+                    </VFTableHeaderCell>
                   ))}
                   {showActions && (
-                    <th scope="col" className="px-3 py-2 text-right">
+                    <VFTableHeaderCell scope="col" align="right">
                       {tr('Actions', 'कार्रवाई')}
-                    </th>
+                    </VFTableHeaderCell>
                   )}
-                </tr>
-              </thead>
-              <tbody>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
                 {records.data.map((row) => (
-                  <tr key={row.id} className="border-b last:border-0">
+                  <VFTableRow key={row.id}>
                     {cells(row).map((value, index) => (
-                      <td key={index} className="px-3 py-2">
-                        {value}
-                      </td>
+                      <VFTableCell key={index}>{value}</VFTableCell>
                     ))}
-                    {showActions && <td className="px-3 py-2 text-right">{buttons(row)}</td>}
-                  </tr>
+                    {showActions && <VFTableCell align="right">{buttons(row)}</VFTableCell>}
+                  </VFTableRow>
                 ))}
-              </tbody>
+              </VFTableBody>
             </VFTable>
           )}
         </VFCard>
@@ -416,12 +440,19 @@ function LibraryRegister({ scope }: { scope: string }) {
                 />
               )}
               {['issue', 'renew', 'fulfill'].includes(selection.action) && (
-                <Field
-                  name="due_date"
-                  label={dateLabel}
-                  type="date"
-                  required={selection.action === 'issue'}
-                />
+                <div>
+                  <VFDatePicker
+                    label={dateLabel}
+                    required={selection.action === 'issue'}
+                    value={dueDate}
+                    error={dueDateError ?? undefined}
+                    onChange={(e) => {
+                      setDueDate(e.target.value);
+                      setDueDateError(null);
+                    }}
+                  />
+                  <input type="hidden" name="due_date" value={dueDate} />
+                </div>
               )}
               {selection.action === 'pay' && (
                 <Field

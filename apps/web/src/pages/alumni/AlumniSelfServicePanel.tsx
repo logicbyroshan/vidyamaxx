@@ -11,6 +11,7 @@ import {
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
+  VFTabs,
   type ColumnDef,
 } from '@vidyafloww/ui';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
@@ -295,30 +296,18 @@ export function AlumniSelfServicePanel({
       <VFPageToolbar>
         <div className="flex min-w-0 items-center gap-2">
           {selector}
-          <div className="flex items-center gap-1 rounded-[4px] border border-border bg-muted/40 p-0.5">
-            <VFButton
-              size="sm"
-              variant={tab === 'jobs' ? 'primary' : 'ghost'}
-              className="rounded-[4px]"
-              onClick={() => {
-                setSearch('');
-                setTab('jobs');
-              }}
-            >
-              {t('Open jobs', 'खुली नौकरियाँ')}
-            </VFButton>
-            <VFButton
-              size="sm"
-              variant={tab === 'applications' ? 'primary' : 'ghost'}
-              className="rounded-[4px]"
-              onClick={() => {
-                setSearch('');
-                setTab('applications');
-              }}
-            >
-              {t('My applications', 'मेरे आवेदन')}
-            </VFButton>
-          </div>
+          <VFTabs
+            variant="pills"
+            activeTabId={tab}
+            onTabChange={(id) => {
+              setSearch('');
+              setTab(id as 'jobs' | 'applications');
+            }}
+            items={[
+              { id: 'jobs', label: t('Open jobs', 'खुली नौकरियाँ') },
+              { id: 'applications', label: t('My applications', 'मेरे आवेदन') },
+            ]}
+          />
           <VFSearchBar
             size="sm"
             value={search}

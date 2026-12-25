@@ -491,14 +491,16 @@ function HomeworkPage() {
           {activeTab === 'review' && detailHW && (
             <>
               <div className="h-4 w-[1px] bg-border/80" />
-              <button
+              <VFButton
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setDetailHW(null)}
-                className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
+                className="h-7 px-2 text-xs font-bold text-muted-foreground hover:text-foreground"
+                leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
                 {isHindi ? 'सभी होमवर्क' : 'All Homework'}
-              </button>
+              </VFButton>
               <span className="text-muted-foreground text-xs">›</span>
               <span className="text-xs font-mono font-bold text-foreground">{detailHW.code}</span>
             </>
@@ -898,17 +900,17 @@ function HomeworkPage() {
           ) : (
             <VFTable
               className="w-full text-xs border-0 rounded-none"
-              containerClassName="border-0 rounded-none flex-1 min-h-0 overflow-y-auto no-scrollbar"
+              containerClassName="border-0 rounded-none flex-1 min-h-0 overflow-auto no-scrollbar"
             >
-              <VFTableHead className="bg-slate-100 sticky top-0 z-10">
+              <VFTableHead>
                 <VFTableRow>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-28 text-center" align="center">Code</VFTableHeaderCell>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground">Homework</VFTableHeaderCell>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-28 text-center" align="center">Class</VFTableHeaderCell>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-28 text-center" align="center">Due</VFTableHeaderCell>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-32 text-center" align="center">Submitted</VFTableHeaderCell>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-24 text-center" align="center">Status</VFTableHeaderCell>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-20 text-center" align="center">Action</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-28" align="center">Code</VFTableHeaderCell>
+                  <VFTableHeaderCell>Homework</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-28" align="center">Class</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-28" align="center">Due</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-32" align="center">Submitted</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-24" align="center">Status</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-20" align="center">Action</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
@@ -1003,16 +1005,16 @@ function HomeworkPage() {
 
           <VFCard
             className="bg-white border-border/80 flex-1 min-h-0 flex flex-col overflow-hidden"
-            bodyClassName="p-0 flex-1 min-h-0 overflow-auto no-scrollbar"
+            bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
           >
             <VFTable className="w-full text-xs border-0 rounded-none" containerClassName="border-0 rounded-none flex-1 min-h-0">
-              <VFTableHead className="bg-slate-100 sticky top-0 z-10">
+              <VFTableHead>
                 <VFTableRow>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-16 text-center" align="center">Roll</VFTableHeaderCell>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground">Student</VFTableHeaderCell>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground w-44">Submitted At</VFTableHeaderCell>
-                  <VFTableHeaderCell className="py-2.5 px-3 text-xs font-bold text-muted-foreground">File</VFTableHeaderCell>
-                  <VFTableHeaderCell className="py-2.5 px-4 text-xs font-bold text-muted-foreground w-24 text-center" align="center">Status</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-16" align="center">Roll</VFTableHeaderCell>
+                  <VFTableHeaderCell>Student</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-44">Submitted At</VFTableHeaderCell>
+                  <VFTableHeaderCell>File</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-24" align="center">Status</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>

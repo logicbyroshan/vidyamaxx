@@ -17,6 +17,8 @@ import {
   VFDrawer,
   VFTextarea,
   VFTabs,
+  VFCheckbox,
+  VFConfirmDialog,
 } from '@vidyafloww/ui';
 import {
   BookOpen,
@@ -28,7 +30,6 @@ import {
   Edit2,
   Trash2,
   Calendar,
-  X,
   UserCheck,
   ClipboardCheck,
   Users,
@@ -1257,6 +1258,8 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   // ─── 3. ACADEMIC MILESTONES STATE & DRAWER ─────────────────────────────────
   const [milestones, setMilestones] = React.useState<AcademicMilestone[]>(DEFAULT_MILESTONES);
   const [isMilestoneDrawerOpen, setIsMilestoneDrawerOpen] = React.useState(false);
+  const [deleteSubjectTarget, setDeleteSubjectTarget] = React.useState<{ code: string; name: string } | null>(null);
+  const [deleteMilestoneTarget, setDeleteMilestoneTarget] = React.useState<{ id: string; title: string } | null>(null);
 
   // Sync classes & milestones from Django backend API (/api/v1/academics/)
   React.useEffect(() => {
@@ -1907,22 +1910,26 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             className: 'w-24 text-center',
             cell: (r: ClassSubject) => (
               <div className="flex items-center gap-1.5 justify-center">
-                <button
+                <VFButton
                   type="button"
+                  size="icon"
+                  variant="outline"
                   onClick={() => handleOpenEditSubject(r)}
-                  className="p-1.5 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 hover:border-slate-400 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+                  className="h-7 w-7 rounded-[4px]"
                   title={isHindi ? 'सब्जेक्ट डिटेल्स एडिट करें' : 'Edit Subject'}
                 >
-                  <Edit2 className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
-                </button>
-                <button
+                  <Edit2 className="h-3.5 w-3.5 text-muted-foreground" />
+                </VFButton>
+                <VFButton
                   type="button"
-                  onClick={() => handleDeleteSubject(r.code, r.name)}
-                  className="p-1.5 rounded-[3px] bg-white hover:bg-rose-50 border border-border/80 hover:border-rose-300 text-muted-foreground hover:text-rose-700 transition-all cursor-pointer"
+                  size="icon"
+                  variant="outline"
+                  onClick={() => setDeleteSubjectTarget({ code: r.code, name: r.name })}
+                  className="h-7 w-7 rounded-[4px] hover:border-rose-300 hover:bg-rose-50"
                   title={isHindi ? 'सब्जेक्ट डिलीट करें' : 'Delete Subject'}
                 >
                   <Trash2 className="h-3.5 w-3.5 text-rose-700" />
-                </button>
+                </VFButton>
               </div>
             ),
           },
@@ -2306,14 +2313,16 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             className="bg-white border-border/80 md:col-span-2 rounded-[4px]"
             actions={
               !isTeacher ? (
-                <button
+                <VFButton
                   type="button"
+                  size="sm"
+                  variant="outline"
                   onClick={handleOpenClassDetailsDrawer}
-                  className="px-2.5 py-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-7 px-2.5 text-xs font-bold rounded-[4px]"
+                  leftIcon={<UserCheck className="h-3.5 w-3.5 text-muted-foreground" />}
                 >
-                  <UserCheck className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span>{isHindi ? 'एडिट करें' : 'Edit Class'}</span>
-                </button>
+                  {isHindi ? 'एडिट करें' : 'Edit Class'}
+                </VFButton>
               ) : undefined
             }
           >
@@ -2387,14 +2396,16 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                                 </div>
                               </div>
                               {!isTeacher && (
-                                <button
+                                <VFButton
                                   type="button"
+                                  size="icon"
+                                  variant="outline"
                                   onClick={() => handleOpenEditSubject(sub)}
-                                  className="p-1 rounded-[3px] bg-white hover:bg-slate-100 border border-border/60 text-muted-foreground hover:text-foreground opacity-80 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                                  className="h-7 w-7 rounded-[4px] opacity-80 group-hover:opacity-100 shrink-0"
                                   title={isHindi ? 'एडिट करें' : 'Edit Subject'}
                                 >
-                                  <Edit2 className="h-3 w-3 text-muted-foreground hover:text-foreground" />
-                                </button>
+                                  <Edit2 className="h-3 w-3 text-muted-foreground" />
+                                </VFButton>
                               )}
                             </div>
                           );
@@ -2505,22 +2516,26 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                     {/* Card Actions: Edit & Delete (Admin/School only) */}
                     {!isTeacher && (
                       <div className="flex justify-end gap-1.5 pt-1.5 border-t border-border/50">
-                        <button
+                        <VFButton
                           type="button"
+                          size="icon"
+                          variant="outline"
                           onClick={() => handleOpenEditMilestone(ms)}
-                          className="p-1 rounded-[3px] bg-white hover:bg-slate-200 border border-border/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                          className="h-7 w-7 rounded-[4px]"
                           title={isHindi ? 'माइलस्टोन एडिट करें' : 'Edit Milestone'}
                         >
-                          <Edit2 className="h-3 w-3 text-muted-foreground hover:text-foreground" />
-                        </button>
-                        <button
+                          <Edit2 className="h-3 w-3 text-muted-foreground" />
+                        </VFButton>
+                        <VFButton
                           type="button"
-                          onClick={() => handleDeleteMilestone(ms.id, ms.title)}
-                          className="p-1 rounded-[3px] bg-slate-100 hover:bg-rose-50 border border-border/60 text-muted-foreground hover:text-rose-700 transition-colors cursor-pointer"
+                          size="icon"
+                          variant="outline"
+                          onClick={() => setDeleteMilestoneTarget({ id: ms.id, title: ms.title })}
+                          className="h-7 w-7 rounded-[4px] hover:border-rose-300 hover:bg-rose-50"
                           title={isHindi ? 'माइलस्टोन डिलीट करें' : 'Delete Milestone'}
                         >
                           <Trash2 className="h-3 w-3 text-rose-700" />
-                        </button>
+                        </VFButton>
                       </div>
                     )}
                   </div>
@@ -2707,15 +2722,6 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         }
         className="max-w-xl bg-slate-50 border-l border-border/90"
         bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
-        headerActions={
-          <button
-            onClick={() => setIsSubjectDrawerOpen(false)}
-            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
-            title="Close Drawer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        }
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -2746,68 +2752,58 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               {isHindi ? 'सब्जेक्ट डिटेल्स' : 'Subject Details'}
             </h4>
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">{isHindi ? 'नेम *' : 'Name *'}</label>
+            <VFInput
+              label={isHindi ? 'नेम' : 'Name'}
+              required
+              placeholder="e.g. Mathematics Standard, Science"
+              value={subjectForm.name}
+              onChange={(e) => setSubjectForm({ ...subjectForm, name: e.target.value })}
+              className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
+            />
+
+            <div className="grid grid-cols-2 gap-3">
               <VFInput
+                label={isHindi ? 'कोड' : 'Code'}
                 required
-                placeholder="e.g. Mathematics Standard, Science"
-                value={subjectForm.name}
-                onChange={(e) => setSubjectForm({ ...subjectForm, name: e.target.value })}
-                className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
+                placeholder={`SUB-${selectedClassId.replace('Class ', '')}-MTH`}
+                value={subjectForm.code}
+                onChange={(e) => setSubjectForm({ ...subjectForm, code: e.target.value })}
+                className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
+              />
+              <VFInput
+                label={isHindi ? 'पीरियड्स *' : 'Periods/wk *'}
+                type="number"
+                min="1"
+                max="12"
+                value={String(subjectForm.weeklyPeriods)}
+                onChange={(e) => setSubjectForm({ ...subjectForm, weeklyPeriods: Number(e.target.value) })}
+                className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'कोड *' : 'Code *'}</label>
-                <VFInput
-                  required
-                  placeholder={`SUB-${selectedClassId.replace('Class ', '')}-MTH`}
-                  value={subjectForm.code}
-                  onChange={(e) => setSubjectForm({ ...subjectForm, code: e.target.value })}
-                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'पीरियड्स *' : 'Periods/wk *'}</label>
-                <VFInput
-                  type="number"
-                  min="1"
-                  max="12"
-                  value={String(subjectForm.weeklyPeriods)}
-                  onChange={(e) => setSubjectForm({ ...subjectForm, weeklyPeriods: Number(e.target.value) })}
-                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'श्रेणी' : 'Type'}</label>
-                <VFSelect
-                  value={subjectForm.type}
-                  onChange={(e) => setSubjectForm({ ...subjectForm, type: e.target.value as any })}
-                  options={[
-                    { label: 'Core Compulsory', value: 'Core Compulsory' },
-                    { label: 'Core Science', value: 'Core Science' },
-                    { label: 'Language & Comms', value: 'Language & Comms' },
-                    { label: 'Commerce Core', value: 'Commerce Core' },
-                    { label: 'Skill & IT', value: 'Skill & IT' },
-                    { label: 'Elective', value: 'Elective' },
-                    { label: 'Humanities Core', value: 'Humanities Core' },
-                  ]}
-                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'मेंटर' : 'Mentor'}</label>
-                <VFInput
-                  placeholder="e.g. Dr. Rajesh Sharma"
-                  value={subjectForm.teacherInCharge}
-                  onChange={(e) => setSubjectForm({ ...subjectForm, teacherInCharge: e.target.value })}
-                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
-                />
-              </div>
+              <VFSelect
+                label={isHindi ? 'श्रेणी' : 'Type'}
+                value={subjectForm.type}
+                onChange={(e) => setSubjectForm({ ...subjectForm, type: e.target.value as any })}
+                options={[
+                  { label: 'Core Compulsory', value: 'Core Compulsory' },
+                  { label: 'Core Science', value: 'Core Science' },
+                  { label: 'Language & Comms', value: 'Language & Comms' },
+                  { label: 'Commerce Core', value: 'Commerce Core' },
+                  { label: 'Skill & IT', value: 'Skill & IT' },
+                  { label: 'Elective', value: 'Elective' },
+                  { label: 'Humanities Core', value: 'Humanities Core' },
+                ]}
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
+              />
+              <VFInput
+                label={isHindi ? 'मेंटर' : 'Mentor'}
+                placeholder="e.g. Dr. Rajesh Sharma"
+                value={subjectForm.teacherInCharge}
+                onChange={(e) => setSubjectForm({ ...subjectForm, teacherInCharge: e.target.value })}
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
+              />
             </div>
           </div>
 
@@ -2818,33 +2814,27 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             </h4>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'थ्योरी' : 'Theory'}</label>
-                <VFInput
-                  type="number"
-                  value={String(subjectForm.theoryMarks)}
-                  onChange={(e) => setSubjectForm({ ...subjectForm, theoryMarks: Number(e.target.value) })}
-                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'इंटरनल' : 'Internal'}</label>
-                <VFInput
-                  type="number"
-                  value={String(subjectForm.internalMarks)}
-                  onChange={(e) => setSubjectForm({ ...subjectForm, internalMarks: Number(e.target.value) })}
-                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'चैप्टर्स' : 'Chapters'}</label>
-                <VFInput
-                  type="number"
-                  value={String(subjectForm.syllabusChapters)}
-                  onChange={(e) => setSubjectForm({ ...subjectForm, syllabusChapters: Number(e.target.value) })}
-                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
-                />
-              </div>
+              <VFInput
+                label={isHindi ? 'थ्योरी' : 'Theory'}
+                type="number"
+                value={String(subjectForm.theoryMarks)}
+                onChange={(e) => setSubjectForm({ ...subjectForm, theoryMarks: Number(e.target.value) })}
+                className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
+              />
+              <VFInput
+                label={isHindi ? 'इंटरनल' : 'Internal'}
+                type="number"
+                value={String(subjectForm.internalMarks)}
+                onChange={(e) => setSubjectForm({ ...subjectForm, internalMarks: Number(e.target.value) })}
+                className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
+              />
+              <VFInput
+                label={isHindi ? 'चैप्टर्स' : 'Chapters'}
+                type="number"
+                value={String(subjectForm.syllabusChapters)}
+                onChange={(e) => setSubjectForm({ ...subjectForm, syllabusChapters: Number(e.target.value) })}
+                className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
+              />
             </div>
 
             <div className="p-2.5 rounded-[4px] bg-slate-100 border border-border/70 flex items-center justify-between text-xs">
@@ -2875,15 +2865,6 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         description={isHindi ? 'क्लास मेंटर, रूम और कैपेसिटी।' : 'Class mentor, room and capacity.'}
         className="max-w-lg bg-slate-50 border-l border-border/90"
         bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
-        headerActions={
-          <button
-            onClick={() => setIsClassDetailsDrawerOpen(false)}
-            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
-            title="Close Drawer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        }
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -2913,27 +2894,23 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               {isHindi ? 'मेंटर & रूम' : 'Mentor & Room'}
             </h4>
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">{isHindi ? 'क्लास टीचर *' : 'Mentor *'}</label>
-              <VFInput
-                required
-                placeholder="e.g. Dr. Rajesh Sharma"
-                value={classDetailsForm.classMentor}
-                onChange={(e) => setClassDetailsForm({ ...classDetailsForm, classMentor: e.target.value })}
-                className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
-              />
-            </div>
+            <VFInput
+              label={isHindi ? 'क्लास टीचर' : 'Mentor'}
+              required
+              placeholder="e.g. Dr. Rajesh Sharma"
+              value={classDetailsForm.classMentor}
+              onChange={(e) => setClassDetailsForm({ ...classDetailsForm, classMentor: e.target.value })}
+              className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
+            />
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">{isHindi ? 'रूम *' : 'Room *'}</label>
-              <VFInput
-                required
-                placeholder="e.g. Room 201"
-                value={classDetailsForm.room}
-                onChange={(e) => setClassDetailsForm({ ...classDetailsForm, room: e.target.value })}
-                className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
-              />
-            </div>
+            <VFInput
+              label={isHindi ? 'रूम' : 'Room'}
+              required
+              placeholder="e.g. Room 201"
+              value={classDetailsForm.room}
+              onChange={(e) => setClassDetailsForm({ ...classDetailsForm, room: e.target.value })}
+              className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
+            />
           </div>
 
           <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-3">
@@ -2942,24 +2919,20 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             </h4>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'टोटल स्टूडेंट्स' : 'Students'}</label>
-                <VFInput
-                  type="number"
-                  value={String(classDetailsForm.totalStudents)}
-                  onChange={(e) => setClassDetailsForm({ ...classDetailsForm, totalStudents: Number(e.target.value) })}
-                  className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
-                />
-              </div>
+              <VFInput
+                label={isHindi ? 'टोटल स्टूडेंट्स' : 'Students'}
+                type="number"
+                value={String(classDetailsForm.totalStudents)}
+                onChange={(e) => setClassDetailsForm({ ...classDetailsForm, totalStudents: Number(e.target.value) })}
+                className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
+              />
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'स्टेज' : 'Stage'}</label>
-                <VFInput
-                  value={classDetailsForm.stage}
-                  onChange={(e) => setClassDetailsForm({ ...classDetailsForm, stage: e.target.value })}
-                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
-                />
-              </div>
+              <VFInput
+                label={isHindi ? 'स्टेज' : 'Stage'}
+                value={classDetailsForm.stage}
+                onChange={(e) => setClassDetailsForm({ ...classDetailsForm, stage: e.target.value })}
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
+              />
             </div>
           </div>
         </form>
@@ -2983,15 +2956,6 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         }
         className="max-w-xl bg-slate-50 border-l border-border/90"
         bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
-        headerActions={
-          <button
-            onClick={() => setIsMilestoneDrawerOpen(false)}
-            className="p-1.5 rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
-            title="Close Drawer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        }
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -3022,49 +2986,43 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               {isHindi ? 'माइलस्टोन डिटेल्स' : 'Milestone'}
             </h4>
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">{isHindi ? 'टाइटल *' : 'Title *'}</label>
-              <VFInput
-                required
-                placeholder="e.g. Term 1 Mid-Year Evaluation"
-                value={milestoneForm.title}
-                onChange={(e) => setMilestoneForm({ ...milestoneForm, title: e.target.value })}
-                className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
-              />
-            </div>
+            <VFInput
+              label={isHindi ? 'टाइटल' : 'Title'}
+              required
+              placeholder="e.g. Term 1 Mid-Year Evaluation"
+              value={milestoneForm.title}
+              onChange={(e) => setMilestoneForm({ ...milestoneForm, title: e.target.value })}
+              className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
+            />
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'टर्म' : 'Term'}</label>
-                <VFSelect
-                  value={milestoneForm.term}
-                  onChange={(e) => setMilestoneForm({ ...milestoneForm, term: String(e.target.value) })}
-                  options={[
-                    { label: 'Term 1 (Mid-Year)', value: 'Term 1' },
-                    { label: 'Term 2 (Final)', value: 'Term 2' },
-                    { label: 'Periodic Test 1', value: 'Periodic Test 1' },
-                    { label: 'Periodic Test 2', value: 'Periodic Test 2' },
-                    { label: 'Pre-Board Examination', value: 'Pre-Board' },
-                    { label: 'Final CBSE Board', value: 'Final Board' },
-                  ]}
-                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'टाइप' : 'Type'}</label>
-                <VFSelect
-                  value={milestoneForm.assessmentType}
-                  onChange={(e) => setMilestoneForm({ ...milestoneForm, assessmentType: e.target.value as any })}
-                  options={[
-                    { label: 'Mid-Term Exam', value: 'Mid-Term Exam' },
-                    { label: 'Periodic Test', value: 'Periodic Test' },
-                    { label: 'Pre-Board Exam', value: 'Pre-Board Exam' },
-                    { label: 'Final CBSE Board', value: 'Final CBSE Board' },
-                    { label: 'Internal Assessment & Practical', value: 'Internal Assessment & Practical' },
-                  ]}
-                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
-                />
-              </div>
+              <VFSelect
+                label={isHindi ? 'टर्म' : 'Term'}
+                value={milestoneForm.term}
+                onChange={(e) => setMilestoneForm({ ...milestoneForm, term: String(e.target.value) })}
+                options={[
+                  { label: 'Term 1 (Mid-Year)', value: 'Term 1' },
+                  { label: 'Term 2 (Final)', value: 'Term 2' },
+                  { label: 'Periodic Test 1', value: 'Periodic Test 1' },
+                  { label: 'Periodic Test 2', value: 'Periodic Test 2' },
+                  { label: 'Pre-Board Examination', value: 'Pre-Board' },
+                  { label: 'Final CBSE Board', value: 'Final Board' },
+                ]}
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
+              />
+              <VFSelect
+                label={isHindi ? 'टाइप' : 'Type'}
+                value={milestoneForm.assessmentType}
+                onChange={(e) => setMilestoneForm({ ...milestoneForm, assessmentType: e.target.value as any })}
+                options={[
+                  { label: 'Mid-Term Exam', value: 'Mid-Term Exam' },
+                  { label: 'Periodic Test', value: 'Periodic Test' },
+                  { label: 'Pre-Board Exam', value: 'Pre-Board Exam' },
+                  { label: 'Final CBSE Board', value: 'Final CBSE Board' },
+                  { label: 'Internal Assessment & Practical', value: 'Internal Assessment & Practical' },
+                ]}
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
+              />
             </div>
           </div>
 
@@ -3092,35 +3050,29 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'कवरेज (%):' : 'Coverage (%):'}</label>
-                <div className="flex items-center gap-2">
-                  <VFInput
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={String(milestoneForm.targetSyllabusCoverage)}
-                    onChange={(e) => setMilestoneForm({ ...milestoneForm, targetSyllabusCoverage: Number(e.target.value) })}
-                    className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
-                  />
-                  <span className="font-mono font-bold text-xs text-foreground">%</span>
-                </div>
-              </div>
+              <VFInput
+                label={isHindi ? 'कवरेज (%)' : 'Coverage (%)'}
+                type="number"
+                min="0"
+                max="100"
+                value={String(milestoneForm.targetSyllabusCoverage)}
+                onChange={(e) => setMilestoneForm({ ...milestoneForm, targetSyllabusCoverage: Number(e.target.value) })}
+                rightIcon={<span className="font-mono font-bold text-xs text-foreground">%</span>}
+                className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
+              />
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">{isHindi ? 'स्टेटस' : 'Status'}</label>
-                <VFSelect
-                  value={milestoneForm.status}
-                  onChange={(e) => setMilestoneForm({ ...milestoneForm, status: e.target.value as any })}
-                  options={[
-                    { label: 'Upcoming', value: 'Upcoming' },
-                    { label: 'In Progress', value: 'In Progress' },
-                    { label: 'Scheduled', value: 'Scheduled' },
-                    { label: 'Completed', value: 'Completed' },
-                  ]}
-                  className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
-                />
-              </div>
+              <VFSelect
+                label={isHindi ? 'स्टेटस' : 'Status'}
+                value={milestoneForm.status}
+                onChange={(e) => setMilestoneForm({ ...milestoneForm, status: e.target.value as any })}
+                options={[
+                  { label: 'Upcoming', value: 'Upcoming' },
+                  { label: 'In Progress', value: 'In Progress' },
+                  { label: 'Scheduled', value: 'Scheduled' },
+                  { label: 'Completed', value: 'Completed' },
+                ]}
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
+              />
             </div>
           </div>
 
@@ -3277,9 +3229,9 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                     key={ch.id}
                     className="flex items-center justify-between gap-2 p-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50"
                   >
-                    <label className={`flex items-center gap-2.5 min-w-0 flex-1 ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}>
-                      <input
-                        type="checkbox"
+                    <div className="min-w-0 flex-1">
+                      <VFCheckbox
+                        label={ch.title}
                         checked={ch.completed}
                         disabled={!canEdit || chapterSave.isPending}
                         onChange={() => {
@@ -3289,25 +3241,24 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                           );
                           persistChapters(syllabusTarget, next);
                         }}
-                        className="h-4 w-4 accent-emerald-600 rounded-sm shrink-0 disabled:opacity-60"
+                        className="accent-emerald-600"
                       />
-                      <span className={`text-xs font-semibold truncate ${ch.completed ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
-                        {ch.title}
-                      </span>
-                    </label>
+                    </div>
                     {canEdit && (
-                      <button
+                      <VFButton
                         type="button"
+                        size="icon"
+                        variant="outline"
                         disabled={chapterSave.isPending}
                         onClick={() => {
                           const next = chs.filter((item) => item.id !== ch.id);
                           persistChapters(syllabusTarget, next);
                         }}
-                        className="p-1 rounded-[3px] text-rose-700 hover:bg-rose-50 cursor-pointer shrink-0"
+                        className="h-7 w-7 rounded-[4px] hover:border-rose-300 hover:bg-rose-50 shrink-0"
                         title={isHindi ? 'हटाएँ' : 'Remove'}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        <Trash2 className="h-3.5 w-3.5 text-rose-700" />
+                      </VFButton>
                     )}
                   </div>
                 ))}
@@ -3316,6 +3267,50 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           );
         })()}
       </VFDrawer>
+
+      <VFConfirmDialog
+        isOpen={Boolean(deleteSubjectTarget)}
+        onClose={() => setDeleteSubjectTarget(null)}
+        onConfirm={() => {
+          if (deleteSubjectTarget) {
+            handleDeleteSubject(deleteSubjectTarget.code, deleteSubjectTarget.name);
+            setDeleteSubjectTarget(null);
+          }
+        }}
+        variant="danger"
+        title={isHindi ? 'सब्जेक्ट हटाएं?' : 'Remove Subject?'}
+        description={
+          deleteSubjectTarget
+            ? isHindi
+              ? `क्या आप वाकई "${deleteSubjectTarget.name}" (${deleteSubjectTarget.code}) को ${currentClassProfile.className} से हटाना चाहते हैं?`
+              : `Are you sure you want to remove "${deleteSubjectTarget.name}" (${deleteSubjectTarget.code}) from ${currentClassProfile.className}?`
+            : ''
+        }
+        confirmLabel={isHindi ? 'हटाएं' : 'Remove'}
+        cancelLabel={t('action.cancel')}
+      />
+
+      <VFConfirmDialog
+        isOpen={Boolean(deleteMilestoneTarget)}
+        onClose={() => setDeleteMilestoneTarget(null)}
+        onConfirm={() => {
+          if (deleteMilestoneTarget) {
+            handleDeleteMilestone(deleteMilestoneTarget.id, deleteMilestoneTarget.title);
+            setDeleteMilestoneTarget(null);
+          }
+        }}
+        variant="danger"
+        title={isHindi ? 'माइलस्टोन हटाएं?' : 'Delete Milestone?'}
+        description={
+          deleteMilestoneTarget
+            ? isHindi
+              ? `क्या आप वाकई माइलस्टोन "${deleteMilestoneTarget.title}" को हटाना चाहते हैं?`
+              : `Are you sure you want to delete milestone "${deleteMilestoneTarget.title}"?`
+            : ''
+        }
+        confirmLabel={isHindi ? 'हटाएं' : 'Delete'}
+        cancelLabel={t('action.cancel')}
+      />
     </VFPageContainer>
   );
 }

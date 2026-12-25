@@ -22,6 +22,7 @@ import {
   VFDrawer,
   VFEmptyState,
   VFInput,
+  VFLoadingTable,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
@@ -110,9 +111,6 @@ type PayrollRunDetailResponse = {
 };
 
 const PAYROLL_BASE = '/api/v1/staff/payroll/';
-
-const INPUT_CLASS =
-  'w-full h-9 border border-border bg-background rounded-[4px] px-3 text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20';
 
 const MONTHS: Array<{ value: number; en: string; hi: string }> = [
   { value: 1, en: 'January', hi: 'जनवरी' },
@@ -643,7 +641,7 @@ function PayrollLedger() {
   };
 
   return (
-    <VFPageContainer className="space-y-3">
+    <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
         <span className="text-xs text-muted-foreground">
           {runsQuery.isSuccess && t(
@@ -663,71 +661,75 @@ function PayrollLedger() {
         </VFButton>
       </VFPageToolbar>
 
-      {/* Status Feedback Banner */}
-      {feedback && !createOpen && (
-        <div
-          className={`flex items-center justify-between gap-3 rounded-[4px] border px-4 py-2.5 text-sm ${
-            feedback.type === 'error'
-              ? 'border-destructive/40 bg-destructive/10 text-destructive'
-              : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-          }`}
-        >
-          <span>{feedback.message}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-xs font-semibold underline cursor-pointer"
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+        {/* Status Feedback Banner */}
+        {feedback && !createOpen && (
+          <div
+            className={`flex items-center justify-between gap-3 rounded-[4px] border px-4 py-2.5 text-sm ${
+              feedback.type === 'error'
+                ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+            }`}
           >
-            {t('Dismiss', 'बंद करें')}
-          </button>
-        </div>
-      )}
+            <span>{feedback.message}</span>
+            <VFButton
+              type="button"
+              variant="link"
+              size="sm"
+              onClick={() => setFeedback(null)}
+              className="text-xs font-semibold shrink-0"
+            >
+              {t('Dismiss', 'बंद करें')}
+            </VFButton>
+          </div>
+        )}
 
-      {/* Query Error */}
-      {runsQuery.isError && (
-        <VFCard className="p-4 border-destructive/40">
-          <p className="text-sm text-destructive">
-            {getErrorMessage(
-              runsQuery.error,
-              t('Unable to load payroll runs.', 'वेतन रन लोड करने में असमर्थ।'),
-            )}
-          </p>
-        </VFCard>
-      )}
+        {/* Query Error */}
+        {runsQuery.isError && (
+          <VFCard className="p-4 border-destructive/40">
+            <p className="text-sm text-destructive">
+              {getErrorMessage(
+                runsQuery.error,
+                t('Unable to load payroll runs.', 'वेतन रन लोड करने में असमर्थ।'),
+              )}
+            </p>
+          </VFCard>
+        )}
 
-      {/* KPI Strip for Selected Run */}
-      {activeRun && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <VFStatCard
-            title={t('Staff Payslips', 'स्टाफ पेस्लिप')}
-            value={activeRun.total_staff_count}
-            icon={<Users className="h-4 w-4" />}
-            accentColor="blue"
-          />
-          <VFStatCard
-            title={t('Total Gross Earnings', 'कुल सकल आय')}
-            value={formatInr(activeRun.total_gross_inr)}
-            icon={<Wallet className="h-4 w-4" />}
-            accentColor="emerald"
-          />
-          <VFStatCard
-            title={t('Total Deductions', 'कुल कटौती')}
-            value={formatInr(activeRun.total_deductions_inr)}
-            icon={<FileText className="h-4 w-4" />}
-            accentColor="amber"
-          />
-          <VFStatCard
-            title={t('Total Net Payable', 'कुल शुद्ध देय')}
-            value={formatInr(activeRun.total_net_pay_inr)}
-            icon={<CheckCircle2 className="h-4 w-4" />}
-            accentColor="primary"
-          />
-        </div>
-      )}
+        {/* KPI Strip for Selected Run */}
+        {activeRun && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <VFStatCard
+              title={t('Staff Payslips', 'स्टाफ पेस्लिप')}
+              value={activeRun.total_staff_count}
+              icon={<Users className="h-4 w-4" />}
+              accentColor="blue"
+            />
+            <VFStatCard
+              title={t('Total Gross Earnings', 'कुल सकल आय')}
+              value={formatInr(activeRun.total_gross_inr)}
+              icon={<Wallet className="h-4 w-4" />}
+              accentColor="emerald"
+            />
+            <VFStatCard
+              title={t('Total Deductions', 'कुल कटौती')}
+              value={formatInr(activeRun.total_deductions_inr)}
+              icon={<FileText className="h-4 w-4" />}
+              accentColor="amber"
+            />
+            <VFStatCard
+              title={t('Total Net Payable', 'कुल शुद्ध देय')}
+              value={formatInr(activeRun.total_net_pay_inr)}
+              icon={<CheckCircle2 className="h-4 w-4" />}
+              accentColor="primary"
+            />
+          </div>
+        )}
 
-      {/* Payroll Runs Table */}
-      <VFCard className="p-4 space-y-3">
-        {(runsQuery.data ?? []).length === 0 ? (
+        {/* Payroll Runs Table */}
+        {runsQuery.isLoading ? (
+          <VFLoadingTable rows={4} cols={7} />
+        ) : (runsQuery.data ?? []).length === 0 ? (
           <VFEmptyState
             title={t('No payroll runs yet', 'अभी तक कोई वेतन रन नहीं')}
             description={t(
@@ -787,13 +789,12 @@ function PayrollLedger() {
             </VFTableBody>
           </VFTable>
         )}
-      </VFCard>
 
-      {/* Selected Run Workspace: Payslips List + Payslip Detail / Adjustments */}
-      {activeRun && (
-        <div className="grid grid-cols-12 gap-4 items-start">
-          {/* Left: Payslips Table */}
-          <VFCard className="col-span-7 p-4 space-y-4">
+        {/* Selected Run Workspace: Payslips List + Payslip Detail / Adjustments */}
+        {activeRun && (
+          <div className="grid grid-cols-12 gap-4 items-start">
+            {/* Left: Payslips Table */}
+            <VFCard className="col-span-12 lg:col-span-7 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -863,20 +864,23 @@ function PayrollLedger() {
 
               {isDraftRun && unaddedStaff.length > 0 && (
                 <div className="flex items-center gap-2 ml-auto">
-                  <select
+                  <VFSelect
+                    size="sm"
                     value={addStaffId}
-                    onChange={(e) => setAddStaffId(e.target.value)}
-                    className={`${INPUT_CLASS} w-52`}
-                  >
-                    <option value="">
-                      {t('Add branch staff...', 'शाखा स्टाफ जोड़ें...')}
-                    </option>
-                    {unaddedStaff.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.employee_code} · {s.full_name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(e) => setAddStaffId(String(e.target.value))}
+                    className="w-52"
+                    placeholder={t('Add branch staff...', 'शाखा स्टाफ जोड़ें...')}
+                    options={[
+                      {
+                        value: '',
+                        label: t('Add branch staff...', 'शाखा स्टाफ जोड़ें...'),
+                      },
+                      ...unaddedStaff.map((s) => ({
+                        value: s.id,
+                        label: `${s.employee_code} · ${s.full_name}`,
+                      })),
+                    ]}
+                  />
                   <VFButton
                     variant="outline"
                     size="sm"
@@ -946,7 +950,7 @@ function PayrollLedger() {
           </VFCard>
 
           {/* Right: Selected Payslip Breakdown & Manual Earnings/Deductions */}
-          <VFCard className="col-span-5 p-4 space-y-4">
+          <VFCard className="col-span-12 lg:col-span-5 p-4 space-y-4">
             {!selectedPayslip ? (
               <VFEmptyState
                 title={t('Select a payslip', 'एक पेस्लिप चुनें')}
@@ -1033,32 +1037,22 @@ function PayrollLedger() {
                       {t('Base Salary & Remarks', 'मूल वेतन एवं टिप्पणी')}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-[11px] text-muted-foreground mb-1">
-                          {t('Base Salary (INR)', 'मूल वेतन (₹)')}
-                        </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={editBaseSalary}
-                          onChange={(e) => setEditBaseSalary(e.target.value)}
-                          className={INPUT_CLASS}
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] text-muted-foreground mb-1">
-                          {t('Remarks', 'टिप्पणी')}
-                        </label>
-                        <input
-                          type="text"
-                          value={editRemarks}
-                          onChange={(e) => setEditRemarks(e.target.value)}
-                          placeholder={t('Optional ledger note', 'वैकल्पिक टिप्पणी')}
-                          className={INPUT_CLASS}
-                        />
-                      </div>
+                      <VFInput
+                        label={t('Base Salary (INR)', 'मूल वेतन (₹)')}
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={editBaseSalary}
+                        onChange={(e) => setEditBaseSalary(e.target.value)}
+                        required
+                      />
+                      <VFInput
+                        label={t('Remarks', 'टिप्पणी')}
+                        type="text"
+                        value={editRemarks}
+                        onChange={(e) => setEditRemarks(e.target.value)}
+                        placeholder={t('Optional ledger note', 'वैकल्पिक टिप्पणी')}
+                      />
                     </div>
                     <div className="flex justify-end">
                       <VFButton
@@ -1167,65 +1161,46 @@ function PayrollLedger() {
                       {t('Add Manual Adjustment', 'मैनुअल समायोजन जोड़ें')}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-[11px] text-muted-foreground mb-1">
-                          {t('Type', 'प्रकार')}
-                        </label>
-                        <select
-                          value={itemType}
-                          onChange={(e) =>
-                            setItemType(e.target.value as 'EARNING' | 'DEDUCTION')
-                          }
-                          className={INPUT_CLASS}
-                        >
-                          <option value="EARNING">{t('Earning (+)', 'आय (+)')}</option>
-                          <option value="DEDUCTION">{t('Deduction (-)', 'कटौती (-)')}</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-[11px] text-muted-foreground mb-1">
-                          {t('Amount (INR)', 'राशि (₹)')}
-                        </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          value={itemAmount}
-                          onChange={(e) => setItemAmount(e.target.value)}
-                          placeholder="0.00"
-                          className={INPUT_CLASS}
-                          required
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-muted-foreground mb-1">
-                        {t('Label', 'विवरण')}
-                      </label>
-                      <input
-                        type="text"
-                        value={itemLabel}
-                        onChange={(e) => setItemLabel(e.target.value)}
-                        placeholder={t(
-                          'e.g. HRA Allowance, PF, Leave Deduction',
-                          'उदा. आवास भत्ता, पीएफ, अवकाश कटौती',
-                        )}
-                        className={INPUT_CLASS}
+                      <VFSelect
+                        label={t('Type', 'प्रकार')}
+                        value={itemType}
+                        onChange={(e) =>
+                          setItemType(String(e.target.value) as 'EARNING' | 'DEDUCTION')
+                        }
+                        options={[
+                          { value: 'EARNING', label: t('Earning (+)', 'आय (+)') },
+                          { value: 'DEDUCTION', label: t('Deduction (-)', 'कटौती (-)') },
+                        ]}
+                      />
+                      <VFInput
+                        label={t('Amount (INR)', 'राशि (₹)')}
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        value={itemAmount}
+                        onChange={(e) => setItemAmount(e.target.value)}
+                        placeholder="0.00"
                         required
                       />
                     </div>
-                    <div>
-                      <label className="block text-[11px] text-muted-foreground mb-1">
-                        {t('Notes (Optional)', 'टिप्पणी (वैकल्पिक)')}
-                      </label>
-                      <input
-                        type="text"
-                        value={itemNotes}
-                        onChange={(e) => setItemNotes(e.target.value)}
-                        placeholder={t('Reference or reason', 'संदर्भ या कारण')}
-                        className={INPUT_CLASS}
-                      />
-                    </div>
+                    <VFInput
+                      label={t('Label', 'विवरण')}
+                      type="text"
+                      value={itemLabel}
+                      onChange={(e) => setItemLabel(e.target.value)}
+                      placeholder={t(
+                        'e.g. HRA Allowance, PF, Leave Deduction',
+                        'उदा. आवास भत्ता, पीएफ, अवकाश कटौती',
+                      )}
+                      required
+                    />
+                    <VFInput
+                      label={t('Notes (Optional)', 'टिप्पणी (वैकल्पिक)')}
+                      type="text"
+                      value={itemNotes}
+                      onChange={(e) => setItemNotes(e.target.value)}
+                      placeholder={t('Reference or reason', 'संदर्भ या कारण')}
+                    />
                     <VFButton
                       type="submit"
                       variant="primary"
@@ -1243,6 +1218,7 @@ function PayrollLedger() {
           </VFCard>
         </div>
       )}
+      </div>
 
       <VFDrawer
         isOpen={createOpen}

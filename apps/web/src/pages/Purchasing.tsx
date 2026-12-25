@@ -8,6 +8,7 @@ import {
   VFConfirmDialog,
   VFDrawer,
   VFEmptyState,
+  VFInput,
   VFLoadingTable,
   VFPageContainer,
   VFPageToolbar,
@@ -16,7 +17,9 @@ import {
   VFStatCard,
   VFTable,
   VFTableBody,
+  VFTableCell,
   VFTableHead,
+  VFTableHeaderCell,
   VFTableRow,
   VFTabs,
 } from '@vidyafloww/ui';
@@ -36,7 +39,7 @@ import { useTranslation } from '../hooks/useTranslation';
 import { StockIssuesTab } from './inventory/StockIssuesTab';
 import { AssetMaintenanceTab } from './inventory/AssetMaintenanceTab';
 import { DisposalsTab } from './inventory/DisposalsTab';
-import { FIELD_CLASS, StockOption, formatInr } from './inventory/types';
+import { StockOption, formatInr } from './inventory/types';
 
 interface Order {
   id: string;
@@ -290,22 +293,24 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
           </p>
         )}
 
-        <VFCard>
+        <VFCard bodyClassName="p-0">
           {orders.isLoading ? (
-            <VFLoadingTable rows={5} cols={5} />
+            <VFLoadingTable className="border-0 rounded-none" rows={5} cols={5} />
           ) : !rows.length && orders.isSuccess ? (
-            <VFEmptyState
-              icon={<ShoppingCart size={22} />}
-              title={t('No orders found.', 'कोई आदेश नहीं मिला।')}
-              description={t(
-                'Create a new purchase order to replenish consumable inventory.',
-                'उपभोज्य स्टॉक की पूर्ति के लिए नया खरीद आदेश बनाएँ।',
-              )}
-            />
+            <div className="p-4">
+              <VFEmptyState
+                icon={<ShoppingCart size={22} />}
+                title={t('No orders found.', 'कोई आदेश नहीं मिला।')}
+                description={t(
+                  'Create a new purchase order to replenish consumable inventory.',
+                  'उपभोज्य स्टॉक की पूर्ति के लिए नया खरीद आदेश बनाएँ।',
+                )}
+              />
+            </div>
           ) : (
-            <VFTable>
+            <VFTable containerClassName="border-0 rounded-none">
               <VFTableHead>
-                <tr>
+                <VFTableRow>
                   {[
                     t('Order', 'आदेश'),
                     t('Item', 'सामग्री'),
@@ -313,11 +318,9 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
                     t('Received', 'प्राप्त'),
                     t('Delivery', 'आपूर्ति'),
                   ].map((title) => (
-                    <th key={title} className="p-3 text-left">
-                      {title}
-                    </th>
+                    <VFTableHeaderCell key={title}>{title}</VFTableHeaderCell>
                   ))}
-                </tr>
+                </VFTableRow>
               </VFTableHead>
               <VFTableBody>
                 {rows.map((row) => {
@@ -325,17 +328,17 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
                   const path = `${row.id}/`;
                   return (
                     <VFTableRow key={row.id}>
-                      <td className="p-3">
+                      <VFTableCell>
                         <strong className="font-mono">{row.reference}</strong>
                         <div className="text-xs text-muted-foreground">{row.supplier}</div>
-                      </td>
-                      <td className="p-3">
+                      </VFTableCell>
+                      <VFTableCell>
                         {stock.find((s) => s.id === row.item)?.item_name ?? '—'}
-                      </td>
-                      <td className="p-3 font-semibold">
+                      </VFTableCell>
+                      <VFTableCell className="font-semibold">
                         {formatInr(row.quantity * Number(row.unit_price), locale)}
-                      </td>
-                      <td className="p-3">
+                      </VFTableCell>
+                      <VFTableCell>
                         <details>
                           <summary className="cursor-pointer font-medium">
                             {row.received} / {row.quantity}
@@ -348,8 +351,8 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
                             ))}
                           </div>
                         </details>
-                      </td>
-                      <td className="p-3">
+                      </VFTableCell>
+                      <VFTableCell>
                         {row.cancelled ? (
                           <VFBadge variant="danger">{t('Cancelled', 'रद्द')}</VFBadge>
                         ) : !remaining ? (
@@ -376,15 +379,17 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
                               });
                             }}
                           >
-                            <input
-                              name="amount"
-                              aria-label={t('Received quantity', 'प्राप्त मात्रा')}
-                              type="number"
-                              min={1}
-                              max={remaining}
-                              className={`${FIELD_CLASS} max-w-24`}
-                              required
-                            />
+                            <div className="w-24 shrink-0">
+                              <VFInput
+                                name="amount"
+                                aria-label={t('Received quantity', 'प्राप्त मात्रा')}
+                                type="number"
+                                min={1}
+                                max={remaining}
+                                className="h-8 text-xs"
+                                required
+                              />
+                            </div>
                             <VFButton type="submit" disabled={busy} size="sm">
                               {t('Receive', 'प्राप्त करें')}
                             </VFButton>
@@ -410,7 +415,7 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
                             )}
                           </form>
                         )}
-                      </td>
+                      </VFTableCell>
                     </VFTableRow>
                   );
                 })}
@@ -477,27 +482,25 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
               disabled={busy || !stock.length}
               className="grid grid-cols-1 gap-3.5 text-sm sm:grid-cols-2"
             >
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Order reference *', 'आदेश संख्या *')}</span>
-                <input
-                  className={FIELD_CLASS}
-                  name="reference"
-                  pattern="[A-Za-z0-9_\-\/]+"
-                  required
-                  maxLength={50}
-                  placeholder="PO-2026-001"
-                />
-              </label>
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Supplier *', 'आपूर्तिकर्ता *')}</span>
-                <input className={FIELD_CLASS} name="supplier" required maxLength={150} />
-              </label>
-              <div className="grid gap-1 text-xs font-semibold sm:col-span-2">
-                <span>{t('Item and current stock *', 'सामग्री और वर्तमान स्टॉक *')}</span>
+              <VFInput
+                label={t('Order reference', 'आदेश संख्या')}
+                name="reference"
+                pattern="[A-Za-z0-9_\-\/]+"
+                required
+                maxLength={50}
+                placeholder="PO-2026-001"
+              />
+              <VFInput
+                label={t('Supplier', 'आपूर्तिकर्ता')}
+                name="supplier"
+                required
+                maxLength={150}
+              />
+              <div className="sm:col-span-2">
                 <VFSelect
+                  label={t('Item and current stock', 'सामग्री और वर्तमान स्टॉक')}
                   name="item"
                   required
-                  size="sm"
                   placeholder={t('Select item', 'सामग्री चुनें')}
                   options={stock.map((s) => ({
                     label: `${s.sku_code} · ${s.item_name} · ${s.quantity_on_hand} ${s.unit_label}`,
@@ -505,28 +508,22 @@ function PurchaseOrdersTab({ scope }: { scope: string }) {
                   }))}
                 />
               </div>
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Quantity *', 'मात्रा *')}</span>
-                <input
-                  className={FIELD_CLASS}
-                  name="quantity"
-                  type="number"
-                  min={1}
-                  max={1000000}
-                  required
-                />
-              </label>
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Price per unit (₹) *', 'प्रति इकाई मूल्य (₹) *')}</span>
-                <input
-                  className={FIELD_CLASS}
-                  name="unit_price"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                />
-              </label>
+              <VFInput
+                label={t('Quantity', 'मात्रा')}
+                name="quantity"
+                type="number"
+                min={1}
+                max={1000000}
+                required
+              />
+              <VFInput
+                label={t('Price per unit (₹)', 'प्रति इकाई मूल्य (₹)')}
+                name="unit_price"
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+              />
             </fieldset>
 
             {save.isError && (

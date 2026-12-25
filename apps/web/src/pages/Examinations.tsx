@@ -6,6 +6,7 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFCheckbox,
   VFConfirmDialog,
   VFDatePicker,
   VFEmptyState,
@@ -118,11 +119,15 @@ export default function Examinations() {
   if (!membership?.school_id) {
     return (
       <VFPageContainer>
-        <p className="text-sm text-muted-foreground">
-          {lang === 'hi'
-            ? 'परीक्षा एवं प्रश्न पत्र देखने के लिए कृपया एक विद्यालय चुनें।'
-            : 'Please select a school to view examinations.'}
-        </p>
+        <VFEmptyState
+          icon={<ClipboardEdit className="h-5 w-5" />}
+          title={lang === 'hi' ? 'विद्यालय चयनित नहीं है' : 'No school selected'}
+          description={
+            lang === 'hi'
+              ? 'परीक्षा एवं प्रश्न पत्र देखने के लिए कृपया एक विद्यालय चुनें।'
+              : 'Please select a school to view examinations.'
+          }
+        />
       </VFPageContainer>
     );
   }
@@ -562,14 +567,16 @@ function MarksEntryWorkspace() {
             <VFInput label={t('Exam Name', 'परीक्षा का नाम')} value={cycleName} onChange={(e) => setCycleName(e.target.value)} placeholder="Term 1 Exam" />
             <VFInput label={t('Term', 'सत्र')} value={cycleTerm} onChange={(e) => setCycleTerm(e.target.value)} />
             <VFInput label={t('Weight %', 'भारिता %')} type="number" value={cycleWeightage} onChange={(e) => setCycleWeightage(e.target.value)} />
-            <div className="space-y-1">
-              <span className="block text-xs font-semibold text-foreground">{t('Start', 'आरंभ')}</span>
-              <VFDatePicker value={cycleStart} onChange={(e) => setCycleStart(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <span className="block text-xs font-semibold text-foreground">{t('End', 'समाप्ति')}</span>
-              <VFDatePicker value={cycleEnd} onChange={(e) => setCycleEnd(e.target.value)} />
-            </div>
+            <VFDatePicker
+              label={t('Start', 'आरंभ')}
+              value={cycleStart}
+              onChange={(e) => setCycleStart(e.target.value)}
+            />
+            <VFDatePicker
+              label={t('End', 'समाप्ति')}
+              value={cycleEnd}
+              onChange={(e) => setCycleEnd(e.target.value)}
+            />
             <div className="col-span-2 md:col-span-6 flex justify-end">
               <VFButton type="submit" size="sm" isLoading={createCycleMutation.isPending}>
                 {t('Create Exam Cycle', 'परीक्षा बनाएं')}
@@ -615,15 +622,15 @@ function MarksEntryWorkspace() {
             )}
           />
         ) : (
-          <VFTable maxHeight={240}>
+          <VFTable>
             <VFTableHead>
               <VFTableRow>
-                <VFTableHeaderCell>{t('Code', 'कोड')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{t('Exam', 'परीक्षा')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{t('Term', 'सत्र')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{t('Dates', 'तिथियाँ')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{t('Status', 'स्थिति')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{t('Action', 'कार्य')}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky={false}>{t('Code', 'कोड')}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky={false}>{t('Exam', 'परीक्षा')}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky={false}>{t('Term', 'सत्र')}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky={false}>{t('Dates', 'तिथियाँ')}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky={false}>{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky={false}>{t('Action', 'कार्य')}</VFTableHeaderCell>
               </VFTableRow>
             </VFTableHead>
             <VFTableBody>
@@ -700,7 +707,6 @@ function MarksEntryWorkspace() {
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <VFSelect
               label={isTeacher ? t('Your Class', 'आपकी कक्षा') : t('Class / Section', 'कक्षा / वर्ग')}
-              size="sm"
               value={selectedClass}
               onChange={(e) => setSelectedClass(String(e.target.value))}
               placeholder={t('Select class', 'कक्षा चुनें')}
@@ -709,7 +715,6 @@ function MarksEntryWorkspace() {
             {subjectOptions.length > 0 ? (
               <VFSelect
                 label={isTeacher ? t('Your Subject', 'आपका विषय') : t('Subject', 'विषय')}
-                size="sm"
                 value={selectedSubject}
                 onChange={(e) => setSelectedSubject(String(e.target.value))}
                 placeholder={t('Select subject', 'विषय चुनें')}
@@ -767,17 +772,17 @@ function MarksEntryWorkspace() {
             />
           ) : (
             <>
-              <VFTable maxHeight={380}>
+              <VFTable>
                 <VFTableHead>
                   <VFTableRow>
-                    <VFTableHeaderCell>{t('Roll / Adm', 'रोल / प्रवेश')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{t('Student Name', 'विद्यार्थी का नाम')}</VFTableHeaderCell>
-                    <VFTableHeaderCell className="text-center">{`${t('Theory', 'लिखित')} (/${maxThNum})`}</VFTableHeaderCell>
-                    <VFTableHeaderCell className="text-center">{`${t('Practical', 'प्रयोगात्मक')} (/${maxPrNum})`}</VFTableHeaderCell>
-                    <VFTableHeaderCell className="text-center">{t('Total', 'कुल')}</VFTableHeaderCell>
-                    <VFTableHeaderCell className="text-center">{t('Grade', 'ग्रेड')}</VFTableHeaderCell>
-                    <VFTableHeaderCell className="text-center">{t('Absent', 'अनुपस्थित')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{t('Remarks', 'टिप्पणी')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky={false}>{t('Roll / Adm', 'रोल / प्रवेश')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky={false}>{t('Student Name', 'विद्यार्थी का नाम')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky={false} className="text-center">{`${t('Theory', 'लिखित')} (/${maxThNum})`}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky={false} className="text-center">{`${t('Practical', 'प्रयोगात्मक')} (/${maxPrNum})`}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky={false} className="text-center">{t('Total', 'कुल')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky={false} className="text-center">{t('Grade', 'ग्रेड')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky={false} className="text-center">{t('Absent', 'अनुपस्थित')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky={false}>{t('Remarks', 'टिप्पणी')}</VFTableHeaderCell>
                   </VFTableRow>
                 </VFTableHead>
                 <VFTableBody>
@@ -854,8 +859,9 @@ function MarksEntryWorkspace() {
                           </VFBadge>
                         </VFTableCell>
                         <VFTableCell className="text-center">
-                          <input
-                            type="checkbox"
+                          <VFCheckbox
+                            label=""
+                            aria-label={t('Mark absent', 'अनुपस्थित चिह्नित करें')}
                             disabled={currentCycle.is_marks_locked}
                             checked={entry.isAbsent}
                             onChange={(e) =>
@@ -865,7 +871,7 @@ function MarksEntryWorkspace() {
                                 practical: e.target.checked ? '0' : entry.practical,
                               })
                             }
-                            className="h-4 w-4 accent-rose-600 cursor-pointer disabled:opacity-50"
+                            className="accent-rose-600"
                           />
                         </VFTableCell>
                         <VFTableCell>

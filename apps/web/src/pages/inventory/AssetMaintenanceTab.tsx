@@ -5,16 +5,21 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFDatePicker,
   VFDrawer,
   VFEmptyState,
+  VFInput,
   VFLoadingTable,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
+  VFSelect,
   VFStatCard,
   VFTable,
   VFTableBody,
+  VFTableCell,
   VFTableHead,
+  VFTableHeaderCell,
   VFTableRow,
 } from '@vidyafloww/ui';
 import { CheckCircle2, IndianRupee, Plus, RefreshCw, Wrench } from 'lucide-react';
@@ -22,7 +27,6 @@ import { useTranslation } from '../../hooks/useTranslation';
 import {
   AssetMaintenanceItem,
   AssetMaintenanceResponse,
-  FIELD_CLASS,
   MaintenanceStatus,
   MaintenanceType,
   extractApiError,
@@ -272,52 +276,54 @@ export function AssetMaintenanceTab({ scope, canCreate, canEdit }: { scope: stri
           />
         </div>
 
-        <VFCard>
+        <VFCard bodyClassName="p-0">
           {maintenanceQuery.isError ? (
-            <p role="alert" className="p-3 text-sm text-destructive">
+            <p role="alert" className="p-4 text-sm text-destructive">
               {t('Could not load asset maintenance records.', 'रखरखाव अभिलेख लोड नहीं हुए।')}
             </p>
           ) : maintenanceQuery.isLoading ? (
-            <VFLoadingTable rows={5} cols={7} />
+            <VFLoadingTable className="border-0 rounded-none" rows={5} cols={7} />
           ) : !visibleLogs.length ? (
-            <VFEmptyState
-              icon={<Wrench size={22} />}
-              title={t('No maintenance logs found', 'कोई रखरखाव अभिलेख नहीं')}
-              description={t(
-                'Schedule or log preventive and corrective work orders on fixed assets.',
-                'स्थायी संपत्तियों के लिए रखरखाव कार्य आदेश दर्ज करें।',
-              )}
-            />
+            <div className="p-4">
+              <VFEmptyState
+                icon={<Wrench size={22} />}
+                title={t('No maintenance logs found', 'कोई रखरखाव अभिलेख नहीं')}
+                description={t(
+                  'Schedule or log preventive and corrective work orders on fixed assets.',
+                  'स्थायी संपत्तियों के लिए रखरखाव कार्य आदेश दर्ज करें।',
+                )}
+              />
+            </div>
           ) : (
-            <VFTable>
+            <VFTable containerClassName="border-0 rounded-none">
               <VFTableHead>
-                <tr>
-                  <th className="p-3">{t('Asset', 'संपत्ति')}</th>
-                  <th className="p-3">{t('Asset Condition', 'संपत्ति स्थिति')}</th>
-                  <th className="p-3">{t('Type & Vendor', 'प्रकार एवं विक्रेता')}</th>
-                  <th className="p-3">{t('Issue / Resolution', 'समस्या / समाधान')}</th>
-                  <th className="p-3">{t('Cost (₹)', 'लागत (₹)')}</th>
-                  <th className="p-3">{t('Job Status', 'कार्य स्थिति')}</th>
-                  <th className="p-3 text-right">{t('Action', 'कार्रवाई')}</th>
-                </tr>
+                <VFTableRow>
+                  <VFTableHeaderCell>{t('Asset', 'संपत्ति')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Asset Condition', 'संपत्ति स्थिति')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Type & Vendor', 'प्रकार एवं विक्रेता')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Issue / Resolution', 'समस्या / समाधान')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Cost (₹)', 'लागत (₹)')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Job Status', 'कार्य स्थिति')}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="right">{t('Action', 'कार्रवाई')}</VFTableHeaderCell>
+                </VFTableRow>
               </VFTableHead>
               <VFTableBody>
                 {visibleLogs.map((log) => (
                   <VFTableRow key={log.id}>
-                    <td className="p-3">
+                    <VFTableCell>
                       <div className="font-semibold text-foreground">{log.asset_name}</div>
                       <div className="text-xs text-muted-foreground">
                         {log.asset_tag} · {log.location_room}
                       </div>
-                    </td>
-                    <td className="p-3">{conditionBadge(log.asset_condition_status)}</td>
-                    <td className="p-3">
+                    </VFTableCell>
+                    <VFTableCell>{conditionBadge(log.asset_condition_status)}</VFTableCell>
+                    <VFTableCell>
                       <div className="font-medium">{typeLabel(log.maintenance_type)}</div>
                       <div className="text-xs text-muted-foreground">
                         {log.vendor_or_technician} · {log.scheduled_date}
                       </div>
-                    </td>
-                    <td className="p-3 max-w-[260px]">
+                    </VFTableCell>
+                    <VFTableCell maxWidth={260}>
                       <div className="truncate font-medium" title={log.reported_issue}>
                         {log.reported_issue}
                       </div>
@@ -329,10 +335,10 @@ export function AssetMaintenanceTab({ scope, canCreate, canEdit }: { scope: stri
                           {t('Resolution', 'समाधान')}: {log.resolution_notes}
                         </div>
                       )}
-                    </td>
-                    <td className="p-3 font-semibold">{formatInr(log.cost_inr, locale)}</td>
-                    <td className="p-3">{logStatusBadge(log.status)}</td>
-                    <td className="p-2 text-right">
+                    </VFTableCell>
+                    <VFTableCell className="font-semibold">{formatInr(log.cost_inr, locale)}</VFTableCell>
+                    <VFTableCell>{logStatusBadge(log.status)}</VFTableCell>
+                    <VFTableCell align="right">
                       {log.status !== 'completed' ? (
                         <VFButton
                           size="sm"
@@ -353,7 +359,7 @@ export function AssetMaintenanceTab({ scope, canCreate, canEdit }: { scope: stri
                           {log.completed_at ? log.completed_at.slice(0, 10) : '—'}
                         </span>
                       )}
-                    </td>
+                    </VFTableCell>
                   </VFTableRow>
                 ))}
               </VFTableBody>
@@ -412,98 +418,79 @@ export function AssetMaintenanceTab({ scope, canCreate, canEdit }: { scope: stri
               disabled={!canCreate || createMutation.isPending || !assets.length}
               className="grid grid-cols-1 gap-3.5 sm:grid-cols-2"
             >
-              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
-                <span>{t('Fixed Asset *', 'स्थायी संपत्ति *')}</span>
-                <select
-                  className={FIELD_CLASS}
+              <div className="sm:col-span-2">
+                <VFSelect
+                  label={t('Fixed Asset', 'स्थायी संपत्ति')}
                   required
+                  placeholder={t('Select asset', 'संपत्ति चुनें')}
                   value={assetId}
-                  onChange={(e) => setAssetId(e.target.value)}
-                >
-                  <option value="">{t('Select asset', 'संपत्ति चुनें')}</option>
-                  {assets.map((a) => (
-                    <option
-                      key={a.id}
-                      value={a.id}
-                      disabled={a.condition_status === 'Retired'}
-                    >
-                      {a.asset_tag} · {a.asset_name} ({a.location_room}) — {a.condition_status}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Maintenance Type', 'रखरखाव प्रकार')}</span>
-                <select
-                  className={FIELD_CLASS}
-                  value={maintenanceType}
-                  onChange={(e) => setMaintenanceType(e.target.value as MaintenanceType)}
-                >
-                  <option value="corrective">{t('Corrective', 'सुधारात्मक')}</option>
-                  <option value="preventive">{t('Preventive', 'निवारक')}</option>
-                  <option value="calibration">{t('Calibration', 'अंशांकन')}</option>
-                  <option value="inspection">{t('Inspection', 'निरीक्षण')}</option>
-                </select>
-              </label>
-
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Scheduled Date', 'निर्धारित तिथि')}</span>
-                <input
-                  type="date"
-                  className={FIELD_CLASS}
-                  value={scheduledDate}
-                  onChange={(e) => setScheduledDate(e.target.value)}
+                  onChange={(e) => setAssetId(String(e.target.value))}
+                  options={assets.map((a) => ({
+                    value: a.id,
+                    label: `${a.asset_tag} · ${a.asset_name} (${a.location_room}) — ${a.condition_status}`,
+                    disabled: a.condition_status === 'Retired',
+                  }))}
                 />
-              </label>
+              </div>
 
-              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
-                <span>{t('Vendor / Technician *', 'विक्रेता / तकनीशियन *')}</span>
-                <input
-                  className={FIELD_CLASS}
+              <VFSelect
+                label={t('Maintenance Type', 'रखरखाव प्रकार')}
+                value={maintenanceType}
+                onChange={(e) => setMaintenanceType(String(e.target.value) as MaintenanceType)}
+                options={[
+                  { value: 'corrective', label: t('Corrective', 'सुधारात्मक') },
+                  { value: 'preventive', label: t('Preventive', 'निवारक') },
+                  { value: 'calibration', label: t('Calibration', 'अंशांकन') },
+                  { value: 'inspection', label: t('Inspection', 'निरीक्षण') },
+                ]}
+              />
+
+              <VFDatePicker
+                label={t('Scheduled Date', 'निर्धारित तिथि')}
+                value={scheduledDate}
+                onChange={(e) => setScheduledDate(e.target.value)}
+              />
+
+              <div className="sm:col-span-2">
+                <VFInput
+                  label={t('Vendor / Technician', 'विक्रेता / तकनीशियन')}
                   required
                   maxLength={150}
                   value={vendor}
                   onChange={(e) => setVendor(e.target.value)}
                   placeholder={t('e.g. Apex AV Services', 'जैसे एपेक्स एवी सर्विसेज')}
                 />
-              </label>
+              </div>
 
-              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
-                <span>{t('Reported Issue / Scope *', 'रिपोर्ट की गई समस्या *')}</span>
-                <input
-                  className={FIELD_CLASS}
+              <div className="sm:col-span-2">
+                <VFInput
+                  label={t('Reported Issue / Scope', 'रिपोर्ट की गई समस्या')}
                   required
                   maxLength={255}
                   value={reportedIssue}
                   onChange={(e) => setReportedIssue(e.target.value)}
                   placeholder={t('e.g. Projector lamp dimming and fan noise', 'जैसे प्रोजेक्टर लैंप मंद होना')}
                 />
-              </label>
+              </div>
 
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Est. Cost (₹)', 'अनुमानित लागत (₹)')}</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  className={FIELD_CLASS}
-                  value={costInr}
-                  onChange={(e) => setCostInr(e.target.value)}
-                />
-              </label>
+              <VFInput
+                label={t('Est. Cost (₹)', 'अनुमानित लागत (₹)')}
+                type="number"
+                step="0.01"
+                min="0"
+                value={costInr}
+                onChange={(e) => setCostInr(e.target.value)}
+              />
 
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Initial Status', 'प्रारंभिक स्थिति')}</span>
-                <select
-                  className={FIELD_CLASS}
-                  value={initialStatus}
-                  onChange={(e) => setInitialStatus(e.target.value as MaintenanceStatus)}
-                >
-                  <option value="in_progress">{t('In Progress', 'प्रगति पर')}</option>
-                  <option value="scheduled">{t('Scheduled', 'निर्धारित')}</option>
-                </select>
-              </label>
+              <VFSelect
+                label={t('Initial Status', 'प्रारंभिक स्थिति')}
+                value={initialStatus}
+                onChange={(e) => setInitialStatus(String(e.target.value) as MaintenanceStatus)}
+                options={[
+                  { value: 'in_progress', label: t('In Progress', 'प्रगति पर') },
+                  { value: 'scheduled', label: t('Scheduled', 'निर्धारित') },
+                ]}
+              />
             </fieldset>
 
             {(formError || createMutation.isError) && (
@@ -586,29 +573,23 @@ export function AssetMaintenanceTab({ scope, canCreate, canEdit }: { scope: stri
             }}
           >
             <fieldset disabled={!canEdit || completeMutation.isPending} className="grid grid-cols-1 gap-3.5">
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Resolution Notes *', 'समाधान विवरण *')}</span>
-                <input
-                  className={FIELD_CLASS}
-                  required
-                  maxLength={255}
-                  value={resolutionNotes}
-                  onChange={(e) => setResolutionNotes(e.target.value)}
-                  placeholder={t('e.g. Replaced cooling fan and calibrated display', 'जैसे कूलिंग फैन बदला गया')}
-                />
-              </label>
+              <VFInput
+                label={t('Resolution Notes', 'समाधान विवरण')}
+                required
+                maxLength={255}
+                value={resolutionNotes}
+                onChange={(e) => setResolutionNotes(e.target.value)}
+                placeholder={t('e.g. Replaced cooling fan and calibrated display', 'जैसे कूलिंग फैन बदला गया')}
+              />
 
-              <label className="grid gap-1 text-xs font-semibold">
-                <span>{t('Final Cost (₹)', 'अंतिम लागत (₹)')}</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  className={FIELD_CLASS}
-                  value={finalCost}
-                  onChange={(e) => setFinalCost(e.target.value)}
-                />
-              </label>
+              <VFInput
+                label={t('Final Cost (₹)', 'अंतिम लागत (₹)')}
+                type="number"
+                step="0.01"
+                min="0"
+                value={finalCost}
+                onChange={(e) => setFinalCost(e.target.value)}
+              />
             </fieldset>
             {(completeError || completeMutation.isError) && (
               <p role="alert" className="text-xs font-medium text-destructive">

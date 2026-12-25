@@ -1,7 +1,26 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer, VFPageToolbar } from '@vidyafloww/ui';
+import {
+  VFButton,
+  VFCard,
+  VFCheckbox,
+  VFConfirmDialog,
+  VFEmptyState,
+  VFInput,
+  VFLoadingSkeleton,
+  VFPageContainer,
+  VFPageToolbar,
+  VFSearchBar,
+  VFSelect,
+  VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
+  VFTextarea,
+} from '@vidyafloww/ui';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 
@@ -15,7 +34,6 @@ type Survey = {
   submitted: boolean;
 };
 const base = '/api/v1/forms/';
-const input = 'w-full border border-border bg-background rounded-[4px] px-3 py-2 text-sm';
 const blank = () => ({ label: '', required: true, choices: '' });
 
 export default function Forms() {
@@ -41,6 +59,9 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
   });
   const [selected, select] = useState('');
   const [building, build] = useState(false);
+  const [search, setSearch] = useState('');
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [title, setTitle] = useState('');
   const [audience, setAudience] = useState('PARENT');
   const [questions, setQuestions] = useState([blank()]);
@@ -101,13 +122,27 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
     select(id);
     build(!id);
     setAnswers([]);
+    setConfirmClose(false);
+    setSubmitAttempted(false);
     save.reset();
     download.reset();
   }
+  const q = search.trim().toLowerCase();
+  const visibleForms = (forms.data ?? []).filter(
+    (f) => !q || f.title.toLowerCase().includes(q),
+  );
   return (
-    <VFPageContainer className="space-y-3">
+    <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        <div />
+        <VFSearchBar
+          size="sm"
+          className="w-full sm:w-64"
+          value={search}
+          onChange={setSearch}
+          onSearch={setSearch}
+          placeholder={t('Search forms…', 'प्रपत्र खोजें…')}
+          showShortcut={false}
+        />
         <div className="flex items-center gap-2">
           <VFButton
             variant="outline"
@@ -138,16 +173,36 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
         </p>
       )}
       {save.isSuccess && <p role="status">{t('Saved successfully', 'सहेजा गया')}</p>}
-      <div className="grid grid-cols-[280px_1fr] gap-4 items-start">
-        <VFCard className="divide-y divide-border">
+      <div className="flex-1 min-h-0 grid grid-cols-[280px_1fr] gap-4 overflow-hidden">
+        <VFCard
+          className="h-full min-h-0 flex flex-col overflow-hidden"
+          bodyClassName="p-0 flex-1 min-h-0 overflow-y-auto no-scrollbar divide-y divide-border"
+        >
           {forms.isPending ? (
-            <p className="p-4">{t('Loading…', 'लोड हो रहा है…')}</p>
+            <div className="p-4 space-y-2.5">
+              <VFLoadingSkeleton className="h-12 w-full" />
+              <VFLoadingSkeleton className="h-12 w-full" />
+              <VFLoadingSkeleton className="h-12 w-full" />
+            </div>
           ) : (
-            !forms.data?.length && (
-              <p className="p-4">{t('No forms available', 'कोई प्रपत्र उपलब्ध नहीं')}</p>
+            !visibleForms.length && (
+              <div className="p-3">
+                <VFEmptyState
+                  compact
+                  title={t('No forms available', 'कोई प्रपत्र उपलब्ध नहीं')}
+                  description={
+                    q
+                      ? t('No forms match your search.', 'खोज से मेल खाने वाला कोई प्रपत्र नहीं मिला।')
+                      : t(
+                          'Forms published for your school will appear here.',
+                          'आपके विद्यालय के लिए प्रकाशित प्रपत्र यहाँ दिखेंगे।',
+                        )
+                  }
+                />
+              </div>
             )
           )}
-          {forms.data?.map((f) => (
+          {visibleForms.map((f) => (
             <button
               type="button"
               className={
@@ -170,7 +225,10 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
             </button>
           ))}
         </VFCard>
-        <VFCard className="p-5 space-y-4 min-w-0">
+        <VFCard
+          className="h-full min-h-0 flex flex-col overflow-hidden min-w-0"
+          bodyClassName="p-5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4"
+        >
           {building && admin ? (
             <form
               className="space-y-4"
@@ -180,65 +238,55 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                   save.mutate({ path: '', body: { title, audience, questions: draft } });
               }}
             >
-              <label className="block">
-                {t('Title', 'शीर्षक')}
-                <input
-                  className={input}
-                  required
-                  maxLength={180}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </label>
-              <label className="block">
-                {t('Audience', 'समूह')}
-                <select
-                  className={input}
-                  value={audience}
-                  onChange={(e) => setAudience(e.target.value)}
-                >
-                  <option value="PARENT">{t('Parents', 'अभिभावक')}</option>
-                  <option value="STUDENT">{t('Students', 'विद्यार्थी')}</option>
-                </select>
-              </label>
+              <VFInput
+                label={t('Title', 'शीर्षक')}
+                required
+                maxLength={180}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+              <VFSelect
+                label={t('Audience', 'समूह')}
+                size="sm"
+                value={audience}
+                onChange={(e) => setAudience(String(e.target.value))}
+                options={[
+                  { label: t('Parents', 'अभिभावक'), value: 'PARENT' },
+                  { label: t('Students', 'विद्यार्थी'), value: 'STUDENT' },
+                ]}
+              />
               {questions.map((q, i) => {
                 const patch = (v: Partial<typeof q>) =>
                   setQuestions(questions.map((item, j) => (j === i ? { ...item, ...v } : item)));
                 return (
-                  <fieldset key={i} className="border border-border p-4 space-y-2 rounded-[4px]">
-                    <label>
-                      {t('Question', 'प्रश्न')} {i + 1}
-                      <input
-                        className={input}
-                        required
-                        maxLength={160}
-                        value={q.label}
-                        onChange={(e) => patch({ label: e.target.value })}
-                      />
-                    </label>
-                    <label className="block text-sm">
-                      {t(
+                  <fieldset key={i} className="border border-border p-4 space-y-3 rounded-[4px]">
+                    <VFInput
+                      label={`${t('Question', 'प्रश्न')} ${i + 1}`}
+                      required
+                      maxLength={160}
+                      value={q.label}
+                      onChange={(e) => patch({ label: e.target.value })}
+                    />
+                    <VFTextarea
+                      label={t(
                         'Choices, one per line (2–20). Leave blank for text.',
                         'विकल्प, प्रति पंक्ति एक (2–20)। लिखित उत्तर के लिए खाली छोड़ें।',
                       )}
-                      <textarea
-                        className={input}
-                        value={q.choices}
-                        onChange={(e) => patch({ choices: e.target.value })}
-                      />
-                    </label>
+                      rows={3}
+                      value={q.choices}
+                      onChange={(e) => patch({ choices: e.target.value })}
+                    />
                     <div className="flex items-center justify-between">
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={q.required}
-                          onChange={(e) => patch({ required: e.target.checked })}
-                        />{' '}
-                        {t('Required', 'अनिवार्य')}
-                      </label>
+                      <VFCheckbox
+                        label={t('Required', 'अनिवार्य')}
+                        checked={q.required}
+                        onChange={(e) => patch({ required: e.target.checked })}
+                      />
                       <VFButton
                         type="button"
+                        size="sm"
                         variant="outline"
+                        className="h-8 rounded-[4px]"
                         disabled={questions.length === 1}
                         onClick={() => setQuestions(questions.filter((_, j) => i !== j))}
                       >
@@ -259,13 +307,20 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
               <div className="flex gap-2">
                 <VFButton
                   type="button"
+                  size="sm"
                   variant="outline"
+                  className="h-8 rounded-[4px]"
                   disabled={questions.length >= 30}
                   onClick={() => setQuestions([...questions, blank()])}
                 >
                   {t('Add question', 'प्रश्न जोड़ें')}
                 </VFButton>
-                <VFButton type="submit" disabled={save.isPending || invalid || !title.trim()}>
+                <VFButton
+                  type="submit"
+                  size="sm"
+                  className="h-8 rounded-[4px] font-bold"
+                  disabled={save.isPending || invalid || !title.trim()}
+                >
                   {t('Publish', 'प्रकाशित करें')}
                 </VFButton>
               </div>
@@ -277,6 +332,8 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                 <>
                   <div className="flex gap-2">
                     <VFButton
+                      size="sm"
+                      className="h-8 rounded-[4px] font-bold"
                       disabled={download.isPending || !results.data?.length}
                       onClick={() => download.mutate()}
                     >
@@ -284,12 +341,11 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                     </VFButton>
                     {!active.closed && (
                       <VFButton
+                        size="sm"
                         variant="outline"
+                        className="h-8 rounded-[4px]"
                         disabled={save.isPending}
-                        onClick={() => {
-                          if (window.confirm(t('Close permanently?', 'स्थायी रूप से बंद करें?')))
-                            save.mutate({ path: active.id + '/close/', body: {} });
-                        }}
+                        onClick={() => setConfirmClose(true)}
                       >
                         {t('Close form', 'प्रपत्र बंद करें')}
                       </VFButton>
@@ -298,30 +354,39 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                   <p>
                     {t('Responses', 'उत्तर')} · {results.data?.length ?? '…'}
                   </p>
-                  <div className="overflow-auto">
-                    <table className="text-sm w-full">
-                      <thead>
-                        <tr>
+                  {results.isPending ? (
+                    <div className="space-y-2">
+                      <VFLoadingSkeleton className="h-10 w-full" />
+                      <VFLoadingSkeleton className="h-10 w-full" />
+                    </div>
+                  ) : (
+                    <VFTable>
+                      <VFTableHead>
+                        <VFTableRow>
                           {active.questions.map((q) => (
-                            <th className="text-left p-2 min-w-40" key={q.label}>
+                            <VFTableHeaderCell minWidth="10rem" key={q.label}>
                               {q.label}
-                            </th>
+                            </VFTableHeaderCell>
                           ))}
-                        </tr>
-                      </thead>
-                      <tbody>
+                        </VFTableRow>
+                      </VFTableHead>
+                      <VFTableBody>
                         {results.data?.map((row, i) => (
-                          <tr className="border-t border-border" key={i}>
+                          <VFTableRow key={i}>
                             {row.map((cell, j) => (
-                              <td className="p-2 break-words max-w-80" key={j}>
+                              <VFTableCell
+                                maxWidth="20rem"
+                                className="whitespace-normal break-words"
+                                key={j}
+                              >
                                 {cell || '—'}
-                              </td>
+                              </VFTableCell>
                             ))}
-                          </tr>
+                          </VFTableRow>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      </VFTableBody>
+                    </VFTable>
+                  )}
                 </>
               ) : active.submitted ? (
                 <p>{t('Response received', 'उत्तर प्राप्त हुआ')}</p>
@@ -330,6 +395,14 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                   className="space-y-4"
                   onSubmit={(e) => {
                     e.preventDefault();
+                    const missingRequired = active.questions.some(
+                      (q, i) => q.required && !(answers[i] ?? '').trim(),
+                    );
+                    if (missingRequired) {
+                      setSubmitAttempted(true);
+                      return;
+                    }
+                    setSubmitAttempted(false);
                     save.mutate({
                       path: active.id + '/respond/',
                       body: { answers: active.questions.map((_, i) => answers[i] ?? '') },
@@ -343,44 +416,84 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                     )}
                   </p>
                   {active.questions.map((q, i) => {
-                    const props = {
-                      required: q.required,
-                      className: input,
-                      value: answers[i] ?? '',
-                      onChange: (e: React.ChangeEvent<HTMLSelectElement | HTMLTextAreaElement>) => {
-                        const next = [...answers];
-                        next[i] = e.target.value;
-                        setAnswers(next);
-                      },
+                    const value = answers[i] ?? '';
+                    const missingError =
+                      submitAttempted && q.required && !value.trim()
+                        ? t('This field is required.', 'यह फ़ील्ड आवश्यक है।')
+                        : undefined;
+                    const updateAnswer = (nextVal: string) => {
+                      const next = [...answers];
+                      next[i] = nextVal;
+                      setAnswers(next);
                     };
-                    return (
-                      <label key={i} className="block">
-                        {q.label}
-                        {q.required ? ' *' : ''}
-                        {q.options.length ? (
-                          <select {...props}>
-                            <option value="">—</option>
-                            {q.options.map((o) => (
-                              <option key={o}>{o}</option>
-                            ))}
-                          </select>
-                        ) : (
-                          <textarea {...props} maxLength={1500} />
-                        )}
-                      </label>
+                    return q.options.length ? (
+                      <VFSelect
+                        key={i}
+                        label={q.label}
+                        required={q.required}
+                        size="sm"
+                        value={value}
+                        error={missingError}
+                        onChange={(e) => updateAnswer(String(e.target.value))}
+                        options={[
+                          { label: '—', value: '' },
+                          ...q.options.map((o) => ({ label: o, value: o })),
+                        ]}
+                      />
+                    ) : (
+                      <VFTextarea
+                        key={i}
+                        label={q.label}
+                        required={q.required}
+                        maxLength={1500}
+                        rows={3}
+                        value={value}
+                        error={missingError}
+                        onChange={(e) => updateAnswer(e.target.value)}
+                      />
                     );
                   })}
-                  <VFButton type="submit" disabled={save.isPending}>
+                  <VFButton
+                    type="submit"
+                    size="sm"
+                    className="h-8 rounded-[4px] font-bold"
+                    disabled={save.isPending}
+                  >
                     {t('Submit response', 'उत्तर भेजें')}
                   </VFButton>
                 </form>
               )}
             </>
           ) : (
-            <p>{t('Choose a form to open it.', 'खोलने के लिए प्रपत्र चुनें।')}</p>
+            <VFEmptyState
+              compact
+              title={t('No form selected', 'कोई प्रपत्र चयनित नहीं')}
+              description={t('Choose a form to open it.', 'खोलने के लिए प्रपत्र चुनें।')}
+            />
           )}
         </VFCard>
       </div>
+      <VFConfirmDialog
+        isOpen={confirmClose}
+        onClose={() => {
+          if (!save.isPending) setConfirmClose(false);
+        }}
+        onConfirm={() => {
+          if (!active) return;
+          save.mutate(
+            { path: active.id + '/close/', body: {} },
+            {
+              onSuccess: () => setConfirmClose(false),
+            },
+          );
+        }}
+        variant="danger"
+        isLoading={save.isPending}
+        title={t('Close Form Permanently', 'प्रपत्र स्थायी रूप से बंद करें')}
+        description={t('Close permanently?', 'स्थायी रूप से बंद करें?')}
+        confirmLabel={t('Close form', 'प्रपत्र बंद करें')}
+        cancelLabel={t('Cancel', 'रद्द करें')}
+      />
     </VFPageContainer>
   );
 }

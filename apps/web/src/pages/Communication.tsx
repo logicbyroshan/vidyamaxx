@@ -6,10 +6,12 @@ import { API_ENDPOINTS } from '@vidyafloww/constants';
 import {
   VFBadge,
   VFButton,
+  VFCard,
   VFConfirmDialog,
   VFDrawer,
   VFEmptyState,
   VFInput,
+  VFLoadingSkeleton,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
@@ -365,24 +367,30 @@ function CircularsBoard({
     <div className="flex flex-col flex-1 min-h-0 gap-3 overflow-hidden">
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
         {list.isPending && (
-          <div className="bg-white border border-border rounded-[4px] p-6 text-sm text-muted-foreground">
-            {t('Loading announcements…', 'घोषणाएँ लोड हो रही हैं…')}
-          </div>
+          <VFCard className="bg-white border-border rounded-[4px]" bodyClassName="p-4 space-y-3">
+            <VFLoadingSkeleton className="h-5 w-1/3" />
+            <VFLoadingSkeleton className="h-16 w-full" />
+            <VFLoadingSkeleton className="h-16 w-full" />
+          </VFCard>
         )}
 
         {list.isError && (
-          <div className="bg-white border border-rose-200 rounded-[4px] p-5 space-y-3">
-            <p role="alert" className="text-sm text-destructive font-medium">
-              {formatCommunicationApiError(
+          <VFCard role="alert" className="bg-white border-rose-200 rounded-[4px]" bodyClassName="p-5">
+            <VFEmptyState
+              compact
+              icon={<Megaphone className="h-5 w-5 text-destructive" />}
+              title={t('Failed to load announcements', 'घोषणाएँ लोड करने में विफल')}
+              description={formatCommunicationApiError(
                 list.error,
                 t,
                 t('Could not load circulars.', 'सूचनाएँ लोड नहीं हो सकीं।'),
               )}
-            </p>
-            <VFButton size="sm" variant="outline" onClick={() => list.refetch()}>
-              {t('Retry', 'पुनः प्रयास करें')}
-            </VFButton>
-          </div>
+              primaryAction={{
+                label: t('Retry', 'पुनः प्रयास करें'),
+                onClick: () => void list.refetch(),
+              }}
+            />
+          </VFCard>
         )}
 
         {!list.isPending && !list.isError && rows.length === 0 && (

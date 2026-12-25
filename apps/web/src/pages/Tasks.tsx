@@ -5,6 +5,7 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFCheckbox,
   VFConfirmDialog,
   VFDatePicker,
   VFDrawer,
@@ -234,6 +235,7 @@ function TasksKanban({ scope }: { scope: string }) {
 
   const [search, setSearch] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<TaskItem | null>(null);
+  const [commentDeleteTarget, setCommentDeleteTarget] = useState<{ taskId: string; commentId: string } | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTargetCol, setDropTargetCol] = useState<'overdue' | TaskStatus | null>(null);
 
@@ -602,7 +604,7 @@ function TasksKanban({ scope }: { scope: string }) {
           <VFLoadingTable rows={5} cols={4} />
         </VFCard>
       ) : (
-        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 overflow-y-auto xl:overflow-hidden">
           {columns.map((col) => {
             const isDropActive = dropTargetCol === col.id && col.dropStatus !== null;
             const isAddingHere = col.dropStatus !== null && addingInCol === col.dropStatus;
@@ -790,7 +792,7 @@ function TasksKanban({ scope }: { scope: string }) {
                   {/* Trello-style inline composer right inside this column */}
                   {col.dropStatus !== null && isAddingHere && (
                     <div className="rounded-[4px] border border-primary/50 bg-white p-2.5 shadow-sm space-y-2">
-                      <input
+                      <VFInput
                         autoFocus
                         type="text"
                         maxLength={180}
@@ -806,29 +808,31 @@ function TasksKanban({ scope }: { scope: string }) {
                           }
                         }}
                         placeholder={tr('Enter task title…', 'कार्य शीर्षक लिखें…')}
-                        className="w-full h-9 px-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 bg-slate-50 border border-border rounded-[4px] focus:outline-none focus:border-primary"
+                        className="h-8 text-xs font-medium bg-slate-50"
                       />
                       <div className="flex items-center gap-1.5">
                         <VFButton
                           size="sm"
-                          className="h-7 px-3 rounded-[4px] font-bold"
+                          className="h-8 px-3 rounded-[4px] font-bold"
                           disabled={!quickTitle.trim()}
                           isLoading={createMutation.isPending}
                           onClick={() => handleQuickAddSubmit(col.dropStatus!)}
                         >
                           {tr('Add', 'जोड़ें')}
                         </VFButton>
-                        <button
+                        <VFButton
                           type="button"
+                          size="icon"
+                          variant="ghost"
                           onClick={() => {
                             setAddingInCol(null);
                             setQuickTitle('');
                           }}
-                          className="h-7 w-7 rounded-[4px] flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                          className="h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100"
                           aria-label={tr('Cancel', 'रद्द करें')}
                         >
                           <X className="h-4 w-4" />
-                        </button>
+                        </VFButton>
                       </div>
                     </div>
                   )}
@@ -837,17 +841,19 @@ function TasksKanban({ scope }: { scope: string }) {
                 {/* Column Footer: + Add task (status columns only) */}
                 {col.dropStatus !== null && !isAddingHere && (
                   <div className="p-2 border-t border-border/80 bg-slate-100/90 shrink-0">
-                    <button
+                    <VFButton
                       type="button"
+                      size="sm"
+                      variant="ghost"
                       onClick={() => {
                         setAddingInCol(col.dropStatus);
                         setQuickTitle('');
                       }}
-                      className="w-full h-8 px-2.5 rounded-[4px] flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 hover:bg-white border border-transparent hover:border-border transition-colors cursor-pointer"
+                      className="w-full h-8 px-2.5 justify-start font-bold text-slate-700 hover:text-slate-900 hover:bg-white border border-transparent hover:border-border"
+                      leftIcon={<Plus className="h-4 w-4 shrink-0" />}
                     >
-                      <Plus className="h-4 w-4 shrink-0" />
-                      <span>{tr('Add task', 'कार्य जोड़ें')}</span>
-                    </button>
+                      {tr('Add task', 'कार्य जोड़ें')}
+                    </VFButton>
                   </div>
                 )}
               </div>
@@ -936,50 +942,60 @@ function TasksKanban({ scope }: { scope: string }) {
                     <AlignLeft className="h-3.5 w-3.5" />
                     {tr('Description', 'विवरण')}
                   </h4>
-                  <button
+                  <VFButton
                     type="button"
+                    size="sm"
+                    variant="link"
                     onClick={() => setIsEditingDesc((v) => !v)}
-                    className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                    className="h-auto text-xs font-bold"
                   >
                     {isEditingDesc ? tr('Preview', 'प्रीव्यू') : tr('Edit', 'एडिट')}
-                  </button>
+                  </VFButton>
                 </div>
 
                 {isEditingDesc ? (
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1 bg-slate-100 border border-border rounded-[4px] p-1 w-fit">
-                      <button
+                      <VFButton
                         type="button"
+                        size="icon"
+                        variant="ghost"
                         onClick={() => insertDescFormatting('\n## Heading\n')}
-                        className="h-7 px-2 rounded-[3px] hover:bg-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        className="h-8 w-8 rounded-[4px] hover:bg-white text-xs font-bold"
                         title={tr('Heading', 'शीर्षक')}
                       >
                         <Heading2 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
+                      </VFButton>
+                      <VFButton
                         type="button"
+                        size="icon"
+                        variant="ghost"
                         onClick={() => insertDescFormatting('**{text}**')}
-                        className="h-7 px-2 rounded-[3px] hover:bg-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        className="h-8 w-8 rounded-[4px] hover:bg-white text-xs font-bold"
                         title={tr('Bold', 'बोल्ड')}
                       >
                         <Bold className="h-3.5 w-3.5" />
-                      </button>
-                      <button
+                      </VFButton>
+                      <VFButton
                         type="button"
+                        size="icon"
+                        variant="ghost"
                         onClick={() => insertDescFormatting('*{text}*')}
-                        className="h-7 px-2 rounded-[3px] hover:bg-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        className="h-8 w-8 rounded-[4px] hover:bg-white text-xs font-bold"
                         title={tr('Italic', 'इटैलिक')}
                       >
                         <Italic className="h-3.5 w-3.5" />
-                      </button>
-                      <button
+                      </VFButton>
+                      <VFButton
                         type="button"
+                        size="icon"
+                        variant="ghost"
                         onClick={() => insertDescFormatting('\n- Item\n')}
-                        className="h-7 px-2 rounded-[3px] hover:bg-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        className="h-8 w-8 rounded-[4px] hover:bg-white text-xs font-bold"
                         title={tr('Bullet list', 'सूची')}
                       >
                         <List className="h-3.5 w-3.5" />
-                      </button>
+                      </VFButton>
                     </div>
                     <VFTextarea
                       ref={descRef}
@@ -1038,9 +1054,13 @@ function TasksKanban({ scope }: { scope: string }) {
                       key={item.id}
                       className="flex items-center justify-between gap-2 p-2 rounded-[4px] border border-border bg-white hover:bg-slate-50"
                     >
-                      <label className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
-                        <input
-                          type="checkbox"
+                      <div
+                        className={cn(
+                          'min-w-0 flex-1',
+                          item.done && '[&_label]:line-through [&_label]:text-muted-foreground',
+                        )}
+                      >
+                        <VFCheckbox
                           checked={item.done}
                           onChange={() =>
                             updateMeta(editingTask.id, (m) => ({
@@ -1050,35 +1070,32 @@ function TasksKanban({ scope }: { scope: string }) {
                               ),
                             }))
                           }
-                          className="h-4 w-4 accent-emerald-600 rounded-sm shrink-0"
+                          label={item.text}
+                          className="accent-emerald-600"
                         />
-                        <span
-                          className={cn(
-                            'text-xs font-medium truncate',
-                            item.done ? 'line-through text-muted-foreground' : 'text-foreground',
-                          )}
-                        >
-                          {item.text}
-                        </span>
-                      </label>
-                      <button
+                      </div>
+                      <VFButton
                         type="button"
+                        size="icon"
+                        variant="ghost"
                         onClick={() =>
                           updateMeta(editingTask.id, (m) => ({
                             ...m,
                             checklist: m.checklist.filter((c) => c.id !== item.id),
                           }))
                         }
-                        className="p-1 text-slate-400 hover:text-rose-700 cursor-pointer"
+                        className="h-8 w-8 text-slate-400 hover:text-rose-700 shrink-0"
+                        aria-label={tr('Remove item', 'आइटम हटाएं')}
                       >
                         <X className="h-3.5 w-3.5" />
-                      </button>
+                      </VFButton>
                     </div>
                   ))}
                 </div>
 
                 <div className="flex items-center gap-2">
                   <VFInput
+                    className="h-8 text-xs"
                     placeholder={tr('Add checklist item…', 'नया चेकलिस्ट आइटम जोड़ें…')}
                     value={newCheckItem}
                     onChange={(e) => setNewCheckItem(e.target.value)}
@@ -1092,7 +1109,7 @@ function TasksKanban({ scope }: { scope: string }) {
                   <VFButton
                     size="sm"
                     variant="outline"
-                    className="h-9 px-3 rounded-[4px] shrink-0"
+                    className="h-8 px-3 rounded-[4px] shrink-0"
                     disabled={!newCheckItem.trim()}
                     onClick={handleAddChecklistItem}
                   >
@@ -1131,7 +1148,7 @@ function TasksKanban({ scope }: { scope: string }) {
                       </span>
                       <VFButton
                         size="sm"
-                        className="h-7 px-3 text-xs rounded-[4px]"
+                        className="h-8 px-3 text-xs rounded-[4px]"
                         leftIcon={<Send className="h-3 w-3" />}
                         disabled={!newComment.trim()}
                         onClick={handleAddComment}
@@ -1178,19 +1195,22 @@ function TasksKanban({ scope }: { scope: string }) {
                                   <span className="text-[10px] font-mono text-muted-foreground">
                                     {formatTimeAgo(entry.createdAt)}
                                   </span>
-                                  <button
+                                  <VFButton
                                     type="button"
+                                    size="icon"
+                                    variant="ghost"
                                     onClick={() =>
-                                      updateMeta(editingTask.id, (m) => ({
-                                        ...m,
-                                        comments: m.comments.filter((c) => c.id !== entry.id),
-                                      }))
+                                      setCommentDeleteTarget({
+                                        taskId: editingTask.id,
+                                        commentId: entry.id,
+                                      })
                                     }
-                                    className="text-slate-400 hover:text-rose-700 cursor-pointer"
+                                    className="h-8 w-8 text-slate-400 hover:text-rose-700"
                                     title={tr('Delete comment', 'हटाएं')}
+                                    aria-label={tr('Delete comment', 'हटाएं')}
                                   >
-                                    <Trash2 className="h-3 w-3" />
-                                  </button>
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </VFButton>
                                 </div>
                               </div>
                               <p className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
@@ -1225,20 +1245,17 @@ function TasksKanban({ scope }: { scope: string }) {
                     { id: 'in_progress', label: tr('In Progress', 'प्रगति पर') },
                     { id: 'done', label: tr('Completed', 'पूर्ण') },
                   ] as const).map((opt) => (
-                    <button
+                    <VFButton
                       key={opt.id}
                       type="button"
+                      size="sm"
+                      variant={editStatus === opt.id ? 'primary' : 'outline'}
                       onClick={() => setEditStatus(opt.id)}
-                      className={cn(
-                        'h-8 px-3 rounded-[4px] border text-xs font-bold text-left flex items-center justify-between cursor-pointer transition-colors',
-                        editStatus === opt.id
-                          ? 'bg-primary text-white border-primary'
-                          : 'bg-white text-foreground border-border hover:bg-slate-50',
-                      )}
+                      className="h-8 px-3 rounded-[4px] justify-between font-bold"
                     >
                       <span>{opt.label}</span>
                       {editStatus === opt.id && <CheckCircle2 className="h-3.5 w-3.5" />}
-                    </button>
+                    </VFButton>
                   ))}
                 </div>
               </div>
@@ -1265,19 +1282,21 @@ function TasksKanban({ scope }: { scope: string }) {
                   {LABEL_OPTIONS.map((lbl) => {
                     const selected = activeMeta.labels.includes(lbl.id);
                     return (
-                      <button
+                      <VFButton
                         key={lbl.id}
                         type="button"
+                        size="sm"
+                        variant="outline"
                         onClick={() => handleToggleLabel(editingTask.id, lbl.id)}
                         className={cn(
-                          'h-6 px-2 rounded-[3px] border text-[11px] font-bold cursor-pointer transition-colors',
+                          'h-8 px-2.5 rounded-[4px] text-[11px] font-bold',
                           selected
                             ? lbl.chipCls
                             : 'bg-white text-slate-600 border-border hover:bg-slate-50',
                         )}
                       >
                         {lang === 'hi' ? lbl.hi : lbl.label}
-                      </button>
+                      </VFButton>
                     );
                   })}
                 </div>
@@ -1341,6 +1360,27 @@ function TasksKanban({ scope }: { scope: string }) {
               )
             : ''
         }
+        confirmLabel={tr('Delete', 'हटाएं')}
+        cancelLabel={tr('Cancel', 'रद्द करें')}
+      />
+
+      <VFConfirmDialog
+        isOpen={Boolean(commentDeleteTarget)}
+        onClose={() => setCommentDeleteTarget(null)}
+        onConfirm={() => {
+          if (!commentDeleteTarget) return;
+          updateMeta(commentDeleteTarget.taskId, (m) => ({
+            ...m,
+            comments: m.comments.filter((c) => c.id !== commentDeleteTarget.commentId),
+          }));
+          setCommentDeleteTarget(null);
+        }}
+        variant="danger"
+        title={tr('Delete Comment', 'टिप्पणी हटाएं')}
+        description={tr(
+          'Are you sure you want to delete this comment?',
+          'क्या आप वाकई इस टिप्पणी को हटाना चाहते हैं?',
+        )}
         confirmLabel={tr('Delete', 'हटाएं')}
         cancelLabel={tr('Cancel', 'रद्द करें')}
       />

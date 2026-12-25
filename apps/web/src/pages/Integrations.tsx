@@ -14,6 +14,7 @@ import {
   VFLoadingTable,
   VFPageContainer,
   VFPageToolbar,
+  VFSearchBar,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -119,6 +120,8 @@ export default function Integrations() {
   const schoolId = membership?.school_id;
   const branch = useGlobalStore((s) => s.activeBranchId);
   const [activeTab, setActiveTab] = React.useState<string>('status');
+  const [paymentSearch, setPaymentSearch] = React.useState('');
+  const [biometricSearch, setBiometricSearch] = React.useState('');
 
   React.useEffect(() => {
     document.title = `${t('nav.integrations')} – VidyaFloww`;
@@ -203,6 +206,21 @@ export default function Integrations() {
     return list.sort((a, b) => new Date(b.paid_at).getTime() - new Date(a.paid_at).getTime());
   }, [invoicesQuery.data]);
 
+  const filteredGatewayReceipts = React.useMemo(() => {
+    const q = paymentSearch.trim().toLowerCase();
+    if (!q) return gatewayReceipts;
+    return gatewayReceipts.filter((rec) =>
+      [
+        rec.receipt_number,
+        rec.student_name,
+        rec.admission_number,
+        rec.invoice_number,
+        rec.payment_mode,
+        rec.status,
+      ].some((v) => String(v ?? '').toLowerCase().includes(q))
+    );
+  }, [gatewayReceipts, paymentSearch]);
+
   const totalOnlineCollected = React.useMemo(
     () =>
       gatewayReceipts.reduce((sum, rec) => {
@@ -218,6 +236,22 @@ export default function Integrations() {
       .filter((row) => extractBiometricDeviceId(row.remarks) !== null)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [attendanceQuery.data]);
+
+  const filteredBiometricRecords = React.useMemo(() => {
+    const q = biometricSearch.trim().toLowerCase();
+    if (!q) return biometricRecords;
+    return biometricRecords.filter((rec) => {
+      const devId = extractBiometricDeviceId(rec.remarks) ?? 'Turnstile';
+      return [
+        rec.admission_number,
+        rec.student_name,
+        rec.class_section_label,
+        devId,
+        rec.status,
+        rec.attendance_date,
+      ].some((v) => String(v ?? '').toLowerCase().includes(q));
+    });
+  }, [biometricRecords, biometricSearch]);
 
   const activeDevices = React.useMemo(() => {
     const map = new Map<string, { count: number; lastSeen: string }>();
@@ -474,45 +508,81 @@ export default function Integrations() {
       }
     />
   ) : (
-    <VFTable>
-      <VFTableHead>
-        <VFTableRow>
-          <VFTableHeaderCell>{hi ? 'रसीद संख्या' : 'Receipt #'}</VFTableHeaderCell>
-          <VFTableHeaderCell>{hi ? 'छात्र / प्रवेश संख्या' : 'Student / Adm #'}</VFTableHeaderCell>
-          <VFTableHeaderCell>{hi ? 'इनवॉइस' : 'Invoice #'}</VFTableHeaderCell>
-          <VFTableHeaderCell>{hi ? 'भुगतान माध्यम' : 'Payment Mode'}</VFTableHeaderCell>
-          <VFTableHeaderCell align="right">{hi ? 'राशि' : 'Amount'}</VFTableHeaderCell>
-          <VFTableHeaderCell>{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
-          <VFTableHeaderCell>{hi ? 'दिनांक व समय' : 'Settled At'}</VFTableHeaderCell>
-        </VFTableRow>
-      </VFTableHead>
-      <VFTableBody>
-        {gatewayReceipts.map((rec) => (
-          <VFTableRow key={rec.id}>
-            <VFTableCell className="font-mono text-xs font-semibold">
-              {rec.receipt_number}
-            </VFTableCell>
-            <VFTableCell>
-              <div className="font-medium">{rec.student_name}</div>
-              <div className="text-xs text-muted-foreground">{rec.admission_number}</div>
-            </VFTableCell>
-            <VFTableCell className="font-mono text-xs">{rec.invoice_number}</VFTableCell>
-            <VFTableCell>{rec.payment_mode}</VFTableCell>
-            <VFTableCell align="right" className="font-semibold">
-              {currencyFmt.format(Number.parseFloat(rec.amount_inr) || 0)}
-            </VFTableCell>
-            <VFTableCell>
-              <VFBadge variant={rec.status.toUpperCase() === 'REVERSED' ? 'danger' : 'success'}>
-                {rec.status}
-              </VFBadge>
-            </VFTableCell>
-            <VFTableCell className="text-xs text-muted-foreground">
-              {formatDateTime(rec.paid_at)}
-            </VFTableCell>
-          </VFTableRow>
-        ))}
-      </VFTableBody>
-    </VFTable>
+    <VFCard
+      bodyClassName="p-0"
+      title={hi ? 'भुगतान रसीद लॉग' : 'Payment Gateway Receipts'}
+      description={
+        hi
+          ? `कुल ${filteredGatewayReceipts.length} रसीदें`
+          : `${filteredGatewayReceipts.length} settled receipt(s)`
+      }
+      actions={
+        <VFSearchBar
+          size="sm"
+          showShortcut={false}
+          className="sm:w-72"
+          value={paymentSearch}
+          onChange={setPaymentSearch}
+          onSearch={setPaymentSearch}
+          aria-label={hi ? 'भुगतान रसीद खोजें' : 'Search payment receipts'}
+          placeholder={hi ? 'रसीद, छात्र, इनवॉइस या मोड खोजें' : 'Search receipt, student, invoice, or mode'}
+        />
+      }
+    >
+      {filteredGatewayReceipts.length === 0 ? (
+        <div className="p-4">
+          <VFEmptyState
+            icon={<CreditCard className="h-6 w-6" />}
+            title={hi ? 'कोई मेल खाती रसीद नहीं' : 'No matching gateway receipts'}
+            description={
+              hi
+                ? 'किसी अन्य रसीद संख्या, छात्र नाम या इनवॉइस से खोजें।'
+                : 'Try adjusting your search query for receipt number, student, or invoice.'
+            }
+          />
+        </div>
+      ) : (
+        <VFTable containerClassName="border-0 rounded-none">
+          <VFTableHead>
+            <VFTableRow>
+              <VFTableHeaderCell>{hi ? 'रसीद संख्या' : 'Receipt #'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'छात्र / प्रवेश संख्या' : 'Student / Adm #'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'इनवॉइस' : 'Invoice #'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'भुगतान माध्यम' : 'Payment Mode'}</VFTableHeaderCell>
+              <VFTableHeaderCell align="right">{hi ? 'राशि' : 'Amount'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'दिनांक व समय' : 'Settled At'}</VFTableHeaderCell>
+            </VFTableRow>
+          </VFTableHead>
+          <VFTableBody>
+            {filteredGatewayReceipts.map((rec) => (
+              <VFTableRow key={rec.id}>
+                <VFTableCell className="font-mono text-xs font-semibold">
+                  {rec.receipt_number}
+                </VFTableCell>
+                <VFTableCell>
+                  <div className="font-medium">{rec.student_name}</div>
+                  <div className="text-xs text-muted-foreground">{rec.admission_number}</div>
+                </VFTableCell>
+                <VFTableCell className="font-mono text-xs">{rec.invoice_number}</VFTableCell>
+                <VFTableCell>{rec.payment_mode}</VFTableCell>
+                <VFTableCell align="right" className="font-semibold">
+                  {currencyFmt.format(Number.parseFloat(rec.amount_inr) || 0)}
+                </VFTableCell>
+                <VFTableCell>
+                  <VFBadge variant={rec.status.toUpperCase() === 'REVERSED' ? 'danger' : 'success'}>
+                    {rec.status}
+                  </VFBadge>
+                </VFTableCell>
+                <VFTableCell className="text-xs text-muted-foreground">
+                  {formatDateTime(rec.paid_at)}
+                </VFTableCell>
+              </VFTableRow>
+            ))}
+          </VFTableBody>
+        </VFTable>
+      )}
+    </VFCard>
   );
 
   const biometricTabContent = attendanceQuery.isLoading ? (
@@ -541,49 +611,84 @@ export default function Integrations() {
       }
     />
   ) : (
-    <VFTable>
-      <VFTableHead>
-        <VFTableRow>
-          <VFTableHeaderCell>{hi ? 'प्रवेश संख्या' : 'Admission #'}</VFTableHeaderCell>
-          <VFTableHeaderCell>{hi ? 'छात्र व कक्षा' : 'Student & Class'}</VFTableHeaderCell>
-          <VFTableHeaderCell>{hi ? 'डिवाइस' : 'Device'}</VFTableHeaderCell>
-          <VFTableHeaderCell>{hi ? 'दिनांक' : 'Date'}</VFTableHeaderCell>
-          <VFTableHeaderCell>{hi ? 'पंच समय' : 'Check-In'}</VFTableHeaderCell>
-          <VFTableHeaderCell>{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
-        </VFTableRow>
-      </VFTableHead>
-      <VFTableBody>
-        {biometricRecords.map((rec) => {
-          const devId = extractBiometricDeviceId(rec.remarks) ?? 'Turnstile';
-          return (
-            <VFTableRow key={rec.id}>
-              <VFTableCell className="font-mono text-xs font-semibold">
-                {rec.admission_number}
-              </VFTableCell>
-              <VFTableCell>
-                <div className="font-medium">{rec.student_name}</div>
-                <div className="text-xs text-muted-foreground">{rec.class_section_label}</div>
-              </VFTableCell>
-              <VFTableCell>
-                <VFBadge variant="outline">{devId}</VFBadge>
-              </VFTableCell>
-              <VFTableCell className="text-xs">{formatDate(rec.attendance_date)}</VFTableCell>
-              <VFTableCell className="font-mono text-xs">{rec.check_in_time || '—'}</VFTableCell>
-              <VFTableCell>
-                <VFBadge variant={rec.status === 'Late' ? 'warning' : 'success'}>
-                  {rec.status}
-                </VFBadge>
-              </VFTableCell>
+    <VFCard
+      bodyClassName="p-0"
+      title={hi ? 'बायोमेट्रिक पंच लॉग' : 'Biometric Turnstile Logs'}
+      description={
+        hi
+          ? `कुल ${filteredBiometricRecords.length} पंच रिकॉर्ड`
+          : `${filteredBiometricRecords.length} punch record(s)`
+      }
+      actions={
+        <VFSearchBar
+          size="sm"
+          showShortcut={false}
+          className="sm:w-72"
+          value={biometricSearch}
+          onChange={setBiometricSearch}
+          onSearch={setBiometricSearch}
+          aria-label={hi ? 'बायोमेट्रिक रिकॉर्ड खोजें' : 'Search biometric logs'}
+          placeholder={hi ? 'प्रवेश संख्या, छात्र, कक्षा या डिवाइस खोजें' : 'Search admission #, student, class, or device'}
+        />
+      }
+    >
+      {filteredBiometricRecords.length === 0 ? (
+        <div className="p-4">
+          <VFEmptyState
+            icon={<Fingerprint className="h-6 w-6" />}
+            title={hi ? 'कोई मेल खाता पंच रिकॉर्ड नहीं' : 'No matching biometric punches'}
+            description={
+              hi
+                ? 'किसी अन्य छात्र, कक्षा या डिवाइस नाम से खोजें।'
+                : 'Try adjusting your search query for admission number, student, or device.'
+            }
+          />
+        </div>
+      ) : (
+        <VFTable containerClassName="border-0 rounded-none">
+          <VFTableHead>
+            <VFTableRow>
+              <VFTableHeaderCell>{hi ? 'प्रवेश संख्या' : 'Admission #'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'छात्र व कक्षा' : 'Student & Class'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'डिवाइस' : 'Device'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'दिनांक' : 'Date'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'पंच समय' : 'Check-In'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
             </VFTableRow>
-          );
-        })}
-      </VFTableBody>
-    </VFTable>
+          </VFTableHead>
+          <VFTableBody>
+            {filteredBiometricRecords.map((rec) => {
+              const devId = extractBiometricDeviceId(rec.remarks) ?? 'Turnstile';
+              return (
+                <VFTableRow key={rec.id}>
+                  <VFTableCell className="font-mono text-xs font-semibold">
+                    {rec.admission_number}
+                  </VFTableCell>
+                  <VFTableCell>
+                    <div className="font-medium">{rec.student_name}</div>
+                    <div className="text-xs text-muted-foreground">{rec.class_section_label}</div>
+                  </VFTableCell>
+                  <VFTableCell>
+                    <VFBadge variant="outline">{devId}</VFBadge>
+                  </VFTableCell>
+                  <VFTableCell className="text-xs">{formatDate(rec.attendance_date)}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs">{rec.check_in_time || '—'}</VFTableCell>
+                  <VFTableCell>
+                    <VFBadge variant={rec.status === 'Late' ? 'warning' : 'success'}>
+                      {rec.status}
+                    </VFBadge>
+                  </VFTableCell>
+                </VFTableRow>
+              );
+            })}
+          </VFTableBody>
+        </VFTable>
+      )}
+    </VFCard>
   );
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
       <VFPageToolbar>
         <div className="flex items-center gap-2 min-w-0">
           {school?.name && (
@@ -604,7 +709,7 @@ export default function Integrations() {
         </VFButton>
       </VFPageToolbar>
 
-      <div className="flex items-start gap-3 rounded-[4px] border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+      <div className="shrink-0 flex items-start gap-3 rounded-[4px] border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
         <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
         <div>
           <span className="font-semibold">
@@ -616,6 +721,7 @@ export default function Integrations() {
         </div>
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
       <VFTabs
         variant="top-bar"
         panelClassName="px-0 sm:px-0"

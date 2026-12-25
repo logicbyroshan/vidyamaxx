@@ -13,6 +13,7 @@ import {
   VFDataTable,
   VFDrawer,
   VFConfirmDialog,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -22,7 +23,7 @@ import {
   FileCheck,
   Check,
   X,
-  Clock,
+  Eye,
   AlertCircle,
   ChevronLeft,
   ChevronRight,
@@ -51,16 +52,22 @@ interface AttendanceLeave {
 const attendanceStatuses = {
   present: 'Present',
   absent: 'Absent',
-  late: 'Late',
   half_day: 'Half Day',
   medical_leave: 'Leave',
 } as const;
 type SavedStatus = keyof typeof attendanceStatuses;
+type RawAttendanceStatus = SavedStatus | 'late';
 type AttendanceStatus = (typeof attendanceStatuses)[SavedStatus] | 'Unmarked';
+
+function normalizeSavedStatus(raw: RawAttendanceStatus | null | undefined): SavedStatus | null {
+  if (!raw) return null;
+  if (raw === 'late') return 'present';
+  return raw;
+}
 
 type AttendanceDay = {
   attendance_date: string;
-  status: SavedStatus;
+  status: RawAttendanceStatus;
   check_in_time: string;
   remarks: string;
 };
@@ -70,7 +77,7 @@ type RosterRow = {
   student_name: string;
   roll_number: string;
   class_section_label: string;
-  status: SavedStatus | null;
+  status: RawAttendanceStatus | null;
   check_in_time: string;
   can_mark: boolean;
 };
@@ -104,12 +111,13 @@ function toRegisterDay(records: AttendanceDay[], month: string, hi: boolean) {
     const dayNumber = index + 1;
     const dateStr = `${month}-${String(dayNumber).padStart(2, '0')}`;
     const recorded = rows.get(dateStr);
+    const normalized = normalizeSavedStatus(recorded?.status);
     const dayDate = new Date(year, monthNum - 1, dayNumber);
     return {
       dayNumber,
       dateStr,
       dayName: dayDate.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { weekday: 'short' }),
-      status: recorded ? attendanceStatuses[recorded.status] : 'Unmarked',
+      status: normalized ? attendanceStatuses[normalized] : 'Unmarked',
       punchIn: recorded?.check_in_time || undefined,
       note: recorded?.remarks,
     };
@@ -164,11 +172,14 @@ function AttendancePage() {
   });
   const selectedClass = roster.data?.class_section ?? '';
   const studentRoster: StudentAttendanceRecord[] = React.useMemo(() =>
-    (roster.data?.results ?? []).map((row) => ({
-      id: row.id, admNo: row.admission_number, name: row.student_name, rollNo: row.roll_number,
-      class: row.class_section_label, status: row.status ? attendanceStatuses[row.status] : 'Unmarked',
-      punchTime: row.check_in_time, canMark: row.can_mark,
-    })),
+    (roster.data?.results ?? []).map((row) => {
+      const normalized = normalizeSavedStatus(row.status);
+      return {
+        id: row.id, admNo: row.admission_number, name: row.student_name, rollNo: row.roll_number,
+        class: row.class_section_label, status: normalized ? attendanceStatuses[normalized] : 'Unmarked',
+        punchTime: row.check_in_time, canMark: row.can_mark,
+      };
+    }),
   [roster.data]);
   const isLoadingRoster = roster.isPending;
 
@@ -296,7 +307,6 @@ function AttendancePage() {
   const statusLabel = (status: AttendanceStatus) => {
     if (status === 'Present') return t('attendance.present');
     if (status === 'Absent') return t('attendance.absent');
-    if (status === 'Late') return t('attendance.late');
     if (status === 'Leave') return isHindi ? 'अवकाश' : 'On leave';
     if (status === 'Half Day') return isHindi ? 'आधा दिन' : 'Half day';
     return isHindi ? 'दर्ज नहीं' : 'Unmarked';
@@ -316,45 +326,42 @@ function AttendancePage() {
 
   const presentCount = studentRoster.filter((s) => s.status === 'Present').length;
   const absentCount = studentRoster.filter((s) => s.status === 'Absent').length;
-  const lateCount = studentRoster.filter((s) => s.status === 'Late').length;
   const onLeaveCount = studentRoster.filter((s) => s.status === 'Leave').length;
   const attendanceRate =
-    studentRoster.length > 0 ? (((presentCount + lateCount) / studentRoster.length) * 100).toFixed(1) : '0.0';
+    studentRoster.length > 0 ? ((presentCount / studentRoster.length) * 100).toFixed(1) : '0.0';
 
-  // Standard person-table rule: Photo -> Name -> ID/Roll No. -> Class -> Status
+  // Standard person-table rule: Photo -> Name -> ID/Roll No. -> Class -> Status -> Action
   const attendanceColumns = [
     {
       header: isHindi ? 'फोटो' : 'Photo',
       accessorKey: 'photo',
-      headerClassName: 'w-20 text-center',
-      className: 'w-20 text-center px-3 py-2.5',
+      width: '64px',
+      align: 'center',
       sortable: false,
-      cell: (r: StudentAttendanceRecord) => (
-        <div className="flex items-center justify-center">
+      cell: (r: StudentAttendanceRecord) => {
+        const initials = r.name.trim().split(/\s+/).map((part) => part[0] ?? '').join('').slice(0, 2).toUpperCase() || 'ST';
+        return (
           <button
             type="button"
-            className="h-[60px] w-12 rounded-[4px] overflow-hidden bg-muted border border-border shrink-0 shadow-xs group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+            className="h-9 w-9 rounded-[4px] overflow-hidden bg-primary/10 border border-primary/20 shrink-0 cursor-pointer flex items-center justify-center text-xs font-black text-primary hover:border-primary/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
             onClick={() => openStudentDrawer(r)}
             aria-label={isHindi ? `${r.name} की अटेंडेंस प्रोफाइल देखें` : `View attendance dossier for ${r.name}`}
             title={isHindi ? 'स्टूडेंट अटेंडेंस प्रोफाइल देखें' : 'View Student Attendance Dossier'}
           >
-            <span className="flex h-full w-full items-center justify-center bg-primary/10 font-bold text-primary">
-              {r.name.slice(0, 2).toUpperCase()}
-            </span>
+            {initials}
           </button>
-        </div>
-      ),
+        );
+      },
     },
     {
       header: isHindi ? 'स्टूडेंट का नाम' : 'Student Name',
       accessorKey: 'name',
-      headerClassName: 'w-[30%] min-w-[200px]',
-      className: 'w-[30%] min-w-[200px]',
       cell: (r: StudentAttendanceRecord) => (
         <button
           type="button"
           onClick={() => openStudentDrawer(r)}
-          className="text-left font-bold text-foreground hover:text-primary transition-colors cursor-pointer text-sm leading-tight block truncate tracking-tight rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+          className="text-left text-xs font-semibold text-slate-900 hover:underline cursor-pointer max-w-[220px] truncate block rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+          title={r.name}
         >
           {r.name}
         </button>
@@ -363,41 +370,32 @@ function AttendancePage() {
     {
       header: t('col.roll'),
       accessorKey: 'rollNo',
-      headerClassName: 'w-24 text-center',
-      className: 'w-24 text-center px-3',
+      align: 'center',
       cell: (r: StudentAttendanceRecord) => (
-        <div className="flex items-center justify-center">
-          <span className="h-8 min-w-10 px-2.5 rounded-[4px] border border-border bg-muted/60 text-foreground font-mono font-bold text-xs flex items-center justify-center">
-            {r.rollNo}
-          </span>
-        </div>
+        <span className="font-mono text-xs text-slate-700">{r.rollNo}</span>
       ),
     },
     {
       header: isHindi ? 'क्लास / सेक्शन' : 'Class / Section',
       accessorKey: 'class',
-      headerClassName: 'w-32 text-center',
-      className: 'w-32 text-center px-3',
+      align: 'center',
       cell: (r: StudentAttendanceRecord) => (
-        <VFBadge variant="outline" className="text-xs font-semibold px-2.5 py-0.5 rounded-[4px] whitespace-nowrap">
-          {r.class}
-        </VFBadge>
+        <span className="text-xs font-medium text-slate-800">{r.class}</span>
       ),
     },
     {
       header: t('attendance.todayStatus'),
       accessorKey: 'status',
-      headerClassName: 'w-[34%] min-w-[330px]',
-      className: 'w-[34%] min-w-[330px]',
+      minWidth: '250px',
       cell: (r: StudentAttendanceRecord) => {
         const showOnLeave = r.canMark || r.status === 'Leave';
         return (
           <div
             role="group"
             aria-label={`${r.name} — ${t('attendance.todayStatus')}`}
-            className="flex items-center gap-2 select-none"
+            className="flex items-center gap-1.5 select-none"
           >
-            <div className="inline-flex items-center h-8 p-0.5 rounded-[4px] bg-slate-100 border border-border gap-1 w-[256px] shrink-0">
+            <div className="inline-flex items-center h-7 p-0.5 rounded-[4px] bg-slate-100 border border-border gap-1 w-[176px] shrink-0">
               {/* 1. Present */}
               <button
                 type="button"
@@ -405,14 +403,14 @@ function AttendancePage() {
                 disabled={!r.canMark || isSavingBulk}
                 onClick={() => handleStatusToggle(r.id, 'present')}
                 className={cn(
-                  'flex-1 h-7 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
+                  'flex-1 h-6 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
                   r.status === 'Present'
-                    ? 'bg-emerald-600 text-white shadow-xs font-extrabold'
+                    ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white'
                 )}
                 title={t('action.markPresent')}
               >
-                <Check className={cn('h-3.5 w-3.5', r.status === 'Present' ? 'text-white stroke-[3]' : 'text-emerald-600')} />
+                <Check className={cn('h-3 w-3', r.status === 'Present' ? 'text-white stroke-[3]' : 'text-emerald-600')} />
                 <span>{t('attendance.present')}</span>
               </button>
 
@@ -423,33 +421,15 @@ function AttendancePage() {
                 disabled={!r.canMark || isSavingBulk}
                 onClick={() => handleStatusToggle(r.id, 'absent')}
                 className={cn(
-                  'flex-1 h-7 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
+                  'flex-1 h-6 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
                   r.status === 'Absent'
-                    ? 'bg-rose-600 text-white shadow-xs font-extrabold'
+                    ? 'bg-rose-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white'
                 )}
                 title={t('action.markAbsent')}
               >
-                <X className={cn('h-3.5 w-3.5', r.status === 'Absent' ? 'text-white stroke-[3]' : 'text-rose-600')} />
+                <X className={cn('h-3 w-3', r.status === 'Absent' ? 'text-white stroke-[3]' : 'text-rose-600')} />
                 <span>{t('attendance.absent')}</span>
-              </button>
-
-              {/* 3. Late */}
-              <button
-                type="button"
-                aria-pressed={r.status === 'Late'}
-                disabled={!r.canMark || isSavingBulk}
-                onClick={() => handleStatusToggle(r.id, 'late')}
-                className={cn(
-                  'flex-1 h-7 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
-                  r.status === 'Late'
-                    ? 'bg-amber-600 text-white shadow-xs font-extrabold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white'
-                )}
-                title={isHindi ? 'लेट मार्क करें' : 'Mark Late'}
-              >
-                <Clock className={cn('h-3.5 w-3.5', r.status === 'Late' ? 'text-white stroke-[2.5]' : 'text-amber-600')} />
-                <span>{t('attendance.late')}</span>
               </button>
             </div>
 
@@ -461,20 +441,40 @@ function AttendancePage() {
                 disabled={!r.canMark || isSavingBulk}
                 onClick={() => handleStatusToggle(r.id, 'medical_leave')}
                 className={cn(
-                  'h-8 px-2.5 rounded-[4px] border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
+                  'h-7 px-2.5 rounded-[4px] border text-xs font-bold transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
                   r.status === 'Leave'
                     ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                     : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
                 )}
                 title={isHindi ? 'अवकाश दर्ज करें' : 'Mark on leave'}
               >
-                <FileCheck className="h-3.5 w-3.5 shrink-0" />
+                <FileCheck className="h-3 w-3 shrink-0" />
                 <span>{isHindi ? 'छुट्टी पर' : 'On Leave'}</span>
               </button>
             )}
           </div>
         );
       },
+    },
+    {
+      header: t('col.action'),
+      accessorKey: 'action',
+      align: 'center',
+      sortable: false,
+      width: '72px',
+      cell: (r: StudentAttendanceRecord) => (
+        <VFButton
+          type="button"
+          size="icon"
+          variant="outline"
+          className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
+          title={isHindi ? 'अटेंडेंस विवरण देखें' : 'View attendance dossier'}
+          aria-label={isHindi ? `${r.name} की अटेंडेंस प्रोफाइल देखें` : `View attendance dossier for ${r.name}`}
+          onClick={() => openStudentDrawer(r)}
+        >
+          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+        </VFButton>
+      ),
     },
   ];
 
@@ -563,11 +563,6 @@ function AttendancePage() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          {lateCount > 0 && (
-            <VFBadge variant="warning" className="h-8 px-2.5 rounded-[4px] text-xs font-bold">
-              {lateCount} {t('attendance.late')}
-            </VFBadge>
-          )}
           <VFButton
             type="button"
             size="sm"
@@ -732,7 +727,6 @@ function AttendancePage() {
                     <VFBadge
                       variant={
                         activeStudent.status === 'Present' ? 'success'
-                          : activeStudent.status === 'Late' ? 'warning'
                           : activeStudent.status === 'Absent' ? 'danger' : 'outline'
                       }
                       className={cn(
@@ -814,42 +808,25 @@ function AttendancePage() {
 
             {/* 3. Tab Navigation: Hide Leave Slips management for Teachers (office/admin task) */}
             {!isTeacher && (
-              <div
-                role="tablist"
-                aria-label={isHindi ? 'अटेंडेंस विवरण टैब' : 'Attendance details tabs'}
-                className="flex items-center p-1 rounded-[4px] bg-muted/50 border border-border gap-1 my-1 w-fit"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={drawerActiveTab === 'heatmap'}
-                  onClick={() => setDrawerActiveTab('heatmap')}
-                  className={cn(
-                    'h-8 px-3.5 rounded-[3px] text-xs font-bold transition-all cursor-pointer flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                    drawerActiveTab === 'heatmap'
-                      ? 'bg-card text-foreground border border-border shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
-                  )}
-                >
-                  <CalendarDays className="h-3.5 w-3.5" />
-                  <span>{t('attendance.monthly')}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={drawerActiveTab === 'leaves'}
-                  onClick={() => setDrawerActiveTab('leaves')}
-                  className={cn(
-                    'h-8 px-3.5 rounded-[3px] text-xs font-bold transition-all cursor-pointer flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                    drawerActiveTab === 'leaves'
-                      ? 'bg-card text-foreground border border-border shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
-                  )}
-                >
-                  <FileCheck className="h-3.5 w-3.5" />
-                  <span>Leave Requests & Notes ({activeStudent.leaves.length})</span>
-                </button>
-              </div>
+              <VFTabs
+                variant="pills"
+                activeTabId={drawerActiveTab}
+                onTabChange={(id) => setDrawerActiveTab(id as 'heatmap' | 'leaves')}
+                items={[
+                  {
+                    id: 'heatmap',
+                    label: t('attendance.monthly'),
+                    icon: <CalendarDays className="h-3.5 w-3.5" />,
+                  },
+                  {
+                    id: 'leaves',
+                    label: isHindi
+                      ? `अवकाश अनुरोध (${activeStudent.leaves.length})`
+                      : `Leave Requests & Notes (${activeStudent.leaves.length})`,
+                    icon: <FileCheck className="h-3.5 w-3.5" />,
+                  },
+                ]}
+              />
             )}
 
             {/* 4. TAB CONTENT 1: 7-DAY CALENDAR GRID PER MONTH (SIDE-BY-SIDE MULTI-COLUMN) */}
@@ -893,7 +870,6 @@ function AttendancePage() {
                           'h-3.5 w-3.5 rounded-[2px] shrink-0',
                           inspectedDay.status === 'Present' && 'bg-emerald-500',
                           inspectedDay.status === 'Absent' && 'bg-rose-500',
-                          inspectedDay.status === 'Late' && 'bg-amber-500',
                           inspectedDay.status === 'Leave' && 'bg-indigo-500',
                           (inspectedDay.status === 'Unmarked' || inspectedDay.status === 'Half Day') && 'bg-muted border border-border'
                         )}
@@ -907,8 +883,6 @@ function AttendancePage() {
                                 ? 'text-emerald-700 font-extrabold'
                                 : inspectedDay.status === 'Absent'
                                 ? 'text-rose-700 font-extrabold'
-                                : inspectedDay.status === 'Late'
-                                ? 'text-amber-700 font-extrabold'
                                 : inspectedDay.status === 'Leave'
                                 ? 'text-indigo-700 font-extrabold'
                                 : 'text-muted-foreground'
@@ -1012,7 +986,7 @@ function AttendancePage() {
                                 title={`${day.dateStr} (${day.dayName}): ${statusLabel(day.status)}${day.punchIn ? ` (${day.punchIn})` : ''}`}
                                 className={cn(
                                   'aspect-square w-full rounded-[3px] flex items-center justify-center font-mono text-[10.5px] font-bold transition-all cursor-pointer relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
-                                  (day.status === 'Present' || day.status === 'Late') &&
+                                  day.status === 'Present' &&
                                     'bg-emerald-500 text-white hover:bg-emerald-400 hover:scale-105 shadow-2xs',
                                   (day.status === 'Absent' || day.status === 'Leave') &&
                                     'bg-rose-500 text-white hover:bg-rose-400 hover:scale-105 shadow-2xs',

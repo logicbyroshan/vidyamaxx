@@ -17,6 +17,7 @@ import {
   VFCardContent,
   VFCardHeader,
   VFCardTitle,
+  VFCheckbox,
   VFConfirmDialog,
   VFDrawer,
   VFEmptyState,
@@ -61,7 +62,6 @@ import { useGlobalStore } from '../stores/globalStore';
 type ExamStatus = 'draft' | 'published' | 'released';
 type DifficultyLevel = 'easy' | 'medium' | 'hard';
 type BloomLevel = 'remember' | 'understand' | 'apply' | 'analyze' | 'evaluate' | 'create';
-type AuthorWorkspaceTab = 'exams' | 'question-bank';
 
 export interface AuthorQuestion {
   prompt: string;
@@ -145,7 +145,7 @@ interface CreateExamPayload {
   questions: AuthorQuestion[];
 }
 
-type TranslateFn = (en: string, hi: string) => string;
+export type TranslateFn = (en: string, hi: string) => string;
 type StatusFilter = 'all' | ExamStatus;
 
 const ONLINE_EXAMS_URL = '/examinations/online/';
@@ -215,10 +215,6 @@ function getBloomLabel(level: BloomLevel, tr: TranslateFn): string {
     default:
       return level;
   }
-}
-
-function isBlankDefaultQuestion(q: AuthorQuestion): boolean {
-  return q.prompt.trim() === '' && q.choices.every((c) => c.trim() === '');
 }
 
 function formatApiError(error: unknown, tr: TranslateFn, fallback: string): string {
@@ -338,7 +334,6 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
   const isAuthor = AUTHOR_ROLES.has(role);
   const isStudent = role === 'STUDENT';
 
-  const [, setAuthorTab] = useState<AuthorWorkspaceTab>('exams');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [kindFilter] = useState<'all' | 'test' | 'quiz'>('all');
@@ -364,39 +359,6 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
     setComposerDuration('30');
     setComposerQuestions([createEmptyQuestion()]);
   }, []);
-
-  const handleSendBankQuestionsToComposer = useCallback(
-    (selectedItems: QuestionBankItem[]) => {
-      if (selectedItems.length === 0) return;
-      const converted: AuthorQuestion[] = selectedItems.map((item) => ({
-        prompt: item.prompt,
-        choices: [...item.choices],
-        correct: item.correct,
-      }));
-      setComposerQuestions((prev) => {
-        if (prev.length === 1 && isBlankDefaultQuestion(prev[0])) {
-          return converted;
-        }
-        return [...prev, ...converted];
-      });
-      const distinctClasses = Array.from(
-        new Set(selectedItems.map((item) => item.class_section.trim()).filter(Boolean)),
-      );
-      if (distinctClasses.length === 1) {
-        setComposerClassSection((prev) => (prev.trim() ? prev : distinctClasses[0]));
-      }
-      setShowCreateForm(true);
-      setAuthorTab('exams');
-      setActionError(null);
-      toast.success(
-        tr(
-          `Added ${selectedItems.length} question(s) from Question Bank to Exam Composer.`,
-          `प्रश्न बैंक से ${selectedItems.length} प्रश्न परीक्षा निर्माता में जोड़े गए।`,
-        ),
-      );
-    },
-    [tr],
-  );
 
   const examsQuery = useQuery({
     queryKey: [ONLINE_EXAMS_URL, scopeKey],
@@ -586,100 +548,92 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
         </div>
       </VFPageToolbar>
 
-      {false ? (
+      {actionError && (
+        <div
+          role="alert"
+          className="shrink-0 rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {actionError}
+        </div>
+      )}
+
+      {examsQuery.isError && (
+        <div
+          role="alert"
+          className="shrink-0 rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {formatApiError(
+            examsQuery.error,
+            tr,
+            tr('Could not load online exams.', 'ऑनलाइन परीक्षाएँ लोड नहीं हो सकीं।'),
+          )}
+        </div>
+      )}
+
+      {/* Student Active Timed Exam Taker */}
+      {isStudent && activeStudentExam && activeStudentExam.attempt ? (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-          <QuestionBankPanel
-            scopeKey={scopeKey}
+          <StudentExamTaker
+            key={`${activeStudentExam.id}:${activeStudentExam.attempt.deadline}`}
+            exam={activeStudentExam}
+            attempt={activeStudentExam.attempt}
+            lang={lang}
             tr={tr}
-            onSendToComposer={handleSendBankQuestionsToComposer}
+            onRefetch={async () => {
+              await examsQuery.refetch();
+            }}
+            onClose={() => setActiveExamId(null)}
           />
         </div>
       ) : (
-        <>
-          {actionError && (
-            <div
-              role="alert"
-              className="shrink-0 rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
-              {actionError}
-            </div>
-          )}
-
-          {examsQuery.isError && (
-            <div
-              role="alert"
-              className="shrink-0 rounded-[4px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
-              {formatApiError(
-                examsQuery.error,
-                tr,
-                tr('Could not load online exams.', 'ऑनलाइन परीक्षाएँ लोड नहीं हो सकीं।'),
-              )}
-            </div>
-          )}
-
-          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-            {/* Student Active Timed Exam Taker */}
-            {isStudent && activeStudentExam && activeStudentExam.attempt ? (
-              <StudentExamTaker
-                key={`${activeStudentExam.id}:${activeStudentExam.attempt.deadline}`}
-                exam={activeStudentExam}
-                attempt={activeStudentExam.attempt}
-                lang={lang}
-                tr={tr}
-                onRefetch={async () => {
-                  await examsQuery.refetch();
-                }}
-                onClose={() => setActiveExamId(null)}
-              />
-            ) : (
-              /* Tests & Quizzes Catalog */
-              <VFCard>
-                <VFCardContent className="space-y-3">
-                  {examsQuery.isLoading ? (
-                    <VFLoadingTable rows={4} cols={5} />
-                  ) : filteredExams.length === 0 ? (
-                    <VFEmptyState
-                      compact
-                      title={tr('No tests or quizzes found', 'कोई टेस्ट या क्विज़ नहीं मिला')}
-                      description={
-                        isAuthor
-                          ? tr(
-                              'Create a new timed test or quiz to get started.',
-                              'शुरू करने के लिए एक नया टेस्ट या क्विज़ बनाएँ।',
-                            )
-                          : tr(
-                              'No published tests or quizzes match your filter.',
-                              'आपके फ़िल्टर से मेल खाने वाला कोई टेस्ट या क्विज़ नहीं है।',
-                            )
-                      }
-                      primaryAction={
-                        isAuthor
-                          ? {
-                              label: tr('Create New', 'नया बनाएँ'),
-                              onClick: () => setShowCreateForm(true),
-                            }
-                          : undefined
-                      }
-                    />
-                  ) : (
-                    <VFTable>
-                      <VFTableHead>
-                        <VFTableRow>
-                          <VFTableHeaderCell>{tr('Title', 'शीर्षक')}</VFTableHeaderCell>
-                          <VFTableHeaderCell>{tr('Class / Section', 'कक्षा / वर्ग')}</VFTableHeaderCell>
-                          <VFTableHeaderCell>{tr('Duration', 'अवधि')}</VFTableHeaderCell>
-                          <VFTableHeaderCell>{tr('Status', 'स्थिति')}</VFTableHeaderCell>
-                          <VFTableHeaderCell>
-                            {isAuthor
-                              ? tr('Questions / Attempts', 'प्रश्न / प्रयास')
-                              : tr('Attempt & Score', 'प्रयास और अंक')}
-                          </VFTableHeaderCell>
-                          <VFTableHeaderCell align="right">
-                            {tr('Actions', 'कार्य')}
-                          </VFTableHeaderCell>
-                        </VFTableRow>
-                      </VFTableHead>
+        /* Tests & Quizzes Catalog */
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <VFCard className="flex-1 min-h-0" bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden">
+            <VFCardContent className="flex-1 min-h-0 flex flex-col overflow-hidden space-y-3">
+              {examsQuery.isLoading ? (
+                <VFLoadingTable rows={4} cols={5} />
+              ) : filteredExams.length === 0 ? (
+                <VFEmptyState
+                  compact
+                  title={tr('No tests or quizzes found', 'कोई टेस्ट या क्विज़ नहीं मिला')}
+                  description={
+                    isAuthor
+                      ? tr(
+                          'Create a new timed test or quiz to get started.',
+                          'शुरू करने के लिए एक नया टेस्ट या क्विज़ बनाएँ।',
+                        )
+                      : tr(
+                          'No published tests or quizzes match your filter.',
+                          'आपके फ़िल्टर से मेल खाने वाला कोई टेस्ट या क्विज़ नहीं है।',
+                        )
+                  }
+                  primaryAction={
+                    isAuthor
+                      ? {
+                          label: tr('Create New', 'नया बनाएँ'),
+                          onClick: () => setShowCreateForm(true),
+                        }
+                      : undefined
+                  }
+                />
+              ) : (
+                <VFTable containerClassName="flex-1 min-h-0">
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell>{tr('Title', 'शीर्षक')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Class / Section', 'कक्षा / वर्ग')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Duration', 'अवधि')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Status', 'स्थिति')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>
+                        {isAuthor
+                          ? tr('Questions / Attempts', 'प्रश्न / प्रयास')
+                          : tr('Attempt & Score', 'प्रयास और अंक')}
+                      </VFTableHeaderCell>
+                      <VFTableHeaderCell align="right">
+                        {tr('Actions', 'कार्य')}
+                      </VFTableHeaderCell>
+                    </VFTableRow>
+                  </VFTableHead>
                       <VFTableBody>
                         {filteredExams.map((exam) => {
                           const examIdStr = String(exam.id);
@@ -849,8 +803,8 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
                   )}
                 </VFCardContent>
               </VFCard>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Author Create Test / Quiz Drawer */}
           <CreateExamForm
@@ -869,7 +823,6 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
             onClassSectionChange={setComposerClassSection}
             onDurationChange={setComposerDuration}
             onQuestionsChange={setComposerQuestions}
-            onOpenQuestionBank={() => setAuthorTab('question-bank')}
             isSubmitting={createMutation.isPending}
             onSubmit={(payload) => createMutation.mutate(payload)}
             onCancel={() => setShowCreateForm(false)}
@@ -931,8 +884,6 @@ function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: stri
             }
             cancelLabel={tr('Cancel', 'रद्द करें')}
           />
-        </>
-      )}
     </VFPageContainer>
   );
 }
@@ -950,7 +901,6 @@ function CreateExamForm({
   onClassSectionChange,
   onDurationChange,
   onQuestionsChange,
-  onOpenQuestionBank: _onOpenQuestionBank,
   isSubmitting,
   onSubmit,
   onCancel,
@@ -967,7 +917,6 @@ function CreateExamForm({
   onClassSectionChange: (val: string) => void;
   onDurationChange: (val: string) => void;
   onQuestionsChange: Dispatch<SetStateAction<AuthorQuestion[]>>;
-  onOpenQuestionBank: () => void;
   isSubmitting: boolean;
   onSubmit: (payload: CreateExamPayload) => void;
   onCancel: () => void;
@@ -1214,7 +1163,7 @@ function CreateExamForm({
                         )}
                         className="h-4 w-4 accent-primary cursor-pointer shrink-0"
                       />
-                      <input
+                      <VFInput
                         type="text"
                         value={choice}
                         onChange={(e) =>
@@ -1226,7 +1175,6 @@ function CreateExamForm({
                           }))
                         }
                         placeholder={tr(`Choice ${cIdx + 1}`, `विकल्प ${cIdx + 1}`)}
-                        className="flex h-9 w-full rounded-[4px] border border-border bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:border-primary"
                       />
                       {q.choices.length > 2 && (
                         <VFButton
@@ -1704,7 +1652,7 @@ function StudentExamTaker({
   );
 }
 
-function QuestionBankPanel({
+export function QuestionBankPanel({
   scopeKey,
   tr,
   onSendToComposer,
@@ -2061,15 +2009,11 @@ function QuestionBankPanel({
 
           <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-border/60">
             <div className="flex items-center gap-3 flex-wrap">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={includeArchived}
-                  onChange={(e) => setIncludeArchived(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded-[2px] accent-primary cursor-pointer"
-                />
-                <span>{tr('Show archived questions', 'संग्रहीत प्रश्न दिखाएँ')}</span>
-              </label>
+              <VFCheckbox
+                label={tr('Show archived questions', 'संग्रहीत प्रश्न दिखाएँ')}
+                checked={includeArchived}
+                onChange={(e) => setIncludeArchived(e.target.checked)}
+              />
 
               {hasActiveFilters && (
                 <VFButton variant="ghost" size="sm" onClick={clearFilters}>
@@ -2118,9 +2062,9 @@ function QuestionBankPanel({
             <VFTable>
               <VFTableHead>
                 <VFTableRow>
-                  <VFTableHeaderCell className="w-10">
-                    <input
-                      type="checkbox"
+                  <VFTableHeaderCell sticky={false} className="w-10">
+                    <VFCheckbox
+                      label=""
                       checked={allActiveVisibleSelected}
                       disabled={activeVisibleItems.length === 0}
                       onChange={toggleSelectAllVisible}
@@ -2128,14 +2072,13 @@ function QuestionBankPanel({
                         'Select all active questions',
                         'सभी सक्रिय प्रश्न चुनें',
                       )}
-                      className="h-4 w-4 rounded-[2px] accent-primary cursor-pointer"
                     />
                   </VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Question & Learning Outcome', 'प्रश्न एवं अधिगम प्रतिफल')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Subject & Class', 'विषय एवं कक्षा')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Difficulty & Bloom', 'कठिनाई एवं ब्लूम स्तर')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Marks & Key', 'अंक एवं उत्तर')}</VFTableHeaderCell>
-                  <VFTableHeaderCell align="right">{tr('Actions', 'कार्य')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{tr('Question & Learning Outcome', 'प्रश्न एवं अधिगम प्रतिफल')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{tr('Subject & Class', 'विषय एवं कक्षा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{tr('Difficulty & Bloom', 'कठिनाई एवं ब्लूम स्तर')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{tr('Marks & Key', 'अंक एवं उत्तर')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="right">{tr('Actions', 'कार्य')}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
@@ -2151,8 +2094,8 @@ function QuestionBankPanel({
                       className={!item.is_active ? 'opacity-65 bg-muted/30' : undefined}
                     >
                       <VFTableCell>
-                        <input
-                          type="checkbox"
+                        <VFCheckbox
+                          label=""
                           checked={isSelected}
                           disabled={!item.is_active}
                           onChange={() => toggleSelectOne(item.id)}
@@ -2160,7 +2103,6 @@ function QuestionBankPanel({
                             `Select question: ${item.prompt.slice(0, 60)}`,
                             `प्रश्न चुनें: ${item.prompt.slice(0, 60)}`,
                           )}
-                          className="h-4 w-4 rounded-[2px] accent-primary cursor-pointer disabled:cursor-not-allowed"
                         />
                       </VFTableCell>
                       <VFTableCell className="max-w-md">
@@ -2544,7 +2486,7 @@ function QuestionBankFormDrawer({
                   )}
                   className="h-4 w-4 accent-primary cursor-pointer shrink-0"
                 />
-                <input
+                <VFInput
                   type="text"
                   value={choice}
                   maxLength={300}
@@ -2554,7 +2496,6 @@ function QuestionBankFormDrawer({
                     )
                   }
                   placeholder={tr(`Choice ${cIdx + 1}`, `विकल्प ${cIdx + 1}`)}
-                  className="flex h-9 w-full rounded-[4px] border border-border bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:border-primary"
                 />
                 {choices.length > 2 && (
                   <VFButton

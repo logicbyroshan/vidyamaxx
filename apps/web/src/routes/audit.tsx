@@ -6,8 +6,8 @@ import {
   VFCard,
   VFButton,
   VFBadge,
+  VFSearchBar,
   VFSelect,
-  VFInput,
   VFTable,
   VFTableHead,
   VFTableHeaderCell,
@@ -17,7 +17,6 @@ import {
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
-  Search,
   Download,
   RotateCcw,
   Shield,
@@ -201,7 +200,7 @@ function AuditLogPage() {
   }, [liveStreamLogs, searchQuery, selectedRoleFilter, selectedCategoryFilter, selectedStatusFilter]);
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer className="overflow-hidden space-y-3 sm:space-y-3.5 lg:space-y-4">
       {/* 1. Sleek Header Toolbar Box */}
       <VFPageToolbar>
         <div className="flex items-center gap-3">
@@ -261,39 +260,44 @@ function AuditLogPage() {
       {/* 2. Interactive Global Search & VFSelect Dropdown Filters Bar */}
       <div className="p-2.5 rounded-[4px] bg-white border border-border/80 flex flex-wrap items-center justify-between gap-2.5 shrink-0 shadow-xs">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
-          {/* Global VFInput Search */}
+          {/* Global VFSearchBar Search */}
           <div className="flex-1 min-w-[220px]">
-            <VFInput
+            <VFSearchBar
+              size="sm"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={setSearchQuery}
+              onSearch={setSearchQuery}
               placeholder={isHindi ? "एक्टर, एक्शन, टारगेट, आईपी या इवेंट आईडी से खोजें..." : "Search logs by actor, action, target, IP, or event ID..."}
-              leftIcon={<Search className="h-3.5 w-3.5" />}
-              className="bg-white border-border h-8 text-xs rounded-[4px]"
+              showShortcut={false}
+              className="w-full max-w-none"
             />
           </div>
 
           {/* Global VFSelect Role Filter */}
           <VFSelect
+            size="sm"
             value={selectedRoleFilter}
             onChange={(e) => setSelectedRoleFilter(String(e.target.value))}
             options={ROLE_OPTIONS}
-            className="w-40 shrink-0 bg-white border-border h-8 text-xs rounded-[4px]"
+            className="w-40 shrink-0 bg-white border-border rounded-[4px]"
           />
 
           {/* Global VFSelect Category Filter */}
           <VFSelect
+            size="sm"
             value={selectedCategoryFilter}
             onChange={(e) => setSelectedCategoryFilter(String(e.target.value))}
             options={CATEGORY_OPTIONS}
-            className="w-40 shrink-0 bg-white border-border h-8 text-xs rounded-[4px]"
+            className="w-40 shrink-0 bg-white border-border rounded-[4px]"
           />
 
           {/* Global VFSelect Status Filter */}
           <VFSelect
+            size="sm"
             value={selectedStatusFilter}
             onChange={(e) => setSelectedStatusFilter(String(e.target.value))}
             options={STATUS_OPTIONS}
-            className="w-36 shrink-0 bg-white border-border h-8 text-xs rounded-[4px]"
+            className="w-36 shrink-0 bg-white border-border rounded-[4px]"
           />
         </div>
 
@@ -311,19 +315,22 @@ function AuditLogPage() {
       </div>
 
       {/* 3. Global VFTable Live Audit Logs */}
-      <VFCard className="bg-slate-50 border-border/90" bodyClassName="p-0 overflow-x-auto no-scrollbar">
-        <VFTable className="rounded-none border-0 w-full">
+      <VFCard
+        className="bg-slate-50 border-border/90 flex-1 min-h-0 flex flex-col overflow-hidden"
+        bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
+        <VFTable containerClassName="border-0 rounded-none flex-1 min-h-0" className="w-full">
           <VFTableHead className="bg-slate-100">
             <VFTableRow>
-              <VFTableHeaderCell className="py-3 px-4 text-xs font-bold text-muted-foreground">{isHindi ? 'इवेंट आईडी' : 'Event ID'}</VFTableHeaderCell>
-              <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'समय व तारीख' : 'Timestamp'}</VFTableHeaderCell>
-              <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'उपयोगकर्ता' : 'Actor Details'}</VFTableHeaderCell>
-              <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'रोल' : 'Role Tier'}</VFTableHeaderCell>
-              <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'कार्रवाई' : 'Action Performed'}</VFTableHeaderCell>
-              <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'श्रेणी' : 'Category'}</VFTableHeaderCell>
-              <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground">{isHindi ? 'टारगेट मॉड्यूल' : 'Target Scope'}</VFTableHeaderCell>
-              <VFTableHeaderCell className="py-3 px-3 text-xs font-bold text-muted-foreground font-mono">{isHindi ? 'क्लाइंट आईपी' : 'Client IP'}</VFTableHeaderCell>
-              <VFTableHeaderCell className="py-3 px-4 text-xs font-bold text-muted-foreground text-right">{t('col.status')}</VFTableHeaderCell>
+              <VFTableHeaderCell>{isHindi ? 'इवेंट आईडी' : 'Event ID'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{isHindi ? 'समय व तारीख' : 'Timestamp'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{isHindi ? 'उपयोगकर्ता' : 'Actor Details'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{isHindi ? 'रोल' : 'Role Tier'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{isHindi ? 'कार्रवाई' : 'Action Performed'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{isHindi ? 'श्रेणी' : 'Category'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{isHindi ? 'टारगेट मॉड्यूल' : 'Target Scope'}</VFTableHeaderCell>
+              <VFTableHeaderCell className="font-mono">{isHindi ? 'क्लाइंट आईपी' : 'Client IP'}</VFTableHeaderCell>
+              <VFTableHeaderCell align="right">{t('col.status')}</VFTableHeaderCell>
             </VFTableRow>
           </VFTableHead>
           <VFTableBody>
@@ -342,23 +349,23 @@ function AuditLogPage() {
             ) : filteredLogs.length > 0 ? (
               filteredLogs.map((log) => (
                 <VFTableRow key={log.rawId} className="hover:bg-slate-100">
-                  <VFTableCell className="py-3 px-4 font-mono font-bold text-primary text-xs">{log.id}</VFTableCell>
-                  <VFTableCell className="py-3 px-3 text-muted-foreground whitespace-nowrap text-xs">{log.timestamp}</VFTableCell>
-                  <VFTableCell className="py-3 px-3 font-bold text-foreground text-xs">{log.actor}</VFTableCell>
-                  <VFTableCell className="py-3 px-3">
+                  <VFTableCell className="font-mono font-bold text-primary">{log.id}</VFTableCell>
+                  <VFTableCell className="text-muted-foreground whitespace-nowrap">{log.timestamp}</VFTableCell>
+                  <VFTableCell className="font-bold text-foreground">{log.actor}</VFTableCell>
+                  <VFTableCell>
                     <VFBadge variant="outline" className="text-[10px] font-bold">
                       {log.role}
                     </VFBadge>
                   </VFTableCell>
-                  <VFTableCell className="py-3 px-3 font-semibold text-foreground text-xs">{log.action}</VFTableCell>
-                  <VFTableCell className="py-3 px-3">
+                  <VFTableCell className="font-semibold text-foreground">{log.action}</VFTableCell>
+                  <VFTableCell>
                     <VFBadge variant="outline" className="text-[10px] font-mono">
                       {log.category}
                     </VFBadge>
                   </VFTableCell>
-                  <VFTableCell className="py-3 px-3 text-muted-foreground text-xs">{log.target}</VFTableCell>
-                  <VFTableCell className="py-3 px-3 font-mono text-[11px] text-foreground">{log.ip}</VFTableCell>
-                  <VFTableCell className="py-3 px-4 text-right">
+                  <VFTableCell className="text-muted-foreground">{log.target}</VFTableCell>
+                  <VFTableCell className="font-mono text-[11px] text-foreground">{log.ip}</VFTableCell>
+                  <VFTableCell align="right">
                     <VFBadge
                       variant={log.status === 'Success' ? 'success' : log.status === 'Blocked' ? 'danger' : 'warning'}
                       className="text-[10px] font-bold"

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
-import { VFButton, VFCard, VFPageContainer, VFSelect, VFStatCard, VFTabs } from '@vidyafloww/ui';
+import { VFButton, VFCard, VFPageContainer, VFPageToolbar, VFSelect, VFStatCard, VFTabs } from '@vidyafloww/ui';
 import { BookOpenCheck, CalendarCheck, GraduationCap, IndianRupee, LayoutDashboard, MessageSquare } from 'lucide-react';
 import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
 import { FamilyExamSeatsPanel } from '../components/examinations/FamilyExamSeatsPanel';
@@ -74,12 +74,12 @@ export function FamilyDashboard() {
 
   function panel(title: string, rows: string[][]) {
     return (
-      <VFCard className="rounded-[4px] p-5">
+      <VFCard className="rounded-[4px]" bodyClassName="p-5">
         <h2 className="mb-2 text-lg font-semibold">{title}</h2>
         {rows.length === 0 && (
           <p className="text-muted-foreground">{hi ? 'कोई रिकॉर्ड नहीं' : 'No records yet'}</p>
         )}
-        <ul className="max-h-72 divide-y overflow-auto">
+        <ul className="divide-y">
           {rows.map(([label, detail], index) => (
             <li key={index} className="flex flex-wrap justify-between gap-x-4 py-2 text-sm">
               <span className="font-medium">{label}</span>
@@ -94,8 +94,8 @@ export function FamilyDashboard() {
   }
 
   return (
-    <VFPageContainer className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <VFPageContainer className="overflow-hidden">
+      <VFPageToolbar>
         <VFTabs
           variant="pills"
           aria-label={hi ? 'पोर्टल अनुभाग' : 'Portal sections'}
@@ -128,139 +128,141 @@ export function FamilyDashboard() {
             />
           )}
           {activeTab === 'overview' && (
-            <VFButton disabled={isFetching || !membership?.school_id} onClick={() => void refetch()}>
+            <VFButton size="sm" disabled={isFetching || !membership?.school_id} onClick={() => void refetch()}>
               {hi ? 'रीफ़्रेश करें' : 'Refresh'}
             </VFButton>
           )}
         </div>
-      </div>
+      </VFPageToolbar>
 
-      {activeTab === 'discussions' ? (
-        <DiscussionBoardPanel compact />
-      ) : isError || !membership?.school_id ? (
-        <VFCard className="rounded-[4px] border border-destructive/40 p-5 space-y-3">
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {hi ? 'स्कूल रिकॉर्ड उपलब्ध नहीं हैं।' : 'School records could not be loaded.'}
-          </p>
-          {membership?.school_id && (
-            <VFButton size="sm" disabled={isFetching} onClick={() => void refetch()}>
-              {hi ? 'पुनः प्रयास करें' : 'Retry'}
-            </VFButton>
-          )}
-        </VFCard>
-      ) : !data ? (
-        <VFCard className="rounded-[4px] p-5">
-          <p role="status" className="text-sm text-muted-foreground">
-            {hi ? 'रिकॉर्ड लोड हो रहे हैं…' : 'Loading records…'}
-          </p>
-        </VFCard>
-      ) : !child ? (
-        <VFCard className="rounded-[4px] p-5">
-          <p className="text-sm text-muted-foreground">
-            {hi
-              ? 'इस खाते से कोई विद्यार्थी नहीं जुड़ा है। स्कूल से संपर्क करें।'
-              : 'No student is linked to this account. Contact your school.'}
-          </p>
-        </VFCard>
-      ) : (
-        <>
-          <p className="font-semibold">
-            {child.full_name} · {child.class_section}
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <VFStatCard
-              title={hi ? 'उपस्थिति' : 'Attendance'}
-              value={child.attendance_pct + '%'}
-              icon={<CalendarCheck />}
-              accentColor="emerald"
-            />
-            <VFStatCard
-              title={hi ? 'ग्रेड औसत' : 'GPA'}
-              value={child.gpa}
-              icon={<GraduationCap />}
-              accentColor="blue"
-            />
-            {isParent ? (
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+        {activeTab === 'discussions' ? (
+          <DiscussionBoardPanel compact />
+        ) : isError || !membership?.school_id ? (
+          <VFCard className="rounded-[4px] border border-destructive/40" bodyClassName="p-5 space-y-3">
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {hi ? 'स्कूल रिकॉर्ड उपलब्ध नहीं हैं।' : 'School records could not be loaded.'}
+            </p>
+            {membership?.school_id && (
+              <VFButton size="sm" disabled={isFetching} onClick={() => void refetch()}>
+                {hi ? 'पुनः प्रयास करें' : 'Retry'}
+              </VFButton>
+            )}
+          </VFCard>
+        ) : !data ? (
+          <VFCard className="rounded-[4px]" bodyClassName="p-5">
+            <p role="status" className="text-sm text-muted-foreground">
+              {hi ? 'रिकॉर्ड लोड हो रहे हैं…' : 'Loading records…'}
+            </p>
+          </VFCard>
+        ) : !child ? (
+          <VFCard className="rounded-[4px]" bodyClassName="p-5">
+            <p className="text-sm text-muted-foreground">
+              {hi
+                ? 'इस खाते से कोई विद्यार्थी नहीं जुड़ा है। स्कूल से संपर्क करें।'
+                : 'No student is linked to this account. Contact your school.'}
+            </p>
+          </VFCard>
+        ) : (
+          <>
+            <p className="font-semibold">
+              {child.full_name} · {child.class_section}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <VFStatCard
-                title={hi ? 'बकाया शुल्क' : 'Fees due'}
-                value={currency.format(
-                  child.invoices.reduce((sum, invoice) => sum + Number(invoice.due_amount_inr), 0),
-                )}
-                icon={<IndianRupee />}
-                accentColor="amber"
+                title={hi ? 'उपस्थिति' : 'Attendance'}
+                value={child.attendance_pct + '%'}
+                icon={<CalendarCheck />}
+                accentColor="emerald"
               />
-            ) : (
               <VFStatCard
-                title={hi ? 'कक्षा का गृहकार्य' : 'Class assignments'}
-                value={data.homework.filter((item) =>
-                  Boolean(child.class_section) &&
-                  normalizeClassLabel(item.class_section) === normalizeClassLabel(child.class_section)
-                ).length}
-                icon={<BookOpenCheck />}
-                accentColor="amber"
+                title={hi ? 'ग्रेड औसत' : 'GPA'}
+                value={child.gpa}
+                icon={<GraduationCap />}
+                accentColor="blue"
               />
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            {panel(
-              hi ? 'पुस्तकें और वापसी तिथि' : 'Books on loan and due dates',
-              (child.library_loans ?? []).map((loan) => [loan.title, date(loan.due_date)]),
-            )}
-            {panel(
-              hi ? 'परिवहन और छात्रावास' : 'Transport and hostel',
-              [
-                ...(child.transport ? [[child.transport.route, child.transport.stop] as [string, string]] : []),
-                ...(child.hostel ? [[child.hostel.block, child.hostel.room] as [string, string]] : []),
-              ],
-            )}
-            {panel(
-              hi ? 'गृहकार्य' : 'Homework',
-              data.homework
-                .filter(
-                  (item) =>
+              {isParent ? (
+                <VFStatCard
+                  title={hi ? 'बकाया शुल्क' : 'Fees due'}
+                  value={currency.format(
+                    child.invoices.reduce((sum, invoice) => sum + Number(invoice.due_amount_inr), 0),
+                  )}
+                  icon={<IndianRupee />}
+                  accentColor="amber"
+                />
+              ) : (
+                <VFStatCard
+                  title={hi ? 'कक्षा का गृहकार्य' : 'Class assignments'}
+                  value={data.homework.filter((item) =>
                     Boolean(child.class_section) &&
-                    normalizeClassLabel(item.class_section) ===
-                      normalizeClassLabel(child.class_section),
-                )
-                .map((item) => [item.subject + ' · ' + item.title, date(item.due_date)]),
-            )}
-            {panel(
-              hi ? 'हाल की उपस्थिति' : 'Recent attendance',
-              child.recent_attendance.map((item) => [date(item.date), item.status]),
-            )}
-            {panel(
-              hi ? 'परीक्षा अंक' : 'Exam marks',
-              child.exam_marks.map((item) => [
-                item.examination_name
-                  ? `${item.subject_name} · ${item.examination_name}`
-                  : item.subject_name,
-                item.grade
-                  ? `${item.obtained_marks} / ${item.max_marks} (${item.grade})`
-                  : `${item.obtained_marks} / ${item.max_marks}`,
-              ]),
-            )}
-            {panel(
-              hi ? 'बकाया राशि प्रति बिल' : 'Amount due by invoice',
-              child.invoices.map((item) => [
-                item.invoice_number,
-                currency.format(Number(item.due_amount_inr)),
-              ]),
-            )}
-            {panel(
-              hi ? 'सूचनाएँ' : 'Circulars',
-              data.circulars.map((item) => [item.title, item.message_body]),
-            )}
-            {panel(
-              hi ? 'स्कूल कैलेंडर' : 'School calendar',
-              data.events.map((item) => [item.title, date(item.start_date)]),
-            )}
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <FamilyExamSeatsPanel studentId={child.id} />
-            <TransportFamilyLivePanel scope={`${membership?.id ?? ''}:${membership?.school_id ?? ''}:${activeBranchId ?? ''}:${child.id}`} />
-          </div>
-        </>
-      )}
+                    normalizeClassLabel(item.class_section) === normalizeClassLabel(child.class_section)
+                  ).length}
+                  icon={<BookOpenCheck />}
+                  accentColor="amber"
+                />
+              )}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {panel(
+                hi ? 'पुस्तकें और वापसी तिथि' : 'Books on loan and due dates',
+                (child.library_loans ?? []).map((loan) => [loan.title, date(loan.due_date)]),
+              )}
+              {panel(
+                hi ? 'परिवहन और छात्रावास' : 'Transport and hostel',
+                [
+                  ...(child.transport ? [[child.transport.route, child.transport.stop] as [string, string]] : []),
+                  ...(child.hostel ? [[child.hostel.block, child.hostel.room] as [string, string]] : []),
+                ],
+              )}
+              {panel(
+                hi ? 'गृहकार्य' : 'Homework',
+                data.homework
+                  .filter(
+                    (item) =>
+                      Boolean(child.class_section) &&
+                      normalizeClassLabel(item.class_section) ===
+                        normalizeClassLabel(child.class_section),
+                  )
+                  .map((item) => [item.subject + ' · ' + item.title, date(item.due_date)]),
+              )}
+              {panel(
+                hi ? 'हाल की उपस्थिति' : 'Recent attendance',
+                child.recent_attendance.map((item) => [date(item.date), item.status]),
+              )}
+              {panel(
+                hi ? 'परीक्षा अंक' : 'Exam marks',
+                child.exam_marks.map((item) => [
+                  item.examination_name
+                    ? `${item.subject_name} · ${item.examination_name}`
+                    : item.subject_name,
+                  item.grade
+                    ? `${item.obtained_marks} / ${item.max_marks} (${item.grade})`
+                    : `${item.obtained_marks} / ${item.max_marks}`,
+                ]),
+              )}
+              {panel(
+                hi ? 'बकाया राशि प्रति बिल' : 'Amount due by invoice',
+                child.invoices.map((item) => [
+                  item.invoice_number,
+                  currency.format(Number(item.due_amount_inr)),
+                ]),
+              )}
+              {panel(
+                hi ? 'सूचनाएँ' : 'Circulars',
+                data.circulars.map((item) => [item.title, item.message_body]),
+              )}
+              {panel(
+                hi ? 'स्कूल कैलेंडर' : 'School calendar',
+                data.events.map((item) => [item.title, date(item.start_date)]),
+              )}
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <FamilyExamSeatsPanel studentId={child.id} />
+              <TransportFamilyLivePanel scope={`${membership?.id ?? ''}:${membership?.school_id ?? ''}:${activeBranchId ?? ''}:${child.id}`} />
+            </div>
+          </>
+        )}
+      </div>
     </VFPageContainer>
   );
 }

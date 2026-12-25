@@ -5,9 +5,11 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFDatePicker,
   VFDialog,
   VFDrawer,
   VFEmptyState,
+  VFInput,
   VFLoadingTable,
   VFPageToolbar,
   VFTable,
@@ -27,7 +29,6 @@ import {
 } from 'lucide-react';
 import {
   ACCOUNTING_BASE_URL,
-  ACCOUNTING_INPUT_CLASS,
   type AccountingPeriod,
   extractAccountingError,
   formatAccountingInr,
@@ -275,48 +276,36 @@ export function AccountingPeriodsTab({
           onSubmit={handleCreateSubmit}
           noValidate
         >
-          <label className="grid gap-1 text-xs font-medium text-foreground">
-            {tr('Period Name', 'अवधि का नाम')}
-            <input
-              type="text"
-              required
-              maxLength={120}
-              placeholder={tr('e.g. FY 2026-27 Q1', 'उदा. वित्त वर्ष 2026-27 तिमाही 1')}
-              value={periodName}
-              onChange={(e) => {
-                setPeriodName(e.target.value);
-                if (formError) setFormError(null);
-              }}
-              className={ACCOUNTING_INPUT_CLASS}
-            />
-          </label>
-          <label className="grid gap-1 text-xs font-medium text-foreground">
-            {tr('Start Date', 'आरंभ तिथि')}
-            <input
-              type="date"
-              required
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                if (formError) setFormError(null);
-              }}
-              className={ACCOUNTING_INPUT_CLASS}
-            />
-          </label>
-          <label className="grid gap-1 text-xs font-medium text-foreground">
-            {tr('End Date', 'समाप्ति तिथि')}
-            <input
-              type="date"
-              required
-              min={startDate || undefined}
-              value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value);
-                if (formError) setFormError(null);
-              }}
-              className={ACCOUNTING_INPUT_CLASS}
-            />
-          </label>
+          <VFInput
+            label={tr('Period Name', 'अवधि का नाम')}
+            type="text"
+            required
+            maxLength={120}
+            placeholder={tr('e.g. FY 2026-27 Q1', 'उदा. वित्त वर्ष 2026-27 तिमाही 1')}
+            value={periodName}
+            onChange={(e) => {
+              setPeriodName(e.target.value);
+              if (formError) setFormError(null);
+            }}
+          />
+          <VFDatePicker
+            label={tr('Start Date', 'आरंभ तिथि')}
+            required
+            value={startDate}
+            onChange={(e) => {
+              setStartDate(e.target.value);
+              if (formError) setFormError(null);
+            }}
+          />
+          <VFDatePicker
+            label={tr('End Date', 'समाप्ति तिथि')}
+            required
+            value={endDate}
+            onChange={(e) => {
+              setEndDate(e.target.value);
+              if (formError) setFormError(null);
+            }}
+          />
         </form>
       </VFDrawer>
 
@@ -360,7 +349,7 @@ export function AccountingPeriodsTab({
             />
           </div>
         ) : (
-          <VFTable>
+          <VFTable containerClassName="border-0 rounded-none">
             <VFTableHead>
               <VFTableRow>
                 <VFTableHeaderCell>{tr('Period', 'अवधि')}</VFTableHeaderCell>
@@ -559,20 +548,17 @@ export function AccountingPeriodsTab({
               'अवधि बंद करने से पहले तलपट के डेबिट और क्रेडिट का संतुलन जाँचा जाएगा, समापन अधिशेष सहेजा जाएगा, और इस अवधि में नई प्रविष्टियाँ या प्रति-प्रविष्टियाँ अवरुद्ध हो जाएँगी।',
             )}
           </div>
-          <label className="grid gap-1 text-xs font-medium text-foreground">
-            {tr('Closing Notes (Optional)', 'समापन टिप्पणी (वैकल्पिक)')}
-            <input
-              type="text"
-              maxLength={255}
-              value={closingNotes}
-              onChange={(e) => setClosingNotes(e.target.value)}
-              placeholder={tr(
-                'e.g. Q1 audit review completed',
-                'उदा. तिमाही 1 ऑडिट समीक्षा पूर्ण',
-              )}
-              className={ACCOUNTING_INPUT_CLASS}
-            />
-          </label>
+          <VFInput
+            label={tr('Closing Notes (Optional)', 'समापन टिप्पणी (वैकल्पिक)')}
+            type="text"
+            maxLength={255}
+            value={closingNotes}
+            onChange={(e) => setClosingNotes(e.target.value)}
+            placeholder={tr(
+              'e.g. Q1 audit review completed',
+              'उदा. तिमाही 1 ऑडिट समीक्षा पूर्ण',
+            )}
+          />
         </div>
       </VFDialog>
 
@@ -651,24 +637,21 @@ export function AccountingPeriodsTab({
               'पुनः खोलने से इस अवधि का प्रविष्टि लॉक हट जाएगा और वित्त ऑडिट चेतावनी दर्ज की जाएगी।',
             )}
           </div>
-          <label className="grid gap-1 text-xs font-medium text-foreground">
-            {tr('Reopen Reason (Required)', 'पुनः खोलने का कारण (अनिवार्य)')}
-            <input
-              type="text"
-              required
-              maxLength={255}
-              value={reopenReason}
-              onChange={(e) => {
-                setReopenReason(e.target.value);
-                if (reopenError) setReopenError(null);
-              }}
-              placeholder={tr(
-                'e.g. Post auditor adjusting voucher',
-                'उदा. ऑडिटर समायोजन वाउचर दर्ज करने हेतु',
-              )}
-              className={ACCOUNTING_INPUT_CLASS}
-            />
-          </label>
+          <VFInput
+            label={tr('Reopen Reason (Required)', 'पुनः खोलने का कारण (अनिवार्य)')}
+            type="text"
+            required
+            maxLength={255}
+            value={reopenReason}
+            onChange={(e) => {
+              setReopenReason(e.target.value);
+              if (reopenError) setReopenError(null);
+            }}
+            placeholder={tr(
+              'e.g. Post auditor adjusting voucher',
+              'उदा. ऑडिटर समायोजन वाउचर दर्ज करने हेतु',
+            )}
+          />
         </div>
       </VFDialog>
     </div>

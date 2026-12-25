@@ -6,23 +6,27 @@ import {
   VFButton,
   VFCard,
   VFConfirmDialog,
+  VFDatePicker,
   VFDrawer,
   VFEmptyState,
+  VFInput,
   VFLoadingTable,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
+  VFSelect,
   VFStatCard,
   VFTable,
   VFTableBody,
+  VFTableCell,
   VFTableHead,
+  VFTableHeaderCell,
   VFTableRow,
 } from '@vidyafloww/ui';
 import { ArchiveX, IndianRupee, PackageMinus, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import {
   DisposalMethod,
-  FIELD_CLASS,
   InventoryDisposalsResponse,
   extractApiError,
   formatInr,
@@ -280,43 +284,45 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
           />
         </div>
 
-        <VFCard>
+        <VFCard bodyClassName="p-0">
           {disposalsQuery.isError ? (
-            <p role="alert" className="p-3 text-sm text-destructive">
+            <p role="alert" className="p-4 text-sm text-destructive">
               {t('Could not load disposal records.', 'निपटान खाता लोड नहीं हुआ।')}
             </p>
           ) : disposalsQuery.isLoading ? (
-            <VFLoadingTable rows={5} cols={7} />
+            <VFLoadingTable className="border-0 rounded-none" rows={5} cols={7} />
           ) : !visibleRecords.length ? (
-            <VFEmptyState
-              icon={<ArchiveX size={22} />}
-              title={t('No disposal records yet', 'कोई निपटान अभिलेख नहीं')}
-              description={t(
-                'Retired assets and stock write-offs for this branch will be tracked in this ledger.',
-                'इस शाखा के सेवानिवृत्त संसाधन और स्टॉक राइट-ऑफ़ यहाँ दर्ज होंगे।',
-              )}
-            />
+            <div className="p-4">
+              <VFEmptyState
+                icon={<ArchiveX size={22} />}
+                title={t('No disposal records yet', 'कोई निपटान अभिलेख नहीं')}
+                description={t(
+                  'Retired assets and stock write-offs for this branch will be tracked in this ledger.',
+                  'इस शाखा के सेवानिवृत्त संसाधन और स्टॉक राइट-ऑफ़ यहाँ दर्ज होंगे।',
+                )}
+              />
+            </div>
           ) : (
-            <VFTable>
+            <VFTable containerClassName="border-0 rounded-none">
               <VFTableHead>
-                <tr>
-                  <th className="p-3">{t('Reference', 'संदर्भ')}</th>
-                  <th className="p-3">{t('Item / Asset', 'सामग्री / संपत्ति')}</th>
-                  <th className="p-3">{t('Qty', 'मात्रा')}</th>
-                  <th className="p-3">{t('Method', 'विधि')}</th>
-                  <th className="p-3">{t('Salvage (₹)', 'अवशेष (₹)')}</th>
-                  <th className="p-3">{t('Approved By', 'अनुमोदक')}</th>
-                  <th className="p-3">{t('Reason', 'कारण')}</th>
-                </tr>
+                <VFTableRow>
+                  <VFTableHeaderCell>{t('Reference', 'संदर्भ')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Item / Asset', 'सामग्री / संपत्ति')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Qty', 'मात्रा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Method', 'विधि')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Salvage (₹)', 'अवशेष (₹)')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Approved By', 'अनुमोदक')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Reason', 'कारण')}</VFTableHeaderCell>
+                </VFTableRow>
               </VFTableHead>
               <VFTableBody>
                 {visibleRecords.map((rec) => (
                   <VFTableRow key={rec.id}>
-                    <td className="p-3">
+                    <VFTableCell>
                       <div className="font-bold font-mono text-foreground">{rec.reference_code}</div>
                       <div className="text-xs text-muted-foreground">{rec.disposal_date}</div>
-                    </td>
-                    <td className="p-3">
+                    </VFTableCell>
+                    <VFTableCell>
                       {rec.target_type === 'asset' ? (
                         <>
                           <div className="font-semibold text-foreground">{rec.asset_name}</div>
@@ -332,18 +338,18 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
                           </div>
                         </>
                       )}
-                    </td>
-                    <td className="p-3 font-semibold">
+                    </VFTableCell>
+                    <VFTableCell className="font-semibold">
                       {rec.quantity} {rec.unit_label || (rec.target_type === 'asset' ? t('Asset', 'संपत्ति') : '')}
-                    </td>
-                    <td className="p-3">{methodBadge(rec.disposal_method)}</td>
-                    <td className="p-3 font-semibold">{formatInr(rec.salvage_value_inr, locale)}</td>
-                    <td className="p-3">{rec.approved_by_name}</td>
-                    <td className="p-3 max-w-[240px]">
+                    </VFTableCell>
+                    <VFTableCell>{methodBadge(rec.disposal_method)}</VFTableCell>
+                    <VFTableCell className="font-semibold">{formatInr(rec.salvage_value_inr, locale)}</VFTableCell>
+                    <VFTableCell>{rec.approved_by_name}</VFTableCell>
+                    <VFTableCell maxWidth={240}>
                       <div className="truncate text-xs text-muted-foreground" title={rec.reason}>
                         {rec.reason}
                       </div>
-                    </td>
+                    </VFTableCell>
                   </VFTableRow>
                 ))}
               </VFTableBody>
@@ -427,135 +433,105 @@ export function DisposalsTab({ scope, canCreate }: { scope: string; canCreate: b
 
           <fieldset disabled={!canCreate || disposeMutation.isPending} className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             {targetMode === 'asset' ? (
-              <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
-                <span>{t('Fixed Asset *', 'स्थायी संपत्ति *')}</span>
-                <select
-                  className={FIELD_CLASS}
+              <div className="sm:col-span-2">
+                <VFSelect
+                  label={t('Fixed Asset', 'स्थायी संपत्ति')}
                   required
+                  placeholder={t('Select asset to retire', 'संपत्ति चुनें')}
                   value={assetId}
-                  onChange={(e) => setAssetId(e.target.value)}
-                >
-                  <option value="">{t('Select asset to retire', 'संपत्ति चुनें')}</option>
-                  {assets.map((a) => (
-                    <option
-                      key={a.id}
-                      value={a.id}
-                      disabled={a.condition_status === 'Retired'}
-                    >
-                      {a.asset_tag} · {a.asset_name} ({a.condition_status})
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(e) => setAssetId(String(e.target.value))}
+                  options={assets.map((a) => ({
+                    value: a.id,
+                    label: `${a.asset_tag} · ${a.asset_name} (${a.condition_status})`,
+                    disabled: a.condition_status === 'Retired',
+                  }))}
+                />
+              </div>
             ) : (
               <>
-                <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
-                  <span>{t('Consumable Stock Item *', 'उपभोज्य स्टॉक सामग्री *')}</span>
-                  <select
-                    className={FIELD_CLASS}
+                <div className="sm:col-span-2">
+                  <VFSelect
+                    label={t('Consumable Stock Item', 'उपभोज्य स्टॉक सामग्री')}
                     required
+                    placeholder={t('Select stock item', 'सामग्री चुनें')}
                     value={stockItemId}
-                    onChange={(e) => setStockItemId(e.target.value)}
-                  >
-                    <option value="">{t('Select stock item', 'सामग्री चुनें')}</option>
-                    {stock.map((s) => (
-                      <option key={s.id} value={s.id} disabled={s.quantity_on_hand <= 0}>
-                        {s.sku_code} · {s.item_name} ({s.quantity_on_hand} {s.unit_label})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="grid gap-1 text-xs font-semibold">
-                  <span>
-                    {t('Quantity *', 'मात्रा *')}
-                    {selectedStock ? ` (max ${selectedStock.quantity_on_hand})` : ''}
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={selectedStock ? Math.max(selectedStock.quantity_on_hand, 1) : 1000000}
-                    required
-                    className={FIELD_CLASS}
-                    value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
+                    onChange={(e) => setStockItemId(String(e.target.value))}
+                    options={stock.map((s) => ({
+                      value: s.id,
+                      label: `${s.sku_code} · ${s.item_name} (${s.quantity_on_hand} ${s.unit_label})`,
+                      disabled: s.quantity_on_hand <= 0,
+                    }))}
                   />
-                </label>
+                </div>
+                <VFInput
+                  label={`${t('Quantity', 'मात्रा')}${selectedStock ? ` (max ${selectedStock.quantity_on_hand})` : ''}`}
+                  type="number"
+                  min={1}
+                  max={selectedStock ? Math.max(selectedStock.quantity_on_hand, 1) : 1000000}
+                  required
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                />
               </>
             )}
 
-            <label className="grid gap-1 text-xs font-semibold">
-              <span>{t('Disposal Method', 'निपटान विधि')}</span>
-              <select
-                className={FIELD_CLASS}
-                value={disposalMethod}
-                onChange={(e) => setDisposalMethod(e.target.value as DisposalMethod)}
-              >
-                <option value="scrap">{t('Scrap', 'स्क्रैप')}</option>
-                <option value="auction">{t('Auction', 'नीलामी')}</option>
-                <option value="donation">{t('Donation', 'दान')}</option>
-                <option value="write_off">{t('Write-Off', 'राइट-ऑफ़')}</option>
-                <option value="recycle">{t('Recycle', 'रीसाइकल')}</option>
-              </select>
-            </label>
+            <VFSelect
+              label={t('Disposal Method', 'निपटान विधि')}
+              value={disposalMethod}
+              onChange={(e) => setDisposalMethod(String(e.target.value) as DisposalMethod)}
+              options={[
+                { value: 'scrap', label: t('Scrap', 'स्क्रैप') },
+                { value: 'auction', label: t('Auction', 'नीलामी') },
+                { value: 'donation', label: t('Donation', 'दान') },
+                { value: 'write_off', label: t('Write-Off', 'राइट-ऑफ़') },
+                { value: 'recycle', label: t('Recycle', 'रीसाइकल') },
+              ]}
+            />
 
-            <label className="grid gap-1 text-xs font-semibold">
-              <span>{t('Reference Code *', 'संदर्भ कोड *')}</span>
-              <input
-                className={FIELD_CLASS}
-                required
-                pattern="[A-Za-z0-9_\-\/]+"
-                maxLength={50}
-                value={referenceCode}
-                onChange={(e) => setReferenceCode(e.target.value)}
-                placeholder="DISP-2026-01"
-              />
-            </label>
+            <VFInput
+              label={t('Reference Code', 'संदर्भ कोड')}
+              required
+              pattern="[A-Za-z0-9_\-\/]+"
+              maxLength={50}
+              value={referenceCode}
+              onChange={(e) => setReferenceCode(e.target.value)}
+              placeholder="DISP-2026-01"
+            />
 
-            <label className="grid gap-1 text-xs font-semibold">
-              <span>{t('Disposal Date', 'निपटान तिथि')}</span>
-              <input
-                type="date"
-                className={FIELD_CLASS}
-                value={disposalDate}
-                onChange={(e) => setDisposalDate(e.target.value)}
-              />
-            </label>
+            <VFDatePicker
+              label={t('Disposal Date', 'निपटान तिथि')}
+              value={disposalDate}
+              onChange={(e) => setDisposalDate(e.target.value)}
+            />
 
-            <label className="grid gap-1 text-xs font-semibold">
-              <span>{t('Salvage Value (₹)', 'अवशेष मूल्य (₹)')}</span>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                className={FIELD_CLASS}
-                value={salvageValue}
-                onChange={(e) => setSalvageValue(e.target.value)}
-              />
-            </label>
+            <VFInput
+              label={t('Salvage Value (₹)', 'अवशेष मूल्य (₹)')}
+              type="number"
+              step="0.01"
+              min="0"
+              value={salvageValue}
+              onChange={(e) => setSalvageValue(e.target.value)}
+            />
 
-            <label className="grid gap-1 text-xs font-semibold">
-              <span>{t('Approved By *', 'अनुमोदक *')}</span>
-              <input
-                className={FIELD_CLASS}
-                required
-                maxLength={150}
-                value={approvedBy}
-                onChange={(e) => setApprovedBy(e.target.value)}
-                placeholder={t('e.g. Principal / Asset Committee', 'जैसे प्रधानाचार्य / समिति')}
-              />
-            </label>
+            <VFInput
+              label={t('Approved By', 'अनुमोदक')}
+              required
+              maxLength={150}
+              value={approvedBy}
+              onChange={(e) => setApprovedBy(e.target.value)}
+              placeholder={t('e.g. Principal / Asset Committee', 'जैसे प्रधानाचार्य / समिति')}
+            />
 
-            <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
-              <span>{t('Reason *', 'कारण *')}</span>
-              <input
-                className={FIELD_CLASS}
+            <div className="sm:col-span-2">
+              <VFInput
+                label={t('Reason', 'कारण')}
                 required
                 maxLength={255}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={t('e.g. Beyond economical repair / Expired reagent', 'जैसे मरम्मत योग्य नहीं / अवधि समाप्त')}
               />
-            </label>
+            </div>
           </fieldset>
 
           {(formError || disposeMutation.isError) && (

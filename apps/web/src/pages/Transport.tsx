@@ -470,7 +470,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
           return <span className="text-xs text-slate-400">—</span>;
         }
         return (
-          <VFBadge variant={STATUS_BADGE[meta.status]} className="rounded-[3px] text-[10px]">
+          <VFBadge variant={STATUS_BADGE[meta.status]}>
             {meta.status}
           </VFBadge>
         );
@@ -606,7 +606,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
                 <VFButton
                   size="sm"
                   variant="outline"
-                  className="h-7 rounded-[3px] text-[11px] font-bold shrink-0"
+                  className="h-8 rounded-[4px] font-bold shrink-0"
                   onClick={() => openEditDrawer(mapSelectedRoute)}
                 >
                   {t('Configure Stops', 'स्टॉप जोड़ें')}
@@ -793,7 +793,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-7 rounded-[3px] text-[11px] font-bold"
+                className="h-8 rounded-[4px] font-bold"
                 leftIcon={<Plus className="h-3 w-3" />}
                 onClick={addStop}
               >
@@ -829,7 +829,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
                       type="button"
                       size="icon"
                       variant="outline"
-                      className="h-7 w-7 rounded-[3px]"
+                      className="h-8 w-8 rounded-[4px]"
                       disabled={idx === 0}
                       onClick={() => moveStop(idx, -1)}
                     >
@@ -839,7 +839,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
                       type="button"
                       size="icon"
                       variant="outline"
-                      className="h-7 w-7 rounded-[3px]"
+                      className="h-8 w-8 rounded-[4px]"
                       disabled={idx === metaDraft.stops.length - 1}
                       onClick={() => moveStop(idx, 1)}
                     >
@@ -849,7 +849,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
                       type="button"
                       size="icon"
                       variant="outline"
-                      className="h-7 w-7 rounded-[3px] text-destructive"
+                      className="h-8 w-8 rounded-[4px] text-destructive"
                       onClick={() =>
                         setMetaDraft((p) => ({
                           ...p,
@@ -867,14 +867,14 @@ function TransportWorkspace({ scope }: { scope: string }) {
                       label={t('AM Pickup', 'सुबह')}
                       value={st.morningTime}
                       onChange={(e) => updateStop(st.id, { morningTime: e.target.value })}
-                      className="h-7 text-[11px] font-mono"
+                      className="h-8 text-xs font-mono"
                     />
                     <VFInput
                       type="time"
                       label={t('PM Drop', 'दोपहर')}
                       value={st.afternoonTime}
                       onChange={(e) => updateStop(st.id, { afternoonTime: e.target.value })}
-                      className="h-7 text-[11px] font-mono"
+                      className="h-8 text-xs font-mono"
                     />
                     <VFInput
                       type="number"
@@ -887,7 +887,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
                           lat: e.target.value.trim() === '' ? Number.NaN : Number(e.target.value),
                         })
                       }
-                      className="h-7 text-[11px] font-mono"
+                      className="h-8 text-xs font-mono"
                     />
                     <VFInput
                       type="number"
@@ -900,7 +900,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
                           lng: e.target.value.trim() === '' ? Number.NaN : Number(e.target.value),
                         })
                       }
-                      className="h-7 text-[11px] font-mono"
+                      className="h-8 text-xs font-mono"
                     />
                   </div>
                 </div>
@@ -915,7 +915,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
                 <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
                   {t('Student Passes', 'छात्र पास')} ({editingPasses.length})
                 </p>
-                <VFBadge variant={editingFreeSeats > 0 ? 'success' : 'danger'} className="rounded-[3px] text-[10px]">
+                <VFBadge variant={editingFreeSeats > 0 ? 'success' : 'danger'}>
                   {editingFreeSeats} {t('seats free', 'सीट खाली')}
                 </VFBadge>
               </div>
@@ -965,7 +965,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="h-6 rounded-[3px] text-[10px] text-destructive"
+                        className="h-8 rounded-[4px] text-destructive"
                         onClick={() =>
                           setConfirmState({
                             title: t('Release Transport Pass?', 'परिवहन पास रद्द करें?'),
