@@ -22,11 +22,13 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SchedulerRouteImport } from './routes/scheduler'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as ReportCardsRouteImport } from './routes/report-cards'
 import { Route as PurchasingRouteImport } from './routes/purchasing'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PayrollRouteImport } from './routes/payroll'
 import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as OnlineExamsRouteImport } from './routes/online-exams'
+import { Route as ModulesRouteImport } from './routes/modules'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LicenseRouteImport } from './routes/license'
@@ -39,10 +41,12 @@ import { Route as HomeworkRouteImport } from './routes/homework'
 import { Route as FormsRouteImport } from './routes/forms'
 import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as ExaminationsRouteImport } from './routes/examinations'
+import { Route as EnquiriesRouteImport } from './routes/enquiries'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ComplaintsRouteImport } from './routes/complaints'
 import { Route as CommunicationRouteImport } from './routes/communication'
 import { Route as CertificatesRouteImport } from './routes/certificates'
+import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as AlumniRouteImport } from './routes/alumni'
@@ -116,6 +120,11 @@ const ReportsRoute = ReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportCardsRoute = ReportCardsRouteImport.update({
+  id: '/report-cards',
+  path: '/report-cards',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PurchasingRoute = PurchasingRouteImport.update({
   id: '/purchasing',
   path: '/purchasing',
@@ -139,6 +148,11 @@ const OperationsRoute = OperationsRouteImport.update({
 const OnlineExamsRoute = OnlineExamsRouteImport.update({
   id: '/online-exams',
   path: '/online-exams',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ModulesRoute = ModulesRouteImport.update({
+  id: '/modules',
+  path: '/modules',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MessagesRoute = MessagesRouteImport.update({
@@ -201,6 +215,11 @@ const ExaminationsRoute = ExaminationsRouteImport.update({
   path: '/examinations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnquiriesRoute = EnquiriesRouteImport.update({
+  id: '/enquiries',
+  path: '/enquiries',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -219,6 +238,11 @@ const CommunicationRoute = CommunicationRouteImport.update({
 const CertificatesRoute = CertificatesRouteImport.update({
   id: '/certificates',
   path: '/certificates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CalendarRoute = CalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuditRoute = AuditRouteImport.update({
@@ -265,10 +289,12 @@ export interface FileRoutesByFullPath {
   '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
+  '/calendar': typeof CalendarRoute
   '/certificates': typeof CertificatesRoute
   '/communication': typeof CommunicationRoute
   '/complaints': typeof ComplaintsRoute
   '/dashboard': typeof DashboardRoute
+  '/enquiries': typeof EnquiriesRoute
   '/examinations': typeof ExaminationsRoute
   '/finance': typeof FinanceRoute
   '/forms': typeof FormsRoute
@@ -281,11 +307,13 @@ export interface FileRoutesByFullPath {
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
+  '/modules': typeof ModulesRoute
   '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
   '/profile': typeof ProfileRoute
   '/purchasing': typeof PurchasingRoute
+  '/report-cards': typeof ReportCardsRoute
   '/reports': typeof ReportsRoute
   '/scheduler': typeof SchedulerRoute
   '/security': typeof SecurityRoute
@@ -308,10 +336,12 @@ export interface FileRoutesByTo {
   '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
+  '/calendar': typeof CalendarRoute
   '/certificates': typeof CertificatesRoute
   '/communication': typeof CommunicationRoute
   '/complaints': typeof ComplaintsRoute
   '/dashboard': typeof DashboardRoute
+  '/enquiries': typeof EnquiriesRoute
   '/examinations': typeof ExaminationsRoute
   '/finance': typeof FinanceRoute
   '/forms': typeof FormsRoute
@@ -324,11 +354,13 @@ export interface FileRoutesByTo {
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
+  '/modules': typeof ModulesRoute
   '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
   '/profile': typeof ProfileRoute
   '/purchasing': typeof PurchasingRoute
+  '/report-cards': typeof ReportCardsRoute
   '/reports': typeof ReportsRoute
   '/scheduler': typeof SchedulerRoute
   '/security': typeof SecurityRoute
@@ -352,10 +384,12 @@ export interface FileRoutesById {
   '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
+  '/calendar': typeof CalendarRoute
   '/certificates': typeof CertificatesRoute
   '/communication': typeof CommunicationRoute
   '/complaints': typeof ComplaintsRoute
   '/dashboard': typeof DashboardRoute
+  '/enquiries': typeof EnquiriesRoute
   '/examinations': typeof ExaminationsRoute
   '/finance': typeof FinanceRoute
   '/forms': typeof FormsRoute
@@ -368,11 +402,13 @@ export interface FileRoutesById {
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
+  '/modules': typeof ModulesRoute
   '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
   '/profile': typeof ProfileRoute
   '/purchasing': typeof PurchasingRoute
+  '/report-cards': typeof ReportCardsRoute
   '/reports': typeof ReportsRoute
   '/scheduler': typeof SchedulerRoute
   '/security': typeof SecurityRoute
@@ -397,10 +433,12 @@ export interface FileRouteTypes {
     | '/alumni'
     | '/attendance'
     | '/audit'
+    | '/calendar'
     | '/certificates'
     | '/communication'
     | '/complaints'
     | '/dashboard'
+    | '/enquiries'
     | '/examinations'
     | '/finance'
     | '/forms'
@@ -413,11 +451,13 @@ export interface FileRouteTypes {
     | '/license'
     | '/login'
     | '/messages'
+    | '/modules'
     | '/online-exams'
     | '/operations'
     | '/payroll'
     | '/profile'
     | '/purchasing'
+    | '/report-cards'
     | '/reports'
     | '/scheduler'
     | '/security'
@@ -440,10 +480,12 @@ export interface FileRouteTypes {
     | '/alumni'
     | '/attendance'
     | '/audit'
+    | '/calendar'
     | '/certificates'
     | '/communication'
     | '/complaints'
     | '/dashboard'
+    | '/enquiries'
     | '/examinations'
     | '/finance'
     | '/forms'
@@ -456,11 +498,13 @@ export interface FileRouteTypes {
     | '/license'
     | '/login'
     | '/messages'
+    | '/modules'
     | '/online-exams'
     | '/operations'
     | '/payroll'
     | '/profile'
     | '/purchasing'
+    | '/report-cards'
     | '/reports'
     | '/scheduler'
     | '/security'
@@ -483,10 +527,12 @@ export interface FileRouteTypes {
     | '/alumni'
     | '/attendance'
     | '/audit'
+    | '/calendar'
     | '/certificates'
     | '/communication'
     | '/complaints'
     | '/dashboard'
+    | '/enquiries'
     | '/examinations'
     | '/finance'
     | '/forms'
@@ -499,11 +545,13 @@ export interface FileRouteTypes {
     | '/license'
     | '/login'
     | '/messages'
+    | '/modules'
     | '/online-exams'
     | '/operations'
     | '/payroll'
     | '/profile'
     | '/purchasing'
+    | '/report-cards'
     | '/reports'
     | '/scheduler'
     | '/security'
@@ -527,10 +575,12 @@ export interface RootRouteChildren {
   AlumniRoute: typeof AlumniRoute
   AttendanceRoute: typeof AttendanceRoute
   AuditRoute: typeof AuditRoute
+  CalendarRoute: typeof CalendarRoute
   CertificatesRoute: typeof CertificatesRoute
   CommunicationRoute: typeof CommunicationRoute
   ComplaintsRoute: typeof ComplaintsRoute
   DashboardRoute: typeof DashboardRoute
+  EnquiriesRoute: typeof EnquiriesRoute
   ExaminationsRoute: typeof ExaminationsRoute
   FinanceRoute: typeof FinanceRoute
   FormsRoute: typeof FormsRoute
@@ -543,11 +593,13 @@ export interface RootRouteChildren {
   LicenseRoute: typeof LicenseRoute
   LoginRoute: typeof LoginRoute
   MessagesRoute: typeof MessagesRoute
+  ModulesRoute: typeof ModulesRoute
   OnlineExamsRoute: typeof OnlineExamsRoute
   OperationsRoute: typeof OperationsRoute
   PayrollRoute: typeof PayrollRoute
   ProfileRoute: typeof ProfileRoute
   PurchasingRoute: typeof PurchasingRoute
+  ReportCardsRoute: typeof ReportCardsRoute
   ReportsRoute: typeof ReportsRoute
   SchedulerRoute: typeof SchedulerRoute
   SecurityRoute: typeof SecurityRoute
@@ -656,6 +708,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/report-cards': {
+      id: '/report-cards'
+      path: '/report-cards'
+      fullPath: '/report-cards'
+      preLoaderRoute: typeof ReportCardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/purchasing': {
       id: '/purchasing'
       path: '/purchasing'
@@ -689,6 +748,13 @@ declare module '@tanstack/react-router' {
       path: '/online-exams'
       fullPath: '/online-exams'
       preLoaderRoute: typeof OnlineExamsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/modules': {
+      id: '/modules'
+      path: '/modules'
+      fullPath: '/modules'
+      preLoaderRoute: typeof ModulesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/messages': {
@@ -775,6 +841,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExaminationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/enquiries': {
+      id: '/enquiries'
+      path: '/enquiries'
+      fullPath: '/enquiries'
+      preLoaderRoute: typeof EnquiriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
@@ -801,6 +874,13 @@ declare module '@tanstack/react-router' {
       path: '/certificates'
       fullPath: '/certificates'
       preLoaderRoute: typeof CertificatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calendar': {
+      id: '/calendar'
+      path: '/calendar'
+      fullPath: '/calendar'
+      preLoaderRoute: typeof CalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/audit': {
@@ -863,10 +943,12 @@ const rootRouteChildren: RootRouteChildren = {
   AlumniRoute: AlumniRoute,
   AttendanceRoute: AttendanceRoute,
   AuditRoute: AuditRoute,
+  CalendarRoute: CalendarRoute,
   CertificatesRoute: CertificatesRoute,
   CommunicationRoute: CommunicationRoute,
   ComplaintsRoute: ComplaintsRoute,
   DashboardRoute: DashboardRoute,
+  EnquiriesRoute: EnquiriesRoute,
   ExaminationsRoute: ExaminationsRoute,
   FinanceRoute: FinanceRoute,
   FormsRoute: FormsRoute,
@@ -879,11 +961,13 @@ const rootRouteChildren: RootRouteChildren = {
   LicenseRoute: LicenseRoute,
   LoginRoute: LoginRoute,
   MessagesRoute: MessagesRoute,
+  ModulesRoute: ModulesRoute,
   OnlineExamsRoute: OnlineExamsRoute,
   OperationsRoute: OperationsRoute,
   PayrollRoute: PayrollRoute,
   ProfileRoute: ProfileRoute,
   PurchasingRoute: PurchasingRoute,
+  ReportCardsRoute: ReportCardsRoute,
   ReportsRoute: ReportsRoute,
   SchedulerRoute: SchedulerRoute,
   SecurityRoute: SecurityRoute,

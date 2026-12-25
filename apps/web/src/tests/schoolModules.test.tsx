@@ -14,6 +14,7 @@ import Payroll from '../pages/Payroll';
 import Leave from '../pages/Leave';
 import Tasks from '../pages/Tasks';
 import Alumni from '../pages/Alumni';
+import Calendar from '../pages/Calendar';
 import OnlineExams from '../pages/OnlineExams';
 import Forms from '../pages/Forms';
 import Purchasing from '../pages/Purchasing';
@@ -31,7 +32,7 @@ vi.mock('../stores/globalStore', async (load) => {
   return { ...original, useGlobalStore: (select = (s: typeof state) => s) => select(state) };
 });
 
-const pages = { Admissions, Certificates, Communication, Examinations, Finance,
+const pages = { Admissions, Calendar, Certificates, Communication, Examinations, Finance,
   OnlineExams, Accounting, Purchasing, Forms, Scheduler,
   Hostel, Integrations, Library, Transport, Payroll, Leave, Tasks, Alumni, IdCards, Messages };
 

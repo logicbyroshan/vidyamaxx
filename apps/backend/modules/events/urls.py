@@ -1,5 +1,6 @@
 from django.urls import include, path
 from modules.library.views import LoansView, ReturnView
+from .calendar_views import CalendarEventCreateView, CalendarEventDetailView, YearlyCalendarView
 from .personal_tasks import TaskDetail, TaskList
 from .views import (
     CertificateBulkIssueView,
@@ -55,6 +56,9 @@ urlpatterns = [
     path("inventory/items/<uuid:pk>/", InventoryItemDetailView.as_view(), name="ops-inventory-item-detail"),
     path("assets/", FixedAssetListCreateView.as_view(), name="ops-assets"),
     path("assets/<uuid:pk>/", FixedAssetDetailView.as_view(), name="ops-asset-detail"),
+    path("calendar/year/", YearlyCalendarView.as_view(), name="ops-calendar-year"),
+    path("calendar/events/", CalendarEventCreateView.as_view(), name="ops-calendar-events"),
+    path("calendar/events/<uuid:pk>/", CalendarEventDetailView.as_view(), name="ops-calendar-event-detail"),
     path("events/", SchoolEventListCreateView.as_view(), name="ops-events"),
     path("events/<uuid:pk>/", SchoolEventDetailView.as_view(), name="ops-event-detail"),
     path("activities/", StudentActivityListCreateView.as_view(), name="ops-activities"),

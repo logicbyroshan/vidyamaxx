@@ -1,0 +1,296 @@
+from datetime import date, timedelta
+
+from django.db import transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import serializers, status
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from common.permissions import (
+    HasWorkDivisionAccess,
+    IsAuthenticatedTenantMember,
+    evaluate_staff_responsibility,
+    resolve_user_tenant_context,
+)
+from core.permissions.models import WorkDivision
+from core.users.models import UserType
+from modules.attendance.models import LeaveApplication
+from modules.examinations.models import ExaminationCycle
+from modules.students.models import Student
+from modules.welfare.models import StaffLeave
+from platform_services.audit.services import record_audit_event
+
+from .models import SchoolCalendarEvent
+from .views import SchoolCalendarEventSerializer
+
+HOLIDAY_CATEGORIES = {"holiday", "vacation", "break"}
+
+
+def _branch_filter(request):
+    branch = getattr(request, "branch", None)
+    if branch is None:
+        return Q(branch__isnull=True)
+    return Q(branch=branch) | Q(branch__isnull=True)
+
+
+def _can_manage_calendar(membership, branch_id):
+    if membership.user_type in {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+        return True
+    if membership.user_type == UserType.STAFF:
+        return evaluate_staff_responsibility(
+            membership,
+            work_division=WorkDivision.EVENTS_CALENDAR,
+            action="create",
+            branch_id=branch_id,
+        )
+    return False
+
+
+def _audit_event(action, record, membership):
+    record_audit_event(
+        school_id=record.school_id,
+        tenant_id=membership.tenant_id,
+        actor_user_id=membership.user_id,
+        actor_name=membership.user.full_name,
+        actor_role_label=membership.user_type,
+        category="Operations",
+        action=action,
+        target_type="SchoolCalendarEvent",
+        target_id=str(record.id),
+        metadata={"title": record.title, "category": record.category, "is_holiday": record.is_holiday},
+    )
+
+
+class YearlyCalendarView(APIView):
+    """Returns full-year institutional calendar: holidays, events, exam cycles, and role-scoped leaves."""
+
+    permission_classes = [IsAuthenticatedTenantMember]
+
+    def get(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        raw_year = request.query_params.get("year")
+        if raw_year:
+            try:
+                year = int(raw_year)
+            except (TypeError, ValueError):
+                raise ValidationError({"year": "Enter a valid calendar year."})
+            if not 2000 <= year <= 2100:
+                raise ValidationError({"year": "Year must be between 2000 and 2100."})
+        else:
+            year = timezone.localdate().year
+
+        year_start = date(year, 1, 1)
+        year_end = date(year, 12, 31)
+        branch = getattr(request, "branch", None)
+        branch_id = str(branch.id) if branch else None
+        branch_q = _branch_filter(request)
+
+        # 1. School calendar events & holidays
+        events_qs = (
+            SchoolCalendarEvent.objects.filter(
+                Q(school=request.school) & branch_q & Q(start_date__lte=year_end) & Q(end_date__gte=year_start)
+            )
+            .order_by("start_date", "title")
+        )
+        events_data = SchoolCalendarEventSerializer(events_qs, many=True).data
+
+        # Count unique holiday days inside this calendar year
+        holiday_dates = set()
+        for ev in events_qs:
+            if ev.is_holiday or (ev.category or "").strip().lower() in HOLIDAY_CATEGORIES:
+                cur = max(ev.start_date, year_start)
+                stop = min(ev.end_date, year_end)
+                while cur <= stop:
+                    holiday_dates.add(cur)
+                    cur += timedelta(days=1)
+
+        # 2. Examination cycles overlapping the year
+        exam_qs = ExaminationCycle.objects.filter(
+            Q(school=request.school) & branch_q & Q(start_date__lte=year_end) & Q(end_date__gte=year_start)
+        ).order_by("start_date", "name")
+        if membership.user_type in {UserType.STUDENT, UserType.PARENT}:
+            exam_qs = exam_qs.filter(Q(is_published=True) | Q(status=ExaminationCycle.Status.PUBLISHED))
+        exam_cycles = [
+            {
+                "id": str(c.id),
+                "name": c.name,
+                "code": c.code,
+                "term_label": c.term_label,
+                "start_date": c.start_date.isoformat(),
+                "end_date": c.end_date.isoformat(),
+                "status": c.status,
+            }
+            for c in exam_qs
+        ]
+
+        # 3. Role-scoped leaves overlapping the year (strict privacy)
+        leaves = []
+        role = membership.user_type
+        if role in {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+            staff_leaves = (
+                StaffLeave.objects.filter(
+                    Q(school=request.school)
+                    & branch_q
+                    & Q(status=StaffLeave.Status.APPROVED)
+                    & Q(start__lte=year_end)
+                    & Q(end__gte=year_start)
+                )
+                .select_related("employee__user")
+                .order_by("start")
+            )
+            for sl in staff_leaves:
+                leaves.append(
+                    {
+                        "id": f"staff-{sl.id}",
+                        "kind": "staff_leave",
+                        "person_name": sl.employee.user.full_name,
+                        "role_label": "Staff",
+                        "leave_type": "Staff Leave",
+                        "status": sl.status,
+                        "start_date": sl.start.isoformat(),
+                        "end_date": sl.end.isoformat(),
+                    }
+                )
+            student_leaves = LeaveApplication.objects.filter(
+                Q(school=request.school)
+                & branch_q
+                & Q(status=LeaveApplication.Status.APPROVED)
+                & Q(from_date__lte=year_end)
+                & Q(to_date__gte=year_start)
+            ).order_by("from_date")
+            for al in student_leaves:
+                leaves.append(
+                    {
+                        "id": f"app-{al.id}",
+                        "kind": "student_leave" if al.applicant_type == LeaveApplication.ApplicantType.STUDENT else "staff_leave",
+                        "person_name": al.applicant_name,
+                        "role_label": al.class_or_dept or al.applicant_type,
+                        "leave_type": al.leave_type,
+                        "status": al.status,
+                        "start_date": al.from_date.isoformat(),
+                        "end_date": al.to_date.isoformat(),
+                    }
+                )
+        elif role == UserType.STAFF:
+            own_leaves = (
+                StaffLeave.objects.filter(
+                    Q(school=request.school)
+                    & Q(employee=membership)
+                    & Q(start__lte=year_end)
+                    & Q(end__gte=year_start)
+                )
+                .select_related("employee__user")
+                .order_by("start")
+            )
+            for sl in own_leaves:
+                leaves.append(
+                    {
+                        "id": f"staff-{sl.id}",
+                        "kind": "staff_leave",
+                        "person_name": sl.employee.user.full_name,
+                        "role_label": "My Leave",
+                        "leave_type": "Staff Leave",
+                        "status": sl.status,
+                        "start_date": sl.start.isoformat(),
+                        "end_date": sl.end.isoformat(),
+                    }
+                )
+        elif role in {UserType.STUDENT, UserType.PARENT}:
+            students_qs = Student.objects.for_school(request.school.id).for_branch(branch.id if branch else None)
+            if role == UserType.STUDENT:
+                students_qs = students_qs.filter(user=request.user)
+            else:
+                students_qs = students_qs.filter(guardian_links__guardian__user=request.user).distinct()
+            adm_numbers = list(students_qs.values_list("admission_number", flat=True))
+            if adm_numbers:
+                scoped_leaves = LeaveApplication.objects.filter(
+                    Q(school=request.school)
+                    & branch_q
+                    & Q(applicant_type=LeaveApplication.ApplicantType.STUDENT)
+                    & Q(applicant_code__in=adm_numbers)
+                    & Q(from_date__lte=year_end)
+                    & Q(to_date__gte=year_start)
+                ).order_by("from_date")
+                for al in scoped_leaves:
+                    leaves.append(
+                        {
+                            "id": f"app-{al.id}",
+                            "kind": "student_leave",
+                            "person_name": al.applicant_name,
+                            "role_label": al.class_or_dept or "Student",
+                            "leave_type": al.leave_type,
+                            "status": al.status,
+                            "start_date": al.from_date.isoformat(),
+                            "end_date": al.to_date.isoformat(),
+                        }
+                    )
+
+        return Response(
+            {
+                "year": year,
+                "can_manage": _can_manage_calendar(membership, branch_id),
+                "summary": {
+                    "total_events": len(events_data),
+                    "holiday_days": len(holiday_dates),
+                    "approved_leaves": len(leaves),
+                    "exam_windows": len(exam_cycles),
+                },
+                "events": events_data,
+                "exam_cycles": exam_cycles,
+                "leaves": leaves,
+            }
+        )
+
+
+class CalendarEventCreateView(APIView):
+    work_division = WorkDivision.EVENTS_CALENDAR
+    permission_classes = [HasWorkDivisionAccess]
+    serializer_class = SchoolCalendarEventSerializer
+
+    @transaction.atomic
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        serializer = SchoolCalendarEventSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        event = serializer.save(
+            school=request.school,
+            branch=getattr(request, "branch", None),
+            created_by_id=membership.user_id,
+        )
+        _audit_event("CALENDAR_EVENT_CREATED", event, membership)
+        return Response({"data": SchoolCalendarEventSerializer(event).data}, status=status.HTTP_201_CREATED)
+
+
+class CalendarEventDetailView(APIView):
+    work_division = WorkDivision.EVENTS_CALENDAR
+    permission_classes = [HasWorkDivisionAccess]
+    serializer_class = SchoolCalendarEventSerializer
+
+    def _get_event(self, request, pk):
+        return get_object_or_404(
+            SchoolCalendarEvent.objects.for_school(request.school.id).for_branch(
+                getattr(request.branch, "id", None)
+            ),
+            pk=pk,
+        )
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        event = self._get_event(request, pk)
+        serializer = SchoolCalendarEventSerializer(event, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        updated = serializer.save(updated_by_id=membership.user_id)
+        _audit_event("CALENDAR_EVENT_UPDATED", updated, membership)
+        return Response({"data": SchoolCalendarEventSerializer(updated).data})
+
+    @transaction.atomic
+    def delete(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        event = self._get_event(request, pk)
+        _audit_event("CALENDAR_EVENT_DELETED", event, membership)
+        event.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

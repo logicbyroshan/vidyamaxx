@@ -14,6 +14,7 @@ MODULE_APIS = {
     "operations/certificates/": "certificates",
     "operations/leave/": "leave",
     "operations/tasks/": "tasks",
+    "operations/calendar/": "calendar",
     "operations/": "operations",
     "examinations/online/": "online-exams",
     "examinations/question-bank/": "online-exams",

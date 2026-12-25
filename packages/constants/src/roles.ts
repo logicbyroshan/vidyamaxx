@@ -112,6 +112,7 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   // Teacher / classroom-only modules (hidden in Executive mode)
   '/attendance': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
   '/timetable': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
+  '/calendar': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
   '/academics': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT] },
   '/teaching': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF] },
   '/homework': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
@@ -171,6 +172,7 @@ export const TEACHER_ASSIGNABLE_MODULES: AssignableTeacherModule[] = [
   { id: 'examinations', route: '/examinations', label: 'Examinations', group: 'classroom' },
   { id: 'online-exams', route: '/online-exams', label: 'Tests & Quizzes', group: 'classroom' },
   { id: 'communication', route: '/communication', label: 'Communication', group: 'common' },
+  { id: 'calendar', route: '/calendar', label: 'Yearly Calendar', group: 'common' },
   { id: 'leave', route: '/leave', label: 'Staff Leave', group: 'common' },
   { id: 'tasks', route: '/tasks', label: 'My Tasks', group: 'common' },
   { id: 'complaints', route: '/complaints', label: 'Complaints', group: 'common' },
