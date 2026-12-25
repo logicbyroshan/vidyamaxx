@@ -28,15 +28,17 @@ class SchoolCalendarEvent(TenantScopedModel):
     """Institutional calendar event (Work Division #22 Events & Calendar)."""
 
     title = models.CharField(max_length=180)
-    category = models.CharField(max_length=60, default="Academic")  # Academic | Cultural | Sports | Holiday
+    category = models.CharField(max_length=60, default="Academic")  # Academic | Cultural | Sports | Holiday | Vacation | Exam
     start_date = models.DateField()
     end_date = models.DateField()
     venue = models.CharField(max_length=120, default="Main Auditorium")
     audience = models.CharField(max_length=80, default="All Classes")
+    is_holiday = models.BooleanField(default=False, db_index=True)
+    description = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "events_school_calendar"
-        ordering = ["start_date"]
+        ordering = ["start_date", "title"]
 
 
 class StudentActivityRecord(TenantScopedModel):

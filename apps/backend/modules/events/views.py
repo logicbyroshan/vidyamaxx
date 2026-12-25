@@ -166,9 +166,19 @@ class FixedAssetSerializer(serializers.ModelSerializer):
 
 
 class SchoolCalendarEventSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        start = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start and end and end < start:
+            raise serializers.ValidationError({"end_date": "End date cannot be earlier than start date."})
+        category = attrs.get("category", getattr(self.instance, "category", "")) or ""
+        if "is_holiday" not in attrs and self.instance is None and category.strip().lower() in {"holiday", "vacation", "break"}:
+            attrs["is_holiday"] = True
+        return attrs
+
     class Meta:
         model = SchoolCalendarEvent
-        fields = ["id", "title", "category", "start_date", "end_date", "venue", "audience"]
+        fields = ["id", "title", "category", "start_date", "end_date", "venue", "audience", "is_holiday", "description"]
         read_only_fields = ["id"]
 
 

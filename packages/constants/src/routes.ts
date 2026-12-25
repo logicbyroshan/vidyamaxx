@@ -18,6 +18,7 @@ export const ROUTES = {
   STUDENT_DETAIL: (id: string) => `/students?student=${id}`,
   ATTENDANCE: '/attendance',
   TIMETABLE: '/timetable',
+  CALENDAR: '/calendar',
   TEACHERS: '/teachers',
   STAFF: '/teachers',
 
