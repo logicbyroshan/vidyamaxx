@@ -11,6 +11,7 @@ from core.organizations.entitlements import enabled_school_modules, require_scho
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from modules.academics.models import GradeClass, Section
+from modules.analytics.models import SubsystemIntegrationStatus
 from modules.admissions.models import AdmissionApplication
 from modules.attendance.models import StudentAttendanceRecord
 from modules.communication.models import CircularBroadcast
@@ -660,10 +661,29 @@ class DecoupledSubsystemsContractView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
+        db_subsystems = list(
+            SubsystemIntegrationStatus.objects.for_school(request.school.id).values(
+                "subsystem_key", "display_name", "base_url", "sso_mode", "sync_status"
+            )
+        )
+        subsystems = (
+            [
+                {
+                    "key": item["subsystem_key"],
+                    "name": item["display_name"],
+                    "base_url": item["base_url"],
+                    "contract": item["sso_mode"],
+                    "sync_status": item["sync_status"],
+                }
+                for item in db_subsystems
+            ]
+            if db_subsystems
+            else DECOUPLED_SUBSYSTEMS_REGISTRY
+        )
         payload = {
             "school_id": str(request.school.id),
-            "subsystems_count": len(DECOUPLED_SUBSYSTEMS_REGISTRY),
-            "subsystems": DECOUPLED_SUBSYSTEMS_REGISTRY,
+            "subsystems_count": len(subsystems),
+            "subsystems": subsystems,
         }
         return Response({"success": True, "data": payload, **payload})
 

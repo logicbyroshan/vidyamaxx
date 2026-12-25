@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { SUBSYSTEMS, getSubsystemUrl, API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
 
 export const Route = createFileRoute('/statistics')({
@@ -324,10 +324,8 @@ function StatisticsPage() {
                   </Link>
                 )}
                 {stats?.board_pass_rate !== undefined && (
-                  <a
-                    href={getSubsystemUrl(SUBSYSTEMS.EXAMINATIONS)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    to="/examinations"
                     className="block group focus:outline-none"
                   >
                     <VFStatCard
@@ -338,7 +336,7 @@ function StatisticsPage() {
                       trendLabel="From Exam Marks Ledger"
                       accentColor="primary"
                     />
-                  </a>
+                  </Link>
                 )}
               </div>
             )}
@@ -370,11 +368,7 @@ function StatisticsPage() {
                               <ArrowUpRight className="h-3 w-3" />
                             </VFButton>
                           </Link>
-                          <a
-                            href={getSubsystemUrl(SUBSYSTEMS.ADMISSIONS)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
+                          <Link to="/admissions">
                             <VFButton
                               size="sm"
                               variant="outline"
@@ -383,7 +377,7 @@ function StatisticsPage() {
                               <span>{isHindi ? 'एडमिशन्स' : 'Admissions'}</span>
                               <ArrowUpRight className="h-3 w-3" />
                             </VFButton>
-                          </a>
+                          </Link>
                         </div>
                       }
                       className="bg-slate-50 border-border/90 h-full flex flex-col"
@@ -715,11 +709,7 @@ function StatisticsPage() {
                       </div>
                     }
                     actions={
-                      <a
-                        href={getSubsystemUrl(SUBSYSTEMS.ADMISSIONS)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
+                      <Link to="/admissions">
                         <VFButton
                           size="sm"
                           variant="outline"
@@ -728,7 +718,7 @@ function StatisticsPage() {
                           <span>{isHindi ? 'एडमिशन्स' : 'Admissions'}</span>
                           <ArrowUpRight className="h-3 w-3" />
                         </VFButton>
-                      </a>
+                      </Link>
                     }
                     className="bg-slate-50 border-border/90 hover:border-slate-300 transition-colors"
                     bodyClassName="p-3.5 space-y-3"
@@ -865,11 +855,7 @@ function StatisticsPage() {
                       </div>
                     }
                     actions={
-                      <a
-                        href={getSubsystemUrl(SUBSYSTEMS.PAYMENTS)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
+                      <Link to="/finance">
                         <VFButton
                           size="sm"
                           variant="outline"
@@ -878,7 +864,7 @@ function StatisticsPage() {
                           <span>{isHindi ? 'फीस लेजर' : 'Fee Ledgers'}</span>
                           <ArrowUpRight className="h-3 w-3" />
                         </VFButton>
-                      </a>
+                      </Link>
                     }
                     className="bg-slate-50 border-border/90 hover:border-emerald-500/40 transition-colors"
                     bodyClassName="p-3.5 space-y-3"
@@ -944,11 +930,7 @@ function StatisticsPage() {
                       </div>
                     }
                     actions={
-                      <a
-                        href={getSubsystemUrl(SUBSYSTEMS.EXAMINATIONS)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
+                      <Link to="/examinations">
                         <VFButton
                           size="sm"
                           variant="outline"
@@ -957,7 +939,7 @@ function StatisticsPage() {
                           <span>{isHindi ? 'एग्जाम्स' : 'Exams'}</span>
                           <ArrowUpRight className="h-3 w-3" />
                         </VFButton>
-                      </a>
+                      </Link>
                     }
                     className="bg-slate-50 border-border/90 hover:border-amber-500/40 transition-colors"
                     bodyClassName="p-3.5 space-y-3"

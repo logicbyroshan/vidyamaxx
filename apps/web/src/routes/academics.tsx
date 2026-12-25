@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -41,7 +41,7 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { SUBSYSTEMS, getSubsystemUrl, API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 
 export const Route = createFileRoute('/academics')({
@@ -1838,18 +1838,16 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
       cell: (r: ClassSubject) => {
         const bookTitle = r.book?.title || `${r.name} Textbook`;
         return (
-          <a
-            href={getSubsystemUrl(SUBSYSTEMS.ELIBRARY)}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            to="/library"
             title={`${bookTitle} – ${isHindi ? 'ई-लाइब्रेरी में ओपन करें' : 'Open in E-Library'}`}
             className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-[4px] bg-white hover:bg-slate-100 border border-border/70 hover:border-teal-500/60 text-xs font-semibold text-foreground transition-all cursor-pointer group max-w-sm text-left shadow-2xs"
           >
             <span className="truncate max-w-[220px]">{bookTitle}</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded-[3px] bg-teal-500/15 text-teal-700 border border-teal-500/30 font-bold shrink-0">
-              {isHindi ? 'ई-लाइब्रेरी ↗' : 'E-Library ↗'}
+              {isHindi ? 'ई-लाइब्रेरी →' : 'E-Library →'}
             </span>
-          </a>
+          </Link>
         );
       },
     },
@@ -2842,14 +2840,12 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                 <Book className="h-3.5 w-3.5 text-foreground/70" />
                 {isHindi ? 'टेक्स्टबुक्स:' : 'Textbooks:'}
               </span>
-              <a
-                href={getSubsystemUrl(SUBSYSTEMS.ELIBRARY)}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                to="/library"
                 className="text-foreground hover:underline font-bold flex items-center gap-1 text-[11px]"
               >
-                {isHindi ? 'ई-लाइब्रेरी ↗' : 'E-Library ↗'}
-              </a>
+                {isHindi ? 'ई-लाइब्रेरी →' : 'E-Library →'}
+              </Link>
             </div>
           </div>
         </form>
