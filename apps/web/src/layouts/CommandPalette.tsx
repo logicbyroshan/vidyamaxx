@@ -28,6 +28,9 @@ import {
   FileSpreadsheet,
   Building,
   School,
+  BarChart3,
+  MessageSquareWarning,
+  Vote,
 } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
@@ -51,6 +54,9 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   FileSpreadsheet,
   Building,
   School,
+  BarChart3,
+  MessageSquareWarning,
+  Vote,
 };
 
 export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {

@@ -17,7 +17,6 @@ import {
   CalendarOff,
   ClipboardCheck,
   FileSpreadsheet,
-  FileText,
   GraduationCap,
   Key,
   Library,
@@ -29,6 +28,7 @@ import {
   Package,
   PhoneCall,
   School,
+  ScrollText,
   Settings,
   Shield,
   ShoppingCart,
@@ -240,7 +240,7 @@ export const ARCHIVED_SHORTCUTS: ShortcutAction[] = [
   { id: 'reports', labelKey: 'nav.reports', route: '/reports', icon: FileSpreadsheet, accent: 'sky' },
   { id: 'license', labelKey: 'nav.license', route: '/license', icon: Key, accent: 'indigo' },
   { id: 'security', labelKey: 'nav.security', route: '/security', icon: Shield, accent: 'rose' },
-  { id: 'audit', labelKey: 'nav.audit', route: '/audit', icon: FileText, accent: 'sky' },
+  { id: 'audit', labelKey: 'nav.audit', route: '/audit', icon: ScrollText, accent: 'sky' },
   { id: 'settings', labelKey: 'nav.settings', route: '/settings', icon: Settings, accent: 'orange' },
 ];
 
