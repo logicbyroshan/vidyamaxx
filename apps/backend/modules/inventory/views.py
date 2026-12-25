@@ -8,7 +8,9 @@ from rest_framework.views import APIView
 
 from common.permissions import (
     IsAuthenticatedTenantMember,
+    effective_roles,
     evaluate_staff_responsibility,
+    request_has_role,
     resolve_user_tenant_context,
 )
 from core.permissions.models import WorkDivision
@@ -36,7 +38,8 @@ from .services import (
 
 class Principal(IsAuthenticatedTenantMember):
     def has_permission(self, request, view):
-        return super().has_permission(request, view) and request.membership.user_type in (
+        return super().has_permission(request, view) and request_has_role(
+            request,
             UserType.SCHOOL_ADMIN,
             UserType.SCHOOL_EXECUTIVE,
         )
@@ -44,9 +47,9 @@ class Principal(IsAuthenticatedTenantMember):
 
 class HasInventoryLifecycleAccess(BasePermission):
     """
-    Allows SCHOOL_ADMIN, SCHOOL_EXECUTIVE, SUPER_ADMIN, SUPER_EXECUTIVE,
-    or STAFF with active INVENTORY / ASSETS_MAINTENANCE responsibility.
-    Denies STUDENT, PARENT, and unscoped STAFF.
+    Allows SCHOOL_ADMIN, SCHOOL_EXECUTIVE, PLATFORM_ADMIN, PLATFORM_EXECUTIVE,
+    or TEACHER with active INVENTORY / ASSETS_MAINTENANCE responsibility.
+    Denies STUDENT, PARENT, and unscoped TEACHER.
     """
 
     METHOD_ACTION_MAP = {
@@ -78,6 +81,7 @@ class HasInventoryLifecycleAccess(BasePermission):
                 work_division=division,
                 action=action,
                 branch_id=branch_id,
+                effective_user_types=effective_roles(request),
             )
             for division in divisions
         )

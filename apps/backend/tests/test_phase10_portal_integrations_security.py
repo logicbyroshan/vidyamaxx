@@ -134,7 +134,7 @@ def test_portal_parent_isolation_and_operations_detail_crud():
 
     # School administrators cannot change branches. Exercise deletion as platform owner.
     assert c_admin.delete(f"/api/v1/schools/branches/{branch_sub.id}/", **headers).status_code == 403
-    admin_membership.user_type = UserType.SUPER_ADMIN
+    admin_membership.user_type = UserType.PLATFORM_ADMIN
     admin_membership.save(update_fields=["user_type"])
 
     # Primary branch deletion is blocked (400), secondary branch deletion succeeds (200)

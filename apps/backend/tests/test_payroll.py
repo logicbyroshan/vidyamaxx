@@ -1,7 +1,7 @@
 """
 End-to-End Payroll Ledger Verification Suite:
-- School Admin only RBAC enforcement (blocks Staff even with HR/Finance responsibilities,
-  School Executive, Student, Parent, Super Admin, Super Executive).
+- School Admin only RBAC enforcement (blocks Teacher even with HR/Finance responsibilities,
+  School Executive, Student, Parent, Platform Admin, Platform Executive).
 - Strict School + Branch scoping isolation across branches and tenants.
 - Payroll run creation, payslip generation, manual earnings & deductions,
   recalculation, negative-net-pay guards, finalization lock, and audit trail.
@@ -75,7 +75,7 @@ def payroll_env(saas_ecosystem):
         user_type=UserType.PARENT,
     )
 
-    # Grant STAFF_HR and FEES_FINANCE manage rights to staff_a to prove payroll still blocks STAFF
+    # Grant STAFF_HR and FEES_FINANCE manage rights to staff_a to prove payroll still blocks TEACHER
     StaffResponsibilityAssignment.objects.create(
         school=school_a,
         membership=saas_ecosystem["m_staff_a"],
@@ -174,11 +174,11 @@ def test_payroll_school_admin_only_rbac_enforcement(payroll_env):
 
     # Non-School-Tier users -> 403 on both GET and POST
     blocked_users = [
-        payroll_env["staff_a"],        # STAFF even with STAFF_HR + FEES_FINANCE manage rights
+        payroll_env["staff_a"],        # TEACHER even with STAFF_HR + FEES_FINANCE manage rights
         payroll_env["student_a"],      # STUDENT
         payroll_env["parent_a"],       # PARENT
-        payroll_env["super_admin"],    # SUPER_ADMIN (strictly School tier only)
-        payroll_env["super_exec"],     # SUPER_EXECUTIVE
+        payroll_env["super_admin"],    # PLATFORM_ADMIN (strictly School tier only)
+        payroll_env["super_exec"],     # PLATFORM_EXECUTIVE
     ]
     for user in blocked_users:
         client = APIClient()
@@ -340,7 +340,7 @@ def test_payroll_end_to_end_ledger_earnings_deductions_and_finalize(payroll_env)
     fin_data = fin_res.json()["data"]
     assert fin_data["status"] == PayrollRun.Status.FINALIZED
     assert fin_data["finalized_at"] is not None
-    assert fin_data["finalized_by_name"] == "Principal A"
+    assert fin_data["finalized_by_name"] == "School Admin A"
     assert fin_data["total_staff_count"] == 3
     # Gross: 56,000 + 40,000 + 35,000 = 131,000; Deductions: 3,500; Net: 127,500
     assert Decimal(fin_data["total_gross_inr"]) == Decimal("131000.00")
@@ -525,7 +525,7 @@ def test_payroll_school_and_branch_isolation(payroll_env):
 @pytest.mark.django_db
 def test_my_profile_and_payslips_strict_self_scope(saas_ecosystem, payroll_env):
     """
-    STAFF can fetch only their own StaffProfile and FINALIZED payslips at /api/v1/staff/my-profile/.
+    TEACHER can fetch only their own StaffProfile and FINALIZED payslips at /api/v1/staff/my-profile/.
     - Draft payroll runs and draft payslips are never leaked.
     - Query parameter overrides (e.g. ?staff_id=...) are ignored.
     - Students and Parents receive 403.

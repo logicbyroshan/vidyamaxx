@@ -81,9 +81,9 @@ def assign_staff_responsibility(
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    if target_membership.user_type != UserType.STAFF:
+    if target_membership.user_type != UserType.TEACHER:
         raise VidyaFlowError(
-            message="Work responsibilities can only be assigned to STAFF memberships.",
+            message="Work responsibilities can only be assigned to TEACHER memberships.",
             code="INVALID_TARGET_USER_TYPE",
         )
 
@@ -210,7 +210,7 @@ def get_active_class_scope(school_id, membership: Membership) -> dict | None:
     """
     Returns None when no explicit class-scope assignment exists:
       - For SCHOOL_EXECUTIVE: None means DEFAULT ALL STUDENTS.
-      - For STAFF (Teacher): None means DEFAULT NO STUDENTS.
+      - For TEACHER: None means DEFAULT NO STUDENTS.
     When an assignment exists, returns {"grade_class_ids": [...], "section_ids": [...]}.
     """
     assignment = _active_assignments_qs(
@@ -259,11 +259,12 @@ def set_delegated_class_scope(
     all_classes: bool,
     grade_class_ids: list[str],
     section_ids: list[str],
+    actor_roles: set[str] | None = None,
 ) -> dict:
     """
     Assign or reset student class/section visibility with strict anti-escalation guards:
-      - SCHOOL_ADMIN can configure SCHOOL_EXECUTIVE or STAFF (including all_classes=True).
-      - SCHOOL_EXECUTIVE can configure ONLY STAFF, and CANNOT assign classes/sections they cannot see.
+      - SCHOOL_ADMIN can configure SCHOOL_EXECUTIVE or TEACHER (including all_classes=True).
+      - SCHOOL_EXECUTIVE can configure ONLY TEACHER, and CANNOT assign classes/sections they cannot see.
     """
     from modules.academics.models import GradeClass, Section
 
@@ -274,25 +275,26 @@ def set_delegated_class_scope(
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    is_admin = actor_membership.user_type == UserType.SCHOOL_ADMIN
-    is_exec = actor_membership.user_type == UserType.SCHOOL_EXECUTIVE
+    roles = actor_roles if actor_roles is not None else {actor_membership.user_type}
+    is_admin = bool(roles & {UserType.SCHOOL_ADMIN, UserType.PLATFORM_ADMIN})
+    is_exec = (UserType.SCHOOL_EXECUTIVE in roles) and not is_admin
     if not (is_admin or is_exec):
         raise VidyaFlowError(
-            message="Only School Admin or Executive can delegate student class access.",
+            message="Only School Admin or School Executive can delegate student class access.",
             code="PERMISSION_DENIED",
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    if is_exec and target_membership.user_type != UserType.STAFF:
+    if is_exec and target_membership.user_type != UserType.TEACHER:
         raise VidyaFlowError(
-            message="Executives can only assign class access to Teachers.",
+            message="School Executives can only assign class access to Teachers.",
             code="PERMISSION_DENIED",
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    if target_membership.user_type not in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE):
+    if target_membership.user_type not in (UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):
         raise VidyaFlowError(
-            message="Class scope can only be configured for Executive or Teacher accounts.",
+            message="Class scope can only be configured for School Executive or Teacher accounts.",
             code="INVALID_TARGET_USER_TYPE",
         )
 
@@ -370,7 +372,7 @@ def set_delegated_class_scope(
             # Removing restriction restores Executive's default ALL STUDENTS access
             result = {"restricted": False, "grade_class_ids": [], "section_ids": []}
         else:
-            # For STAFF, grant every grade class currently visible to the actor
+            # For TEACHER, grant every grade class currently visible to the actor
             if is_admin:
                 all_gids = [
                     str(x) for x in GradeClass.objects.filter(school=school).values_list("id", flat=True)
@@ -454,9 +456,10 @@ def set_delegated_teacher_modules(
     actor_membership: Membership,
     target_membership: Membership,
     allowed_modules: list[str] | None,
+    actor_roles: set[str] | None = None,
 ) -> list[str] | None:
     """
-    Add or remove Teacher (STAFF) modules. None resets to default teacher modules.
+    Add or remove Teacher modules. None resets to default teacher modules.
     Callable by SCHOOL_ADMIN and SCHOOL_EXECUTIVE.
     """
     if target_membership.school_id != school.id:
@@ -465,15 +468,16 @@ def set_delegated_teacher_modules(
             code="CROSS_SCHOOL_MEMBERSHIP",
             status_code=status.HTTP_403_FORBIDDEN,
         )
-    if actor_membership.user_type not in (UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE):
+    roles = actor_roles if actor_roles is not None else {actor_membership.user_type}
+    if not (roles & {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE, UserType.PLATFORM_ADMIN}):
         raise VidyaFlowError(
-            message="Only School Admin or Executive can assign teacher modules.",
+            message="Only School Admin or School Executive can assign teacher modules.",
             code="PERMISSION_DENIED",
             status_code=status.HTTP_403_FORBIDDEN,
         )
-    if target_membership.user_type != UserType.STAFF:
+    if target_membership.user_type != UserType.TEACHER:
         raise VidyaFlowError(
-            message="Module assignment overrides apply only to Teacher (STAFF) accounts.",
+            message="Module assignment overrides apply only to Teacher accounts.",
             code="INVALID_TARGET_USER_TYPE",
         )
 
@@ -528,3 +532,67 @@ def set_delegated_teacher_modules(
         metadata={"allowed_modules": result},
     )
     return result
+
+
+@transaction.atomic
+def set_teacher_executive_access(
+    *,
+    school,
+    actor_membership: Membership,
+    target_membership: Membership,
+    grant_executive: bool,
+    actor_roles: set[str] | None = None,
+) -> bool:
+    """
+    Allows School Admin to select a Teacher and mark them as School Executive too,
+    granting/revoking a SCHOOL_EXECUTIVE membership alongside their TEACHER membership.
+    """
+    roles = actor_roles if actor_roles is not None else {actor_membership.user_type}
+    if not (roles & {UserType.SCHOOL_ADMIN, UserType.PLATFORM_ADMIN}):
+        raise VidyaFlowError(
+            message="Only School Admin can grant or revoke School Executive access for a Teacher.",
+            code="PERMISSION_DENIED",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    if target_membership.school_id != school.id:
+        raise VidyaFlowError(
+            message="Target membership does not belong to the active school.",
+            code="CROSS_SCHOOL_MEMBERSHIP",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    if target_membership.user_type != UserType.TEACHER:
+        raise VidyaFlowError(
+            message="School Executive toggle can only be managed on Teacher accounts.",
+            code="INVALID_TARGET_USER_TYPE",
+        )
+
+    if grant_executive:
+        Membership.objects.update_or_create(
+            user=target_membership.user,
+            tenant=school.tenant,
+            school=school,
+            user_type=UserType.SCHOOL_EXECUTIVE,
+            defaults={"default_branch": target_membership.default_branch, "is_active": True},
+        )
+        action_name = "TEACHER_EXECUTIVE_GRANTED"
+    else:
+        Membership.objects.filter(
+            user=target_membership.user,
+            school=school,
+            user_type=UserType.SCHOOL_EXECUTIVE,
+        ).update(is_active=False)
+        action_name = "TEACHER_EXECUTIVE_REVOKED"
+
+    record_audit_event(
+        school_id=school.id,
+        tenant_id=school.tenant_id,
+        actor_user_id=actor_membership.user_id,
+        actor_name=actor_membership.user.full_name,
+        actor_role_label=actor_membership.user_type,
+        category="Permissions",
+        action=action_name,
+        target_type="User",
+        target_id=str(target_membership.user_id),
+        metadata={"email": target_membership.user.email, "also_school_executive": grant_executive},
+    )
+    return grant_executive

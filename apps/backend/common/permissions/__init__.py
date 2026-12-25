@@ -12,17 +12,31 @@ from common.middleware import bind_postgres_rls_school
 from common.utils import get_client_ip
 
 
+def effective_roles(request) -> set[str]:
+    """Return all canonical user_type roles active for the current tenant/school request."""
+    roles = getattr(request, "effective_user_types", None)
+    if roles is not None:
+        return roles
+    membership = getattr(request, "membership", None)
+    return {membership.user_type} if membership else set()
+
+
+def request_has_role(request, *roles: str) -> bool:
+    return bool(effective_roles(request) & set(roles))
+
+
 def resolve_user_tenant_context(request, *, require_school: bool = True):
     """
     Validates that `request.user` holds an active `Membership` for the requested
     `X-School-ID` (or resolves unambiguously if user has a single active school membership).
-    Never trusts unverified school IDs.
+    Also populates `request.effective_user_types` with combined memberships on the same
+    tenant/school (e.g. PLATFORM_ADMIN + SCHOOL_ADMIN, or TEACHER + SCHOOL_EXECUTIVE).
     """
     from core.users.models import Membership, UserType
     from core.campuses.models import Branch
     from platform_services.audit.services import record_audit_event
 
-    if getattr(request, "membership", None) is not None:
+    if getattr(request, "membership", None) is not None and getattr(request, "effective_user_types", None) is not None:
         return request.membership
 
     user = getattr(request, "user", None)
@@ -32,7 +46,11 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
     requested_school_id = getattr(request, "requested_school_id", None)
     requested_branch_id = getattr(request, "requested_branch_id", None)
 
-    active_memberships = Membership.objects.select_related(
+    all_active_memberships = list(
+        Membership.objects.select_related("tenant", "school", "default_branch")
+        .filter(user=user, is_active=True)
+    )
+    active_memberships_qs = Membership.objects.select_related(
         "tenant", "school", "default_branch"
     ).filter(user=user, is_active=True)
 
@@ -41,8 +59,8 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
         from common.middleware import _parse_uuid
 
         selected_id = _parse_uuid(requested_membership)
-        active_memberships = active_memberships.filter(id=selected_id)
-        if not active_memberships.exists():
+        active_memberships_qs = active_memberships_qs.filter(id=selected_id)
+        if not active_memberships_qs.exists():
             raise TenantAccessDeniedError(
                 message="The selected workspace is unavailable.",
                 code="WORKSPACE_UNAVAILABLE",
@@ -50,11 +68,11 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
 
     membership = None
     if requested_school_id:
-        membership = active_memberships.filter(school_id=requested_school_id).first()
+        school_mems = list(active_memberships_qs.filter(school_id=requested_school_id))
+        membership = school_mems[0] if school_mems else None
         if not membership:
-            # Check if user is a platform-level admin/executive owning this school's tenant
-            platform_membership = active_memberships.filter(
-                user_type__in=[UserType.SUPER_ADMIN, UserType.SUPER_EXECUTIVE],
+            platform_membership = active_memberships_qs.filter(
+                user_type__in=[UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE],
                 tenant__schools__id=requested_school_id,
             ).first()
             if platform_membership:
@@ -82,20 +100,23 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
                     message="You do not have an active membership for the requested school."
                 )
     else:
-        school_memberships = list(active_memberships.filter(school__isnull=False)[:2])
-        if len(school_memberships) == 1:
+        school_memberships = [
+            m for m in all_active_memberships
+            if m.school_id is not None and (requested_membership is None or str(m.id) == str(requested_membership))
+        ]
+        distinct_school_ids = {m.school_id for m in school_memberships}
+        if len(distinct_school_ids) == 1:
             membership = school_memberships[0]
         elif not require_school:
-            membership = active_memberships.first()
-        elif len(school_memberships) > 1:
+            membership = active_memberships_qs.first()
+        elif len(distinct_school_ids) > 1:
             raise TenantAccessDeniedError(
                 message="Multiple schools are linked to your account. Specify X-School-ID header.",
                 code="SCHOOL_HEADER_REQUIRED",
             )
         else:
-            # User may be platform-level without school header
-            membership = active_memberships.filter(
-                user_type__in=[UserType.SUPER_ADMIN, UserType.SUPER_EXECUTIVE]
+            membership = active_memberships_qs.filter(
+                user_type__in=[UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE]
             ).first()
             if require_school:
                 raise TenantAccessDeniedError(
@@ -107,6 +128,30 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
         request.membership = membership
         request.school = membership.school
 
+    # Resolve effective role union for this tenant & school
+    effective: set[str] = set()
+    if membership:
+        effective.add(membership.user_type)
+        same_tenant = [m for m in all_active_memberships if m.tenant_id == membership.tenant_id]
+        target_school_id = getattr(getattr(request, "school", None), "id", None) or membership.school_id
+        if target_school_id:
+            school_roles = {m.user_type for m in same_tenant if m.school_id == target_school_id}
+            # Dual Teacher + School Executive union on same school
+            if UserType.TEACHER in effective or UserType.SCHOOL_EXECUTIVE in effective:
+                if UserType.TEACHER in school_roles and UserType.SCHOOL_EXECUTIVE in school_roles:
+                    effective.update({UserType.TEACHER, UserType.SCHOOL_EXECUTIVE})
+            # Dual Platform Admin + School Admin union on same tenant + school
+            has_plat = any(m.user_type == UserType.PLATFORM_ADMIN and m.school_id is None for m in same_tenant)
+            if has_plat and UserType.SCHOOL_ADMIN in school_roles:
+                effective.update({UserType.PLATFORM_ADMIN, UserType.SCHOOL_ADMIN})
+        else:
+            platform_roles = {m.user_type for m in same_tenant if m.school_id is None}
+            school_admin_mems = [m for m in same_tenant if m.user_type == UserType.SCHOOL_ADMIN and m.school_id is not None]
+            if UserType.PLATFORM_ADMIN in platform_roles and school_admin_mems:
+                effective.update({UserType.PLATFORM_ADMIN, UserType.SCHOOL_ADMIN})
+    request.effective_user_types = effective
+
+    # Prioritize SCHOOL_EXECUTIVE ahead of TEACHER or preserve primary school membership on request.membership
     school = getattr(request, "school", None)
     branch = None
     if school and requested_branch_id:
@@ -151,37 +196,49 @@ def evaluate_staff_responsibility(
     section_id: Optional[str] = None,
     subject_id: Optional[str] = None,
     student_id: Optional[str] = None,
+    effective_user_types: Optional[set[str]] = None,
 ) -> bool:
     """
-    Evaluates whether a Membership satisfies a required division/action and optional data scope.
+    Evaluates whether a Membership (and any combined roles on the same tenant/school)
+    satisfies a required division/action and optional data scope.
     """
-    from core.users.models import UserType
+    from core.users.models import Membership as MembershipModel, UserType
     from core.permissions.models import StaffResponsibilityAssignment
 
     if not membership or not membership.is_active:
         return False
 
-    if membership.user_type in {
-        UserType.SUPER_ADMIN,
-        UserType.SUPER_EXECUTIVE,
-    }:
+    roles = effective_user_types if effective_user_types is not None else {membership.user_type}
+
+    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE}:
         return True
 
-    if membership.user_type in {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
-        # Principal & Executive run school operations; Platform Tier exclusively governs security, audit & school edits
+    if roles & {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+        # School Admin & School Executive run school operations; Platform Tier governs security, audit & school structure edits
         if work_division == "security_audit":
             return False
         if work_division == "school_administration" and action != "view":
             return False
         return True
 
-    if membership.user_type != UserType.STAFF:
+    if UserType.TEACHER not in roles:
         return False
+
+    teacher_membership = membership
+    if teacher_membership.user_type != UserType.TEACHER:
+        teacher_membership = MembershipModel.objects.filter(
+            user_id=membership.user_id,
+            school_id=membership.school_id,
+            user_type=UserType.TEACHER,
+            is_active=True,
+        ).first()
+        if not teacher_membership:
+            return False
 
     now = timezone.now()
     assignments = StaffResponsibilityAssignment.objects.filter(
-        membership=membership,
-        school_id=membership.school_id,
+        membership=teacher_membership,
+        school_id=teacher_membership.school_id,
         work_division=work_division,
         revoked_at__isnull=True,
         valid_from__lte=now,
@@ -194,7 +251,6 @@ def evaluate_staff_responsibility(
             continue
         if action not in (a.actions or []) and "manage" not in (a.actions or []):
             continue
-        # A restricted assignment cannot authorize an unscoped request.
         scopes = (
             (branch_id, a.branch_ids),
             (grade_class_id, a.grade_class_ids),
@@ -220,7 +276,7 @@ class IsAuthenticatedTenantMember(BasePermission):
 
 
 class IsInstitutionalStaffOrAdmin(BasePermission):
-    """Blocks end-user STUDENT and PARENT accounts from reading institutional/staff/PII endpoints."""
+    """Blocks end-user STUDENT and PARENT accounts from institutional/faculty endpoints."""
 
     message = "Student and parent accounts cannot access institutional directory or financial endpoints."
 
@@ -232,11 +288,11 @@ class IsInstitutionalStaffOrAdmin(BasePermission):
         membership = resolve_user_tenant_context(request, require_school=True)
         if not membership:
             return False
-        return membership.user_type not in {UserType.STUDENT, UserType.PARENT}
+        return bool(effective_roles(request) - {UserType.STUDENT, UserType.PARENT})
 
 
 class IsAuthenticatedPlatformUser(BasePermission):
-    """Requires authenticated user belonging to Platform (SUPER_ADMIN or SUPER_EXECUTIVE)."""
+    """Requires authenticated Platform Admin or Platform Executive (including dual Platform+School Admin)."""
 
     allowed_user_types: Iterable[str] = ()
 
@@ -248,24 +304,13 @@ class IsAuthenticatedPlatformUser(BasePermission):
         membership = resolve_user_tenant_context(request, require_school=False)
         if not membership:
             return False
-        return membership.user_type in {UserType.SUPER_ADMIN, UserType.SUPER_EXECUTIVE} or _has_combined_platform_scope(request, membership)
+        return request_has_role(request, UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE)
 
 
-def _has_combined_platform_scope(request, membership):
-    from core.users.models import Membership, UserType
+class IsPlatformAdminOnly(BasePermission):
+    """Strictly requires PLATFORM_ADMIN (blocks PLATFORM_EXECUTIVE)."""
 
-    return membership.user_type == UserType.SCHOOL_ADMIN and Membership.objects.filter(
-        user=request.user,
-        tenant_id=membership.tenant_id,
-        user_type=UserType.SUPER_ADMIN,
-        is_active=True,
-    ).exists()
-
-
-class IsSuperAdminOnly(BasePermission):
-    """Strictly requires SUPER_ADMIN (blocks SUPER_EXECUTIVE, e.g., for subscription cancellation)."""
-
-    message = "Only the customer Super Admin can perform this action."
+    message = "Only a Platform Admin can perform this action."
 
     def has_permission(self, request, view):
         from core.users.models import UserType
@@ -273,16 +318,16 @@ class IsSuperAdminOnly(BasePermission):
         if not request.user or not request.user.is_authenticated:
             return False
         membership = resolve_user_tenant_context(request, require_school=False)
-        return bool(membership and (
-            membership.user_type == UserType.SUPER_ADMIN
-            or _has_combined_platform_scope(request, membership)
-        ))
+        if not membership:
+            return False
+        return request_has_role(request, UserType.PLATFORM_ADMIN)
 
 
 class HasWorkDivisionAccess(BasePermission):
     """
     DRF permission checking view.work_division and mapping HTTP method -> action.
-    School Admin/Executive pass automatically; STAFF checks StaffResponsibilityAssignment.
+    Platform/School Admin/Executive pass automatically; Teacher checks StaffResponsibilityAssignment
+    (or School Executive membership if granted both).
     """
 
     METHOD_ACTION_MAP = {
@@ -315,4 +360,5 @@ class HasWorkDivisionAccess(BasePermission):
             action=action,
             submodule=submodule,
             branch_id=str(request.branch.id) if getattr(request, "branch", None) else None,
+            effective_user_types=effective_roles(request),
         )

@@ -4,7 +4,7 @@ End-to-End Synthetic School-Day Role Acceptance Suite:
    Homework Authoring / Student Submission / Teacher Grading -> Exam Cycle / Marks / Lock & Publish ->
    Parent & Student Portal Overview verification.
 2. Strict two-school and two-branch isolation across every school-day module and PortalOverviewView.
-3. Role & WorkDivision authorization matrix across SCHOOL_ADMIN, SCHOOL_EXECUTIVE, STAFF (unscoped vs scoped),
+3. Role & WorkDivision authorization matrix across SCHOOL_ADMIN, SCHOOL_EXECUTIVE, TEACHER (unscoped vs scoped),
    STUDENT, PARENT, and unauthenticated requests.
 """
 
@@ -128,7 +128,7 @@ def test_school_day_end_to_end_journey(saas_ecosystem):
         user_type=UserType.PARENT,
     )
 
-    # Grant scoped teacher (STAFF) classroom divisions for daily school operations
+    # Grant scoped teacher (TEACHER) classroom divisions for daily school operations
     for division in (WorkDivision.ATTENDANCE, WorkDivision.HOMEWORK, WorkDivision.EXAMINATIONS):
         assign_staff_responsibility(
             school=school,
@@ -692,7 +692,7 @@ def test_school_day_end_to_end_journey(saas_ecosystem):
         == 400
     )
 
-    # Principal locks and publishes the examination cycle
+    # School Admin locks and publishes the examination cycle
     pub_res = admin_client.post(
         f"{EXAM_CYCLES_URL}{cycle_id}/lock/",
         {"locked": True, "publish": True},
@@ -1270,7 +1270,7 @@ def test_school_day_role_access_matrix(saas_ecosystem):
         **headers,
     ).data["data"]["id"]
 
-    # 3. Unscoped STAFF is denied across division-gated endpoints and PortalOverviewView
+    # 3. Unscoped TEACHER is denied across division-gated endpoints and PortalOverviewView
     staff_client = APIClient()
     staff_client.force_authenticate(user=env["staff_a"])
     assert staff_client.get(APPLICATIONS_URL, **headers).status_code == 403
@@ -1281,7 +1281,7 @@ def test_school_day_role_access_matrix(saas_ecosystem):
     assert staff_client.get(EXAM_MARKS_URL, **headers).status_code == 403
     assert staff_client.get(PORTAL_OVERVIEW_URL, **headers).status_code == 403
 
-    # 4. Scoped STAFF with view+create on ADMISSIONS & EXAMINATIONS (without approve)
+    # 4. Scoped TEACHER with view+create on ADMISSIONS & EXAMINATIONS (without approve)
     assign_staff_responsibility(
         school=school,
         actor_membership=env["m_admin_a"],

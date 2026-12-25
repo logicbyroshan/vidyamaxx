@@ -1234,8 +1234,8 @@ def process_signed_webhook_settlement(
             user_type__in=[
                 UserType.SCHOOL_ADMIN,
                 UserType.SCHOOL_EXECUTIVE,
-                UserType.SUPER_ADMIN,
-                UserType.STAFF,
+                UserType.PLATFORM_ADMIN,
+                UserType.TEACHER,
             ],
         )
         .order_by("created_at")
@@ -1325,8 +1325,8 @@ def _resolve_system_actor(school_id) -> Membership:
             user_type__in=[
                 UserType.SCHOOL_ADMIN,
                 UserType.SCHOOL_EXECUTIVE,
-                UserType.SUPER_ADMIN,
-                UserType.STAFF,
+                UserType.PLATFORM_ADMIN,
+                UserType.TEACHER,
             ],
         )
         .order_by("created_at")

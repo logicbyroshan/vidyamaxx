@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BellRing, Megaphone, Plus } from 'lucide-react';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import {
   VFBadge,
   VFButton,
@@ -65,13 +65,18 @@ function statusBadgeVariant(status: string) {
 
 export default function Communication() {
   const membership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const hasDivisionAccess = useGlobalStore((s) => s.hasDivisionAccess);
 
   if (!membership?.school_id) return null;
 
   const scopeKey = [membership.id, membership.school_id, branch].join('/');
-  const isTeacher = membership.user_type === 'STAFF';
+  const effectiveRoles = getEffectiveRoles(membership, memberships);
+  const isTeacher =
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
   const canEditCommunication = !isTeacher && hasDivisionAccess('communication', 'edit');
 
   return (

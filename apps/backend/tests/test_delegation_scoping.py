@@ -1,7 +1,7 @@
 """
 End-to-End Class-Scope & Teacher Module Delegation Tests:
 - SCHOOL_EXECUTIVE defaults to ALL students in the school.
-- STAFF (Teacher) defaults to NO students in the school.
+- TEACHER defaults to NO students in the school.
 - SCHOOL_ADMIN can restrict SCHOOL_EXECUTIVE to specific classes/sections (enforced on list & detail).
 - Restricted SCHOOL_EXECUTIVE CANNOT assign classes/sections they cannot see (403 CLASS_SCOPE_ESCALATION).
 - Restricted SCHOOL_EXECUTIVE CANNOT grant all_classes=True (403).
@@ -118,7 +118,7 @@ def test_student_defaults_and_anti_escalation_delegation(delegation_env):
     assert teacher_default.status_code == 200
     assert teacher_default.data["results"] == []
 
-    # 2. Principal restricts Executive to Class 10 only
+    # 2. School Admin restricts Executive to Class 10 only
     restrict_exec = c_admin.put(
         f"/api/v1/permissions/delegation/{e['m_exec'].id}/",
         {"all_classes": False, "grade_class_ids": [str(e["gc_10"].id)], "section_ids": []},
@@ -137,7 +137,7 @@ def test_student_defaults_and_anti_escalation_delegation(delegation_env):
     assert targets_res.status_code == 200
     assert targets_res.data["actor_restricted"] is True
     assert {c["id"] for c in targets_res.data["assignable_classes"]} == {str(e["gc_10"].id)}
-    assert all(t["user_type"] == UserType.STAFF for t in targets_res.data["targets"])
+    assert all(t["user_type"] == UserType.TEACHER for t in targets_res.data["targets"])
 
     # 4. Restricted Executive CANNOT assign Class 9 (403)
     bad_class = c_exec.put(
@@ -190,7 +190,7 @@ def test_student_defaults_and_anti_escalation_delegation(delegation_env):
     assert me_res.data["teacher_modules"] == ["homework", "students", "timetable"]
     assert me_res.data["class_scope"]["grade_class_ids"] == [str(e["gc_10"].id)]
 
-    # 8. Principal resets Executive back to default ALL STUDENTS
+    # 8. School Admin resets Executive back to default ALL STUDENTS
     reset_exec = c_admin.put(
         f"/api/v1/permissions/delegation/{e['m_exec'].id}/",
         {"all_classes": True},

@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useGlobalStore } from '../../stores/globalStore';
 
@@ -58,8 +59,8 @@ export interface DiscussionBoardPanelProps {
 }
 
 const DISCUSSIONS_URL = '/teaching/discussions/';
-const BOARD_ROLES = new Set(['SCHOOL_ADMIN', 'STAFF', 'PARENT', 'STUDENT']);
-const THREAD_CREATOR_ROLES = new Set(['SCHOOL_ADMIN', 'STAFF']);
+const BOARD_ROLES = new Set<string>([ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.PARENT, ROLES.STUDENT]);
+const THREAD_CREATOR_ROLES = new Set<string>([ROLES.SCHOOL_ADMIN, ROLES.TEACHER]);
 
 function formatApiError(error: unknown, tr: TranslateFn, fallback: string): string {
   if (error instanceof ApiError) {
@@ -120,17 +121,17 @@ function getStateLabel(state: DiscussionState, tr: TranslateFn): string {
 function getRoleBadgeVariant(
   role: string,
 ): 'primary' | 'info' | 'secondary' | 'default' {
-  if (role === 'SCHOOL_ADMIN') return 'primary';
-  if (role === 'STAFF') return 'info';
-  if (role === 'PARENT') return 'secondary';
+  if (role === ROLES.SCHOOL_ADMIN) return 'primary';
+  if (role === ROLES.TEACHER) return 'info';
+  if (role === ROLES.PARENT) return 'secondary';
   return 'default';
 }
 
 function getRoleLabel(role: string, tr: TranslateFn): string {
-  if (role === 'SCHOOL_ADMIN') return tr('Principal', 'प्रधानाचार्य');
-  if (role === 'STAFF') return tr('Teacher', 'शिक्षक');
-  if (role === 'PARENT') return tr('Parent', 'अभिभावक');
-  if (role === 'STUDENT') return tr('Student', 'विद्यार्थी');
+  if (role === ROLES.SCHOOL_ADMIN) return tr('School Admin', 'स्कूल एडमिन');
+  if (role === ROLES.TEACHER) return tr('Teacher', 'शिक्षक');
+  if (role === ROLES.PARENT) return tr('Parent', 'अभिभावक');
+  if (role === ROLES.STUDENT) return tr('Student', 'विद्यार्थी');
   return tr('Member', 'सदस्य');
 }
 
@@ -139,13 +140,16 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
   const tr = useCallback<TranslateFn>((en, hi) => (lang === 'hi' ? hi : en), [lang]);
 
   const membership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const activeBranchId = useGlobalStore((s) => s.activeBranchId);
   const currentUser = useGlobalStore((s) => s.currentUser);
+  const effectiveRoles = getEffectiveRoles(membership, memberships);
   const role = membership?.user_type ?? currentUser?.user_type ?? '';
 
-  const isAdmin = role === 'SCHOOL_ADMIN';
-  const canCreateThread = THREAD_CREATOR_ROLES.has(role);
-  const canReply = BOARD_ROLES.has(role);
+  const isAdmin = effectiveRoles.includes(ROLES.SCHOOL_ADMIN) || role === ROLES.SCHOOL_ADMIN;
+  const canCreateThread =
+    effectiveRoles.some((r) => THREAD_CREATOR_ROLES.has(r)) || THREAD_CREATOR_ROLES.has(role);
+  const canReply = effectiveRoles.some((r) => BOARD_ROLES.has(r)) || BOARD_ROLES.has(role);
 
   const [search, setSearch] = useState('');
   const [moderationFilter, setModerationFilter] = useState<ModerationFilter>('all');
@@ -229,8 +233,8 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
         isAdmin
           ? tr('Discussion thread published.', 'चर्चा विषय प्रकाशित किया गया।')
           : tr(
-              'Discussion submitted for Principal review.',
-              'चर्चा प्रधानाचार्य की समीक्षा के लिए भेजी गई।',
+              'Discussion submitted for School Admin review.',
+              'चर्चा स्कूल एडमिन की समीक्षा के लिए भेजी गई।',
             ),
       );
     },
@@ -379,8 +383,8 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
         <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
         <p>
           {tr(
-            'Privacy Protected Board: Posts display only institutional roles (Principal, Teacher, Parent, Student) — personal names and student identifiers are never exposed.',
-            'गोपनीयता सुरक्षित मंच: पोस्ट में केवल संस्थागत भूमिका (प्रधानाचार्य, शिक्षक, अभिभावक, विद्यार्थी) दिखती है — व्यक्तिगत नाम या विद्यार्थी पहचान कभी साझा नहीं की जाती।',
+            'Privacy Protected Board: Posts display only institutional roles (School Admin, Teacher, Parent, Student) — personal names and student identifiers are never exposed.',
+            'गोपनीयता सुरक्षित मंच: पोस्ट में केवल संस्थागत भूमिका (स्कूल एडमिन, शिक्षक, अभिभावक, विद्यार्थी) दिखती है — व्यक्तिगत नाम या विद्यार्थी पहचान कभी साझा नहीं की जाती।',
           )}
         </p>
       </div>
@@ -441,7 +445,7 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
         </VFCardHeader>
 
         <VFCardContent className="space-y-4">
-          {/* New Discussion Form (SCHOOL_ADMIN & STAFF) */}
+          {/* New Discussion Form (SCHOOL_ADMIN & TEACHER) */}
           {canCreateThread && showComposer && (
             <form
               onSubmit={handleCreateThread}
@@ -453,7 +457,7 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
                 </h3>
                 {!isAdmin && (
                   <VFBadge variant="warning">
-                    {tr('Requires Principal Approval', 'प्रधानाचार्य अनुमोदन आवश्यक')}
+                    {tr('Requires School Admin Approval', 'स्कूल एडमिन अनुमोदन आवश्यक')}
                   </VFBadge>
                 )}
               </div>
@@ -598,8 +602,8 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
             <VFEmptyState
               title={tr('Discussion Board Access Restricted', 'चर्चा मंच तक पहुँच सीमित')}
               description={tr(
-                'The moderated school discussion board is available to Principals, Teachers, Parents, and Students assigned to this campus.',
-                'समीक्षित विद्यालय चर्चा मंच इस परिसर के प्रधानाचार्य, शिक्षक, अभिभावक और विद्यार्थियों के लिए उपलब्ध है।',
+                'The moderated school discussion board is available to School Admins, Teachers, Parents, and Students assigned to this campus.',
+                'समीक्षित विद्यालय चर्चा मंच इस परिसर के स्कूल एडमिन, शिक्षक, अभिभावक और विद्यार्थियों के लिए उपलब्ध है।',
               )}
             />
           ) : discussionsQuery.isError ? (
@@ -886,8 +890,8 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
                               {!isAdmin ? (
                                 <span className="text-[11px] text-muted-foreground">
                                   {tr(
-                                    'Replies appear to everyone after Principal review.',
-                                    'उत्तर प्रधानाचार्य की समीक्षा के बाद सभी को दिखाई देंगे।',
+                                    'Replies appear to everyone after School Admin review.',
+                                    'उत्तर स्कूल एडमिन की समीक्षा के बाद सभी को दिखाई देंगे।',
                                   )}
                                 </span>
                               ) : (

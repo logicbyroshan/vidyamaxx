@@ -44,7 +44,8 @@ interface DelegationTarget {
   user_id: string;
   full_name: string;
   email: string;
-  user_type: 'SCHOOL_EXECUTIVE' | 'STAFF';
+  user_type: 'SCHOOL_EXECUTIVE' | 'TEACHER';
+  is_school_executive?: boolean;
   class_scope: {
     restricted: boolean;
     grade_class_ids: string[];
@@ -56,7 +57,7 @@ interface DelegationTarget {
 interface AccessDelegationDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  defaultFilter?: 'all' | 'SCHOOL_EXECUTIVE' | 'STAFF';
+  defaultFilter?: 'all' | 'SCHOOL_EXECUTIVE' | 'TEACHER';
   onSaved?: () => void;
 }
 
@@ -77,7 +78,7 @@ export function AccessDelegationDrawer({
   const [actorRestricted, setActorRestricted] = React.useState(false);
   const [targets, setTargets] = React.useState<DelegationTarget[]>([]);
   const [assignableClasses, setAssignableClasses] = React.useState<AssignableClassOption[]>([]);
-  const [roleFilter, setRoleFilter] = React.useState<'all' | 'SCHOOL_EXECUTIVE' | 'STAFF'>(defaultFilter);
+  const [roleFilter, setRoleFilter] = React.useState<'all' | 'SCHOOL_EXECUTIVE' | 'TEACHER'>(defaultFilter);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
 
   // Draft state for selected target
@@ -86,6 +87,7 @@ export function AccessDelegationDrawer({
   const [selectedSectionIds, setSelectedSectionIds] = React.useState<string[]>([]);
   const [customModulesMode, setCustomModulesMode] = React.useState(false);
   const [selectedModules, setSelectedModules] = React.useState<string[]>(DEFAULT_TEACHER_MODULE_IDS);
+  const [alsoSchoolExecutive, setAlsoSchoolExecutive] = React.useState(false);
 
   const loadTargets = React.useCallback(async () => {
     setLoading(true);
@@ -135,9 +137,10 @@ export function AccessDelegationDrawer({
 
   React.useEffect(() => {
     if (!selectedTarget) return;
-    setAllClassesMode(
-      selectedTarget.user_type === 'SCHOOL_EXECUTIVE' && !selectedTarget.class_scope.restricted
-    );
+    const isExecTarget =
+      selectedTarget.user_type === 'SCHOOL_EXECUTIVE' || Boolean(selectedTarget.is_school_executive);
+    setAlsoSchoolExecutive(Boolean(selectedTarget.is_school_executive));
+    setAllClassesMode(isExecTarget && !selectedTarget.class_scope.restricted);
     setSelectedGradeIds(selectedTarget.class_scope.grade_class_ids || []);
     setSelectedSectionIds(selectedTarget.class_scope.section_ids || []);
     if (selectedTarget.teacher_modules !== null) {
@@ -154,7 +157,7 @@ export function AccessDelegationDrawer({
     return targets.filter((t) => t.user_type === roleFilter);
   }, [targets, roleFilter]);
 
-  const isAdmin = actorRole === 'SCHOOL_ADMIN';
+  const isAdmin = actorRole === 'SCHOOL_ADMIN' || actorRole === 'PLATFORM_ADMIN';
 
   const toggleGrade = (gradeId: string, sectionIdsOfGrade: string[]) => {
     setSelectedGradeIds((prev) => {
@@ -184,13 +187,19 @@ export function AccessDelegationDrawer({
     if (!selectedTarget) return;
     setSaving(true);
     try {
+      const effectiveExec =
+        selectedTarget.user_type === 'SCHOOL_EXECUTIVE' ||
+        (selectedTarget.user_type === 'TEACHER' && alsoSchoolExecutive);
       const payload: Record<string, unknown> = {
-        all_classes: selectedTarget.user_type === 'SCHOOL_EXECUTIVE' ? allClassesMode : false,
+        all_classes: effectiveExec ? allClassesMode : false,
         grade_class_ids: allClassesMode ? [] : selectedGradeIds,
         section_ids: allClassesMode ? [] : selectedSectionIds,
       };
-      if (selectedTarget.user_type === 'STAFF') {
+      if (selectedTarget.user_type === 'TEACHER') {
         payload.teacher_modules = customModulesMode ? selectedModules : null;
+        if (isAdmin) {
+          payload.also_school_executive = alsoSchoolExecutive;
+        }
       }
 
       await apiClient.put(
@@ -220,7 +229,7 @@ export function AccessDelegationDrawer({
   };
 
   const scopeBadge = (t: DelegationTarget) => {
-    if (t.user_type === 'SCHOOL_EXECUTIVE' && !t.class_scope.restricted) {
+    if ((t.user_type === 'SCHOOL_EXECUTIVE' || t.is_school_executive) && !t.class_scope.restricted) {
       return (
         <VFBadge variant="success" className="rounded-[3px] text-[10px]">
           {tr('All Students', 'सभी छात्र')}
@@ -298,8 +307,8 @@ export function AccessDelegationDrawer({
             <AlertCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
             <p>
               {tr(
-                'Your Executive account is restricted to specific classes by the Principal. You can only assign those same classes/sections to Teachers.',
-                'आपका एक्जीक्यूटिव खाता प्रधानाचार्य द्वारा सीमित कक्षाओं तक प्रतिबंधित है। आप शिक्षकों को केवल वही कक्षाएँ दे सकते हैं।'
+                'Your Executive account is restricted to specific classes by the School Admin. You can only assign those same classes/sections to Teachers.',
+                'आपका एक्जीक्यूटिव खाता स्कूल एडमिन द्वारा सीमित कक्षाओं तक प्रतिबंधित है। आप शिक्षकों को केवल वही कक्षाएँ दे सकते हैं।'
               )}
             </p>
           </div>
@@ -315,7 +324,7 @@ export function AccessDelegationDrawer({
               </span>
               {isAdmin && (
                 <div className="inline-flex h-7 items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5">
-                  {(['all', 'SCHOOL_EXECUTIVE', 'STAFF'] as const).map((key) => (
+                  {(['all', 'SCHOOL_EXECUTIVE', 'TEACHER'] as const).map((key) => (
                     <button
                       key={key}
                       type="button"
@@ -329,7 +338,7 @@ export function AccessDelegationDrawer({
                         ? tr('All', 'सभी')
                         : key === 'SCHOOL_EXECUTIVE'
                         ? tr('Exec', 'एक्जी')
-                        : tr('Staff', 'शिक्षक')}
+                        : tr('Teacher', 'शिक्षक')}
                     </button>
                   ))}
                 </div>
@@ -365,13 +374,17 @@ export function AccessDelegationDrawer({
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-black text-foreground truncate">{t.full_name}</p>
                         <VFBadge variant="outline" className="rounded-[3px] text-[9px] shrink-0">
-                          {t.user_type === 'SCHOOL_EXECUTIVE' ? tr('Executive', 'एक्जीक्यूटिव') : tr('Teacher', 'शिक्षक')}
+                          {t.user_type === 'SCHOOL_EXECUTIVE'
+                            ? tr('School Executive', 'स्कूल एक्जीक्यूटिव')
+                            : t.is_school_executive
+                            ? tr('Teacher + Exec', 'शिक्षक + एक्जी')
+                            : tr('Teacher', 'शिक्षक')}
                         </VFBadge>
                       </div>
                       <p className="text-[11px] text-muted-foreground truncate">{t.email}</p>
                       <div className="flex flex-wrap gap-1">
                         {scopeBadge(t)}
-                        {t.user_type === 'STAFF' && t.teacher_modules !== null && (
+                        {t.user_type === 'TEACHER' && t.teacher_modules !== null && (
                           <VFBadge variant="secondary" className="rounded-[3px] text-[10px]">
                             {t.teacher_modules.length} {tr('Mod', 'मॉड्यूल')}
                           </VFBadge>
@@ -393,6 +406,35 @@ export function AccessDelegationDrawer({
               />
             ) : (
               <>
+                {/* Combined Teacher + School Executive Access Toggle */}
+                {selectedTarget.user_type === 'TEACHER' && isAdmin && (
+                  <div className="rounded-[4px] border border-border bg-white p-3.5 space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
+                          {tr('School Executive Access (Optional)', 'स्कूल एक्जीक्यूटिव एक्सेस (वैकल्पिक)')}
+                        </h4>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          {tr(
+                            'Mark this Teacher email as School Executive too so they unlock all School Executive modules alongside Teacher modules.',
+                            'इस शिक्षक ईमेल को स्कूल एक्जीक्यूटिव भी चिह्नित करें ताकि उन्हें शिक्षक मॉड्यूल के साथ सभी स्कूल एक्जीक्यूटिव मॉड्यूल मिलें।'
+                          )}
+                        </p>
+                      </div>
+                      {alsoSchoolExecutive && (
+                        <VFBadge variant="success" className="rounded-[3px] text-[10px] shrink-0">
+                          {tr('Teacher + School Executive', 'शिक्षक + स्कूल एक्जीक्यूटिव')}
+                        </VFBadge>
+                      )}
+                    </div>
+                    <VFCheckbox
+                      label={tr('Also grant School Executive role to this email', 'इस ईमेल को स्कूल एक्जीक्यूटिव भूमिका भी प्रदान करें')}
+                      checked={alsoSchoolExecutive}
+                      onChange={(e) => setAlsoSchoolExecutive(e.target.checked)}
+                    />
+                  </div>
+                )}
+
                 {/* Class / Section Scope Card */}
                 <div className="rounded-[4px] border border-border bg-white overflow-hidden">
                   <div className="px-4 py-2.5 bg-slate-50 border-b border-border flex flex-wrap items-center justify-between gap-2">
@@ -402,7 +444,7 @@ export function AccessDelegationDrawer({
                         {tr('Student Class & Section Access', 'छात्र कक्षा एवं सेक्शन एक्सेस')}
                       </h4>
                     </div>
-                    {selectedTarget.user_type === 'SCHOOL_EXECUTIVE' ? (
+                    {selectedTarget.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive ? (
                       <div className="inline-flex h-7 items-center gap-0.5 rounded-[4px] border border-border bg-white p-0.5">
                         <button
                           type="button"
@@ -434,11 +476,11 @@ export function AccessDelegationDrawer({
                   </div>
 
                   <div className="p-4">
-                    {selectedTarget.user_type === 'SCHOOL_EXECUTIVE' && allClassesMode ? (
+                    {(selectedTarget.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive) && allClassesMode ? (
                       <p className="text-xs text-muted-foreground">
                         {tr(
-                          'This Executive can view all students across all classes in the school. Switch to "Selected Classes" above to restrict visibility.',
-                          'यह एक्जीक्यूटिव स्कूल के सभी छात्रों को देख सकते हैं। सीमित करने के लिए ऊपर "चयनित कक्षाएँ" चुनें।'
+                          'Can view all students across all classes in the school. Switch to "Selected Classes" above to restrict visibility.',
+                          'स्कूल की सभी कक्षाओं के सभी छात्रों को देख सकते हैं। सीमित करने के लिए ऊपर "चयनित कक्षाएँ" चुनें।'
                         )}
                       </p>
                     ) : assignableClasses.length === 0 ? (
@@ -498,7 +540,7 @@ export function AccessDelegationDrawer({
                 </div>
 
                 {/* Teacher Module Assignment Card */}
-                {selectedTarget.user_type === 'STAFF' && (
+                {selectedTarget.user_type === 'TEACHER' && (
                   <div className="rounded-[4px] border border-border bg-white overflow-hidden">
                     <div className="px-4 py-2.5 bg-slate-50 border-b border-border flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -620,6 +662,7 @@ export function TeacherAccessPanel({
 
   const [loading, setLoading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [actorRole, setActorRole] = React.useState<string>('');
   const [actorRestricted, setActorRestricted] = React.useState(false);
   const [target, setTarget] = React.useState<DelegationTarget | null>(null);
   const [assignableClasses, setAssignableClasses] = React.useState<AssignableClassOption[]>([]);
@@ -629,16 +672,19 @@ export function TeacherAccessPanel({
   const [selectedSectionIds, setSelectedSectionIds] = React.useState<string[]>([]);
   const [customModulesMode, setCustomModulesMode] = React.useState(false);
   const [selectedModules, setSelectedModules] = React.useState<string[]>(DEFAULT_TEACHER_MODULE_IDS);
+  const [alsoSchoolExecutive, setAlsoSchoolExecutive] = React.useState(false);
 
   const loadForTeacher = React.useCallback(async () => {
     setLoading(true);
     try {
       const res = await apiClient.get<{
+        actor_role?: string;
         actor_restricted: boolean;
         targets: DelegationTarget[];
         assignable_classes: AssignableClassOption[];
       }>(API_ENDPOINTS.PERMISSIONS.DELEGATION_TARGETS);
       const data = res.data;
+      setActorRole(data.actor_role || '');
       setActorRestricted(Boolean(data.actor_restricted));
       setAssignableClasses(Array.isArray(data.assignable_classes) ? data.assignable_classes : []);
       const rows = Array.isArray(data.targets) ? data.targets : [];
@@ -656,9 +702,10 @@ export function TeacherAccessPanel({
 
       setTarget(matched);
       if (matched) {
-        setAllClassesMode(
-          matched.user_type === 'SCHOOL_EXECUTIVE' && !matched.class_scope.restricted,
-        );
+        const isExecTarget =
+          matched.user_type === 'SCHOOL_EXECUTIVE' || Boolean(matched.is_school_executive);
+        setAlsoSchoolExecutive(Boolean(matched.is_school_executive));
+        setAllClassesMode(isExecTarget && !matched.class_scope.restricted);
         setSelectedGradeIds(matched.class_scope.grade_class_ids || []);
         setSelectedSectionIds(matched.class_scope.section_ids || []);
         if (matched.teacher_modules !== null) {
@@ -704,17 +751,25 @@ export function TeacherAccessPanel({
     );
   };
 
+  const isPanelAdmin = actorRole === 'SCHOOL_ADMIN' || actorRole === 'PLATFORM_ADMIN';
+
   const handleSave = async () => {
     if (!target) return;
     setSaving(true);
     try {
+      const effectiveExec =
+        target.user_type === 'SCHOOL_EXECUTIVE' ||
+        (target.user_type === 'TEACHER' && alsoSchoolExecutive);
       const payload: Record<string, unknown> = {
-        all_classes: target.user_type === 'SCHOOL_EXECUTIVE' ? allClassesMode : false,
+        all_classes: effectiveExec ? allClassesMode : false,
         grade_class_ids: allClassesMode ? [] : selectedGradeIds,
         section_ids: allClassesMode ? [] : selectedSectionIds,
       };
-      if (target.user_type === 'STAFF') {
+      if (target.user_type === 'TEACHER') {
         payload.teacher_modules = customModulesMode ? selectedModules : null;
+        if (isPanelAdmin) {
+          payload.also_school_executive = alsoSchoolExecutive;
+        }
       }
 
       await apiClient.put(API_ENDPOINTS.PERMISSIONS.DELEGATION_UPDATE(target.membership_id), payload);
@@ -768,8 +823,8 @@ export function TeacherAccessPanel({
           <AlertCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
           <p>
             {tr(
-              'Your Executive account is restricted to specific classes by the Principal. You can only assign those same classes/sections.',
-              'आपका एक्जीक्यूटिव खाता प्रधानाचार्य द्वारा सीमित कक्षाओं तक प्रतिबंधित है। आप केवल वही कक्षाएँ दे सकते हैं।',
+              'Your Executive account is restricted to specific classes by the School Admin. You can only assign those same classes/sections.',
+              'आपका एक्जीक्यूटिव खाता स्कूल एडमिन द्वारा सीमित कक्षाओं तक प्रतिबंधित है। आप केवल वही कक्षाएँ दे सकते हैं।',
             )}
           </p>
         </div>
@@ -781,7 +836,11 @@ export function TeacherAccessPanel({
           <div className="flex items-center gap-2">
             <p className="text-xs sm:text-sm font-black text-foreground truncate">{target.full_name}</p>
             <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
-              {target.user_type === 'SCHOOL_EXECUTIVE' ? tr('Executive', 'एक्जीक्यूटिव') : tr('Teacher', 'शिक्षक')}
+              {target.user_type === 'SCHOOL_EXECUTIVE'
+                ? tr('School Executive', 'स्कूल एक्जीक्यूटिव')
+                : alsoSchoolExecutive
+                ? tr('Teacher + School Executive', 'शिक्षक + स्कूल एक्जीक्यूटिव')
+                : tr('Teacher', 'शिक्षक')}
             </VFBadge>
           </div>
           <p className="text-[11px] text-muted-foreground truncate mt-0.5">{target.email}</p>
@@ -797,6 +856,35 @@ export function TeacherAccessPanel({
         </VFButton>
       </div>
 
+      {/* Combined Teacher + School Executive Role */}
+      {target.user_type === 'TEACHER' && isPanelAdmin && (
+        <div className="rounded-[4px] border border-border bg-white p-3.5 space-y-2">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
+                {tr('School Executive Access (Optional)', 'स्कूल एक्जीक्यूटिव एक्सेस (वैकल्पिक)')}
+              </h4>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {tr(
+                  'Grant this Teacher email all School Executive modules alongside their Teacher modules.',
+                  'इस शिक्षक ईमेल को शिक्षक मॉड्यूल के साथ सभी स्कूल एक्जीक्यूटिव मॉड्यूल प्रदान करें।'
+                )}
+              </p>
+            </div>
+            {alsoSchoolExecutive && (
+              <VFBadge variant="success" className="rounded-[3px] text-[10px] shrink-0">
+                {tr('Combined Access', 'संयुक्त एक्सेस')}
+              </VFBadge>
+            )}
+          </div>
+          <VFCheckbox
+            label={tr('Mark this Teacher email as School Executive too', 'इस शिक्षक ईमेल को स्कूल एक्जीक्यूटिव भी चिह्नित करें')}
+            checked={alsoSchoolExecutive}
+            onChange={(e) => setAlsoSchoolExecutive(e.target.checked)}
+          />
+        </div>
+      )}
+
       {/* Student Class & Section Scope */}
       <div className="rounded-[4px] border border-border bg-white overflow-hidden">
         <div className="px-4 py-2.5 bg-slate-50 border-b border-border flex flex-wrap items-center justify-between gap-2">
@@ -806,7 +894,7 @@ export function TeacherAccessPanel({
               {tr('Student Class & Section Access', 'छात्र कक्षा एवं सेक्शन एक्सेस')}
             </h4>
           </div>
-          {target.user_type === 'SCHOOL_EXECUTIVE' ? (
+          {target.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive ? (
             <div className="inline-flex h-7 items-center gap-0.5 rounded-[4px] border border-border bg-white p-0.5">
               <button
                 type="button"
@@ -838,7 +926,7 @@ export function TeacherAccessPanel({
         </div>
 
         <div className="p-4">
-          {target.user_type === 'SCHOOL_EXECUTIVE' && allClassesMode ? (
+          {(target.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive) && allClassesMode ? (
             <p className="text-xs text-muted-foreground">
               {tr(
                 'Can view all students across all classes. Switch to "Selected Classes" to restrict visibility.',
@@ -900,7 +988,7 @@ export function TeacherAccessPanel({
       </div>
 
       {/* Teacher Modules */}
-      {target.user_type === 'STAFF' && (
+      {target.user_type === 'TEACHER' && (
         <div className="rounded-[4px] border border-border bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-slate-50 border-b border-border flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">

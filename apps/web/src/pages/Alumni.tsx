@@ -16,6 +16,7 @@ import {
   type ColumnDef,
 } from '@vidyafloww/ui';
 import { Plus } from 'lucide-react';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { AlumniJobs } from './alumni/AlumniJobs';
@@ -46,12 +47,14 @@ const url = '/api/v1/students/alumni/';
 export default function Alumni() {
   const hi = useTranslation().lang === 'hi';
   const member = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const [register, setRegister] = useState('directory');
+  const effectiveRoles = getEffectiveRoles(member, memberships);
   const scope = [member?.id, member?.school_id, branch].join('/');
   if (!member?.school_id) return null;
 
-  if (member.user_type !== 'SCHOOL_ADMIN') {
+  if (!effectiveRoles.includes(ROLES.SCHOOL_ADMIN)) {
     return <AlumniSelfServicePanel key={scope} scope={scope} />;
   }
 

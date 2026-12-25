@@ -2,7 +2,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import IsInstitutionalStaffOrAdmin
+from common.permissions import IsInstitutionalStaffOrAdmin, request_has_role
 from core.users.models import UserType
 from . import selectors, services
 from .serializers import Application, Decision
@@ -13,8 +13,9 @@ class LeaveRequests(APIView):
     serializer_class = Application
 
     def get(self, request):
-        if request.membership.user_type not in (
-            UserType.STAFF,
+        if not request_has_role(
+            request,
+            UserType.TEACHER,
             UserType.SCHOOL_ADMIN,
             UserType.SCHOOL_EXECUTIVE,
         ):
@@ -23,7 +24,7 @@ class LeaveRequests(APIView):
         return Response({"results": Application(rows, many=True).data})
 
     def post(self, request):
-        if request.membership.user_type != UserType.STAFF:
+        if not request_has_role(request, UserType.TEACHER):
             raise PermissionDenied()
         payload = Application(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -36,7 +37,8 @@ class PrincipalDecision(APIView):
     serializer_class = Decision
 
     def post(self, request, pk):
-        if request.membership.user_type not in (
+        if not request_has_role(
+            request,
             UserType.SCHOOL_ADMIN,
             UserType.SCHOOL_EXECUTIVE,
         ):

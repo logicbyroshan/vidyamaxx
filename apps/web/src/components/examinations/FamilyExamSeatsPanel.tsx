@@ -11,6 +11,7 @@ import {
   VFTableHeaderCell,
   VFTableRow,
 } from '@vidyafloww/ui';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useGlobalStore } from '../../stores/globalStore';
 
@@ -43,8 +44,9 @@ export function FamilyExamSeatsPanel({ studentId }: FamilyExamSeatsPanelProps) {
   const hi = lang === 'hi';
   const t = (en: string, hiText: string) => (hi ? hiText : en);
   const membership = useGlobalStore((state) => state.activeMembership);
+  const memberships = useGlobalStore((state) => state.memberships);
   const branchId = useGlobalStore((state) => state.activeBranchId);
-  const isParent = membership?.user_type === 'PARENT';
+  const isParent = getEffectiveRoles(membership, memberships).includes(ROLES.PARENT);
 
   const seatsQuery = useQuery({
     queryKey: ['family-exam-seats', membership?.id, membership?.school_id, branchId],

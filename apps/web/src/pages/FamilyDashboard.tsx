@@ -6,6 +6,7 @@ import { BookOpenCheck, CalendarCheck, GraduationCap, IndianRupee, LayoutDashboa
 import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
 import { FamilyExamSeatsPanel } from '../components/examinations/FamilyExamSeatsPanel';
 import { TransportFamilyLivePanel } from '../components/transport/TransportFamilyLivePanel';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
@@ -43,7 +44,8 @@ export function FamilyDashboard() {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const membership = useGlobalStore((s) => s.activeMembership);
-  const isParent = membership?.user_type === 'PARENT';
+  const memberships = useGlobalStore((s) => s.memberships);
+  const isParent = getEffectiveRoles(membership, memberships).includes(ROLES.PARENT);
   const activeBranchId = useGlobalStore((s) => s.activeBranchId);
   const [selected, setSelected] = useState('');
   const [activeTab, setActiveTab] = useState<'overview' | 'discussions'>('overview');

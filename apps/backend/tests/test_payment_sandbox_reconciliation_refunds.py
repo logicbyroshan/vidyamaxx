@@ -837,7 +837,7 @@ class TestPaymentIsolationAndRBAC:
         hdr_a1 = _auth_headers(school_a, branch_a1)
         hdr_a2 = _auth_headers(school_a, branch_a2)
 
-        # STUDENT, PARENT, and unscoped STAFF must all receive 403 across all endpoints
+        # STUDENT, PARENT, and unscoped TEACHER must all receive 403 across all endpoints
         for denied_user in (student_user, parent_user, staff_a):
             api_client.force_authenticate(user=denied_user)
             assert api_client.get(ORDERS_URL, **hdr_a1).status_code == 403
@@ -853,7 +853,7 @@ class TestPaymentIsolationAndRBAC:
             assert api_client.get(RECONCILIATION_URL, **hdr_a1).status_code == 403
             assert api_client.get(REFUNDS_URL, **hdr_a1).status_code == 403
 
-        # Grant STAFF scoped FEES_FINANCE responsibility restricted to branch_a1
+        # Grant TEACHER scoped FEES_FINANCE responsibility restricted to branch_a1
         StaffResponsibilityAssignment.objects.create(
             school=school_a,
             membership=m_staff_a,

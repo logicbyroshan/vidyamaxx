@@ -17,8 +17,8 @@ class RegisterSerializer(serializers.Serializer):
     school_code = serializers.CharField(max_length=24)
     password = serializers.CharField(min_length=8, write_only=True)
     user_type = serializers.ChoiceField(
-        choices=[UserType.STAFF, UserType.STUDENT, UserType.PARENT],
-        default=UserType.STAFF,
+        choices=[UserType.TEACHER, UserType.STUDENT, UserType.PARENT],
+        default=UserType.TEACHER,
     )
     agreed_to_terms = serializers.BooleanField()
 

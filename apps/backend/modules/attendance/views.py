@@ -10,6 +10,8 @@ from common.permissions import (
     HasWorkDivisionAccess,
     IsAuthenticatedTenantMember,
     IsInstitutionalStaffOrAdmin,
+    effective_roles,
+    request_has_role,
     resolve_user_tenant_context,
 )
 from core.permissions.models import WorkDivision
@@ -137,7 +139,16 @@ class AttendanceDossierView(APIView):
         branch_id = getattr(request.branch, "id", None)
         records = StudentAttendanceRecord.objects.for_school(request.school.id).for_branch(branch_id)
         leaves = []
-        if request.membership.user_type != UserType.STAFF:
+        if not (
+            UserType.TEACHER in effective_roles(request)
+            and not request_has_role(
+                request,
+                UserType.SCHOOL_ADMIN,
+                UserType.SCHOOL_EXECUTIVE,
+                UserType.PLATFORM_ADMIN,
+                UserType.PLATFORM_EXECUTIVE,
+            )
+        ):
             leaves = list(LeaveApplication.objects.for_school(request.school.id).for_branch(branch_id).filter(
                 applicant_type=LeaveApplication.ApplicantType.STUDENT, applicant_code=student.admission_number,
             )[:100])
@@ -157,7 +168,7 @@ class AttendanceRecordListView(APIView):
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = StudentAttendanceRecord.objects.for_school(request.school.id).for_branch(branch_id)
 
-        if membership.user_type == UserType.STUDENT:
+        if request_has_role(request, UserType.STUDENT):
             linked_students = list(
                 Student.objects.for_school(request.school.id)
                 .for_branch(branch_id)
@@ -170,7 +181,7 @@ class AttendanceRecordListView(APIView):
                 stu_ids = [row[0] for row in linked_students]
                 adm_nos = [row[1] for row in linked_students if row[1]]
                 qs = qs.filter(Q(student_id__in=stu_ids) | Q(admission_number__in=adm_nos))
-        elif membership.user_type == UserType.PARENT:
+        elif request_has_role(request, UserType.PARENT):
             linked_students = list(
                 Student.objects.for_school(request.school.id)
                 .for_branch(branch_id)
@@ -188,7 +199,12 @@ class AttendanceRecordListView(APIView):
                 stu_ids = [row[0] for row in linked_students]
                 adm_nos = [row[1] for row in linked_students if row[1]]
                 qs = qs.filter(Q(student_id__in=stu_ids) | Q(admission_number__in=adm_nos))
-        elif membership.user_type in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE):
+        elif not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):
             qs = records_for_students(qs, attendance_students(request, "view"))
 
         dt = request.query_params.get("date")
@@ -208,7 +224,12 @@ class AttendanceBulkMarkView(APIView):
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        scoped = membership.user_type in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE)
+        scoped = not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE)
         writable = attendance_students(request, "create") if scoped else None
         if writable is not None and not writable.exists():
             raise PermissionDenied("Attendance can only be marked for students in your assigned scope.")
@@ -254,7 +275,12 @@ class LeaveApplicationListCreateView(APIView):
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         qs = LeaveApplication.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None))
-        if membership.user_type in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE):
+        if not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):
             qs = qs.filter(
                 applicant_type=LeaveApplication.ApplicantType.STUDENT,
                 applicant_code__in=attendance_students(request, "view").values("admission_number"),
@@ -266,7 +292,12 @@ class LeaveApplicationListCreateView(APIView):
         membership = resolve_user_tenant_context(request, require_school=True)
         serializer = LeaveApplicationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        if membership.user_type in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE):
+        if not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):
             if (
                 serializer.validated_data["applicant_type"] != LeaveApplication.ApplicantType.STUDENT
                 or not attendance_students(request, "create").filter(
@@ -295,7 +326,12 @@ class LeaveApplicationDecideView(APIView):
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
         leaves = LeaveApplication.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None))
-        if membership.user_type in (UserType.STAFF, UserType.SCHOOL_EXECUTIVE):
+        if not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):
             leaves = leaves.filter(
                 applicant_type=LeaveApplication.ApplicantType.STUDENT,
                 applicant_code__in=attendance_students(request, "approve").values("admission_number"),

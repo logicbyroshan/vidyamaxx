@@ -8,7 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember
+from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, request_has_role
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from modules.students.models import Student
@@ -42,8 +42,7 @@ class Submission(serializers.Serializer):
 
 
 def audience(request, view, action):
-    role = request.membership.user_type
-    if role == UserType.STUDENT:
+    if request_has_role(request, UserType.STUDENT):
         if action not in ("list", "start", "save", "submit"):
             raise PermissionDenied()
         students = Student.objects.for_school(request.school.pk).for_branch(getattr(request.branch, "pk", None))
@@ -51,7 +50,7 @@ def audience(request, view, action):
         if len(linked) != 1 or not linked[0].class_section_label:
             raise PermissionDenied()
         return linked[0]
-    if role not in (UserType.STAFF, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE):
+    if not request_has_role(request, UserType.TEACHER, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE):
         raise PermissionDenied()
     if action not in ("list", "create", "publish", "release"):
         raise PermissionDenied()

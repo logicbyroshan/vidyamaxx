@@ -32,6 +32,8 @@ import {
 import { apiClient, extractApiList, getAuthToken } from '@vidyafloww/api';
 import {
   API_ENDPOINTS,
+  ROLES,
+  getEffectiveRoles,
   getUserTierLabel,
   getUserTypeLabel,
 } from '@vidyafloww/constants';
@@ -80,10 +82,20 @@ function ProfilePage() {
   const [payslips, setPayslips] = React.useState<MyPayslip[]>([]);
   const [isLoadingStaffData, setIsLoadingStaffData] = React.useState(false);
 
-  const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
-  const isTeacher = userType === 'STAFF';
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const userType = activeMembership?.user_type || currentUser?.user_type || ROLES.TEACHER;
+  const isTeacher =
+    effectiveRoles.length > 0
+      ? effectiveRoles.includes(ROLES.TEACHER)
+      : userType === ROLES.TEACHER;
   const isStaffMember =
-    userType === 'STAFF' || userType === 'SCHOOL_ADMIN' || userType === 'SCHOOL_EXECUTIVE';
+    effectiveRoles.length > 0
+      ? effectiveRoles.includes(ROLES.TEACHER) ||
+        effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+        effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
+      : userType === ROLES.TEACHER ||
+        userType === ROLES.SCHOOL_ADMIN ||
+        userType === ROLES.SCHOOL_EXECUTIVE;
 
   React.useEffect(() => {
     document.title = tr('My Profile', 'प्रोफ़ाइल') + ' – VidyaFloww';

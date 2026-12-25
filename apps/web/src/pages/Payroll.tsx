@@ -35,6 +35,7 @@ import {
   VFTableHeaderCell,
   VFTableRow,
 } from '@vidyafloww/ui';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 
@@ -162,7 +163,9 @@ export default function Payroll() {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const membership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
+  const effectiveRoles = getEffectiveRoles(membership, memberships);
 
   if (!membership?.school_id) {
     return (
@@ -179,7 +182,10 @@ export default function Payroll() {
     );
   }
 
-  if (membership.user_type !== 'SCHOOL_ADMIN' && membership.user_type !== 'SCHOOL_EXECUTIVE') {
+  if (
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
+  ) {
     return (
       <VFPageContainer>
         <VFCard className="p-6 border-rose-200/70">

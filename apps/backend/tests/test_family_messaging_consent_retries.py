@@ -145,14 +145,14 @@ def comm_fixture(saas_ecosystem):
         tenant=tenant,
         school=school_a,
         default_branch=branch_a1,
-        user_type=UserType.STAFF,
+        user_type=UserType.TEACHER,
     )
     m_comm_editor = Membership.objects.create(
         user=comm_staff_editor,
         tenant=tenant,
         school=school_a,
         default_branch=branch_a1,
-        user_type=UserType.STAFF,
+        user_type=UserType.TEACHER,
     )
     Membership.objects.create(
         user=parent_school_b,
@@ -340,7 +340,7 @@ def test_family_messaging_role_permissions(api_client, comm_fixture):
     )
     assert res_student.status_code == 201
 
-    # STAFF, SCHOOL_EXECUTIVE, SUPER_ADMIN are denied 403 on family inbox
+    # TEACHER, SCHOOL_EXECUTIVE, PLATFORM_ADMIN are denied 403 on family inbox
     for denied_user in (
         comm_fixture["staff_a"],
         comm_fixture["comm_staff_editor"],
@@ -434,13 +434,13 @@ def test_consent_directory_rbac_and_branch_isolation(api_client, comm_fixture):
     branch_a1 = comm_fixture["branch_a1"]
     headers_a1 = _tenant_headers(school_a, branch_a1)
 
-    # Denied for PARENT, STUDENT, and unscoped STAFF
+    # Denied for PARENT, STUDENT, and unscoped TEACHER
     for denied in (comm_fixture["parent_a1"], comm_fixture["student_a1"], comm_fixture["staff_a"]):
         api_client.force_authenticate(user=denied)
         res = api_client.get("/api/v1/notifications/consent/?scope=directory", **headers_a1)
         assert res.status_code == 403
 
-    # Allowed for SCHOOL_ADMIN, SCHOOL_EXECUTIVE, and COMMUNICATION-scoped STAFF
+    # Allowed for SCHOOL_ADMIN, SCHOOL_EXECUTIVE, and COMMUNICATION-scoped TEACHER
     for allowed in (
         comm_fixture["school_admin_a"],
         comm_fixture["exec_a"],
@@ -788,7 +788,7 @@ def test_delivery_rbac_and_two_school_two_branch_isolation(api_client, comm_fixt
             == 403
         )
 
-    # COMMUNICATION STAFF with view+create can dispatch, but CANNOT retry (needs edit)
+    # COMMUNICATION TEACHER with view+create can dispatch, but CANNOT retry (needs edit)
     api_client.force_authenticate(user=comm_fixture["comm_staff_view_create"])
     assert api_client.get("/api/v1/notifications/deliveries/", **headers_a1).status_code == 200
     created_fail = api_client.post(
@@ -818,7 +818,7 @@ def test_delivery_rbac_and_two_school_two_branch_isolation(api_client, comm_fixt
         == 403
     )
 
-    # Scoped COMMUNICATION STAFF (branch_a1 only) denied in branch_a2
+    # Scoped COMMUNICATION TEACHER (branch_a1 only) denied in branch_a2
     assert api_client.get("/api/v1/notifications/deliveries/", **headers_a2).status_code == 403
 
     # Cannot dispatch to School B or Branch A2 recipients from Branch A1
@@ -864,7 +864,7 @@ def test_delivery_rbac_and_two_school_two_branch_isolation(api_client, comm_fixt
         == 404
     )
 
-    # COMMUNICATION STAFF with edit permission succeeds on retry in Branch A1
+    # COMMUNICATION TEACHER with edit permission succeeds on retry in Branch A1
     api_client.force_authenticate(user=comm_fixture["comm_staff_editor"])
     ok_retry = api_client.post(
         f"/api/v1/notifications/deliveries/{delivery_id}/retry/",

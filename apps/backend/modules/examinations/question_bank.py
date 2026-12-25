@@ -10,7 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember
+from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, effective_roles
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from platform_services.audit.services import record_audit_event
@@ -20,9 +20,9 @@ from .models import QuestionBankItem
 ALLOWED_BANK_ROLES = {
     UserType.SCHOOL_ADMIN,
     UserType.SCHOOL_EXECUTIVE,
-    UserType.STAFF,
-    UserType.SUPER_ADMIN,
-    UserType.SUPER_EXECUTIVE,
+    UserType.TEACHER,
+    UserType.PLATFORM_ADMIN,
+    UserType.PLATFORM_EXECUTIVE,
 }
 
 
@@ -122,8 +122,7 @@ class QuestionBankItemSerializer(serializers.ModelSerializer):
 
 
 def authorize_question_bank(request, view):
-    role = getattr(request.membership, "user_type", None)
-    if role not in ALLOWED_BANK_ROLES:
+    if not (effective_roles(request) & ALLOWED_BANK_ROLES):
         raise PermissionDenied("You do not have permission to access the question bank.")
     if not HasWorkDivisionAccess().has_permission(request, view):
         raise PermissionDenied("Examinations work-division access is required.")

@@ -12,7 +12,7 @@ from common.models import TimestampedModel
 class CustomerTenant(TimestampedModel):
     """
     SaaS customer organization owning one or more Schools.
-    Managed by a Super Admin (owner) and optionally delegated Super Executives.
+    Managed by a Platform Admin and optionally delegated Platform Executives.
     """
 
     name = models.CharField(max_length=200)

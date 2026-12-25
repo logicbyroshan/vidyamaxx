@@ -9,7 +9,9 @@ from rest_framework.views import APIView
 from common.permissions import (
     HasWorkDivisionAccess,
     IsInstitutionalStaffOrAdmin,
+    effective_roles,
     evaluate_staff_responsibility,
+    request_has_role,
     resolve_user_tenant_context,
 )
 from core.permissions.models import WorkDivision
@@ -88,10 +90,11 @@ class StaffListCreateView(APIView):
                 | Q(primary_subject__icontains=search)
             )
         payload = StaffProfileSerializer(qs, many=True).data
+        roles = effective_roles(request)
         can_view_payroll = evaluate_staff_responsibility(
-            membership, work_division=WorkDivision.STAFF_HR, action="view"
+            membership, work_division=WorkDivision.STAFF_HR, action="view", effective_user_types=roles
         ) or evaluate_staff_responsibility(
-            membership, work_division=WorkDivision.FEES_FINANCE, action="view"
+            membership, work_division=WorkDivision.FEES_FINANCE, action="view", effective_user_types=roles
         )
         if not can_view_payroll:
             for item in payload:
@@ -247,7 +250,7 @@ class IsSchoolAdminOnly(BasePermission):
         membership = resolve_user_tenant_context(request, require_school=True)
         return bool(
             membership
-            and membership.user_type in (UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE)
+            and request_has_role(request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE)
         )
 
 

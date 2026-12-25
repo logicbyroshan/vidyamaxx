@@ -46,11 +46,11 @@ interface AuditLogEntry {
 
 const ROLE_OPTIONS = [
   { label: 'All Roles', value: 'All' },
-  { label: ROLE_LABELS[ROLES.SUPER_ADMIN], value: ROLES.SUPER_ADMIN },
-  { label: ROLE_LABELS[ROLES.SUPER_EXECUTIVE], value: ROLES.SUPER_EXECUTIVE },
+  { label: ROLE_LABELS[ROLES.PLATFORM_ADMIN], value: ROLES.PLATFORM_ADMIN },
+  { label: ROLE_LABELS[ROLES.PLATFORM_EXECUTIVE], value: ROLES.PLATFORM_EXECUTIVE },
   { label: ROLE_LABELS[ROLES.SCHOOL_ADMIN], value: ROLES.SCHOOL_ADMIN },
   { label: ROLE_LABELS[ROLES.SCHOOL_EXECUTIVE], value: ROLES.SCHOOL_EXECUTIVE },
-  { label: ROLE_LABELS[ROLES.STAFF], value: ROLES.STAFF },
+  { label: ROLE_LABELS[ROLES.TEACHER], value: ROLES.TEACHER },
   { label: ROLE_LABELS[ROLES.PARENT], value: ROLES.PARENT },
   { label: ROLE_LABELS[ROLES.STUDENT], value: ROLES.STUDENT },
 ];
@@ -122,7 +122,7 @@ function AuditLogPage() {
           id: rawId.slice(0, 8).toUpperCase(),
           timestamp: r.created_at ? new Date(String(r.created_at)).toLocaleString('en-IN') : '—',
           actor: String(r.actor_name || 'System'),
-          role: getUserTypeLabel(String(r.actor_role_label || 'STAFF')),
+          role: getUserTypeLabel(String(r.actor_role_label || ROLES.TEACHER)),
           action: formatAuditAction(String(r.action || 'EVENT')),
           target: formatAuditTarget(String(r.target_type || 'Resource'), r.target_id ? String(r.target_id) : undefined),
           category: (validCategories.includes(String(r.category))

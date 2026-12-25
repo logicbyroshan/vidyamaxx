@@ -1,6 +1,7 @@
 from django.db.models import Count, Q
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from common.permissions import request_has_role
 from core.users.models import UserType
 from modules.students.models import Student
 
@@ -38,14 +39,13 @@ def seating_students(scope, cycle):
 
 
 def family_exam_seats(request):
-    role = getattr(getattr(request, "membership", None), "user_type", None)
-    if role not in (UserType.STUDENT, UserType.PARENT):
+    if not request_has_role(request, UserType.STUDENT, UserType.PARENT):
         raise PermissionDenied("Only student and parent accounts can access family exam seats.")
 
     school = request.school
     branch = getattr(request, "branch", None)
 
-    if role == UserType.STUDENT:
+    if request_has_role(request, UserType.STUDENT):
         students = Student.objects.for_school(school.pk).filter(
             user=request.user,
             status=Student.Status.ACTIVE,

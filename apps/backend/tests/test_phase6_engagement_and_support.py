@@ -65,7 +65,7 @@ def phase6_env(db):
         tenant=tenant,
         school=school,
         default_branch=branch,
-        user_type=UserType.STAFF,
+        user_type=UserType.TEACHER,
     )
 
     # Give teacher TEACHING responsibility, but NOT COUNSELLING_SUPPORT

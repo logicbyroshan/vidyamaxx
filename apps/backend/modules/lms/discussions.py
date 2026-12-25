@@ -7,15 +7,19 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import IsAuthenticatedTenantMember
+from common.permissions import IsAuthenticatedTenantMember, request_has_role
 from core.users.models import UserType
 from .models import DiscussionEntry as Entry
 
 
 class BoardAccess(IsAuthenticatedTenantMember):
     def has_permission(self, request, view):
-        return super().has_permission(request, view) and request.membership.user_type in (
-            UserType.SCHOOL_ADMIN, UserType.STAFF, UserType.PARENT, UserType.STUDENT,
+        return super().has_permission(request, view) and request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.TEACHER,
+            UserType.PARENT,
+            UserType.STUDENT,
         )
 
 
@@ -56,7 +60,7 @@ def scoped(request):
 
 def visible_threads(request):
     rows = scoped(request).select_related("author")
-    if request.membership.user_type != UserType.SCHOOL_ADMIN:
+    if not request_has_role(request, UserType.SCHOOL_ADMIN):
         rows = rows.filter(Q(state=Entry.State.PUBLISHED) | Q(author=request.membership))
     return rows.filter(thread=None).prefetch_related(
         Prefetch("comments", queryset=rows.order_by("created_at"))
@@ -70,12 +74,12 @@ def write_message(request, body, title="", thread=None):
         thread = get_object_or_404(
             scoped(request).select_for_update(), pk=thread, thread=None, state=Entry.State.PUBLISHED,
         )
-    elif author.user_type not in (UserType.SCHOOL_ADMIN, UserType.STAFF):
+    elif not request_has_role(request, UserType.SCHOOL_ADMIN, UserType.TEACHER):
         raise PermissionDenied()
     return Entry.objects.create(
         school=request.school, branch=request.branch, author=author, created_by_id=request.user.pk,
         thread=thread, title=title, body=body,
-        state=Entry.State.PUBLISHED if author.user_type == UserType.SCHOOL_ADMIN else Entry.State.PENDING,
+        state=Entry.State.PUBLISHED if request_has_role(request, UserType.SCHOOL_ADMIN) else Entry.State.PENDING,
     )
 
 
@@ -98,7 +102,7 @@ class Review(APIView):
 
     @transaction.atomic
     def patch(self, request, pk):
-        if request.membership.user_type != UserType.SCHOOL_ADMIN:
+        if not request_has_role(request, UserType.SCHOOL_ADMIN):
             raise PermissionDenied()
         data = Decision(data=request.data)
         data.is_valid(raise_exception=True)

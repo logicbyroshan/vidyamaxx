@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeCsvCell, escapeHtml } from '@vidyafloww/utils';
 
@@ -271,10 +271,17 @@ const INITIAL_ROOM_LOAD: RoomLoad[] = [
 ];
 
 function TimetablePage() {
-  const { addNotification, activeSession, activeMembership, currentUser } = useGlobalStore();
-  const role = activeMembership?.user_type ?? currentUser?.user_type ?? null;
-  const isTeacher = role === 'STAFF';
-  const canEditTimetable = role === 'SCHOOL_ADMIN';
+  const { addNotification, activeSession, activeMembership, memberships, currentUser } = useGlobalStore();
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const fallbackRole = activeMembership?.user_type ?? currentUser?.user_type ?? null;
+  const isTeacher =
+    effectiveRoles.length > 0
+      ? effectiveRoles.includes(ROLES.TEACHER) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+      : fallbackRole === ROLES.TEACHER;
+  const canEditTimetable =
+    effectiveRoles.length > 0
+      ? effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+      : fallbackRole === ROLES.SCHOOL_ADMIN;
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.timetable') + ' \u2013 VidyaFloww'; }, [t]);

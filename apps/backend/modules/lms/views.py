@@ -12,6 +12,8 @@ from common.permissions import (
     HasWorkDivisionAccess,
     IsAuthenticatedTenantMember,
     IsInstitutionalStaffOrAdmin,
+    effective_roles,
+    request_has_role,
     resolve_user_tenant_context,
 )
 from core.permissions.models import WorkDivision
@@ -128,7 +130,9 @@ class LessonPlanListCreateView(APIView):
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         qs = LessonPlan.objects.for_school(request.school.id)
-        if membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+        ):
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             own_q = Q(created_by_id=membership.user_id)
             if teacher_name:
@@ -160,7 +164,9 @@ class LessonPlanDetailView(APIView):
 
     def _get_plan(self, request, pk, membership):
         qs = LessonPlan.objects.filter(school=request.school)
-        if membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+        ):
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             own_q = Q(created_by_id=membership.user_id)
             if teacher_name:
@@ -194,7 +200,9 @@ class TeachingDiaryListCreateView(APIView):
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         qs = TeachingDiaryEntry.objects.for_school(request.school.id)
-        if membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+        ):
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             own_q = Q(created_by_id=membership.user_id)
             if teacher_name:
@@ -228,7 +236,9 @@ class LearningResourceListCreateView(APIView):
         qs = LearningResource.objects.for_school(request.school.id).for_branch(
             getattr(request.branch, "id", None)
         )
-        if membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+        ):
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             own_q = Q(created_by_id=membership.user_id)
             if teacher_name:
@@ -259,7 +269,9 @@ class LearningResourceDetailView(APIView):
         qs = LearningResource.objects.for_school(request.school.id).for_branch(
             getattr(request.branch, "id", None)
         )
-        if membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+        ):
             qs = qs.filter(created_by_id=membership.user_id)
         return get_object_or_404(qs, id=pk)
 
@@ -299,7 +311,9 @@ class OnlineClassSessionListCreateView(APIView):
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         qs = OnlineClassSession.objects.for_school(request.school.id)
-        if membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+        ):
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             own_q = Q(created_by_id=membership.user_id)
             if teacher_name:
@@ -328,7 +342,9 @@ class OnlineClassSessionDetailView(APIView):
 
     def _get_session(self, request, pk, membership):
         qs = OnlineClassSession.objects.filter(school=request.school)
-        if membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+        ):
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             own_q = Q(created_by_id=membership.user_id)
             if teacher_name:

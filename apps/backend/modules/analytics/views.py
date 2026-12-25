@@ -6,7 +6,14 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
+from common.permissions import (
+    HasWorkDivisionAccess,
+    IsAuthenticatedTenantMember,
+    IsInstitutionalStaffOrAdmin,
+    effective_roles,
+    request_has_role,
+    resolve_user_tenant_context,
+)
 from core.organizations.entitlements import enabled_school_modules, require_school_module
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
@@ -136,7 +143,13 @@ class DashboardCommandSummaryView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        if request.membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
             raise PermissionDenied("The school summary requires an administrative membership.")
         school = request.school
         branch_id = getattr(request.branch, "id", None)
@@ -523,7 +536,13 @@ class CrossPlatformAIAssistView(APIView):
 
     def post(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        if request.membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
             raise PermissionDenied("School analytics assistance requires an administrative membership.")
         serializer = AIAssistRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -708,16 +727,22 @@ class PortalOverviewView(APIView):
         students_qs = Student.objects.for_school(school.id).for_branch(branch_id)
         if "students" not in modules:
             students_qs = students_qs.none()
-        if membership.user_type == UserType.PARENT:
+        if request_has_role(request, UserType.PARENT):
             students_qs = students_qs.filter(
                 guardian_links__school=school,
                 guardian_links__guardian__school=school,
                 guardian_links__guardian__user=user,
             ).distinct()
-        elif membership.user_type == UserType.STUDENT:
+        elif request_has_role(request, UserType.STUDENT):
             students_qs = students_qs.filter(user=user)
-        elif membership.user_type == UserType.STAFF:
-            raise PermissionDenied("Staff cannot preview family records.")
+        elif UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
+            raise PermissionDenied("Teachers cannot preview family records.")
 
         students_list = list(students_qs[:20])
         adm_numbers = [s.admission_number for s in students_list]
@@ -750,7 +775,7 @@ class PortalOverviewView(APIView):
                 .filter(admission_number__in=adm_numbers)
                 .order_by("-examination__start_date", "subject_name")
             )
-            if membership.user_type in (UserType.PARENT, UserType.STUDENT):
+            if request_has_role(request, UserType.PARENT, UserType.STUDENT):
                 marks_qs = marks_qs.filter(
                     Q(examination__is_published=True)
                     | Q(examination__status=ExaminationCycle.Status.PUBLISHED)
@@ -761,8 +786,8 @@ class PortalOverviewView(APIView):
 
         from .campus import family_campus_records
 
-        campus = family_campus_records(school, students_list) if membership.user_type in (
-            UserType.PARENT, UserType.STUDENT
+        campus = family_campus_records(school, students_list) if request_has_role(
+            request, UserType.PARENT, UserType.STUDENT
         ) else {}
         children_payload = []
         for s in students_list:
@@ -820,7 +845,7 @@ class PortalOverviewView(APIView):
 
         hw_qs = HomeworkAssignment.objects.for_school(school.id).for_branch(branch_id)
         circular_qs = CircularBroadcast.objects.for_school(school.id).for_branch(branch_id)
-        if membership.user_type in (UserType.PARENT, UserType.STUDENT):
+        if request_has_role(request, UserType.PARENT, UserType.STUDENT):
             if not class_labels:
                 hw_qs = hw_qs.none()
             else:
@@ -841,7 +866,7 @@ class PortalOverviewView(APIView):
                     cls_q |= Q(class_section_label__iexact=variant)
                 hw_qs = hw_qs.filter(cls_q).exclude(status=HomeworkAssignment.Status.DRAFT)
             audiences = ["All", "Everyone", "All Parents & Students"]
-            if membership.user_type == UserType.PARENT:
+            if request_has_role(request, UserType.PARENT):
                 audiences.extend(["Parents", "All Parents", "All Parents & Faculty"])
             else:
                 audiences.extend(["Students", "All Students"])

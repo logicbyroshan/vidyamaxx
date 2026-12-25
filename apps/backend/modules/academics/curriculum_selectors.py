@@ -11,13 +11,23 @@ from .models import ClassSubjectMapping, ClassTeacherNote, GradeClass, Section, 
 
 
 class CurriculumSelector:
-    def __init__(self, school, branch, membership):
+    def __init__(self, school, branch, membership, effective_user_types=None):
         self.school = school
         self.branch = branch
         self.membership = membership
-        self.is_staff = membership.user_type == UserType.STAFF
+        roles = effective_user_types if effective_user_types is not None else {membership.user_type}
+        self.effective_user_types = roles
+        self.is_teacher = UserType.TEACHER in roles and not bool(
+            roles
+            & {
+                UserType.SCHOOL_ADMIN,
+                UserType.SCHOOL_EXECUTIVE,
+                UserType.PLATFORM_ADMIN,
+                UserType.PLATFORM_EXECUTIVE,
+            }
+        )
         branch_id = getattr(branch, "id", None)
-        if self.is_staff and membership.default_branch_id not in (None, branch_id):
+        if self.is_teacher and membership.default_branch_id not in (None, branch_id):
             raise PermissionDenied("Academic records are restricted to your assigned branch.")
         self.classes = GradeClass.objects.for_school(school.id).filter(Q(branch=branch) | Q(branch__isnull=True))
         self.mappings = ClassSubjectMapping.objects.for_school(school.id).filter(
@@ -25,10 +35,11 @@ class CurriculumSelector:
         )
         self.allowed_subjects = set()
         self.class_teacher_grades = set()
-        if self.is_staff:
+        if UserType.TEACHER in roles:
             profiles = StaffProfile.objects.filter(
                 Q(branch=branch) | Q(branch__isnull=True),
-                school=school, membership=membership,
+                Q(membership=membership) | Q(user_id=membership.user_id, membership__user_type=UserType.TEACHER),
+                school=school,
             ).exclude(employment_status=StaffProfile.EmploymentStatus.RESIGNED)
             assignment_scope = StaffAcademicAssignment.objects.filter(
                 Q(branch=branch) | Q(branch__isnull=True),
@@ -58,9 +69,10 @@ class CurriculumSelector:
             branch_id=getattr(self.branch, "id", None),
             grade_class_id=mapping.grade_class_id,
             subject_id=mapping.subject_id,
+            effective_user_types=self.effective_user_types,
         ):
             return True
-        if not self.is_staff:
+        if not self.is_teacher:
             return False
         return (
             (mapping.grade_class_id, mapping.subject_id) in self.allowed_subjects

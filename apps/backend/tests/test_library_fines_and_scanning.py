@@ -109,7 +109,7 @@ def library_env(db):
         tenant=tenant_a,
         school=school_a,
         default_branch=branch_a1,
-        user_type=UserType.STAFF,
+        user_type=UserType.TEACHER,
     )
     Membership.objects.create(
         user=student_user_a,
@@ -473,7 +473,7 @@ def test_library_fines_and_scan_rbac_and_isolation(library_env):
         amount_inr=Decimal("10.00"),
     )
 
-    # 1. Unauthorized roles (STUDENT, PARENT, unscoped STAFF) denied 403
+    # 1. Unauthorized roles (STUDENT, PARENT, unscoped TEACHER) denied 403
     for user_key in ("student_user_a", "parent_user_a", "staff_a"):
         c = APIClient()
         c.force_authenticate(user=library_env[user_key])
@@ -488,7 +488,7 @@ def test_library_fines_and_scan_rbac_and_isolation(library_env):
             == 403
         )
 
-    # 2. STAFF with LIBRARY view-only can lookup & view fines, but cannot issue/pay
+    # 2. TEACHER with LIBRARY view-only can lookup & view fines, but cannot issue/pay
     assign_staff_responsibility(
         school=library_env["school_a"],
         actor_membership=library_env["m_admin_a"],
@@ -527,7 +527,7 @@ def test_library_fines_and_scan_rbac_and_isolation(library_env):
         == 403
     )
 
-    # 3. Grant edit/create to STAFF -> succeeds
+    # 3. Grant edit/create to TEACHER -> succeeds
     assign_staff_responsibility(
         school=library_env["school_a"],
         actor_membership=library_env["m_admin_a"],

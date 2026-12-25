@@ -16,6 +16,7 @@ import {
   VFTabs,
   VFTextarea,
 } from '@vidyafloww/ui';
+import { ROLES, getEffectiveRoles, type Role } from '@vidyafloww/constants';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { NotificationConsentPanel } from './communication/NotificationConsentPanel';
@@ -25,12 +26,14 @@ type Thread = { id: string; subject: string; family_name: string; updated_at: st
 type Message = { id: string; from_family: boolean; body: string; created_at: string };
 
 const BASE_PATH = '/api/v1/messages/';
-const INBOX_ALLOWED_ROLES = new Set(['PARENT', 'STUDENT', 'SCHOOL_ADMIN']);
+const INBOX_ALLOWED_ROLES = new Set<string>([ROLES.PARENT, ROLES.STUDENT, ROLES.SCHOOL_ADMIN]);
 
 export default function Messages() {
   const member = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
-  const scope = [member?.id, member?.school_id, branch, member?.user_type].join('/');
+  const effectiveRoles = getEffectiveRoles(member, memberships);
+  const scope = [member?.id, member?.school_id, branch, member?.user_type, effectiveRoles.join(',')].join('/');
 
   if (!member?.school_id) return null;
 
@@ -39,15 +42,25 @@ export default function Messages() {
       key={scope}
       scope={scope}
       userType={member.user_type}
+      effectiveRoles={effectiveRoles}
     />
   );
 }
 
-function MessagesWorkspace({ scope, userType }: { scope: string; userType: string }) {
+function MessagesWorkspace({
+  scope,
+  userType,
+  effectiveRoles,
+}: {
+  scope: string;
+  userType: string;
+  effectiveRoles: Role[];
+}) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
-  const canUseInbox = INBOX_ALLOWED_ROLES.has(userType);
-  const isAdmin = userType === 'SCHOOL_ADMIN';
+  const canUseInbox =
+    effectiveRoles.some((r) => INBOX_ALLOWED_ROLES.has(r)) || INBOX_ALLOWED_ROLES.has(userType);
+  const isAdmin = effectiveRoles.includes(ROLES.SCHOOL_ADMIN) || userType === ROLES.SCHOOL_ADMIN;
   const [activeTab, setActiveTab] = useState<'inbox' | 'preferences'>(
     canUseInbox ? 'inbox' : 'preferences',
   );

@@ -44,10 +44,14 @@ import {
   Users,
   Vote,
 } from 'lucide-react';
-import { hasCombinedPlatformScope, useGlobalStore } from '../stores/globalStore';
+import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { TranslationKey } from '../lib/i18n';
-import { canAccessRoute, getUserTypeLabel } from '@vidyafloww/constants';
+import {
+  ROLES,
+  canAccessRouteForRoles,
+  formatEffectiveRoleLabels,
+} from '@vidyafloww/constants';
 import {
   ALWAYS_ENABLED_MODULE_IDS,
   useSchoolDisabledModules,
@@ -180,32 +184,38 @@ export function Sidebar() {
   const { t } = useTranslation();
   const location = useLocation();
 
-  const userType = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
+  const effectiveRoles = getEffectiveUserRoles(
+    activeMembership,
+    memberships,
+    currentUser?.user_type,
+  );
   const displayName = currentUser?.full_name || 'Authenticated User';
-  const roleLabel = getUserTypeLabel(userType);
+  const roleLabel = formatEffectiveRoleLabels(effectiveRoles);
 
-  const combined = hasCombinedPlatformScope(activeMembership, memberships);
   const moduleScopeId = activeMembership?.school_id || currentUser?.active_school_id || 'platform';
   const disabledModules = useSchoolDisabledModules(moduleScopeId);
+  const applyTeacherModuleFilter =
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    teacherModules !== null;
 
   const allowedGroups = NAVIGATION_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter(
-      (item) =>
-        canAccessRoute(item.route, userType, responsibilities) ||
-        (combined && ['/modules', '/license', '/settings', '/security', '/audit'].includes(item.route))
+    items: group.items.filter((item) =>
+      canAccessRouteForRoles(item.route, effectiveRoles, responsibilities)
     ),
   })).filter((group) => group.items.length > 0);
 
   // Every role sees ALL features allowed for their role (unless disabled for the school by an admin
-  // or removed from this teacher's delegated module allowlist).
+  // or removed from a teacher-only account's delegated module allowlist).
   const visibleGroups = allowedGroups
     .map((group) => ({
       ...group,
       items: group.items.filter((item) => {
         if (ALWAYS_ENABLED_MODULE_IDS.has(item.id)) return true;
         if (disabledModules.includes(item.id)) return false;
-        if (userType === 'STAFF' && teacherModules !== null) {
+        if (applyTeacherModuleFilter) {
           return teacherModules.includes(item.id);
         }
         return true;

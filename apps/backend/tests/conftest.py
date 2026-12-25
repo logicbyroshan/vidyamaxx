@@ -29,7 +29,7 @@ def api_client():
 
 @pytest.fixture
 def saas_ecosystem(db):
-    """Creates two isolated Schools (School A and School B) and platform/school/staff users."""
+    """Creates two isolated Schools (School A and School B) and platform/school/teacher users."""
     super_admin = User.objects.create_user(
         email="owner@vidyafloww.edu.in",
         phone="9876543210",
@@ -47,13 +47,13 @@ def saas_ecosystem(db):
     school_admin_a = User.objects.create_user(
         email="admin.a@springfield.edu.in",
         password="StrongPassword!123",
-        full_name="Principal A",
+        full_name="School Admin A",
         is_verified=True,
     )
     school_admin_b = User.objects.create_user(
         email="admin.b@oakridge.edu.in",
         password="StrongPassword!123",
-        full_name="Principal B",
+        full_name="School Admin B",
         is_verified=True,
     )
     staff_a = User.objects.create_user(
@@ -130,10 +130,10 @@ def saas_ecosystem(db):
     )
 
     m_super_admin = Membership.objects.create(
-        user=super_admin, tenant=tenant, school=None, user_type=UserType.SUPER_ADMIN
+        user=super_admin, tenant=tenant, school=None, user_type=UserType.PLATFORM_ADMIN
     )
     m_super_exec = Membership.objects.create(
-        user=super_exec, tenant=tenant, school=None, user_type=UserType.SUPER_EXECUTIVE
+        user=super_exec, tenant=tenant, school=None, user_type=UserType.PLATFORM_EXECUTIVE
     )
     m_admin_a = Membership.objects.create(
         user=school_admin_a, tenant=tenant, school=school_a, default_branch=branch_a1, user_type=UserType.SCHOOL_ADMIN
@@ -142,7 +142,7 @@ def saas_ecosystem(db):
         user=school_admin_b, tenant=tenant_b, school=school_b, default_branch=branch_b1, user_type=UserType.SCHOOL_ADMIN
     )
     m_staff_a = Membership.objects.create(
-        user=staff_a, tenant=tenant, school=school_a, default_branch=branch_a1, user_type=UserType.STAFF
+        user=staff_a, tenant=tenant, school=school_a, default_branch=branch_a1, user_type=UserType.TEACHER
     )
 
     return {

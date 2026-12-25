@@ -5,7 +5,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.exceptions import PermissionDenied
 
-from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
+from common.permissions import (
+    HasWorkDivisionAccess,
+    IsAuthenticatedTenantMember,
+    IsInstitutionalStaffOrAdmin,
+    effective_roles,
+    request_has_role,
+    resolve_user_tenant_context,
+)
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from modules.communication.models import CircularBroadcast
@@ -188,7 +195,13 @@ class CircularBroadcastListCreateView(APIView):
         qs = CircularBroadcast.objects.for_school(request.school.id).for_branch(
             getattr(request.branch, "id", None)
         )
-        if membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
             qs = qs.filter(
                 Q(status__iexact="Published", audience__in=["All", "Teachers", "Staff", "Faculty"])
                 | Q(created_by_id=membership.user_id)
@@ -198,7 +211,13 @@ class CircularBroadcastListCreateView(APIView):
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        if membership.user_type == UserType.STAFF:
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
             from modules.timetable.models import TimetableEntry
 
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
@@ -294,7 +313,15 @@ class GrievanceTicketListCreateView(APIView):
         return [IsAuthenticatedTenantMember()]
 
     def _is_self_scoped(self, request):
-        if request.membership.user_type in (UserType.PARENT, UserType.STUDENT, UserType.STAFF):
+        if request_has_role(request, UserType.PARENT, UserType.STUDENT):
+            return True
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
             return True
         if not HasWorkDivisionAccess().has_permission(request, self):
             raise PermissionDenied()
@@ -318,9 +345,9 @@ class GrievanceTicketListCreateView(APIView):
         if self._is_self_scoped(request):
             complainant_type = (
                 "Parent"
-                if membership.user_type == UserType.PARENT
+                if request_has_role(request, UserType.PARENT)
                 else "Student"
-                if membership.user_type == UserType.STUDENT
+                if request_has_role(request, UserType.STUDENT)
                 else "Faculty"
             )
             data.update(

@@ -115,7 +115,7 @@ def accounting_env(saas_ecosystem):
         user_type=UserType.PARENT,
     )
 
-    # Grant FEES_FINANCE manage rights to staff_a to confirm accounting still strictly blocks STAFF
+    # Grant FEES_FINANCE manage rights to staff_a to confirm accounting still strictly blocks TEACHER
     StaffResponsibilityAssignment.objects.create(
         school=school_a,
         membership=saas_ecosystem["m_staff_a"],
@@ -287,7 +287,7 @@ def test_close_period_locks_postings_and_reversals_and_reopen_restores_access(ac
     closed_q1 = close_res.json()
     assert closed_q1["status"] == AccountingPeriod.Status.CLOSED
     assert closed_q1["closed_at"] is not None
-    assert closed_q1["closed_by_name"] == "Principal A"
+    assert closed_q1["closed_by_name"] == "School Admin A"
     assert closed_q1["closing_notes"] == "Q1 books verified"
     assert Decimal(closed_q1["closing_total_debit_inr"]) == Decimal("210000.00")
     assert Decimal(closed_q1["closing_total_credit_inr"]) == Decimal("210000.00")
@@ -750,12 +750,12 @@ def test_unauthorized_roles_denied_across_periods_and_statements(accounting_env)
 
     # All non-SCHOOL_ADMIN roles -> 403
     denied_users = [
-        accounting_env["staff_a"],        # STAFF even with FEES_FINANCE manage rights
+        accounting_env["staff_a"],        # TEACHER even with FEES_FINANCE manage rights
         accounting_env["school_exec_a"],  # SCHOOL_EXECUTIVE
         accounting_env["student_a"],      # STUDENT
         accounting_env["parent_a"],       # PARENT
-        accounting_env["super_admin"],    # SUPER_ADMIN
-        accounting_env["super_exec"],     # SUPER_EXECUTIVE
+        accounting_env["super_admin"],    # PLATFORM_ADMIN
+        accounting_env["super_exec"],     # PLATFORM_EXECUTIVE
     ]
     for user in denied_users:
         client = APIClient()

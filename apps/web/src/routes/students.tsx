@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { AccessDelegationDrawer } from '../components/permissions/AccessDelegationDrawer';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeHtml } from '@vidyafloww/utils';
 import JSZip from 'jszip';
@@ -560,10 +560,20 @@ export const Route = createFileRoute('/students')({
 });
 
 function StudentsPage() {
-  const { activeSession, addNotification, activeMembership, currentUser } = useGlobalStore();
-  const activeRole = activeMembership?.user_type || currentUser?.user_type || 'STAFF';
-  const isTeacher = activeRole === 'STAFF';
-  const canDelegateAccess = activeRole === 'SCHOOL_ADMIN' || activeRole === 'SCHOOL_EXECUTIVE';
+  const { activeSession, addNotification, activeMembership, memberships, currentUser } = useGlobalStore();
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const activeRole = activeMembership?.user_type || currentUser?.user_type || ROLES.TEACHER;
+  const hasAdminOrExec =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
+    activeRole === ROLES.SCHOOL_ADMIN ||
+    activeRole === ROLES.SCHOOL_EXECUTIVE;
+  const isTeacher =
+    !hasAdminOrExec &&
+    (effectiveRoles.length > 0
+      ? effectiveRoles.includes(ROLES.TEACHER)
+      : activeRole === ROLES.TEACHER);
+  const canDelegateAccess = hasAdminOrExec;
   const [isDelegationOpen, setIsDelegationOpen] = React.useState(false);
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
@@ -1733,7 +1743,11 @@ function StudentsPage() {
         <AccessDelegationDrawer
           isOpen={isDelegationOpen}
           onClose={() => setIsDelegationOpen(false)}
-          defaultFilter={activeRole === 'SCHOOL_EXECUTIVE' ? 'STAFF' : 'all'}
+          defaultFilter={
+            effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+              ? ROLES.TEACHER
+              : 'all'
+          }
         />
       )}
 

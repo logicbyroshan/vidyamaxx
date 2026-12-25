@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import {
   VFBadge,
   VFButton,
@@ -203,8 +203,13 @@ function MarksEntryWorkspace() {
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const queryClient = useQueryClient();
   const scope = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const addNotification = useGlobalStore((s) => s.addNotification);
-  const isTeacher = scope?.user_type === 'STAFF';
+  const effectiveRoles = getEffectiveRoles(scope, memberships);
+  const isTeacher =
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const key = [base, scope?.tenant_id, scope?.school_id, scope?.id, branch];
 

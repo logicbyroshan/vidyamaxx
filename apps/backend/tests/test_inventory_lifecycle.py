@@ -155,7 +155,7 @@ def inventory_env(db):
         tenant=tenant_a,
         school=school_a,
         default_branch=branch_a1,
-        user_type=UserType.STAFF,
+        user_type=UserType.TEACHER,
     )
     Membership.objects.create(
         user=student_a,
@@ -595,7 +595,7 @@ def test_inventory_lifecycle_rbac_and_two_school_two_branch_isolation(inventory_
     headers_a2 = inventory_env["headers_a2"]
     headers_b1 = inventory_env["headers_b1"]
 
-    # 1. STUDENT, PARENT, unscoped STAFF denied 403 on all lifecycle endpoints
+    # 1. STUDENT, PARENT, unscoped TEACHER denied 403 on all lifecycle endpoints
     for user_key in ("student_a", "parent_a", "staff_a"):
         c = APIClient()
         c.force_authenticate(user=inventory_env[user_key])
@@ -610,7 +610,7 @@ def test_inventory_lifecycle_rbac_and_two_school_two_branch_isolation(inventory_
     assert exec_client.get("/api/v1/purchasing/maintenance/", **headers_a1).status_code == 200
     assert exec_client.get("/api/v1/purchasing/disposals/", **headers_a1).status_code == 200
 
-    # 3. STAFF granted INVENTORY responsibility can issue & return stock
+    # 3. TEACHER granted INVENTORY responsibility can issue & return stock
     assign_staff_responsibility(
         school=inventory_env["school_a"],
         actor_membership=inventory_env["m_admin_a"],

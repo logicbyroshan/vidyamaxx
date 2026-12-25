@@ -41,8 +41,8 @@ import {
 } from 'lucide-react';
 import {
   ROLES,
-  canAccessRoute,
-  normalizeUserType,
+  canAccessRouteForRoles,
+  type Role,
   type ResponsibilityLike,
 } from '@vidyafloww/constants';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -58,11 +58,10 @@ export const PLATFORM_GOVERNANCE_ROUTES = new Set([
 ]);
 
 export interface DashboardAccessOptions {
-  role: string | null | undefined;
+  effectiveRoles: Role[];
   responsibilities?: ResponsibilityLike[];
   disabledModules?: string[];
   teacherModules?: string[] | null;
-  combinedPlatform?: boolean;
   moduleAccessKnown?: boolean;
 }
 
@@ -72,11 +71,10 @@ export interface DashboardAccessOptions {
 export function isDashboardRouteAccessible(
   route: string,
   {
-    role,
+    effectiveRoles,
     responsibilities = [],
     disabledModules = [],
     teacherModules = null,
-    combinedPlatform = false,
     moduleAccessKnown = true,
   }: DashboardAccessOptions,
   moduleId?: string,
@@ -90,17 +88,19 @@ export function isDashboardRouteAccessible(
     return false;
   }
 
-  const normalizedRole = normalizeUserType(role);
-  if (normalizedRole === ROLES.STAFF && teacherModules !== null) {
+  const applyTeacherModuleFilter =
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    teacherModules !== null;
+
+  if (applyTeacherModuleFilter) {
     if (!['dashboard', 'profile'].includes(resolvedId) && !teacherModules.includes(resolvedId)) {
       return false;
     }
   }
 
-  return (
-    canAccessRoute(cleanRoute, role, responsibilities) ||
-    (combinedPlatform && PLATFORM_GOVERNANCE_ROUTES.has(cleanRoute))
-  );
+  return canAccessRouteForRoles(cleanRoute, effectiveRoles, responsibilities);
 }
 
 export type ShortcutAccent =
@@ -240,6 +240,7 @@ export const ARCHIVED_SHORTCUTS: ShortcutAction[] = [
   { id: 'complaints', labelKey: 'nav.complaints', route: '/complaints', icon: MessageSquareWarning, accent: 'rose' },
   { id: 'surveys', labelKey: 'nav.surveys', route: '/surveys', icon: Vote, accent: 'indigo' },
   { id: 'reports', labelKey: 'nav.reports', route: '/reports', icon: FileSpreadsheet, accent: 'sky' },
+  { id: 'modules', labelKey: 'nav.modules', route: '/modules', icon: SlidersHorizontal, accent: 'indigo' },
   { id: 'license', labelKey: 'nav.license', route: '/license', icon: Key, accent: 'indigo' },
   { id: 'security', labelKey: 'nav.security', route: '/security', icon: Shield, accent: 'rose' },
   { id: 'audit', labelKey: 'nav.audit', route: '/audit', icon: ScrollText, accent: 'sky' },

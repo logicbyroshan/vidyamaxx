@@ -4,7 +4,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import resolve_user_tenant_context
+from common.permissions import request_has_role, resolve_user_tenant_context
 from core.users.models import UserType
 from .models import Student
 from .views import _scope_students_for_membership
@@ -17,7 +17,10 @@ class SchoolAdminOrExecutive(BasePermission):
         if not request.user or not request.user.is_authenticated:
             return False
         membership = resolve_user_tenant_context(request, require_school=True)
-        return bool(membership and membership.user_type in (UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE))
+        return bool(
+            membership
+            and request_has_role(request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE)
+        )
 
 
 class CardFilters(serializers.Serializer):

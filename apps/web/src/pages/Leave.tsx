@@ -23,7 +23,7 @@ import {
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
-import { getUserTypeLabel } from '@vidyafloww/constants';
+import { ROLES, getEffectiveRoles, getUserTypeLabel } from '@vidyafloww/constants';
 
 type RequestRow = {
   id: string;
@@ -41,14 +41,17 @@ const url = '/api/v1/operations/leave/';
 
 export default function Leave() {
   const membership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
+  const effectiveRoles = getEffectiveRoles(membership, memberships);
   const scope = [membership?.id, membership?.school_id, branch, membership?.user_type].join('/');
   return membership?.school_id ? (
     <Requests
       key={scope}
       scope={scope}
       principal={
-        membership.user_type === 'SCHOOL_ADMIN' || membership.user_type === 'SCHOOL_EXECUTIVE'
+        effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+        effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
       }
     />
   ) : null;

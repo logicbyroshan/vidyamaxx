@@ -2,7 +2,7 @@ import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFPageContainer,
@@ -133,8 +133,12 @@ function formatClassDisplay(raw?: string): string {
 
 function TeachingPage() {
   const { t, lang } = useTranslation();
-  const { addNotification, activeMembership, currentUser } = useGlobalStore();
-  const isTeacher = (activeMembership?.user_type || currentUser?.user_type) === 'STAFF';
+  const { addNotification, activeMembership, memberships, currentUser } = useGlobalStore();
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const isTeacher =
+    effectiveRoles.length > 0
+      ? effectiveRoles.includes(ROLES.TEACHER) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+      : (activeMembership?.user_type || currentUser?.user_type) === ROLES.TEACHER;
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {

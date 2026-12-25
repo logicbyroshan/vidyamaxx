@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import ConflictError
-from common.permissions import IsAuthenticatedTenantMember
+from common.permissions import IsAuthenticatedTenantMember, request_has_role
 from core.users.models import UserType
 from modules.academics.models import ClassSubjectMapping, GradeClass, Section, Subject
 from modules.hr.models import StaffProfile
@@ -21,7 +21,7 @@ EXEMPT_ROOMS = {"ground", "sports ground", "online", "tba"}
 
 class Principal(IsAuthenticatedTenantMember):
     def has_permission(self, request, view):
-        return super().has_permission(request, view) and request.membership.user_type == UserType.SCHOOL_ADMIN
+        return super().has_permission(request, view) and request_has_role(request, UserType.SCHOOL_ADMIN)
 
 
 class Requirement(serializers.Serializer):

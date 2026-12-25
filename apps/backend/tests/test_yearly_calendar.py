@@ -45,7 +45,7 @@ def test_yearly_calendar_crud_leaves_privacy_and_isolation(api_client, saas_ecos
 
     teacher_1 = fx["staff_a"]
     m_teacher_1 = fx["m_staff_a"]
-    teacher_2, m_teacher_2 = _make_member(school_a, branch_a1, "cal.t2@example.test", "Teacher Two", UserType.STAFF)
+    teacher_2, m_teacher_2 = _make_member(school_a, branch_a1, "cal.t2@example.test", "Teacher Two", UserType.TEACHER)
 
     stu_1_user, _ = _make_member(school_a, branch_a1, "cal.s1@example.test", "Student One", UserType.STUDENT)
     stu_2_user, _ = _make_member(school_a, branch_a1, "cal.s2@example.test", "Student Two", UserType.STUDENT)

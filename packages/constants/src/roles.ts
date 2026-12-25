@@ -2,13 +2,13 @@
  * @vidyafloww/constants — 4-Tier User Types & Module Access Matrix
  *
  * Canonical frontend/shared mirror of `apps/backend/core/users/models.py` (`UserType`).
- * 4 Tiers: Platform, School, Staff, End-User (7 user types total).
+ * 4 Tiers: Platform, School, Teacher, End-User (7 user types total).
  */
 
 export const USER_TIERS = {
   PLATFORM: 'platform',
   SCHOOL: 'school',
-  STAFF: 'staff',
+  TEACHER: 'teacher',
   END_USER: 'end_user',
 } as const;
 
@@ -17,19 +17,19 @@ export type UserTier = (typeof USER_TIERS)[keyof typeof USER_TIERS];
 export const TIER_LABELS: Record<UserTier, string> = {
   [USER_TIERS.PLATFORM]: 'Platform Tier',
   [USER_TIERS.SCHOOL]: 'School Tier',
-  [USER_TIERS.STAFF]: 'Staff Tier',
+  [USER_TIERS.TEACHER]: 'Teacher Tier',
   [USER_TIERS.END_USER]: 'End-User Tier',
 };
 
 export const ROLES = {
   // Platform Tier
-  SUPER_ADMIN: 'SUPER_ADMIN',
-  SUPER_EXECUTIVE: 'SUPER_EXECUTIVE',
+  PLATFORM_ADMIN: 'PLATFORM_ADMIN',
+  PLATFORM_EXECUTIVE: 'PLATFORM_EXECUTIVE',
   // School Tier
   SCHOOL_ADMIN: 'SCHOOL_ADMIN',
   SCHOOL_EXECUTIVE: 'SCHOOL_EXECUTIVE',
-  // Staff Tier
-  STAFF: 'STAFF',
+  // Teacher Tier
+  TEACHER: 'TEACHER',
   // End-User Tier
   STUDENT: 'STUDENT',
   PARENT: 'PARENT',
@@ -38,21 +38,21 @@ export const ROLES = {
 export type Role = (typeof ROLES)[keyof typeof ROLES];
 
 export const ROLE_LABELS: Record<Role, string> = {
-  [ROLES.SUPER_ADMIN]: 'Super Admin',
-  [ROLES.SUPER_EXECUTIVE]: 'Super Executive',
-  [ROLES.SCHOOL_ADMIN]: 'Principal',
-  [ROLES.SCHOOL_EXECUTIVE]: 'Executive',
-  [ROLES.STAFF]: 'Teacher',
+  [ROLES.PLATFORM_ADMIN]: 'Platform Admin',
+  [ROLES.PLATFORM_EXECUTIVE]: 'Platform Executive',
+  [ROLES.SCHOOL_ADMIN]: 'School Admin',
+  [ROLES.SCHOOL_EXECUTIVE]: 'School Executive',
+  [ROLES.TEACHER]: 'Teacher',
   [ROLES.STUDENT]: 'Student',
   [ROLES.PARENT]: 'Parent',
 };
 
 export const ROLE_TIERS: Record<Role, UserTier> = {
-  [ROLES.SUPER_ADMIN]: USER_TIERS.PLATFORM,
-  [ROLES.SUPER_EXECUTIVE]: USER_TIERS.PLATFORM,
+  [ROLES.PLATFORM_ADMIN]: USER_TIERS.PLATFORM,
+  [ROLES.PLATFORM_EXECUTIVE]: USER_TIERS.PLATFORM,
   [ROLES.SCHOOL_ADMIN]: USER_TIERS.SCHOOL,
   [ROLES.SCHOOL_EXECUTIVE]: USER_TIERS.SCHOOL,
-  [ROLES.STAFF]: USER_TIERS.STAFF,
+  [ROLES.TEACHER]: USER_TIERS.TEACHER,
   [ROLES.STUDENT]: USER_TIERS.END_USER,
   [ROLES.PARENT]: USER_TIERS.END_USER,
 };
@@ -62,25 +62,30 @@ export interface ResponsibilityLike {
   actions: string[];
 }
 
+export interface MembershipRoleLike {
+  user_type: string;
+  tenant_id?: string | null;
+  school_id?: string | null;
+}
+
 export interface RouteAccessRule {
   roles: Role[];
-  /** Reserved for future division metadata; STAFF extra tasks require switching to SCHOOL_EXECUTIVE. */
   staffDivisions?: string[];
 }
 
 const ALL_ROLES: Role[] = [
-  ROLES.SUPER_ADMIN,
-  ROLES.SUPER_EXECUTIVE,
+  ROLES.PLATFORM_ADMIN,
+  ROLES.PLATFORM_EXECUTIVE,
   ROLES.SCHOOL_ADMIN,
   ROLES.SCHOOL_EXECUTIVE,
-  ROLES.STAFF,
+  ROLES.TEACHER,
   ROLES.STUDENT,
   ROLES.PARENT,
 ];
 
 const PLATFORM_ONLY: Role[] = [
-  ROLES.SUPER_ADMIN,
-  ROLES.SUPER_EXECUTIVE,
+  ROLES.PLATFORM_ADMIN,
+  ROLES.PLATFORM_EXECUTIVE,
 ];
 
 const SCHOOL_ONLY: Role[] = [
@@ -89,37 +94,36 @@ const SCHOOL_ONLY: Role[] = [
 ];
 
 /**
- * Strict separate module access map across all 4 tiers:
- * - Platform Tier (Super Admin, Super Executive): Governance, Licensing, Settings, Security, Audit, Statistics, Reports
- * - School Tier:
- *   - Principal (SCHOOL_ADMIN): Full school management, oversight, accounting & operations (no License, Settings, Security, or Audit)
- *   - Executive (SCHOOL_EXECUTIVE): Common workspace modules + Executive operational & HR modules (Teachers, Staff Leave, Payroll) — no teaching-only classroom tools, accounting, or platform governance
- * - Staff Tier (Teacher): Teaching & classroom modules + common self-service ONLY — extra operational tasks require switching role to Executive
- * - End-User Tier (Student, Parent): Self-service portal modules only
+ * Strict separate module access map across all 4 tiers & 7 roles:
+ * - Platform Admin / Platform Executive: Governance, Licensing, Settings, Security, Audit, Statistics, Reports
+ * - School Admin: Full school management, oversight, accounting & operations
+ * - School Executive: Operational & HR modules (Teachers, Admissions, Finance, Payroll, Library, Hostel, Transport, etc.)
+ * - Teacher: Classroom & common teacher modules; when marked as School Executive by a School Admin, gets union of both
+ * - Student / Parent: Self-service portal modules only
  */
 export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   // Common across all roles
   '/': { roles: ALL_ROLES },
   '/dashboard': { roles: ALL_ROLES },
   '/profile': { roles: ALL_ROLES },
-  // Common school & staff modules
-  '/students': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
-  '/communication': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
-  '/tasks': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
-  '/complaints': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
-  '/surveys': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
-  '/reports': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.STAFF] },
-  // Teacher / classroom-only modules (hidden in Executive mode)
-  '/attendance': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
-  '/timetable': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
-  '/calendar': { roles: [...SCHOOL_ONLY, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
-  '/academics': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT] },
-  '/teaching': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF] },
-  '/homework': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT, ROLES.PARENT] },
-  '/examinations': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF] },
-  '/online-exams': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STAFF, ROLES.STUDENT] },
-  '/leave': { roles: [...SCHOOL_ONLY, ROLES.STAFF] },
-  // School operational modules (Executive / Principal ONLY — Teacher must switch role to Executive)
+  // Common school & teacher modules
+  '/students': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/communication': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/tasks': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/complaints': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/surveys': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/reports': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.TEACHER] },
+  // Teacher / classroom modules
+  '/attendance': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/timetable': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/calendar': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/academics': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT] },
+  '/teaching': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER] },
+  '/homework': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/examinations': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER] },
+  '/online-exams': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT] },
+  '/leave': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  // School operational modules (School Admin / School Executive; Teachers gain these when also marked Executive)
   '/teachers': { roles: SCHOOL_ONLY },
   '/admissions': { roles: SCHOOL_ONLY },
   '/enquiries': { roles: SCHOOL_ONLY },
@@ -127,14 +131,13 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/transport': { roles: SCHOOL_ONLY },
   '/certificates': { roles: SCHOOL_ONLY },
   '/report-cards': { roles: SCHOOL_ONLY },
-  // Standalone subsystems (shown with dedicated placeholder pages until split out)
   '/library': { roles: SCHOOL_ONLY },
   '/hostel': { roles: SCHOOL_ONLY },
   '/integrations': { roles: SCHOOL_ONLY },
   '/purchasing': { roles: SCHOOL_ONLY },
   '/operations': { roles: SCHOOL_ONLY },
   '/shortcuts': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY] },
-  // Principal-only school administration & accounting
+  // School Admin & Executive admin/doc tools
   '/payroll': { roles: SCHOOL_ONLY },
   '/forms': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STUDENT, ROLES.PARENT] },
   '/messages': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STUDENT, ROLES.PARENT] },
@@ -143,7 +146,7 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/alumni': { roles: [ROLES.SCHOOL_ADMIN] },
   '/id-cards': { roles: SCHOOL_ONLY },
   '/statistics': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
-  // Platform Tier governance ONLY (above School Admin; also visible in combined Principal + Super Admin scope)
+  // Platform Tier governance
   '/modules': { roles: PLATFORM_ONLY },
   '/license': { roles: PLATFORM_ONLY },
   '/settings': { roles: PLATFORM_ONLY },
@@ -152,7 +155,7 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
 };
 
 /**
- * Modules assignable to Teacher (STAFF) accounts by School Admin or Executive.
+ * Modules assignable to Teacher accounts by School Admin or School Executive.
  * `dashboard` and `profile` are always enabled so teachers can never lock themselves out.
  */
 export interface AssignableTeacherModule {
@@ -182,25 +185,25 @@ export const TEACHER_ASSIGNABLE_MODULES: AssignableTeacherModule[] = [
 
 export const DEFAULT_TEACHER_MODULE_IDS: string[] = TEACHER_ASSIGNABLE_MODULES.map((m) => m.id);
 
-/** Normalize any role string to the canonical UserType code if recognized. */
+/** Normalize any role string to one of the 7 canonical UserType codes if recognized. */
 export function normalizeUserType(userType?: string | null): Role | null {
   if (!userType) return null;
   const upper = userType.toUpperCase() as Role;
   return upper in ROLE_LABELS ? upper : null;
 }
 
-/** Return the human-readable display label for a UserType code. */
+/** Return the human-readable display label for a canonical UserType code. */
 export function getUserTypeLabel(userType?: string | null): string {
   const role = normalizeUserType(userType);
   if (role) return ROLE_LABELS[role];
-  if (!userType) return ROLE_LABELS[ROLES.STAFF];
+  if (!userType) return ROLE_LABELS[ROLES.TEACHER];
   return userType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 /** Return the canonical tier key for a UserType code. */
 export function getUserTier(userType?: string | null): UserTier {
   const role = normalizeUserType(userType);
-  return role ? ROLE_TIERS[role] : USER_TIERS.STAFF;
+  return role ? ROLE_TIERS[role] : USER_TIERS.TEACHER;
 }
 
 /** Return the human-readable tier label for a UserType code. */
@@ -209,22 +212,76 @@ export function getUserTierLabel(userType?: string | null): string {
 }
 
 /**
- * Evaluate whether a user type (and optional scoped STAFF responsibilities) can access a route.
+ * Compute all effective roles for the active tenant/school context:
+ * - Includes activeMembership's role.
+ * - Combines PLATFORM_ADMIN + SCHOOL_ADMIN when the same email holds both on the tenant/school.
+ * - Combines TEACHER + SCHOOL_EXECUTIVE when a Teacher has also been granted School Executive on the school.
  */
-export function canAccessRoute(
+export function getEffectiveRoles(
+  activeMembership: MembershipRoleLike | null | undefined,
+  memberships: MembershipRoleLike[] = []
+): Role[] {
+  const activeRole = normalizeUserType(activeMembership?.user_type);
+  if (!activeRole) return [];
+  const roles = new Set<Role>([activeRole]);
+  const tenantId = activeMembership?.tenant_id ?? null;
+  const schoolId = activeMembership?.school_id ?? null;
+
+  const sameTenant = memberships.filter((m) => !tenantId || !m.tenant_id || m.tenant_id === tenantId);
+
+  if (activeRole === ROLES.PLATFORM_ADMIN || activeRole === ROLES.SCHOOL_ADMIN) {
+    const hasPlatformAdmin = sameTenant.some((m) => normalizeUserType(m.user_type) === ROLES.PLATFORM_ADMIN);
+    const hasSchoolAdmin = sameTenant.some(
+      (m) =>
+        normalizeUserType(m.user_type) === ROLES.SCHOOL_ADMIN &&
+        (!schoolId || m.school_id === schoolId)
+    );
+    if (hasPlatformAdmin && hasSchoolAdmin) {
+      roles.add(ROLES.PLATFORM_ADMIN);
+      roles.add(ROLES.SCHOOL_ADMIN);
+    }
+  }
+
+  if ((activeRole === ROLES.TEACHER || activeRole === ROLES.SCHOOL_EXECUTIVE) && schoolId) {
+    const sameSchool = sameTenant.filter((m) => m.school_id === schoolId);
+    const hasTeacher = sameSchool.some((m) => normalizeUserType(m.user_type) === ROLES.TEACHER);
+    const hasExecutive = sameSchool.some((m) => normalizeUserType(m.user_type) === ROLES.SCHOOL_EXECUTIVE);
+    if (hasTeacher && hasExecutive) {
+      roles.add(ROLES.TEACHER);
+      roles.add(ROLES.SCHOOL_EXECUTIVE);
+    }
+  }
+
+  return Array.from(roles);
+}
+
+export function formatEffectiveRoleLabels(roles: Role[]): string {
+  if (roles.length === 0) return ROLE_LABELS[ROLES.TEACHER];
+  const order: Role[] = [
+    ROLES.PLATFORM_ADMIN,
+    ROLES.PLATFORM_EXECUTIVE,
+    ROLES.SCHOOL_ADMIN,
+    ROLES.SCHOOL_EXECUTIVE,
+    ROLES.TEACHER,
+    ROLES.STUDENT,
+    ROLES.PARENT,
+  ];
+  const sorted = order.filter((r) => roles.includes(r));
+  return sorted.map((r) => ROLE_LABELS[r]).join(' + ');
+}
+
+export function canAccessRouteForRoles(
   pathname: string,
-  userType?: string | null,
+  roles: Role[],
   responsibilities: ResponsibilityLike[] = []
 ): boolean {
   const cleanPath = pathname === '/' ? '/' : `/${pathname.split('/').filter(Boolean)[0] ?? ''}`;
   const rule = ROUTE_ACCESS_RULES[cleanPath];
   if (!rule) return true;
+  if (roles.length === 0) return false;
+  if (roles.some((r) => rule.roles.includes(r))) return true;
 
-  const role = normalizeUserType(userType);
-  if (!role) return false;
-  if (rule.roles.includes(role)) return true;
-
-  if (role === ROLES.STAFF && rule.staffDivisions && rule.staffDivisions.length > 0) {
+  if (roles.includes(ROLES.TEACHER) && rule.staffDivisions && rule.staffDivisions.length > 0) {
     return responsibilities.some(
       (r) =>
         rule.staffDivisions!.includes(r.work_division) &&
@@ -232,4 +289,17 @@ export function canAccessRoute(
     );
   }
   return false;
+}
+
+/**
+ * Evaluate whether a user type (and optional scoped TEACHER responsibilities) can access a route.
+ */
+export function canAccessRoute(
+  pathname: string,
+  userType?: string | null,
+  responsibilities: ResponsibilityLike[] = []
+): boolean {
+  const role = normalizeUserType(userType);
+  if (!role) return false;
+  return canAccessRouteForRoles(pathname, [role], responsibilities);
 }

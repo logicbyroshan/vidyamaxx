@@ -4,7 +4,7 @@ Accounting Module Permissions — Strictly School Admin Only (School & Branch Sc
 
 from rest_framework.permissions import BasePermission
 
-from common.permissions import resolve_user_tenant_context
+from common.permissions import request_has_role, resolve_user_tenant_context
 from core.users.models import UserType
 
 
@@ -19,4 +19,4 @@ class IsSchoolAdminOnly(BasePermission):
         membership = resolve_user_tenant_context(request, require_school=True)
         if not membership or not getattr(request, "school", None):
             return False
-        return membership.user_type == UserType.SCHOOL_ADMIN
+        return request_has_role(request, UserType.SCHOOL_ADMIN)

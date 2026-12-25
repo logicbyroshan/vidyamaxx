@@ -105,7 +105,7 @@ def accounting_env(db):
         tenant=tenant_a,
         school=school_a,
         default_branch=branch_a1,
-        user_type=UserType.STAFF,
+        user_type=UserType.TEACHER,
     )
     Membership.objects.create(
         user=exec_a,
@@ -125,7 +125,7 @@ def accounting_env(db):
         user=super_admin,
         tenant=tenant_a,
         school=None,
-        user_type=UserType.SUPER_ADMIN,
+        user_type=UserType.PLATFORM_ADMIN,
     )
     Membership.objects.create(
         user=admin_b,

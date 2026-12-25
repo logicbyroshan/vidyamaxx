@@ -56,6 +56,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ROLES, getEffectiveRoles, type Role } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
@@ -164,12 +165,12 @@ function isQuizItem(exam: OnlineExam): boolean {
 function formatAssessmentTitle(title: string): string {
   return (title || '').replace(/^\[quiz\]\s*/i, '').trim();
 }
-const AUTHOR_ROLES = new Set([
-  'STAFF',
-  'SCHOOL_ADMIN',
-  'SCHOOL_EXECUTIVE',
-  'SUPER_ADMIN',
-  'SUPER_EXECUTIVE',
+const AUTHOR_ROLES = new Set<string>([
+  ROLES.TEACHER,
+  ROLES.SCHOOL_ADMIN,
+  ROLES.SCHOOL_EXECUTIVE,
+  ROLES.PLATFORM_ADMIN,
+  ROLES.PLATFORM_EXECUTIVE,
 ]);
 
 const DIFFICULTY_LEVELS: DifficultyLevel[] = ['easy', 'medium', 'hard'];
@@ -305,12 +306,19 @@ function normalizeAnswers(attempt: StudentAttempt): number[] {
 export default function OnlineExams() {
   const { lang } = useTranslation();
   const membership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const currentUser = useGlobalStore((s) => s.currentUser);
+  const effectiveRoles = getEffectiveRoles(membership, memberships);
   const role = membership?.user_type ?? currentUser?.user_type ?? '';
-  const scopeKey = [membership?.tenant_id, membership?.school_id, membership?.id, branch, role].join(
-    '/',
-  );
+  const scopeKey = [
+    membership?.tenant_id,
+    membership?.school_id,
+    membership?.id,
+    branch,
+    effectiveRoles.join(','),
+    role,
+  ].join('/');
 
   if (!membership?.school_id) {
     return (
@@ -324,15 +332,30 @@ export default function OnlineExams() {
     );
   }
 
-  return <OnlineExamsWorkspace key={scopeKey} role={role} scopeKey={scopeKey} />;
+  return (
+    <OnlineExamsWorkspace
+      key={scopeKey}
+      role={role}
+      effectiveRoles={effectiveRoles}
+      scopeKey={scopeKey}
+    />
+  );
 }
 
-function OnlineExamsWorkspace({ role, scopeKey }: { role: string; scopeKey: string }) {
+function OnlineExamsWorkspace({
+  role,
+  effectiveRoles,
+  scopeKey,
+}: {
+  role: string;
+  effectiveRoles: Role[];
+  scopeKey: string;
+}) {
   const { lang } = useTranslation();
   const tr = useCallback<TranslateFn>((en, hi) => (lang === 'hi' ? hi : en), [lang]);
 
-  const isAuthor = AUTHOR_ROLES.has(role);
-  const isStudent = role === 'STUDENT';
+  const isAuthor = effectiveRoles.some((r) => AUTHOR_ROLES.has(r)) || AUTHOR_ROLES.has(role);
+  const isStudent = effectiveRoles.includes(ROLES.STUDENT) || role === ROLES.STUDENT;
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');

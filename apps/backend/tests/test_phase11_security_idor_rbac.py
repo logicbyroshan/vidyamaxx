@@ -52,14 +52,14 @@ class TestPhase11SecurityIDORAndRBAC:
         assert len(_auth_client(principal, school).get(url).data["results"]) == 1
         assert client.patch(f"{url}{ticket['id']}/", {"status": "Resolved"}, format="json").status_code == 403
 
-    def test_principal_can_open_platform_subscription_only_with_same_tenant_owner_role(self):
-        (tenant, school, principal), (other_tenant, _, _) = self._setup_two_tenants()
-        client = _auth_client(principal, school)
+    def test_school_admin_can_open_platform_subscription_only_with_same_tenant_owner_role(self):
+        (tenant, school, school_admin), (other_tenant, _, _) = self._setup_two_tenants()
+        client = _auth_client(school_admin, school)
         url = "/api/v1/platform/subscription/"
         assert client.get(url).status_code == 403
-        Membership.objects.create(user=principal, tenant=other_tenant, user_type=UserType.SUPER_ADMIN)
+        Membership.objects.create(user=school_admin, tenant=other_tenant, user_type=UserType.PLATFORM_ADMIN)
         assert client.get(url).status_code == 403
-        owner = Membership.objects.create(user=principal, tenant=tenant, user_type=UserType.SUPER_ADMIN)
+        owner = Membership.objects.create(user=school_admin, tenant=tenant, user_type=UserType.PLATFORM_ADMIN)
         # No subscription exists in this fixture. A 404 confirms the view was reached.
         assert client.get(url).status_code == 404
         owner.is_active = False
@@ -67,12 +67,12 @@ class TestPhase11SecurityIDORAndRBAC:
         assert client.get(url).status_code == 403
 
     def _setup_two_tenants(self):
-        admin1 = User.objects.create_user(email="admin1@alpha.edu.in", password="Password@123", full_name="Alpha Principal")
+        admin1 = User.objects.create_user(email="admin1@alpha.edu.in", password="Password@123", full_name="Alpha School Admin")
         t1 = CustomerTenant.objects.create(name="Alpha Trust", slug="alpha-trust-sec", owner_user=admin1)
         s1 = School.objects.create(tenant=t1, name="Alpha Public School", short_code="APS-01")
         Membership.objects.create(user=admin1, tenant=t1, school=s1, user_type=UserType.SCHOOL_ADMIN)
 
-        admin2 = User.objects.create_user(email="admin2@beta.edu.in", password="Password@123", full_name="Beta Principal")
+        admin2 = User.objects.create_user(email="admin2@beta.edu.in", password="Password@123", full_name="Beta School Admin")
         t2 = CustomerTenant.objects.create(name="Beta Trust", slug="beta-trust-sec", owner_user=admin2)
         s2 = School.objects.create(tenant=t2, name="Beta International School", short_code="BIS-01")
         Membership.objects.create(user=admin2, tenant=t2, school=s2, user_type=UserType.SCHOOL_ADMIN)
@@ -134,17 +134,17 @@ class TestPhase11SecurityIDORAndRBAC:
         (t1, s1, admin1), _ = self._setup_two_tenants()
 
         # Create remaining 6 roles
-        super_admin = User.objects.create_user(email="sa@vidya.in", password="Password@123", full_name="Platform Super Admin")
-        Membership.objects.create(user=super_admin, tenant=t1, school=s1, user_type=UserType.SUPER_ADMIN)
+        super_admin = User.objects.create_user(email="sa@vidya.in", password="Password@123", full_name="Platform Admin")
+        Membership.objects.create(user=super_admin, tenant=t1, school=s1, user_type=UserType.PLATFORM_ADMIN)
 
-        super_exec = User.objects.create_user(email="se@vidya.in", password="Password@123", full_name="Platform Super Exec")
-        Membership.objects.create(user=super_exec, tenant=t1, school=s1, user_type=UserType.SUPER_EXECUTIVE)
+        super_exec = User.objects.create_user(email="se@vidya.in", password="Password@123", full_name="Platform Executive")
+        Membership.objects.create(user=super_exec, tenant=t1, school=s1, user_type=UserType.PLATFORM_EXECUTIVE)
 
         school_exec = User.objects.create_user(email="schoolexec@alpha.edu.in", password="Password@123", full_name="School Exec")
         Membership.objects.create(user=school_exec, tenant=t1, school=s1, user_type=UserType.SCHOOL_EXECUTIVE)
 
         staff_basic = User.objects.create_user(email="staff@alpha.edu.in", password="Password@123", full_name="General Teacher")
-        staff_membership = Membership.objects.create(user=staff_basic, tenant=t1, school=s1, user_type=UserType.STAFF)
+        staff_membership = Membership.objects.create(user=staff_basic, tenant=t1, school=s1, user_type=UserType.TEACHER)
 
         parent_user = User.objects.create_user(email="parent@alpha.edu.in", phone="+919999000011", password="Password@123", full_name="Parent One")
         Membership.objects.create(user=parent_user, tenant=t1, school=s1, user_type=UserType.PARENT)
@@ -163,7 +163,7 @@ class TestPhase11SecurityIDORAndRBAC:
             confidential_notes="Strictly confidential session notes",
         )
 
-        # 1. General STAFF without counselling responsibility cannot read or write confidential counselling
+        # 1. General TEACHER without counselling responsibility cannot read or write confidential counselling
         c_staff = _auth_client(staff_basic, s1)
         assert c_staff.get("/api/v1/engagement/counselling/records/").status_code == 403
         assert c_staff.post(
@@ -198,12 +198,12 @@ class TestPhase11SecurityIDORAndRBAC:
             ).status_code == 403
             assert cu.get("/api/v1/engagement/counselling/records/").status_code == 403
 
-        # 4. SCHOOL_ADMIN, SUPER_ADMIN, and SCHOOL_EXECUTIVE have counselling division access
+        # 4. SCHOOL_ADMIN, PLATFORM_ADMIN, and SCHOOL_EXECUTIVE have counselling division access
         for u in (admin1, super_admin, school_exec):
             ca = _auth_client(u, s1)
             assert ca.get("/api/v1/engagement/counselling/records/").status_code == 200
 
-        # 5. SUPER_EXECUTIVE can view dashboard telemetry cleanly
+        # 5. PLATFORM_EXECUTIVE can view dashboard telemetry cleanly
         c_se = _auth_client(super_exec, s1)
         assert c_se.get("/api/v1/analytics/dashboard/").status_code == 200
         assert c_staff.get("/api/v1/analytics/dashboard/").status_code == 403
