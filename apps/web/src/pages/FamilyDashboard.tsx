@@ -4,6 +4,8 @@ import { apiClient } from '@vidyafloww/api';
 import { VFButton, VFCard, VFPageContainer, VFSelect, VFStatCard } from '@vidyafloww/ui';
 import { BookOpenCheck, CalendarCheck, GraduationCap, IndianRupee, LayoutDashboard, MessageSquare } from 'lucide-react';
 import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
+import { FamilyExamSeatsPanel } from '../components/examinations/FamilyExamSeatsPanel';
+import { TransportFamilyLivePanel } from '../components/transport/TransportFamilyLivePanel';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
@@ -268,6 +270,10 @@ export function FamilyDashboard() {
               hi ? 'स्कूल कैलेंडर' : 'School calendar',
               data.events.map((item) => [item.title, date(item.start_date)]),
             )}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <FamilyExamSeatsPanel studentId={child.id} />
+            <TransportFamilyLivePanel scope={`${membership?.id ?? ''}:${membership?.school_id ?? ''}:${activeBranchId ?? ''}:${child.id}`} />
           </div>
         </>
       )}

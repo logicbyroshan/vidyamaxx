@@ -1,11 +1,23 @@
 from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from common.permissions import HasWorkDivisionAccess
+from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember
 from core.permissions.models import WorkDivision
+from core.users.models import UserType
 from . import selectors, services
-from .serializers import Assignment, LocationInput, LocationRecord, PassRecord, TripRecord, TripStart
+from .serializers import (
+    Assignment,
+    LocationInput,
+    LocationRecord,
+    PassRecord,
+    PickupEventInput,
+    PickupEventRecord,
+    TripRecord,
+    TripStart,
+    TripTrackingInput,
+)
 
 
 class TransportAccess(APIView):
@@ -61,6 +73,23 @@ class TripDetail(TransportAccess):
         return Response(TripRecord(services.finish_trip(request, pk)).data)
 
 
+class TripTracking(TransportAccess):
+    serializer_class = TripRecord
+    required_action = "edit"
+
+    def post(self, request, pk):
+        return self._update(request, pk)
+
+    def patch(self, request, pk):
+        return self._update(request, pk)
+
+    def _update(self, request, pk):
+        payload = TripTrackingInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        trip = services.set_trip_live_tracking(request, pk, **payload.validated_data)
+        return Response(TripRecord(trip).data)
+
+
 class TripLocations(TransportAccess):
     serializer_class = LocationRecord
 
@@ -76,3 +105,42 @@ class TripLocations(TransportAccess):
         payload.is_valid(raise_exception=True)
         point = services.record_location(request, pk, **payload.validated_data)
         return Response(LocationRecord(point).data, status=201)
+
+
+class TripRiders(TransportAccess):
+    def get(self, request, pk):
+        trip = get_object_or_404(selectors.trips(request), pk=pk)
+        riders = selectors.trip_riders(request, trip)
+        return Response({"results": PassRecord(riders, many=True).data})
+
+
+class TripPickupEvents(TransportAccess):
+    serializer_class = PickupEventRecord
+
+    def get(self, request, pk):
+        trip = get_object_or_404(selectors.trips(request), pk=pk)
+        records = trip.pickup_events.filter(
+            school_id=trip.school_id, branch_id=trip.branch_id
+        ).select_related("student")
+        paginator = TransportPagination()
+        page = paginator.paginate_queryset(records, request, view=self)
+        return paginator.get_paginated_response(PickupEventRecord(page, many=True).data)
+
+    def post(self, request, pk):
+        payload = PickupEventInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        event, delivery = services.record_pickup_event(request, pk, **payload.validated_data)
+        data = PickupEventRecord(event).data
+        data["delivery"] = delivery
+        return Response(data, status=201)
+
+
+class FamilyLiveTracking(APIView):
+    permission_classes = [IsAuthenticatedTenantMember]
+
+    def get(self, request):
+        membership = getattr(request, "membership", None)
+        if membership is None or membership.user_type not in {UserType.STUDENT, UserType.PARENT}:
+            raise PermissionDenied("Only linked student and parent accounts can access family live tracking.")
+        results = selectors.family_live_tracking_payload(request)
+        return Response({"results": results, "is_simulated_alerts": True})

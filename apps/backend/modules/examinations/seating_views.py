@@ -5,18 +5,30 @@ from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import HasWorkDivisionAccess
+from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember
 from core.permissions.models import WorkDivision
 
 from .models import ExamSeat, ExamSeatingPlan
-from .seating_selectors import seating_cycles, seating_plans, seating_scope, seating_students
+from .seating_selectors import (
+    family_exam_seats,
+    seating_cycles,
+    seating_plans,
+    seating_scope,
+    seating_students,
+)
 from .seating_serializers import (
+    FamilyExamSeatSerializer,
     SeatingPlanDetailSerializer,
     SeatingPlanInput,
     SeatingPlanSerializer,
     SeatingStudentSerializer,
 )
-from .seating_services import delete_seating_plan, save_seating_plan
+from .seating_services import (
+    delete_seating_plan,
+    publish_seating_plan,
+    save_seating_plan,
+    unpublish_seating_plan,
+)
 
 
 class SeatingPage(LimitOffsetPagination):
@@ -108,3 +120,32 @@ class SeatingRosterView(SeatingRegister):
         paginator = SeatingPage()
         page = paginator.paginate_queryset(students, request)
         return paginator.get_paginated_response(SeatingStudentSerializer(page, many=True).data)
+
+
+class SeatingPlanPublishView(SeatingRegister):
+    required_action = "edit"
+    serializer_class = SeatingPlanDetailSerializer
+
+    def post(self, request, pk):
+        scope = seating_scope(request)
+        plan = publish_seating_plan(scope, request.user, pk)
+        return Response(SeatingPlanDetailSerializer(plan).data)
+
+
+class SeatingPlanUnpublishView(SeatingRegister):
+    required_action = "edit"
+    serializer_class = SeatingPlanDetailSerializer
+
+    def post(self, request, pk):
+        scope = seating_scope(request)
+        plan = unpublish_seating_plan(scope, request.user, pk)
+        return Response(SeatingPlanDetailSerializer(plan).data)
+
+
+class MyExamSeatsView(APIView):
+    permission_classes = [IsAuthenticatedTenantMember]
+    serializer_class = FamilyExamSeatSerializer
+
+    def get(self, request):
+        seats = family_exam_seats(request)
+        return Response({"results": FamilyExamSeatSerializer(seats, many=True).data})

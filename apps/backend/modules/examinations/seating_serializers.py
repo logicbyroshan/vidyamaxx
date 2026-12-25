@@ -47,7 +47,7 @@ class SeatingPlanSerializer(serializers.ModelSerializer):
         model = ExamSeatingPlan
         fields = (
             "id", "examination", "exam_name", "exam_date", "sitting", "room", "capacity",
-            "assigned_count", "updated_at",
+            "assigned_count", "is_published", "published_at", "updated_at",
         )
 
 
@@ -57,3 +57,38 @@ class SeatingPlanDetailSerializer(SeatingPlanSerializer):
 
     class Meta(SeatingPlanSerializer.Meta):
         fields = (*SeatingPlanSerializer.Meta.fields, "seats")
+
+
+class FamilyExamSeatSerializer(serializers.ModelSerializer):
+    plan_id = serializers.UUIDField(source="plan.id", read_only=True)
+    examination_id = serializers.UUIDField(source="plan.examination_id", read_only=True)
+    exam_name = serializers.CharField(source="plan.examination.name", read_only=True)
+    exam_code = serializers.CharField(source="plan.examination.code", read_only=True)
+    exam_date = serializers.DateField(source="plan.exam_date", read_only=True)
+    sitting = serializers.CharField(source="plan.sitting", read_only=True)
+    room = serializers.CharField(source="plan.room", read_only=True)
+    seat_number = serializers.IntegerField(source="number", read_only=True)
+    published_at = serializers.DateTimeField(source="plan.published_at", read_only=True)
+    student_id = serializers.UUIDField(source="student.id", read_only=True)
+    student_name = serializers.CharField(source="student.full_name", read_only=True)
+    admission_number = serializers.CharField(source="student.admission_number", read_only=True)
+    class_section_label = serializers.CharField(source="student.class_section_label", read_only=True)
+
+    class Meta:
+        model = ExamSeat
+        fields = (
+            "id",
+            "plan_id",
+            "examination_id",
+            "exam_name",
+            "exam_code",
+            "exam_date",
+            "sitting",
+            "room",
+            "seat_number",
+            "published_at",
+            "student_id",
+            "student_name",
+            "admission_number",
+            "class_section_label",
+        )

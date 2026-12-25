@@ -2,6 +2,7 @@
 VidyaFloww Transport Route & Student Commute Summary Models (Work Division #14)
 """
 
+from django.conf import settings
 from django.db import models
 from common.models import TenantScopedModel
 
@@ -40,6 +41,8 @@ class TransportTrip(TenantScopedModel):
     vehicle_number = models.CharField(max_length=40)
     driver_name = models.CharField(max_length=120)
     ended_at = models.DateTimeField(null=True, blank=True)
+    live_tracking_enabled = models.BooleanField(default=False)
+    tracking_revoked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
@@ -52,9 +55,15 @@ class TransportTrip(TenantScopedModel):
 
 
 class TransportTripLocation(TenantScopedModel):
+    class Source(models.TextChoices):
+        MANUAL = "MANUAL", "Manual entry"
+        BROWSER_GPS = "BROWSER_GPS", "Browser GPS"
+        DEVICE = "DEVICE", "External GPS device"
+
     trip = models.ForeignKey(TransportTrip, related_name="locations", on_delete=models.CASCADE)
     latitude = models.DecimalField(max_digits=9, decimal_places=6)
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    source = models.CharField(max_length=16, choices=Source.choices, default=Source.MANUAL)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
@@ -63,5 +72,36 @@ class TransportTripLocation(TenantScopedModel):
             models.CheckConstraint(
                 condition=models.Q(latitude__gte=-90, latitude__lte=90, longitude__gte=-180, longitude__lte=180),
                 name="valid_transport_location",
+            )
+        ]
+
+
+class TransportPickupEvent(TenantScopedModel):
+    class EventType(models.TextChoices):
+        ARRIVING = "ARRIVING", "Arriving"
+        BOARDED = "BOARDED", "Boarded"
+        PICKED_UP = "PICKED_UP", "Picked up"
+        DROPPED_OFF = "DROPPED_OFF", "Dropped off"
+
+    trip = models.ForeignKey(TransportTrip, related_name="pickup_events", on_delete=models.CASCADE)
+    student = models.ForeignKey("students.Student", related_name="transport_pickup_events", on_delete=models.PROTECT)
+    stop = models.CharField(max_length=120, blank=True, default="")
+    event_type = models.CharField(max_length=16, choices=EventType.choices)
+    triggered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="triggered_pickup_events",
+    )
+    notified_count = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["trip", "-created_at"], name="trip_pickup_event_recent")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["trip", "student", "event_type"],
+                name="uq_transport_pickup_trip_student_event",
             )
         ]

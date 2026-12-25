@@ -36,12 +36,43 @@ class GraduationInput(serializers.Serializer):
 class AlumniSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(source="student.full_name", read_only=True)
     admission_number = serializers.CharField(source="student.admission_number", read_only=True)
+    is_verified = serializers.SerializerMethodField()
+    verified_user_id = serializers.UUIDField(read_only=True)
+    verified_user_email = serializers.SerializerMethodField()
 
     class Meta:
         model = AlumniRecord
-        fields = ["id", "full_name", "admission_number", "graduated_on", "final_class",
-                  "outcome", "organization", "position"]
-        read_only_fields = ["id", "graduated_on", "final_class"]
+        fields = [
+            "id",
+            "full_name",
+            "admission_number",
+            "graduated_on",
+            "final_class",
+            "outcome",
+            "organization",
+            "position",
+            "is_verified",
+            "verified_user_id",
+            "verified_user_email",
+            "identity_verified_at",
+        ]
+        read_only_fields = [
+            "id",
+            "graduated_on",
+            "final_class",
+            "is_verified",
+            "verified_user_id",
+            "verified_user_email",
+            "identity_verified_at",
+        ]
+
+    def get_is_verified(self, obj):
+        return bool(obj.verified_user_id and obj.identity_verified_at)
+
+    def get_verified_user_email(self, obj):
+        if obj.verified_user_id and getattr(obj, "verified_user", None):
+            return obj.verified_user.email
+        return None
 
     def validate(self, attrs):
         outcome = attrs.get("outcome", self.instance.outcome)
@@ -90,7 +121,9 @@ class AlumniDirectory(APIView):
     serializer_class = GraduationInput
 
     def get(self, request):
-        records = directory(request).select_related("student").order_by("-graduated_on", "student__full_name")
+        records = directory(request).select_related("student", "verified_user").order_by(
+            "-graduated_on", "student__full_name"
+        )
         return Response({"results": AlumniSerializer(records, many=True).data})
 
     def post(self, request):
