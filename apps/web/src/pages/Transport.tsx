@@ -14,6 +14,7 @@ import {
   VFTabs,
 } from '@vidyafloww/ui';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   MapPin,
@@ -23,6 +24,7 @@ import {
   Plus,
   Table2,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useGlobalStore } from '../stores/globalStore';
@@ -37,6 +39,8 @@ import {
 import { RouteMapView } from '../components/transport/RouteMapView';
 import { TripHistory } from '../components/transport/TripHistory';
 import {
+  BusIssueDrawer,
+  RouteRidersDrawer,
   TransportOverviewView,
   TransportPassesView,
   TransportReportsView,
@@ -141,6 +145,8 @@ function TransportWorkspace({
     confirmLabel: string;
     onConfirm: () => void;
   } | null>(null);
+  const [ridersRoute, setRidersRoute] = React.useState<TransportRouteRow | null>(null);
+  const [issueRoute, setIssueRoute] = React.useState<TransportRouteRow | null>(null);
 
   const routesKey = ['transport-routes', scope];
   const passesKey = ['transport-passes', scope];
@@ -518,6 +524,24 @@ function TransportWorkspace({
             size="icon"
             variant="outline"
             className="h-7 w-7 rounded-[4px]"
+            title={t('View Riders on Bus', 'इस बस के छात्र देखें')}
+            onClick={() => setRidersRoute(route)}
+          >
+            <Users className="h-3.5 w-3.5" />
+          </VFButton>
+          <VFButton
+            size="icon"
+            variant={metaMap[route.id]?.status && metaMap[route.id].status !== 'Active' ? 'warning' : 'outline'}
+            className="h-7 w-7 rounded-[4px]"
+            title={t('Report Delay / Replacement Bus', 'देरी / नई बस / अलर्ट')}
+            onClick={() => setIssueRoute(route)}
+          >
+            <AlertTriangle className="h-3.5 w-3.5" />
+          </VFButton>
+          <VFButton
+            size="icon"
+            variant="outline"
+            className="h-7 w-7 rounded-[4px]"
             title={t('View / Edit Route', 'मार्ग देखें / बदलें')}
             onClick={() => openEditDrawer(route)}
           >
@@ -593,6 +617,8 @@ function TransportWorkspace({
           onNavigateView={navigateTransportView}
           onAddRoute={openAddDrawer}
           onOpenRoute={(route) => openEditDrawer(route)}
+          onOpenRiders={(route) => setRidersRoute(route)}
+          onReportIssue={(route) => setIssueRoute(route)}
         />
       )}
 
@@ -601,6 +627,7 @@ function TransportWorkspace({
         <TransportPassesView
           routes={routes}
           passes={passResults}
+          metaMap={metaMap}
           availability={availability}
           isPending={passMutation.isPending}
           onIssuePass={(routeId, admissionNo, stop) =>
@@ -614,6 +641,7 @@ function TransportWorkspace({
               onConfirm: () => passMutation.mutate({ releaseId: p.id }),
             })
           }
+          onReportIssue={(route) => setIssueRoute(route)}
         />
       )}
 
@@ -1052,6 +1080,55 @@ function TransportWorkspace({
           )}
         </form>
       </VFDrawer>
+
+      <RouteRidersDrawer
+        route={ridersRoute}
+        meta={ridersRoute ? metaMap[ridersRoute.id] : undefined}
+        passes={passResults}
+        onClose={() => setRidersRoute(null)}
+        onReportIssue={(route) => setIssueRoute(route)}
+        onReleasePass={(p) =>
+          setConfirmState({
+            title: t('Release Transport Pass?', 'परिवहन पास रद्द करें?'),
+            description: `${p.student_name} (${p.admission_number})`,
+            confirmLabel: t('Release', 'हटाएँ'),
+            onConfirm: () => passMutation.mutate({ releaseId: p.id }),
+          })
+        }
+      />
+
+      <BusIssueDrawer
+        route={issueRoute}
+        meta={issueRoute ? metaMap[issueRoute.id] : undefined}
+        ridersCount={issueRoute ? passResults.filter((p) => p.route === issueRoute.id).length : 0}
+        onClose={() => setIssueRoute(null)}
+        onSaveIncident={async ({ route, nextMeta, notifyParents, alertTitle, alertBody }) => {
+          await apiClient.patch(`${ROUTES_URL}${route.id}/`, { route_details: nextMeta });
+          await queryClient.invalidateQueries({ queryKey: routesKey });
+          if (notifyParents) {
+            const stamp = Date.now().toString().slice(-6);
+            const codePart = route.route_code.replace(/[^A-Za-z0-9-]/g, '').slice(0, 20) || 'RT';
+            const audience = `Bus ${codePart} Parents`.slice(0, 80);
+            try {
+              await apiClient.post('/api/v1/engagement/circulars/', {
+                circular_number: `BUS-${codePart}-${stamp}`.slice(0, 50),
+                title: alertTitle.slice(0, 200),
+                audience,
+                channel: 'In-App',
+                message_body: alertBody,
+                status: 'Published',
+              });
+            } catch {
+              toast.warning(
+                t(
+                  'Route status saved, but the parent circular could not be published.',
+                  'मार्ग स्थिति सेव हुई, लेकिन अभिभावक सूचना प्रकाशित नहीं हो सकी।',
+                ),
+              );
+            }
+          }
+        }}
+      />
 
       <VFConfirmDialog
         isOpen={Boolean(confirmState)}

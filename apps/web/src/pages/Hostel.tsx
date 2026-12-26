@@ -30,6 +30,7 @@ import {
   HostelOverviewView,
   HostelReportsView,
   HostelRoomsGridView,
+  type HostelStudentOption,
   type HostelView,
 } from '../components/hostel/HostelSubViews';
 
@@ -112,6 +113,19 @@ function HostelWorkspace({
     gcTime: 0,
     queryFn: async ({ signal }) =>
       (await apiClient.get<{ results: Bed[] }>(BEDS_URL, { signal })).data.results,
+  });
+
+  const studentsQuery = useQuery({
+    queryKey: ['hostel-student-options', scope],
+    enabled: canCreate && activeView === 'rooms' && roomsMode === 'grid',
+    gcTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const resp = await apiClient.get<{ results?: HostelStudentOption[]; data?: HostelStudentOption[] }>(
+        '/api/v1/students/',
+        { signal }
+      );
+      return resp.data?.results ?? resp.data?.data ?? [];
+    },
   });
 
   const save = useMutation({
@@ -336,12 +350,15 @@ function HostelWorkspace({
           ) : roomsMode === 'grid' ? (
             <HostelRoomsGridView
               beds={visibleBeds}
+              allBeds={beds}
+              studentOptions={studentsQuery.data ?? []}
               canCreate={canCreate}
               canRelease={canRelease}
-              onCheckIn={(bed) => {
-                setAdmissionNumber('');
-                setDrawer(bed);
-              }}
+              isSaving={save.isPending}
+              searchTerm={search}
+              onAssignBed={(bedId, admNo) =>
+                save.mutate({ type: 'assign', id: bedId, admissionNumber: admNo })
+              }
               onCheckOut={(bed) => setCheckout(bed)}
             />
           ) : visibleBeds.length === 0 ? (
