@@ -893,7 +893,7 @@ function StudentProfilePage() {
           </div>
         </VFCard>
 
-        {/* Right Tabbed Detail Workspace (cards sit cleanly on the #C5D1E0 canvas) */}
+        {/* Right Tabbed Detail Workspace (cards sit cleanly on the #F5D5B8 canvas) */}
         <div className="flex-1 min-w-0 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pr-0.5">
           {activeTab === 'overview' && (
             isEditingStudent && studentFormData ? (

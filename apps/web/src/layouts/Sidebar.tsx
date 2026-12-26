@@ -404,7 +404,7 @@ export function Sidebar() {
           </button>
 
           {sidebarExpanded && isOpen && (
-            <div className="mt-1 mb-1.5 ml-1 p-1 rounded-[4px] border border-slate-300 bg-slate-100/90 flex flex-col gap-0.5">
+            <div className="mt-1 mb-1.5 ml-1 p-1 rounded-[4px] border border-orange-300 bg-orange-50/90 flex flex-col gap-0.5">
               {item.children.map((sub) => {
                 const SubIcon = sub.icon;
                 const active = isSubItemActive(sub);
