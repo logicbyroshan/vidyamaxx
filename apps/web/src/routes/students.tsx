@@ -1554,7 +1554,7 @@ function StudentsPage() {
           onOpenRoster={() => navigate({ to: '/students' })}
         />
       ) : activeStudentView === 'classes' ? (
-        <StudentClassSectionView students={currentEnrolledList} />
+        <StudentClassSectionView students={currentEnrolledList} onUpdated={() => void loadStudents()} />
       ) : activeStudentView === 'promotion' ? (
         <StudentPromotionView students={currentEnrolledList} onPromoted={() => void loadStudents()} />
       ) : activeStudentView === 'transfer' ? (

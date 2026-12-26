@@ -121,10 +121,10 @@ export function AttendanceOverviewView({
         />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
         {/* Left: Live Today's Register Table */}
         <VFCard
-          className="lg:col-span-2 min-h-0 h-full flex flex-col"
+          className="lg:col-span-8 min-h-0 h-full flex flex-col"
           title={hi ? 'आज का उपस्थिति रजिस्टर' : 'Today’s Register Snapshot'}
           actions={
             <VFButton size="sm" onClick={() => onNavigateView('students')}>
@@ -184,7 +184,7 @@ export function AttendanceOverviewView({
         </VFCard>
 
         {/* Right: Daily Breakdown + Staff/Leave Summary + Quick Actions */}
-        <div className="min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
           <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-3 space-y-3 overflow-y-auto no-scrollbar">
             <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-200 border border-slate-400 flex">
               {totalMarked > 0 && (
@@ -225,19 +225,28 @@ export function AttendanceOverviewView({
             </div>
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 flex flex-col gap-1.5">
+          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 grid grid-cols-2 gap-1.5">
             <VFButton size="sm" className="w-full justify-between" onClick={() => onNavigateView('students')}>
-              <span>{hi ? 'उपस्थिति दर्ज करें' : 'Mark Register'}</span>
+              <span>{hi ? 'छात्र रजिस्टर' : 'Students'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
+            </VFButton>
+            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('staff')}>
+              <span>{hi ? 'स्टाफ उपस्थिति' : 'Staff'}</span>
+              <Users className="h-3.5 w-3.5" />
             </VFButton>
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('notifications')}>
               <span>{hi ? 'अभिभावक अलर्ट' : 'Parent Alerts'}</span>
               <Bell className="h-3.5 w-3.5" />
             </VFButton>
-            {isAdminOrExec && (
+            {isAdminOrExec ? (
               <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('reports')}>
-                <span>{hi ? 'रिपोर्ट निर्यात' : 'Absence Reports'}</span>
+                <span>{hi ? 'रिपोर्ट' : 'Reports'}</span>
                 <FileSpreadsheet className="h-3.5 w-3.5" />
+              </VFButton>
+            ) : (
+              <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('student-leave')}>
+                <span>{hi ? 'अवकाश' : 'Leave'}</span>
+                <CalendarOff className="h-3.5 w-3.5" />
               </VFButton>
             )}
           </VFCard>

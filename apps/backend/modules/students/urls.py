@@ -18,6 +18,7 @@ from .alumni_self_service import (
 from .id_cards import StudentCards
 from .views import (
     GuardianListCreateView,
+    StudentAssignSectionView,
     StudentDetailView,
     StudentDocumentListCreateView,
     StudentDossierFieldListCreateView,
@@ -46,6 +47,7 @@ urlpatterns = [
     path("alumni/jobs/<uuid:job_id>/applications/", AlumniJobApplicationsView.as_view(), name="alumni-job-applications"),
     path("alumni/jobs/<uuid:job_id>/applications/<uuid:pk>/", AlumniJobApplicationStatusView.as_view(), name="alumni-job-application-status"),
     path("", StudentListCreateView.as_view(), name="student-list-create"),
+    path("assign-section/", StudentAssignSectionView.as_view(), name="student-assign-section"),
     path("dossier-fields/", StudentDossierFieldListCreateView.as_view(), name="student-dossier-fields"),
     path("<uuid:pk>/", StudentDetailView.as_view(), name="student-detail"),
     path("<uuid:pk>/promote/", StudentPromoteView.as_view(), name="student-promote"),

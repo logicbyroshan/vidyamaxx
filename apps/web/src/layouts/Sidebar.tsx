@@ -23,7 +23,6 @@ import {
   CalendarRange,
   CalendarOff,
   ChevronDown,
-  FileText,
   ListChecks,
   Contact,
   IdCard,
@@ -139,7 +138,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         children: [
           { id: 'stf-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/teachers', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'teachers' },
           { id: 'stf-registration', labelEn: 'Registration', labelHi: 'पंजीकरण', route: '/teachers', icon: UserPlus, moduleId: 'teachers' },
-          { id: 'stf-documents', labelEn: 'Documents', labelHi: 'दस्तावेज़', route: '/teachers', search: { view: 'documents' }, icon: FileText, moduleId: 'teachers' },
           { id: 'stf-leave', labelEn: 'Staff Leave', labelHi: 'अवकाश', route: '/leave', icon: CalendarOff, moduleId: 'leave' },
           { id: 'stf-salary', labelEn: 'Staff Salary', labelHi: 'वेतन', route: '/payroll', icon: Banknote, moduleId: 'payroll' },
           { id: 'stf-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/teachers', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'teachers' },

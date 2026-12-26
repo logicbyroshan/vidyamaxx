@@ -7,6 +7,7 @@ import {
   VFBadge,
   VFButton,
   VFCard,
+  VFDrawer,
   VFEmptyState,
   VFInput,
   VFLoadingTable,
@@ -21,9 +22,11 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
+  cn,
 } from '@vidyafloww/ui';
 import { escapeHtml } from '@vidyafloww/utils';
 import {
+  ArrowRightLeft,
   ArrowUpRight,
   Building2,
   Check,
@@ -32,6 +35,7 @@ import {
   FileSpreadsheet,
   GraduationCap,
   Layers,
+  Plus,
   Printer,
   RotateCcw,
   UserCheck,
@@ -66,7 +70,9 @@ export interface BasicStudentRow {
 interface AcademicSection {
   id: string;
   name: string;
+  code?: string;
   capacity?: number;
+  room_number?: string;
   student_count?: number;
 }
 
@@ -74,6 +80,7 @@ interface AcademicClassRow {
   id: string;
   name: string;
   code?: string;
+  numeric_grade?: number;
   numeric_order?: number;
   sections?: AcademicSection[];
 }
@@ -85,12 +92,34 @@ interface AcademicSessionRow {
   is_current?: boolean;
 }
 
-// 1. Class & Section Management
-export function StudentClassSectionView({ students }: { students: BasicStudentRow[] }) {
+// 1. Class & Section Management (Divide classes into sections & move students)
+export function StudentClassSectionView({
+  students,
+  onUpdated,
+}: {
+  students: BasicStudentRow[];
+  onUpdated?: () => void;
+}) {
   const navigate = useNavigate();
   const { lang } = useTranslation();
   const hi = lang === 'hi';
-  const [search, setSearch] = React.useState('');
+
+  const [classSearch, setClassSearch] = React.useState('');
+  const [studentSearch, setStudentSearch] = React.useState('');
+  const [filterClassId, setFilterClassId] = React.useState<string>('');
+  const [filterSectionId, setFilterSectionId] = React.useState<string>('');
+  const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
+  const [targetClassId, setTargetClassId] = React.useState('');
+  const [targetSectionId, setTargetSectionId] = React.useState('');
+  const [moveReason, setMoveReason] = React.useState('');
+  const [moving, setMoving] = React.useState(false);
+
+  const [addSectionOpen, setAddSectionOpen] = React.useState(false);
+  const [newSecClassId, setNewSecClassId] = React.useState('');
+  const [newSecName, setNewSecName] = React.useState('');
+  const [newSecCapacity, setNewSecCapacity] = React.useState('40');
+  const [newSecRoom, setNewSecRoom] = React.useState('');
+  const [creatingSec, setCreatingSec] = React.useState(false);
 
   const classesQuery = useQuery({
     queryKey: ['students-classes-sections'],
@@ -103,109 +132,595 @@ export function StudentClassSectionView({ students }: { students: BasicStudentRo
   const classes = classesQuery.data ?? [];
   const totalSections = classes.reduce((sum, c) => sum + (c.sections?.length ?? 0), 0);
 
-  const countFor = (className: string, sectionName?: string) => {
-    const clsNorm = className.replace(/^class\s*/i, '').trim().toLowerCase();
-    return students.filter((s) => {
-      const sCls = String(s.class || '').replace(/^class\s*/i, '').trim().toLowerCase();
-      if (sCls !== clsNorm) return false;
-      if (sectionName) return String(s.section || '').trim().toLowerCase() === sectionName.trim().toLowerCase();
-      return true;
-    }).length;
+  const normClass = (val: string) => String(val || '').replace(/^class\s*/i, '').trim().toLowerCase();
+
+  const matchesClassSection = (student: BasicStudentRow, cls: AcademicClassRow, sec?: AcademicSection | null) => {
+    const sCls = normClass(student.class);
+    const cName = normClass(cls.name);
+    const cNum = cls.numeric_grade != null ? String(cls.numeric_grade) : '';
+    const classMatches = sCls === cName || (Boolean(cNum) && (sCls === cNum || sCls.startsWith(`${cNum} `)));
+    if (!classMatches) return false;
+    if (sec) {
+      return String(student.section || '').trim().toLowerCase() === sec.name.trim().toLowerCase();
+    }
+    return true;
   };
 
-  const filtered = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
+  const activeStudents = React.useMemo(
+    () => students.filter((s) => String(s.status || '').toLowerCase() === 'active'),
+    [students]
+  );
+
+  const countFor = (cls: AcademicClassRow, sec?: AcademicSection) =>
+    activeStudents.filter((s) => matchesClassSection(s, cls, sec)).length;
+
+  const filteredClasses = React.useMemo(() => {
+    const q = classSearch.trim().toLowerCase();
     if (!q) return classes;
     return classes.filter(
       (c) =>
         c.name.toLowerCase().includes(q) ||
         (c.sections ?? []).some((sec) => sec.name.toLowerCase().includes(q))
     );
-  }, [classes, search]);
+  }, [classes, classSearch]);
+
+  const activeFilterClass = classes.find((c) => c.id === filterClassId) || null;
+  const activeFilterSection = activeFilterClass?.sections?.find((sec) => sec.id === filterSectionId) || null;
+
+  const filteredStudents = React.useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    return activeStudents.filter((s) => {
+      if (activeFilterClass && !matchesClassSection(s, activeFilterClass, activeFilterSection)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        s.name.toLowerCase().includes(q) ||
+        s.admNo.toLowerCase().includes(q) ||
+        `${s.class}-${s.section || ''}`.toLowerCase().includes(q)
+      );
+    });
+  }, [activeStudents, activeFilterClass, activeFilterSection, studentSearch]);
+
+  const targetClass = classes.find((c) => c.id === targetClassId) || null;
+  const targetSections = targetClass?.sections ?? [];
+
+  React.useEffect(() => {
+    if (targetClass && !targetSections.some((sec) => sec.id === targetSectionId)) {
+      setTargetSectionId(targetSections[0]?.id || '');
+    } else if (!targetClass) {
+      setTargetSectionId('');
+    }
+  }, [targetClass, targetSections, targetSectionId]);
+
+  const visibleIds = filteredStudents.map((s) => s.id);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+
+  const toggleAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
+  const toggleOne = (id: string) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const openAddSection = (classId?: string) => {
+    setNewSecClassId(classId || activeFilterClass?.id || classes[0]?.id || '');
+    setNewSecName('');
+    setNewSecCapacity('40');
+    setNewSecRoom('');
+    setAddSectionOpen(true);
+  };
+
+  const handleCreateSection = async () => {
+    const cls = classes.find((c) => c.id === newSecClassId);
+    const trimmedName = newSecName.trim().toUpperCase();
+    if (!cls || !trimmedName) {
+      showErrorModal({
+        title: hi ? 'जानकारी अधूरी है' : 'Missing Details',
+        description: hi ? 'कृपया कक्षा और अनुभाग का नाम दर्ज करें।' : 'Select a class and enter a section name (e.g. A, B, C).',
+      });
+      return;
+    }
+
+    const gradeNum = cls.numeric_grade ?? (normClass(cls.name) || cls.code || 'CLS');
+    const code = `${gradeNum}-${trimmedName}`.slice(0, 40);
+    setCreatingSec(true);
+    try {
+      await apiClient.post(API_ENDPOINTS.ACADEMICS.SECTIONS, {
+        grade_class: cls.id,
+        name: trimmedName,
+        code,
+        capacity: Math.max(1, Number(newSecCapacity) || 40),
+        room_number: newSecRoom.trim(),
+      });
+      setAddSectionOpen(false);
+      await classesQuery.refetch();
+      showCompletionModal({
+        title: hi ? 'नया अनुभाग जोड़ा गया' : 'Section Created',
+        description: hi
+          ? `${cls.name} में अनुभाग ${trimmedName} सफलतापूर्वक बन गया।`
+          : `Section ${trimmedName} has been added to ${cls.name}.`,
+        details: [
+          { label: hi ? 'कक्षा' : 'Class', value: cls.name },
+          { label: hi ? 'अनुभाग' : 'Section', value: trimmedName, mono: true },
+          { label: hi ? 'क्षमता' : 'Capacity', value: String(Math.max(1, Number(newSecCapacity) || 40)), mono: true },
+        ],
+      });
+    } catch (err) {
+      showErrorModal({
+        title: hi ? 'अनुभाग नहीं बन सका' : 'Could Not Create Section',
+        description: err instanceof Error ? err.message : 'Section may already exist for this class.',
+      });
+    } finally {
+      setCreatingSec(false);
+    }
+  };
+
+  const handleMoveStudents = async () => {
+    if (selectedIds.length === 0 || !targetClass) {
+      showErrorModal({
+        title: hi ? 'चयन अधूरा है' : 'Selection Required',
+        description: hi
+          ? 'कृपया स्थानांतरण हेतु कम से कम एक छात्र और लक्ष्य कक्षा चुनें।'
+          : 'Select at least one student and a target class to move them into.',
+      });
+      return;
+    }
+
+    const targetSecObj = targetSections.find((sec) => sec.id === targetSectionId) || null;
+    const targetLabel = targetSecObj ? `${targetClass.name} · Section ${targetSecObj.name}` : targetClass.name;
+
+    const ok = await confirmAction({
+      title: hi ? 'छात्रों को नई कक्षा / अनुभाग में भेजें?' : 'Move Selected Students?',
+      description: hi
+        ? `${selectedIds.length} छात्र को ${targetLabel} में स्थानांतरित किया जाएगा।`
+        : `Move ${selectedIds.length} student(s) into ${targetLabel}. Their active enrollment and history will stay updated.`,
+      confirmLabel: hi ? 'स्थानांतरित करें' : 'Move Students',
+      cancelLabel: hi ? 'रद्द करें' : 'Cancel',
+      variant: 'warning',
+      details: [
+        { label: hi ? 'छात्र संख्या' : 'Students', value: String(selectedIds.length), mono: true },
+        { label: hi ? 'लक्ष्य' : 'Destination', value: targetLabel },
+      ],
+    });
+    if (!ok) return;
+
+    setMoving(true);
+    try {
+      const res = await apiClient.post(API_ENDPOINTS.STUDENTS.ASSIGN_SECTION, {
+        student_ids: selectedIds,
+        target_grade_class_id: targetClass.id,
+        target_section_id: targetSecObj?.id || null,
+        reason: moveReason.trim(),
+      });
+      const payload = res?.data?.data ?? res?.data ?? {};
+      const movedCount = Number(payload.moved_count ?? selectedIds.length);
+      const skippedCount = Number(payload.skipped_count ?? 0);
+
+      setSelectedIds([]);
+      setMoveReason('');
+      await classesQuery.refetch();
+      onUpdated?.();
+
+      showCompletionModal({
+        title: hi ? 'छात्र स्थानांतरण पूर्ण' : 'Students Moved',
+        description:
+          skippedCount > 0
+            ? hi
+              ? `${movedCount} छात्र स्थानांतरित हुए, ${skippedCount} पहले से इसी अनुभाग में थे।`
+              : `Moved ${movedCount} student(s) to ${targetLabel}. ${skippedCount} were already in that section.`
+            : hi
+            ? `${movedCount} छात्र सफलतापूर्वक ${targetLabel} में भेजे गए।`
+            : `Successfully moved ${movedCount} student(s) into ${targetLabel}.`,
+        details: [
+          { label: hi ? 'स्थानांतरित' : 'Moved', value: String(movedCount), mono: true },
+          { label: hi ? 'लक्ष्य' : 'Target', value: targetLabel },
+        ],
+      });
+    } catch (err) {
+      showErrorModal({
+        title: hi ? 'स्थानांतरण विफल' : 'Move Failed',
+        description: err instanceof Error ? err.message : 'Unable to move selected students.',
+      });
+    } finally {
+      setMoving(false);
+    }
+  };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
         <VFStatCard title={hi ? 'कुल कक्षाएँ' : 'Total Classes'} value={String(classes.length)} accentColor="blue" icon={<Layers className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'कुल अनुभाग' : 'Total Sections'} value={String(totalSections)} accentColor="indigo" icon={<Building2 className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'नामांकित छात्र' : 'Enrolled Students'} value={String(students.length)} accentColor="emerald" icon={<Users className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'सक्रिय छात्र' : 'Active Students'} value={String(activeStudents.length)} accentColor="emerald" icon={<Users className="h-[18px] w-[18px]" />} />
         <VFStatCard
           title={hi ? 'औसत / अनुभाग' : 'Avg per Section'}
-          value={totalSections > 0 ? String(Math.round(students.length / totalSections)) : '0'}
+          value={totalSections > 0 ? String(Math.round(activeStudents.length / totalSections)) : '0'}
           accentColor="amber"
           icon={<GraduationCap className="h-[18px] w-[18px]" />}
         />
       </div>
 
-      <VFPageToolbar>
-        <VFSearchBar
-          value={search}
-          onChange={setSearch}
-          onSearch={setSearch}
-          placeholder={hi ? 'कक्षा या अनुभाग खोजें...' : 'Search class or section...'}
-          className="w-60 sm:w-72"
-        />
-        <VFButton
-          size="sm"
-          variant="outline"
-          leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
-          onClick={() => navigate({ to: '/academics' })}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+        {/* Left: Divide Classes & Filter by Section */}
+        <VFCard
+          className="lg:col-span-4 min-h-0 h-full flex flex-col"
+          title={hi ? 'कक्षाएँ एवं अनुभाग' : 'Classes & Sections'}
+          actions={
+            <div className="flex items-center gap-1.5">
+              <VFButton size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => openAddSection()}>
+                {hi ? 'अनुभाग जोड़ें' : 'Add Section'}
+              </VFButton>
+            </div>
+          }
+          bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
         >
-          {hi ? 'अकादमिक में संरचना संपादित करें' : 'Manage Structure in Academics'}
-        </VFButton>
-      </VFPageToolbar>
-
-      <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
-        {classesQuery.isPending ? (
-          <div className="p-4">
-            <VFLoadingTable rows={5} cols={4} />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-8">
-            <VFEmptyState
-              title={hi ? 'कोई कक्षा रिकॉर्ड नहीं मिला' : 'No classes found'}
-              description={hi ? 'अकादमिक मॉड्यूल में कक्षाएँ व अनुभाग जोड़ें।' : 'Add classes and sections from the Academics workspace.'}
+          <div className="p-2.5 border-b border-border flex items-center gap-2 shrink-0 bg-muted/20">
+            <VFSearchBar
+              value={classSearch}
+              onChange={setClassSearch}
+              onSearch={setClassSearch}
+              placeholder={hi ? 'कक्षा खोजें...' : 'Filter classes...'}
+              className="flex-1 min-w-0"
             />
+            {filterClassId && (
+              <VFButton
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setFilterClassId('');
+                  setFilterSectionId('');
+                  setSelectedIds([]);
+                }}
+              >
+                {hi ? 'सभी' : 'All'}
+              </VFButton>
+            )}
           </div>
-        ) : (
-          <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
-            <VFTableHead>
-              <VFTableRow>
-                <VFTableHeaderCell sticky>{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'अनुभाग (छात्र संख्या)' : 'Sections & Strength'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'कुल अनुभाग' : 'Sections'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'कुल छात्र' : 'Students'}</VFTableHeaderCell>
-              </VFTableRow>
-            </VFTableHead>
-            <VFTableBody>
-              {filtered.map((cls) => {
+
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-border">
+            {classesQuery.isPending ? (
+              <div className="p-3">
+                <VFLoadingTable rows={5} cols={2} />
+              </div>
+            ) : filteredClasses.length === 0 ? (
+              <div className="p-6">
+                <VFEmptyState
+                  compact
+                  title={hi ? 'कोई कक्षा नहीं मिली' : 'No classes found'}
+                  description={hi ? 'अकादमिक मॉड्यूल में कक्षाएँ जोड़ें।' : 'Add classes in Academics first.'}
+                  primaryAction={{
+                    label: hi ? 'अकादमिक खोलें' : 'Open Academics',
+                    onClick: () => navigate({ to: '/academics' }),
+                  }}
+                />
+              </div>
+            ) : (
+              filteredClasses.map((cls) => {
                 const secs = cls.sections ?? [];
-                const total = countFor(cls.name);
+                const totalClsCount = countFor(cls);
+                const isClassSelected = filterClassId === cls.id && !filterSectionId;
                 return (
-                  <VFTableRow key={cls.id}>
-                    <VFTableCell className="font-bold text-slate-950">{cls.name}</VFTableCell>
-                    <VFTableCell>
-                      {secs.length === 0 ? (
-                        <span className="text-xs text-slate-500">—</span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5">
-                          {secs.map((sec) => (
-                            <VFBadge key={sec.id} variant="outline" className="font-mono text-[11px]">
-                              {sec.name}: {sec.student_count ?? countFor(cls.name, sec.name)}
-                            </VFBadge>
-                          ))}
-                        </div>
-                      )}
-                    </VFTableCell>
-                    <VFTableCell align="center" className="font-mono font-bold text-slate-800">{secs.length}</VFTableCell>
-                    <VFTableCell align="center" className="font-mono font-bold text-emerald-800">{total}</VFTableCell>
-                  </VFTableRow>
+                  <div
+                    key={cls.id}
+                    className={cn(
+                      'p-2.5 transition-colors',
+                      filterClassId === cls.id ? 'bg-orange-50/60' : 'bg-white hover:bg-muted/25'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilterClassId(cls.id);
+                          setFilterSectionId('');
+                          setSelectedIds([]);
+                        }}
+                        className={cn(
+                          'flex items-center gap-2 text-left rounded-[4px] px-1.5 py-0.5 transition-colors',
+                          isClassSelected
+                            ? 'bg-slate-900 text-white font-bold'
+                            : 'text-slate-950 font-bold hover:bg-muted'
+                        )}
+                      >
+                        <span className="text-[13px]">{cls.name}</span>
+                        <span
+                          className={cn(
+                            'font-mono text-[11px] px-1.5 rounded-[3px]',
+                            isClassSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700 border border-border/50'
+                          )}
+                        >
+                          {totalClsCount}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        title={hi ? `${cls.name} में नया अनुभाग जोड़ें` : `Add section to ${cls.name}`}
+                        onClick={() => openAddSection(cls.id)}
+                        className="h-6 px-2 rounded-[4px] border border-border bg-white text-[11px] font-bold text-slate-800 hover:bg-slate-900 hover:text-white inline-flex items-center gap-1 transition-colors"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>{hi ? 'अनुभाग' : 'Sec'}</span>
+                      </button>
+                    </div>
+
+                    {secs.length === 0 ? (
+                      <p className="text-[11px] text-slate-500 pl-1.5">
+                        {hi ? 'कोई अनुभाग नहीं — जोड़ने के लिए + Sec दबाएँ।' : 'No sections yet — click + Sec to divide this class.'}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5 pl-1">
+                        {secs.map((sec) => {
+                          const secCount = countFor(cls, sec);
+                          const isSecActive = filterClassId === cls.id && filterSectionId === sec.id;
+                          return (
+                            <button
+                              key={sec.id}
+                              type="button"
+                              onClick={() => {
+                                setFilterClassId(cls.id);
+                                setFilterSectionId(sec.id);
+                                setSelectedIds([]);
+                              }}
+                              className={cn(
+                                'px-2 py-1 rounded-[4px] border text-[11px] font-bold font-mono inline-flex items-center gap-1.5 transition-colors',
+                                isSecActive
+                                  ? 'bg-orange-600 text-white border-orange-700'
+                                  : 'bg-white text-slate-900 border-border hover:border-slate-900 hover:bg-slate-50'
+                              )}
+                            >
+                              <span>Sec {sec.name}</span>
+                              <span
+                                className={cn(
+                                  'px-1 rounded-[2px] text-[10px]',
+                                  isSecActive ? 'bg-white/25 text-white' : 'bg-muted text-slate-700'
+                                )}
+                              >
+                                {secCount}/{sec.capacity ?? 40}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
-              })}
-            </VFTableBody>
-          </VFTable>
-        )}
-      </VFCard>
+              })
+            )}
+          </div>
+        </VFCard>
+
+        {/* Right: Select & Move Students Between Classes / Sections */}
+        <VFCard
+          className="lg:col-span-8 min-h-0 h-full flex flex-col"
+          title={
+            activeFilterClass
+              ? activeFilterSection
+                ? `${activeFilterClass.name} — Section ${activeFilterSection.name} (${filteredStudents.length})`
+                : `${activeFilterClass.name} (${filteredStudents.length})`
+              : hi
+              ? `सभी सक्रिय छात्र (${filteredStudents.length})`
+              : `All Active Students (${filteredStudents.length})`
+          }
+          actions={
+            <div className="flex items-center gap-2">
+              {selectedIds.length > 0 && (
+                <VFBadge variant="warning" className="font-mono">
+                  {selectedIds.length} {hi ? 'चयनित' : 'selected'}
+                </VFBadge>
+              )}
+              <VFButton
+                size="sm"
+                variant="outline"
+                leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
+                onClick={() => navigate({ to: '/academics' })}
+              >
+                {hi ? 'अकादमिक' : 'Academics'}
+              </VFButton>
+            </div>
+          }
+          bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
+        >
+          <div className="p-2.5 border-b border-border flex items-center justify-between gap-2 shrink-0 bg-muted/20 flex-wrap">
+            <VFSearchBar
+              value={studentSearch}
+              onChange={setStudentSearch}
+              onSearch={setStudentSearch}
+              placeholder={hi ? 'छात्र नाम या प्रवेश क्र. खोजें...' : 'Search student name or Adm No...'}
+              className="w-60 sm:w-72"
+            />
+            <span className="text-xs font-semibold text-slate-600">
+              {hi
+                ? 'छात्रों को चुनें और नीचे नई कक्षा/अनुभाग में भेजें।'
+                : 'Tick students below and move them to any class & section.'}
+            </span>
+          </div>
+
+          {filteredStudents.length === 0 ? (
+            <div className="p-8 flex-1 flex items-center justify-center">
+              <VFEmptyState
+                compact
+                title={hi ? 'इस अनुभाग में कोई छात्र नहीं है' : 'No students in this selection'}
+                description={
+                  hi
+                    ? 'बाईं ओर कोई अन्य कक्षा चुनें या अन्य छात्रों को इस अनुभाग में स्थानांतरित करें।'
+                    : 'Pick another class/section on the left or clear the filter to move students here.'
+                }
+              />
+            </div>
+          ) : (
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell width="44px" align="center" sticky>
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleAllVisible}
+                      aria-label="Select all students"
+                      className="h-4 w-4 rounded-[3px] border border-border accent-orange-600 cursor-pointer align-middle"
+                    />
+                  </VFTableHeaderCell>
+                  <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'वर्तमान कक्षा' : 'Current'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {filteredStudents.map((s) => {
+                  const checked = selectedIds.includes(s.id);
+                  return (
+                    <VFTableRow
+                      key={s.id}
+                      className={cn('cursor-pointer', checked && 'bg-orange-50/70')}
+                      onClick={() => toggleOne(s.id)}
+                    >
+                      <VFTableCell align="center" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleOne(s.id)}
+                          aria-label={`Select ${s.name}`}
+                          className="h-4 w-4 rounded-[3px] border border-border accent-orange-600 cursor-pointer align-middle"
+                        />
+                      </VFTableCell>
+                      <VFTableCell align="center">
+                        <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
+                      </VFTableCell>
+                      <VFTableCell>
+                        <p className="font-bold text-slate-950 truncate">{s.name}</p>
+                        <p className="text-[11px] text-slate-600 truncate">{s.guardian || '—'}</p>
+                      </VFTableCell>
+                      <VFTableCell className="font-mono text-xs text-slate-800">{s.admNo}</VFTableCell>
+                      <VFTableCell align="center">
+                        <VFBadge variant="outline" className="font-mono">
+                          {s.class}{s.section ? `-${s.section}` : ''}
+                        </VFBadge>
+                      </VFTableCell>
+                      <VFTableCell align="center" className="font-mono text-slate-800">{s.roll ?? '—'}</VFTableCell>
+                    </VFTableRow>
+                  );
+                })}
+              </VFTableBody>
+            </VFTable>
+          )}
+
+          {/* Bottom Move Action Bar */}
+          <div className="p-2.5 border-t border-border bg-slate-50 shrink-0 flex flex-wrap items-center gap-2">
+            <div className="w-40">
+              <VFSelect
+                size="sm"
+                value={targetClassId}
+                onChange={(e) => setTargetClassId(String(e.target.value))}
+                options={[
+                  { value: '', label: hi ? 'लक्ष्य कक्षा चुनें' : 'Target Class' },
+                  ...classes.map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+            </div>
+            <div className="w-36">
+              <VFSelect
+                size="sm"
+                disabled={!targetClass}
+                value={targetSectionId}
+                onChange={(e) => setTargetSectionId(String(e.target.value))}
+                options={
+                  targetSections.length === 0
+                    ? [{ value: '', label: hi ? 'कोई अनुभाग नहीं' : 'No Section' }]
+                    : [
+                        ...targetSections.map((sec) => ({
+                          value: sec.id,
+                          label: `Section ${sec.name}`,
+                        })),
+                      ]
+                }
+              />
+            </div>
+            <div className="flex-1 min-w-[160px]">
+              <VFInput
+                value={moveReason}
+                onChange={(e) => setMoveReason(e.target.value)}
+                placeholder={hi ? 'कारण / टिप्पणी (वैकल्पिक)...' : 'Reason / note (optional)...'}
+                className="h-8 text-xs"
+              />
+            </div>
+            <VFButton
+              size="sm"
+              disabled={selectedIds.length === 0 || !targetClassId}
+              isLoading={moving}
+              leftIcon={<ArrowRightLeft className="h-3.5 w-3.5" />}
+              onClick={() => void handleMoveStudents()}
+            >
+              {hi
+                ? `स्थानांतरित करें (${selectedIds.length})`
+                : `Move Selected (${selectedIds.length})`}
+            </VFButton>
+          </div>
+        </VFCard>
+      </div>
+
+      {/* Add Section Drawer */}
+      <VFDrawer
+        isOpen={addSectionOpen}
+        onClose={() => setAddSectionOpen(false)}
+        title={hi ? 'नया अनुभाग जोड़ें' : 'Divide Class — Add Section'}
+        description={
+          hi
+            ? 'किसी कक्षा में नया अनुभाग (जैसे A, B, C, D) बनाएँ ताकि छात्र बाँटे जा सकें।'
+            : 'Create a new section (e.g. A, B, C, D) to divide students within a class.'
+        }
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton size="sm" variant="outline" onClick={() => setAddSectionOpen(false)}>
+              {hi ? 'रद्द करें' : 'Cancel'}
+            </VFButton>
+            <VFButton
+              size="sm"
+              isLoading={creatingSec}
+              disabled={!newSecClassId || !newSecName.trim()}
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => void handleCreateSection()}
+            >
+              {hi ? 'अनुभाग बनाएँ' : 'Create Section'}
+            </VFButton>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <VFSelect
+            label={hi ? 'कक्षा' : 'Class'}
+            value={newSecClassId}
+            onChange={(e) => setNewSecClassId(String(e.target.value))}
+            options={classes.map((c) => ({ value: c.id, label: c.name }))}
+          />
+          <VFInput
+            label={hi ? 'अनुभाग का नाम' : 'Section Name'}
+            value={newSecName}
+            onChange={(e) => setNewSecName(e.target.value)}
+            placeholder="e.g. C or Rose"
+          />
+          <VFInput
+            label={hi ? 'अधिकतम क्षमता' : 'Capacity'}
+            type="number"
+            min={1}
+            max={200}
+            value={newSecCapacity}
+            onChange={(e) => setNewSecCapacity(e.target.value)}
+          />
+          <VFInput
+            label={hi ? 'कक्ष संख्या (वैकल्पिक)' : 'Room Number (Optional)'}
+            value={newSecRoom}
+            onChange={(e) => setNewSecRoom(e.target.value)}
+            placeholder="e.g. Room 204"
+          />
+        </div>
+      </VFDrawer>
     </div>
   );
 }

@@ -2,7 +2,6 @@ import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { StaffOverviewView } from '../components/staff/StaffOverviewView';
 import {
-  StaffDocumentsView,
   StaffReportsView,
   StaffRoleAccessView,
 } from '../components/staff/StaffSubViews';
@@ -872,8 +871,6 @@ function StaffPage() {
           staff={staffList}
           onOpenDirectory={() => navigate({ to: '/teachers' })}
         />
-      ) : activeStaffView === 'documents' ? (
-        <StaffDocumentsView staff={staffList} />
       ) : activeStaffView === 'reports' ? (
         <StaffReportsView staff={staffList} />
       ) : activeStaffView === 'roles' ? (
