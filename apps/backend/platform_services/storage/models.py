@@ -33,6 +33,30 @@ class StoredFile(TenantScopedModel):
     sha256_checksum = models.CharField(max_length=64, db_index=True)
     visibility = models.CharField(max_length=20, choices=Visibility.choices, default=Visibility.SCHOOL)
     category = models.CharField(max_length=30, choices=Category.choices, default=Category.DOCUMENT)
+    title = models.CharField(max_length=255, blank=True, default="")
+    document_category = models.CharField(max_length=80, blank=True, default="")
+    is_confidential = models.BooleanField(default=False)
+    student = models.ForeignKey(
+        "students.Student",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="stored_documents",
+    )
+    staff_profile = models.ForeignKey(
+        "hr.StaffProfile",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="stored_documents",
+    )
+    applicant = models.ForeignKey(
+        "admissions.AdmissionApplication",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="stored_documents",
+    )
     uploaded_by_id = models.UUIDField(null=True, blank=True)
     retention_until = models.DateField(null=True, blank=True)
 

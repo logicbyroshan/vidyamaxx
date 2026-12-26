@@ -38,7 +38,7 @@ class InAppNotification(TenantScopedModel):
 class NotificationConsentPreference(TenantScopedModel):
     """
     Per-user notification channel opt-in/opt-out preferences scoped to (school, branch, user).
-    SMS and WhatsApp require explicit opt-in (default False).
+    SMS, WhatsApp, and Push require explicit opt-in (default False).
     """
 
     user = models.ForeignKey(
@@ -50,6 +50,7 @@ class NotificationConsentPreference(TenantScopedModel):
     email_enabled = models.BooleanField(default=True)
     sms_enabled = models.BooleanField(default=False)
     whatsapp_enabled = models.BooleanField(default=False)
+    push_enabled = models.BooleanField(default=False)
     reminders_enabled = models.BooleanField(default=True)
     quiet_hours_start = models.CharField(max_length=5, blank=True, default="")
     quiet_hours_end = models.CharField(max_length=5, blank=True, default="")
@@ -89,6 +90,7 @@ class NotificationDeliveryAttempt(TenantScopedModel):
         IN_APP = "in_app", "In-App"
         EMAIL = "email", "Email"
         SMS = "sms", "SMS"
+        PUSH = "push", "Push"
         WHATSAPP = "whatsapp", "WhatsApp"
 
     class Category(models.TextChoices):

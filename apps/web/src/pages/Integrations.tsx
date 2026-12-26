@@ -26,19 +26,24 @@ import {
 } from '@vidyafloww/ui';
 import {
   Activity,
+  Bell,
   CheckCircle2,
   CreditCard,
   Fingerprint,
   FlaskConical,
   Lock,
+  Mail,
+  MessageSquare,
   RefreshCw,
   Server,
   ShieldCheck,
+  Smartphone,
 } from 'lucide-react';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { PaymentSandboxPanel } from './integrations/PaymentSandboxPanel';
 import { RazorpayTestCheckoutPanel } from './integrations/RazorpayTestCheckoutPanel';
+import type { ChannelReadinessEntry, ChannelStatusPayload, NotificationChannel } from './communication/types';
 
 interface SchoolProfile {
   id: string;
@@ -160,6 +165,18 @@ export default function Integrations() {
     },
   });
 
+  const channelStatusQuery = useQuery({
+    queryKey: ['integrations-channel-status', schoolId, membership?.id, branch],
+    enabled: Boolean(schoolId),
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const res = await apiClient.get<ChannelStatusPayload>('/api/v1/notifications/channel-status/', {
+        signal,
+      });
+      return res.data.channels;
+    },
+  });
+
   const currencyFmt = React.useMemo(
     () =>
       new Intl.NumberFormat(hi ? 'hi-IN' : 'en-IN', {
@@ -272,13 +289,17 @@ export default function Integrations() {
   }, [biometricRecords]);
 
   const isRefreshing =
-    schoolQuery.isFetching || invoicesQuery.isFetching || attendanceQuery.isFetching;
+    schoolQuery.isFetching ||
+    invoicesQuery.isFetching ||
+    attendanceQuery.isFetching ||
+    channelStatusQuery.isFetching;
 
   const handleRefreshAll = React.useCallback(() => {
     void schoolQuery.refetch();
     void invoicesQuery.refetch();
     void attendanceQuery.refetch();
-  }, [schoolQuery, invoicesQuery, attendanceQuery]);
+    void channelStatusQuery.refetch();
+  }, [schoolQuery, invoicesQuery, attendanceQuery, channelStatusQuery]);
 
   const school = schoolQuery.data;
 
@@ -479,6 +500,132 @@ export default function Integrations() {
         </VFCardContent>
       </VFCard>
       </div>
+
+      <VFCard className="rounded-[4px]">
+        <VFCardHeader className="border-b border-border/70 pb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-[4px] border border-orange-200 bg-orange-50 text-primary">
+                <MessageSquare className="h-5 w-5" />
+              </div>
+              <div>
+                <VFCardTitle>
+                  {hi ? 'संदेश व सूचना माध्यम (Messaging & Notification Channels)' : 'Messaging & Notification Channels'}
+                </VFCardTitle>
+                <VFCardDescription>
+                  {hi
+                    ? 'Email SMTP, SMS TRAI DLT, Push, WhatsApp Cloud API व इन-ऐप की गैर-गोपनीय तैयारी और सैंडबॉक्स सूचना'
+                    : 'Non-secret server configuration readiness & test-sandbox status for Email SMTP, SMS TRAI DLT, Push, and WhatsApp Cloud API'}
+                </VFCardDescription>
+              </div>
+            </div>
+            <a
+              href="/communication"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-xs font-semibold text-foreground transition-colors"
+            >
+              <FlaskConical className="h-3.5 w-3.5 text-primary" />
+              {hi ? 'डिलीवरी सैंडबॉक्स खोलें' : 'Open Delivery Sandbox'}
+            </a>
+          </div>
+        </VFCardHeader>
+        <VFCardContent className="space-y-4 pt-4 text-sm">
+          <div className="flex items-start gap-2.5 rounded-[4px] border border-sky-200 bg-sky-50/70 px-3 py-2.5 text-xs text-sky-900">
+            <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
+            <span>
+              {hi
+                ? 'टेस्ट-सैंडबॉक्स सूचना: जब तक सर्वर एनवायरनमेंट में प्रदाता क्रेडेंशियल और लाइव फ़्लैग सेट नहीं किए जाते, SMS, ईमेल, पुश और WhatsApp अलर्ट केवल सहमति-आधारित स्थानीय सैंडबॉक्स में चलते हैं।'
+                : 'Test-Sandbox Notice: Unless server provider credentials and explicit live/allowlist flags are configured, SMS, Email, Push, and WhatsApp run in consent-gated local sandbox mode and never dispatch live messages.'}
+            </span>
+          </div>
+
+          {channelStatusQuery.isPending ? (
+            <p className="text-xs text-muted-foreground">
+              {hi ? 'माध्यम स्थिति लोड हो रही है...' : 'Loading channel readiness status...'}
+            </p>
+          ) : channelStatusQuery.isError ? (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {hi
+                ? 'माध्यम स्थिति लोड नहीं हो सकी। सुनिश्चित करें कि आपके पास संचार देखने की अनुमति है।'
+                : 'Unable to load messaging channel status. Verify communication permissions.'}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+              {(
+                [
+                  {
+                    key: 'email' as NotificationChannel,
+                    title: hi ? 'ईमेल (SMTP)' : 'Email SMTP',
+                    icon: <Mail className="h-4 w-4 text-blue-700" />,
+                  },
+                  {
+                    key: 'sms' as NotificationChannel,
+                    title: hi ? 'SMS (TRAI DLT)' : 'SMS TRAI DLT',
+                    icon: <Smartphone className="h-4 w-4 text-emerald-700" />,
+                  },
+                  {
+                    key: 'push' as NotificationChannel,
+                    title: hi ? 'पुश अलर्ट' : 'Push Notifications',
+                    icon: <Bell className="h-4 w-4 text-amber-700" />,
+                  },
+                  {
+                    key: 'whatsapp' as NotificationChannel,
+                    title: 'WhatsApp Cloud API',
+                    icon: <MessageSquare className="h-4 w-4 text-emerald-700" />,
+                  },
+                ] as const
+              ).map(({ key, title, icon }) => {
+                const entry: ChannelReadinessEntry | undefined = channelStatusQuery.data?.[key];
+                const badgeVariant = !entry
+                  ? 'default'
+                  : entry.ready || entry.mode === 'live' || entry.mode === 'live_smtp'
+                    ? 'success'
+                    : entry.mode === 'test_transport'
+                      ? 'info'
+                      : entry.mode === 'unconfigured'
+                        ? 'danger'
+                        : 'warning';
+                const statusText = !entry
+                  ? '—'
+                  : entry.ready || entry.mode === 'live' || entry.mode === 'live_smtp'
+                    ? hi ? 'सक्रिय' : 'Configured & Ready'
+                    : entry.mode === 'test_transport'
+                      ? hi ? 'टेस्ट ट्रांसपोर्ट' : 'Allowlisted Test Mode'
+                      : entry.mode === 'unconfigured'
+                        ? hi ? 'अकॉन्फ़िगर्ड' : 'Unconfigured'
+                        : hi ? 'लोकल सैंडबॉक्स' : 'Local Sandbox';
+                return (
+                  <div
+                    key={key}
+                    className="rounded-[4px] border border-border bg-muted/20 p-3 space-y-2 flex flex-col justify-between"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-xs text-foreground">
+                          {icon}
+                          {title}
+                        </span>
+                        <VFBadge variant={badgeVariant}>{statusText}</VFBadge>
+                      </div>
+                      <p className="text-[11px] font-mono text-muted-foreground">
+                        {entry?.provider || '—'} · {entry?.configured ? (hi ? 'क्रेडेंशियल सेट' : 'Credentials Present') : (hi ? 'क्रेडेंशियल अनुपस्थित' : 'Credentials Missing')}
+                      </p>
+                    </div>
+                    {entry?.environment_blocker ? (
+                      <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-[4px] p-2">
+                        {entry.environment_blocker}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-emerald-700">
+                        {hi ? 'प्रदाता डिलीवरी के लिए तैयार है।' : 'Provider ready for dispatch.'}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </VFCardContent>
+      </VFCard>
     </div>
   );
 

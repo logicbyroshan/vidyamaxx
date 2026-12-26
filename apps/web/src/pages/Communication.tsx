@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { BellRing, Megaphone, Plus } from 'lucide-react';
+import { BellRing, Megaphone, Plus, ShieldCheck } from 'lucide-react';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import {
@@ -22,6 +22,7 @@ import {
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { DeliverySandboxPanel } from './communication/DeliverySandboxPanel';
+import { NotificationConsentPanel } from './communication/NotificationConsentPanel';
 import { formatCommunicationApiError } from './communication/types';
 
 const path = '/engagement/circulars/';
@@ -73,19 +74,23 @@ export default function Communication() {
 
   const scopeKey = [membership.id, membership.school_id, branch].join('/');
   const effectiveRoles = getEffectiveRoles(membership, memberships);
-  const isTeacher =
+  const isTeacherOnly =
     effectiveRoles.includes(ROLES.TEACHER) &&
     !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
     !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
-  const canEditCommunication = !isTeacher && hasDivisionAccess('communication', 'edit');
+  const hasCommView = hasDivisionAccess('communication', 'view');
+  const hasCommCreate = hasDivisionAccess('communication', 'create');
+  const canEditCommunication = hasDivisionAccess('communication', 'edit');
+  const isClassScopedTeacher = isTeacherOnly && !hasCommCreate;
 
   return (
     <CommunicationHub
       key={scopeKey}
       scopeKey={scopeKey}
       scope={[membership.id, membership.school_id, branch]}
+      canAccessDeliverySandbox={hasCommView}
       canEditCommunication={canEditCommunication}
-      isTeacher={isTeacher}
+      isTeacher={isClassScopedTeacher}
     />
   );
 }
@@ -93,47 +98,60 @@ export default function Communication() {
 function CommunicationHub({
   scopeKey,
   scope,
+  canAccessDeliverySandbox,
   canEditCommunication,
   isTeacher,
 }: {
   scopeKey: string;
   scope: (string | null)[];
+  canAccessDeliverySandbox: boolean;
   canEditCommunication: boolean;
   isTeacher: boolean;
 }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
-  const [activeTab, setActiveTab] = useState<'circulars' | 'delivery-sandbox'>('circulars');
+  const [activeTab, setActiveTab] = useState<'circulars' | 'delivery-sandbox' | 'consent'>('circulars');
   const [search, setSearch] = useState('');
   const [audienceFilter, setAudienceFilter] = useState('ALL');
   const [composeNonce, setComposeNonce] = useState(0);
+
+  const tabItems = [
+    {
+      id: 'circulars',
+      label: t('Circulars', 'सूचनाएँ'),
+      icon: <Megaphone className="h-3.5 w-3.5" />,
+    },
+    ...(canAccessDeliverySandbox
+      ? [
+          {
+            id: 'delivery-sandbox',
+            label: t('Alerts & Retries', 'अलर्ट व पुनः प्रयास'),
+            icon: <BellRing className="h-3.5 w-3.5" />,
+          },
+        ]
+      : []),
+    {
+      id: 'consent',
+      label: t('Consent Preferences', 'सहमति प्राथमिकताएँ'),
+      icon: <ShieldCheck className="h-3.5 w-3.5" />,
+    },
+  ];
 
   return (
     <VFPageContainer className="overflow-hidden">
       {/* Single Unified h-8 Toolbar */}
       <VFPageToolbar>
         <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
-          {!isTeacher && (
-            <VFTabs
-              variant="pills"
-              activeTabId={activeTab}
-              onTabChange={(id) => setActiveTab(id as 'circulars' | 'delivery-sandbox')}
-              items={[
-                {
-                  id: 'circulars',
-                  label: t('Circulars', 'सूचनाएँ'),
-                  icon: <Megaphone className="h-3.5 w-3.5" />,
-                },
-                {
-                  id: 'delivery-sandbox',
-                  label: t('Alerts & Retries', 'अलर्ट व पुनः प्रयास'),
-                  icon: <BellRing className="h-3.5 w-3.5" />,
-                },
-              ]}
-            />
-          )}
+          <VFTabs
+            variant="pills"
+            activeTabId={activeTab}
+            onTabChange={(id) =>
+              setActiveTab(id as 'circulars' | 'delivery-sandbox' | 'consent')
+            }
+            items={tabItems}
+          />
 
-          {(isTeacher || activeTab === 'circulars') && (
+          {activeTab === 'circulars' && (
             <>
               <VFSearchBar
                 size="sm"
@@ -165,21 +183,40 @@ function CommunicationHub({
           )}
         </div>
 
-        {(isTeacher || activeTab === 'circulars') && (
-          <VFButton
-            size="sm"
-            variant="primary"
-            className="h-8 rounded-[4px] font-bold shrink-0"
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-            onClick={() => setComposeNonce((n) => n + 1)}
+        <div className="flex items-center gap-2 shrink-0">
+          {activeTab !== 'consent' && (
+            <VFButton
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-[4px]"
+              leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}
+              onClick={() => setActiveTab('consent')}
+            >
+              {t('Consent Preferences', 'सहमति प्राथमिकताएँ')}
+            </VFButton>
+          )}
+          <a
+            href="/messages"
+            className="inline-flex items-center h-8 px-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-xs font-semibold text-foreground transition-colors"
           >
-            {isTeacher ? t('New Announcement', 'नई घोषणा') : t('New Circular', 'नई सूचना')}
-          </VFButton>
-        )}
+            {t('Family Inbox', 'परिवार इनबॉक्स')}
+          </a>
+          {activeTab === 'circulars' && (
+            <VFButton
+              size="sm"
+              variant="primary"
+              className="h-8 rounded-[4px] font-bold shrink-0"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => setComposeNonce((n) => n + 1)}
+            >
+              {isTeacher ? t('New Announcement', 'नई घोषणा') : t('New Circular', 'नई सूचना')}
+            </VFButton>
+          )}
+        </div>
       </VFPageToolbar>
 
       <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
-        {isTeacher || activeTab === 'circulars' ? (
+        {activeTab === 'circulars' ? (
           <CircularsBoard
             scope={scope}
             isTeacher={isTeacher}
@@ -187,9 +224,13 @@ function CommunicationHub({
             audienceFilter={audienceFilter}
             composeNonce={composeNonce}
           />
-        ) : (
+        ) : activeTab === 'delivery-sandbox' && canAccessDeliverySandbox ? (
           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
             <DeliverySandboxPanel scope={scopeKey} canEdit={canEditCommunication} />
+          </div>
+        ) : (
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+            <NotificationConsentPanel scope={scopeKey} />
           </div>
         )}
       </div>

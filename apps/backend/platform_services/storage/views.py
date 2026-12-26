@@ -12,11 +12,12 @@ from common.permissions import (
     IsAuthenticatedTenantMember,
     effective_roles,
     evaluate_staff_responsibility,
-    request_has_role,
     resolve_user_tenant_context,
 )
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
+from modules.students.models import Student, StudentGuardianLink
+from modules.students.views import _scope_students_for_membership
 from .models import StoredFile
 from .services import get_secure_download_info, store_uploaded_file
 
@@ -29,6 +30,14 @@ class StoredFileSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "original_name",
+            "title",
+            "document_category",
+            "is_confidential",
+            "student_id",
+            "staff_profile_id",
+            "applicant_id",
+            "branch_id",
+            "uploaded_by_id",
             "content_type",
             "size_bytes",
             "sha256_checksum",
@@ -71,6 +80,15 @@ class FileUploadView(APIView):
         except DjangoValidationError as exc:
             raise VidyaFlowError(message=str(exc.message), code="FILE_VALIDATION_ERROR") from exc
 
+        title = (request.data.get("title") or "").strip()[:255]
+        doc_category = (request.data.get("document_category") or "").strip()[:80]
+        is_confidential = str(request.data.get("is_confidential", "false")).lower() in ("1", "true", "yes")
+        if title or doc_category or is_confidential:
+            stored.title = title or stored.original_name
+            stored.document_category = doc_category or category
+            stored.is_confidential = is_confidential
+            stored.save(update_fields=["title", "document_category", "is_confidential", "updated_at"])
+
         return Response({"success": True, "file": StoredFileSerializer(stored).data}, status=status.HTTP_201_CREATED)
 
 
@@ -80,23 +98,132 @@ class FileDownloadView(APIView):
 
     def get(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        stored = get_object_or_404(StoredFile, id=pk, school=request.school)
-        if stored.visibility == StoredFile.Visibility.PRIVATE and stored.uploaded_by_id != membership.user_id:
-            is_admin = request_has_role(
-                request,
-                UserType.PLATFORM_ADMIN,
-                UserType.PLATFORM_EXECUTIVE,
-                UserType.SCHOOL_ADMIN,
-                UserType.SCHOOL_EXECUTIVE,
-            )
-            has_audit = UserType.TEACHER in effective_roles(request) and evaluate_staff_responsibility(
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        stored = get_object_or_404(
+            StoredFile.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_related("student", "staff_profile", "applicant"),
+            id=pk,
+        )
+
+        roles = effective_roles(request)
+        if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN}:
+            pass
+        elif UserType.SCHOOL_EXECUTIVE in roles:
+            if stored.student_id and not _scope_students_for_membership(
+                Student.objects.filter(school=request.school, id=stored.student_id), request, membership
+            ).exists():
+                raise ForbiddenActionError(message="You do not have access to this student's document.")
+        elif UserType.TEACHER in roles:
+            has_audit = evaluate_staff_responsibility(
                 membership,
                 work_division=WorkDivision.SECURITY_AUDIT,
                 action="view",
-                effective_user_types=effective_roles(request),
+                effective_user_types=roles,
             )
-            if not (is_admin or has_audit):
+            if (
+                stored.visibility == StoredFile.Visibility.PRIVATE
+                and stored.uploaded_by_id != membership.user_id
+                and not has_audit
+            ):
                 raise ForbiddenActionError(message="You do not have access to this private file.")
+
+            if stored.student_id:
+                if not _scope_students_for_membership(
+                    Student.objects.filter(school=request.school, id=stored.student_id), request, membership
+                ).exists():
+                    raise ForbiddenActionError(message="You do not have access to this student's document.")
+                can_manage_students = evaluate_staff_responsibility(
+                    membership,
+                    work_division=WorkDivision.STUDENTS,
+                    action="manage",
+                    effective_user_types=roles,
+                )
+                if (
+                    stored.is_confidential
+                    and stored.uploaded_by_id != membership.user_id
+                    and not (has_audit or can_manage_students)
+                ):
+                    raise ForbiddenActionError(message="You do not have access to this confidential document.")
+            elif stored.staff_profile_id:
+                is_own_staff = (
+                    stored.staff_profile.user_id == membership.user_id
+                    or stored.staff_profile.membership_id == membership.id
+                )
+                can_view_hr = evaluate_staff_responsibility(
+                    membership,
+                    work_division=WorkDivision.STAFF_HR,
+                    action="view",
+                    effective_user_types=roles,
+                )
+                if not (is_own_staff or can_view_hr or has_audit):
+                    raise ForbiddenActionError(message="You do not have access to this staff document.")
+                can_manage_hr = evaluate_staff_responsibility(
+                    membership,
+                    work_division=WorkDivision.STAFF_HR,
+                    action="manage",
+                    effective_user_types=roles,
+                )
+                if (
+                    stored.is_confidential
+                    and stored.uploaded_by_id != membership.user_id
+                    and not (has_audit or can_manage_hr)
+                ):
+                    raise ForbiddenActionError(message="You do not have access to this confidential staff document.")
+            elif stored.applicant_id:
+                can_view_adm = evaluate_staff_responsibility(
+                    membership,
+                    work_division=WorkDivision.ADMISSIONS,
+                    action="view",
+                    effective_user_types=roles,
+                )
+                if not (can_view_adm or has_audit):
+                    raise ForbiddenActionError(message="You do not have access to this applicant document.")
+            elif (
+                stored.is_confidential
+                and stored.uploaded_by_id != membership.user_id
+                and not has_audit
+            ):
+                raise ForbiddenActionError(message="You do not have access to this confidential file.")
+        elif UserType.STUDENT in roles:
+            if stored.visibility == StoredFile.Visibility.PUBLIC and not stored.is_confidential:
+                pass
+            elif (
+                stored.student_id
+                and stored.student.user_id == membership.user_id
+                and not stored.is_confidential
+                and (
+                    stored.visibility != StoredFile.Visibility.PRIVATE
+                    or stored.uploaded_by_id == membership.user_id
+                )
+            ):
+                pass
+            else:
+                raise ForbiddenActionError(message="Students can only access their own non-confidential documents.")
+        elif UserType.PARENT in roles:
+            if stored.visibility == StoredFile.Visibility.PUBLIC and not stored.is_confidential:
+                pass
+            elif (
+                stored.student_id
+                and StudentGuardianLink.objects.filter(
+                    school=request.school,
+                    student_id=stored.student_id,
+                    guardian__user_id=membership.user_id,
+                ).exists()
+                and not stored.is_confidential
+                and (
+                    stored.visibility != StoredFile.Visibility.PRIVATE
+                    or stored.uploaded_by_id == membership.user_id
+                )
+            ):
+                pass
+            else:
+                raise ForbiddenActionError(
+                    message="Parents can only access their linked children's non-confidential documents."
+                )
+        else:
+            raise ForbiddenActionError(message="You do not have access to this file.")
+
         if not default_storage.exists(stored.storage_key):
             raise VidyaFlowError(message="Stored file object not found on disk.", code="FILE_NOT_FOUND", status_code=404)
         fh = default_storage.open(stored.storage_key, "rb")

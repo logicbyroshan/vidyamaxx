@@ -4,7 +4,34 @@ VidyaFloww Admissions & Intake Models
 
 from decimal import Decimal
 from django.db import models
-from common.models import TenantScopedModel
+from common.models import TenantScopedModel, TimestampedModel
+
+
+class AdmissionSequenceCounter(TimestampedModel):
+    """Atomic per-school, per-year sequence counter for enquiry, application, and admission numbers."""
+
+    class SequenceType(models.TextChoices):
+        ENQUIRY = "ENQUIRY", "Enquiry"
+        APPLICATION = "APPLICATION", "Application"
+        ADMISSION = "ADMISSION", "Admission"
+
+    school = models.ForeignKey(
+        "organizations.School",
+        on_delete=models.CASCADE,
+        related_name="admission_sequence_counters",
+    )
+    sequence_type = models.CharField(max_length=20, choices=SequenceType.choices)
+    year = models.PositiveIntegerField()
+    last_value = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "admissions_sequence_counter"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "sequence_type", "year"],
+                name="uq_adm_seq_school_type_year",
+            )
+        ]
 
 
 class AdmissionEnquiry(TenantScopedModel):

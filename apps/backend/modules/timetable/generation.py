@@ -390,10 +390,12 @@ def apply_plan(request, expected, **spec):
 
     if spec.get("replace_existing"):
         TimetableEntry.objects.filter(
-            school=school,
-            branch=request.branch,
-            class_section_label__iexact=spec["class_section_label"].strip(),
-            day_of_week__in=list(dict.fromkeys(spec["days"])),
+            Q(school=school)
+            & _branch_q(request)
+            & Q(
+                class_section_label__iexact=spec["class_section_label"].strip(),
+                day_of_week__in=list(dict.fromkeys(spec["days"])),
+            )
         ).delete()
 
     for row in rows:

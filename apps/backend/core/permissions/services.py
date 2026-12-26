@@ -167,13 +167,47 @@ def revoke_staff_responsibility(*, assignment: StaffResponsibilityAssignment, ac
     return assignment
 
 
+ROLE_MATRIX_KEY = "__role_matrix__"
+
+
+def extract_policy_matrix(policy: SecurityPolicy) -> tuple[list[str], list | dict]:
+    """Separates plain IP CIDR strings from optional persisted role-matrix preferences."""
+    raw = policy.ip_whitelist_cidrs or []
+    cidrs: list[str] = []
+    matrix: list | dict = {}
+    for item in raw:
+        if isinstance(item, str):
+            cidrs.append(item)
+        elif isinstance(item, dict) and ROLE_MATRIX_KEY in item:
+            matrix = item[ROLE_MATRIX_KEY]
+    return cidrs, matrix
+
+
 @transaction.atomic
 def update_security_policy(*, school, actor_membership: Membership, validated_data: dict) -> SecurityPolicy:
     policy, _ = SecurityPolicy.objects.get_or_create(school=school)
-    for k, v in validated_data.items():
+    existing_cidrs, existing_matrix = extract_policy_matrix(policy)
+    data = dict(validated_data)
+    has_cidrs = "ip_whitelist_cidrs" in data
+    has_matrix = "role_matrix" in data
+    new_matrix = data.pop("role_matrix", existing_matrix)
+    new_cidrs = [c for c in data.pop("ip_whitelist_cidrs", existing_cidrs) if isinstance(c, str)]
+
+    for k, v in data.items():
         setattr(policy, k, v)
+    if has_cidrs or has_matrix:
+        stored_list: list = list(new_cidrs)
+        if new_matrix:
+            stored_list.append({ROLE_MATRIX_KEY: new_matrix})
+        policy.ip_whitelist_cidrs = stored_list
     policy.updated_by_id = actor_membership.user_id
     policy.save()
+
+    audit_meta = {**data}
+    if has_cidrs:
+        audit_meta["ip_whitelist_cidrs"] = new_cidrs
+    if has_matrix:
+        audit_meta["role_matrix_updated"] = True
 
     record_audit_event(
         school_id=school.id,
@@ -185,7 +219,7 @@ def update_security_policy(*, school, actor_membership: Membership, validated_da
         action="SECURITY_POLICY_UPDATED",
         target_type="SecurityPolicy",
         target_id=str(policy.id),
-        metadata=validated_data,
+        metadata=audit_meta,
     )
     return policy
 

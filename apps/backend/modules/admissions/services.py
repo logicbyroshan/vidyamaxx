@@ -2,15 +2,175 @@
 VidyaFloww Admissions Workflow & Atomic Student Enrollment Service
 """
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import status
 
 from common.exceptions import ConflictError, VidyaFlowError
 from modules.academics.models import Section
+from modules.students.models import Student
 from modules.students.services import create_student_with_enrollment
 from platform_services.audit.services import record_audit_event
-from .models import AdmissionApplication
+from platform_services.storage.models import StoredFile
+from .models import AdmissionApplication, AdmissionEnquiry, AdmissionSequenceCounter
+
+
+def _sequence_exists(school, sequence_type: str, candidate: str) -> bool:
+    if sequence_type == AdmissionSequenceCounter.SequenceType.ENQUIRY:
+        return AdmissionEnquiry.objects.filter(school=school, enquiry_number__iexact=candidate).exists()
+    if sequence_type == AdmissionSequenceCounter.SequenceType.APPLICATION:
+        return AdmissionApplication.objects.filter(school=school, application_number__iexact=candidate).exists()
+    return Student.all_objects.filter(school=school, admission_number__iexact=candidate).exists()
+
+
+@transaction.atomic
+def generate_next_admission_sequence(
+    *,
+    school,
+    sequence_type: str,
+    year: int | None = None,
+) -> str:
+    """
+    Generates a concurrency-safe per-school, per-year sequence number
+    (ENQ-YYYY-NNNN, APP-YYYY-NNNN, ADM-YYYY-NNNN), skipping any existing manual numbers.
+    """
+    target_year = year or timezone.localdate().year
+    prefix_map = {
+        AdmissionSequenceCounter.SequenceType.ENQUIRY: f"ENQ-{target_year}-",
+        AdmissionSequenceCounter.SequenceType.APPLICATION: f"APP-{target_year}-",
+        AdmissionSequenceCounter.SequenceType.ADMISSION: f"ADM-{target_year}-",
+    }
+    prefix = prefix_map[sequence_type]
+
+    try:
+        counter = AdmissionSequenceCounter.objects.select_for_update().get(
+            school=school,
+            sequence_type=sequence_type,
+            year=target_year,
+        )
+    except AdmissionSequenceCounter.DoesNotExist:
+        try:
+            with transaction.atomic():
+                counter = AdmissionSequenceCounter.objects.create(
+                    school=school,
+                    sequence_type=sequence_type,
+                    year=target_year,
+                    last_value=0,
+                )
+        except IntegrityError:
+            pass
+        counter = AdmissionSequenceCounter.objects.select_for_update().get(
+            school=school,
+            sequence_type=sequence_type,
+            year=target_year,
+        )
+
+    next_val = counter.last_value
+    while True:
+        next_val += 1
+        candidate = f"{prefix}{next_val:04d}"
+        if not _sequence_exists(school, sequence_type, candidate):
+            break
+
+    counter.last_value = next_val
+    counter.save(update_fields=["last_value", "updated_at"])
+    return candidate
+
+
+@transaction.atomic
+def create_admission_enquiry(
+    *,
+    school,
+    branch,
+    actor_membership,
+    validated_data: dict,
+) -> AdmissionEnquiry:
+    data = dict(validated_data)
+    raw_no = (data.get("enquiry_number") or "").strip()
+    if not raw_no:
+        enquiry_no = generate_next_admission_sequence(
+            school=school,
+            sequence_type=AdmissionSequenceCounter.SequenceType.ENQUIRY,
+        )
+    else:
+        enquiry_no = raw_no
+        if AdmissionEnquiry.objects.filter(school=school, enquiry_number__iexact=enquiry_no).exists():
+            raise ConflictError(
+                message=f"Enquiry '{enquiry_no}' already exists in this school.",
+                code="DUPLICATE_ENQUIRY_NUMBER",
+                errors={"enquiry_number": ["This enquiry number already exists."]},
+            )
+    data["enquiry_number"] = enquiry_no
+    try:
+        with transaction.atomic():
+            enquiry = AdmissionEnquiry.objects.create(
+                school=school,
+                branch=branch,
+                created_by_id=actor_membership.user_id,
+                **data,
+            )
+    except IntegrityError as exc:
+        raise ConflictError(
+            message=f"Enquiry '{enquiry_no}' already exists in this school.",
+            code="DUPLICATE_ENQUIRY_NUMBER",
+            errors={"enquiry_number": ["This enquiry number already exists."]},
+        ) from exc
+    return enquiry
+
+
+@transaction.atomic
+def create_admission_application(
+    *,
+    school,
+    branch,
+    actor_membership,
+    validated_data: dict,
+    source_enquiry_id=None,
+) -> AdmissionApplication:
+    data = dict(validated_data)
+    raw_no = (data.get("application_number") or "").strip()
+    if not raw_no:
+        app_no = generate_next_admission_sequence(
+            school=school,
+            sequence_type=AdmissionSequenceCounter.SequenceType.APPLICATION,
+        )
+    else:
+        app_no = raw_no
+        if AdmissionApplication.objects.filter(school=school, application_number__iexact=app_no).exists():
+            raise ConflictError(
+                message=f"Application '{app_no}' already exists in this school.",
+                code="DUPLICATE_APPLICATION_NUMBER",
+                errors={"application_number": ["This application number already exists."]},
+            )
+    data["application_number"] = app_no
+    try:
+        with transaction.atomic():
+            app_obj = AdmissionApplication.objects.create(
+                school=school,
+                branch=branch,
+                created_by_id=actor_membership.user_id,
+                **data,
+            )
+    except IntegrityError as exc:
+        raise ConflictError(
+            message=f"Application '{app_no}' already exists in this school.",
+            code="DUPLICATE_APPLICATION_NUMBER",
+            errors={"application_number": ["This application number already exists."]},
+        ) from exc
+
+    if source_enquiry_id:
+        branch_id = getattr(branch, "id", None)
+        enquiry = (
+            AdmissionEnquiry.objects.for_school(school.id)
+            .for_branch(branch_id)
+            .filter(id=source_enquiry_id)
+            .first()
+        )
+        if enquiry and enquiry.status != AdmissionEnquiry.Status.CONVERTED:
+            enquiry.status = AdmissionEnquiry.Status.CONVERTED
+            enquiry.updated_by_id = actor_membership.user_id
+            enquiry.save(update_fields=["status", "updated_by_id", "updated_at"])
+    return app_obj
 
 
 @transaction.atomic
@@ -53,7 +213,7 @@ def enroll_applicant_to_student(
     *,
     application: AdmissionApplication,
     actor_membership,
-    admission_number: str,
+    admission_number: str = "",
     section: Section | None = None,
     roll_number: str = "",
     house_name: str = "Ashoka",
@@ -79,6 +239,13 @@ def enroll_applicant_to_student(
         )
 
     target_branch = application.branch or branch
+    resolved_adm_no = (admission_number or "").strip()
+    if not resolved_adm_no:
+        resolved_adm_no = generate_next_admission_sequence(
+            school=application.school,
+            sequence_type=AdmissionSequenceCounter.SequenceType.ADMISSION,
+        )
+
     student = create_student_with_enrollment(
         school=application.school,
         branch=target_branch,
@@ -87,7 +254,7 @@ def enroll_applicant_to_student(
         grade_class=application.applied_class,
         section=section,
         validated_data={
-            "admission_number": admission_number,
+            "admission_number": resolved_adm_no,
             "full_name": application.candidate_name,
             "date_of_birth": application.date_of_birth,
             "gender": application.gender,
@@ -103,6 +270,32 @@ def enroll_applicant_to_student(
             "city": application.city,
         },
     )
+
+    # Carry over any ApplicantDocument links & applicant-scoped StoredFiles to the Student record
+    for app_doc in application.documents.select_related("stored_file").all():
+        if app_doc.stored_file_id and app_doc.stored_file is not None:
+            sf = app_doc.stored_file
+            sf.student = student
+            sf.applicant = application
+            if sf.branch_id is None and target_branch is not None:
+                sf.branch = target_branch
+            if not sf.document_category and app_doc.document_type:
+                sf.document_category = app_doc.document_type
+            sf.save(update_fields=["student", "applicant", "branch", "document_category", "updated_at"])
+
+    unlinked_qs = StoredFile.objects.filter(
+        school=application.school,
+        applicant=application,
+        student__isnull=True,
+    )
+    unlinked_qs.update(student=student)
+    if target_branch is not None:
+        StoredFile.objects.filter(
+            school=application.school,
+            applicant=application,
+            student=student,
+            branch__isnull=True,
+        ).update(branch=target_branch)
 
     update_fields = ["stage", "enrolled_student", "updated_by_id", "updated_at"]
     if application.branch_id is None and target_branch is not None:

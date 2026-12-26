@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
@@ -30,6 +31,7 @@ from .serializers import (
 )
 from .services import (
     dispatch_simulated_notification,
+    get_all_channels_readiness_status,
     retry_simulated_delivery,
     update_user_consent,
 )
@@ -41,8 +43,68 @@ class NotificationListView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = InAppNotification.objects.for_school(request.school.id).filter(recipient_user_id=request.user.id)[:50]
-        return Response({"success": True, "results": NotificationSerializer(qs, many=True).data})
+        base_qs = InAppNotification.objects.for_school(request.school.id).filter(
+            recipient_user_id=request.user.id
+        )
+        unread_count = base_qs.filter(is_read=False).count()
+        qs = base_qs[:50]
+        return Response(
+            {
+                "success": True,
+                "unread_count": unread_count,
+                "results": NotificationSerializer(qs, many=True).data,
+            }
+        )
+
+
+class NotificationMarkReadView(APIView):
+    """Marks a single in-app notification belonging to the current user & school as read."""
+
+    permission_classes = [IsAuthenticatedTenantMember]
+    serializer_class = NotificationSerializer
+
+    def _mark_read(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        notif = get_object_or_404(
+            InAppNotification.objects.for_school(request.school.id).filter(
+                recipient_user_id=request.user.id
+            ),
+            pk=pk,
+        )
+        if not notif.is_read:
+            notif.is_read = True
+            notif.read_at = timezone.now()
+            notif.save(update_fields=["is_read", "read_at", "updated_at"])
+        return Response(
+            {"success": True, "data": NotificationSerializer(notif).data},
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request, pk):
+        return self._mark_read(request, pk)
+
+    def patch(self, request, pk):
+        return self._mark_read(request, pk)
+
+
+class NotificationChannelStatusView(APIView):
+    """
+    Returns non-secret channel readiness & environment/credential blockers
+    for In-App, Email, SMS, Push, and WhatsApp.
+    """
+
+    work_division = WorkDivision.COMMUNICATION
+    permission_classes = [HasWorkDivisionAccess]
+
+    def get(self, request):
+        resolve_user_tenant_context(request, require_school=True)
+        return Response(
+            {
+                "success": True,
+                "channels": get_all_channels_readiness_status(),
+            },
+            headers={"Cache-Control": "private, no-store"},
+        )
 
 
 class NotificationMarkAllReadView(APIView):

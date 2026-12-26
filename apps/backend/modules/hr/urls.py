@@ -9,7 +9,10 @@ from .views import (
     PayslipLineItemCreateView,
     PayslipLineItemDeleteView,
     StaffDetailView,
+    StaffDocumentListCreateView,
     StaffDossierFieldListCreateView,
+    StaffExitView,
+    StaffHistoryView,
     StaffListCreateView,
 )
 
@@ -17,6 +20,9 @@ urlpatterns = [
     path("", StaffListCreateView.as_view(), name="staff-list-create"),
     path("my-profile/", MyStaffProfilePayslipsView.as_view(), name="staff-my-profile"),
     path("<uuid:pk>/", StaffDetailView.as_view(), name="staff-detail"),
+    path("<uuid:pk>/exit/", StaffExitView.as_view(), name="staff-exit"),
+    path("<uuid:pk>/history/", StaffHistoryView.as_view(), name="staff-history"),
+    path("<uuid:pk>/documents/", StaffDocumentListCreateView.as_view(), name="staff-documents"),
     path("dossier-fields/", StaffDossierFieldListCreateView.as_view(), name="staff-dossier-fields"),
     # ─── Payroll Ledger (School Admin Only) ─────────────────────────────────
     path("payroll/runs/", PayrollRunListCreateView.as_view(), name="payroll-run-list-create"),

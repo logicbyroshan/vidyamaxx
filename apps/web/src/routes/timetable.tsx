@@ -161,96 +161,6 @@ const DAY_THEMES: Record<string, { label: string; text: string; bg: string; bord
   },
 };
 
-const INITIAL_SCHEDULE_DATA: Record<string, PeriodSlot[]> = {
-  'Monday': [
-    { subject: 'Mathematics', teacher: 'Mrs. Sunita Verma', room: 'Room 101' },
-    { subject: 'Physics', teacher: 'Dr. Rajesh Sharma', room: 'Lab 204', isLab: true },
-    { subject: 'English Literature', teacher: 'Ms. Ananya Gupta', room: 'Room 101' },
-    { subject: 'Chemistry', teacher: 'Dr. Manoj Nair', room: 'Lab 102', isLab: true },
-    { subject: 'Biology', teacher: 'Mr. Rahul Kumar', room: 'Room 101' },
-    { subject: 'Physical Education', teacher: 'Coach Singh', room: 'Sports Ground' },
-    { subject: 'Computer Science', teacher: 'Mr. Subhash Das', room: 'Lab 3', isLab: true },
-  ],
-  'Tuesday': [
-    { subject: 'Physics', teacher: 'Dr. Rajesh Sharma', room: 'Lab 204', isLab: true },
-    { subject: 'Mathematics', teacher: 'Mrs. Sunita Verma', room: 'Room 101' },
-    { subject: 'Social Science', teacher: 'Mr. Vivek Patel', room: 'Room 101' },
-    { subject: 'English Literature', teacher: 'Ms. Ananya Gupta', room: 'Room 101' },
-    { subject: 'Chemistry', teacher: 'Dr. Manoj Nair', room: 'Lab 102', isLab: true },
-    { subject: 'Library & Reading', teacher: 'Mrs. Joshi', room: 'Central Library' },
-    { subject: 'Mathematics', teacher: 'Mrs. Sunita Verma', room: 'Room 101' },
-  ],
-  'Wednesday': [
-    { subject: 'Chemistry', teacher: 'Dr. Manoj Nair', room: 'Lab 102', isLab: true },
-    { subject: 'English Literature', teacher: 'Ms. Ananya Gupta', room: 'Room 101' },
-    { subject: 'Mathematics', teacher: 'Mrs. Sunita Verma', room: 'Room 101' },
-    { subject: 'Physics', teacher: 'Dr. Rajesh Sharma', room: 'Lab 204', isLab: true },
-    { subject: 'Hindi Literature', teacher: 'Mr. Mishra', room: 'Room 101' },
-    { subject: 'Fine Arts', teacher: 'Ms. Roy', room: 'Studio 1' },
-    { subject: 'Biology', teacher: 'Mr. Rahul Kumar', room: 'Room 101' },
-  ],
-  'Thursday': [
-    { subject: 'Mathematics', teacher: 'Mrs. Sunita Verma', room: 'Room 101' },
-    { subject: 'Biology', teacher: 'Mr. Rahul Kumar', room: 'Room 101' },
-    { subject: 'Physics', teacher: 'Dr. Rajesh Sharma', room: 'Lab 204', isLab: true },
-    { subject: 'Computer Science', teacher: 'Mr. Subhash Das', room: 'Lab 3', isLab: true },
-    { subject: 'Social Science', teacher: 'Mr. Vivek Patel', room: 'Room 101' },
-    { subject: 'English Literature', teacher: 'Ms. Ananya Gupta', room: 'Room 101' },
-    { subject: 'Chemistry', teacher: 'Dr. Manoj Nair', room: 'Lab 102', isLab: true },
-  ],
-  'Friday': [
-    { subject: 'English Literature', teacher: 'Ms. Ananya Gupta', room: 'Room 101' },
-    { subject: 'Mathematics', teacher: 'Mrs. Sunita Verma', room: 'Room 101' },
-    { subject: 'Social Science', teacher: 'Mr. Vivek Patel', room: 'Room 101' },
-    { subject: 'Physics', teacher: 'Dr. Rajesh Sharma', room: 'Lab 204', isLab: true },
-    { subject: 'Music & Drama', teacher: 'Mr. Ali', room: 'Auditorium' },
-    { subject: 'Chemistry', teacher: 'Dr. Manoj Nair', room: 'Lab 102', isLab: true },
-    { subject: 'Club Activity', teacher: 'Faculty Squad', room: 'Main Campus' },
-  ],
-  'Saturday': [
-    { subject: 'Computer Science', teacher: 'Mr. Subhash Das', room: 'Lab 3', isLab: true },
-    { subject: 'Fine Arts', teacher: 'Ms. Roy', room: 'Studio 1' },
-    { subject: 'Library & Reading', teacher: 'Mrs. Joshi', room: 'Central Library' },
-    { subject: 'Physical Education', teacher: 'Coach Singh', room: 'Sports Ground' },
-    { subject: 'Music & Drama', teacher: 'Mr. Ali', room: 'Auditorium' },
-    { subject: 'Science Club', teacher: 'Dr. Rajesh Sharma', room: 'Lab 204', isLab: true },
-    { subject: 'Mentorship & House Meeting', teacher: 'Mrs. Sunita Verma', room: 'Room 101' },
-  ],
-};
-
-const INITIAL_SUBSTITUTIONS: ProxySubstitution[] = [
-  {
-    id: 'SUB-1',
-    absentTeacher: 'Dr. Rajesh Sharma',
-    proxyTeacher: 'Mrs. Sunita Verma',
-    period: 'Period 3 (09:30 – 10:15 AM)',
-    subject: 'Physics & Lab Practice',
-    room: 'Lab 204',
-    reason: 'Medical Leave (High Fever)',
-    status: 'Assigned',
-  },
-  {
-    id: 'SUB-2',
-    absentTeacher: 'Ms. Pooja Rao',
-    proxyTeacher: 'Mrs. Joshi',
-    period: 'Period 5 (11:15 – 12:00 PM)',
-    subject: 'English Literature',
-    room: 'Room 101',
-    reason: 'Inter-School Debate Escort Duty',
-    status: 'Confirmed',
-  },
-  {
-    id: 'SUB-3',
-    absentTeacher: 'Mr. Arvind Gupta',
-    proxyTeacher: 'Mr. Vivek Patel',
-    period: 'Period 6 (12:45 – 01:30 PM)',
-    subject: 'Social Science',
-    room: 'Room 101',
-    reason: 'Personal Casual Leave',
-    status: 'Assigned',
-  },
-];
-
 const INITIAL_FACULTY_LOAD: FacultyLoad[] = [
   { id: 'F1', name: 'Mrs. Sunita Verma', department: 'Mathematics', assignedPeriods: 24, maxPeriods: 28, freePeriodsToday: 'Periods 2, 6', status: 'Optimal' },
   { id: 'F2', name: 'Dr. Rajesh Sharma', department: 'Physics', assignedPeriods: 22, maxPeriods: 28, freePeriodsToday: 'Periods 1, 4', status: 'Available' },
@@ -271,29 +181,46 @@ const INITIAL_ROOM_LOAD: RoomLoad[] = [
 ];
 
 function TimetablePage() {
-  const { addNotification, activeSession, activeMembership, memberships, currentUser } = useGlobalStore();
+  const { addNotification, activeSession, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const fallbackRole = activeMembership?.user_type ?? currentUser?.user_type ?? null;
+  const hasAdminOrExec =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
+    effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
+    effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
   const isTeacher =
     effectiveRoles.length > 0
-      ? effectiveRoles.includes(ROLES.TEACHER) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+      ? effectiveRoles.includes(ROLES.TEACHER) && !hasAdminOrExec
       : fallbackRole === ROLES.TEACHER;
+  const isFamilyRole =
+    effectiveRoles.length > 0
+      ? !hasAdminOrExec &&
+        !effectiveRoles.includes(ROLES.TEACHER) &&
+        (effectiveRoles.includes(ROLES.STUDENT) || effectiveRoles.includes(ROLES.PARENT))
+      : fallbackRole === ROLES.STUDENT || fallbackRole === ROLES.PARENT;
+  const isFixedTimetableScope = isTeacher || isFamilyRole;
   const canEditTimetable =
     effectiveRoles.length > 0
       ? effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
       : fallbackRole === ROLES.SCHOOL_ADMIN;
+  const [familyClassLabel, setFamilyClassLabel] = React.useState<string>('');
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
+  const tr = React.useCallback((en: string, hi: string) => (isHindi ? hi : en), [isHindi]);
   React.useEffect(() => { document.title = t('page.timetable') + ' \u2013 VidyaFloww'; }, [t]);
-  const [selectedClass, setSelectedClass] = React.useState<string>('Class 9-A');
-  const [classTeacher, setClassTeacher] = React.useState<string>('Mrs. Sunita Verma');
-  
+
+  const [classOptions, setClassOptions] = React.useState<
+    Array<{ label: string; value: string; mentor: string; room: string }>
+  >([]);
+  const [selectedClass, setSelectedClass] = React.useState<string>('');
+  const [classTeacher, setClassTeacher] = React.useState<string>('');
+  const [homeroomLabel, setHomeroomLabel] = React.useState<string>('Homeroom');
+
   // Working Days Configuration (5-Day vs 6-Day school week)
   const [workingDaysMode, setWorkingDaysMode] = React.useState<'5days' | '6days'>('5days');
   const [periodConfig, setPeriodConfig] = React.useState<PeriodTiming[]>(DEFAULT_PERIOD_CONFIG);
-  const [scheduleData, setScheduleData] = React.useState<Record<string, PeriodSlot[]>>(() =>
-    isTeacher ? {} : INITIAL_SCHEDULE_DATA
-  );
+  const [scheduleData, setScheduleData] = React.useState<Record<string, PeriodSlot[]>>({});
 
   // Configuration Drawers State
   const [isConfigurePeriodsOpen, setIsConfigurePeriodsOpen] = React.useState<boolean>(false);
@@ -302,19 +229,81 @@ function TimetablePage() {
   // Faculty Workload & Substitutions Drawer State
   const [isWorkloadDrawerOpen, setIsWorkloadDrawerOpen] = React.useState<boolean>(false);
   const [workloadDrawerTab, setWorkloadDrawerTab] = React.useState<'substitutions' | 'faculty' | 'rooms'>('substitutions');
-  const [substitutionsList, setSubstitutionsList] = React.useState<ProxySubstitution[]>(INITIAL_SUBSTITUTIONS);
+  const [substitutionsList, setSubstitutionsList] = React.useState<ProxySubstitution[]>([]);
   const [facultyList] = React.useState<FacultyLoad[]>(INITIAL_FACULTY_LOAD);
   const [roomList] = React.useState<RoomLoad[]>(INITIAL_ROOM_LOAD);
 
+  // Populate class selector from /api/v1/academics/classes/
+  React.useEffect(() => {
+    if (isFixedTimetableScope) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiClient.get(API_ENDPOINTS.ACADEMICS.CLASSES);
+        const rows = extractApiList<{
+          id: string;
+          code: string;
+          name: string;
+          hindi_name?: string;
+          class_mentor_name?: string;
+          room_number?: string;
+          sections?: Array<{ id?: string; name: string; room_number?: string }>;
+        }>(res);
+        if (!active) return;
+        const opts: Array<{ label: string; value: string; mentor: string; room: string }> = [];
+        for (const c of rows) {
+          const cleanBase = c.name.replace(/^Class\s+/i, '').trim() || c.code;
+          const displayBase = isHindi ? c.hindi_name || c.name : c.name;
+          if (c.sections && c.sections.length > 0) {
+            for (const sec of c.sections) {
+              opts.push({
+                label: `${displayBase} - ${sec.name}`,
+                value: `${cleanBase}-${sec.name}`,
+                mentor: c.class_mentor_name || '',
+                room: sec.room_number || c.room_number || 'Homeroom',
+              });
+            }
+          } else {
+            opts.push({
+              label: displayBase,
+              value: cleanBase,
+              mentor: c.class_mentor_name || '',
+              room: c.room_number || 'Homeroom',
+            });
+          }
+        }
+        setClassOptions(opts);
+        if (opts.length > 0) {
+          setSelectedClass((prev) => {
+            if (prev && opts.some((o) => o.value === prev)) return prev;
+            const first = opts[0];
+            setClassTeacher(first.mentor || '');
+            setHomeroomLabel(first.room || 'Homeroom');
+            return first.value;
+          });
+        }
+      } catch {
+        if (active) setClassOptions([]);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isFixedTimetableScope, isHindi, activeBranchId, activeMembership?.id, activeMembership?.school_id]);
+
   // Sync timetable entries & proxy substitutions from Django backend (/api/v1/timetable/)
   const loadTimetable = React.useCallback(async () => {
+    if (!isFixedTimetableScope && !selectedClass) {
+      setScheduleData({});
+      return;
+    }
     try {
       const [entRes, subRes] = await Promise.allSettled([
         apiClient.get(
           API_ENDPOINTS.TIMETABLE.ENTRIES,
-          isTeacher ? undefined : { params: { class_section: selectedClass.replace('Class ', '') } }
+          isFixedTimetableScope ? undefined : { params: { class_section: selectedClass.replace(/^Class\s+/i, '') } }
         ),
-        isTeacher ? Promise.resolve(null) : apiClient.get(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS),
+        isFixedTimetableScope ? Promise.resolve(null) : apiClient.get(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS),
       ]);
       if (entRes.status === 'fulfilled') {
         const rows = extractApiList<{
@@ -326,40 +315,27 @@ function TimetablePage() {
           room_label: string;
           entry_type: string;
         }>(entRes.value);
-        if (isTeacher) {
-          // Strict teacher-only schedule: NO mock/other-teacher periods
-          const ownSchedule: Record<string, PeriodSlot[]> = {};
-          for (const entry of rows) {
-            const day = entry.day_of_week;
-            if (!ownSchedule[day]) ownSchedule[day] = [];
-            const idx = Math.max(0, entry.period_number - 1);
-            ownSchedule[day][idx] = {
-              subject: entry.subject_name,
-              teacher: entry.class_section_label ? `Class ${entry.class_section_label}` : entry.teacher_name,
-              room: entry.room_label,
-              isLab: entry.entry_type === 'Lab',
-            };
-          }
-          setScheduleData(ownSchedule);
-        } else if (rows.length > 0) {
-          setScheduleData((prev) => {
-            const next = { ...prev };
-            for (const entry of rows) {
-              const daySlots = [...(next[entry.day_of_week] || [])];
-              const idx = Math.max(0, entry.period_number - 1);
-              if (idx < daySlots.length) {
-                daySlots[idx] = {
-                  subject: entry.subject_name,
-                  teacher: entry.teacher_name,
-                  room: entry.room_label,
-                  isLab: entry.entry_type === 'Lab',
-                };
-              }
-              next[entry.day_of_week] = daySlots;
-            }
-            return next;
-          });
+        const nextSchedule: Record<string, PeriodSlot[]> = {};
+        if (isFamilyRole && rows.length > 0) {
+          const labels = Array.from(new Set(rows.map((r) => r.class_section_label).filter(Boolean)));
+          setFamilyClassLabel(labels.join(', '));
         }
+        for (const entry of rows) {
+          const day = entry.day_of_week;
+          if (!nextSchedule[day]) nextSchedule[day] = [];
+          const idx = Math.max(0, entry.period_number - 1);
+          nextSchedule[day][idx] = {
+            subject: entry.subject_name,
+            teacher: isTeacher
+              ? entry.class_section_label
+                ? `Class ${entry.class_section_label}`
+                : entry.teacher_name
+              : entry.teacher_name,
+            room: entry.room_label,
+            isLab: entry.entry_type === 'Lab',
+          };
+        }
+        setScheduleData(nextSchedule);
       }
       if (subRes.status === 'fulfilled' && subRes.value) {
         const subRows = extractApiList<{
@@ -391,7 +367,7 @@ function TimetablePage() {
     } catch {
       // Handled gracefully
     }
-  }, [selectedClass, isTeacher]);
+  }, [isFixedTimetableScope, isTeacher, isFamilyRole, selectedClass, activeBranchId, activeMembership?.id, activeMembership?.school_id]);
 
   React.useEffect(() => {
     loadTimetable();
@@ -432,13 +408,14 @@ function TimetablePage() {
 
   const handleClassChange = (newClass: string) => {
     setSelectedClass(newClass);
-    if (newClass === 'Class 9-A') setClassTeacher('Mrs. Sunita Verma');
-    else if (newClass === 'Class 10-B') setClassTeacher('Dr. Rajesh Sharma');
-    else if (newClass === 'Class 11-Sci') setClassTeacher('Dr. Manoj Nair');
-    else if (newClass === 'Class 12-Com') setClassTeacher('Ms. Ananya Gupta');
+    const matched = classOptions.find((o) => o.value === newClass);
+    if (matched) {
+      setClassTeacher(matched.mentor || '');
+      setHomeroomLabel(matched.room || 'Homeroom');
+    }
     addNotification({
-      title: 'Class Timetable Loaded',
-      description: `Viewing weekly academic schedule for ${newClass}.`,
+      title: tr('Class Timetable Loaded', 'कक्षा टाइमटेबल लोड हुआ'),
+      description: tr(`Viewing weekly academic schedule for ${newClass}.`, `${newClass} का साप्ताहिक शैक्षणिक शेड्यूल दिखाया जा रहा है।`),
       type: 'info',
     });
   };
@@ -730,26 +707,33 @@ function TimetablePage() {
                 <Clock className="h-4 w-4 text-primary shrink-0" />
                 <span>{isHindi ? 'मेरा टाइमटेबल' : 'My Timetable'}</span>
               </div>
+            ) : isFamilyRole ? (
+              <div className="flex items-center gap-2 px-3 h-8 rounded-[4px] bg-orange-50 border border-orange-200 text-xs font-bold text-orange-800">
+                <Clock className="h-4 w-4 text-primary shrink-0" />
+                <span>
+                  {isHindi ? 'मेरा टाइमटेबल' : 'Class Timetable'}
+                  {familyClassLabel ? ` · ${familyClassLabel}` : ''}
+                </span>
+              </div>
             ) : (
               <VFSelect
                 size="sm"
                 value={selectedClass}
                 onChange={(e) => handleClassChange(String(e.target.value))}
-                options={[
-                  { label: 'Class 9 - Section A', value: 'Class 9-A' },
-                  { label: 'Class 10 - Section B', value: 'Class 10-B' },
-                  { label: 'Class 11 - Science', value: 'Class 11-Sci' },
-                  { label: 'Class 12 - Commerce', value: 'Class 12-Com' },
-                ]}
+                options={
+                  classOptions.length > 0
+                    ? classOptions.map((o) => ({ label: o.label, value: o.value }))
+                    : [{ label: tr('No classes available', 'कोई कक्षा उपलब्ध नहीं'), value: '' }]
+                }
                 className="w-48"
               />
             )}
             <div className="flex items-center gap-2 px-3 h-8 rounded-[4px] bg-white border border-slate-200 text-xs">
               <School className="h-4 w-4 text-slate-600 shrink-0" />
               <span className="font-medium text-slate-600">{t('teachers.classTeacher')}:</span>
-              <span className="font-bold text-slate-900">{isTeacher ? (currentUser?.full_name || classTeacher) : classTeacher}</span>
+              <span className="font-bold text-slate-900">{isTeacher ? (currentUser?.full_name || classTeacher || '—') : (classTeacher || '—')}</span>
               <span className="text-slate-600 font-mono">
-                ({scheduleData.Monday?.[0]?.room || 'Homeroom'})
+                ({scheduleData.Monday?.[0]?.room || homeroomLabel})
               </span>
             </div>
           </div>
@@ -849,7 +833,23 @@ function TimetablePage() {
                     if (!slot) {
                       return (
                         <div key={idx} className="p-1.5 bg-slate-50 flex flex-col min-h-0 h-full">
-                          <div className="h-full w-full p-2.5 rounded-[4px] border border-dashed border-slate-200 bg-white/60 flex items-center justify-center text-[11px] font-medium text-slate-400 select-none">
+                          <div
+                            onClick={
+                              canEditTimetable && selectedClass
+                                ? () =>
+                                    handleOpenSlotEdit(day, idx, {
+                                      subject: 'Mathematics',
+                                      teacher: classTeacher || 'Mrs. Sunita Verma',
+                                      room: homeroomLabel || 'Room 101',
+                                      isLab: false,
+                                    })
+                                : undefined
+                            }
+                            className={cn(
+                              "h-full w-full p-2.5 rounded-[4px] border border-dashed border-slate-200 bg-white/60 flex items-center justify-center text-[11px] font-medium text-slate-400 select-none",
+                              canEditTimetable && selectedClass && "cursor-pointer hover:border-slate-300 hover:bg-white hover:text-slate-600"
+                            )}
+                          >
                             {isHindi ? 'फ्री' : 'Free'}
                           </div>
                         </div>
@@ -916,8 +916,8 @@ function TimetablePage() {
       <VFDrawer
         isOpen={isConfigurePeriodsOpen}
         onClose={() => setIsConfigurePeriodsOpen(false)}
-        title="Configure Daily Periods & Bell Schedule"
-        description="Set period start and end times, adjust durations, and configure break intervals"
+        title={tr('Configure Daily Periods & Bell Schedule', 'दैनिक पीरियड व घंटी समय-सारणी सेट करें')}
+        description={tr('Set period start and end times, adjust durations, and configure break intervals', 'पीरियड शुरू और समाप्त होने का समय, अवधि तथा ब्रेक अंतराल निर्धारित करें')}
         className="w-[660px] max-w-[95vw]"
         bodyClassName="p-0 flex flex-col overflow-hidden"
         footerActions={
@@ -929,13 +929,13 @@ function TimetablePage() {
               onClick={() => {
                 setPeriodConfig(DEFAULT_PERIOD_CONFIG);
                 addNotification({
-                  title: 'Period Timings Reset',
-                  description: 'Default 7-period + 2-break bell schedule restored.',
+                  title: tr('Period Timings Reset', 'पीरियड समय रीसेट हुआ'),
+                  description: tr('Default 7-period + 2-break bell schedule restored.', 'डिफ़ॉल्ट 7-पीरियड + 2-ब्रेक समय-सारणी बहाल हो गई।'),
                   type: 'info',
                 });
               }}
             >
-              Reset to Defaults
+              {tr('Reset to Defaults', 'डिफ़ॉल्ट पर रीसेट करें')}
             </VFButton>
             <div className="flex items-center gap-2">
               <VFButton
@@ -943,7 +943,7 @@ function TimetablePage() {
                 size="sm"
                 onClick={() => setIsConfigurePeriodsOpen(false)}
               >
-                Cancel
+                {t('action.cancel')}
               </VFButton>
               <VFButton
                 size="sm"
@@ -951,13 +951,13 @@ function TimetablePage() {
                 onClick={() => {
                   setIsConfigurePeriodsOpen(false);
                   addNotification({
-                    title: 'Period Schedule Saved',
-                    description: 'Daily campus bell timings and period durations updated.',
+                    title: tr('Period Schedule Saved', 'पीरियड शेड्यूल सहेजा गया'),
+                    description: tr('Daily campus bell timings and period durations updated.', 'दैनिक कैंपस घंटी समय और पीरियड अवधि अपडेट हो गई।'),
                     type: 'success',
                   });
                 }}
               >
-                Save Period Schedule
+                {tr('Save Period Schedule', 'पीरियड शेड्यूल सहेजें')}
               </VFButton>
             </div>
           </div>
@@ -966,10 +966,13 @@ function TimetablePage() {
         <div className="flex-1 min-h-0 flex flex-col p-4 sm:p-5 space-y-3.5 overflow-hidden">
           <div className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-1 shrink-0">
             <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-              Standard Daily Session Structure
+              {tr('Standard Daily Session Structure', 'मानक दैनिक सत्र संरचना')}
             </h4>
             <p className="text-xs text-slate-600 font-medium">
-              Institutional timing runs from 08:00 AM to 02:15 PM. Each class lecture is 45 minutes with morning and lunch breaks.
+              {tr(
+                'Institutional timing runs from 08:00 AM to 02:15 PM. Each class lecture is 45 minutes with morning and lunch breaks.',
+                'संस्था का समय सुबह 08:00 से दोपहर 02:15 बजे तक है। प्रत्येक कक्षा 45 मिनट की है जिसमें सुबह और दोपहर का ब्रेक शामिल है।'
+              )}
             </p>
           </div>
 
@@ -1007,7 +1010,7 @@ function TimetablePage() {
                           className="h-8 px-2 text-xs font-mono text-center bg-slate-50"
                         />
                       </div>
-                      <span className="text-slate-500 text-xs">to</span>
+                      <span className="text-slate-500 text-xs">{tr('to', 'से')}</span>
                       <div className="w-20 shrink-0">
                         <VFInput
                           type="text"
@@ -1029,7 +1032,7 @@ function TimetablePage() {
                         'text-[10px] font-bold px-2 py-1 rounded border uppercase tracking-wide',
                         p.type === 'Break' ? 'bg-slate-100 text-slate-700 border-slate-200' : 'bg-white text-slate-900 border-slate-200'
                       )}>
-                        {p.type}
+                        {p.type === 'Break' ? tr('Break', 'ब्रेक') : tr('Class', 'कक्षा')}
                       </span>
                     </div>
                   </div>
@@ -1046,8 +1049,8 @@ function TimetablePage() {
       <VFDrawer
         isOpen={isConfigureTimetableOpen}
         onClose={() => setIsConfigureTimetableOpen(false)}
-        title="Configure Academic Timetable"
-        description="Set weekly operating days, assign class mentors, and manage timetable structure"
+        title={tr('Configure Academic Timetable', 'शैक्षणिक टाइमटेबल कॉन्फ़िगर करें')}
+        description={tr('Set weekly operating days, assign class mentors, and manage timetable structure', 'साप्ताहिक कार्य दिवस, क्लास मेंटर और टाइमटेबल संरचना निर्धारित करें')}
         className="w-[660px] max-w-[95vw]"
         footerActions={
           <div className="flex items-center justify-between w-full">
@@ -1056,7 +1059,7 @@ function TimetablePage() {
               size="sm"
               onClick={() => setIsConfigureTimetableOpen(false)}
             >
-              Cancel
+              {t('action.cancel')}
             </VFButton>
             <VFButton
               size="sm"
@@ -1064,13 +1067,16 @@ function TimetablePage() {
               onClick={() => {
                 setIsConfigureTimetableOpen(false);
                 addNotification({
-                  title: 'Timetable Configuration Applied',
-                  description: `Weekly schedule set to ${workingDaysMode === '6days' ? '6-Day Week (Mon–Sat)' : '5-Day Week (Mon–Fri)'}.`,
+                  title: tr('Timetable Configuration Applied', 'टाइमटेबल कॉन्फ़िगरेशन लागू हुआ'),
+                  description:
+                    workingDaysMode === '6days'
+                      ? tr('Weekly schedule set to 6-Day Week (Mon–Sat).', 'साप्ताहिक शेड्यूल 6-दिवसीय सप्ताह (सोम–शनि) पर सेट हुआ।')
+                      : tr('Weekly schedule set to 5-Day Week (Mon–Fri).', 'साप्ताहिक शेड्यूल 5-दिवसीय सप्ताह (सोम–शुक्र) पर सेट हुआ।'),
                   type: 'success',
                 });
               }}
             >
-              Apply Settings
+              {tr('Apply Settings', 'सेटिंग्स लागू करें')}
             </VFButton>
           </div>
         }
@@ -1080,10 +1086,10 @@ function TimetablePage() {
           <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
             <div>
               <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                Academic School Operating Week
+                {tr('Academic School Operating Week', 'विद्यालय कार्य सप्ताह')}
               </h4>
               <p className="text-xs text-slate-600 font-medium mt-0.5">
-                Toggle between a 5-day week or 6-day week with Saturday academic sessions
+                {tr('Toggle between a 5-day week or 6-day week with Saturday academic sessions', '5-दिवसीय या शनिवार सहित 6-दिवसीय शैक्षणिक सप्ताह चुनें')}
               </p>
             </div>
 
@@ -1099,10 +1105,10 @@ function TimetablePage() {
                 )}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-bold text-slate-900">5-Day Week</span>
+                  <span className="text-sm font-bold text-slate-900">{tr('5-Day Week', '5-दिवसीय सप्ताह')}</span>
                   {workingDaysMode === '5days' && <CheckCircle2 className="h-4 w-4 text-primary" />}
                 </div>
-                <p className="text-xs text-slate-600">Monday to Friday (Saturday Off)</p>
+                <p className="text-xs text-slate-600">{tr('Monday to Friday (Saturday Off)', 'सोमवार से शुक्रवार (शनिवार अवकाश)')}</p>
               </button>
 
               <button
@@ -1116,10 +1122,10 @@ function TimetablePage() {
                 )}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-bold text-slate-900">6-Day Week</span>
+                  <span className="text-sm font-bold text-slate-900">{tr('6-Day Week', '6-दिवसीय सप्ताह')}</span>
                   {workingDaysMode === '6days' && <CheckCircle2 className="h-4 w-4 text-primary" />}
                 </div>
-                <p className="text-xs text-slate-600">Monday to Saturday (Full Session)</p>
+                <p className="text-xs text-slate-600">{tr('Monday to Saturday (Full Session)', 'सोमवार से शनिवार (पूर्ण सत्र)')}</p>
               </button>
             </div>
           </div>
@@ -1127,11 +1133,11 @@ function TimetablePage() {
           {/* Class Teacher & Section Settings */}
           <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
             <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-              Class Section & Mentor Assignment
+              {tr('Class Section & Mentor Assignment', 'कक्षा सेक्शन और मेंटर आवंटन')}
             </h4>
             <div className="space-y-3">
               <VFSelect
-                label="Assigned Class Teacher"
+                label={tr('Assigned Class Teacher', 'आवंटित क्लास टीचर')}
                 value={classTeacher}
                 onChange={(e) => setClassTeacher(String(e.target.value))}
                 options={[
@@ -1154,8 +1160,18 @@ function TimetablePage() {
       <VFDrawer
         isOpen={Boolean(editingSlot)}
         onClose={() => setEditingSlot(null)}
-        title={editingSlot ? `Edit Timetable Slot · ${editingSlot.day} (Period ${editingSlot.slotIndex + 1})` : 'Edit Timetable Slot'}
-        description={`${selectedClass} · Assigned Lecture Period & Faculty Allocation`}
+        title={
+          editingSlot
+            ? tr(
+                `Edit Timetable Slot · ${editingSlot.day} (Period ${editingSlot.slotIndex + 1})`,
+                `टाइमटेबल स्लॉट संपादित करें · ${editingSlot.day} (पीरियड ${editingSlot.slotIndex + 1})`
+              )
+            : tr('Edit Timetable Slot', 'टाइमटेबल स्लॉट संपादित करें')
+        }
+        description={tr(
+          `${selectedClass} · Assigned Lecture Period & Faculty Allocation`,
+          `${selectedClass} · आवंटित व्याख्यान पीरियड एवं शिक्षक विवरण`
+        )}
         className="max-w-lg"
         bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={
@@ -1165,7 +1181,7 @@ function TimetablePage() {
               variant="outline"
               onClick={() => setEditingSlot(null)}
             >
-              Cancel
+              {t('action.cancel')}
             </VFButton>
             <VFButton
               size="sm"
@@ -1174,7 +1190,7 @@ function TimetablePage() {
               leftIcon={<Check className="h-3.5 w-3.5 text-white" />}
               onClick={handleSaveSlotEdit}
             >
-              Save Changes
+              {t('action.saveChanges')}
             </VFButton>
           </div>
         }
@@ -1183,7 +1199,7 @@ function TimetablePage() {
           <div className="p-4 sm:p-5 space-y-4">
             <div>
               <VFSelect
-                label="Subject Name"
+                label={tr('Subject Name', 'विषय का नाम')}
                 value={editingSlot.subject}
                 onChange={(e) =>
                   setEditingSlot({ ...editingSlot, subject: String(e.target.value) })
@@ -1209,7 +1225,7 @@ function TimetablePage() {
 
             <div>
               <VFSelect
-                label="Faculty Teacher Assigned"
+                label={tr('Faculty Teacher Assigned', 'नियुक्त शिक्षक')}
                 value={editingSlot.teacher}
                 onChange={(e) =>
                   setEditingSlot({ ...editingSlot, teacher: String(e.target.value) })
@@ -1235,7 +1251,7 @@ function TimetablePage() {
             <div className="grid grid-cols-2 gap-3.5">
               <div>
                 <VFSelect
-                  label="Room / Location"
+                  label={tr('Room / Location', 'कक्ष / स्थान')}
                   value={editingSlot.room}
                   onChange={(e) =>
                     setEditingSlot({ ...editingSlot, room: String(e.target.value) })
@@ -1257,14 +1273,14 @@ function TimetablePage() {
 
               <div>
                 <VFSelect
-                  label="Facility / Format"
+                  label={tr('Facility / Format', 'प्रकार / प्रारूप')}
                   value={editingSlot.isLab ? 'lab' : 'theory'}
                   onChange={(e) =>
                     setEditingSlot({ ...editingSlot, isLab: e.target.value === 'lab' })
                   }
                   options={[
-                    { label: 'Classroom (Theory)', value: 'theory' },
-                    { label: 'Laboratory (Practical)', value: 'lab' },
+                    { label: tr('Classroom (Theory)', 'कक्षा (थ्योरी)'), value: 'theory' },
+                    { label: tr('Laboratory (Practical)', 'प्रयोगशाला (प्रैक्टिकल)'), value: 'lab' },
                   ]}
                 />
               </div>
@@ -1282,13 +1298,13 @@ function TimetablePage() {
           setIsWorkloadDrawerOpen(false);
           setIsAssigningProxy(false);
         }}
-        title="Faculty Workload & Substitutions"
-        description="Real-time proxy teacher allocation, weekly workload balancing, and room usage"
+        title={tr('Faculty Workload & Substitutions', 'शिक्षक कार्यभार एवं प्रॉक्सी प्रतिस्थापन')}
+        description={tr('Real-time proxy teacher allocation, weekly workload balancing, and room usage', 'रियल-टाइम प्रॉक्सी शिक्षक आवंटन, साप्ताहिक कार्यभार संतुलन और कक्ष उपयोग')}
         className="max-w-2xl"
         footerActions={
           <div className="flex items-center justify-between w-full">
             <span className="text-xs text-slate-600 font-medium">
-              Academic Session: 2026–2027 · Term 2
+              {tr(`Academic Session: ${activeSession}`, `शैक्षणिक सत्र: ${activeSession}`)}
             </span>
             <VFButton
               variant="outline"
@@ -1298,7 +1314,7 @@ function TimetablePage() {
                 setIsAssigningProxy(false);
               }}
             >
-              Cancel
+              {t('action.cancel')}
             </VFButton>
           </div>
         }
@@ -1313,17 +1329,17 @@ function TimetablePage() {
             items={[
               {
                 id: 'substitutions',
-                label: `Today's Proxies (${substitutionsList.length})`,
+                label: tr(`Today's Proxies (${substitutionsList.length})`, `आज के प्रॉक्सी (${substitutionsList.length})`),
                 icon: <UserCheck className="h-3.5 w-3.5" />,
               },
               {
                 id: 'faculty',
-                label: `Faculty Workload (${facultyList.length})`,
+                label: tr(`Faculty Workload (${facultyList.length})`, `शिक्षक कार्यभार (${facultyList.length})`),
                 icon: <Users className="h-3.5 w-3.5" />,
               },
               {
                 id: 'rooms',
-                label: `Lab & Room Load (${roomList.length})`,
+                label: tr(`Lab & Room Load (${roomList.length})`, `प्रयोगशाला व कक्ष भार (${roomList.length})`),
                 icon: <School className="h-3.5 w-3.5" />,
               },
             ]}
@@ -1335,10 +1351,10 @@ function TimetablePage() {
               <div className="flex items-center justify-between p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Active Substitution Slips ({substitutionsList.length})
+                    {tr(`Active Substitution Slips (${substitutionsList.length})`, `सक्रिय प्रॉक्सी पर्चियां (${substitutionsList.length})`)}
                   </h4>
                   <p className="text-xs text-slate-600 font-medium mt-0.5">
-                    Cover absent faculty with available teachers based on free period slots
+                    {tr('Cover absent faculty with available teachers based on free period slots', 'खाली पीरियड स्लॉट के आधार पर अनुपस्थित शिक्षक की जगह उपलब्ध शिक्षक नियुक्त करें')}
                   </p>
                 </div>
                 <VFButton
@@ -1347,7 +1363,7 @@ function TimetablePage() {
                   leftIcon={<Plus className="h-3.5 w-3.5" />}
                   onClick={() => setIsAssigningProxy(!isAssigningProxy)}
                 >
-                  {isAssigningProxy ? 'Cancel' : 'Assign Proxy'}
+                  {isAssigningProxy ? t('action.cancel') : tr('Assign Proxy', 'प्रॉक्सी नियुक्त करें')}
                 </VFButton>
               </div>
 
@@ -1357,7 +1373,7 @@ function TimetablePage() {
                     <div className="flex items-center gap-2">
                       <UserCheck className="h-4 w-4 text-slate-900" />
                       <h4 className="text-sm font-bold text-slate-900">
-                        Appoint Substitute Proxy Teacher
+                        {tr('Appoint Substitute Proxy Teacher', 'वैकल्पिक प्रॉक्सी शिक्षक नियुक्त करें')}
                       </h4>
                     </div>
                   </div>
@@ -1365,7 +1381,7 @@ function TimetablePage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <VFSelect
-                        label="Absent Faculty Member"
+                        label={tr('Absent Faculty Member', 'अनुपस्थित शिक्षक')}
                         value={newAbsentTeacher}
                         onChange={(e) => setNewAbsentTeacher(String(e.target.value))}
                         options={[
@@ -1378,7 +1394,7 @@ function TimetablePage() {
                     </div>
                     <div>
                       <VFSelect
-                        label="Assign Proxy Teacher (Free Slot)"
+                        label={tr('Assign Proxy Teacher (Free Slot)', 'प्रॉक्सी शिक्षक चुनें (खाली स्लॉट)')}
                         value={newProxyTeacher}
                         onChange={(e) => setNewProxyTeacher(String(e.target.value))}
                         options={[
@@ -1391,7 +1407,7 @@ function TimetablePage() {
                     </div>
                     <div>
                       <VFSelect
-                        label="Target Period & Time"
+                        label={tr('Target Period & Time', 'लक्ष्य पीरियड एवं समय')}
                         value={newProxyPeriod}
                         onChange={(e) => setNewProxyPeriod(String(e.target.value))}
                         options={[
@@ -1407,7 +1423,7 @@ function TimetablePage() {
                     </div>
                     <div>
                       <VFInput
-                        label="Subject / Topic"
+                        label={tr('Subject / Topic', 'विषय / टॉपिक')}
                         value={newProxySubject}
                         onChange={(e) => setNewProxySubject(e.target.value)}
                         placeholder="e.g. Mathematics or Physics Lab"
@@ -1415,7 +1431,7 @@ function TimetablePage() {
                     </div>
                     <div>
                       <VFInput
-                        label="Room / Lab Assigned"
+                        label={tr('Room / Lab Assigned', 'आवंटित कक्ष / लैब')}
                         value={newProxyRoom}
                         onChange={(e) => setNewProxyRoom(e.target.value)}
                         placeholder="e.g. Room 101 or Lab 204"
@@ -1425,7 +1441,7 @@ function TimetablePage() {
 
                   <div>
                     <VFInput
-                      label="Reason / Notes for Record"
+                      label={tr('Reason / Notes for Record', 'रिकॉर्ड के लिए कारण / टिप्पणी')}
                       value={newProxyReason}
                       onChange={(e) => setNewProxyReason(e.target.value)}
                       placeholder="e.g. Approved medical leave coverage"
@@ -1434,10 +1450,10 @@ function TimetablePage() {
 
                   <div className="flex justify-end gap-2 pt-1">
                     <VFButton size="sm" variant="outline" onClick={() => setIsAssigningProxy(false)}>
-                      Cancel
+                      {t('action.cancel')}
                     </VFButton>
                     <VFButton size="sm" leftIcon={<Check className="h-3.5 w-3.5" />} onClick={handleCreateProxy}>
-                      Confirm Proxy Assignment
+                      {tr('Confirm Proxy Assignment', 'प्रॉक्सी नियुक्ति की पुष्टि करें')}
                     </VFButton>
                   </div>
                 </div>
@@ -1446,7 +1462,7 @@ function TimetablePage() {
               <div className="space-y-2.5">
                 {substitutionsList.length === 0 ? (
                   <div className="p-6 rounded-[4px] bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
-                    No proxy substitutions scheduled today.
+                    {tr('No proxy substitutions scheduled today.', 'आज कोई प्रॉक्सी प्रतिस्थापन निर्धारित नहीं है।')}
                   </div>
                 ) : (
                   substitutionsList.map((sub) => (
@@ -1458,12 +1474,12 @@ function TimetablePage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
                           <UserX className="h-3.5 w-3.5 text-slate-500" />
-                          {sub.absentTeacher} (Absent)
+                          {sub.absentTeacher} ({tr('Absent', 'अनुपस्थित')})
                         </span>
                         <span className="text-xs text-slate-500">➔</span>
                         <span className="text-xs font-bold text-slate-900 flex items-center gap-1">
                           <UserCheck className="h-3.5 w-3.5 text-slate-900" />
-                          Assigned: {sub.proxyTeacher}
+                          {tr('Assigned', 'नियुक्त')}: {sub.proxyTeacher}
                         </span>
                       </div>
                       <p className="text-xs font-semibold text-slate-900">
@@ -1483,8 +1499,8 @@ function TimetablePage() {
                           const nextStatus = sub.status === 'Assigned' ? 'Confirmed' : sub.status === 'Confirmed' ? 'Completed' : 'Assigned';
                           setSubstitutionsList(substitutionsList.map((s) => s.id === sub.id ? { ...s, status: nextStatus } : s));
                           addNotification({
-                            title: 'Proxy Status Updated',
-                            description: `${sub.proxyTeacher}'s duty status set to ${nextStatus}.`,
+                            title: tr('Proxy Status Updated', 'प्रॉक्सी स्थिति अपडेट हुई'),
+                            description: tr(`${sub.proxyTeacher}'s duty status set to ${nextStatus}.`, `${sub.proxyTeacher} की ड्यूटी स्थिति ${nextStatus} सेट की गई।`),
                             type: 'info',
                           });
                         }}
@@ -1497,7 +1513,7 @@ function TimetablePage() {
                             : 'bg-slate-100 text-slate-700 border-slate-200 hover:text-slate-900'
                         )}
                         leftIcon={<Check className="h-3 w-3" />}
-                        title="Click to toggle status (Assigned -> Confirmed -> Completed)"
+                        title={tr('Click to toggle status (Assigned -> Confirmed -> Completed)', 'स्थिति बदलने के लिए क्लिक करें')}
                       >
                         {sub.status}
                       </VFButton>
@@ -1508,8 +1524,8 @@ function TimetablePage() {
                         variant="outline"
                         onClick={() => setDeleteProxyTarget(sub)}
                         className="h-7 w-7 rounded-[4px] bg-slate-50 border-slate-200 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 text-slate-500"
-                        title="Remove proxy appointment"
-                        aria-label="Remove proxy appointment"
+                        title={tr('Remove proxy appointment', 'प्रॉक्सी नियुक्ति हटाएं')}
+                        aria-label={tr('Remove proxy appointment', 'प्रॉक्सी नियुक्ति हटाएं')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </VFButton>
@@ -1527,14 +1543,14 @@ function TimetablePage() {
               <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Weekly Teaching Quotas & Allocation
+                    {tr('Weekly Teaching Quotas & Allocation', 'साप्ताहिक शिक्षण कोटा एवं आवंटन')}
                   </h4>
                   <p className="text-xs text-slate-600 font-medium mt-0.5">
-                    Standard departmental limit: 28 Periods / Week
+                    {tr('Standard departmental limit: 28 Periods / Week', 'मानक विभागीय सीमा: 28 पीरियड / सप्ताह')}
                   </p>
                 </div>
                 <span className="text-xs font-mono text-slate-600 px-2 py-0.5 rounded bg-slate-100 border border-slate-200">
-                  Quota: 28 P/Wk
+                  {tr('Quota: 28 P/Wk', 'कोटा: 28 पीरियड')}
                 </span>
               </div>
 
@@ -1550,12 +1566,12 @@ function TimetablePage() {
                         <div>
                           <p className="text-sm font-bold text-slate-900">{f.name}</p>
                           <p className="text-xs text-slate-600 font-medium">
-                            {f.department} · Available: {f.freePeriodsToday}
+                            {f.department} · {tr('Available', 'उपलब्ध')}: {f.freePeriodsToday}
                           </p>
                         </div>
                         <div className="text-right">
                           <span className="text-xs font-mono font-bold text-slate-900">
-                            {f.assignedPeriods} / {f.maxPeriods} Periods
+                            {f.assignedPeriods} / {f.maxPeriods} {tr('Periods', 'पीरियड')}
                           </span>
                           <span className="text-xs font-mono block mt-0.5 text-slate-600">
                             {f.status}
@@ -1582,14 +1598,14 @@ function TimetablePage() {
               <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Infrastructure & Lab Utilization
+                    {tr('Infrastructure & Lab Utilization', 'अवसंरचना एवं प्रयोगशाला उपयोग')}
                   </h4>
                   <p className="text-xs text-slate-600 font-medium mt-0.5">
-                    Live schedule occupancy across science laboratories and activity rooms
+                    {tr('Live schedule occupancy across science laboratories and activity rooms', 'विज्ञान प्रयोगशालाओं व गतिविधि कक्षों की लाइव उपलब्धता')}
                   </p>
                 </div>
                 <span className="text-xs font-mono text-slate-600 px-2 py-0.5 rounded bg-slate-100 border border-slate-200">
-                  {roomList.length} Facilities Monitored
+                  {roomList.length} {tr('Facilities Monitored', 'कक्ष मॉनिटर')}
                 </span>
               </div>
 
@@ -1602,19 +1618,19 @@ function TimetablePage() {
                     <div className="space-y-0.5 min-w-0">
                       <p className="text-sm font-bold text-slate-900">{r.name}</p>
                       <p className="text-xs text-slate-600 font-medium">
-                        {r.type} · Capacity: {r.capacity} Students
+                        {r.type} · {tr('Capacity', 'क्षमता')}: {r.capacity} {tr('Students', 'छात्र')}
                       </p>
                       <p className="text-xs font-mono text-slate-600 font-semibold truncate">
-                        Active: {r.currentClass}
+                        {tr('Active', 'सक्रिय')}: {r.currentClass}
                       </p>
                     </div>
 
                     <div className="text-right shrink-0">
                       <span className="text-sm font-bold font-mono block text-slate-900">
-                        {r.utilizationRate}% Utilized
+                        {r.utilizationRate}% {tr('Utilized', 'उपयोग')}
                       </span>
                       <span className="text-xs font-mono text-slate-600 mt-0.5 block">
-                        Occupied
+                        {tr('Occupied', 'व्यस्त')}
                       </span>
                     </div>
                   </div>
@@ -1631,8 +1647,11 @@ function TimetablePage() {
       <VFDrawer
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
-        title="Export Academic Timetable"
-        description={`Download weekly period schedules, matrix spreadsheets, and archive packages for ${selectedClass}`}
+        title={tr('Export Academic Timetable', 'शैक्षणिक टाइमटेबल एक्सपोर्ट करें')}
+        description={tr(
+          `Download weekly period schedules, matrix spreadsheets, and archive packages for ${selectedClass}`,
+          `${selectedClass} के लिए साप्ताहिक पीरियड शेड्यूल, स्प्रेडशीट व पैकेज डाउनलोड करें`
+        )}
         className="max-w-lg"
         bodyClassName="p-4 sm:p-5 space-y-4"
         footerActions={
@@ -1643,7 +1662,7 @@ function TimetablePage() {
               onClick={() => setIsExportModalOpen(false)}
               disabled={isExporting}
             >
-              Cancel
+              {t('action.cancel')}
             </VFButton>
             <VFButton
               size="sm"
@@ -1651,7 +1670,7 @@ function TimetablePage() {
               onClick={handleExecuteExport}
               disabled={isExporting}
             >
-              {isExporting ? 'Exporting...' : 'Generate & Download'}
+              {isExporting ? tr('Exporting...', 'एक्सपोर्ट हो रहा है...') : tr('Generate & Download', 'जनरेट व डाउनलोड करें')}
             </VFButton>
           </div>
         }
@@ -1670,7 +1689,7 @@ function TimetablePage() {
                 )}
               >
                 <Archive className="h-5 w-5 mx-auto text-slate-700" />
-                <span className="text-xs font-bold block">Complete ZIP</span>
+                <span className="text-xs font-bold block">{tr('Complete ZIP', 'पूर्ण ZIP')}</span>
                 <span className="text-[10px] text-slate-500 block">CSV + JSON</span>
               </button>
             )}
@@ -1687,7 +1706,7 @@ function TimetablePage() {
             >
               <FileSpreadsheet className="h-5 w-5 mx-auto text-slate-700" />
               <span className="text-xs font-bold block">Excel / CSV</span>
-              <span className="text-[10px] text-slate-500 block">Spreadsheet</span>
+              <span className="text-[10px] text-slate-500 block">{tr('Spreadsheet', 'स्प्रेडशीट')}</span>
             </button>
 
             <button
@@ -1701,15 +1720,15 @@ function TimetablePage() {
               )}
             >
               <Printer className="h-5 w-5 mx-auto text-slate-700" />
-              <span className="text-xs font-bold block">Printable PDF</span>
-              <span className="text-[10px] text-slate-500 block">Document</span>
+              <span className="text-xs font-bold block">{tr('Printable PDF', 'प्रिंट योग्य PDF')}</span>
+              <span className="text-[10px] text-slate-500 block">{tr('Document', 'दस्तावेज़')}</span>
             </button>
           </div>
 
           {isExporting && (
             <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700 flex items-center gap-2">
               <span className="animate-spin text-slate-900">⟳</span>
-              <span>{exportProgressText || 'Processing...'}</span>
+              <span>{exportProgressText || tr('Processing...', 'प्रक्रिया चल रही है...')}</span>
             </div>
           )}
         </div>
@@ -1722,8 +1741,11 @@ function TimetablePage() {
           if (deleteProxyTarget) {
             setSubstitutionsList(substitutionsList.filter((s) => s.id !== deleteProxyTarget.id));
             addNotification({
-              title: 'Proxy Appointment Removed',
-              description: `Substitute coverage record for ${deleteProxyTarget.absentTeacher} dismissed.`,
+              title: tr('Proxy Appointment Removed', 'प्रॉक्सी नियुक्ति हटाई गई'),
+              description: tr(
+                `Substitute coverage record for ${deleteProxyTarget.absentTeacher} dismissed.`,
+                `${deleteProxyTarget.absentTeacher} के लिए वैकल्पिक प्रॉक्सी रिकॉर्ड हटाया गया।`
+              ),
               type: 'info',
             });
             setDeleteProxyTarget(null);
@@ -1733,7 +1755,10 @@ function TimetablePage() {
         title={isHindi ? 'प्रॉक्सी नियुक्ति हटाएं?' : 'Remove Proxy Appointment?'}
         description={
           deleteProxyTarget
-            ? `Are you sure you want to dismiss substitute coverage by ${deleteProxyTarget.proxyTeacher} for ${deleteProxyTarget.absentTeacher}?`
+            ? tr(
+                `Are you sure you want to dismiss substitute coverage by ${deleteProxyTarget.proxyTeacher} for ${deleteProxyTarget.absentTeacher}?`,
+                `क्या आप वाकई ${deleteProxyTarget.absentTeacher} के स्थान पर ${deleteProxyTarget.proxyTeacher} की प्रॉक्सी नियुक्ति हटाना चाहते हैं?`
+              )
             : ''
         }
         confirmLabel={isHindi ? 'हटाएं' : 'Remove'}

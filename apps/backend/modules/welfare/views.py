@@ -24,7 +24,11 @@ class LeaveRequests(APIView):
         return Response({"results": Application(rows, many=True).data})
 
     def post(self, request):
-        if not request_has_role(request, UserType.TEACHER):
+        if request_has_role(request, UserType.SCHOOL_ADMIN) and not request_has_role(
+            request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE
+        ):
+            raise PermissionDenied()
+        if not request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):
             raise PermissionDenied()
         payload = Application(data=request.data)
         payload.is_valid(raise_exception=True)

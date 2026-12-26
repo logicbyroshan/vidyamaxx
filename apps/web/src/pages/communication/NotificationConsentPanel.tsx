@@ -24,6 +24,7 @@ interface ConsentFormState {
   email_enabled: boolean;
   sms_enabled: boolean;
   whatsapp_enabled: boolean;
+  push_enabled: boolean;
   reminders_enabled: boolean;
   quiet_hours_start: string;
   quiet_hours_end: string;
@@ -34,6 +35,7 @@ const DEFAULT_FORM: ConsentFormState = {
   email_enabled: true,
   sms_enabled: false,
   whatsapp_enabled: false,
+  push_enabled: false,
   reminders_enabled: true,
   quiet_hours_start: '',
   quiet_hours_end: '',
@@ -69,6 +71,7 @@ export function NotificationConsentPanel({ scope }: { scope: string }) {
         email_enabled: consentQuery.data.email_enabled,
         sms_enabled: consentQuery.data.sms_enabled,
         whatsapp_enabled: consentQuery.data.whatsapp_enabled,
+        push_enabled: consentQuery.data.push_enabled,
         reminders_enabled: consentQuery.data.reminders_enabled,
         quiet_hours_start: consentQuery.data.quiet_hours_start || '',
         quiet_hours_end: consentQuery.data.quiet_hours_end || '',
@@ -159,6 +162,7 @@ export function NotificationConsentPanel({ scope }: { scope: string }) {
         email_enabled: consentQuery.data.email_enabled,
         sms_enabled: consentQuery.data.sms_enabled,
         whatsapp_enabled: consentQuery.data.whatsapp_enabled,
+        push_enabled: consentQuery.data.push_enabled,
         reminders_enabled: consentQuery.data.reminders_enabled,
         quiet_hours_start: consentQuery.data.quiet_hours_start || '',
         quiet_hours_end: consentQuery.data.quiet_hours_end || '',
@@ -212,14 +216,14 @@ export function NotificationConsentPanel({ scope }: { scope: string }) {
         <div className="space-y-0.5">
           <p className="font-semibold text-foreground">
             {t(
-              'Explicit Opt-In Protection for SMS & WhatsApp',
-              'SMS और WhatsApp के लिए स्पष्ट सहमति सुरक्षा',
+              'Explicit Opt-In Protection for SMS, Push & WhatsApp',
+              'SMS, पुश और WhatsApp के लिए स्पष्ट सहमति सुरक्षा',
             )}
           </p>
           <p className="text-xs text-muted-foreground">
             {t(
-              'SMS and WhatsApp alerts are disabled by default until you explicitly opt in. Any school alert or retry respects your live consent immediately.',
-              'जब तक आप स्पष्ट रूप से सहमति नहीं देते, SMS और WhatsApp अलर्ट डिफ़ॉल्ट रूप से बंद रहते हैं। कोई भी स्कूल अलर्ट या पुनः प्रयास आपकी वर्तमान सहमति का तुरंत पालन करता है।',
+              'SMS, Push, and WhatsApp alerts are disabled by default until you explicitly opt in. Any school alert or retry respects your live consent immediately.',
+              'जब तक आप स्पष्ट रूप से सहमति नहीं देते, SMS, पुश और WhatsApp अलर्ट डिफ़ॉल्ट रूप से बंद रहते हैं। कोई भी स्कूल अलर्ट या पुनः प्रयास आपकी वर्तमान सहमति का तुरंत पालन करता है।',
             )}
           </p>
         </div>
@@ -321,6 +325,28 @@ export function NotificationConsentPanel({ scope }: { scope: string }) {
               </div>
               <VFBadge variant={form.whatsapp_enabled ? 'success' : 'warning'}>
                 {form.whatsapp_enabled
+                  ? t('Opted In', 'सहमति प्राप्त')
+                  : t('Opted Out', 'अस्वीकृत')}
+              </VFBadge>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 p-3.5">
+              <div className="min-w-0 flex-1">
+                <VFSwitch
+                  checked={form.push_enabled}
+                  onChange={(e) => {
+                    setSavedNotice(null);
+                    setForm((prev) => ({ ...prev, push_enabled: e.target.checked }));
+                  }}
+                  label={t('Push Alerts (Explicit Opt-In)', 'पुश अलर्ट (स्पष्ट सहमति)')}
+                  description={t(
+                    'Opt in to receive browser or mobile push notifications for urgent alerts.',
+                    'आवश्यक अलर्ट के लिए ब्राउज़र या मोबाइल पुश सूचनाएँ प्राप्त करने की सहमति दें।',
+                  )}
+                />
+              </div>
+              <VFBadge variant={form.push_enabled ? 'success' : 'warning'}>
+                {form.push_enabled
                   ? t('Opted In', 'सहमति प्राप्त')
                   : t('Opted Out', 'अस्वीकृत')}
               </VFBadge>

@@ -1,11 +1,15 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.exceptions import ForbiddenActionError, VidyaFlowError
 from common.permissions import (
     HasWorkDivisionAccess,
     IsInstitutionalStaffOrAdmin,
@@ -16,14 +20,25 @@ from common.permissions import (
 )
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
-from .models import PayrollRun, Payslip, PayslipLineItem, StaffDossierFieldConfig, StaffProfile
+from platform_services.storage.models import StoredFile
+from platform_services.storage.services import get_secure_download_info, store_uploaded_file
+from .models import (
+    PayrollRun,
+    Payslip,
+    PayslipLineItem,
+    StaffDossierFieldConfig,
+    StaffLifecycleEvent,
+    StaffProfile,
+)
 from .services import (
     add_payslip_line_item,
     add_payslip_to_run,
+    add_staff_history_event,
     create_payroll_run,
     create_staff_member,
     delete_payslip_line_item,
     finalize_payroll_run,
+    record_staff_exit,
     update_payslip,
 )
 
@@ -52,13 +67,87 @@ class StaffProfileSerializer(serializers.ModelSerializer):
             "weekly_periods_load",
             "max_weekly_periods",
             "employment_status",
+            "exit_type",
+            "resignation_date",
+            "last_working_day",
+            "exit_reason",
+            "clearance_status",
+            "exit_remarks",
+            "exited_at",
             "base_salary_inr",
             "bank_account_masked",
             "assigned_classes_json",
             "custom_fields_json",
             "created_at",
         ]
-        read_only_fields = ["id", "user_id", "membership_id", "created_at"]
+        read_only_fields = [
+            "id",
+            "user_id",
+            "membership_id",
+            "exit_type",
+            "resignation_date",
+            "last_working_day",
+            "exit_reason",
+            "clearance_status",
+            "exit_remarks",
+            "exited_at",
+            "created_at",
+        ]
+
+
+class StaffLifecycleEventSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StaffLifecycleEvent
+        fields = [
+            "id",
+            "event_type",
+            "title",
+            "remarks",
+            "effective_date",
+            "metadata_json",
+            "created_at",
+        ]
+
+
+class StaffHistoryCreateSerializer(serializers.Serializer):
+    event_type = serializers.ChoiceField(
+        choices=[
+            StaffLifecycleEvent.EventType.REMARK,
+            StaffLifecycleEvent.EventType.PROMOTION,
+            StaffLifecycleEvent.EventType.TRANSFER,
+        ],
+        default=StaffLifecycleEvent.EventType.REMARK,
+    )
+    title = serializers.CharField(max_length=180, required=False, allow_blank=True, default="")
+    remarks = serializers.CharField(max_length=2000)
+    effective_date = serializers.DateField(required=False, allow_null=True)
+
+    def validate_remarks(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Remarks text is required.")
+        return cleaned
+
+
+class StaffExitSerializer(serializers.Serializer):
+    exit_type = serializers.ChoiceField(choices=StaffProfile.ExitType.choices)
+    resignation_date = serializers.DateField(required=False, allow_null=True)
+    last_working_day = serializers.DateField(required=False, allow_null=True)
+    exit_reason = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
+    clearance_status = serializers.ChoiceField(
+        choices=StaffProfile.ClearanceStatus.choices,
+        default=StaffProfile.ClearanceStatus.PENDING,
+    )
+    exit_remarks = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
+    employment_status = serializers.ChoiceField(
+        choices=[
+            StaffProfile.EmploymentStatus.RESIGNED,
+            StaffProfile.EmploymentStatus.EXITED,
+        ],
+        required=False,
+        allow_null=True,
+    )
+    deactivate_access = serializers.BooleanField(required=False, default=True)
 
 
 class StaffDossierFieldSerializer(serializers.ModelSerializer):
@@ -78,7 +167,8 @@ class StaffListCreateView(APIView):
     @extend_schema(operation_id="v1_staff_list")
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        qs = StaffProfile.objects.for_school(request.school.id)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = StaffProfile.objects.for_school(request.school.id).for_branch(branch_id)
         dept = request.query_params.get("department")
         if dept:
             qs = qs.filter(department_name__iexact=dept)
@@ -124,15 +214,22 @@ class StaffDetailView(APIView):
     serializer_class = StaffProfileSerializer
     permission_classes = [HasWorkDivisionAccess]
 
+    def _get_staff(self, request, pk):
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        return get_object_or_404(
+            StaffProfile.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+
     def get(self, request, pk):
         resolve_user_tenant_context(request, require_school=True)
-        staff = get_object_or_404(StaffProfile, id=pk, school=request.school)
+        staff = self._get_staff(request, pk)
         payload = StaffProfileSerializer(staff).data
         return Response({"success": True, "data": payload, "staff": payload})
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        staff = get_object_or_404(StaffProfile, id=pk, school=request.school)
+        staff = self._get_staff(request, pk)
         serializer = StaffProfileSerializer(staff, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         staff = serializer.save(updated_by_id=membership.user_id)
@@ -141,9 +238,211 @@ class StaffDetailView(APIView):
 
     def delete(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        staff = get_object_or_404(StaffProfile, id=pk, school=request.school)
+        staff = self._get_staff(request, pk)
         staff.soft_delete(by_user_id=membership.user_id)
         return Response({"success": True, "data": {"id": str(pk), "deleted": True}}, status=status.HTTP_200_OK)
+
+
+class StaffExitView(APIView):
+    work_division = WorkDivision.STAFF_HR
+    required_action = "manage"
+    serializer_class = StaffExitSerializer
+    permission_classes = [HasWorkDivisionAccess]
+
+    def post(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        staff = get_object_or_404(
+            StaffProfile.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        serializer = StaffExitSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        updated = record_staff_exit(
+            staff=staff,
+            actor_membership=membership,
+            exit_type=d["exit_type"],
+            resignation_date=d.get("resignation_date"),
+            last_working_day=d.get("last_working_day"),
+            exit_reason=d.get("exit_reason", ""),
+            clearance_status=d.get("clearance_status", StaffProfile.ClearanceStatus.PENDING),
+            exit_remarks=d.get("exit_remarks", ""),
+            employment_status=d.get("employment_status"),
+            deactivate_access=d.get("deactivate_access", True),
+        )
+        payload = StaffProfileSerializer(updated).data
+        return Response({"success": True, "data": payload, "staff": payload}, status=status.HTTP_200_OK)
+
+
+def _assert_staff_read_access(request, membership, staff: StaffProfile) -> bool:
+    roles = effective_roles(request)
+    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+        return True
+    if evaluate_staff_responsibility(
+        membership, work_division=WorkDivision.STAFF_HR, action="view", effective_user_types=roles
+    ):
+        return False
+    if staff.user_id == membership.user_id or staff.membership_id == membership.id:
+        return False
+    raise ForbiddenActionError(message="You do not have permission to access this staff member's records.")
+
+
+class StaffHistoryView(APIView):
+    work_division = WorkDivision.STAFF_HR
+    serializer_class = StaffLifecycleEventSerializer
+
+    def get_permissions(self):
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
+    def get(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        staff = get_object_or_404(
+            StaffProfile.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        _assert_staff_read_access(request, membership, staff)
+        events_qs = staff.lifecycle_events.all().order_by("-created_at")
+        total_count = events_qs.count()
+        limit_param = request.query_params.get("limit")
+        offset_param = request.query_params.get("offset")
+        if limit_param and str(limit_param).isdigit():
+            offset = int(offset_param) if (offset_param and str(offset_param).isdigit()) else 0
+            events_qs = events_qs[offset : offset + int(limit_param)]
+        payload = StaffLifecycleEventSerializer(events_qs, many=True).data
+        return Response(
+            {
+                "success": True,
+                "staff_id": str(staff.id),
+                "count": total_count,
+                "data": payload,
+                "results": payload,
+                "events": payload,
+            }
+        )
+
+    def post(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        staff = get_object_or_404(
+            StaffProfile.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        serializer = StaffHistoryCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        event = add_staff_history_event(
+            staff=staff,
+            event_type=d["event_type"],
+            title=d.get("title", ""),
+            remarks=d["remarks"],
+            effective_date=d.get("effective_date"),
+            actor_membership=membership,
+        )
+        payload = StaffLifecycleEventSerializer(event).data
+        return Response({"success": True, "data": payload, "event": payload}, status=status.HTTP_201_CREATED)
+
+
+def _serialize_staff_doc(sf: StoredFile) -> dict:
+    return {
+        "id": str(sf.id),
+        "original_name": sf.original_name,
+        "title": sf.title or sf.original_name,
+        "document_category": sf.document_category or sf.category,
+        "category": sf.category,
+        "visibility": sf.visibility,
+        "is_confidential": sf.is_confidential,
+        "content_type": sf.content_type,
+        "size_bytes": sf.size_bytes,
+        "staff_profile_id": str(sf.staff_profile_id) if sf.staff_profile_id else None,
+        "branch_id": str(sf.branch_id) if sf.branch_id else None,
+        "uploaded_by_id": str(sf.uploaded_by_id) if sf.uploaded_by_id else None,
+        "created_at": sf.created_at,
+        "download": get_secure_download_info(sf),
+    }
+
+
+class StaffDocumentListCreateView(APIView):
+    work_division = WorkDivision.STAFF_HR
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get_permissions(self):
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
+    def get(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        staff = get_object_or_404(
+            StaffProfile.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        is_admin_or_exec = _assert_staff_read_access(request, membership, staff)
+        docs_qs = StoredFile.objects.for_school(request.school.id).for_branch(branch_id).filter(staff_profile=staff)
+        if not is_admin_or_exec:
+            roles = effective_roles(request)
+            can_conf = evaluate_staff_responsibility(
+                membership, work_division=WorkDivision.STAFF_HR, action="manage", effective_user_types=roles
+            ) or evaluate_staff_responsibility(
+                membership, work_division=WorkDivision.SECURITY_AUDIT, action="view", effective_user_types=roles
+            )
+            if not can_conf:
+                docs_qs = docs_qs.filter(Q(is_confidential=False) | Q(uploaded_by_id=membership.user_id))
+        payload = [_serialize_staff_doc(sf) for sf in docs_qs]
+        return Response({"success": True, "data": payload, "results": payload})
+
+    @transaction.atomic
+    def post(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
+        staff = get_object_or_404(
+            StaffProfile.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        uploaded = request.FILES.get("file")
+        if not uploaded:
+            raise VidyaFlowError(message="No file provided in `file` field.", code="FILE_MISSING")
+
+        category = request.data.get("category", StoredFile.Category.DOCUMENT)
+        visibility = request.data.get("visibility", StoredFile.Visibility.SCHOOL)
+        if category not in StoredFile.Category.values:
+            raise VidyaFlowError(message="Invalid file category.", code="VALIDATION_ERROR")
+        if visibility not in StoredFile.Visibility.values:
+            raise VidyaFlowError(message="Invalid file visibility.", code="VALIDATION_ERROR")
+
+        title = (request.data.get("title") or uploaded.name or "Staff Document").strip()[:255]
+        doc_category = (request.data.get("document_category") or category).strip()[:80]
+        is_confidential = str(request.data.get("is_confidential", "false")).lower() in ("1", "true", "yes")
+
+        try:
+            stored = store_uploaded_file(
+                uploaded_file=uploaded,
+                school=request.school,
+                branch=staff.branch or branch,
+                uploaded_by_id=membership.user_id,
+                category=category,
+                visibility=visibility,
+            )
+        except DjangoValidationError as exc:
+            raise VidyaFlowError(message=str(exc.message), code="FILE_VALIDATION_ERROR") from exc
+
+        stored.staff_profile = staff
+        stored.title = title
+        stored.document_category = doc_category
+        stored.is_confidential = is_confidential
+        stored.save(update_fields=["staff_profile", "title", "document_category", "is_confidential", "updated_at"])
+
+        add_staff_history_event(
+            staff=staff,
+            event_type=StaffLifecycleEvent.EventType.DOCUMENT_UPLOADED,
+            title=f"Document Uploaded: {title}",
+            remarks=f"Category: {doc_category}",
+            actor_membership=membership,
+        )
+
+        payload = _serialize_staff_doc(stored)
+        return Response({"success": True, "data": payload, "file": payload}, status=status.HTTP_201_CREATED)
 
 
 class MyStaffProfilePayslipsView(APIView):
@@ -465,7 +764,12 @@ class PayrollRunDetailView(APIView):
             existing_staff_ids = payroll_run.payslips.values_list("staff_id", flat=True)
             unadded_qs = _scope_payroll_queryset(StaffProfile.objects, request).exclude(
                 id__in=existing_staff_ids
-            ).exclude(employment_status=StaffProfile.EmploymentStatus.RESIGNED)
+            ).exclude(
+                employment_status__in=[
+                    StaffProfile.EmploymentStatus.RESIGNED,
+                    StaffProfile.EmploymentStatus.EXITED,
+                ]
+            )
             eligible_unadded_staff = [
                 {
                     "id": str(s.id),

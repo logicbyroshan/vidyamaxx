@@ -6,16 +6,18 @@ import calendar
 from decimal import Decimal
 import re
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.utils import timezone
 from rest_framework import status
 
 from common.exceptions import VidyaFlowError
 from core.accounts.models import User
+from core.permissions.models import ResponsibilityAssignmentHistory, StaffResponsibilityAssignment
+from core.permissions.services import _snapshot
 from core.users.models import Membership, UserType
 from platform_services.audit.services import record_audit_event
-from .models import PayrollRun, Payslip, PayslipLineItem, StaffProfile
+from .models import PayrollRun, Payslip, PayslipLineItem, StaffLifecycleEvent, StaffProfile
 
 ZERO = Decimal("0.00")
 TWO_PLACES = Decimal("0.01")
@@ -177,9 +179,12 @@ def create_payroll_run(
         eligible_staff = matched_staff
     else:
         eligible_staff = list(
-            staff_qs.exclude(employment_status=StaffProfile.EmploymentStatus.RESIGNED).order_by(
-                "employee_code", "full_name"
-            )
+            staff_qs.exclude(
+                employment_status__in=[
+                    StaffProfile.EmploymentStatus.RESIGNED,
+                    StaffProfile.EmploymentStatus.EXITED,
+                ]
+            ).order_by("employee_code", "full_name")
         )
 
     period_label = f"{calendar.month_name[period_month]} {period_year}"
@@ -606,13 +611,33 @@ def create_staff_member(*, school, branch, actor_membership, validated_data: dic
             defaults={"default_branch": branch, "is_active": True},
         )
 
-    staff = StaffProfile.objects.create(
+    try:
+        with transaction.atomic():
+            staff = StaffProfile.objects.create(
+                school=school,
+                branch=branch,
+                created_by_id=actor_membership.user_id,
+                user=user,
+                membership=membership,
+                **validated_data,
+            )
+    except IntegrityError as exc:
+        raise VidyaFlowError(
+            message=f"Staff member with employee code '{emp_code}' already exists in this school.",
+            code="DUPLICATE_EMPLOYEE_CODE",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            errors={"employee_code": ["This employee code already exists."]},
+        ) from exc
+
+    StaffLifecycleEvent.objects.create(
         school=school,
         branch=branch,
         created_by_id=actor_membership.user_id,
-        user=user,
-        membership=membership,
-        **validated_data,
+        staff=staff,
+        event_type=StaffLifecycleEvent.EventType.JOINED,
+        title="Joined Institution",
+        effective_date=staff.joining_date,
+        remarks=f"Onboarded as {staff.designation_title} ({staff.department_name})",
     )
 
     record_audit_event(
@@ -626,5 +651,187 @@ def create_staff_member(*, school, branch, actor_membership, validated_data: dic
         target_type="StaffProfile",
         target_id=str(staff.id),
         metadata={"employee_code": staff.employee_code, "full_name": staff.full_name},
+    )
+    return staff
+
+
+@transaction.atomic
+def add_staff_history_event(
+    *,
+    staff: StaffProfile,
+    event_type: str,
+    title: str = "",
+    remarks: str = "",
+    effective_date=None,
+    metadata_json: dict | None = None,
+    actor_membership=None,
+) -> StaffLifecycleEvent:
+    event = StaffLifecycleEvent.objects.create(
+        school=staff.school,
+        branch=staff.branch,
+        created_by_id=actor_membership.user_id if actor_membership else None,
+        staff=staff,
+        event_type=event_type,
+        title=(title or event_type.replace("_", " ").title())[:180],
+        remarks=remarks,
+        effective_date=effective_date or timezone.localdate(),
+        metadata_json=metadata_json or {},
+    )
+    record_audit_event(
+        school_id=staff.school_id,
+        tenant_id=staff.school.tenant_id,
+        actor_user_id=actor_membership.user_id if actor_membership else None,
+        actor_name=actor_membership.user.full_name if actor_membership else "System",
+        actor_role_label=actor_membership.user_type if actor_membership else "SYSTEM",
+        category="Settings",
+        action=f"STAFF_{event_type}",
+        target_type="StaffProfile",
+        target_id=str(staff.id),
+        metadata={"employee_code": staff.employee_code, "event_type": event_type, "title": event.title},
+    )
+    return event
+
+
+@transaction.atomic
+def record_staff_exit(
+    *,
+    staff: StaffProfile,
+    actor_membership,
+    exit_type: str,
+    resignation_date=None,
+    last_working_day=None,
+    exit_reason: str = "",
+    clearance_status: str = StaffProfile.ClearanceStatus.PENDING,
+    exit_remarks: str = "",
+    employment_status: str | None = None,
+    deactivate_access: bool = True,
+) -> StaffProfile:
+    staff = StaffProfile.objects.select_for_update().select_related("school").get(pk=staff.pk)
+    if resignation_date and last_working_day and last_working_day < resignation_date:
+        raise VidyaFlowError(
+            message="Last working day cannot be earlier than resignation date.",
+            code="VALIDATION_ERROR",
+            errors={"last_working_day": ["Last working day must be on or after resignation date."]},
+        )
+
+    target_status = employment_status or (
+        StaffProfile.EmploymentStatus.RESIGNED
+        if exit_type == StaffProfile.ExitType.RESIGNATION
+        else StaffProfile.EmploymentStatus.EXITED
+    )
+    if target_status not in (StaffProfile.EmploymentStatus.RESIGNED, StaffProfile.EmploymentStatus.EXITED):
+        raise VidyaFlowError(
+            message="Exit employment status must be Resigned or Exited.",
+            code="VALIDATION_ERROR",
+        )
+
+    now = timezone.now()
+    staff.exit_type = exit_type
+    staff.resignation_date = resignation_date
+    staff.last_working_day = last_working_day
+    staff.exit_reason = (exit_reason or "").strip()
+    staff.clearance_status = clearance_status or StaffProfile.ClearanceStatus.PENDING
+    staff.exit_remarks = (exit_remarks or "").strip()
+    staff.exited_at = now
+    staff.employment_status = target_status
+    staff.updated_by_id = actor_membership.user_id
+    staff.save(
+        update_fields=[
+            "exit_type",
+            "resignation_date",
+            "last_working_day",
+            "exit_reason",
+            "clearance_status",
+            "exit_remarks",
+            "exited_at",
+            "employment_status",
+            "updated_by_id",
+            "updated_at",
+        ]
+    )
+
+    deactivated_membership_ids: list[str] = []
+    revoked_assignment_count = 0
+    if deactivate_access:
+        membership_ids = set()
+        if staff.membership_id:
+            membership_ids.add(staff.membership_id)
+        if staff.user_id:
+            for mid in Membership.objects.filter(
+                user_id=staff.user_id,
+                school_id=staff.school_id,
+                user_type__in=[UserType.TEACHER, UserType.SCHOOL_EXECUTIVE],
+                is_active=True,
+            ).values_list("id", flat=True):
+                membership_ids.add(mid)
+
+        if membership_ids:
+            active_mems = list(
+                Membership.objects.filter(id__in=membership_ids, is_active=True)
+            )
+            for mem in active_mems:
+                mem.is_active = False
+                mem.deactivated_at = now
+                mem.save(update_fields=["is_active", "deactivated_at", "updated_at"])
+                deactivated_membership_ids.append(str(mem.id))
+
+            active_assignments = list(
+                StaffResponsibilityAssignment.objects.filter(
+                    school_id=staff.school_id,
+                    membership_id__in=membership_ids,
+                    revoked_at__isnull=True,
+                )
+            )
+            for assignment in active_assignments:
+                assignment.revoked_at = now
+                assignment.revoked_by_id = actor_membership.user_id
+                assignment.save(update_fields=["revoked_at", "revoked_by_id", "updated_at"])
+                ResponsibilityAssignmentHistory.objects.create(
+                    school_id=staff.school_id,
+                    assignment_id=assignment.id,
+                    membership_id=assignment.membership_id,
+                    event_type=ResponsibilityAssignmentHistory.EventType.REVOKED,
+                    actor_user_id=actor_membership.user_id,
+                    snapshot_json=_snapshot(assignment),
+                )
+                revoked_assignment_count += 1
+
+    StaffLifecycleEvent.objects.create(
+        school=staff.school,
+        branch=staff.branch,
+        created_by_id=actor_membership.user_id,
+        staff=staff,
+        event_type=StaffLifecycleEvent.EventType.EXIT_RECORDED,
+        title=f"Exit Recorded ({exit_type})",
+        effective_date=last_working_day or resignation_date or timezone.localdate(),
+        remarks=staff.exit_reason or staff.exit_remarks or f"Clearance: {staff.clearance_status}",
+        metadata_json={
+            "exit_type": exit_type,
+            "employment_status": target_status,
+            "clearance_status": staff.clearance_status,
+            "deactivate_access": deactivate_access,
+            "deactivated_membership_ids": deactivated_membership_ids,
+            "revoked_assignment_count": revoked_assignment_count,
+        },
+    )
+
+    record_audit_event(
+        school_id=staff.school_id,
+        tenant_id=staff.school.tenant_id,
+        actor_user_id=actor_membership.user_id,
+        actor_name=actor_membership.user.full_name,
+        actor_role_label=actor_membership.user_type,
+        category="Settings",
+        action="STAFF_EXIT_RECORDED",
+        target_type="StaffProfile",
+        target_id=str(staff.id),
+        metadata={
+            "employee_code": staff.employee_code,
+            "exit_type": exit_type,
+            "employment_status": target_status,
+            "clearance_status": staff.clearance_status,
+            "deactivated_memberships": len(deactivated_membership_ids),
+            "revoked_assignments": revoked_assignment_count,
+        },
     )
     return staff

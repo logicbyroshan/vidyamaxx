@@ -41,16 +41,25 @@ class Submission(serializers.Serializer):
     answers = serializers.ListField(child=serializers.IntegerField(min_value=-1), max_length=100)
 
 
+AUTHOR_ROLES = (
+    UserType.PLATFORM_ADMIN,
+    UserType.PLATFORM_EXECUTIVE,
+    UserType.SCHOOL_ADMIN,
+    UserType.SCHOOL_EXECUTIVE,
+    UserType.TEACHER,
+)
+
+
 def audience(request, view, action):
-    if request_has_role(request, UserType.STUDENT):
-        if action not in ("list", "start", "save", "submit"):
-            raise PermissionDenied()
-        students = Student.objects.for_school(request.school.pk).for_branch(getattr(request.branch, "pk", None))
-        linked = list(students.filter(user=request.user, status=Student.Status.ACTIVE)[:2])
-        if len(linked) != 1 or not linked[0].class_section_label:
-            raise PermissionDenied()
-        return linked[0]
-    if not request_has_role(request, UserType.TEACHER, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE):
+    if not request_has_role(request, *AUTHOR_ROLES):
+        if request_has_role(request, UserType.STUDENT):
+            if action not in ("list", "start", "save", "submit"):
+                raise PermissionDenied()
+            students = Student.objects.for_school(request.school.pk).for_branch(getattr(request.branch, "pk", None))
+            linked = list(students.filter(user=request.user, status=Student.Status.ACTIVE)[:2])
+            if len(linked) != 1 or not linked[0].class_section_label:
+                raise PermissionDenied()
+            return linked[0]
         raise PermissionDenied()
     if action not in ("list", "create", "publish", "release"):
         raise PermissionDenied()
@@ -67,7 +76,7 @@ def papers(request, student):
         branch = getattr(request.branch, "pk", None) or student.branch_id
         qs = qs.for_branch(branch) if branch else qs.filter(branch=None)
         return qs.filter(class_section=student.class_section_label, status__in=["published", "released"])
-    return qs.filter(branch=request.branch)
+    return qs.for_branch(getattr(getattr(request, "branch", None), "pk", None))
 
 
 def grade(exam, answers):

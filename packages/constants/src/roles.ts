@@ -114,7 +114,7 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/surveys': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/reports': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.TEACHER] },
   // Teacher / classroom modules
-  '/attendance': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/attendance': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/timetable': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/calendar': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/academics': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT] },

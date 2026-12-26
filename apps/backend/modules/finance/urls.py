@@ -1,18 +1,38 @@
 from django.urls import path
 from .views import (
+    AssessLateFineView,
     ChartOfAccountListCreateView,
+    FeeLedgerListView,
     FeePaymentCollectView,
     FeeReceiptDetailView,
     FeeReceiptReverseView,
+    FeeStructureDetailView,
+    FeeStructureGenerateInvoicesView,
+    FeeStructureListCreateView,
     ScholarshipGrantListCreateView,
+    StudentFeeInvoiceExportView,
     StudentFeeInvoiceListCreateView,
 )
 
 urlpatterns = [
+    path("structures/", FeeStructureListCreateView.as_view(), name="finance-structures"),
+    path("structures/<uuid:pk>/", FeeStructureDetailView.as_view(), name="finance-structure-detail"),
+    path(
+        "structures/<uuid:pk>/generate-invoices/",
+        FeeStructureGenerateInvoicesView.as_view(),
+        name="finance-structure-generate-invoices",
+    ),
     path("invoices/", StudentFeeInvoiceListCreateView.as_view(), name="finance-invoices"),
+    path("invoices/export/", StudentFeeInvoiceExportView.as_view(), name="finance-invoices-export"),
+    path(
+        "invoices/<uuid:pk>/assess-late-fine/",
+        AssessLateFineView.as_view(),
+        name="finance-invoice-assess-late-fine",
+    ),
     path("collect/", FeePaymentCollectView.as_view(), name="finance-collect"),
     path("receipts/<uuid:pk>/", FeeReceiptDetailView.as_view(), name="finance-receipt-detail"),
     path("receipts/<uuid:pk>/reverse/", FeeReceiptReverseView.as_view(), name="finance-receipt-reverse"),
+    path("ledger/", FeeLedgerListView.as_view(), name="finance-ledger"),
     path("scholarships/", ScholarshipGrantListCreateView.as_view(), name="finance-scholarships"),
     path("accounts/", ChartOfAccountListCreateView.as_view(), name="finance-accounts"),
 ]

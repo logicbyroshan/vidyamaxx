@@ -6,8 +6,10 @@ All channel deliveries and retries in this module are 100% deterministic local
 simulations. No external SMS, email, or WhatsApp provider API is ever called.
 """
 
+import os
 from datetime import datetime, timedelta
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -15,8 +17,11 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from common.exceptions import ConflictError
 from common.utils import get_client_ip
+from integrations.email.services import get_email_channel_status
+from integrations.sms.services import get_sms_channel_status
 from integrations.whatsapp.services import (
     dispatch_whatsapp_test_message,
+    get_whatsapp_channel_status,
     normalize_e164,
     whatsapp_test_transport_enabled,
 )
@@ -43,6 +48,7 @@ CHANNEL_FIELD_MAP = {
     NotificationDeliveryAttempt.Channel.IN_APP: "in_app_enabled",
     NotificationDeliveryAttempt.Channel.EMAIL: "email_enabled",
     NotificationDeliveryAttempt.Channel.SMS: "sms_enabled",
+    NotificationDeliveryAttempt.Channel.PUSH: "push_enabled",
     NotificationDeliveryAttempt.Channel.WHATSAPP: "whatsapp_enabled",
 }
 
@@ -169,6 +175,7 @@ def update_user_consent(request, validated_data: Dict[str, Any]) -> Notification
             email_enabled=validated_data.get("email_enabled", DEFAULT_CONSENT_POLICY["email_enabled"]),
             sms_enabled=validated_data.get("sms_enabled", DEFAULT_CONSENT_POLICY["sms_enabled"]),
             whatsapp_enabled=validated_data.get("whatsapp_enabled", DEFAULT_CONSENT_POLICY["whatsapp_enabled"]),
+            push_enabled=validated_data.get("push_enabled", DEFAULT_CONSENT_POLICY["push_enabled"]),
             reminders_enabled=validated_data.get("reminders_enabled", DEFAULT_CONSENT_POLICY["reminders_enabled"]),
             quiet_hours_start=validated_data.get("quiet_hours_start", ""),
             quiet_hours_end=validated_data.get("quiet_hours_end", ""),
@@ -182,6 +189,7 @@ def update_user_consent(request, validated_data: Dict[str, Any]) -> Notification
             "email_enabled",
             "sms_enabled",
             "whatsapp_enabled",
+            "push_enabled",
             "reminders_enabled",
             "quiet_hours_start",
             "quiet_hours_end",
@@ -207,6 +215,7 @@ def update_user_consent(request, validated_data: Dict[str, Any]) -> Notification
             "email_enabled": pref.email_enabled,
             "sms_enabled": pref.sms_enabled,
             "whatsapp_enabled": pref.whatsapp_enabled,
+            "push_enabled": pref.push_enabled,
             "reminders_enabled": pref.reminders_enabled,
             "quiet_hours_start": pref.quiet_hours_start,
             "quiet_hours_end": pref.quiet_hours_end,
@@ -942,3 +951,198 @@ def retry_simulated_delivery(
         },
     )
     return attempt
+
+
+def resolve_student_guardian_recipients(
+    school,
+    branch,
+    student_id,
+    *,
+    include_student_user: bool = False,
+) -> List[Any]:
+    """
+    Resolves active guardian User accounts linked to `student_id` via `StudentGuardianLink`
+    within the active `(school, branch)` scope. Never resolves cross-school or cross-branch students.
+    """
+    from modules.students.models import Student, StudentGuardianLink
+
+    student = Student.objects.filter(school=school, id=student_id).first()
+    if student is None:
+        return []
+    if branch is not None and student.branch_id is not None and student.branch_id != branch.id:
+        return []
+
+    links = (
+        StudentGuardianLink.objects.filter(school=school, student=student)
+        .select_related("guardian__user")
+        .order_by("-is_primary_contact", "created_at")
+    )
+    candidate_users = []
+    for link in links:
+        guardian_user = getattr(link.guardian, "user", None)
+        if guardian_user is not None and guardian_user.is_active:
+            candidate_users.append(guardian_user)
+
+    if include_student_user and student.user_id and student.user and student.user.is_active:
+        candidate_users.append(student.user)
+
+    if not candidate_users:
+        return []
+
+    candidate_ids = [u.id for u in candidate_users]
+    eligible_user_ids = set(
+        eligible_branch_memberships_qs(school, branch)
+        .filter(user_id__in=candidate_ids)
+        .values_list("user_id", flat=True)
+    )
+
+    resolved: List[Any] = []
+    seen: set = set()
+    for user in candidate_users:
+        if user.id in eligible_user_ids and user.id not in seen:
+            seen.add(user.id)
+            resolved.append(user)
+    return resolved
+
+
+@transaction.atomic
+def dispatch_student_alert_to_guardians(
+    *,
+    school,
+    branch,
+    student_id,
+    channel: str,
+    category: str,
+    subject: str,
+    message_body: str,
+    actor_user_id=None,
+    include_student_user: bool = False,
+    now_time=None,
+) -> List[NotificationDeliveryAttempt]:
+    """
+    Resolves linked parents/guardians for `student_id`, evaluates each recipient's consent
+    (channel opt-in, reminders opt-in, and quiet hours), and records `NotificationDeliveryAttempt`
+    (plus `InAppNotification` when `channel == 'in_app'` and consented).
+    """
+    recipients = resolve_student_guardian_recipients(
+        school,
+        branch,
+        student_id,
+        include_student_user=include_student_user,
+    )
+    now = timezone.now()
+    attempts: List[NotificationDeliveryAttempt] = []
+
+    for recipient in recipients:
+        consented, block_reason = evaluate_recipient_consent(
+            school,
+            branch,
+            recipient,
+            channel=channel,
+            category=category,
+            now_time=now_time,
+        )
+        if not consented:
+            attempt = NotificationDeliveryAttempt.objects.create(
+                school=school,
+                branch=branch,
+                recipient_user=recipient,
+                channel=channel,
+                category=category,
+                subject=subject,
+                message_body=message_body,
+                status=NotificationDeliveryAttempt.Status.BLOCKED_NO_CONSENT,
+                attempt_count=0,
+                max_retries=1,
+                is_simulated=True,
+                simulated_provider_ref="",
+                last_error=block_reason,
+                created_by_id=actor_user_id,
+                updated_by_id=actor_user_id,
+            )
+            attempts.append(attempt)
+            continue
+
+        attempt = NotificationDeliveryAttempt.objects.create(
+            school=school,
+            branch=branch,
+            recipient_user=recipient,
+            channel=channel,
+            category=category,
+            subject=subject,
+            message_body=message_body,
+            status=NotificationDeliveryAttempt.Status.DELIVERED,
+            attempt_count=1,
+            max_retries=1,
+            is_simulated=True,
+            simulated_provider_ref="",
+            last_error="",
+            delivered_at=now,
+            created_by_id=actor_user_id,
+            updated_by_id=actor_user_id,
+        )
+        attempt.simulated_provider_ref = _make_simulated_ref(channel, attempt.id, 1)
+        attempt.save(update_fields=["simulated_provider_ref", "updated_at"])
+
+        if channel == NotificationDeliveryAttempt.Channel.IN_APP:
+            InAppNotification.objects.create(
+                school=school,
+                branch=branch,
+                recipient_user_id=recipient.id,
+                title=subject,
+                description=message_body,
+                notification_type=InAppNotification.Type.INFO,
+                created_by_id=actor_user_id,
+                updated_by_id=actor_user_id,
+            )
+        attempts.append(attempt)
+
+    return attempts
+
+
+def get_push_channel_status() -> Dict[str, Any]:
+    """
+    Returns non-secret Push notification readiness status.
+    Push delivery currently runs in local sandbox simulation until FCM/VAPID credentials are wired.
+    """
+    fcm_key = str(getattr(settings, "FCM_SERVER_KEY", "") or os.getenv("FCM_SERVER_KEY", "")).strip()
+    vapid_key = str(getattr(settings, "VAPID_PRIVATE_KEY", "") or os.getenv("VAPID_PRIVATE_KEY", "")).strip()
+    configured = bool(fcm_key or vapid_key)
+    return {
+        "channel": "push",
+        "label": "Web & Mobile Push Alerts",
+        "provider": "fcm_webpush" if configured else "local_sandbox",
+        "configured": configured,
+        "ready": False,
+        "mode": "sandbox",
+        "environment_blocker": (
+            "Push provider SDK/keys (FCM_SERVER_KEY / VAPID_PRIVATE_KEY) are not configured; "
+            "push notifications execute in local consent-gated sandbox only."
+        ),
+        "details": {
+            "fcm_configured": bool(fcm_key),
+            "vapid_configured": bool(vapid_key),
+        },
+    }
+
+
+def get_all_channels_readiness_status() -> Dict[str, Dict[str, Any]]:
+    """
+    Aggregates non-secret channel readiness & environment blockers across all 5 channels.
+    """
+    return {
+        "in_app": {
+            "channel": "in_app",
+            "label": "In-App Notification Center",
+            "provider": "vidyafloww_db",
+            "configured": True,
+            "ready": True,
+            "mode": "active",
+            "environment_blocker": "",
+            "details": {"persistent_storage": True},
+        },
+        "email": get_email_channel_status(),
+        "sms": get_sms_channel_status(),
+        "push": get_push_channel_status(),
+        "whatsapp": get_whatsapp_channel_status(),
+    }

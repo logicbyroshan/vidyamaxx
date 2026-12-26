@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
+from core.organizations.models import School
 from platform_services.audit.models import AuditEvent
 from platform_services.audit.services import record_audit_event
 
@@ -55,6 +56,8 @@ def _assert_date_not_in_closed_period(
 
 
 def _next_entry_number(school, entry_date) -> str:
+    # Lock the School row so concurrent first-of-year entries cannot both compute JE-YYYY-0001.
+    School.objects.select_for_update().get(id=school.id)
     prefix = f"JE-{entry_date.year}-"
     existing = (
         JournalEntry.objects.select_for_update()

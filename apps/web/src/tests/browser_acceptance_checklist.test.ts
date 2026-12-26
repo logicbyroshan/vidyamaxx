@@ -137,8 +137,9 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/purchasing', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
+    // Executive operational & register modules
+    expect(canAccessRoute('/attendance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     // Teacher / classroom-only modules hidden in Executive mode
-    expect(canAccessRoute('/attendance', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/timetable', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/academics', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(false);

@@ -83,6 +83,7 @@ export interface ClassSectionInfo {
 
 export interface ClassProfile {
   serverId?: string;
+  classCode?: string;
   classId: string;
   className: string;
   hindiClassName: string;
@@ -97,6 +98,7 @@ export interface ClassProfile {
 
 export interface AcademicMilestone {
   id: string;
+  gradeClassId?: string;
   classId: string;
   title: string;
   term: string;
@@ -107,892 +109,6 @@ export interface AcademicMilestone {
   status: 'In Progress' | 'Upcoming' | 'Scheduled' | 'Completed';
   notes?: string;
 }
-
-const DEFAULT_MILESTONES: AcademicMilestone[] = [
-  {
-    id: 'MS-10-01',
-    classId: 'Class 10',
-    title: 'Term 1 Mid-Year Summative Evaluation',
-    term: 'Term 1',
-    startDate: '2026-04-01',
-    endDate: '2026-09-30',
-    targetSyllabusCoverage: 50,
-    assessmentType: 'Mid-Term Exam',
-    status: 'In Progress',
-    notes: '50% Prescribed Syllabus Coverage. Assessment submissions to regional accreditation portal.',
-  },
-  {
-    id: 'MS-10-02',
-    classId: 'Class 10',
-    title: 'Periodic Test 2 (Pen & Paper Review)',
-    term: 'Periodic Test 2',
-    startDate: '2026-10-12',
-    endDate: '2026-10-24',
-    targetSyllabusCoverage: 75,
-    assessmentType: 'Periodic Test',
-    status: 'Upcoming',
-    notes: 'Diagnostic assessment covering 75% syllabus with remedial class allocation for borderline students.',
-  },
-  {
-    id: 'MS-10-03',
-    classId: 'Class 10',
-    title: 'Pre-Board Simulation Examinations',
-    term: 'Pre-Board',
-    startDate: '2026-12-01',
-    endDate: '2026-12-18',
-    targetSyllabusCoverage: 100,
-    assessmentType: 'Pre-Board Exam',
-    status: 'Scheduled',
-    notes: '100% full syllabus coverage under official 3-hour CBSE board pattern simulation.',
-  },
-  {
-    id: 'MS-10-04',
-    classId: 'Class 10',
-    title: 'CBSE All India Secondary School Exam (AISSE)',
-    term: 'Final Board',
-    startDate: '2027-02-15',
-    endDate: '2027-03-28',
-    targetSyllabusCoverage: 100,
-    assessmentType: 'Final CBSE Board',
-    status: 'Scheduled',
-    notes: 'Final board accreditation and external theory/practical evaluations.',
-  },
-];
-
-const INITIAL_CLASSES: Record<string, ClassProfile> = {
-  'Class 10': {
-    classId: 'Class 10',
-    className: 'Class 10',
-    hindiClassName: 'क्लास 10',
-    stage: 'Secondary Board Examination (CBSE)',
-    sections: ['Class 10-A', 'Class 10-B', 'Class 10-C'],
-    classMentor: 'Dr. Rajesh Sharma',
-    room: 'Room 201',
-    totalStudents: 114,
-    subjects: [
-      {
-        code: 'SUB-10-MTH',
-        name: 'Mathematics (Standard & Basic)',
-        type: 'Core Compulsory',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Dr. Rajesh Sharma',
-        syllabusChapters: 14,
-        status: 'Active',
-        book: {
-          id: 'BK-10-MTH-1',
-          title: 'Mathematics – Textbook for Class X',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Rationalized Edition',
-          code: 'NCERT Code: 1062',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA & NCERT Portal',
-          chapters: ['Real Numbers', 'Polynomials', 'Pair of Linear Equations', 'Quadratic Equations', 'Arithmetic Progressions', 'Triangles', 'Coordinate Geometry', 'Introduction to Trigonometry', 'Some Applications of Trigonometry', 'Circles', 'Areas Related to Circles', 'Surface Areas & Volumes', 'Statistics', 'Probability'],
-        },
-      },
-      {
-        code: 'SUB-10-SCI',
-        name: 'Science (Physics, Chemistry & Biology)',
-        type: 'Core Science',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mrs. Sunita Verma',
-        syllabusChapters: 13,
-        status: 'Active',
-        book: {
-          id: 'BK-10-SCI-1',
-          title: 'Science – Textbook for Class X',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Rationalized Edition',
-          code: 'NCERT Code: 1064',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA & NCERT Portal',
-          chapters: ['Chemical Reactions & Equations', 'Acids, Bases & Salts', 'Metals & Non-metals', 'Carbon & its Compounds', 'Life Processes', 'Control & Coordination', 'How do Organisms Reproduce?', 'Heredity', 'Light – Reflection & Refraction', 'The Human Eye & Colourful World', 'Electricity', 'Magnetic Effects of Electric Current', 'Our Environment'],
-        },
-      },
-      {
-        code: 'SUB-10-ENG',
-        name: 'English Language & Literature (184)',
-        type: 'Language & Comms',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Arvind Gupta',
-        syllabusChapters: 18,
-        status: 'Active',
-        book: {
-          id: 'BK-10-ENG-1',
-          title: 'First Flight – Textbook in English for Class X',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1059',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA / School Portal',
-          chapters: ['A Letter to God', 'Nelson Mandela: Long Walk to Freedom', 'Two Stories about Flying', 'From the Diary of Anne Frank', 'Glimpses of India', 'Mijbil the Otter', 'Madam Rides the Bus', 'The Sermon at Benares', 'The Proposal (Play)'],
-        },
-      },
-      {
-        code: 'SUB-10-SST',
-        name: 'Social Science (Hist, Geo, Civ, Econ)',
-        type: 'Core Compulsory',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Ms. Pooja Rao',
-        syllabusChapters: 19,
-        status: 'Active',
-        book: {
-          id: 'BK-10-SST-1',
-          title: 'Social Science: India & Contemporary World (Class X)',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1065',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['The Rise of Nationalism in Europe', 'Nationalism in India', 'Making of a Global World', 'Resources & Development', 'Agriculture', 'Manufacturing Industries', 'Power-sharing & Federalism', 'Political Parties', 'Development & Sectors of Indian Economy', 'Money and Credit'],
-        },
-      },
-      {
-        code: 'SUB-10-HIN',
-        name: 'Hindi Course A (002)',
-        type: 'Language & Comms',
-        weeklyPeriods: 4,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Dr. Manoj Nair',
-        syllabusChapters: 14,
-        status: 'Active',
-        book: {
-          id: 'BK-10-HIN-1',
-          title: 'क्षितिज भाग-२ (Kshitij Bhag 2 – मुख्य पाठ्यपुस्तक)',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1057',
-          isMandatory: true,
-          digitalAccess: 'DIKSHA पोर्टल पर उपलब्ध',
-          chapters: ['सूरदास के पद', 'राम-लक्ष्मण-परशुराम संवाद', 'उत्साह / अट नहीं रही है', 'यह दंतुरित मुस्कान', 'नेताजी का चश्मा', 'बालगोबिन भगत', 'लखनवी अंदाज़', 'एक कहानी यह भी'],
-        },
-      },
-      {
-        code: 'SUB-10-IT',
-        name: 'Information Technology (Skill 402)',
-        type: 'Skill & IT',
-        weeklyPeriods: 4,
-        theoryMarks: 50,
-        internalMarks: 50,
-        teacherInCharge: 'Mr. Deepak Mishra',
-        syllabusChapters: 9,
-        status: 'Active',
-        book: {
-          id: 'BK-10-IT-1',
-          title: 'Information Technology (Subject Code 402) Class X',
-          publisher: 'CBSE Curriculum',
-          type: 'Textbook',
-          edition: '2026–27 Official Skill Curriculum',
-          code: 'CBSE-IT-402',
-          isMandatory: true,
-          digitalAccess: 'CBSE Academic Official Digital PDF',
-          chapters: ['Communication Skills', 'Self-Management Skills', 'ICT Skills', 'Entrepreneurial Skills', 'Digital Documentation (Advanced)', 'Electronic Spreadsheet (Advanced)', 'Database Management System (RDBMS MySQL)', 'Web Applications & Security'],
-        },
-      },
-    ],
-  },
-  'Class 12-Sci': {
-    classId: 'Class 12-Sci',
-    className: 'Class 12 (Science)',
-    hindiClassName: 'क्लास 12 (साइंस)',
-    stage: 'Senior Secondary – Science (PCM/PCB Stream)',
-    sections: ['Class 12-Sci A', 'Class 12-Sci B'],
-    classMentor: 'Dr. Rajesh Sharma',
-    room: 'Lab 102',
-    totalStudents: 78,
-    subjects: [
-      {
-        code: 'SUB-12-PHY',
-        name: 'Physics (Theory & Practical)',
-        type: 'Core Science',
-        weeklyPeriods: 6,
-        theoryMarks: 70,
-        internalMarks: 30,
-        teacherInCharge: 'Dr. Rajesh Sharma',
-        syllabusChapters: 14,
-        status: 'Active',
-        book: {
-          id: 'BK-12-PHY-1',
-          title: 'Physics Part-I & Part-II (Class XII)',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1214 & 1215',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Electric Charges & Fields', 'Electrostatic Potential & Capacitance', 'Current Electricity', 'Moving Charges & Magnetism', 'Magnetism & Matter', 'Electromagnetic Induction', 'Alternating Current', 'Electromagnetic Waves', 'Ray Optics & Optical Instruments', 'Wave Optics', 'Dual Nature of Radiation & Matter', 'Atoms', 'Nuclei', 'Semiconductor Electronics'],
-        },
-      },
-      {
-        code: 'SUB-12-CHM',
-        name: 'Chemistry (Physical, Organic & Inorganic)',
-        type: 'Core Science',
-        weeklyPeriods: 6,
-        theoryMarks: 70,
-        internalMarks: 30,
-        teacherInCharge: 'Mrs. Sunita Verma',
-        syllabusChapters: 10,
-        status: 'Active',
-        book: {
-          id: 'BK-12-CHM-1',
-          title: 'Chemistry Part-I & Part-II (Class XII)',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1217 & 1218',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Solutions', 'Electrochemistry', 'Chemical Kinetics', 'd- and f-Block Elements', 'Coordination Compounds', 'Haloalkanes & Haloarenes', 'Alcohols, Phenols & Ethers', 'Aldehydes, Ketones & Carboxylic Acids', 'Amines', 'Biomolecules'],
-        },
-      },
-      {
-        code: 'SUB-12-MTH',
-        name: 'Mathematics (Part I & II)',
-        type: 'Core Compulsory',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Amit Das',
-        syllabusChapters: 13,
-        status: 'Active',
-        book: {
-          id: 'BK-12-MTH-1',
-          title: 'Mathematics Part-I & Part-II (Class XII)',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1211 & 1212',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Relations & Functions', 'Inverse Trigonometric Functions', 'Matrices', 'Determinants', 'Continuity & Differentiability', 'Application of Derivatives', 'Integrals', 'Application of Integrals', 'Differential Equations', 'Vector Algebra', 'Three Dimensional Geometry', 'Linear Programming', 'Probability'],
-        },
-      },
-      {
-        code: 'SUB-12-BIO',
-        name: 'Biology (Theory & Practical)',
-        type: 'Core Science',
-        weeklyPeriods: 6,
-        theoryMarks: 70,
-        internalMarks: 30,
-        teacherInCharge: 'Dr. Manoj Nair',
-        syllabusChapters: 13,
-        status: 'Elective',
-        book: {
-          id: 'BK-12-BIO-1',
-          title: 'Biology – Textbook for Class XII',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1219',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Sexual Reproduction in Flowering Plants', 'Human Reproduction', 'Reproductive Health', 'Principles of Inheritance & Variation', 'Molecular Basis of Inheritance', 'Evolution', 'Human Health & Disease', 'Microbes in Human Welfare', 'Biotechnology Principles & Processes', 'Biotechnology Applications', 'Organisms & Populations', 'Ecosystem', 'Biodiversity & Conservation'],
-        },
-      },
-      {
-        code: 'SUB-12-ENG',
-        name: 'English Core (301)',
-        type: 'Language & Comms',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Arvind Gupta',
-        syllabusChapters: 16,
-        status: 'Active',
-        book: {
-          id: 'BK-12-ENG-1',
-          title: 'Flamingo – English Reader Class XII',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1201',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['The Last Lesson', 'Lost Spring', 'Deep Water', 'The Rattrap', 'Indigo', 'Poets and Pancakes', 'The Interview', 'Going Places', 'My Mother at Sixty-Six', 'Keeping Quiet', 'A Thing of Beauty', 'A Roadside Stand', 'Aunt Jennifer\'s Tigers'],
-        },
-      },
-      {
-        code: 'SUB-12-CS',
-        name: 'Computer Science with Python (083)',
-        type: 'Skill & IT',
-        weeklyPeriods: 5,
-        theoryMarks: 70,
-        internalMarks: 30,
-        teacherInCharge: 'Mr. Deepak Mishra',
-        syllabusChapters: 12,
-        status: 'Elective',
-        book: {
-          id: 'BK-12-CS-1',
-          title: 'Computer Science with Python by Sumita Arora (Class XII)',
-          publisher: 'Dhanpat Rai & Co.',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'ISBN: 978-8183189912',
-          isMandatory: true,
-          digitalAccess: 'Computer Lab Reference & Digital Repository',
-          chapters: ['Python Review Tour', 'Functions', 'File Handling (Text, Binary, CSV)', 'Data Structures (Stack)', 'Computer Networks', 'Database Management & SQL', 'Interface Python with SQL'],
-        },
-      },
-    ],
-  },
-  'Class 12-Com': {
-    classId: 'Class 12-Com',
-    className: 'Class 12 (Commerce)',
-    hindiClassName: 'क्लास 12 (कॉमर्स)',
-    stage: 'Senior Secondary – Commerce & Accountancy',
-    sections: ['Class 12-Com A'],
-    classMentor: 'Mrs. S. Joshi',
-    room: 'Room 302',
-    totalStudents: 34,
-    subjects: [
-      {
-        code: 'SUB-12-ACC',
-        name: 'Accountancy (Company & Partnership)',
-        type: 'Commerce Core',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mrs. S. Joshi',
-        syllabusChapters: 10,
-        status: 'Active',
-        book: {
-          id: 'BK-12-ACC-1',
-          title: 'Double Entry Book Keeping – T.S. Grewal (Class XII)',
-          publisher: 'Sultan Chand & Sons',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'ISBN: 978-9391090123',
-          isMandatory: true,
-          digitalAccess: 'School Library & ERP Prescribed',
-          chapters: ['Accounting for Partnership Firms', 'Reconstitution of a Partnership Firm', 'Dissolution of Partnership', 'Accounting for Share Capital & Debentures', 'Financial Statements of a Company', 'Cash Flow Statement'],
-        },
-      },
-      {
-        code: 'SUB-12-BST',
-        name: 'Business Studies (Management & Finance)',
-        type: 'Commerce Core',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Deepak Mishra',
-        syllabusChapters: 12,
-        status: 'Active',
-        book: {
-          id: 'BK-12-BST-1',
-          title: 'Business Studies: Principles and Functions of Management',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1222',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Nature and Significance of Management', 'Principles of Management', 'Business Environment', 'Planning', 'Organising', 'Staffing', 'Directing', 'Controlling', 'Financial Management', 'Financial Markets', 'Marketing Management', 'Consumer Protection'],
-        },
-      },
-      {
-        code: 'SUB-12-ECO',
-        name: 'Economics (Macroeconomics & Indian Economy)',
-        type: 'Commerce Core',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Dr. Rajesh Sharma',
-        syllabusChapters: 12,
-        status: 'Active',
-        book: {
-          id: 'BK-12-ECO-1',
-          title: 'Introductory Macroeconomics & Indian Economy (Class XII)',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1224',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['National Income & Related Aggregates', 'Money & Banking', 'Determination of Income & Employment', 'Government Budget', 'Balance of Payments', 'Development Experiences of India 1947–1990', 'Economic Reforms Since 1991', 'Current Challenges Facing Indian Economy'],
-        },
-      },
-      {
-        code: 'SUB-12-ENG',
-        name: 'English Core (301)',
-        type: 'Language & Comms',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Arvind Gupta',
-        syllabusChapters: 16,
-        status: 'Active',
-        book: {
-          id: 'BK-12-ENG-C1',
-          title: 'Flamingo – English Reader Class XII',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1201',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['The Last Lesson', 'Lost Spring', 'Deep Water', 'The Rattrap', 'Indigo', 'Poetry & Reading Section'],
-        },
-      },
-      {
-        code: 'SUB-12-AMTH',
-        name: 'Applied Mathematics (241)',
-        type: 'Commerce Core',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Amit Das',
-        syllabusChapters: 8,
-        status: 'Elective',
-        book: {
-          id: 'BK-12-AMTH-1',
-          title: 'Applied Mathematics for Class 12 – M.L. Aggarwal',
-          publisher: 'Arya Publishing Company',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'ISBN: 978-8178558914',
-          isMandatory: true,
-          digitalAccess: 'Available in Central School Library',
-          chapters: ['Numbers, Quantification & Applications', 'Algebra', 'Calculus for Commerce', 'Probability Distributions', 'Inferential Statistics', 'Time-based Data & Index Numbers', 'Financial Mathematics', 'Linear Programming'],
-        },
-      },
-    ],
-  },
-  'Class 9': {
-    classId: 'Class 9',
-    className: 'Class 9',
-    hindiClassName: 'क्लास 9',
-    stage: 'Secondary Foundation (CBSE)',
-    sections: ['Class 9-A', 'Class 9-B'],
-    classMentor: 'Mrs. Sunita Verma',
-    room: 'Room 101',
-    totalStudents: 74,
-    subjects: [
-      {
-        code: 'SUB-9-MTH',
-        name: 'Mathematics (041)',
-        type: 'Core Compulsory',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Dr. Rajesh Sharma',
-        syllabusChapters: 12,
-        status: 'Active',
-        book: {
-          id: 'BK-9-MTH-1',
-          title: 'Mathematics – Textbook for Class IX',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 0962',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Number Systems', 'Polynomials', 'Coordinate Geometry', 'Linear Equations in Two Variables', 'Lines and Angles', 'Triangles', 'Quadrilaterals', 'Circles', 'Heron\'s Formula', 'Surface Areas and Volumes', 'Statistics'],
-        },
-      },
-      {
-        code: 'SUB-9-SCI',
-        name: 'Science (Physics, Chemistry, Biology)',
-        type: 'Core Science',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mrs. Sunita Verma',
-        syllabusChapters: 12,
-        status: 'Active',
-        book: {
-          id: 'BK-9-SCI-1',
-          title: 'Science – Textbook for Class IX',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 0964',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Matter in Our Surroundings', 'Is Matter Around Us Pure', 'Atoms and Molecules', 'Structure of the Atom', 'The Fundamental Unit of Life', 'Tissues', 'Motion', 'Force and Laws of Motion', 'Gravitation', 'Work and Energy', 'Sound'],
-        },
-      },
-      {
-        code: 'SUB-9-ENG',
-        name: 'English Language & Literature (184)',
-        type: 'Language & Comms',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Arvind Gupta',
-        syllabusChapters: 19,
-        status: 'Active',
-        book: {
-          id: 'BK-9-ENG-1',
-          title: 'Beehive – Textbook in English for Class IX',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 0959',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['The Fun They Had', 'The Sound of Music', 'The Little Girl', 'A Truly Beautiful Mind', 'The Snake and the Mirror', 'My Childhood', 'Reach for the Top', 'Kathmandu', 'If I Were You'],
-        },
-      },
-      {
-        code: 'SUB-9-SST',
-        name: 'Social Science (Hist, Geo, Civ, Econ)',
-        type: 'Core Compulsory',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Ms. Pooja Rao',
-        syllabusChapters: 16,
-        status: 'Active',
-        book: {
-          id: 'BK-9-SST-1',
-          title: 'Social Science: India and Contemporary World – I',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 0965',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['The French Revolution', 'Socialism in Europe & Russian Revolution', 'Nazism & Rise of Hitler', 'India – Size & Location', 'Physical Features of India', 'Drainage', 'Climate', 'What is Democracy? Why Democracy?', 'Constitutional Design', 'Electoral Politics', 'The Story of Village Palampur', 'People as Resource'],
-        },
-      },
-      {
-        code: 'SUB-9-AI',
-        name: 'Artificial Intelligence (Skill 417)',
-        type: 'Skill & IT',
-        weeklyPeriods: 4,
-        theoryMarks: 50,
-        internalMarks: 50,
-        teacherInCharge: 'Mr. Deepak Mishra',
-        syllabusChapters: 6,
-        status: 'Active',
-        book: {
-          id: 'BK-9-AI-1',
-          title: 'Artificial Intelligence Curriculum Handbook Class IX',
-          publisher: 'CBSE & Intel',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'CBSE-AI-417',
-          isMandatory: true,
-          digitalAccess: 'Official CBSE Skill Education Portal',
-          chapters: ['Introduction to AI', 'AI Project Cycle', 'Neural Networks', 'Python for AI Basics', 'Data Literacy and Computer Vision Foundations'],
-        },
-      },
-    ],
-  },
-  'Class 8': {
-    classId: 'Class 8',
-    className: 'Class 8',
-    hindiClassName: 'क्लास 8',
-    stage: 'Middle School (Upper Primary)',
-    sections: ['Class 8-A', 'Class 8-B'],
-    classMentor: 'Ms. Pooja Rao',
-    room: 'Room 103',
-    totalStudents: 68,
-    subjects: [
-      {
-        code: 'SUB-8-MTH',
-        name: 'Mathematics',
-        type: 'Core Compulsory',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Amit Das',
-        syllabusChapters: 13,
-        status: 'Active',
-        book: {
-          id: 'BK-8-MTH-1',
-          title: 'Mathematics – Textbook for Class VIII',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 0862',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Rational Numbers', 'Linear Equations in One Variable', 'Understanding Quadrilaterals', 'Data Handling', 'Squares and Square Roots', 'Cubes and Cube Roots', 'Comparing Quantities', 'Algebraic Expressions', 'Mensuration', 'Exponents and Powers'],
-        },
-      },
-      {
-        code: 'SUB-8-SCI',
-        name: 'Science',
-        type: 'Core Science',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mrs. Sunita Verma',
-        syllabusChapters: 13,
-        status: 'Active',
-        book: {
-          id: 'BK-8-SCI-1',
-          title: 'Science – Textbook for Class VIII',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 0864',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Crop Production & Management', 'Microorganisms: Friend and Foe', 'Coal and Petroleum', 'Combustion and Flame', 'Conservation of Plants and Animals', 'Reproduction in Animals', 'Force and Pressure', 'Friction', 'Sound', 'Chemical Effects of Electric Current', 'Light'],
-        },
-      },
-      {
-        code: 'SUB-8-ENG',
-        name: 'English (Honeydew)',
-        type: 'Language & Comms',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Arvind Gupta',
-        syllabusChapters: 16,
-        status: 'Active',
-        book: {
-          id: 'BK-8-ENG-1',
-          title: 'Honeydew – Textbook in English Class VIII',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 0859',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['The Best Christmas Present in the World', 'The Tsunami', 'Glimpses of the Past', 'Bepin Choudhury\'s Lapse of Memory', 'The Summit Within', 'This is Jody\'s Fawn', 'A Short Monsoon Diary'],
-        },
-      },
-      {
-        code: 'SUB-8-HIN',
-        name: 'Hindi (वसंत भाग-३)',
-        type: 'Language & Comms',
-        weeklyPeriods: 4,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Dr. Manoj Nair',
-        syllabusChapters: 14,
-        status: 'Active',
-        book: {
-          id: 'BK-8-HIN-1',
-          title: 'वसंत भाग-३ (Vasant Bhag 3 – मुख्य पाठ्यपुस्तक)',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 0857',
-          isMandatory: true,
-          digitalAccess: 'DIKSHA पोर्टल पर उपलब्ध',
-          chapters: ['ध्वनि', 'लाख की चूड़ियाँ', 'बस की यात्रा', 'दीवानों की हस्ती', 'चिट्ठियों की अनूठी दुनिया', 'भगवान के डाकिए'],
-        },
-      },
-      {
-        code: 'SUB-8-CS',
-        name: 'Computer Science & Coding Foundation',
-        type: 'Skill & IT',
-        weeklyPeriods: 4,
-        theoryMarks: 50,
-        internalMarks: 50,
-        teacherInCharge: 'Mr. Deepak Mishra',
-        syllabusChapters: 8,
-        status: 'Active',
-        book: {
-          id: 'BK-8-CS-1',
-          title: 'Touchpad Plus Ver 2.0 (Coding & AI Class VIII)',
-          publisher: 'Orange Education',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'ISBN: 978-9388514939',
-          isMandatory: true,
-          digitalAccess: 'School Computer Lab Repository',
-          chapters: ['Networking Concepts', 'App Development', 'Python Conditional Statements', 'Python Loops', 'Artificial Intelligence Domains'],
-        },
-      },
-    ],
-  },
-  'Class 6': {
-    classId: 'Class 6',
-    className: 'Class 6',
-    hindiClassName: 'क्लास 6',
-    stage: 'Middle School Entry (Class 6)',
-    sections: ['Class 6-A', 'Class 6-B'],
-    classMentor: 'Dr. Manoj Nair',
-    room: 'Room 105',
-    totalStudents: 62,
-    subjects: [
-      {
-        code: 'SUB-6-MTH',
-        name: 'Mathematics',
-        type: 'Core Compulsory',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Amit Das',
-        syllabusChapters: 12,
-        status: 'Active',
-        book: {
-          id: 'BK-6-MTH-1',
-          title: 'Mathematics – Textbook for Class VI',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 0662',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Knowing Our Numbers', 'Whole Numbers', 'Playing with Numbers', 'Basic Geometrical Ideas', 'Understanding Elementary Shapes', 'Integers', 'Fractions', 'Decimals', 'Data Handling', 'Mensuration', 'Algebra', 'Ratio and Proportion'],
-        },
-      },
-      {
-        code: 'SUB-6-SCI',
-        name: 'Science (Curiosity Science)',
-        type: 'Core Science',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mrs. Sunita Verma',
-        syllabusChapters: 11,
-        status: 'Active',
-        book: {
-          id: 'BK-6-SCI-1',
-          title: 'Curiosity – Science Textbook for Class VI',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 NCF Edition',
-          code: 'NCERT Code: 0664',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['The Wonderful World of Science', 'Diversity in the Living World', 'Mindful Eating: A Path to a Healthy Body', 'Exploring Magnets', 'Measurement of Length and Motion', 'Materials Around Us', 'Temperature and its Measurement', 'A Journey through States of Water', 'Methods of Separation in Everyday Life', 'Living Creatures', 'Nature\'s Treasures'],
-        },
-      },
-      {
-        code: 'SUB-6-ENG',
-        name: 'English (Poorvi)',
-        type: 'Language & Comms',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Arvind Gupta',
-        syllabusChapters: 12,
-        status: 'Active',
-        book: {
-          id: 'BK-6-ENG-1',
-          title: 'Poorvi – Textbook in English for Class VI',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 NCF Edition',
-          code: 'NCERT Code: 0659',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Fables and Folk Tales', 'Friendship', 'Nurturing Nature', 'Sports and Wellness', 'Culture and Tradition'],
-        },
-      },
-    ],
-  },
-  'Class 11-Sci': {
-    classId: 'Class 11-Sci',
-    className: 'Class 11 (Science)',
-    hindiClassName: 'क्लास 11 (साइंस)',
-    stage: 'Senior Secondary – Science Stream',
-    sections: ['Class 11-Sci A'],
-    classMentor: 'Dr. Manoj Nair',
-    room: 'Lab 204',
-    totalStudents: 35,
-    subjects: [
-      {
-        code: 'SUB-11-PHY',
-        name: 'Physics (Theory & Practical)',
-        type: 'Core Science',
-        weeklyPeriods: 6,
-        theoryMarks: 70,
-        internalMarks: 30,
-        teacherInCharge: 'Dr. Rajesh Sharma',
-        syllabusChapters: 14,
-        status: 'Active',
-        book: {
-          id: 'BK-11-PHY-1',
-          title: 'Physics Part-I & Part-II (Class XI)',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1114 & 1115',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Units and Measurements', 'Motion in a Straight Line', 'Motion in a Plane', 'Laws of Motion', 'Work, Energy and Power', 'System of Particles and Rotational Motion', 'Gravitation', 'Mechanical Properties of Solids', 'Mechanical Properties of Fluids', 'Thermal Properties of Matter', 'Thermodynamics', 'Kinetic Theory', 'Oscillations', 'Waves'],
-        },
-      },
-      {
-        code: 'SUB-11-CHM',
-        name: 'Chemistry (Theory & Practical)',
-        type: 'Core Science',
-        weeklyPeriods: 6,
-        theoryMarks: 70,
-        internalMarks: 30,
-        teacherInCharge: 'Mrs. Sunita Verma',
-        syllabusChapters: 9,
-        status: 'Active',
-        book: {
-          id: 'BK-11-CHM-1',
-          title: 'Chemistry Part-I & Part-II (Class XI)',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1117 & 1118',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Some Basic Concepts of Chemistry', 'Structure of Atom', 'Classification of Elements and Periodicity in Properties', 'Chemical Bonding and Molecular Structure', 'Chemical Thermodynamics', 'Equilibrium', 'Redox Reactions', 'Organic Chemistry: Basic Principles', 'Hydrocarbons'],
-        },
-      },
-      {
-        code: 'SUB-11-MTH',
-        name: 'Mathematics (041)',
-        type: 'Core Compulsory',
-        weeklyPeriods: 6,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Amit Das',
-        syllabusChapters: 14,
-        status: 'Active',
-        book: {
-          id: 'BK-11-MTH-1',
-          title: 'Mathematics – Textbook for Class XI',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1111',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['Sets', 'Relations & Functions', 'Trigonometric Functions', 'Complex Numbers', 'Linear Inequalities', 'Permutations & Combinations', 'Binomial Theorem', 'Sequences & Series', 'Straight Lines', 'Conic Sections', 'Introduction to 3D Geometry', 'Limits and Derivatives', 'Statistics', 'Probability'],
-        },
-      },
-      {
-        code: 'SUB-11-ENG',
-        name: 'English Core (301)',
-        type: 'Language & Comms',
-        weeklyPeriods: 5,
-        theoryMarks: 80,
-        internalMarks: 20,
-        teacherInCharge: 'Mr. Arvind Gupta',
-        syllabusChapters: 14,
-        status: 'Active',
-        book: {
-          id: 'BK-11-ENG-1',
-          title: 'Hornbill – Textbook in English for Class XI',
-          publisher: 'NCERT',
-          type: 'Textbook',
-          edition: '2026–27 Edition',
-          code: 'NCERT Code: 1101',
-          isMandatory: true,
-          digitalAccess: 'Available on DIKSHA Portal',
-          chapters: ['The Portrait of a Lady', 'We\'re Not Afraid to Die... if We Can All Be Together', 'Discovering Tut: the Saga Continues', 'The Adventure', 'Silk Road', 'Poetry Sections'],
-        },
-      },
-    ],
-  },
-};
 
 const CURRICULUM_URL = '/api/v1/academics/curriculum/';
 
@@ -1028,9 +144,14 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   const { addNotification, activeMembership, memberships, currentUser } = useGlobalStore();
   const navigate = useNavigate();
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const hasAdminOrExecRole =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
+    effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
+    effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
   const isTeacher =
     effectiveRoles.length > 0
-      ? effectiveRoles.includes(ROLES.TEACHER) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+      ? effectiveRoles.includes(ROLES.TEACHER) && !hasAdminOrExecRole
       : (activeMembership?.user_type || currentUser?.user_type) === ROLES.TEACHER;
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
@@ -1045,9 +166,10 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   const [openedClassId, setOpenedClassId] = React.useState<string | null>(null);
   const [classSearch, setClassSearch] = React.useState('');
   const [classFilterMode, setClassFilterMode] = React.useState<'all' | 'ct'>('all');
-  const [selectedClassId, setSelectedClassId] = React.useState<string>('Class 10');
+  const [selectedClassId, setSelectedClassId] = React.useState<string>('');
   const [activeView, setActiveView] = React.useState<'subjects' | 'overview' | 'class-teacher'>('subjects');
-  const [classesData, setClassesData] = React.useState<Record<string, ClassProfile>>(INITIAL_CLASSES);
+  const [classesData, setClassesData] = React.useState<Record<string, ClassProfile>>({});
+  const [isLoadingClasses, setIsLoadingClasses] = React.useState<boolean>(true);
   const [teacherSubjectsByClass, setTeacherSubjectsByClass] = React.useState<Record<string, string[]>>({});
   const [loadedBackendClassKeys, setLoadedBackendClassKeys] = React.useState<string[]>([]);
 
@@ -1148,16 +270,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
 
   const classOptions = React.useMemo(() => {
     if (!isTeacher) {
-      if (loadedBackendClassKeys.length) return baseClassOptions.filter((option) => loadedBackendClassKeys.includes(option.value));
-      return [
-        { label: isHindi ? 'कक्षा 10 (माध्यमिक बोर्ड)' : 'Class 10 (Secondary Board)', value: 'Class 10' },
-        { label: isHindi ? 'कक्षा 12 (विज्ञान संकाय)' : 'Class 12 (Science Stream)', value: 'Class 12-Sci' },
-        { label: isHindi ? 'कक्षा 12 (वाणिज्य संकाय)' : 'Class 12 (Commerce Stream)', value: 'Class 12-Com' },
-        { label: isHindi ? 'कक्षा 11 (विज्ञान संकाय)' : 'Class 11 (Science Stream)', value: 'Class 11-Sci' },
-        { label: isHindi ? 'कक्षा 9 (फाउंडेशन)' : 'Class 9 (Foundation)', value: 'Class 9' },
-        { label: isHindi ? 'कक्षा 8 (मिडिल स्कूल)' : 'Class 8 (Middle School)', value: 'Class 8' },
-        { label: isHindi ? 'कक्षा 6 (उच्च प्राथमिक)' : 'Class 6 (Upper Primary)', value: 'Class 6' },
-      ];
+      return baseClassOptions;
     }
     const relevantKeys = new Set<string>();
     for (const key of Object.keys(classesData)) {
@@ -1172,9 +285,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
     const finalKeys =
       relevantKeys.size > 0
         ? Array.from(relevantKeys)
-        : loadedBackendClassKeys.length > 0
-          ? loadedBackendClassKeys
-          : baseClassOptions.slice(0, 1).map((o) => o.value);
+        : loadedBackendClassKeys;
 
     return finalKeys.map((k) => {
       const prof = classesData[k];
@@ -1198,7 +309,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
     isHindi,
   ]);
 
-  // Keep selectedClassId inside teacher's allowed classOptions
+  // Keep selectedClassId inside classOptions
   React.useEffect(() => {
     if (classOptions.length === 0) return;
     if (!classOptions.some((o) => o.value === selectedClassId)) {
@@ -1206,8 +317,19 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
     }
   }, [classOptions, selectedClassId]);
 
-  // Current active class data fallback
-  const currentClassProfile: ClassProfile = classesData[selectedClassId] || INITIAL_CLASSES['Class 10'];
+  const emptyClassProfile: ClassProfile = {
+    classId: selectedClassId || '',
+    className: selectedClassId || '',
+    hindiClassName: selectedClassId || '',
+    stage: '',
+    sections: [],
+    classMentor: '',
+    room: '',
+    totalStudents: 0,
+    subjects: [],
+  };
+  const currentClassProfile: ClassProfile = classesData[selectedClassId] || emptyClassProfile;
+  const hasSelectedClass = Boolean(classesData[selectedClassId]);
   const subjects = currentClassProfile.subjects;
   const isClassTeacherOfSelected = isClassTeacherForProfile(currentClassProfile);
   const ownedSections = getOwnedSectionLabels(currentClassProfile);
@@ -1260,14 +382,15 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   });
 
   // ─── 3. ACADEMIC MILESTONES STATE & DRAWER ─────────────────────────────────
-  const [milestones, setMilestones] = React.useState<AcademicMilestone[]>(DEFAULT_MILESTONES);
+  const [milestones, setMilestones] = React.useState<AcademicMilestone[]>([]);
   const [isMilestoneDrawerOpen, setIsMilestoneDrawerOpen] = React.useState(false);
-  const [deleteSubjectTarget, setDeleteSubjectTarget] = React.useState<{ code: string; name: string } | null>(null);
+  const [deleteSubjectTarget, setDeleteSubjectTarget] = React.useState<{ code: string; name: string; mappingId?: string } | null>(null);
   const [deleteMilestoneTarget, setDeleteMilestoneTarget] = React.useState<{ id: string; title: string } | null>(null);
 
   // Sync classes & milestones from Django backend API (/api/v1/academics/)
   React.useEffect(() => {
     let active = true;
+    setIsLoadingClasses(true);
     (async () => {
       try {
         const res = await apiClient.get(API_ENDPOINTS.ACADEMICS.CLASSES);
@@ -1293,47 +416,51 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             prescribed_book_json?: PrescribedBook;
           }>;
         }>(res);
-        if (active && rows.length > 0) {
+        if (active) {
+          const next: Record<string, ClassProfile> = {};
           const loadedKeys: string[] = [];
-          setClassesData((prev) => {
-            const next = { ...prev };
-            for (const c of rows) {
-              const key = c.name === 'Class 10' ? 'Class 10' : c.name || c.code;
-              loadedKeys.push(key);
-              next[key] = {
-                ...(next[key] || INITIAL_CLASSES['Class 10']),
-                serverId: c.id,
-                classId: key,
-                className: c.name,
-                hindiClassName: c.hindi_name || c.name,
-                stage: c.stage || 'Secondary Wing',
-                classMentor: c.class_mentor_name || 'Assigned Mentor',
-                room: c.room_number || 'Room 201',
-                sectionDetails: c.sections ?? [],
-                sections: c.sections?.length
-                  ? c.sections.map((s) => `${c.name}-${s.name}`)
-                  : next[key]?.sections || [`${c.name}-A`],
-                subjects: (c.subject_mappings ?? []).map((m) => ({
-                  mappingId: m.id,
-                  code: m.subject_code,
-                  name: m.subject_name,
-                  type: m.curriculum_tier || 'Core Compulsory',
-                  weeklyPeriods: m.weekly_periods,
-                  theoryMarks: m.theory_marks,
-                  internalMarks: m.internal_marks,
-                  teacherInCharge: m.teacher_in_charge || 'Faculty',
-                  syllabusChapters: m.syllabus_chapters || 12,
-                  book: m.prescribed_book_json?.title ? m.prescribed_book_json : undefined,
-                  status: 'Active',
-                })),
-              };
-            }
-            return next;
-          });
+          for (const c of rows) {
+            const key = c.name || c.code;
+            loadedKeys.push(key);
+            next[key] = {
+              serverId: c.id,
+              classCode: c.code,
+              classId: key,
+              className: c.name,
+              hindiClassName: c.hindi_name || c.name,
+              stage: c.stage || 'Secondary Wing',
+              classMentor: c.class_mentor_name || '',
+              room: c.room_number || '',
+              totalStudents: 0,
+              sectionDetails: c.sections ?? [],
+              sections: (c.sections ?? []).map((s) => `${c.name}-${s.name}`),
+              subjects: (c.subject_mappings ?? []).map((m) => ({
+                mappingId: m.id,
+                code: m.subject_code,
+                name: m.subject_name,
+                type: m.curriculum_tier || 'Core Compulsory',
+                weeklyPeriods: m.weekly_periods,
+                theoryMarks: m.theory_marks,
+                internalMarks: m.internal_marks,
+                teacherInCharge: m.teacher_in_charge || '',
+                syllabusChapters: m.syllabus_chapters || 12,
+                book: m.prescribed_book_json?.title ? m.prescribed_book_json : undefined,
+                status: 'Active',
+              })),
+            };
+          }
+          setClassesData(next);
           setLoadedBackendClassKeys(loadedKeys);
         }
       } catch {
-        // Keep initialized map on transient error
+        if (active) {
+          setClassesData({});
+          setLoadedBackendClassKeys([]);
+        }
+      } finally {
+        if (active) {
+          setIsLoadingClasses(false);
+        }
       }
       if (isTeacher) {
         try {
@@ -1358,6 +485,8 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         const msRes = await apiClient.get(API_ENDPOINTS.ACADEMICS.MILESTONES);
         const msRows = extractApiList<{
           id: string;
+          grade_class?: string;
+          class_code?: string;
           title: string;
           term: string;
           start_date: string;
@@ -1367,11 +496,12 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           status: AcademicMilestone['status'];
           notes?: string;
         }>(msRes);
-        if (active && msRows.length > 0) {
+        if (active) {
           setMilestones(
             msRows.map((m) => ({
               id: m.id,
-              classId: 'Class 10',
+              gradeClassId: m.grade_class,
+              classId: m.class_code || m.grade_class || '',
               title: m.title,
               term: m.term,
               startDate: m.start_date,
@@ -1384,13 +514,15 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           );
         }
       } catch {
-        // Handled gracefully
+        if (active) {
+          setMilestones([]);
+        }
       }
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [isTeacher, normalizeGradeKey]);
   const [editingMilestone, setEditingMilestone] = React.useState<AcademicMilestone | null>(null);
   const [milestoneForm, setMilestoneForm] = React.useState({
     title: '',
@@ -1479,44 +611,13 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
     setIsSubjectDrawerOpen(true);
   };
 
-  const handleSaveSubject = (e?: React.FormEvent) => {
+  const handleSaveSubject = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!subjectForm.name.trim()) return;
+    if (!subjectForm.name.trim() || !hasSelectedClass) return;
 
     const code = subjectForm.code.trim() || `SUB-${selectedClassId.replace('Class ', '')}-${subjectForm.name.substring(0, 3).toUpperCase()}`;
 
-    if (editingSubject) {
-      setClassesData((prev) => {
-        const cls = prev[selectedClassId] || currentClassProfile;
-        return {
-          ...prev,
-          [selectedClassId]: {
-            ...cls,
-            subjects: cls.subjects.map((s) =>
-              s.code === editingSubject.code
-                ? {
-                    ...s,
-                    code,
-                    name: subjectForm.name.trim(),
-                    type: subjectForm.type,
-                    weeklyPeriods: Number(subjectForm.weeklyPeriods) || 5,
-                    theoryMarks: Number(subjectForm.theoryMarks) || 80,
-                    internalMarks: Number(subjectForm.internalMarks) || 20,
-                    teacherInCharge: subjectForm.teacherInCharge.trim() || cls.classMentor,
-                    syllabusChapters: Number(subjectForm.syllabusChapters) || 12,
-                  }
-                : s
-            ),
-          },
-        };
-      });
-
-      addNotification({
-        title: isHindi ? 'सब्जेक्ट अपडेट हुआ' : 'Subject Updated',
-        description: `Subject "${subjectForm.name}" was successfully updated for ${currentClassProfile.className}.`,
-        type: 'success',
-      });
-    } else {
+    if (!editingSubject) {
       const duplicateExists = (classesData[selectedClassId]?.subjects || currentClassProfile.subjects).some(
         (s) => s.code.toLowerCase() === code.toLowerCase()
       );
@@ -1530,51 +631,12 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         });
         return;
       }
-      const newSubjectRecord: ClassSubject = {
-        code,
-        name: subjectForm.name.trim(),
-        type: subjectForm.type,
-        weeklyPeriods: Number(subjectForm.weeklyPeriods) || 5,
-        theoryMarks: Number(subjectForm.theoryMarks) || 80,
-        internalMarks: Number(subjectForm.internalMarks) || 20,
-        teacherInCharge: subjectForm.teacherInCharge.trim() || currentClassProfile.classMentor,
-        syllabusChapters: Number(subjectForm.syllabusChapters) || 12,
-        book: {
-          id: `BK-${Date.now()}`,
-          title: `${subjectForm.name.trim()} – Prescribed Curriculum`,
-          publisher: 'NCERT / CBSE Publications',
-          type: 'Textbook',
-          edition: '2026–27 Official Edition',
-          code: `CBSE-${code}`,
-          isMandatory: true,
-          digitalAccess: 'Available in Central E-Library Repository',
-          chapters: [],
-        },
-        status: 'Active',
-      };
-
-      setClassesData((prev) => {
-        const cls = prev[selectedClassId] || currentClassProfile;
-        return {
-          ...prev,
-          [selectedClassId]: {
-            ...cls,
-            subjects: [...cls.subjects, newSubjectRecord],
-          },
-        };
-      });
-
-      addNotification({
-        title: isHindi ? 'नया सब्जेक्ट ऐड हुआ' : 'Subject Added',
-        description: `Subject "${newSubjectRecord.name}" added to ${currentClassProfile.className}.`,
-        type: 'success',
-      });
     }
 
-    apiClient
-      .post<{ mapping: { id: string } }>(API_ENDPOINTS.ACADEMICS.CLASS_SUBJECTS, {
+    try {
+      const { data } = await apiClient.post<{ mapping: { id: string } }>(API_ENDPOINTS.ACADEMICS.CLASS_SUBJECTS, {
         grade_class_id: currentClassProfile.serverId,
-        class_code: selectedClassId === 'Class 10' ? 'CLS-10' : selectedClassId,
+        class_code: currentClassProfile.classCode || selectedClassId,
         subject_code: code,
         subject_name: subjectForm.name.trim(),
         curriculum_tier: subjectForm.type,
@@ -1583,45 +645,116 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         internal_marks: Number(subjectForm.internalMarks) || 20,
         teacher_in_charge: subjectForm.teacherInCharge.trim() || currentClassProfile.classMentor,
         syllabus_chapters: Number(subjectForm.syllabusChapters) || 12,
-      })
-      .then(({ data }) => {
-        setClassesData((previous) => {
-          const profile = previous[selectedClassId];
-          if (!profile) return previous;
+      });
+
+      const mappingId = data.mapping?.id;
+      if (editingSubject) {
+        setClassesData((prev) => {
+          const cls = prev[selectedClassId] || currentClassProfile;
           return {
-            ...previous,
+            ...prev,
             [selectedClassId]: {
-              ...profile,
-              subjects: profile.subjects.map((subject) =>
-                subject.code === code ? { ...subject, mappingId: data.mapping.id } : subject,
+              ...cls,
+              subjects: cls.subjects.map((s) =>
+                s.code === editingSubject.code
+                  ? {
+                      ...s,
+                      mappingId: mappingId || s.mappingId,
+                      code,
+                      name: subjectForm.name.trim(),
+                      type: subjectForm.type,
+                      weeklyPeriods: Number(subjectForm.weeklyPeriods) || 5,
+                      theoryMarks: Number(subjectForm.theoryMarks) || 80,
+                      internalMarks: Number(subjectForm.internalMarks) || 20,
+                      teacherInCharge: subjectForm.teacherInCharge.trim() || cls.classMentor,
+                      syllabusChapters: Number(subjectForm.syllabusChapters) || 12,
+                    }
+                  : s
               ),
             },
           };
         });
-        void queryClient.invalidateQueries({ queryKey: curriculumKey });
-      })
-      .catch(() => toast.error(isHindi ? 'विषय सर्वर पर सहेजा नहीं जा सका।' : 'Could not save the subject to the server.'));
-
-    setIsSubjectDrawerOpen(false);
+        addNotification({
+          title: isHindi ? 'सब्जेक्ट अपडेट हुआ' : 'Subject Updated',
+          description: `Subject "${subjectForm.name}" was successfully updated for ${currentClassProfile.className}.`,
+          type: 'success',
+        });
+      } else {
+        const newSubjectRecord: ClassSubject = {
+          mappingId,
+          code,
+          name: subjectForm.name.trim(),
+          type: subjectForm.type,
+          weeklyPeriods: Number(subjectForm.weeklyPeriods) || 5,
+          theoryMarks: Number(subjectForm.theoryMarks) || 80,
+          internalMarks: Number(subjectForm.internalMarks) || 20,
+          teacherInCharge: subjectForm.teacherInCharge.trim() || currentClassProfile.classMentor,
+          syllabusChapters: Number(subjectForm.syllabusChapters) || 12,
+          book: {
+            id: `BK-${Date.now()}`,
+            title: `${subjectForm.name.trim()} – Prescribed Curriculum`,
+            publisher: 'NCERT / CBSE Publications',
+            type: 'Textbook',
+            edition: '2026–27 Official Edition',
+            code: `CBSE-${code}`,
+            isMandatory: true,
+            digitalAccess: 'Available in Central E-Library Repository',
+            chapters: [],
+          },
+          status: 'Active',
+        };
+        setClassesData((prev) => {
+          const cls = prev[selectedClassId] || currentClassProfile;
+          return {
+            ...prev,
+            [selectedClassId]: {
+              ...cls,
+              subjects: [...cls.subjects, newSubjectRecord],
+            },
+          };
+        });
+        addNotification({
+          title: isHindi ? 'नया सब्जेक्ट ऐड हुआ' : 'Subject Added',
+          description: `Subject "${newSubjectRecord.name}" added to ${currentClassProfile.className}.`,
+          type: 'success',
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: curriculumKey });
+      setIsSubjectDrawerOpen(false);
+    } catch {
+      toast.error(isHindi ? 'विषय सर्वर पर सहेजा नहीं जा सका।' : 'Could not save the subject to the server.');
+    }
   };
 
-  const handleDeleteSubject = (code: string, name: string) => {
-    setClassesData((prev) => {
-      const cls = prev[selectedClassId] || currentClassProfile;
-      return {
-        ...prev,
-        [selectedClassId]: {
-          ...cls,
-          subjects: cls.subjects.filter((s) => s.code !== code),
-        },
-      };
-    });
-
-    addNotification({
-      title: isHindi ? 'सब्जेक्ट डिलीट हुआ' : 'Subject Removed',
-      description: `Course "${name}" (${code}) was removed from ${currentClassProfile.className}.`,
-      type: 'info',
-    });
+  const handleDeleteSubject = async (code: string, name: string, mappingId?: string) => {
+    const resolvedMappingId =
+      mappingId || currentClassProfile.subjects.find((s) => s.code === code)?.mappingId;
+    if (!resolvedMappingId) {
+      toast.error(isHindi ? 'विषय हटाया नहीं जा सका।' : 'Could not remove subject without server mapping.');
+      return;
+    }
+    try {
+      await apiClient.delete(`/api/v1/academics/class-subjects/${resolvedMappingId}/`);
+      setClassesData((prev) => {
+        const cls = prev[selectedClassId];
+        if (!cls) return prev;
+        return {
+          ...prev,
+          [selectedClassId]: {
+            ...cls,
+            subjects: cls.subjects.filter((s) => s.code !== code && s.mappingId !== resolvedMappingId),
+          },
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: curriculumKey });
+      addNotification({
+        title: isHindi ? 'सब्जेक्ट डिलीट हुआ' : 'Subject Removed',
+        description: `Course "${name}" (${code}) was removed from ${currentClassProfile.className}.`,
+        type: 'info',
+      });
+    } catch {
+      toast.error(isHindi ? 'विषय सर्वर से हटाया नहीं जा सका।' : 'Could not delete the subject from the server.');
+    }
   };
 
   // ─── HANDLERS: CLASS TEACHER / DETAILS ────────────────────────────────────
@@ -1635,28 +768,46 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
     setIsClassDetailsDrawerOpen(true);
   };
 
-  const handleSaveClassDetails = (e?: React.FormEvent) => {
+  const handleSaveClassDetails = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    setClassesData((prev) => {
-      const cls = prev[selectedClassId] || currentClassProfile;
-      return {
-        ...prev,
-        [selectedClassId]: {
-          ...cls,
-          classMentor: classDetailsForm.classMentor.trim() || cls.classMentor,
-          room: classDetailsForm.room.trim() || cls.room,
-          totalStudents: Number(classDetailsForm.totalStudents) || cls.totalStudents,
-          stage: classDetailsForm.stage.trim() || cls.stage,
-        },
+    if (!currentClassProfile.serverId) {
+      toast.error(isHindi ? 'क्लास डेटा सर्वर से लिंक नहीं है।' : 'Class record is not synced with server.');
+      return;
+    }
+    try {
+      const payload = {
+        class_mentor_name: classDetailsForm.classMentor.trim(),
+        room_number: classDetailsForm.room.trim(),
+        stage: classDetailsForm.stage.trim() || currentClassProfile.stage,
       };
-    });
-
-    addNotification({
-      title: isHindi ? 'क्लास डिटेल्स अपडेट हुई' : 'Class Details Updated',
-      description: `Updated mentor and room allocation for ${currentClassProfile.className}.`,
-      type: 'success',
-    });
-    setIsClassDetailsDrawerOpen(false);
+      const res = await apiClient.patch<{
+        grade_class?: { class_mentor_name?: string; room_number?: string; stage?: string };
+        data?: { class_mentor_name?: string; room_number?: string; stage?: string };
+      }>(`/api/v1/academics/classes/${currentClassProfile.serverId}/`, payload);
+      const updated = res.data?.grade_class || res.data?.data;
+      setClassesData((prev) => {
+        const cls = prev[selectedClassId];
+        if (!cls) return prev;
+        return {
+          ...prev,
+          [selectedClassId]: {
+            ...cls,
+            classMentor: updated?.class_mentor_name ?? (payload.class_mentor_name || cls.classMentor),
+            room: updated?.room_number ?? (payload.room_number || cls.room),
+            totalStudents: Number(classDetailsForm.totalStudents) || cls.totalStudents,
+            stage: updated?.stage ?? (payload.stage || cls.stage),
+          },
+        };
+      });
+      addNotification({
+        title: isHindi ? 'क्लास डिटेल्स अपडेट हुई' : 'Class Details Updated',
+        description: `Updated mentor and room allocation for ${currentClassProfile.className}.`,
+        type: 'success',
+      });
+      setIsClassDetailsDrawerOpen(false);
+    } catch {
+      toast.error(isHindi ? 'क्लास विवरण सहेजा नहीं जा सका।' : 'Could not update class details on the server.');
+    }
   };
 
   // ─── HANDLERS: MILESTONES ─────────────────────────────────────────────────
@@ -1690,64 +841,152 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
     setIsMilestoneDrawerOpen(true);
   };
 
-  const handleSaveMilestone = (e?: React.FormEvent) => {
+  const handleSaveMilestone = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!milestoneForm.title.trim()) return;
-
-    if (editingMilestone) {
-      setMilestones((prev) =>
-        prev.map((m) =>
-          m.id === editingMilestone.id
-            ? {
-                ...m,
-                title: milestoneForm.title.trim(),
-                term: milestoneForm.term,
-                startDate: milestoneForm.startDate,
-                endDate: milestoneForm.endDate,
-                targetSyllabusCoverage: Number(milestoneForm.targetSyllabusCoverage) || 0,
-                assessmentType: milestoneForm.assessmentType,
-                status: milestoneForm.status,
-                notes: milestoneForm.notes.trim(),
-              }
-            : m
-        )
-      );
-      addNotification({
-        title: isHindi ? 'माइलस्टोन अपडेट हुआ' : 'Milestone Updated',
-        description: `Milestone "${milestoneForm.title}" updated successfully.`,
-        type: 'success',
-      });
-    } else {
-      const newMilestone: AcademicMilestone = {
-        id: `MS-${Date.now().toString().slice(-4)}`,
-        classId: selectedClassId,
-        title: milestoneForm.title.trim(),
-        term: milestoneForm.term,
-        startDate: milestoneForm.startDate,
-        endDate: milestoneForm.endDate,
-        targetSyllabusCoverage: Number(milestoneForm.targetSyllabusCoverage) || 0,
-        assessmentType: milestoneForm.assessmentType,
-        status: milestoneForm.status,
-        notes: milestoneForm.notes.trim(),
-      };
-      setMilestones((prev) => [...prev, newMilestone]);
-      addNotification({
-        title: isHindi ? 'नया एकेडमिक माइलस्टोन ऐड हुआ' : 'Academic Milestone Created',
-        description: `Milestone "${newMilestone.title}" added to academic roadmap.`,
-        type: 'success',
-      });
+    if (!currentClassProfile.serverId && !currentClassProfile.classCode) {
+      toast.error(isHindi ? 'कृपया पहले एक कक्षा चुनें।' : 'Please select a valid class first.');
+      return;
     }
 
-    setIsMilestoneDrawerOpen(false);
+    const requestBody = {
+      ...(currentClassProfile.serverId ? { grade_class: currentClassProfile.serverId } : {}),
+      ...(currentClassProfile.classCode ? { class_code: currentClassProfile.classCode } : {}),
+      title: milestoneForm.title.trim(),
+      term: milestoneForm.term,
+      start_date: milestoneForm.startDate,
+      end_date: milestoneForm.endDate,
+      target_syllabus_coverage: Number(milestoneForm.targetSyllabusCoverage) || 0,
+      assessment_type: milestoneForm.assessmentType,
+      status: milestoneForm.status,
+      notes: milestoneForm.notes.trim(),
+    };
+
+    try {
+      if (editingMilestone) {
+        const res = await apiClient.patch<{
+          milestone?: {
+            id: string;
+            grade_class?: string;
+            class_code?: string;
+            title: string;
+            term: string;
+            start_date: string;
+            end_date: string;
+            target_syllabus_coverage: number;
+            assessment_type: AcademicMilestone['assessmentType'];
+            status: AcademicMilestone['status'];
+            notes?: string;
+          };
+          data?: {
+            id: string;
+            grade_class?: string;
+            class_code?: string;
+            title: string;
+            term: string;
+            start_date: string;
+            end_date: string;
+            target_syllabus_coverage: number;
+            assessment_type: AcademicMilestone['assessmentType'];
+            status: AcademicMilestone['status'];
+            notes?: string;
+          };
+        }>(`/api/v1/academics/milestones/${editingMilestone.id}/`, requestBody);
+        const saved = res.data?.milestone || res.data?.data;
+        setMilestones((prev) =>
+          prev.map((m) =>
+            m.id === editingMilestone.id
+              ? {
+                  ...m,
+                  gradeClassId: saved?.grade_class ?? m.gradeClassId,
+                  classId: saved?.class_code ?? m.classId,
+                  title: saved?.title ?? requestBody.title,
+                  term: saved?.term ?? requestBody.term,
+                  startDate: saved?.start_date ?? requestBody.start_date,
+                  endDate: saved?.end_date ?? requestBody.end_date,
+                  targetSyllabusCoverage: saved?.target_syllabus_coverage ?? requestBody.target_syllabus_coverage,
+                  assessmentType: saved?.assessment_type ?? requestBody.assessment_type,
+                  status: saved?.status ?? requestBody.status,
+                  notes: saved?.notes ?? requestBody.notes,
+                }
+              : m
+          )
+        );
+        addNotification({
+          title: isHindi ? 'माइलस्टोन अपडेट हुआ' : 'Milestone Updated',
+          description: `Milestone "${requestBody.title}" updated successfully.`,
+          type: 'success',
+        });
+      } else {
+        const res = await apiClient.post<{
+          milestone?: {
+            id: string;
+            grade_class?: string;
+            class_code?: string;
+            title: string;
+            term: string;
+            start_date: string;
+            end_date: string;
+            target_syllabus_coverage: number;
+            assessment_type: AcademicMilestone['assessmentType'];
+            status: AcademicMilestone['status'];
+            notes?: string;
+          };
+          data?: {
+            id: string;
+            grade_class?: string;
+            class_code?: string;
+            title: string;
+            term: string;
+            start_date: string;
+            end_date: string;
+            target_syllabus_coverage: number;
+            assessment_type: AcademicMilestone['assessmentType'];
+            status: AcademicMilestone['status'];
+            notes?: string;
+          };
+        }>(API_ENDPOINTS.ACADEMICS.MILESTONES, requestBody);
+        const saved = res.data?.milestone || res.data?.data;
+        if (saved) {
+          const newMilestone: AcademicMilestone = {
+            id: saved.id,
+            gradeClassId: saved.grade_class ?? currentClassProfile.serverId,
+            classId: saved.class_code || currentClassProfile.classCode || currentClassProfile.classId,
+            title: saved.title,
+            term: saved.term,
+            startDate: saved.start_date,
+            endDate: saved.end_date,
+            targetSyllabusCoverage: saved.target_syllabus_coverage,
+            assessmentType: saved.assessment_type,
+            status: saved.status,
+            notes: saved.notes,
+          };
+          setMilestones((prev) => [...prev, newMilestone]);
+          addNotification({
+            title: isHindi ? 'नया एकेडमिक माइलस्टोन ऐड हुआ' : 'Academic Milestone Created',
+            description: `Milestone "${newMilestone.title}" added to academic roadmap.`,
+            type: 'success',
+          });
+        }
+      }
+      setIsMilestoneDrawerOpen(false);
+    } catch {
+      toast.error(isHindi ? 'माइलस्टोन सर्वर पर सहेजा नहीं जा सका।' : 'Could not save milestone to the server.');
+    }
   };
 
-  const handleDeleteMilestone = (id: string, title: string) => {
-    setMilestones((prev) => prev.filter((m) => m.id !== id));
-    addNotification({
-      title: isHindi ? 'माइलस्टोन डिलीट हुआ' : 'Milestone Deleted',
-      description: `Academic milestone "${title}" was removed.`,
-      type: 'info',
-    });
+  const handleDeleteMilestone = async (id: string, title: string) => {
+    try {
+      await apiClient.delete(`/api/v1/academics/milestones/${id}/`);
+      setMilestones((prev) => prev.filter((m) => m.id !== id));
+      addNotification({
+        title: isHindi ? 'माइलस्टोन डिलीट हुआ' : 'Milestone Deleted',
+        description: `Academic milestone "${title}" was removed.`,
+        type: 'info',
+      });
+    } catch {
+      toast.error(isHindi ? 'माइलस्टोन सर्वर से हटाया नहीं जा सका।' : 'Could not delete milestone from the server.');
+    }
   };
 
   // ─── MAIN SUBJECTS TABLE COLUMNS ───────────────────────────────────────────
@@ -1926,7 +1165,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                   type="button"
                   size="icon"
                   variant="outline"
-                  onClick={() => setDeleteSubjectTarget({ code: r.code, name: r.name })}
+                  onClick={() => setDeleteSubjectTarget({ code: r.code, name: r.name, mappingId: r.mappingId })}
                   className="h-7 w-7 rounded-[4px] hover:border-rose-300 hover:bg-rose-50"
                   title={isHindi ? 'सब्जेक्ट डिलीट करें' : 'Delete Subject'}
                 >
@@ -1956,10 +1195,18 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
     return { done, total, pct: total > 0 ? Math.round((done / total) * 100) : 0 };
   };
 
-  const allClassCards = classOptions.map((opt) => ({
-    opt,
-    profile: classesData[opt.value] || INITIAL_CLASSES[opt.value] || INITIAL_CLASSES['Class 10'],
-  }));
+  const allClassCards = classOptions
+    .map((opt) => ({
+      opt,
+      profile: classesData[opt.value],
+    }))
+    .filter((entry): entry is { opt: { label: string; value: string }; profile: ClassProfile } => Boolean(entry.profile));
+  const classMilestones = milestones.filter(
+    (ms) =>
+      (currentClassProfile.serverId && ms.gradeClassId === currentClassProfile.serverId) ||
+      (currentClassProfile.classCode && ms.classId === currentClassProfile.classCode) ||
+      ms.classId === currentClassProfile.classId
+  );
   const hasCtClasses = allClassCards.some(({ profile }) => isClassTeacherForProfile(profile));
   const hasNonCtClasses = allClassCards.some(({ profile }) => !isClassTeacherForProfile(profile));
 
@@ -2017,7 +1264,11 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           </VFPageToolbar>
 
           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-            {filteredClassCards.length === 0 ? (
+            {isLoadingClasses ? (
+              <div className="p-6 text-center text-xs text-muted-foreground">
+                {isHindi ? 'कक्षाएँ लोड हो रही हैं...' : 'Loading classes...'}
+              </div>
+            ) : filteredClassCards.length === 0 ? (
               <VFEmptyState
                 compact
                 icon={<BookOpen className="h-5 w-5" />}
@@ -2439,7 +1690,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             }
           >
             <div className="space-y-3 text-xs pt-1">
-              {milestones.length === 0 ? (
+              {classMilestones.length === 0 ? (
                 <div className="p-4 rounded-[4px] bg-slate-100 border border-border/60 text-center space-y-2">
                   <p className="text-muted-foreground">{isHindi ? 'कोई एकेडमिक माइलस्टोन कॉन्फ़िगर नहीं है।' : 'No academic milestones configured.'}</p>
                   {!isTeacher && (
@@ -2449,7 +1700,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                   )}
                 </div>
               ) : (
-                milestones.map((ms) => (
+                classMilestones.map((ms) => (
                   <div
                     key={ms.id}
                     className="p-3 rounded-[4px] bg-slate-100 border border-border/70 space-y-2 relative group hover:border-slate-400 transition-colors"
@@ -3273,7 +2524,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         onClose={() => setDeleteSubjectTarget(null)}
         onConfirm={() => {
           if (deleteSubjectTarget) {
-            handleDeleteSubject(deleteSubjectTarget.code, deleteSubjectTarget.name);
+            void handleDeleteSubject(deleteSubjectTarget.code, deleteSubjectTarget.name, deleteSubjectTarget.mappingId);
             setDeleteSubjectTarget(null);
           }
         }}
@@ -3295,7 +2546,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         onClose={() => setDeleteMilestoneTarget(null)}
         onConfirm={() => {
           if (deleteMilestoneTarget) {
-            handleDeleteMilestone(deleteMilestoneTarget.id, deleteMilestoneTarget.title);
+            void handleDeleteMilestone(deleteMilestoneTarget.id, deleteMilestoneTarget.title);
             setDeleteMilestoneTarget(null);
           }
         }}

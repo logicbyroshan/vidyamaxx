@@ -474,9 +474,12 @@ class ReportsListCreateView(APIView):
             domain_querysets = {
                 "students": Student.objects.for_school(request.school.id),
                 "staff": StaffProfile.objects.for_school(request.school.id),
+                "faculty": StaffProfile.objects.for_school(request.school.id),
                 "attendance": StudentAttendanceRecord.objects.for_school(request.school.id),
                 "finance": StudentFeeInvoice.objects.for_school(request.school.id),
+                "fees": StudentFeeInvoice.objects.for_school(request.school.id),
                 "academics": GradeClass.objects.for_school(request.school.id),
+                "examinations": StudentExamMark.objects.for_school(request.school.id),
                 "compliance": StatutoryComplianceFiling.objects.for_school(request.school.id),
             }
             qs = domain_querysets.get(domain)

@@ -2,13 +2,40 @@
 VidyaFloww Bulk Attendance Marking & Correction Audit Services
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from django.db import transaction
+from django.db.models import Count
+from django.utils import timezone
 from common.exceptions import ConflictError
 from modules.students.models import Student
 from platform_services.audit.services import record_audit_event
 from .models import AttendanceCorrectionLog, LeaveApplication, StudentAttendanceRecord
+
+
+def recalculate_student_attendance_pct(school, student_obj: Student) -> Decimal:
+    """
+    Recalculates and persists Student.attendance_pct across all attendance records.
+    `present` and `late` count as 1.0, `half_day` counts as 0.5, `absent` and `medical_leave` as 0.0.
+    """
+    s_qs = StudentAttendanceRecord.objects.filter(
+        school=school, admission_number=student_obj.admission_number
+    )
+    total = s_qs.count()
+    if total > 0:
+        counts = {
+            row["status"]: row["cnt"]
+            for row in s_qs.values("status").annotate(cnt=Count("id"))
+        }
+        weighted_present = (
+            Decimal(counts.get(StudentAttendanceRecord.Status.PRESENT, 0))
+            + Decimal(counts.get(StudentAttendanceRecord.Status.LATE, 0))
+            + Decimal("0.5") * Decimal(counts.get(StudentAttendanceRecord.Status.HALF_DAY, 0))
+        )
+        pct = (weighted_present * Decimal("100") / Decimal(total)).quantize(Decimal("0.01"))
+        student_obj.attendance_pct = pct
+        student_obj.save(update_fields=["attendance_pct", "updated_at"])
+    return student_obj.attendance_pct
 
 
 @transaction.atomic
@@ -81,7 +108,7 @@ def mark_bulk_student_attendance(
                     record=existing,
                     previous_status=old_status,
                     new_status=new_status,
-                    reason=item.get("remarks") or correction_reason,
+                    reason=(item.get("remarks") or "").strip() or (correction_reason or "").strip() or "Teacher register update",
                 )
             update_fields = ["status", "check_in_time", "remarks", "updated_by_id", "updated_at"]
             if existing.student_id is None and student_obj is not None:
@@ -118,20 +145,7 @@ def mark_bulk_student_attendance(
         if r.student_id is not None and r.student is not None
     }
     for student_obj in touched_students.values():
-        s_qs = StudentAttendanceRecord.objects.filter(
-            school=school, admission_number=student_obj.admission_number
-        )
-        total = s_qs.count()
-        if total > 0:
-            present = s_qs.filter(
-                status__in=[
-                    StudentAttendanceRecord.Status.PRESENT,
-                    StudentAttendanceRecord.Status.LATE,
-                ]
-            ).count()
-            pct = (Decimal(present) * Decimal("100") / Decimal(total)).quantize(Decimal("0.01"))
-            student_obj.attendance_pct = pct
-            student_obj.save(update_fields=["attendance_pct", "updated_at"])
+        recalculate_student_attendance_pct(school, student_obj)
 
     record_audit_event(
         school_id=school.id,
@@ -162,6 +176,94 @@ def decide_leave_application(
     leave_app.updated_by_id = actor_membership.user_id
     leave_app.save(update_fields=["status", "decided_by_id", "decision_remarks", "updated_by_id", "updated_at"])
 
+    linked_dates_count = 0
+    if decision == LeaveApplication.Status.APPROVED:
+        if leave_app.applicant_type == LeaveApplication.ApplicantType.STUDENT:
+            total_days = (leave_app.to_date - leave_app.from_date).days + 1
+            if total_days > 60:
+                raise ConflictError(
+                    message="Approved leave duration cannot exceed 60 days for automatic register linkage.",
+                    code="LEAVE_RANGE_TOO_LARGE",
+                )
+            student_obj = Student.objects.filter(
+                school=leave_app.school, admission_number=leave_app.applicant_code
+            ).first()
+            leave_remark = f"Leave #{leave_app.id}: {leave_app.leave_type}"[:255]
+            target_branch = leave_app.branch or (student_obj.branch if student_obj else None)
+
+            for offset in range(max(0, total_days)):
+                target_date = leave_app.from_date + timedelta(days=offset)
+                existing = (
+                    StudentAttendanceRecord.objects.select_for_update()
+                    .filter(
+                        school=leave_app.school,
+                        admission_number=leave_app.applicant_code,
+                        attendance_date=target_date,
+                    )
+                    .first()
+                )
+                if existing:
+                    if existing.is_locked:
+                        continue
+                    old_status = existing.status
+                    if old_status != StudentAttendanceRecord.Status.MEDICAL_LEAVE:
+                        AttendanceCorrectionLog.objects.create(
+                            school=leave_app.school,
+                            branch=existing.branch or target_branch,
+                            created_by_id=actor_membership.user_id,
+                            record=existing,
+                            previous_status=old_status,
+                            new_status=StudentAttendanceRecord.Status.MEDICAL_LEAVE,
+                            reason=leave_remark,
+                        )
+                    update_fields = ["status", "check_in_time", "remarks", "updated_by_id", "updated_at"]
+                    if existing.student_id is None and student_obj is not None:
+                        existing.student = student_obj
+                        update_fields.append("student")
+                    existing.status = StudentAttendanceRecord.Status.MEDICAL_LEAVE
+                    existing.check_in_time = ""
+                    existing.remarks = leave_remark
+                    existing.updated_by_id = actor_membership.user_id
+                    existing.save(update_fields=update_fields)
+                    linked_dates_count += 1
+                else:
+                    StudentAttendanceRecord.objects.create(
+                        school=leave_app.school,
+                        branch=target_branch,
+                        created_by_id=actor_membership.user_id,
+                        student=student_obj,
+                        admission_number=leave_app.applicant_code,
+                        student_name=student_obj.full_name if student_obj else leave_app.applicant_name,
+                        roll_number=student_obj.current_roll_number if student_obj else "",
+                        class_section_label=(
+                            student_obj.class_section_label
+                            if student_obj and student_obj.class_section_label
+                            else leave_app.class_or_dept
+                        ),
+                        attendance_date=target_date,
+                        status=StudentAttendanceRecord.Status.MEDICAL_LEAVE,
+                        check_in_time="",
+                        remarks=leave_remark,
+                    )
+                    linked_dates_count += 1
+
+            if student_obj is not None:
+                recalculate_student_attendance_pct(leave_app.school, student_obj)
+        elif leave_app.applicant_type == LeaveApplication.ApplicantType.STAFF:
+            from modules.hr.models import StaffProfile
+
+            staff_profile = (
+                StaffProfile.objects.filter(
+                    school=leave_app.school, employee_code=leave_app.applicant_code
+                )
+                .only("id", "employment_status", "updated_at")
+                .first()
+            )
+            today = timezone.localdate()
+            if staff_profile is not None and leave_app.from_date <= today <= leave_app.to_date:
+                staff_profile.employment_status = StaffProfile.EmploymentStatus.ON_LEAVE
+                staff_profile.save(update_fields=["employment_status", "updated_at"])
+
     record_audit_event(
         school_id=leave_app.school_id,
         tenant_id=leave_app.school.tenant_id,
@@ -172,6 +274,10 @@ def decide_leave_application(
         action=f"LEAVE_{decision.upper()}",
         target_type="LeaveApplication",
         target_id=str(leave_app.id),
-        metadata={"applicant": leave_app.applicant_name, "decision": decision},
+        metadata={
+            "applicant": leave_app.applicant_name,
+            "decision": decision,
+            "linked_dates": linked_dates_count,
+        },
     )
     return leave_app

@@ -20,7 +20,19 @@ class StaffProfile(TenantScopedModel, SoftDeleteMixin):
     class EmploymentStatus(models.TextChoices):
         ACTIVE = "Active", "Active"
         ON_LEAVE = "On Leave", "On Leave"
+        PROBATION = "Probation", "Probation"
         RESIGNED = "Resigned", "Resigned"
+        EXITED = "Exited", "Exited"
+
+    class ExitType(models.TextChoices):
+        RESIGNATION = "Resignation", "Resignation"
+        RETIREMENT = "Retirement", "Retirement"
+        CONTRACT_END = "Contract End", "Contract End"
+        TERMINATION = "Termination", "Termination"
+
+    class ClearanceStatus(models.TextChoices):
+        PENDING = "Pending", "Pending"
+        CLEARED = "Cleared", "Cleared"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -55,6 +67,13 @@ class StaffProfile(TenantScopedModel, SoftDeleteMixin):
     employment_status = models.CharField(
         max_length=20, choices=EmploymentStatus.choices, default=EmploymentStatus.ACTIVE
     )
+    exit_type = models.CharField(max_length=30, choices=ExitType.choices, blank=True, default="")
+    resignation_date = models.DateField(null=True, blank=True)
+    last_working_day = models.DateField(null=True, blank=True)
+    exit_reason = models.TextField(blank=True, default="")
+    clearance_status = models.CharField(max_length=20, choices=ClearanceStatus.choices, blank=True, default="")
+    exit_remarks = models.TextField(blank=True, default="")
+    exited_at = models.DateTimeField(null=True, blank=True)
     base_salary_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("65000.00"))
     bank_account_masked = models.CharField(max_length=40, blank=True, default="")
     assigned_classes_json = models.JSONField(default=list, blank=True)
@@ -106,6 +125,29 @@ class StaffDossierFieldConfig(TenantScopedModel):
         constraints = [
             models.UniqueConstraint(fields=["school", "field_key"], name="uq_staff_dossier_school_key")
         ]
+
+
+class StaffLifecycleEvent(TenantScopedModel):
+    """Append-only longitudinal HR history log for onboarding, promotions, transfers, remarks, documents, and exits."""
+
+    class EventType(models.TextChoices):
+        JOINED = "JOINED", "Joined"
+        PROMOTION = "PROMOTION", "Promotion"
+        TRANSFER = "TRANSFER", "Transfer"
+        REMARK = "REMARK", "Remark"
+        EXIT_RECORDED = "EXIT_RECORDED", "Exit Recorded"
+        DOCUMENT_UPLOADED = "DOCUMENT_UPLOADED", "Document Uploaded"
+
+    staff = models.ForeignKey(StaffProfile, on_delete=models.CASCADE, related_name="lifecycle_events")
+    event_type = models.CharField(max_length=30, choices=EventType.choices, db_index=True)
+    title = models.CharField(max_length=180, blank=True, default="")
+    remarks = models.TextField(blank=True, default="")
+    effective_date = models.DateField(null=True, blank=True)
+    metadata_json = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        db_table = "hr_staff_lifecycle_event"
+        ordering = ["-created_at"]
 
 
 class PayrollRun(TenantScopedModel):
