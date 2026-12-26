@@ -59,7 +59,7 @@ export function VFStatCard({
   return (
     <div
       className={cn(
-        "rounded-[4px] border px-3 py-2 min-h-[66px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-colors duration-150 group min-w-0 shadow-[0_4px_12px_rgba(2,6,23,0.3)]",
+        "rounded-[4px] border px-3 py-2 min-h-[66px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-colors duration-150 group min-w-0 shadow-[0_2px_6px_rgba(15,23,42,0.14)]",
         cardSurface,
         className
       )}

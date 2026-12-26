@@ -252,15 +252,15 @@ export function Sidebar() {
         className={cn(
           'flex items-center w-full h-[32px] px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
           isActive
-            ? 'bg-orange-600 border-orange-500 text-white font-bold shadow-sm'
-            : 'border-transparent text-slate-200 hover:bg-slate-800 hover:border-slate-600 hover:text-white font-semibold'
+            ? 'bg-slate-900 border-slate-950 text-white font-bold shadow-sm'
+            : 'border-transparent text-slate-900 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-950 font-semibold'
         )}
       >
         {/* Icon: always visible, fixed 18px, dead-centered inside 56px collapsed width */}
         <Icon
           className={cn(
             'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
-            isActive ? 'text-white' : 'text-slate-300'
+            isActive ? 'text-orange-400' : 'text-slate-800'
           )}
         />
 
@@ -282,13 +282,13 @@ export function Sidebar() {
 
   return (
     <aside
-      className="flex flex-col h-full bg-slate-900 border-r border-slate-700 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] relative z-40 shrink-0 select-none overflow-hidden shadow-md"
+      className="flex flex-col h-full bg-white border-r-2 border-slate-400 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] relative z-40 shrink-0 select-none overflow-hidden shadow-sm"
       style={{
         width: sidebarExpanded ? `${expandedWidth}px` : `${collapsedWidth}px`,
       }}
     >
       {/* Keep the logo aligned with the main header in both sidebar states (56px height, 12px all-4-side padding). */}
-      <div className="flex h-[56px] items-center justify-start p-[12px] border-b border-slate-700 bg-slate-950 relative shrink-0 overflow-hidden">
+      <div className="flex h-[56px] items-center justify-start p-[12px] border-b-2 border-slate-400 bg-slate-50 relative shrink-0 overflow-hidden">
         {/* Logo: strictly centered horizontally & vertically with uniform 12px padding */}
         <div className="h-[32px] w-[32px] min-w-[32px] shrink-0 flex items-center justify-center overflow-hidden">
           <img src="/logo.png" alt="VidyaFlow Logo" className="h-[32px] w-[32px] object-contain" />
@@ -304,26 +304,26 @@ export function Sidebar() {
               : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
           )}
         >
-          <span className="text-[17px] font-black tracking-tight leading-none text-white">
-            Vidya<span className="text-orange-400">Flow</span>
+          <span className="text-[17px] font-black tracking-tight leading-none text-foreground">
+            Vidya<span className="text-primary">Flow</span>
           </span>
         </div>
       </div>
 
       {/* ── STICKY PINNED DASHBOARD ── Always remains visible above scrollable module groups */}
       {dashboardItem && (
-        <div className="shrink-0 p-[12px] border-b border-slate-700/80 bg-slate-900">
+        <div className="shrink-0 p-[12px] border-b border-slate-300 bg-white">
           {renderNavItem(dashboardItem)}
         </div>
       )}
 
       {/* ── SCROLLABLE MODULE GROUPS ── 12px on all 4 sides + 32px item = 56px interior */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-[12px] bg-slate-900">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-[12px] bg-white">
         {scrollableGroups.map((group, groupIdx) => (
           <div key={group.id}>
             {/* Divider between operation groups */}
             {groupIdx > 0 && (
-              <div className="h-[1px] bg-slate-700/80 my-1.5 -mx-[12px]" />
+              <div className="h-[1px] bg-slate-300 my-1.5 -mx-[12px]" />
             )}
 
             <div className="flex flex-col gap-0.5">
@@ -334,20 +334,20 @@ export function Sidebar() {
       </div>
 
       {/* ── BOTTOM USER PROFILE CARD ── 12px on all 4 sides keeps 32px item dead-center */}
-      <div className="border-t border-slate-700 bg-slate-950 shrink-0 p-[12px]">
+      <div className="border-t-2 border-slate-400 bg-slate-50 shrink-0 p-[12px]">
         <Link
           to="/profile"
           className={cn(
             'flex items-center h-[32px] w-full justify-start overflow-hidden rounded-[4px] cursor-pointer transition-colors duration-200 border',
             location.pathname === '/profile'
-              ? 'bg-orange-600 border-orange-500 shadow-sm'
-              : 'border-transparent hover:bg-slate-800'
+              ? 'bg-slate-900 border-slate-950 shadow-sm'
+              : 'border-transparent hover:bg-slate-200/70'
           )}
           title={`${displayName} (${roleLabel})`}
         >
           {/* Avatar: fills 30px inner height cleanly inside h-[32px] bordered link */}
           <div className="h-[30px] w-[30px] min-w-[30px] max-w-[30px] shrink-0 flex items-center justify-center">
-            <VFAvatar fallback={displayName} size="sm" className={cn('h-[30px] w-[30px] text-[11px] font-bold rounded-[4px] border', location.pathname === '/profile' ? 'bg-slate-950 text-white border-orange-300' : 'bg-orange-600 text-white border-orange-400')} />
+            <VFAvatar fallback={displayName} size="sm" className={cn('h-[30px] w-[30px] text-[11px] font-bold rounded-[4px] border', location.pathname === '/profile' ? 'bg-orange-600 text-white border-orange-400' : 'bg-slate-800 text-white border-slate-950')} />
           </div>
 
           {/* User info: fades and collapses smoothly */}
@@ -360,8 +360,8 @@ export function Sidebar() {
                 : 'ml-0 opacity-0 flex-none max-w-0 -translate-x-1 pointer-events-none'
             )}
           >
-            <p className="text-xs font-bold truncate leading-none text-white">{displayName}</p>
-            <p className={cn('text-[10.5px] font-semibold truncate mt-0.5', location.pathname === '/profile' ? 'text-orange-100' : 'text-slate-300')}>{roleLabel}</p>
+            <p className={cn('text-xs font-bold truncate leading-none', location.pathname === '/profile' ? 'text-white' : 'text-slate-950')}>{displayName}</p>
+            <p className={cn('text-[10.5px] font-semibold truncate mt-0.5', location.pathname === '/profile' ? 'text-orange-300' : 'text-slate-700')}>{roleLabel}</p>
           </div>
         </Link>
       </div>

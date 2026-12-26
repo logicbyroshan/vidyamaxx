@@ -1035,14 +1035,14 @@ function ReportsPage() {
       </VFPageToolbar>
 
       {!isTeacher && (
-        <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-200 shrink-0">
+        <div className="flex items-center justify-between gap-2 px-1 text-xs font-semibold text-slate-900 shrink-0">
           <span>
             {isSignedIn
               ? tr('Live school exports are compiled directly from institutional database records.', 'लाइव स्कूल एक्सपोर्ट सीधे संस्थागत डेटाबेस रिकॉर्ड से तैयार किए जाते हैं।')
               : tr('Custom downloads below contain sample data.', 'नीचे के कस्टम डाउनलोड में नमूना डेटा है।')}
           </span>
           {!isLoading && (
-            <span className="font-mono text-[11px] font-bold text-white bg-slate-900/70 border border-slate-600 px-2 py-0.5 rounded-[4px]">
+            <span className="font-mono text-[11px] font-bold text-slate-950 bg-white border border-slate-500 px-2 py-0.5 rounded-[4px] shadow-xs">
               {filteredCatalog.length} {isHindi ? 'रिपोर्ट' : filteredCatalog.length === 1 ? 'report' : 'reports'}
             </span>
           )}
