@@ -1,8 +1,8 @@
-﻿"""
+"""
 VidyaFloww Student Enrollment, Promotion & Lifecycle Services
 """
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from rest_framework import status
 
 from common.exceptions import ConflictError, VidyaFlowError
@@ -22,36 +22,56 @@ def create_student_with_enrollment(
     grade_class: GradeClass | None = None,
     section: Section | None = None,
 ) -> Student:
-    adm_no = validated_data["admission_number"].strip()
-    if Student.all_objects.filter(school=school, admission_number__iexact=adm_no).exists():
+    data = dict(validated_data)
+    raw_adm = (data.get("admission_number") or "").strip()
+    if not raw_adm:
+        from modules.admissions.models import AdmissionSequenceCounter
+        from modules.admissions.services import generate_next_admission_sequence
+
+        adm_no = generate_next_admission_sequence(
+            school=school,
+            sequence_type=AdmissionSequenceCounter.SequenceType.ADMISSION,
+        )
+    else:
+        adm_no = raw_adm
+        if Student.all_objects.filter(school=school, admission_number__iexact=adm_no).exists():
+            raise ConflictError(
+                message=f"Student with admission number '{adm_no}' already exists in this school.",
+                code="DUPLICATE_ADMISSION_NUMBER",
+                errors={"admission_number": ["This admission number already exists."]},
+            )
+    data["admission_number"] = adm_no
+
+    session = academic_session or AcademicSession.objects.filter(school=school, is_current=True).first()
+    g_class = grade_class or data.get("current_grade_class")
+    sec = section or data.get("current_section")
+
+    class_sec_label = data.get("class_section_label") or (
+        f"{g_class.numeric_grade}-{sec.name}" if g_class and sec else (g_class.name if g_class else "10-A")
+    )
+
+    try:
+        with transaction.atomic():
+            student = Student.objects.create(
+                school=school,
+                branch=branch,
+                created_by_id=actor_membership.user_id if actor_membership else None,
+                current_academic_session=session,
+                current_grade_class=g_class,
+                current_section=sec,
+                class_section_label=class_sec_label,
+                **{
+                    k: v
+                    for k, v in data.items()
+                    if k not in {"current_academic_session", "current_grade_class", "current_section", "class_section_label"}
+                },
+            )
+    except IntegrityError as exc:
         raise ConflictError(
             message=f"Student with admission number '{adm_no}' already exists in this school.",
             code="DUPLICATE_ADMISSION_NUMBER",
             errors={"admission_number": ["This admission number already exists."]},
-        )
-
-    session = academic_session or AcademicSession.objects.filter(school=school, is_current=True).first()
-    g_class = grade_class or validated_data.get("current_grade_class")
-    sec = section or validated_data.get("current_section")
-
-    class_sec_label = validated_data.get("class_section_label") or (
-        f"{g_class.numeric_grade}-{sec.name}" if g_class and sec else (g_class.name if g_class else "10-A")
-    )
-
-    student = Student.objects.create(
-        school=school,
-        branch=branch,
-        created_by_id=actor_membership.user_id if actor_membership else None,
-        current_academic_session=session,
-        current_grade_class=g_class,
-        current_section=sec,
-        class_section_label=class_sec_label,
-        **{
-            k: v
-            for k, v in validated_data.items()
-            if k not in {"current_academic_session", "current_grade_class", "current_section", "class_section_label"}
-        },
-    )
+        ) from exc
 
     if session and g_class:
         StudentEnrollment.objects.create(
@@ -260,3 +280,128 @@ def change_student_lifecycle_status(
         metadata={"new_status": new_status, "reason": reason},
     )
     return student
+
+
+@transaction.atomic
+def sync_primary_guardian_for_student(*, student: Student, actor_membership=None) -> Guardian | None:
+    """
+    Keeps the primary Guardian & StudentGuardianLink synchronized when Student primary guardian fields change.
+    """
+    actor_id = actor_membership.user_id if actor_membership else None
+    primary_link = (
+        StudentGuardianLink.objects.filter(student=student, is_primary_contact=True)
+        .select_related("guardian")
+        .first()
+    )
+    if primary_link is None:
+        primary_link = (
+            StudentGuardianLink.objects.filter(student=student)
+            .select_related("guardian")
+            .order_by("created_at")
+            .first()
+        )
+    if primary_link is not None and primary_link.guardian is not None:
+        guardian = primary_link.guardian
+        update_fields = ["updated_by_id", "updated_at"]
+        guardian.updated_by_id = actor_id
+        if student.primary_guardian_name:
+            guardian.full_name = student.primary_guardian_name
+            update_fields.append("full_name")
+        if student.guardian_phone:
+            guardian.phone = student.guardian_phone
+            update_fields.append("phone")
+        if student.guardian_email is not None:
+            guardian.email = student.guardian_email
+            update_fields.append("email")
+        if student.guardian_occupation is not None:
+            guardian.occupation = student.guardian_occupation
+            update_fields.append("occupation")
+        guardian.save(update_fields=update_fields)
+        if not primary_link.is_primary_contact:
+            primary_link.is_primary_contact = True
+            primary_link.updated_by_id = actor_id
+            primary_link.save(update_fields=["is_primary_contact", "updated_by_id", "updated_at"])
+        return guardian
+
+    if student.primary_guardian_name and student.guardian_phone:
+        guardian = Guardian.objects.create(
+            school=student.school,
+            branch=student.branch,
+            created_by_id=actor_id,
+            full_name=student.primary_guardian_name,
+            phone=student.guardian_phone,
+            email=student.guardian_email,
+            occupation=student.guardian_occupation,
+        )
+        StudentGuardianLink.objects.create(
+            school=student.school,
+            branch=student.branch,
+            created_by_id=actor_id,
+            student=student,
+            guardian=guardian,
+            relationship="father",
+            is_primary_contact=True,
+        )
+        return guardian
+    return None
+
+
+@transaction.atomic
+def sync_student_from_primary_guardian(*, guardian: Guardian, actor_membership=None) -> None:
+    """Propagates updated primary guardian contact details back to linked Student summary fields."""
+    actor_id = actor_membership.user_id if actor_membership else None
+    primary_links = StudentGuardianLink.objects.filter(
+        guardian=guardian, is_primary_contact=True
+    ).select_related("student")
+    for link in primary_links:
+        stu = link.student
+        if stu.deleted_at is not None:
+            continue
+        stu.primary_guardian_name = guardian.full_name
+        stu.guardian_phone = guardian.phone
+        stu.guardian_email = guardian.email
+        stu.guardian_occupation = guardian.occupation
+        stu.updated_by_id = actor_id
+        stu.save(
+            update_fields=[
+                "primary_guardian_name",
+                "guardian_phone",
+                "guardian_email",
+                "guardian_occupation",
+                "updated_by_id",
+                "updated_at",
+            ]
+        )
+
+
+@transaction.atomic
+def add_student_history_event(
+    *,
+    student: Student,
+    event_type: str,
+    reason: str,
+    actor_membership=None,
+) -> StudentLifecycleEvent:
+    event = StudentLifecycleEvent.objects.create(
+        school=student.school,
+        branch=student.branch,
+        created_by_id=actor_membership.user_id if actor_membership else None,
+        student=student,
+        event_type=event_type,
+        from_class_label=student.class_section_label,
+        to_class_label=student.class_section_label,
+        reason=reason,
+    )
+    record_audit_event(
+        school_id=student.school_id,
+        tenant_id=student.school.tenant_id,
+        actor_user_id=actor_membership.user_id if actor_membership else None,
+        actor_name=actor_membership.user.full_name if actor_membership else "System",
+        actor_role_label=actor_membership.user_type if actor_membership else "SYSTEM",
+        category="Students",
+        action=f"STUDENT_{event_type}",
+        target_type="Student",
+        target_id=str(student.id),
+        metadata={"event_type": event_type, "reason": reason},
+    )
+    return event

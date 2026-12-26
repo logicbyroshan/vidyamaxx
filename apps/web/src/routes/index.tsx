@@ -156,7 +156,7 @@ interface NotificationsPanelProps {
 }
 
 function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
-  const { notifications, markNotificationRead } = useGlobalStore();
+  const { notifications, markNotificationRead, markAllNotificationsRead } = useGlobalStore();
   const navigate = useNavigate();
 
   const sortedNotifications = React.useMemo(
@@ -186,13 +186,24 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
         className="rounded-[4px] border-border/80 bg-card shadow-xs flex flex-col flex-1 h-full min-h-0"
         bodyClassName="p-2 flex flex-col flex-1 min-h-0 overflow-hidden"
         actions={
-          <button
-            type="button"
-            onClick={onViewAll}
-            className="h-7 px-2.5 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-[11px] font-bold text-primary hover:text-orange-700 flex items-center justify-center transition-colors cursor-pointer shadow-xs"
-          >
-            {isHindi ? 'सभी देखें' : 'View All'}
-          </button>
+          <div className="flex items-center gap-1.5">
+            {unreadNotifCount > 0 && (
+              <button
+                type="button"
+                onClick={() => markAllNotificationsRead()}
+                className="h-7 px-2 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-[11px] font-semibold text-foreground flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+              >
+                {isHindi ? 'सभी पढ़ें' : 'Mark read'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onViewAll}
+              className="h-7 px-2.5 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-[11px] font-bold text-primary hover:text-orange-700 flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+            >
+              {isHindi ? 'सभी देखें' : 'View All'}
+            </button>
+          </div>
         }
       >
         <div className="space-y-2 overflow-y-auto flex-1 min-h-0 no-scrollbar">

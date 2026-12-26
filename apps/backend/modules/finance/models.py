@@ -12,19 +12,82 @@ from common.models import TenantScopedModel
 class FeeStructure(TenantScopedModel):
     """Per-class fee head schedule for an AcademicSession."""
 
+    class BillingFrequency(models.TextChoices):
+        MONTHLY = "monthly", "Monthly"
+        QUARTERLY = "quarterly", "Quarterly"
+        TERM = "term", "Term"
+        ANNUAL = "annual", "Annual"
+
+    class LateFineType(models.TextChoices):
+        FLAT = "flat", "Flat"
+        DAILY = "daily", "Daily"
+
     academic_session = models.ForeignKey(
         "academics.AcademicSession", on_delete=models.SET_NULL, null=True, blank=True
     )
+    grade_class = models.ForeignKey(
+        "academics.GradeClass",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="fee_structures",
+    )
     grade_class_label = models.CharField(max_length=60, default="Class 10")
+    name = models.CharField(max_length=120, blank=True, default="")
+    structure_code = models.CharField(max_length=50, blank=True, default="", db_index=True)
+    billing_frequency = models.CharField(
+        max_length=20,
+        choices=BillingFrequency.choices,
+        default=BillingFrequency.MONTHLY,
+    )
+    due_day_of_month = models.PositiveSmallIntegerField(default=10)
     base_tuition_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("42000.00"))
     lab_tech_fee_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("5000.00"))
     transport_fee_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("4500.00"))
     library_fee_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("2500.00"))
+    fee_heads_json = models.JSONField(default=list, blank=True)
     annual_total_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("54000.00"))
+
+    # Opt-in late fine policy
+    late_fine_enabled = models.BooleanField(default=False)
+    late_fine_grace_days = models.PositiveSmallIntegerField(default=5)
+    late_fine_type = models.CharField(
+        max_length=15,
+        choices=LateFineType.choices,
+        default=LateFineType.FLAT,
+    )
+    late_fine_amount_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    late_fine_cap_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+
+    is_active = models.BooleanField(default=True, db_index=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "finance_fee_structure"
         ordering = ["grade_class_label"]
+
+    def compute_annual_total(self) -> Decimal:
+        standard = (
+            (self.base_tuition_inr or Decimal("0.00"))
+            + (self.lab_tech_fee_inr or Decimal("0.00"))
+            + (self.transport_fee_inr or Decimal("0.00"))
+            + (self.library_fee_inr or Decimal("0.00"))
+        )
+        custom = Decimal("0.00")
+        for head in self.fee_heads_json or []:
+            if isinstance(head, dict) and head.get("amount_inr") is not None:
+                custom += Decimal(str(head["amount_inr"]))
+        return (standard + custom).quantize(Decimal("0.01"))
+
+    def compute_period_gross(self) -> Decimal:
+        divisors = {
+            self.BillingFrequency.MONTHLY: Decimal("12"),
+            self.BillingFrequency.QUARTERLY: Decimal("4"),
+            self.BillingFrequency.TERM: Decimal("2"),
+            self.BillingFrequency.ANNUAL: Decimal("1"),
+        }
+        divisor = divisors.get(self.billing_frequency, Decimal("1"))
+        return (self.compute_annual_total() / divisor).quantize(Decimal("0.01"))
 
 
 class ScholarshipGrant(TenantScopedModel):
@@ -66,13 +129,31 @@ class StudentFeeInvoice(TenantScopedModel):
     student = models.ForeignKey(
         "students.Student", on_delete=models.CASCADE, null=True, blank=True, related_name="fee_invoices"
     )
+    fee_structure = models.ForeignKey(
+        FeeStructure,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="invoices",
+    )
+    academic_session = models.ForeignKey(
+        "academics.AcademicSession",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="fee_invoices",
+    )
     admission_number = models.CharField(max_length=50, db_index=True)
     student_name = models.CharField(max_length=150)
     class_section_label = models.CharField(max_length=40, default="10-A")
     payment_plan = models.CharField(max_length=60, default="Monthly Installments")
+    period_label = models.CharField(max_length=100, blank=True, default="", db_index=True)
+    due_date = models.DateField(null=True, blank=True, db_index=True)
     gross_fee_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("54000.00"))
     scholarship_relief_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
     net_assessed_fee_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("54000.00"))
+    late_fine_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    late_fine_assessed_at = models.DateTimeField(null=True, blank=True)
     paid_amount_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
     due_amount_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("54000.00"))
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True)
@@ -130,16 +211,31 @@ class FeeTransaction(TenantScopedModel):
     class TransactionType(models.TextChoices):
         CREDIT_COLLECTION = "CREDIT_COLLECTION", "Credit (Fee Collection)"
         DEBIT_REVERSAL = "DEBIT_REVERSAL", "Debit (Receipt Reversal)"
+        DEBIT_LATE_FINE = "DEBIT_LATE_FINE", "Debit (Late Fine Assessment)"
 
     invoice = models.ForeignKey(StudentFeeInvoice, on_delete=models.PROTECT, related_name="transactions")
-    receipt = models.ForeignKey(FeeReceipt, on_delete=models.PROTECT, related_name="transactions")
+    receipt = models.ForeignKey(
+        FeeReceipt,
+        on_delete=models.PROTECT,
+        related_name="transactions",
+        null=True,
+        blank=True,
+    )
     transaction_type = models.CharField(max_length=25, choices=TransactionType.choices)
     amount_inr = models.DecimalField(max_digits=12, decimal_places=2)
     narration = models.CharField(max_length=255)
+    idempotency_key = models.CharField(max_length=120, null=True, blank=True, db_index=True)
 
     class Meta:
         db_table = "finance_fee_transaction"
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "idempotency_key"],
+                condition=models.Q(idempotency_key__isnull=False),
+                name="uq_fin_txn_school_idempotency",
+            )
+        ]
 
     def delete(self, *args, **kwargs):
         raise ForbiddenActionError(

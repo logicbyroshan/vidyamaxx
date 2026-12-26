@@ -1,20 +1,31 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.exceptions import ConflictError
+from common.exceptions import VidyaFlowError
 from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from modules.academics.models import Section
 from platform_services.audit.services import record_audit_event
-from .models import AdmissionApplication, AdmissionEnquiry
-from .services import approve_admission_application, enroll_applicant_to_student
+from platform_services.storage.models import StoredFile
+from platform_services.storage.services import get_secure_download_info, store_uploaded_file
+from .models import AdmissionApplication, AdmissionEnquiry, ApplicantDocument
+from .services import (
+    approve_admission_application,
+    create_admission_application,
+    create_admission_enquiry,
+    enroll_applicant_to_student,
+)
 
 
 class AdmissionEnquirySerializer(serializers.ModelSerializer):
+    enquiry_number = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
+
     class Meta:
         model = AdmissionEnquiry
         fields = [
@@ -35,6 +46,8 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
 
 
 class AdmissionApplicationSerializer(serializers.ModelSerializer):
+    application_number = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
+
     class Meta:
         model = AdmissionApplication
         fields = [
@@ -73,7 +86,7 @@ class ApproveApplicationSerializer(serializers.Serializer):
 
 
 class EnrollApplicationSerializer(serializers.Serializer):
-    admission_number = serializers.CharField(max_length=50)
+    admission_number = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
     section_id = serializers.UUIDField(required=False, allow_null=True)
     roll_number = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     house_name = serializers.CharField(max_length=60, required=False, default="Ashoka")
@@ -96,17 +109,11 @@ class AdmissionEnquiryListCreateView(APIView):
         membership = resolve_user_tenant_context(request, require_school=True)
         serializer = AdmissionEnquirySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        enquiry_no = serializer.validated_data["enquiry_number"].strip()
-        if AdmissionEnquiry.objects.filter(school=request.school, enquiry_number=enquiry_no).exists():
-            raise ConflictError(
-                message=f"Enquiry '{enquiry_no}' already exists in this school.",
-                code="DUPLICATE_ENQUIRY_NUMBER",
-                errors={"enquiry_number": ["This enquiry number already exists."]},
-            )
-        enquiry = serializer.save(
+        enquiry = create_admission_enquiry(
             school=request.school,
             branch=getattr(request, "branch", None),
-            created_by_id=membership.user_id,
+            actor_membership=membership,
+            validated_data=serializer.validated_data,
         )
         payload = AdmissionEnquirySerializer(enquiry).data
         return Response(
@@ -170,7 +177,6 @@ class AdmissionApplicationListCreateView(APIView):
         payload = AdmissionApplicationSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
-    @transaction.atomic
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         branch = getattr(request, "branch", None)
@@ -184,26 +190,13 @@ class AdmissionApplicationListCreateView(APIView):
             relation = serializer.fields[field]
             relation.queryset = relation.queryset.for_school(request.school.id).for_branch(branch_id)
         serializer.is_valid(raise_exception=True)
-        app_no = serializer.validated_data["application_number"].strip()
-        if AdmissionApplication.objects.filter(school=request.school, application_number=app_no).exists():
-            raise ConflictError(
-                message=f"Application '{app_no}' already exists in this school.",
-                code="DUPLICATE_APPLICATION_NUMBER",
-                errors={"application_number": ["This application number already exists."]},
-            )
-        app_obj = serializer.save(
+        app_obj = create_admission_application(
             school=request.school,
             branch=branch,
-            created_by_id=membership.user_id,
+            actor_membership=membership,
+            validated_data=serializer.validated_data,
+            source_enquiry_id=source_enquiry_id,
         )
-        if source_enquiry_id:
-            enquiry = AdmissionEnquiry.objects.for_school(request.school.id).for_branch(branch_id).filter(
-                id=source_enquiry_id
-            ).first()
-            if enquiry and enquiry.status != AdmissionEnquiry.Status.CONVERTED:
-                enquiry.status = AdmissionEnquiry.Status.CONVERTED
-                enquiry.updated_by_id = membership.user_id
-                enquiry.save(update_fields=["status", "updated_by_id", "updated_at"])
         payload = AdmissionApplicationSerializer(app_obj).data
         return Response(
             {"success": True, "data": payload, "application": payload},
@@ -263,15 +256,16 @@ class AdmissionEnrollView(APIView):
         enrolled = enroll_applicant_to_student(
             application=app_obj,
             actor_membership=membership,
-            admission_number=d["admission_number"],
+            admission_number=d.get("admission_number", ""),
             section=sec,
             roll_number=d.get("roll_number", ""),
             house_name=d.get("house_name", "Ashoka"),
             branch=branch,
         )
+        assigned_adm_no = enrolled.enrolled_student.admission_number if enrolled.enrolled_student else d.get("admission_number", "")
         app_payload = {
             **AdmissionApplicationSerializer(enrolled).data,
-            "admission_number": d["admission_number"],
+            "admission_number": assigned_adm_no,
             "student_id": str(enrolled.enrolled_student_id),
         }
         return Response(
@@ -283,3 +277,91 @@ class AdmissionEnrollView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+class ApplicantDocumentListCreateView(APIView):
+    work_division = WorkDivision.ADMISSIONS
+    permission_classes = [HasWorkDivisionAccess]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def _serialize(self, doc: ApplicantDocument) -> dict:
+        sf = doc.stored_file
+        return {
+            "id": str(doc.id),
+            "application_id": str(doc.application_id),
+            "document_type": doc.document_type,
+            "verification_status": doc.verification_status,
+            "remarks": doc.remarks,
+            "stored_file": {
+                "id": str(sf.id),
+                "original_name": sf.original_name,
+                "title": sf.title or sf.original_name,
+                "document_category": sf.document_category or doc.document_type,
+                "content_type": sf.content_type,
+                "size_bytes": sf.size_bytes,
+                "is_confidential": sf.is_confidential,
+                "download": get_secure_download_info(sf),
+            }
+            if sf
+            else None,
+            "created_at": doc.created_at,
+        }
+
+    def get(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        app_obj = get_object_or_404(
+            AdmissionApplication.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        docs = app_obj.documents.select_related("stored_file").all()
+        payload = [self._serialize(d) for d in docs]
+        return Response({"success": True, "data": payload, "results": payload})
+
+    @transaction.atomic
+    def post(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
+        app_obj = get_object_or_404(
+            AdmissionApplication.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        uploaded = request.FILES.get("file")
+        if not uploaded:
+            raise VidyaFlowError(message="No file provided in `file` field.", code="FILE_MISSING")
+
+        doc_type = (request.data.get("document_type") or request.data.get("document_category") or "Application Document").strip()
+        title = (request.data.get("title") or uploaded.name or doc_type).strip()[:255]
+        is_conf = str(request.data.get("is_confidential", "false")).lower() in ("1", "true", "yes")
+
+        try:
+            stored = store_uploaded_file(
+                uploaded_file=uploaded,
+                school=request.school,
+                branch=app_obj.branch or branch,
+                uploaded_by_id=membership.user_id,
+                category=StoredFile.Category.DOCUMENT,
+                visibility=StoredFile.Visibility.SCHOOL,
+            )
+        except DjangoValidationError as exc:
+            raise VidyaFlowError(message=str(exc.message), code="FILE_VALIDATION_ERROR") from exc
+
+        stored.applicant = app_obj
+        stored.student = app_obj.enrolled_student
+        stored.title = title
+        stored.document_category = doc_type[:80]
+        stored.is_confidential = is_conf
+        stored.save(update_fields=["applicant", "student", "title", "document_category", "is_confidential", "updated_at"])
+
+        doc = ApplicantDocument.objects.create(
+            school=request.school,
+            branch=app_obj.branch or branch,
+            created_by_id=membership.user_id,
+            application=app_obj,
+            document_type=doc_type[:80],
+            stored_file=stored,
+            remarks=(request.data.get("remarks") or "").strip()[:255],
+        )
+        payload = self._serialize(doc)
+        return Response({"success": True, "data": payload, "document": payload}, status=status.HTTP_201_CREATED)

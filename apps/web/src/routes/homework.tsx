@@ -130,12 +130,21 @@ function normalizeClassLabel(raw?: string): string {
 }
 
 function HomeworkPage() {
-  const { addNotification, activeMembership, memberships, currentUser } = useGlobalStore();
+  const { addNotification, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const isTeacher =
     effectiveRoles.length > 0
       ? effectiveRoles.includes(ROLES.TEACHER) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
       : (activeMembership?.user_type || currentUser?.user_type) === ROLES.TEACHER;
+  const isFamilyRole =
+    effectiveRoles.length > 0
+      ? !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+        !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+        !effectiveRoles.includes(ROLES.TEACHER) &&
+        (effectiveRoles.includes(ROLES.STUDENT) || effectiveRoles.includes(ROLES.PARENT))
+      : ([ROLES.STUDENT, ROLES.PARENT] as readonly string[]).includes(
+          activeMembership?.user_type || currentUser?.user_type || ''
+        );
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
 
@@ -143,7 +152,13 @@ function HomeworkPage() {
     document.title = (isHindi ? 'होमवर्क' : 'Homework') + ' – VidyaFloww';
   }, [isHindi]);
 
-  const [activeTab, setActiveTab] = React.useState<'give' | 'review'>('give');
+  const [activeTab, setActiveTab] = React.useState<'give' | 'review'>(isFamilyRole ? 'review' : 'give');
+
+  React.useEffect(() => {
+    if (isFamilyRole && activeTab === 'give') {
+      setActiveTab('review');
+    }
+  }, [isFamilyRole, activeTab]);
 
   // Dynamic class/subject options scoped for teachers from timetable
   const [assignedClasses, setAssignedClasses] = React.useState<Array<{ label: string; value: string }>>([]);
@@ -166,7 +181,7 @@ function HomeworkPage() {
     return () => {
       active = false;
     };
-  }, [isTeacher]);
+  }, [isTeacher, activeBranchId, activeMembership?.id, activeMembership?.school_id]);
 
   const classOptions = assignedClasses.length > 0 ? assignedClasses : DEFAULT_CLASSES;
   const subjectOptions = assignedSubjects.length > 0 ? assignedSubjects : DEFAULT_SUBJECTS;
@@ -241,7 +256,7 @@ function HomeworkPage() {
     } catch {
       setHomeworkList([]);
     }
-  }, []);
+  }, [activeBranchId, activeMembership?.id, activeMembership?.school_id]);
 
   React.useEffect(() => {
     loadHomework();
@@ -477,16 +492,22 @@ function HomeworkPage() {
               setDetailHW(null);
             }}
             items={[
-              {
-                id: 'give',
-                buttonId: 'tab-assign',
-                label: isHindi ? 'होमवर्क दें' : 'Give Homework',
-                icon: <Plus className="h-3.5 w-3.5" />,
-              },
+              ...(!isFamilyRole
+                ? [
+                    {
+                      id: 'give',
+                      buttonId: 'tab-assign',
+                      label: isHindi ? 'होमवर्क दें' : 'Give Homework',
+                      icon: <Plus className="h-3.5 w-3.5" />,
+                    },
+                  ]
+                : []),
               {
                 id: 'review',
                 buttonId: 'tab-review',
-                label: isHindi ? 'रिव्यू करें' : 'Review',
+                label: isFamilyRole
+                  ? (isHindi ? 'मेरा होमवर्क' : 'Assigned Homework')
+                  : (isHindi ? 'रिव्यू करें' : 'Review'),
                 icon: <Eye className="h-3.5 w-3.5" />,
               },
             ]}

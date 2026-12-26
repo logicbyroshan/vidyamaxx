@@ -1,5 +1,12 @@
 from rest_framework import serializers
-from .models import Student, StudentDossierFieldConfig, StudentEnrollment, StudentLifecycleEvent
+from .models import (
+    Guardian,
+    Student,
+    StudentDossierFieldConfig,
+    StudentEnrollment,
+    StudentGuardianLink,
+    StudentLifecycleEvent,
+)
 
 
 class StudentEnrollmentSerializer(serializers.ModelSerializer):
@@ -44,6 +51,8 @@ class StudentLifecycleEventSerializer(serializers.ModelSerializer):
 
 
 class StudentSerializer(serializers.ModelSerializer):
+    admission_number = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
+
     def validate_status(self, value):
         if value == Student.Status.GRADUATED and getattr(self.instance, "status", None) != value:
             raise serializers.ValidationError("Use the alumni graduation workflow.")
@@ -109,3 +118,76 @@ class StudentDossierFieldSerializer(serializers.ModelSerializer):
         model = StudentDossierFieldConfig
         fields = ["id", "field_key", "label", "category", "field_type", "is_visible", "is_custom"]
         read_only_fields = ["id"]
+
+
+class StudentHistoryCreateSerializer(serializers.Serializer):
+    event_type = serializers.ChoiceField(
+        choices=[
+            StudentLifecycleEvent.EventType.REMARK,
+            StudentLifecycleEvent.EventType.DISCIPLINE_NOTE,
+        ],
+        default=StudentLifecycleEvent.EventType.REMARK,
+    )
+    reason = serializers.CharField(max_length=2000)
+
+    def validate_reason(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Reason / remark text is required.")
+        return cleaned
+
+
+class GuardianSerializer(serializers.ModelSerializer):
+    linked_students = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Guardian
+        fields = [
+            "id",
+            "user_id",
+            "full_name",
+            "relationship",
+            "phone",
+            "email",
+            "occupation",
+            "annual_income_inr",
+            "is_emergency_contact",
+            "linked_students",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "user_id", "created_at", "updated_at"]
+
+    def get_linked_students(self, obj):
+        links = getattr(obj, "prefetched_student_links", None)
+        if links is None:
+            links = obj.student_links.select_related("student").all()
+        return [
+            {
+                "link_id": str(link.id),
+                "student_id": str(link.student_id),
+                "student_name": link.student.full_name,
+                "admission_number": link.student.admission_number,
+                "class_section_label": link.student.class_section_label,
+                "relationship": link.relationship,
+                "is_primary_contact": link.is_primary_contact,
+            }
+            for link in links
+            if link.student and link.student.deleted_at is None
+        ]
+
+
+class GuardianWriteSerializer(serializers.Serializer):
+    id = serializers.UUIDField(required=False)
+    guardian_id = serializers.UUIDField(required=False)
+    student_id = serializers.UUIDField(required=False, allow_null=True)
+    full_name = serializers.CharField(max_length=150, required=False)
+    relationship = serializers.CharField(max_length=30, required=False, default="father")
+    phone = serializers.CharField(max_length=25, required=False)
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
+    occupation = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    annual_income_inr = serializers.DecimalField(
+        max_digits=12, decimal_places=2, required=False, allow_null=True
+    )
+    is_emergency_contact = serializers.BooleanField(required=False, default=True)
+    is_primary_contact = serializers.BooleanField(required=False, default=False)

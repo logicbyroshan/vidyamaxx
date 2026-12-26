@@ -32,6 +32,8 @@ import {
 import { useTranslation } from '../../hooks/useTranslation';
 import {
   formatCommunicationApiError,
+  type ChannelReadinessEntry,
+  type ChannelStatusPayload,
   type DeliveriesListPayload,
   type DeliveryAttemptRecord,
   type DeliveryStatus,
@@ -40,6 +42,7 @@ import {
 } from './types';
 
 const DELIVERIES_PATH = '/api/v1/notifications/deliveries/';
+const CHANNEL_STATUS_PATH = '/api/v1/notifications/channel-status/';
 
 function statusBadgeVariant(
   status: DeliveryStatus,
@@ -109,6 +112,16 @@ export function DeliverySandboxPanel({
         signal,
       });
       return res.data;
+    },
+  });
+
+  const channelStatusQuery = useQuery({
+    queryKey: ['notification-channel-status', scope],
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const res = await apiClient.get<ChannelStatusPayload>(CHANNEL_STATUS_PATH, { signal });
+      return res.data.channels;
     },
   });
 
@@ -253,9 +266,27 @@ export function DeliverySandboxPanel({
         return t('Email', 'ईमेल');
       case 'sms':
         return 'SMS';
+      case 'push':
+        return t('Push', 'पुश अलर्ट');
       case 'whatsapp':
         return 'WhatsApp';
     }
+  }
+
+  function formatReadinessModeLabel(entry: ChannelReadinessEntry): {
+    label: string;
+    variant: 'success' | 'warning' | 'danger' | 'info' | 'default';
+  } {
+    if (entry.ready || entry.mode === 'active' || entry.mode === 'live' || entry.mode === 'live_smtp') {
+      return { label: t('Ready', 'तैयार'), variant: 'success' };
+    }
+    if (entry.mode === 'test_transport') {
+      return { label: t('Test Transport', 'टेस्ट ट्रांसपोर्ट'), variant: 'info' };
+    }
+    if (entry.mode === 'unconfigured') {
+      return { label: t('Unconfigured', 'अकॉन्फ़िगर्ड'), variant: 'danger' };
+    }
+    return { label: t('Sandbox Only', 'केवल सैंडबॉक्स'), variant: 'warning' };
   }
 
   function formatCategoryLabel(cat: NotificationCategory): string {
@@ -350,6 +381,78 @@ export function DeliverySandboxPanel({
           </p>
         </div>
       </div>
+
+      <VFCard
+        title={t('Channel Readiness & Sandbox / Credential Blockers', 'माध्यम तैयारी व सैंडबॉक्स / क्रेडेंशियल स्थिति')}
+        description={t(
+          'Live server readiness across In-App, Email, SMS, Push, and WhatsApp. Secrets and keys are never exposed.',
+          'इन-ऐप, ईमेल, SMS, पुश और WhatsApp की लाइव सर्वर तैयारी। सीक्रेट्स व कुंजियाँ कभी प्रदर्शित नहीं की जातीं।',
+        )}
+        actions={
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            onClick={() => void channelStatusQuery.refetch()}
+            isLoading={channelStatusQuery.isFetching}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+          >
+            {t('Check Status', 'स्थिति जाँचें')}
+          </VFButton>
+        }
+      >
+        {channelStatusQuery.isPending ? (
+          <p className="text-xs text-muted-foreground">
+            {t('Checking channel readiness…', 'माध्यम तैयारी जाँची जा रही है…')}
+          </p>
+        ) : channelStatusQuery.isError ? (
+          <p role="alert" className="text-xs font-medium text-destructive">
+            {formatCommunicationApiError(
+              channelStatusQuery.error,
+              t,
+              t('Could not load channel readiness status.', 'माध्यम स्थिति लोड नहीं हो सकी।'),
+            )}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+            {(['in_app', 'email', 'sms', 'push', 'whatsapp'] as NotificationChannel[]).map((ch) => {
+              const entry = channelStatusQuery.data?.[ch];
+              if (!entry) return null;
+              const badge = formatReadinessModeLabel(entry);
+              return (
+                <div
+                  key={ch}
+                  className="rounded-[4px] border border-border bg-muted/20 p-2.5 space-y-1.5 flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-xs font-bold text-foreground truncate">
+                      {formatChannelLabel(ch)}
+                    </span>
+                    <VFBadge variant={badge.variant} className="shrink-0">
+                      {badge.label}
+                    </VFBadge>
+                  </div>
+                  <p className="text-[11px] font-mono text-muted-foreground truncate">
+                    {entry.provider}
+                  </p>
+                  {entry.environment_blocker ? (
+                    <p
+                      className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-[3px] px-1.5 py-1 line-clamp-3"
+                      title={entry.environment_blocker}
+                    >
+                      {entry.environment_blocker}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-emerald-700">
+                      {t('Operational for delivery.', 'डिलीवरी के लिए सक्रिय।')}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </VFCard>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <VFStatCard
@@ -473,6 +576,10 @@ export function DeliverySandboxPanel({
                   <VFBadge variant={selectedRecipient.consent.sms_enabled ? 'success' : 'warning'}>
                     SMS: {selectedRecipient.consent.sms_enabled ? t('Opt-In', 'सहमति') : t('Off', 'बंद')}
                   </VFBadge>
+                  <VFBadge variant={selectedRecipient.consent.push_enabled ? 'success' : 'warning'}>
+                    {t('Push', 'पुश')}:{' '}
+                    {selectedRecipient.consent.push_enabled ? t('Opt-In', 'सहमति') : t('Off', 'बंद')}
+                  </VFBadge>
                   <VFBadge
                     variant={selectedRecipient.consent.whatsapp_enabled ? 'success' : 'warning'}
                   >
@@ -501,6 +608,7 @@ export function DeliverySandboxPanel({
                   { value: 'in_app', label: t('In-App', 'इन-ऐप') },
                   { value: 'email', label: t('Email', 'ईमेल') },
                   { value: 'sms', label: 'SMS' },
+                  { value: 'push', label: t('Push', 'पुश अलर्ट') },
                   { value: 'whatsapp', label: 'WhatsApp' },
                 ]}
               />
@@ -635,6 +743,7 @@ export function DeliverySandboxPanel({
                 { value: 'in_app', label: t('In-App', 'इन-ऐप') },
                 { value: 'email', label: t('Email', 'ईमेल') },
                 { value: 'sms', label: 'SMS' },
+                { value: 'push', label: t('Push', 'पुश अलर्ट') },
                 { value: 'whatsapp', label: 'WhatsApp' },
               ]}
             />

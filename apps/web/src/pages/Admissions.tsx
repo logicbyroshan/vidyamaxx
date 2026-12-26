@@ -470,7 +470,8 @@ function AdmissionsWorkspace({
         continue;
       }
       const val = (formValues[f.key] ?? '').trim();
-      if (f.required && !val) {
+      const isAutoSequenceField = f.key === 'application_number' || f.key === 'enquiry_number';
+      if (f.required && !isAutoSequenceField && !val) {
         return setFormError(`${hi ? f.labelHi : f.label} ${t('is required.', 'आवश्यक है।')}`);
       }
       if (f.type === 'tel' && val && !/^[+\d\s()-]{7,25}$/.test(val)) {
@@ -684,28 +685,28 @@ function AdmissionsWorkspace({
   const triggerEnroll = (row: Candidate) => {
     setActionError(null);
     const adm = admissionNumber.trim();
-    if (!adm) {
-      setActionError(t('Admission number is required.', 'प्रवेश क्रमांक आवश्यक है।'));
-      return;
-    }
     if (availableSections.length > 0 && !sectionId) {
       setActionError(t('Please select a section.', 'कृपया अनुभाग चुनें।'));
       return;
     }
-    const payload: Record<string, string> = { admission_number: adm };
+    const payload: Record<string, string> = {};
+    if (adm) payload.admission_number = adm;
     if (sectionId) payload.section_id = sectionId;
     if (houseName.trim()) payload.house_name = houseName.trim();
     setConfirmAction({
       url: `/admissions/applications/${row.id}/enroll/`,
       payload,
       title: t('Confirm Enrollment?', 'नामांकन की पुष्टि करें?'),
-      description: `${row.candidate_name} · ${adm}`,
+      description: `${row.candidate_name} · ${adm || t('Auto-generated Adm No.', 'स्वतः प्रवेश क्रमांक')}`,
       confirmLabel: t('Enroll Student', 'नामांकन करें'),
     });
   };
 
   const renderFieldInput = (f: AdmissionFieldConfig) => {
-    const label = `${hi ? f.labelHi : f.label}${f.required ? ' *' : ''}`;
+    const isAutoSeqField = f.key === 'application_number' || f.key === 'enquiry_number';
+    const label = isAutoSeqField
+      ? `${hi ? f.labelHi : f.label} ${t('(Optional)', '(वैकल्पिक)')}`
+      : `${hi ? f.labelHi : f.label}${f.required ? ' *' : ''}`;
     const value = formValues[f.key] ?? '';
 
     if (f.type === 'photo') {
@@ -835,7 +836,13 @@ function AdmissionsWorkspace({
         label={label}
         value={value}
         onChange={(e) => setVal(f.key, e.target.value)}
-        placeholder={f.placeholder}
+        placeholder={
+          f.key === 'application_number'
+            ? t('Leave blank for auto-ID (APP-YYYY-NNNN)', 'स्वतः क्रमांक हेतु खाली छोड़ें')
+            : f.key === 'enquiry_number'
+              ? t('Leave blank for auto-ID (ENQ-YYYY-NNNN)', 'स्वतः क्रमांक हेतु खाली छोड़ें')
+              : f.placeholder
+        }
       />
     );
   };
@@ -1887,10 +1894,14 @@ function AdmissionsWorkspace({
                   {t('Complete Enrollment Details', 'नामांकन विवरण पूर्ण करें')}
                 </p>
                 <VFInput
-                  label={t('Admission Number *', 'प्रवेश क्रमांक *')}
+                  label={t('Admission Number (Optional)', 'प्रवेश क्रमांक (वैकल्पिक)')}
+                  description={t(
+                    'Leave blank to auto-generate a unique admission number, or enter manually.',
+                    'स्वतः अद्वितीय प्रवेश क्रमांक बनाने के लिए खाली छोड़ें, या स्वयं दर्ज करें।',
+                  )}
                   value={admissionNumber}
                   onChange={(e) => setAdmissionNumber(e.target.value)}
-                  placeholder="ADM-2026-201"
+                  placeholder={t('Auto-generated if blank (e.g. ADM-2026-0001)', 'खाली छोड़ने पर स्वतः बनेगा')}
                 />
                 {availableSections.length > 0 && (
                   <VFSelect

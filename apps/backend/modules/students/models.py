@@ -194,6 +194,9 @@ class StudentLifecycleEvent(TenantScopedModel):
         WITHDRAWN = "WITHDRAWN", "Withdrawn"
         READMITTED = "READMITTED", "Re-Admitted"
         GRADUATED = "GRADUATED", "Graduated"
+        REMARK = "REMARK", "Remark"
+        DOCUMENT_UPLOADED = "DOCUMENT_UPLOADED", "Document Uploaded"
+        DISCIPLINE_NOTE = "DISCIPLINE_NOTE", "Discipline Note"
 
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="lifecycle_events")
     event_type = models.CharField(max_length=25, choices=EventType.choices)

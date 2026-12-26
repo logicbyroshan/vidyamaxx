@@ -35,7 +35,7 @@ import {
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
-import { apiClient, extractApiList } from '@vidyafloww/api';
+import { apiClient, extractApiList, getAuthToken } from '@vidyafloww/api';
 import { escapeCsvCell, escapeHtml } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/reports')({
@@ -245,6 +245,53 @@ function generateCSV(headers: { key: string; label: string }[], rows: Record<str
   return [headerLine, ...rowLines].join('\r\n');
 }
 
+function parseCsvRows(csvText: string): { headers: string[]; records: Record<string, string>[] } {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+  for (let i = 0; i < csvText.length; i += 1) {
+    const ch = csvText[i];
+    if (inQuotes) {
+      if (ch === '"' && csvText[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && csvText[i + 1] === '\n') i += 1;
+      row.push(cell);
+      if (row.some((v) => v.length > 0)) rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    if (row.some((v) => v.length > 0)) rows.push(row);
+  }
+  if (rows.length === 0) return { headers: [], records: [] };
+  const headers = rows[0].map((h) => h.trim());
+  const records = rows.slice(1).map((vals) => {
+    const obj: Record<string, string> = {};
+    headers.forEach((h, idx) => {
+      obj[h] = vals[idx] ?? '';
+    });
+    return obj;
+  });
+  return { headers, records };
+}
+
 function generatePrintableHTML(
   title: string,
   headers: { key: string; label: string }[],
@@ -346,7 +393,7 @@ const INITIAL_CATALOG: ReportCatalogItem[] = [
 ];
 
 function ReportsPage() {
-  const { addNotification, activeSession, schoolProfile, activeMembership, memberships } = useGlobalStore();
+  const { addNotification, activeSession, schoolProfile, activeMembership, memberships, currentUser, hasDivisionAccess } = useGlobalStore();
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const hasAdminScope =
     effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
@@ -354,18 +401,24 @@ function ReportsPage() {
     effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
     effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
   const isTeacher = effectiveRoles.includes(ROLES.TEACHER) && !hasAdminScope;
+  const canTeacherExportExams = hasDivisionAccess('examinations', 'view');
   const allowedDomains: DomainType[] = isTeacher
-    ? ['students', 'attendance', 'examinations']
+    ? (canTeacherExportExams ? ['students', 'attendance', 'examinations'] : ['students', 'attendance'])
     : (Object.keys(DOMAINS) as DomainType[]);
   const [liveDomain, setLiveDomain] = React.useState<DomainType>('students');
   const [livePending, setLivePending] = React.useState(false);
+  const [isExportingCustom, setIsExportingCustom] = React.useState(false);
+  const isSignedIn = Boolean(getAuthToken());
   const canExportLive = Boolean(
-    activeMembership?.school_id &&
+    (activeMembership?.school_id || currentUser?.active_school_id) &&
       (effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
-        effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)),
+        effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
+        effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
+        effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE)),
   );
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
+  const tr = React.useCallback((en: string, hi: string) => (isHindi ? hi : en), [isHindi]);
 
   React.useEffect(() => {
     document.title = t('page.reports') + ' – VidyaFloww';
@@ -415,9 +468,9 @@ function ReportsPage() {
           name: r.title,
           domain: normalizeDomain(r.domain),
           format: (r.export_format || 'csv').toUpperCase(),
-          frequency: 'On-Demand Export',
-          lastGenerated: r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : 'Synced',
-          size: `${r.row_count ?? 0} rows`,
+          frequency: tr('On-Demand Export', 'ऑन-डिमांड एक्सपोर्ट'),
+          lastGenerated: r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : tr('Synced', 'सिंक किया गया'),
+          size: `${r.row_count ?? 0} ${tr('rows', 'पंक्तियाँ')}`,
           status: 'Compiled',
         }))
       );
@@ -426,7 +479,7 @@ function ReportsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [isTeacher]);
+  }, [isTeacher, canTeacherExportExams, tr]);
 
   React.useEffect(() => {
     loadReports();
@@ -453,12 +506,13 @@ function ReportsPage() {
   }, [selectedDomain]);
 
   const previewRows = React.useMemo(() => {
+    if (isSignedIn) return [];
     const base = [...(SAMPLE_DATA[selectedDomain] ?? [])];
     if (selectedGrade === 'All' || selectedDomain === 'faculty') return base;
     return base.filter((r) =>
       String(r.grade || r.roleOrGrade || '').toLowerCase().includes(selectedGrade.toLowerCase())
     );
-  }, [selectedDomain, selectedGrade]);
+  }, [selectedDomain, selectedGrade, isSignedIn]);
 
   // Open drawer preconfigured for a given domain
   const handleOpenDrawerWithDomain = (domain: DomainType) => {
@@ -493,123 +547,216 @@ function ReportsPage() {
     setSelectedColumnKeys(domainDef.columns.map((c) => c.key));
   };
 
-  // Perform full export generation
-  const handleExecuteExport = () => {
-    const domainDef = DOMAINS[selectedDomain];
-    let rows = [...SAMPLE_DATA[selectedDomain]];
-
-    // Filter by grade if applicable
-    if (selectedGrade !== 'All') {
-      rows = rows.filter((r) => String(r.grade || r.roleOrGrade || '').toLowerCase().includes(selectedGrade.toLowerCase()));
+  const downloadLiveFormatFromCsv = (
+    csvText: string,
+    domainDef: DomainConfig,
+    format: ExportFormat,
+    filenameBase: string,
+    gradeFilter: string,
+  ): number => {
+    const parsed = parseCsvRows(csvText);
+    let liveRows = parsed.records;
+    if (gradeFilter !== 'All' && domainDef.id !== 'faculty' && domainDef.id !== 'compliance') {
+      const needle = gradeFilter.replace(/^Class\s+/i, '').trim().toLowerCase();
+      liveRows = liveRows.filter((r) =>
+        String(r.class_section_label || '').toLowerCase().includes(needle)
+      );
     }
-
-    // Active column definitions
-    const activeColumns = domainDef.columns.filter((c) => selectedColumnKeys.includes(c.key));
-    if (activeColumns.length === 0) {
-      addNotification({
-        title: isHindi ? 'कोई कॉलम चयनित नहीं' : 'No Columns Selected',
-        description: 'Please select at least one column attribute to generate the export.',
-        type: 'warning',
-      });
-      return;
-    }
-
-    const sanitizedCustom = customFilename.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filenameBase = sanitizedCustom || `sample-${domainDef.defaultFilename}`;
+    const headers = parsed.headers.map((h) => ({ key: h, label: h }));
     const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
-    if (selectedFormat === 'csv') {
-      const csvData = generateCSV(activeColumns, rows);
-      downloadBlob(csvData, `${filenameBase}.csv`, 'text/csv');
-    } else if (selectedFormat === 'json') {
+    if (format === 'json') {
       const jsonData = JSON.stringify(
         {
-          institution: schoolProfile.name || 'VidyaFloww International Academy',
+          institution: schoolProfile.name || 'VidyaFloww Academy',
           affiliation: schoolProfile.affiliation || 'CBSE Affiliated',
           exportedAt: new Date().toISOString(),
           session: selectedSession,
           domain: domainDef.labelEn,
-          totalRecords: rows.length,
-          columns: activeColumns.map((c) => c.label),
-          records: rows.map((r) => {
-            const filteredRow: Record<string, any> = {};
-            activeColumns.forEach((c) => {
-              filteredRow[c.key] = r[c.key];
-            });
-            return filteredRow;
-          }),
+          totalRecords: liveRows.length,
+          columns: parsed.headers,
+          records: liveRows,
         },
         null,
-        2
+        2,
       );
       downloadBlob(jsonData, `${filenameBase}.json`, 'application/json');
-    } else if (selectedFormat === 'html') {
+    } else if (format === 'html') {
       const htmlData = generatePrintableHTML(
         domainDef.labelEn,
-        activeColumns,
-        rows,
+        headers,
+        liveRows,
         {
+          session: selectedSession,
+          date: nowStr,
+          domain: `${domainDef.labelEn} (${gradeFilter})`,
+          institutionName: schoolProfile.name,
+          affiliation: schoolProfile.affiliation,
+        },
+      );
+      downloadBlob(htmlData, `${filenameBase}.html`, 'text/html');
+    } else {
+      const csvOut =
+        gradeFilter === 'All' || liveRows.length === parsed.records.length
+          ? csvText
+          : generateCSV(headers, liveRows);
+      downloadBlob(csvOut, `${filenameBase}.csv`, 'text/csv');
+    }
+    return liveRows.length;
+  };
+
+  // Perform full export generation (live backend export + persisted report audit log when signed in)
+  const handleExecuteExport = async () => {
+    const domainDef = DOMAINS[selectedDomain];
+    if (isTeacher) {
+      await handleTeacherClassExport(selectedDomain);
+      setIsDrawerOpen(false);
+      return;
+    }
+
+    const sanitizedCustom = customFilename.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filenameBase = sanitizedCustom || `${domainDef.defaultFilename}`;
+
+    if (isSignedIn || canExportLive) {
+      setIsExportingCustom(true);
+      try {
+        const { data: csvText } = await apiClient.get<string>('/api/v1/analytics/reports/export/', {
+          params: { domain: selectedDomain },
+          responseType: 'text',
+        });
+        const exportedCount = downloadLiveFormatFromCsv(
+          csvText,
+          domainDef,
+          selectedFormat,
+          filenameBase,
+          selectedGrade,
+        );
+        try {
+          await apiClient.post(API_ENDPOINTS.ANALYTICS.REPORTS, {
+            report_code: `REP-${selectedDomain.toUpperCase()}-${Date.now().toString().slice(-4)}`,
+            domain: selectedDomain,
+            title: `${domainDef.labelEn} (${selectedGrade})`,
+            export_format: selectedFormat,
+          });
+          await loadReports();
+        } catch {
+          // Non-fatal if report log creation fails after export download succeeded
+        }
+        setIsDrawerOpen(false);
+        addNotification({
+          title: tr('Report Exported Successfully', 'रिपोर्ट सफलतापूर्वक डाउनलोड की गई'),
+          description: tr(
+            `Downloaded "${filenameBase}.${selectedFormat}" with ${exportedCount} live records.`,
+            `${exportedCount} लाइव रिकॉर्ड के साथ "${filenameBase}.${selectedFormat}" डाउनलोड हो गई।`
+          ),
+          type: 'success',
+        });
+      } catch {
+        addNotification({
+          title: tr('Live Report Export Failed', 'लाइव रिपोर्ट डाउनलोड विफल'),
+          description: tr('Could not fetch live records from the server.', 'सर्वर से लाइव रिकॉर्ड प्राप्त नहीं हो सके।'),
+          type: 'error',
+        });
+      } finally {
+        setIsExportingCustom(false);
+      }
+      return;
+    }
+
+    // Unauthenticated preview fallback only
+    let rows = [...SAMPLE_DATA[selectedDomain]];
+    if (selectedGrade !== 'All') {
+      rows = rows.filter((r) => String(r.grade || r.roleOrGrade || '').toLowerCase().includes(selectedGrade.toLowerCase()));
+    }
+    const activeColumns = domainDef.columns.filter((c) => selectedColumnKeys.includes(c.key));
+    if (activeColumns.length === 0) {
+      addNotification({
+        title: tr('No Columns Selected', 'कोई कॉलम चयनित नहीं'),
+        description: tr('Please select at least one column attribute to generate the export.', 'कृपया एक्सपोर्ट के लिए कम से कम एक कॉलम चुनें।'),
+        type: 'warning',
+      });
+      return;
+    }
+    const previewBase = sanitizedCustom || `sample-${domainDef.defaultFilename}`;
+    const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+    if (selectedFormat === 'csv') {
+      downloadBlob(generateCSV(activeColumns, rows), `${previewBase}.csv`, 'text/csv');
+    } else if (selectedFormat === 'json') {
+      downloadBlob(JSON.stringify({ domain: domainDef.labelEn, records: rows }, null, 2), `${previewBase}.json`, 'application/json');
+    } else {
+      downloadBlob(
+        generatePrintableHTML(domainDef.labelEn, activeColumns, rows, {
           session: selectedSession,
           date: nowStr,
           domain: `${domainDef.labelEn} (${selectedGrade})`,
           institutionName: schoolProfile.name,
           affiliation: schoolProfile.affiliation,
-        }
+        }),
+        `${previewBase}.html`,
+        'text/html',
       );
-      downloadBlob(htmlData, `${filenameBase}.html`, 'text/html');
     }
-
     setIsDrawerOpen(false);
-    addNotification({
-      title: isHindi ? 'रिपोर्ट सफलतापूर्वक डाउनलोड की गई' : 'Report Exported Successfully',
-      description: `Downloaded "${filenameBase}.${selectedFormat}" with ${rows.length} compiled records.`,
-      type: 'success',
-    });
   };
 
-  // Instant 1-click export from table row (respects item.format)
-  const handleInstantRowExport = (item: ReportCatalogItem) => {
+  // Instant 1-click export from table row (uses live backend export when signed in)
+  const handleInstantRowExport = async (item: ReportCatalogItem) => {
     const domainDef = DOMAINS[item.domain] ?? DOMAINS.students;
-    const rows = SAMPLE_DATA[item.domain] ?? [];
-    const activeColumns = domainDef.columns;
-    const fmt = (item.format || 'CSV').toLowerCase();
-    let filename = `sample-${domainDef.defaultFilename}.csv`;
+    if (isTeacher) {
+      await handleTeacherClassExport(item.domain);
+      return;
+    }
+    const rawFmt = (item.format || 'CSV').toLowerCase();
+    const fmt: ExportFormat = rawFmt.includes('json') ? 'json' : rawFmt.includes('html') ? 'html' : 'csv';
 
-    if (fmt === 'json') {
-      filename = `sample-${domainDef.defaultFilename}.json`;
-      const jsonData = JSON.stringify(
-        {
-          institution: schoolProfile.name || 'VidyaFloww International Academy',
-          session: activeSession,
-          domain: domainDef.labelEn,
-          exportedAt: new Date().toISOString(),
-          totalRecords: rows.length,
-          records: rows,
-        },
-        null,
-        2
-      );
-      downloadBlob(jsonData, filename, 'application/json');
-    } else if (fmt === 'html') {
-      filename = `sample-${domainDef.defaultFilename}.html`;
-      const htmlData = generatePrintableHTML(domainDef.labelEn, activeColumns, rows, {
-        session: activeSession,
-        date: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
-        domain: domainDef.labelEn,
-        institutionName: schoolProfile.name,
-        affiliation: schoolProfile.affiliation,
-      });
-      downloadBlob(htmlData, filename, 'text/html');
-    } else {
-      const csvContent = generateCSV(activeColumns, rows);
-      downloadBlob(csvContent, filename, 'text/csv');
+    if (isSignedIn || canExportLive) {
+      setLivePending(true);
+      try {
+        const { data: csvText } = await apiClient.get<string>('/api/v1/analytics/reports/export/', {
+          params: { domain: item.domain },
+          responseType: 'text',
+        });
+        const filenameBase = `${item.code || domainDef.defaultFilename}-${item.domain}`;
+        downloadLiveFormatFromCsv(csvText, domainDef, fmt, filenameBase, 'All');
+        addNotification({
+          title: tr('Export File Downloaded', 'फाइल डाउनलोड शुरू'),
+          description: tr(
+            `Compiled and downloaded live "${filenameBase}.${fmt}".`,
+            `लाइव "${filenameBase}.${fmt}" सफलतापूर्वक डाउनलोड हुई।`
+          ),
+          type: 'success',
+        });
+      } catch {
+        addNotification({
+          title: tr('Report download failed', 'रिपोर्ट डाउनलोड नहीं हुई'),
+          type: 'error',
+        });
+      } finally {
+        setLivePending(false);
+      }
+      return;
     }
 
-    addNotification({
-      title: isHindi ? 'फाइल डाउनलोड शुरू' : 'Export File Downloaded',
-      description: `Successfully compiled and downloaded "${filename}".`,
-      type: 'success',
-    });
+    const rows = SAMPLE_DATA[item.domain] ?? [];
+    const activeColumns = domainDef.columns;
+    const filename = `sample-${domainDef.defaultFilename}.${fmt}`;
+    if (fmt === 'json') {
+      downloadBlob(JSON.stringify({ domain: domainDef.labelEn, records: rows }, null, 2), filename, 'application/json');
+    } else if (fmt === 'html') {
+      downloadBlob(
+        generatePrintableHTML(domainDef.labelEn, activeColumns, rows, {
+          session: activeSession,
+          date: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+          domain: domainDef.labelEn,
+          institutionName: schoolProfile.name,
+          affiliation: schoolProfile.affiliation,
+        }),
+        filename,
+        'text/html',
+      );
+    } else {
+      downloadBlob(generateCSV(activeColumns, rows), filename, 'text/csv');
+    }
   };
 
   // Filter catalog list (strictly own-class domains for Teachers)
@@ -632,10 +779,21 @@ function ReportsPage() {
         (dom && (dom.labelEn.toLowerCase().includes(q) || dom.labelHi.toLowerCase().includes(q)))
       );
     });
-  }, [reports, categoryFilter, searchQuery, isTeacher]);
+  }, [reports, categoryFilter, searchQuery, isTeacher, canTeacherExportExams]);
 
   const handleTeacherClassExport = async (domainOverride?: DomainType) => {
     const targetDomain = domainOverride ?? liveDomain;
+    if (targetDomain === 'examinations' && !canTeacherExportExams) {
+      addNotification({
+        title: tr('Examinations Access Required', 'परीक्षा अनुमति आवश्यक'),
+        description: tr(
+          'You do not have examinations responsibility assigned to export marks.',
+          'अंक एक्सपोर्ट करने के लिए आपके पास परीक्षा दायित्व नहीं है।'
+        ),
+        type: 'warning',
+      });
+      return;
+    }
     setLivePending(true);
     try {
       let endpoint: string = API_ENDPOINTS.STUDENTS.LIST;
@@ -742,9 +900,9 @@ function ReportsPage() {
             size="icon"
             variant="outline"
             className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-100 border-border text-foreground shadow-xs shrink-0"
-            title={isTeacher ? (isHindi ? 'लाइव क्लास CSV डाउनलोड करें' : 'Download live class CSV') : (isHindi ? 'नमूना डाउनलोड करें' : 'Download sample')}
-            aria-label={isTeacher ? (isHindi ? 'लाइव क्लास CSV डाउनलोड करें' : 'Download live class CSV') : (isHindi ? 'नमूना डाउनलोड करें' : 'Download sample')}
-            onClick={() => (isTeacher ? void handleTeacherClassExport(r.domain) : handleInstantRowExport(r))}
+            title={isTeacher ? (isHindi ? 'लाइव क्लास CSV डाउनलोड करें' : 'Download live class CSV') : (isHindi ? 'लाइव रिपोर्ट डाउनलोड करें' : 'Download live report')}
+            aria-label={isTeacher ? (isHindi ? 'लाइव क्लास CSV डाउनलोड करें' : 'Download live class CSV') : (isHindi ? 'लाइव रिपोर्ट डाउनलोड करें' : 'Download live report')}
+            onClick={() => { void (isTeacher ? handleTeacherClassExport(r.domain) : handleInstantRowExport(r)); }}
           >
             <Download className="h-3.5 w-3.5" />
           </VFButton>
@@ -816,7 +974,9 @@ function ReportsPage() {
                     { label: isHindi ? 'सभी क्लास रिपोर्ट' : 'All Class Reports', value: 'All' },
                     { label: isHindi ? 'स्टूडेंट डायरेक्टरी' : 'Student Master', value: 'students' },
                     { label: isHindi ? 'अटेंडेंस' : 'Attendance', value: 'attendance' },
-                    { label: isHindi ? 'एग्जाम्स & मार्क्स' : 'Examinations', value: 'examinations' },
+                    ...(canTeacherExportExams
+                      ? [{ label: isHindi ? 'एग्जाम्स & मार्क्स' : 'Examinations', value: 'examinations' }]
+                      : []),
                   ]
                 : [
                     { label: isHindi ? 'सभी श्रेणियां' : 'All Domains', value: 'All' },
@@ -877,7 +1037,9 @@ function ReportsPage() {
       {!isTeacher && (
         <div className="flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground shrink-0">
           <span>
-            {isHindi ? 'नीचे के कस्टम डाउनलोड में नमूना डेटा है।' : 'Custom downloads below contain sample data.'}
+            {isSignedIn
+              ? tr('Live school exports are compiled directly from institutional database records.', 'लाइव स्कूल एक्सपोर्ट सीधे संस्थागत डेटाबेस रिकॉर्ड से तैयार किए जाते हैं।')
+              : tr('Custom downloads below contain sample data.', 'नीचे के कस्टम डाउनलोड में नमूना डेटा है।')}
           </span>
           {!isLoading && (
             <span className="font-mono text-[11px] font-semibold">
@@ -947,10 +1109,15 @@ function ReportsPage() {
               <span className="h-2 w-2 rounded-[2px] bg-emerald-500 shrink-0" />
               <div className="flex flex-col min-w-0">
                 <span className="text-[11px] font-mono text-muted-foreground truncate">
-                  File: <span className="text-foreground font-semibold">{(customFilename.trim().replace(/[^a-zA-Z0-9_-]/g, '_') || `sample-${DOMAINS[selectedDomain].defaultFilename}`)}.{selectedFormat}</span>
+                  {tr('File:', 'फाइल:')}{' '}
+                  <span className="text-foreground font-semibold">
+                    {(customFilename.trim().replace(/[^a-zA-Z0-9_-]/g, '_') || `${isSignedIn ? '' : 'sample-'}${DOMAINS[selectedDomain].defaultFilename}`)}.{selectedFormat}
+                  </span>
                 </span>
                 <span className="text-[10px] text-muted-foreground">
-                  {previewRows.length} records · {selectedColumnKeys.length} columns included
+                  {isSignedIn
+                    ? tr(`Live backend export · ${selectedColumnKeys.length} columns selected`, `लाइव बैकएंड एक्सपोर्ट · ${selectedColumnKeys.length} कॉलम चयनित`)
+                    : tr(`${previewRows.length} records · ${selectedColumnKeys.length} columns included`, `${previewRows.length} रिकॉर्ड · ${selectedColumnKeys.length} कॉलम शामिल`)}
                 </span>
               </div>
             </div>
@@ -974,9 +1141,11 @@ function ReportsPage() {
               </VFButton>
               <VFButton
                 size="sm"
+                isLoading={isExportingCustom}
+                disabled={isExportingCustom}
                 className="h-8 px-4 text-xs font-bold rounded-[4px] shadow-xs"
                 leftIcon={<Download className="h-3.5 w-3.5" />}
-                onClick={handleExecuteExport}
+                onClick={() => { void handleExecuteExport(); }}
               >
                 {isHindi ? 'डाउनलोड करें' : 'Download Report'}
               </VFButton>
@@ -1000,7 +1169,7 @@ function ReportsPage() {
                 {isHindi ? 'सेशन व स्कोप' : 'Session & Scope'}
               </p>
               <p className="font-bold text-foreground truncate mt-0.5">
-                {selectedSession} · {selectedGrade}
+                {selectedSession} · {selectedGrade === 'All' ? tr('All Classes', 'सभी कक्षाएँ') : selectedGrade}
               </p>
             </div>
             <div className="min-w-0">
@@ -1008,7 +1177,9 @@ function ReportsPage() {
                 {isHindi ? 'चयनित डेटा' : 'Compiled Output'}
               </p>
               <p className="font-bold text-foreground font-mono truncate mt-0.5">
-                {previewRows.length} rows · {selectedColumnKeys.length} cols
+                {isSignedIn
+                  ? tr(`Live DB · ${selectedColumnKeys.length} cols`, `लाइव डेटा · ${selectedColumnKeys.length} कॉलम`)
+                  : `${previewRows.length} ${tr('rows', 'पंक्तियाँ')} · ${selectedColumnKeys.length} ${tr('cols', 'कॉलम')}`}
               </p>
             </div>
           </div>
@@ -1060,9 +1231,9 @@ function ReportsPage() {
                 value={selectedSession}
                 onChange={(e) => setSelectedSession(String(e.target.value))}
                 options={[
-                  { label: '2026-2027 (Active)', value: '2026-2027' },
+                  { label: tr('2026-2027 (Active)', '2026-2027 (सक्रिय)'), value: '2026-2027' },
                   { label: '2025-2026', value: '2025-2026' },
-                  { label: '2024-2025 (Archive)', value: '2024-2025' },
+                  { label: tr('2024-2025 (Archive)', '2024-2025 (संग्रह)'), value: '2024-2025' },
                 ]}
                 className="bg-slate-50 border-border h-8 text-xs rounded-[4px] w-full"
               />
@@ -1073,11 +1244,11 @@ function ReportsPage() {
                 value={selectedGrade}
                 onChange={(e) => setSelectedGrade(String(e.target.value))}
                 options={[
-                  { label: 'All Classes', value: 'All' },
-                  { label: 'Class 10 (Secondary)', value: 'Class 10' },
-                  { label: 'Class 11 (Senior Sec)', value: 'Class 11' },
-                  { label: 'Class 12 (Senior Sec)', value: 'Class 12' },
-                  { label: 'Class 9 (High School)', value: 'Class 9' },
+                  { label: tr('All Classes', 'सभी कक्षाएँ'), value: 'All' },
+                  { label: tr('Class 10 (Secondary)', 'कक्षा 10 (माध्यमिक)'), value: 'Class 10' },
+                  { label: tr('Class 11 (Senior Sec)', 'कक्षा 11 (उच्च माध्यमिक)'), value: 'Class 11' },
+                  { label: tr('Class 12 (Senior Sec)', 'कक्षा 12 (उच्च माध्यमिक)'), value: 'Class 12' },
+                  { label: tr('Class 9 (High School)', 'कक्षा 9 (हाई स्कूल)'), value: 'Class 9' },
                 ]}
                 className="bg-slate-50 border-border h-8 text-xs rounded-[4px] w-full"
               />
@@ -1088,10 +1259,10 @@ function ReportsPage() {
                 value={selectedTimeframe}
                 onChange={(e) => setSelectedTimeframe(String(e.target.value))}
                 options={[
-                  { label: 'Full Year (2026-27)', value: 'Academic Year 2026-27' },
-                  { label: 'Current Month (Sep)', value: 'Current Month' },
-                  { label: 'Quarter 2 (Jul–Sep)', value: 'Quarter 2' },
-                  { label: 'Quarter 1 (Apr–Jun)', value: 'Quarter 1' },
+                  { label: tr('Full Year (2026-27)', 'पूरा वर्ष (2026-27)'), value: 'Academic Year 2026-27' },
+                  { label: tr('Current Month', 'वर्तमान माह'), value: 'Current Month' },
+                  { label: tr('Quarter 2 (Jul–Sep)', 'तिमाही 2 (जुलाई–सितंबर)'), value: 'Quarter 2' },
+                  { label: tr('Quarter 1 (Apr–Jun)', 'तिमाही 1 (अप्रैल–जून)'), value: 'Quarter 1' },
                 ]}
                 className="bg-slate-50 border-border h-8 text-xs rounded-[4px] w-full"
               />
@@ -1101,7 +1272,7 @@ function ReportsPage() {
               label={isHindi ? 'कस्टम फ़ाइल नाम (वैकल्पिक)' : 'Custom Export Filename (Optional)'}
               value={customFilename}
               onChange={(e) => setCustomFilename(e.target.value)}
-              placeholder={`sample-${DOMAINS[selectedDomain].defaultFilename}`}
+              placeholder={`${isSignedIn ? '' : 'sample-'}${DOMAINS[selectedDomain].defaultFilename}`}
               className="h-8 text-xs font-mono rounded-[4px]"
             />
           </div>
@@ -1118,7 +1289,7 @@ function ReportsPage() {
                   onClick={handleSelectAllColumns}
                   className="text-foreground hover:underline font-bold cursor-pointer"
                 >
-                  Select All
+                  {tr('Select All', 'सभी चुनें')}
                 </button>
                 <span className="text-muted-foreground">·</span>
                 <button
@@ -1126,7 +1297,7 @@ function ReportsPage() {
                   onClick={handleDeselectAllColumns}
                   className="text-muted-foreground hover:text-foreground font-semibold cursor-pointer"
                 >
-                  Reset
+                  {tr('Reset', 'रीसेट')}
                 </button>
               </div>
             </div>
@@ -1166,21 +1337,21 @@ function ReportsPage() {
                   id: 'csv' as ExportFormat,
                   label: 'Excel / CSV',
                   ext: '.csv',
-                  desc: 'Spreadsheets',
+                  desc: tr('Spreadsheets', 'स्प्रेडशीट'),
                   icon: <FileSpreadsheet className="h-4 w-4 text-emerald-700" />,
                 },
                 {
                   id: 'json' as ExportFormat,
-                  label: 'Structured JSON',
+                  label: tr('Structured JSON', 'संरचित JSON'),
                   ext: '.json',
-                  desc: 'API & Archive',
+                  desc: tr('API & Archive', 'API व संग्रह'),
                   icon: <Database className="h-4 w-4 text-blue-700" />,
                 },
                 {
                   id: 'html' as ExportFormat,
-                  label: 'Printable HTML',
+                  label: tr('Printable HTML', 'प्रिंट योग्य HTML'),
                   ext: '.html',
-                  desc: 'Official Hardcopy',
+                  desc: tr('Official Hardcopy', 'आधिकारिक प्रिंट'),
                   icon: <Printer className="h-4 w-4 text-amber-700" />,
                 },
               ].map((fmt) => {

@@ -100,6 +100,80 @@ def get_whatsapp_test_transport_status() -> Dict[str, Any]:
     }
 
 
+def get_whatsapp_channel_status() -> Dict[str, Any]:
+    """
+    Returns non-secret WhatsApp Cloud API readiness status & explicit environment blocker.
+    Never exposes tokens, app secrets, or full allowlisted numbers.
+    """
+    access_token = (
+        _get_setting_or_env("WHATSAPP_ACCESS_TOKEN", "")
+        or _get_setting_or_env("WHATSAPP_CLOUD_TOKEN", "")
+        or ""
+    ).strip()
+    phone_number_id = str(_get_setting_or_env("WHATSAPP_PHONE_NUMBER_ID", "") or "").strip()
+    test_enabled = whatsapp_test_transport_enabled()
+    allowlisted = get_verified_test_recipient_e164()
+    live_flag = _as_bool(_get_setting_or_env("WHATSAPP_LIVE_TRANSPORT_ENABLED", False))
+    is_testing = is_testing_environment()
+    is_debug = bool(getattr(settings, "DEBUG", False))
+
+    credentials_configured = bool(access_token and phone_number_id)
+    test_ready = test_enabled and bool(allowlisted) and credentials_configured and not is_testing
+    live_ready = credentials_configured and live_flag and not is_testing and not is_debug
+
+    missing = []
+    if not access_token:
+        missing.append("WHATSAPP_ACCESS_TOKEN")
+    if not phone_number_id:
+        missing.append("WHATSAPP_PHONE_NUMBER_ID")
+
+    if test_enabled:
+        if not allowlisted:
+            blocker = "WHATSAPP_TEST_TRANSPORT_ENABLED=1 requires a single valid E.164 WHATSAPP_TEST_RECIPIENT_E164."
+            mode = "unconfigured"
+        elif missing:
+            blocker = f"Missing {', '.join(missing)} for WhatsApp test transport."
+            mode = "unconfigured"
+        elif is_testing:
+            blocker = "External WhatsApp HTTP calls are guarded while TESTING=True."
+            mode = "sandbox"
+        else:
+            blocker = ""
+            mode = "test_transport"
+    elif missing:
+        blocker = (
+            f"Missing {', '.join(missing)}. "
+            "WhatsApp delivery runs in local sandbox only until Meta Cloud API credentials are configured."
+        )
+        mode = "sandbox" if (is_testing or is_debug) else "unconfigured"
+    elif is_testing or is_debug or not live_flag:
+        blocker = (
+            "Live WhatsApp transport is disabled; enable WHATSAPP_TEST_TRANSPORT_ENABLED=1 (with single E.164 allowlist) "
+            "for sandboxed testing or WHATSAPP_LIVE_TRANSPORT_ENABLED=1 in production."
+        )
+        mode = "sandbox"
+    else:
+        blocker = ""
+        mode = "live"
+
+    return {
+        "channel": "whatsapp",
+        "label": "WhatsApp Cloud API",
+        "provider": "meta_whatsapp_cloud",
+        "configured": credentials_configured,
+        "ready": test_ready or live_ready,
+        "mode": mode,
+        "environment_blocker": blocker,
+        "details": {
+            "credentials_configured": credentials_configured,
+            "test_transport_enabled": test_enabled,
+            "allowlist_configured": bool(allowlisted),
+            "allowlist_suffix": allowlisted[-4:] if allowlisted else "",
+            "live_transport_flag": live_flag,
+        },
+    }
+
+
 def dispatch_whatsapp_test_message(
     *,
     phone_e164: str,
@@ -338,13 +412,32 @@ def send_whatsapp_template(
     language_code: str = "en",
     body_params: List[str] | None = None,
 ) -> Dict[str, Any]:
-    token = os.getenv("WHATSAPP_CLOUD_TOKEN", "")
-    phone_number_id = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
+    """
+    Legacy WhatsApp template adapter gated behind test-transport / non-production safeguards.
+    Never makes outbound HTTP calls when TESTING=True, DEBUG=True, or credentials/flags are missing.
+    """
+    if whatsapp_test_transport_enabled():
+        return dispatch_whatsapp_test_message(
+            phone_e164=phone_e164,
+            template_name=template_name,
+            language_code=language_code,
+            body_params=body_params,
+        )
 
-    if token and phone_number_id:
-        import requests
+    token = (
+        _get_setting_or_env("WHATSAPP_ACCESS_TOKEN", "")
+        or _get_setting_or_env("WHATSAPP_CLOUD_TOKEN", "")
+        or ""
+    ).strip()
+    phone_number_id = str(_get_setting_or_env("WHATSAPP_PHONE_NUMBER_ID", "") or "").strip()
+    live_flag = _as_bool(_get_setting_or_env("WHATSAPP_LIVE_TRANSPORT_ENABLED", False))
+    is_testing = is_testing_environment()
+    is_debug = bool(getattr(settings, "DEBUG", False))
+    provider_configured = bool(token and phone_number_id)
 
-        url = f"https://graph.facebook.com/v21.0/{phone_number_id}/messages"
+    can_send_live = provider_configured and live_flag and not is_testing and not is_debug
+    if can_send_live:
+        url = f"https://graph.facebook.com/{META_GRAPH_API_VERSION}/{phone_number_id}/messages"
         payload = {
             "messaging_product": "whatsapp",
             "to": phone_e164.lstrip("+"),
@@ -367,13 +460,41 @@ def send_whatsapp_template(
             timeout=10,
         )
         resp.raise_for_status()
-        return {"provider": "whatsapp_cloud", "mode": "live", "status": "sent", "response": resp.json()}
+        return {
+            "provider": "whatsapp_cloud",
+            "mode": "live",
+            "status": "sent",
+            "provider_configured": True,
+            "environment_blocker": "",
+            "response": resp.json(),
+        }
+
+    if not provider_configured:
+        blocker = "WHATSAPP_ACCESS_TOKEN / WHATSAPP_CLOUD_TOKEN and WHATSAPP_PHONE_NUMBER_ID are not configured."
+    elif is_testing or is_debug:
+        blocker = "External WhatsApp HTTP calls are blocked in DEBUG/TESTING mode; enable WHATSAPP_TEST_TRANSPORT_ENABLED=1 with a single E.164 allowlist outside TESTING."
+    else:
+        blocker = "WHATSAPP_LIVE_TRANSPORT_ENABLED=1 is required for live production WhatsApp template dispatch."
+
+    if not is_testing and not is_debug:
+        logger.warning("WhatsApp template dispatch unconfigured/blocked: %s", blocker)
+        return {
+            "provider": "whatsapp_cloud",
+            "mode": "unconfigured",
+            "status": "unconfigured",
+            "provider_configured": provider_configured,
+            "environment_blocker": blocker,
+            "template_name": template_name,
+            "recipient_suffix": phone_e164[-4:],
+        }
 
     logger.info("WhatsApp HSM template logged in sandbox mode template=%s", template_name)
     return {
         "provider": "whatsapp_cloud",
         "mode": "sandbox",
         "status": "sandbox_logged",
+        "provider_configured": provider_configured,
+        "environment_blocker": blocker,
         "template_name": template_name,
         "recipient_suffix": phone_e164[-4:],
     }

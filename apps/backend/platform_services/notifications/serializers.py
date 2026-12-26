@@ -34,6 +34,7 @@ class NotificationConsentUpdateSerializer(serializers.Serializer):
     email_enabled = serializers.BooleanField(required=False)
     sms_enabled = serializers.BooleanField(required=False)
     whatsapp_enabled = serializers.BooleanField(required=False)
+    push_enabled = serializers.BooleanField(required=False)
     reminders_enabled = serializers.BooleanField(required=False)
     quiet_hours_start = serializers.CharField(
         max_length=5,

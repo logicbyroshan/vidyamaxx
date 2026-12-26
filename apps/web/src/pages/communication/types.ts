@@ -2,7 +2,7 @@ import { ApiError } from '@vidyafloww/api';
 
 export type TranslateFn = (en: string, hi: string) => string;
 
-export type NotificationChannel = 'in_app' | 'email' | 'sms' | 'whatsapp';
+export type NotificationChannel = 'in_app' | 'email' | 'sms' | 'push' | 'whatsapp';
 
 export type NotificationCategory =
   | 'reminder'
@@ -31,6 +31,7 @@ export interface NotificationConsentState {
   email_enabled: boolean;
   sms_enabled: boolean;
   whatsapp_enabled: boolean;
+  push_enabled: boolean;
   reminders_enabled: boolean;
   quiet_hours_start: string;
   quiet_hours_end: string;
@@ -81,9 +82,30 @@ export interface DeliverySummaryCounts {
   exhausted: number;
 }
 
+export interface ChannelReadinessEntry {
+  channel: NotificationChannel;
+  label: string;
+  provider: string;
+  configured: boolean;
+  ready: boolean;
+  mode: string;
+  environment_blocker: string;
+  details?: Record<string, unknown>;
+}
+
+export interface ChannelStatusPayload {
+  success: boolean;
+  channels: Record<NotificationChannel, ChannelReadinessEntry>;
+}
+
 export interface DeliveriesListPayload {
   success: boolean;
   simulation_only: boolean;
+  whatsapp_test_transport?: {
+    enabled: boolean;
+    allowlist_configured: boolean;
+    allowlist_suffix: string;
+  };
   summary: DeliverySummaryCounts;
   recipients: RecipientDirectoryEntry[];
   results: DeliveryAttemptRecord[];

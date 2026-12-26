@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { clearSessionTokens, setTenantHeaders } from '@vidyafloww/api';
+import { apiClient, clearSessionTokens, getAuthToken, setTenantHeaders } from '@vidyafloww/api';
 import {
+  API_ENDPOINTS,
   ROLES,
   getEffectiveRoles,
   normalizeUserType,
@@ -464,16 +465,25 @@ export const useGlobalStore = create<GlobalState>()(
             ...state.notifications,
           ].slice(0, 50),
         })),
-      markNotificationRead: (id) =>
+      markNotificationRead: (id) => {
+        const target = get().notifications.find((n) => n.id === id);
         set((state) => ({
           notifications: state.notifications.map((n) =>
             n.id === id ? { ...n, read: true } : n
           ),
-        })),
-      markAllNotificationsRead: () =>
+        }));
+        if (target?.fromServer && getAuthToken() && get().activeMembership?.school_id) {
+          void apiClient.post(`${API_ENDPOINTS.NOTIFICATIONS.LIST}${id}/read/`, {}).catch(() => {});
+        }
+      },
+      markAllNotificationsRead: () => {
         set((state) => ({
           notifications: state.notifications.map((n) => ({ ...n, read: true })),
-        })),
+        }));
+        if (getAuthToken() && get().activeMembership?.school_id) {
+          void apiClient.post(API_ENDPOINTS.NOTIFICATIONS.MARK_ALL_READ, {}).catch(() => {});
+        }
+      },
       removeNotification: (id) =>
         set((state) => ({
           notifications: state.notifications.filter((n) => n.id !== id),

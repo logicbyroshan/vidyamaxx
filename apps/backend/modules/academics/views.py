@@ -1,8 +1,10 @@
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.exceptions import ConflictError
 from common.permissions import HasWorkDivisionAccess, IsAuthenticatedTenantMember, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from .models import AcademicMilestone, AcademicSession, ClassSubjectMapping, GradeClass, Section, Subject
@@ -12,9 +14,24 @@ from .serializers import (
     ClassSubjectMappingSerializer,
     GradeClassSerializer,
     SectionSerializer,
-    SubjectSerializer,
 )
 from .services import activate_academic_session, create_or_update_class_subject
+
+
+def _grade_class_qs(school_id, branch_id):
+    return (
+        GradeClass.objects.for_school(school_id)
+        .for_branch(branch_id)
+        .prefetch_related(
+            Prefetch("sections", queryset=Section.objects.for_school(school_id).for_branch(branch_id)),
+            Prefetch(
+                "subject_mappings",
+                queryset=ClassSubjectMapping.objects.for_school(school_id)
+                .for_branch(branch_id)
+                .select_related("subject"),
+            ),
+        )
+    )
 
 
 class AcademicSessionListCreateView(APIView):
@@ -26,15 +43,23 @@ class AcademicSessionListCreateView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = AcademicSession.objects.for_school(request.school.id)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = AcademicSession.objects.for_school(request.school.id).for_branch(branch_id)
         payload = AcademicSessionSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
         serializer = AcademicSessionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        session = serializer.save(school=request.school, created_by_id=membership.user_id)
+        code = serializer.validated_data["code"].strip()
+        if AcademicSession.objects.filter(school=request.school, code=code).exists():
+            raise ConflictError(
+                message=f"Academic session with code '{code}' already exists.",
+                code="DUPLICATE_ACADEMIC_SESSION",
+            )
+        session = serializer.save(school=request.school, branch=branch, created_by_id=membership.user_id)
         if session.is_current:
             activate_academic_session(session=session, actor_membership=membership)
         payload = AcademicSessionSerializer(session).data
@@ -53,24 +78,40 @@ class GradeClassListCreateView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = GradeClass.objects.for_school(request.school.id).prefetch_related(
-            "sections", "subject_mappings__subject"
-        )
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = _grade_class_qs(request.school.id, branch_id)
         payload = GradeClassSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
         serializer = GradeClassSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        grade_class = serializer.save(school=request.school, created_by_id=membership.user_id)
+        code = serializer.validated_data["code"].strip()
+        if GradeClass.objects.filter(school=request.school, code=code).exists():
+            raise ConflictError(
+                message=f"Class with code '{code}' already exists in this school.",
+                code="DUPLICATE_CLASS_CODE",
+            )
+        grade_class = serializer.save(
+            school=request.school,
+            branch=branch,
+            created_by_id=membership.user_id,
+        )
         for sec_name in request.data.get("section_names", ["A", "B"]):
             Section.objects.get_or_create(
                 school=request.school,
                 grade_class=grade_class,
                 name=sec_name,
-                defaults={"code": f"{grade_class.numeric_grade}-{sec_name}"},
+                defaults={
+                    "code": f"{grade_class.numeric_grade}-{sec_name}",
+                    "branch": branch,
+                    "created_by_id": membership.user_id,
+                },
             )
+        grade_class = _grade_class_qs(request.school.id, branch_id).get(id=grade_class.id)
         payload = GradeClassSerializer(grade_class).data
         return Response(
             {"success": True, "data": payload, "grade_class": payload},
@@ -81,16 +122,136 @@ class GradeClassListCreateView(APIView):
 class GradeClassDetailView(APIView):
     work_division = WorkDivision.ACADEMICS
     serializer_class = GradeClassSerializer
-    permission_classes = [HasWorkDivisionAccess]
+
+    def get_permissions(self):
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
+    def get(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        grade_class = get_object_or_404(_grade_class_qs(request.school.id, branch_id), id=pk)
+        payload = GradeClassSerializer(grade_class).data
+        return Response({"success": True, "data": payload, "grade_class": payload})
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        grade_class = get_object_or_404(GradeClass, id=pk, school=request.school)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        grade_class = get_object_or_404(
+            GradeClass.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
         serializer = GradeClassSerializer(grade_class, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         grade_class = serializer.save(updated_by_id=membership.user_id)
+        grade_class = _grade_class_qs(request.school.id, branch_id).get(id=grade_class.id)
         payload = GradeClassSerializer(grade_class).data
         return Response({"success": True, "data": payload, "grade_class": payload})
+
+    def delete(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        grade_class = get_object_or_404(
+            GradeClass.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        grade_class.delete()
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}})
+
+
+class SectionListCreateView(APIView):
+    work_division = WorkDivision.ACADEMICS
+    serializer_class = SectionSerializer
+
+    def get_permissions(self):
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
+    def get(self, request):
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = Section.objects.for_school(request.school.id).for_branch(branch_id).select_related("grade_class")
+        grade_class_id = request.query_params.get("grade_class")
+        if grade_class_id:
+            qs = qs.filter(grade_class_id=grade_class_id)
+        payload = SectionSerializer(qs, many=True).data
+        return Response({"success": True, "data": payload, "results": payload})
+
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
+        serializer = SectionSerializer(data=request.data)
+        serializer.fields["grade_class"].queryset = GradeClass.objects.for_school(request.school.id).for_branch(
+            branch_id
+        )
+        serializer.is_valid(raise_exception=True)
+        grade_class = serializer.validated_data["grade_class"]
+        name = serializer.validated_data["name"].strip()
+        if Section.objects.filter(grade_class=grade_class, name=name).exists():
+            raise ConflictError(
+                message=f"Section '{name}' already exists for {grade_class.name}.",
+                code="DUPLICATE_SECTION",
+            )
+        section = serializer.save(
+            school=request.school,
+            branch=branch,
+            created_by_id=membership.user_id,
+        )
+        payload = SectionSerializer(section).data
+        return Response(
+            {"success": True, "data": payload, "section": payload},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class SectionDetailView(APIView):
+    work_division = WorkDivision.ACADEMICS
+    serializer_class = SectionSerializer
+
+    def get_permissions(self):
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
+    def get(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        section = get_object_or_404(
+            Section.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        payload = SectionSerializer(section).data
+        return Response({"success": True, "data": payload, "section": payload})
+
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        section = get_object_or_404(
+            Section.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        serializer = SectionSerializer(section, data=request.data, partial=True)
+        serializer.fields["grade_class"].queryset = GradeClass.objects.for_school(request.school.id).for_branch(
+            branch_id
+        )
+        serializer.is_valid(raise_exception=True)
+        target_gc = serializer.validated_data.get("grade_class", section.grade_class)
+        target_name = serializer.validated_data.get("name", section.name).strip()
+        if Section.objects.filter(grade_class=target_gc, name=target_name).exclude(id=section.id).exists():
+            raise ConflictError(
+                message=f"Section '{target_name}' already exists for {target_gc.name}.",
+                code="DUPLICATE_SECTION",
+            )
+        section = serializer.save(updated_by_id=membership.user_id)
+        payload = SectionSerializer(section).data
+        return Response({"success": True, "data": payload, "section": payload})
+
+    def delete(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        section = get_object_or_404(
+            Section.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        section.delete()
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}})
 
 
 class ClassSubjectUpsertView(APIView):
@@ -100,12 +261,15 @@ class ClassSubjectUpsertView(APIView):
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
         class_id = request.data.get("grade_class_id")
         class_code = request.data.get("class_code")
+        gc_qs = GradeClass.objects.for_school(request.school.id).for_branch(branch_id)
         if class_id:
-            grade_class = get_object_or_404(GradeClass, id=class_id, school=request.school)
+            grade_class = get_object_or_404(gc_qs, id=class_id)
         else:
-            grade_class = get_object_or_404(GradeClass, code=class_code, school=request.school)
+            grade_class = get_object_or_404(gc_qs, code=class_code)
 
         subj_code = str(request.data.get("subject_code") or request.data.get("code") or "")
         subj_name = str(request.data.get("subject_name") or request.data.get("name") or "")
@@ -130,11 +294,30 @@ class ClassSubjectUpsertView(APIView):
             prescribed_book=request.data.get("prescribed_book_json") or {},
             status_val=str(request.data.get("status", "Active")),
         )
+        if branch is not None and mapping.branch_id is None:
+            mapping.branch = branch
+            mapping.save(update_fields=["branch", "updated_at"])
         payload = ClassSubjectMappingSerializer(mapping).data
         return Response(
             {"success": True, "data": payload, "mapping": payload},
             status=status.HTTP_200_OK,
         )
+
+
+class ClassSubjectDetailView(APIView):
+    work_division = WorkDivision.ACADEMICS
+    serializer_class = ClassSubjectMappingSerializer
+    permission_classes = [HasWorkDivisionAccess]
+
+    def delete(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        mapping = get_object_or_404(
+            ClassSubjectMapping.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        mapping.delete()
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}})
 
 
 class AcademicMilestoneListCreateView(APIView):
@@ -146,7 +329,12 @@ class AcademicMilestoneListCreateView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = AcademicMilestone.objects.for_school(request.school.id).select_related("grade_class")
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = (
+            AcademicMilestone.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_related("grade_class")
+        )
         class_code = request.query_params.get("class_code")
         if class_code:
             qs = qs.filter(grade_class__code=class_code)
@@ -155,15 +343,78 @@ class AcademicMilestoneListCreateView(APIView):
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
         data = dict(request.data)
+        gc_qs = GradeClass.objects.for_school(request.school.id).for_branch(branch_id)
         if "grade_class" not in data and "class_code" in data:
-            gc = get_object_or_404(GradeClass, code=data["class_code"], school=request.school)
+            gc = get_object_or_404(gc_qs, code=data["class_code"])
             data["grade_class"] = str(gc.id)
         serializer = AcademicMilestoneSerializer(data=data)
+        serializer.fields["grade_class"].queryset = gc_qs
+        serializer.fields["academic_session"].queryset = AcademicSession.objects.for_school(
+            request.school.id
+        ).for_branch(branch_id)
         serializer.is_valid(raise_exception=True)
-        milestone = serializer.save(school=request.school, created_by_id=membership.user_id)
+        milestone = serializer.save(
+            school=request.school,
+            branch=branch,
+            created_by_id=membership.user_id,
+        )
         payload = AcademicMilestoneSerializer(milestone).data
         return Response(
             {"success": True, "data": payload, "milestone": payload},
             status=status.HTTP_201_CREATED,
         )
+
+
+class AcademicMilestoneDetailView(APIView):
+    work_division = WorkDivision.ACADEMICS
+    serializer_class = AcademicMilestoneSerializer
+
+    def get_permissions(self):
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
+    def get(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        milestone = get_object_or_404(
+            AcademicMilestone.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_related("grade_class"),
+            id=pk,
+        )
+        payload = AcademicMilestoneSerializer(milestone).data
+        return Response({"success": True, "data": payload, "milestone": payload})
+
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        milestone = get_object_or_404(
+            AcademicMilestone.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        gc_qs = GradeClass.objects.for_school(request.school.id).for_branch(branch_id)
+        data = dict(request.data)
+        if "grade_class" not in data and "class_code" in data:
+            gc = get_object_or_404(gc_qs, code=data["class_code"])
+            data["grade_class"] = str(gc.id)
+        serializer = AcademicMilestoneSerializer(milestone, data=data, partial=True)
+        serializer.fields["grade_class"].queryset = gc_qs
+        serializer.fields["academic_session"].queryset = AcademicSession.objects.for_school(
+            request.school.id
+        ).for_branch(branch_id)
+        serializer.is_valid(raise_exception=True)
+        milestone = serializer.save(updated_by_id=membership.user_id)
+        payload = AcademicMilestoneSerializer(milestone).data
+        return Response({"success": True, "data": payload, "milestone": payload})
+
+    def delete(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        milestone = get_object_or_404(
+            AcademicMilestone.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        milestone.delete()
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}})

@@ -1,35 +1,56 @@
-from django.db.models import Q
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
+from rest_framework import serializers, status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.exceptions import ForbiddenActionError, VidyaFlowError
 from common.permissions import (
     HasWorkDivisionAccess,
+    IsAuthenticatedTenantMember,
     IsInstitutionalStaffOrAdmin,
     effective_roles,
+    evaluate_staff_responsibility,
     request_has_role,
     resolve_user_tenant_context,
 )
 from core.permissions.models import StaffResponsibilityAssignment, WorkDivision
 from core.permissions.services import get_active_class_scope
 from core.users.models import UserType
-from django.utils import timezone
 from modules.academics.models import AcademicSession, GradeClass, Section
-from .models import Student, StudentDossierFieldConfig, StudentLifecycleEvent
+from platform_services.audit.services import record_audit_event
+from platform_services.storage.models import StoredFile
+from platform_services.storage.services import get_secure_download_info, store_uploaded_file
+from .models import (
+    Guardian,
+    Student,
+    StudentDossierFieldConfig,
+    StudentGuardianLink,
+    StudentLifecycleEvent,
+)
 from .serializers import (
+    GuardianSerializer,
+    GuardianWriteSerializer,
     LifecycleActionSerializer,
     PromoteStudentSerializer,
     StudentDossierFieldSerializer,
     StudentEnrollmentSerializer,
+    StudentHistoryCreateSerializer,
     StudentLifecycleEventSerializer,
     StudentSerializer,
 )
 from .services import (
+    add_student_history_event,
     change_student_lifecycle_status,
     create_student_with_enrollment,
     promote_student_to_session,
+    sync_primary_guardian_for_student,
+    sync_student_from_primary_guardian,
 )
 
 
@@ -71,7 +92,22 @@ def _scope_students_for_membership(qs, request, membership):
     elif roles == {UserType.TEACHER}:
         scope = get_active_class_scope(request.school.id, membership)
         if scope is None:
-            return qs.none()
+            now = timezone.now()
+            student_ids: list[str] = []
+            for a in (
+                StaffResponsibilityAssignment.objects.filter(
+                    school_id=request.school.id,
+                    membership=membership,
+                    work_division=WorkDivision.STUDENTS,
+                    revoked_at__isnull=True,
+                    valid_from__lte=now,
+                )
+                .filter(Q(valid_until__isnull=True) | Q(valid_until__gt=now))
+            ):
+                student_ids.extend(str(sid) for sid in (a.student_ids or []))
+            if not student_ids:
+                return qs.none()
+            return qs.filter(id__in=student_ids)
     else:
         return qs
 
@@ -102,8 +138,9 @@ class StudentListCreateView(APIView):
     @extend_schema(operation_id="v1_students_list")
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = _scope_students_for_membership(
-            Student.objects.for_school(request.school.id), request, membership
+            Student.objects.for_school(request.school.id).for_branch(branch_id), request, membership
         )
 
         status_param = request.query_params.get("status")
@@ -128,6 +165,8 @@ class StudentListCreateView(APIView):
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
         data = dict(request.data)
         if "grade_class_id" in data and "current_grade_class" not in data:
             data["current_grade_class"] = data["grade_class_id"]
@@ -136,10 +175,14 @@ class StudentListCreateView(APIView):
         if "roll_number" in data and "current_roll_number" not in data:
             data["current_roll_number"] = data["roll_number"]
         serializer = StudentSerializer(data=data)
+        for field_name in ("current_academic_session", "current_grade_class", "current_section"):
+            rel = serializer.fields.get(field_name)
+            if rel is not None and getattr(rel, "queryset", None) is not None:
+                rel.queryset = rel.queryset.for_school(request.school.id).for_branch(branch_id)
         serializer.is_valid(raise_exception=True)
         student = create_student_with_enrollment(
             school=request.school,
-            branch=getattr(request, "branch", None),
+            branch=branch,
             actor_membership=membership,
             validated_data=serializer.validated_data,
         )
@@ -156,8 +199,9 @@ class StudentDetailView(APIView):
     permission_classes = [HasWorkDivisionAccess]
 
     def _get_student(self, request, pk, membership):
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = _scope_students_for_membership(
-            Student.objects.filter(school=request.school), request, membership
+            Student.objects.for_school(request.school.id).for_branch(branch_id), request, membership
         )
         return get_object_or_404(qs, id=pk)
 
@@ -177,12 +221,18 @@ class StudentDetailView(APIView):
             }
         )
 
+    @transaction.atomic
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
         student = self._get_student(request, pk, membership)
         serializer = StudentSerializer(student, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         student = serializer.save(updated_by_id=membership.user_id)
+        if any(
+            k in serializer.validated_data
+            for k in ("primary_guardian_name", "guardian_phone", "guardian_email", "guardian_occupation")
+        ):
+            sync_primary_guardian_for_student(student=student, actor_membership=membership)
         payload = StudentSerializer(student).data
         return Response({"success": True, "data": payload, "student": payload})
 
@@ -200,15 +250,30 @@ class StudentPromoteView(APIView):
 
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        student = get_object_or_404(Student, id=pk, school=request.school)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        student = get_object_or_404(
+            _scope_students_for_membership(
+                Student.objects.for_school(request.school.id).for_branch(branch_id), request, membership
+            ),
+            id=pk,
+        )
         serializer = PromoteStudentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
 
-        target_session = get_object_or_404(AcademicSession, id=d["target_session_id"], school=request.school)
-        target_class = get_object_or_404(GradeClass, id=d["target_grade_class_id"], school=request.school)
+        target_session = get_object_or_404(
+            AcademicSession.objects.for_school(request.school.id).for_branch(branch_id),
+            id=d["target_session_id"],
+        )
+        target_class = get_object_or_404(
+            GradeClass.objects.for_school(request.school.id).for_branch(branch_id),
+            id=d["target_grade_class_id"],
+        )
         target_sec = (
-            get_object_or_404(Section, id=d["target_section_id"], school=request.school)
+            get_object_or_404(
+                Section.objects.for_school(request.school.id).for_branch(branch_id),
+                id=d["target_section_id"],
+            )
             if d.get("target_section_id")
             else None
         )
@@ -243,7 +308,13 @@ class StudentWithdrawView(APIView):
 
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        student = get_object_or_404(Student, id=pk, school=request.school)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        student = get_object_or_404(
+            _scope_students_for_membership(
+                Student.objects.for_school(request.school.id).for_branch(branch_id), request, membership
+            ),
+            id=pk,
+        )
         serializer = LifecycleActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         updated = change_student_lifecycle_status(
@@ -263,7 +334,13 @@ class StudentReadmitView(APIView):
 
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        student = get_object_or_404(Student, id=pk, school=request.school)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        student = get_object_or_404(
+            _scope_students_for_membership(
+                Student.objects.for_school(request.school.id).for_branch(branch_id), request, membership
+            ),
+            id=pk,
+        )
         serializer = LifecycleActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         updated = change_student_lifecycle_status(
@@ -298,3 +375,620 @@ class StudentDossierFieldListCreateView(APIView):
             {"success": True, "field": StudentDossierFieldSerializer(field_cfg).data},
             status=status.HTTP_201_CREATED,
         )
+
+
+def _resolve_student_for_actor(request, pk, membership, *, require_write: bool = False):
+    """
+    Resolves a branch-scoped Student according to caller role:
+      - Admin / Executive / Teacher: `_scope_students_for_membership` + `.for_branch(branch_id)`
+      - STUDENT (read-only): only own `user_id == membership.user_id`
+      - PARENT (read-only): only linked children via `StudentGuardianLink`
+    """
+    branch_id = getattr(getattr(request, "branch", None), "id", None)
+    base_qs = Student.objects.for_school(request.school.id).for_branch(branch_id)
+    roles = effective_roles(request)
+
+    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+        return get_object_or_404(_scope_students_for_membership(base_qs, request, membership), id=pk)
+
+    if UserType.TEACHER in roles:
+        if require_write and not evaluate_staff_responsibility(
+            membership,
+            work_division=WorkDivision.STUDENTS,
+            action="create",
+            effective_user_types=roles,
+        ):
+            raise ForbiddenActionError(message="You do not have permission to modify this student.")
+        return get_object_or_404(_scope_students_for_membership(base_qs, request, membership), id=pk)
+
+    if require_write:
+        raise ForbiddenActionError(message="Student and parent accounts cannot modify student records.")
+
+    student = get_object_or_404(base_qs, id=pk)
+    if UserType.STUDENT in roles and student.user_id == membership.user_id:
+        return student
+    if UserType.PARENT in roles and StudentGuardianLink.objects.filter(
+        school=request.school, student=student, guardian__user_id=membership.user_id
+    ).exists():
+        return student
+    raise ForbiddenActionError(message="You do not have access to this student record.")
+
+
+def _serialize_stored_doc(sf: StoredFile) -> dict:
+    return {
+        "id": str(sf.id),
+        "original_name": sf.original_name,
+        "title": sf.title or sf.original_name,
+        "document_category": sf.document_category or sf.category,
+        "category": sf.category,
+        "visibility": sf.visibility,
+        "is_confidential": sf.is_confidential,
+        "content_type": sf.content_type,
+        "size_bytes": sf.size_bytes,
+        "student_id": str(sf.student_id) if sf.student_id else None,
+        "staff_profile_id": str(sf.staff_profile_id) if sf.staff_profile_id else None,
+        "applicant_id": str(sf.applicant_id) if sf.applicant_id else None,
+        "branch_id": str(sf.branch_id) if sf.branch_id else None,
+        "uploaded_by_id": str(sf.uploaded_by_id) if sf.uploaded_by_id else None,
+        "created_at": sf.created_at,
+        "download": get_secure_download_info(sf),
+    }
+
+
+class StudentHistoryView(APIView):
+    work_division = WorkDivision.STUDENTS
+    serializer_class = StudentLifecycleEventSerializer
+
+    def get_permissions(self):
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
+    def get(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        student = _resolve_student_for_actor(request, pk, membership, require_write=False)
+
+        events_qs = student.lifecycle_events.all().order_by("-created_at")
+        limit_param = request.query_params.get("limit")
+        offset_param = request.query_params.get("offset")
+        total_count = events_qs.count()
+        if limit_param and str(limit_param).isdigit():
+            offset = int(offset_param) if (offset_param and str(offset_param).isdigit()) else 0
+            events_qs = events_qs[offset : offset + int(limit_param)]
+
+        enrollments = student.enrollments.select_related("academic_session", "grade_class", "section").all()
+        events_data = StudentLifecycleEventSerializer(events_qs, many=True).data
+        enrollments_data = StudentEnrollmentSerializer(enrollments, many=True).data
+        return Response(
+            {
+                "success": True,
+                "student_id": str(student.id),
+                "count": total_count,
+                "data": events_data,
+                "results": events_data,
+                "events": events_data,
+                "enrollments": enrollments_data,
+            }
+        )
+
+    def post(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        student = _resolve_student_for_actor(request, pk, membership, require_write=True)
+        serializer = StudentHistoryCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        event = add_student_history_event(
+            student=student,
+            event_type=d["event_type"],
+            reason=d["reason"],
+            actor_membership=membership,
+        )
+        payload = StudentLifecycleEventSerializer(event).data
+        return Response(
+            {"success": True, "data": payload, "event": payload},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class StudentDocumentListCreateView(APIView):
+    work_division = WorkDivision.STUDENTS
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get_permissions(self):
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
+    def get(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        student = _resolve_student_for_actor(request, pk, membership, require_write=False)
+
+        docs_qs = StoredFile.objects.for_school(request.school.id).for_branch(branch_id).filter(student=student)
+        roles = effective_roles(request)
+        is_admin_or_exec = bool(
+            roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}
+        )
+        if not is_admin_or_exec:
+            can_view_confidential = UserType.TEACHER in roles and (
+                evaluate_staff_responsibility(
+                    membership,
+                    work_division=WorkDivision.STUDENTS,
+                    action="manage",
+                    effective_user_types=roles,
+                )
+                or evaluate_staff_responsibility(
+                    membership,
+                    work_division=WorkDivision.SECURITY_AUDIT,
+                    action="view",
+                    effective_user_types=roles,
+                )
+            )
+            if not can_view_confidential:
+                docs_qs = docs_qs.filter(Q(is_confidential=False) | Q(uploaded_by_id=membership.user_id))
+            if roles <= {UserType.STUDENT, UserType.PARENT}:
+                docs_qs = docs_qs.filter(
+                    Q(visibility__in=[StoredFile.Visibility.SCHOOL, StoredFile.Visibility.PUBLIC])
+                    | Q(uploaded_by_id=membership.user_id)
+                )
+
+        payload = [_serialize_stored_doc(sf) for sf in docs_qs]
+        return Response({"success": True, "data": payload, "results": payload})
+
+    @transaction.atomic
+    def post(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        student = _resolve_student_for_actor(request, pk, membership, require_write=True)
+
+        uploaded = request.FILES.get("file")
+        if not uploaded:
+            raise VidyaFlowError(message="No file provided in `file` field.", code="FILE_MISSING")
+
+        category = request.data.get("category", StoredFile.Category.DOCUMENT)
+        visibility = request.data.get("visibility", StoredFile.Visibility.SCHOOL)
+        if category not in StoredFile.Category.values:
+            raise VidyaFlowError(message="Invalid file category.", code="VALIDATION_ERROR")
+        if visibility not in StoredFile.Visibility.values:
+            raise VidyaFlowError(message="Invalid file visibility.", code="VALIDATION_ERROR")
+
+        title = (request.data.get("title") or uploaded.name or "Student Document").strip()[:255]
+        doc_category = (request.data.get("document_category") or category).strip()[:80]
+        is_confidential = str(request.data.get("is_confidential", "false")).lower() in ("1", "true", "yes")
+
+        try:
+            stored = store_uploaded_file(
+                uploaded_file=uploaded,
+                school=request.school,
+                branch=student.branch or branch,
+                uploaded_by_id=membership.user_id,
+                category=category,
+                visibility=visibility,
+            )
+        except DjangoValidationError as exc:
+            raise VidyaFlowError(message=str(exc.message), code="FILE_VALIDATION_ERROR") from exc
+
+        stored.student = student
+        stored.title = title
+        stored.document_category = doc_category
+        stored.is_confidential = is_confidential
+        stored.save(update_fields=["student", "title", "document_category", "is_confidential", "updated_at"])
+
+        add_student_history_event(
+            student=student,
+            event_type=StudentLifecycleEvent.EventType.DOCUMENT_UPLOADED,
+            reason=f"Uploaded document: {title} ({doc_category})",
+            actor_membership=membership,
+        )
+
+        payload = _serialize_stored_doc(stored)
+        return Response({"success": True, "data": payload, "file": payload}, status=status.HTTP_201_CREATED)
+
+
+def _teacher_has_student_action(membership, roles, action: str, student: Student | None = None) -> bool:
+    if evaluate_staff_responsibility(
+        membership,
+        work_division=WorkDivision.STUDENTS,
+        action=action,
+        effective_user_types=roles,
+    ):
+        return True
+    if student is not None:
+        return evaluate_staff_responsibility(
+            membership,
+            work_division=WorkDivision.STUDENTS,
+            action=action,
+            grade_class_id=str(student.current_grade_class_id) if student.current_grade_class_id else None,
+            section_id=str(student.current_section_id) if student.current_section_id else None,
+            student_id=str(student.id),
+            effective_user_types=roles,
+        )
+    return False
+
+
+def _guardian_access_profile(request, membership):
+    roles = effective_roles(request)
+    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN}:
+        return {"role_kind": "admin", "can_create": True, "can_edit": True}
+    if UserType.SCHOOL_EXECUTIVE in roles:
+        return {"role_kind": "executive", "can_create": True, "can_edit": True}
+    if UserType.TEACHER in roles:
+        has_view = (
+            get_active_class_scope(request.school.id, membership) is not None
+            or evaluate_staff_responsibility(
+                membership, work_division=WorkDivision.STUDENTS, action="view", effective_user_types=roles
+            )
+        )
+        if not has_view:
+            raise ForbiddenActionError(message="You do not have permission to view guardian contacts.")
+        can_create = _teacher_has_student_action(membership, roles, "create")
+        can_edit = _teacher_has_student_action(membership, roles, "edit")
+        return {"role_kind": "teacher", "can_create": can_create, "can_edit": can_edit}
+    if UserType.PARENT in roles:
+        return {"role_kind": "parent", "can_create": False, "can_edit": True}
+    if UserType.STUDENT in roles:
+        return {"role_kind": "student", "can_create": False, "can_edit": False}
+    raise ForbiddenActionError(message="You do not have access to guardian records.")
+
+
+def _scoped_guardian_queryset(request, membership, access_profile):
+    branch_id = getattr(getattr(request, "branch", None), "id", None)
+    kind = access_profile["role_kind"]
+    qs = Guardian.objects.for_school(request.school.id).for_branch(branch_id)
+    links_prefetch = Prefetch(
+        "student_links",
+        queryset=StudentGuardianLink.objects.select_related("student").filter(student__deleted_at__isnull=True),
+        to_attr="prefetched_student_links",
+    )
+
+    if kind == "admin":
+        return qs.prefetch_related(links_prefetch).distinct()
+
+    if kind in ("executive", "teacher"):
+        visible_students = _scope_students_for_membership(
+            Student.objects.for_school(request.school.id).for_branch(branch_id), request, membership
+        )
+        if kind == "executive" and get_active_class_scope(request.school.id, membership) is None:
+            # Unrestricted executive sees all guardians in school/branch (including unlinked if any in branch)
+            return qs.prefetch_related(links_prefetch).distinct()
+        return qs.filter(student_links__student__in=visible_students).prefetch_related(links_prefetch).distinct()
+
+    if kind == "parent":
+        return qs.filter(user_id=membership.user_id).prefetch_related(links_prefetch).distinct()
+
+    # student
+    return qs.filter(
+        student_links__student__user_id=membership.user_id,
+        student_links__student__deleted_at__isnull=True,
+    ).prefetch_related(links_prefetch).distinct()
+
+
+class GuardianListCreateView(APIView):
+    permission_classes = [IsAuthenticatedTenantMember]
+    serializer_class = GuardianSerializer
+
+    def get(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        access = _guardian_access_profile(request, membership)
+        qs = _scoped_guardian_queryset(request, membership, access)
+
+        student_id = request.query_params.get("student_id")
+        if student_id:
+            qs = qs.filter(student_links__student_id=student_id)
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(Q(full_name__icontains=search) | Q(phone__icontains=search) | Q(email__icontains=search))
+
+        payload = GuardianSerializer(qs[:200], many=True).data
+        return Response({"success": True, "count": qs.count(), "data": payload, "results": payload})
+
+    @transaction.atomic
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
+        access = _guardian_access_profile(request, membership)
+        if not access["can_create"]:
+            raise ForbiddenActionError(message="You do not have permission to create guardian records.")
+
+        serializer = GuardianWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        if not (d.get("full_name") or "").strip() or not (d.get("phone") or "").strip():
+            raise VidyaFlowError(
+                message="Guardian full_name and phone are required.",
+                code="VALIDATION_ERROR",
+                errors={"full_name": ["Required."], "phone": ["Required."]},
+            )
+
+        student = None
+        if d.get("student_id"):
+            visible_students = _scope_students_for_membership(
+                Student.objects.for_school(request.school.id).for_branch(branch_id), request, membership
+            )
+            student = get_object_or_404(visible_students, id=d["student_id"])
+        elif access["role_kind"] == "teacher":
+            raise VidyaFlowError(
+                message="student_id is required when creating a guardian within class scope.",
+                code="VALIDATION_ERROR",
+            )
+
+        guardian = Guardian.objects.create(
+            school=request.school,
+            branch=student.branch if student else branch,
+            created_by_id=membership.user_id,
+            full_name=d["full_name"].strip(),
+            relationship=d.get("relationship", "father"),
+            phone=d["phone"].strip(),
+            email=d.get("email", ""),
+            occupation=d.get("occupation", ""),
+            annual_income_inr=d.get("annual_income_inr"),
+            is_emergency_contact=d.get("is_emergency_contact", True),
+        )
+        if student:
+            is_primary = bool(d.get("is_primary_contact", False))
+            if is_primary:
+                StudentGuardianLink.objects.filter(student=student, is_primary_contact=True).update(
+                    is_primary_contact=False
+                )
+            StudentGuardianLink.objects.create(
+                school=request.school,
+                branch=student.branch or branch,
+                created_by_id=membership.user_id,
+                student=student,
+                guardian=guardian,
+                relationship=d.get("relationship", "father"),
+                is_primary_contact=is_primary,
+            )
+            if is_primary:
+                sync_student_from_primary_guardian(guardian=guardian, actor_membership=membership)
+
+        record_audit_event(
+            school_id=request.school.id,
+            tenant_id=request.school.tenant_id,
+            actor_user_id=membership.user_id,
+            actor_name=membership.user.full_name,
+            actor_role_label=membership.user_type,
+            category="Students",
+            action="GUARDIAN_CREATED",
+            target_type="Guardian",
+            target_id=str(guardian.id),
+            metadata={"student_id": str(student.id) if student else None},
+        )
+        payload = GuardianSerializer(guardian).data
+        return Response({"success": True, "data": payload, "guardian": payload}, status=status.HTTP_201_CREATED)
+
+    @transaction.atomic
+    def patch(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        access = _guardian_access_profile(request, membership)
+        if not access["can_edit"]:
+            raise ForbiddenActionError(message="You do not have permission to edit guardian contacts.")
+
+        serializer = GuardianWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+
+        target_id = d.get("guardian_id") or d.get("id") or request.query_params.get("id")
+        scoped_qs = _scoped_guardian_queryset(request, membership, access)
+        if access["role_kind"] == "parent":
+            if target_id:
+                guardian = Guardian.objects.for_school(request.school.id).filter(id=target_id).first()
+                if guardian is None:
+                    raise ForbiddenActionError(message="You can only update your own guardian contact record.")
+                if guardian.user_id != membership.user_id:
+                    raise ForbiddenActionError(message="You can only update your own guardian contact record.")
+            else:
+                guardian = scoped_qs.first()
+                if guardian is None:
+                    raise ForbiddenActionError(message="No guardian profile is linked to your account.")
+        else:
+            if not target_id:
+                raise VidyaFlowError(message="guardian_id is required.", code="VALIDATION_ERROR")
+            guardian = get_object_or_404(scoped_qs, id=target_id)
+
+        editable = ("full_name", "relationship", "phone", "email", "occupation", "is_emergency_contact")
+        if access["role_kind"] in ("admin", "executive", "teacher"):
+            editable = editable + ("annual_income_inr",)
+
+        update_fields = ["updated_by_id", "updated_at"]
+        guardian.updated_by_id = membership.user_id
+        for field in editable:
+            if field in request.data and field in d:
+                val = d[field]
+                if isinstance(val, str):
+                    val = val.strip()
+                setattr(guardian, field, val)
+                update_fields.append(field)
+        guardian.save(update_fields=update_fields)
+        sync_student_from_primary_guardian(guardian=guardian, actor_membership=membership)
+
+        record_audit_event(
+            school_id=request.school.id,
+            tenant_id=request.school.tenant_id,
+            actor_user_id=membership.user_id,
+            actor_name=membership.user.full_name,
+            actor_role_label=membership.user_type,
+            category="Students",
+            action="GUARDIAN_UPDATED",
+            target_type="Guardian",
+            target_id=str(guardian.id),
+        )
+        payload = GuardianSerializer(guardian).data
+        return Response({"success": True, "data": payload, "guardian": payload})
+
+
+class StudentGuardiansView(APIView):
+    permission_classes = [IsAuthenticatedTenantMember]
+    serializer_class = GuardianSerializer
+
+    def _get_student_for_guardian_access(self, request, pk, membership, access):
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        base_qs = Student.objects.for_school(request.school.id).for_branch(branch_id)
+        kind = access["role_kind"]
+        if kind in ("admin", "executive", "teacher"):
+            return get_object_or_404(_scope_students_for_membership(base_qs, request, membership), id=pk)
+        student = get_object_or_404(base_qs, id=pk)
+        if kind == "parent":
+            if not StudentGuardianLink.objects.filter(
+                school=request.school, student=student, guardian__user_id=membership.user_id
+            ).exists():
+                raise ForbiddenActionError(message="You can only access guardians for your linked children.")
+            return student
+        # student
+        if student.user_id != membership.user_id:
+            raise ForbiddenActionError(message="You can only view your own guardians.")
+        return student
+
+    def get(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        access = _guardian_access_profile(request, membership)
+        student = self._get_student_for_guardian_access(request, pk, membership, access)
+
+        links_qs = StudentGuardianLink.objects.filter(school=request.school, student=student).select_related(
+            "guardian"
+        )
+        if access["role_kind"] == "parent":
+            links_qs = links_qs.filter(guardian__user_id=membership.user_id)
+
+        payload = [
+            {
+                **GuardianSerializer(link.guardian).data,
+                "link_id": str(link.id),
+                "link_relationship": link.relationship,
+                "is_primary_contact": link.is_primary_contact,
+            }
+            for link in links_qs
+        ]
+        return Response({"success": True, "student_id": str(student.id), "data": payload, "results": payload})
+
+    @transaction.atomic
+    def post(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch = getattr(request, "branch", None)
+        access = _guardian_access_profile(request, membership)
+        student = self._get_student_for_guardian_access(request, pk, membership, access)
+        if access["role_kind"] == "teacher":
+            if not _teacher_has_student_action(membership, effective_roles(request), "create", student=student):
+                raise ForbiddenActionError(message="You do not have permission to add guardians.")
+        elif not access["can_create"]:
+            raise ForbiddenActionError(message="You do not have permission to add guardians.")
+
+        serializer = GuardianWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        if not (d.get("full_name") or "").strip() or not (d.get("phone") or "").strip():
+            raise VidyaFlowError(
+                message="Guardian full_name and phone are required.",
+                code="VALIDATION_ERROR",
+                errors={"full_name": ["Required."], "phone": ["Required."]},
+            )
+
+        guardian = Guardian.objects.create(
+            school=request.school,
+            branch=student.branch or branch,
+            created_by_id=membership.user_id,
+            full_name=d["full_name"].strip(),
+            relationship=d.get("relationship", "father"),
+            phone=d["phone"].strip(),
+            email=d.get("email", ""),
+            occupation=d.get("occupation", ""),
+            annual_income_inr=d.get("annual_income_inr"),
+            is_emergency_contact=d.get("is_emergency_contact", True),
+        )
+        is_primary = bool(d.get("is_primary_contact", False))
+        if is_primary:
+            StudentGuardianLink.objects.filter(student=student, is_primary_contact=True).update(
+                is_primary_contact=False
+            )
+        link = StudentGuardianLink.objects.create(
+            school=request.school,
+            branch=student.branch or branch,
+            created_by_id=membership.user_id,
+            student=student,
+            guardian=guardian,
+            relationship=d.get("relationship", "father"),
+            is_primary_contact=is_primary,
+        )
+        if is_primary:
+            sync_student_from_primary_guardian(guardian=guardian, actor_membership=membership)
+
+        payload = {
+            **GuardianSerializer(guardian).data,
+            "link_id": str(link.id),
+            "link_relationship": link.relationship,
+            "is_primary_contact": link.is_primary_contact,
+        }
+        return Response({"success": True, "data": payload, "guardian": payload}, status=status.HTTP_201_CREATED)
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        access = _guardian_access_profile(request, membership)
+        student = self._get_student_for_guardian_access(request, pk, membership, access)
+        if access["role_kind"] == "teacher":
+            if not _teacher_has_student_action(membership, effective_roles(request), "edit", student=student):
+                raise ForbiddenActionError(message="You do not have permission to update guardian contacts.")
+        elif not access["can_edit"]:
+            raise ForbiddenActionError(message="You do not have permission to update guardian contacts.")
+
+        serializer = GuardianWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        target_id = d.get("guardian_id") or d.get("id")
+
+        links_qs = StudentGuardianLink.objects.filter(school=request.school, student=student).select_related(
+            "guardian"
+        )
+        if access["role_kind"] == "parent":
+            if target_id:
+                link = links_qs.filter(guardian_id=target_id).first()
+                if link is None or link.guardian.user_id != membership.user_id:
+                    raise ForbiddenActionError(message="You can only update your own guardian record.")
+            else:
+                link = links_qs.filter(guardian__user_id=membership.user_id).first()
+                if link is None:
+                    raise ForbiddenActionError(message="You can only update your own guardian record.")
+        else:
+            if target_id:
+                link = get_object_or_404(links_qs, guardian_id=target_id)
+            else:
+                link = links_qs.filter(is_primary_contact=True).first() or links_qs.first()
+                if link is None:
+                    raise VidyaFlowError(message="No guardian linked to this student.", code="RESOURCE_NOT_FOUND", status_code=404)
+
+        guardian = link.guardian
+        editable = ("full_name", "relationship", "phone", "email", "occupation", "is_emergency_contact")
+        if access["role_kind"] in ("admin", "executive", "teacher"):
+            editable = editable + ("annual_income_inr",)
+        update_fields = ["updated_by_id", "updated_at"]
+        guardian.updated_by_id = membership.user_id
+        for field in editable:
+            if field in request.data and field in d:
+                val = d[field]
+                if isinstance(val, str):
+                    val = val.strip()
+                setattr(guardian, field, val)
+                update_fields.append(field)
+        guardian.save(update_fields=update_fields)
+
+        if "relationship" in request.data and d.get("relationship"):
+            link.relationship = d["relationship"]
+            link.updated_by_id = membership.user_id
+            link.save(update_fields=["relationship", "updated_by_id", "updated_at"])
+
+        if access["role_kind"] in ("admin", "executive", "teacher") and "is_primary_contact" in request.data:
+            new_primary = bool(d["is_primary_contact"])
+            if new_primary and not link.is_primary_contact:
+                StudentGuardianLink.objects.filter(student=student, is_primary_contact=True).update(
+                    is_primary_contact=False
+                )
+                link.is_primary_contact = True
+                link.save(update_fields=["is_primary_contact", "updated_at"])
+
+        if link.is_primary_contact:
+            sync_student_from_primary_guardian(guardian=guardian, actor_membership=membership)
+
+        payload = {
+            **GuardianSerializer(guardian).data,
+            "link_id": str(link.id),
+            "link_relationship": link.relationship,
+            "is_primary_contact": link.is_primary_contact,
+        }
+        return Response({"success": True, "data": payload, "guardian": payload})

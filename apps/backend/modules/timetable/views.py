@@ -1,5 +1,7 @@
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -11,7 +13,7 @@ from common.permissions import (
 )
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
-from rest_framework.permissions import BasePermission
+from modules.students.models import Student
 from .models import ProxySubstitution, TimetableEntry
 from .services import assign_timetable_entry
 
@@ -74,18 +76,68 @@ class TimetableEntryListCreateView(APIView):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsSchoolAdminOnly()]
 
     def get(self, request):
-        membership = resolve_user_tenant_context(request, require_school=True)
-        qs = TimetableEntry.objects.for_school(request.school.id).for_branch(
-            getattr(request, "branch", None).id if getattr(request, "branch", None) else None
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = TimetableEntry.objects.for_school(request.school.id).for_branch(branch_id)
+        roles = effective_roles(request)
+        is_privileged = request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
         )
-        if UserType.TEACHER in effective_roles(request) and not request_has_role(
-            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
-        ):
-            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
-            if teacher_name:
-                qs = qs.filter(teacher_name__iexact=teacher_name)
-            else:
-                qs = qs.none()
+        if not is_privileged:
+            if UserType.TEACHER in roles:
+                teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+                if teacher_name:
+                    qs = qs.filter(teacher_name__iexact=teacher_name)
+                else:
+                    qs = qs.none()
+            elif UserType.STUDENT in roles or UserType.PARENT in roles:
+                stu_qs = (
+                    Student.objects.for_school(request.school.id)
+                    .for_branch(branch_id)
+                    .filter(status=Student.Status.ACTIVE)
+                )
+                if UserType.PARENT in roles and UserType.STUDENT not in roles:
+                    stu_qs = stu_qs.filter(
+                        guardian_links__school=request.school,
+                        guardian_links__guardian__school=request.school,
+                        guardian_links__guardian__user=request.user,
+                    )
+                elif UserType.STUDENT in roles and UserType.PARENT not in roles:
+                    stu_qs = stu_qs.filter(user=request.user)
+                else:
+                    stu_qs = stu_qs.filter(
+                        Q(user=request.user)
+                        | Q(
+                            guardian_links__school=request.school,
+                            guardian_links__guardian__school=request.school,
+                            guardian_links__guardian__user=request.user,
+                        )
+                    )
+                labels = {
+                    lbl.strip()
+                    for lbl in stu_qs.values_list("class_section_label", flat=True)
+                    if lbl and lbl.strip()
+                }
+                if not labels:
+                    qs = qs.none()
+                else:
+                    variants = set()
+                    for lbl in labels:
+                        variants.add(lbl)
+                        if lbl.lower().startswith("class "):
+                            stripped = lbl[6:].strip()
+                            if stripped:
+                                variants.add(stripped)
+                        else:
+                            variants.add(f"Class {lbl}")
+                    cls_q = Q()
+                    for variant in variants:
+                        cls_q |= Q(class_section_label__iexact=variant)
+                    qs = qs.filter(cls_q)
         class_sec = request.query_params.get("class_section")
         if class_sec:
             qs = qs.filter(class_section_label__iexact=class_sec)

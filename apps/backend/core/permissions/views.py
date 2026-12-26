@@ -18,6 +18,7 @@ from .serializers import (
 from .services import (
     ASSIGNABLE_TEACHER_MODULE_IDS,
     assign_staff_responsibility,
+    extract_policy_matrix,
     get_active_class_scope,
     get_active_teacher_modules,
     revoke_staff_responsibility,
@@ -99,6 +100,14 @@ class ResponsibilityHistoryView(APIView):
         return Response({"success": True, "results": ResponsibilityHistorySerializer(history, many=True).data})
 
 
+def _serialize_policy(policy: SecurityPolicy) -> dict:
+    payload = dict(SecurityPolicySerializer(policy).data)
+    cidrs, matrix = extract_policy_matrix(policy)
+    payload["ip_whitelist_cidrs"] = cidrs
+    payload["role_matrix"] = matrix
+    return payload
+
+
 class SecurityPolicyView(APIView):
     work_division = WorkDivision.SECURITY_AUDIT
     permission_classes = [HasWorkDivisionAccess]
@@ -107,19 +116,31 @@ class SecurityPolicyView(APIView):
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
         policy, _ = SecurityPolicy.objects.get_or_create(school=request.school)
-        return Response({"success": True, "policy": SecurityPolicySerializer(policy).data})
+        return Response({"success": True, "policy": _serialize_policy(policy)})
 
-    def patch(self, request):
+    def _update(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         policy, _ = SecurityPolicy.objects.get_or_create(school=request.school)
         serializer = SecurityPolicySerializer(policy, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        validated = dict(serializer.validated_data)
+        if "role_matrix" in request.data:
+            raw_matrix = request.data.get("role_matrix")
+            if not isinstance(raw_matrix, (dict, list)):
+                raise serializers.ValidationError({"role_matrix": "Role matrix must be a JSON object or list."})
+            validated["role_matrix"] = raw_matrix
         updated = update_security_policy(
             school=request.school,
             actor_membership=membership,
-            validated_data=serializer.validated_data,
+            validated_data=validated,
         )
-        return Response({"success": True, "policy": SecurityPolicySerializer(updated).data})
+        return Response({"success": True, "policy": _serialize_policy(updated)})
+
+    def patch(self, request):
+        return self._update(request)
+
+    def put(self, request):
+        return self._update(request)
 
 
 # ─── Class-Scope & Teacher Module Delegation (Admin + Executive) ─────────────
