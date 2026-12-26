@@ -1,6 +1,11 @@
 import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { StaffOverviewView } from '../components/staff/StaffOverviewView';
+import {
+  StaffDocumentsView,
+  StaffReportsView,
+  StaffRoleAccessView,
+} from '../components/staff/StaffSubViews';
 import JSZip from 'jszip';
 import {
   VFPageContainer,
@@ -852,21 +857,27 @@ function StaffPage() {
   ];
 
   const location = useLocation();
-  const isOverview = React.useMemo(() => {
+  const activeStaffView = React.useMemo(() => {
     try {
-      return new URLSearchParams(location.searchStr || '').get('view') === 'overview';
+      return new URLSearchParams(location.searchStr || '').get('view') || 'directory';
     } catch {
-      return false;
+      return 'directory';
     }
   }, [location.searchStr]);
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {isOverview ? (
+      {activeStaffView === 'overview' ? (
         <StaffOverviewView
           staff={staffList}
           onOpenDirectory={() => navigate({ to: '/teachers' })}
         />
+      ) : activeStaffView === 'documents' ? (
+        <StaffDocumentsView staff={staffList} />
+      ) : activeStaffView === 'reports' ? (
+        <StaffReportsView staff={staffList} />
+      ) : activeStaffView === 'roles' ? (
+        <StaffRoleAccessView staff={staffList} />
       ) : (
         <>
       {/* MAIN STAFF DATA TABLE */}
