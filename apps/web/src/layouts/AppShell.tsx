@@ -14,6 +14,8 @@ const mergedViews = {
   '/id-cards': React.lazy(() => import('../pages/IdCards')),
   '/leave': React.lazy(() => import('../pages/Leave')),
   '/payroll': React.lazy(() => import('../pages/Payroll')),
+  '/calendar': React.lazy(() => import('../pages/Calendar')),
+  '/academics': React.lazy(() => import('../routes/academics')),
   '/scheduler': React.lazy(() => import('../pages/Scheduler')),
   '/report-cards': React.lazy(() => import('../pages/ReportCards')),
 };

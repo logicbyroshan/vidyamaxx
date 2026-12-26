@@ -2,6 +2,8 @@ export const MERGED_MODULE_VIEWS = {
   '/id-cards': { route: '/students', view: 'id-cards' },
   '/leave': { route: '/attendance', view: 'staff-leave' },
   '/payroll': { route: '/teachers', view: 'payroll' },
+  '/calendar': { route: '/timetable', view: 'calendar' },
+  '/academics': { route: '/timetable', view: 'academics' },
   '/scheduler': { route: '/timetable', view: 'auto-build' },
   '/report-cards': { route: '/examinations', view: 'report-cards' },
 } as const;

@@ -533,7 +533,7 @@ export function TimetableSessionView() {
                   {hi ? '5-दिन सप्ताह' : '5-Day Week'}
                 </button>
               </div>
-              <VFButton size="sm" variant="outline" leftIcon={<ExternalLink className="h-3 w-3" />} onClick={() => navigate({ to: '/calendar' })}>
+              <VFButton size="sm" variant="outline" leftIcon={<ExternalLink className="h-3 w-3" />} onClick={() => navigate({ to: '/timetable', search: { view: 'calendar' } as never })}>
                 {hi ? 'कैलेंडर खोलें' : 'Edit Calendar'}
               </VFButton>
             </div>
@@ -584,7 +584,7 @@ export function TimetableSessionView() {
                 icon={<Sun className="h-5 w-5" />}
                 title={hi ? 'कोई अवकाश दर्ज नहीं' : 'No holidays logged yet'}
                 description={hi ? 'Yearly Calendar में छुट्टियाँ जोड़ें।' : 'Add holidays or vacations in the Yearly Calendar to update working days automatically.'}
-                primaryAction={{ label: hi ? 'कैलेंडर खोलें' : 'Open Calendar', onClick: () => navigate({ to: '/calendar' }) }}
+                primaryAction={{ label: hi ? 'कैलेंडर खोलें' : 'Open Calendar', onClick: () => navigate({ to: '/timetable', search: { view: 'calendar' } as never }) }}
               />
             </div>
           ) : (
