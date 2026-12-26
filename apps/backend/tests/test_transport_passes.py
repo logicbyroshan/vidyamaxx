@@ -44,6 +44,16 @@ def test_transport_seat_lifecycle():
     assert client.patch(detail, {"route_details": route_details}, format="json").status_code == 200
     route.refresh_from_db()
     assert route.route_details == route_details
+    incident = {**route_details, "status": "Delayed", "delayReason": "Traffic", "delayEtaMinutes": 12}
+    assert client.patch(detail, {"route_details": incident}, format="json").status_code == 200
+    legacy_edit = {**route_details, "status": "Delayed", "notes": "Updated by a legacy client"}
+    assert client.patch(detail, {"route_details": legacy_edit}, format="json").status_code == 200
+    route.refresh_from_db()
+    assert route.route_details == {**incident, **legacy_edit}
+    cleared = {**legacy_edit, "status": "Active", "delayReason": "", "delayEtaMinutes": None}
+    assert client.patch(detail, {"route_details": cleared}, format="json").status_code == 200
+    route.refresh_from_db()
+    assert route.route_details == cleared
     route_details["stops"][0]["lat"] = "nan"
     assert client.patch(detail, {"route_details": route_details}, format="json").status_code == 400
     assert client.patch(detail, {"capacity": 1}).status_code == 400
