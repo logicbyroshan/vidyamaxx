@@ -128,7 +128,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'stu-classes', labelEn: 'Classes', labelHi: 'कक्षाएँ', route: '/students', search: { view: 'classes' }, icon: Layers, moduleId: 'students' },
           { id: 'stu-promotion', labelEn: 'Promotion', labelHi: 'पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students' },
           { id: 'stu-transfer', labelEn: 'Transfer', labelHi: 'स्थानांतरण', route: '/students', search: { view: 'transfer' }, icon: UserX, moduleId: 'students' },
-          { id: 'stu-documents', labelEn: 'Documents', labelHi: 'दस्तावेज़', route: '/students', search: { view: 'documents' }, icon: FileText, moduleId: 'students' },
           { id: 'stu-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/students', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'students' },
         ],
       },

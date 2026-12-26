@@ -7,7 +7,6 @@ import {
   VFBadge,
   VFButton,
   VFCard,
-  VFCheckbox,
   VFEmptyState,
   VFInput,
   VFLoadingTable,
@@ -31,19 +30,16 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
-  FileText,
   GraduationCap,
   Layers,
   Printer,
   RotateCcw,
-  Upload,
   UserCheck,
   Users,
   UserX,
 } from 'lucide-react';
 import { printHtmlViaIframe } from '../profile/types';
 import { useTranslation } from '../../hooks/useTranslation';
-import { downloadStoredDocument } from '../../lib/personProfiles';
 import {
   confirmAction,
   showCompletionModal,
@@ -653,169 +649,7 @@ export function StudentTransferView({
   );
 }
 
-// 4. Student Documents
-export function StudentDocumentsView({ students }: { students: BasicStudentRow[] }) {
-  const { lang } = useTranslation();
-  const hi = lang === 'hi';
-  const [selectedStudentId, setSelectedStudentId] = React.useState(students[0]?.id || '');
-  const [docTitle, setDocTitle] = React.useState('');
-  const [docCategory, setDocCategory] = React.useState('Identity KYC');
-  const [docConfidential, setDocConfidential] = React.useState(false);
-  const [docFile, setDocFile] = React.useState<File | null>(null);
-  const [uploading, setUploading] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!selectedStudentId && students[0]?.id) setSelectedStudentId(students[0].id);
-  }, [selectedStudentId, students]);
-
-  const docsQuery = useQuery({
-    queryKey: ['student-docs-hub', selectedStudentId],
-    enabled: Boolean(selectedStudentId),
-    queryFn: async () => extractApiList<any>(await apiClient.get(`/students/${selectedStudentId}/documents/`)),
-  });
-
-  const docs = docsQuery.data ?? [];
-  const activeStudent = students.find((s) => s.id === selectedStudentId);
-
-  const handleUpload = async () => {
-    if (!selectedStudentId || !docFile) return;
-    setUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append('file', docFile);
-      fd.append('title', docTitle.trim() || docFile.name);
-      fd.append('document_category', docCategory);
-      fd.append('is_confidential', String(docConfidential));
-      await apiClient.post(`/students/${selectedStudentId}/documents/`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      setDocTitle('');
-      setDocFile(null);
-      setDocConfidential(false);
-      await docsQuery.refetch();
-      showCompletionModal({
-        title: hi ? 'दस्तावेज़ अपलोड हुआ' : 'Document Uploaded',
-        description: hi ? 'छात्र दस्तावेज़ सफलतापूर्वक सुरक्षित किया गया।' : 'Saved to the student dossier.',
-        details: [
-          { label: hi ? 'छात्र' : 'Student', value: activeStudent?.name || '—' },
-          { label: hi ? 'श्रेणी' : 'Category', value: docCategory },
-        ],
-      });
-    } catch (err) {
-      showErrorModal({
-        title: hi ? 'अपलोड विफल' : 'Upload Failed',
-        description: err instanceof Error ? err.message : 'Unable to upload document.',
-      });
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-      <VFPageToolbar>
-        <div className="w-72 sm:w-80">
-          <VFSelect
-            size="sm"
-            value={selectedStudentId}
-            onChange={(e) => setSelectedStudentId(String(e.target.value))}
-            options={students.map((s) => ({ value: s.id, label: `${s.name} (${s.admNo})` }))}
-          />
-        </div>
-        <VFBadge variant="outline" className="font-mono text-[11px]">
-          {docs.length} {hi ? 'दस्तावेज़' : 'documents'}
-        </VFBadge>
-      </VFPageToolbar>
-
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
-        <VFCard
-          className="lg:col-span-2 min-h-0 flex flex-col"
-          title={activeStudent ? `${activeStudent.name} — ${hi ? 'दस्तावेज़' : 'Documents'}` : hi ? 'दस्तावेज़' : 'Documents'}
-          bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
-        >
-          {docsQuery.isPending ? (
-            <div className="p-4">
-              <VFLoadingTable rows={4} cols={3} />
-            </div>
-          ) : docs.length === 0 ? (
-            <div className="p-8">
-              <VFEmptyState
-                icon={<FileText className="h-5 w-5" />}
-                title={hi ? 'कोई दस्तावेज़ नहीं मिला' : 'No documents uploaded'}
-                description={hi ? 'दाएँ फ़ॉर्म से छात्र दस्तावेज़ अपलोड करें।' : 'Upload KYC, birth certificate, or transfer documents from the panel.'}
-              />
-            </div>
-          ) : (
-            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
-              <VFTableHead>
-                <VFTableRow>
-                  <VFTableHeaderCell sticky>{hi ? 'शीर्षक' : 'Title'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'श्रेणी' : 'Category'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="right">{hi ? 'डाउनलोड' : 'Action'}</VFTableHeaderCell>
-                </VFTableRow>
-              </VFTableHead>
-              <VFTableBody>
-                {docs.map((doc: any) => (
-                  <VFTableRow key={doc.id}>
-                    <VFTableCell className="font-bold text-slate-950">{doc.title || doc.original_filename}</VFTableCell>
-                    <VFTableCell><VFBadge variant="outline">{doc.document_category || 'General'}</VFBadge></VFTableCell>
-                    <VFTableCell align="right">
-                      <VFButton
-                        size="sm"
-                        variant="outline"
-                        leftIcon={<Download className="h-3.5 w-3.5" />}
-                        onClick={() => void downloadStoredDocument(doc)}
-                      >
-                        {hi ? 'डाउनलोड' : 'Download'}
-                      </VFButton>
-                    </VFTableCell>
-                  </VFTableRow>
-                ))}
-              </VFTableBody>
-            </VFTable>
-          )}
-        </VFCard>
-
-        <VFCard className="lg:self-start" title={hi ? 'नया दस्तावेज़ अपलोड करें' : 'Upload Document'} bodyClassName="p-3 space-y-3">
-          <VFInput label={hi ? 'दस्तावेज़ शीर्षक' : 'Document Title'} value={docTitle} onChange={(e) => setDocTitle(e.target.value)} placeholder="e.g. Birth Certificate" />
-          <VFSelect
-            label={hi ? 'श्रेणी' : 'Category'}
-            value={docCategory}
-            onChange={(e) => setDocCategory(String(e.target.value))}
-            options={[
-              { value: 'Identity KYC', label: 'Identity KYC' },
-              { value: 'Transfer Certificate', label: 'Transfer Certificate' },
-              { value: 'Academic Record', label: 'Academic Record' },
-              { value: 'Medical Record', label: 'Medical Record' },
-              { value: 'Other', label: 'Other' },
-            ]}
-          />
-          <input
-            type="file"
-            onChange={(e) => setDocFile(e.target.files?.[0] || null)}
-            className="w-full text-xs text-slate-800 file:mr-2 file:py-1 file:px-2.5 file:rounded-[4px] file:border file:border-slate-900 file:bg-slate-800 file:text-white file:text-xs file:font-bold file:cursor-pointer"
-          />
-          <VFCheckbox
-            label={hi ? 'गोपनीय दस्तावेज़ (केवल एडमिन)' : 'Confidential (Admin only)'}
-            checked={docConfidential}
-            onChange={(e) => setDocConfidential(e.target.checked)}
-          />
-          <VFButton
-            className="w-full"
-            disabled={!docFile || !selectedStudentId}
-            isLoading={uploading}
-            leftIcon={<Upload className="h-3.5 w-3.5" />}
-            onClick={() => void handleUpload()}
-          >
-            {hi ? 'अपलोड करें' : 'Upload Document'}
-          </VFButton>
-        </VFCard>
-      </div>
-    </div>
-  );
-}
-
-// 5. Student Reports
+// 4. Student Reports
 export function StudentReportsView({ students }: { students: BasicStudentRow[] }) {
   const { lang } = useTranslation();
   const { activeSession } = useGlobalStore();

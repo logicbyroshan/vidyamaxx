@@ -3,7 +3,6 @@ import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-route
 import { StudentsOverviewView } from '../components/students/StudentsOverviewView';
 import {
   StudentClassSectionView,
-  StudentDocumentsView,
   StudentPromotionView,
   StudentReportsView,
   StudentTransferView,
@@ -1560,8 +1559,6 @@ function StudentsPage() {
         <StudentPromotionView students={currentEnrolledList} onPromoted={() => void loadStudents()} />
       ) : activeStudentView === 'transfer' ? (
         <StudentTransferView students={currentEnrolledList} onUpdated={() => void loadStudents()} />
-      ) : activeStudentView === 'documents' ? (
-        <StudentDocumentsView students={currentEnrolledList} />
       ) : activeStudentView === 'reports' ? (
         <StudentReportsView students={currentEnrolledList} />
       ) : (
