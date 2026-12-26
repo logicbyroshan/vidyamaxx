@@ -241,7 +241,7 @@ function ShortcutsConfigPage() {
             <VFButton
               size="sm"
               variant="outline"
-              className="h-8 rounded-[4px] bg-white hover:bg-slate-100 text-foreground border-border cursor-pointer"
+              className="h-8 rounded-[4px] cursor-pointer"
               leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
             >
               {t('nav.dashboard')}

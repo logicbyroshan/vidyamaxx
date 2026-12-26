@@ -860,8 +860,8 @@ function TeachingPage() {
 
                         <VFButton
                           size="sm"
-                          variant="outline"
-                          className="text-rose-700 border-rose-200 hover:bg-rose-50 rounded-[4px]"
+                          variant="danger"
+                          className="rounded-[4px]"
                           leftIcon={<Trash2 className="h-3.5 w-3.5" />}
                           onClick={() => setDeleteTarget(activePlan)}
                         >
@@ -1135,9 +1135,9 @@ function TeachingPage() {
                         {session.status !== 'Completed' && (
                           <VFButton
                             size="sm"
-                            variant="outline"
+                            variant="success"
                             className="h-8 rounded-[4px]"
-                            leftIcon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />}
+                            leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
                             onClick={() => handleUpdateLiveStatus(session, 'Completed')}
                           >
                             {isHindi ? 'पूर्ण करें' : 'Complete'}
@@ -1147,8 +1147,8 @@ function TeachingPage() {
 
                       <VFButton
                         size="sm"
-                        variant="outline"
-                        className="h-8 text-rose-700 border-rose-200 hover:bg-rose-50 rounded-[4px]"
+                        variant="danger"
+                        className="h-8 rounded-[4px]"
                         leftIcon={<Trash2 className="h-3.5 w-3.5" />}
                         onClick={() => setDeleteLiveTarget(session)}
                       >
@@ -1258,7 +1258,7 @@ function TeachingPage() {
                 size="sm"
                 variant="outline"
                 className="h-7 px-2.5 text-[11px] rounded-[4px]"
-                leftIcon={<Video className="h-3 w-3 text-primary" />}
+                leftIcon={<Video className="h-3 w-3 text-orange-400" />}
                 onClick={() => {
                   setLiveUrl(generateJitsiUrl(liveTitle || liveSubject, liveClass));
                   setLiveError(null);
@@ -1332,7 +1332,7 @@ function TeachingPage() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  leftIcon={<Sparkles className="h-3 w-3 text-amber-700" />}
+                  leftIcon={<Sparkles className="h-3 w-3 text-amber-400" />}
                   onClick={handleAIAssist}
                   disabled={isGeneratingAI}
                   className="h-7 px-2 rounded-[4px] text-[11px]"

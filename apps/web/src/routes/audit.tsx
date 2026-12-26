@@ -209,7 +209,7 @@ function AuditLogPage() {
             <VFButton
               size="sm"
               variant="outline"
-              className="h-8 px-2.5 text-xs font-bold rounded-[4px] bg-white hover:bg-slate-100 border-border text-foreground"
+              className="h-8 px-2.5 text-xs font-bold rounded-[4px]"
               leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
             >
               {isHindi ? 'सेटिंग्स' : 'Settings'}
@@ -239,7 +239,7 @@ function AuditLogPage() {
               size="sm"
               variant="outline"
               className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-700" />}
+              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-400" />}
             >
               {isHindi ? 'सुरक्षा व अनुमतियां ↗' : 'Security & Roles ↗'}
             </VFButton>

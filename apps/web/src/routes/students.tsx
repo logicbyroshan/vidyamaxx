@@ -2041,12 +2041,12 @@ function StudentsPage() {
         <VFButton
           size="icon"
           variant="outline"
-          className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
+          className="h-7 w-7 rounded-[4px]"
           title={t('action.view') + ' ' + t('col.profile')}
           aria-label={t('action.view') + ' ' + t('col.profile')}
           onClick={() => openStudentDrawer(r)}
         >
-          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+          <Eye className="h-3.5 w-3.5" />
         </VFButton>
       ),
     },
@@ -2067,7 +2067,7 @@ function StudentsPage() {
                   variant="outline"
                   size="sm"
                   className="rounded-[4px]"
-                  leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-primary" />}
+                  leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-orange-400" />}
                   onClick={() => setIsDelegationOpen(true)}
                 >
                   {isHindi ? 'कक्षा एवं मॉड्यूल एक्सेस' : 'Access & Scope'}
@@ -2608,8 +2608,8 @@ function StudentsPage() {
                               ) : (
                                 <VFButton
                                   size="sm"
-                                  variant="outline"
-                                  className="h-7 rounded-[4px] text-xs text-emerald-700"
+                                  variant="success"
+                                  className="h-7 rounded-[4px] text-xs"
                                   leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
                                   onClick={() => {
                                     setLifecycleReason('');

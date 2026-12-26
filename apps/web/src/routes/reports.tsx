@@ -899,7 +899,7 @@ function ReportsPage() {
           <VFButton
             size="icon"
             variant="outline"
-            className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-100 border-border text-foreground shadow-xs shrink-0"
+            className="h-7 w-7 rounded-[4px] shrink-0"
             title={isTeacher ? (isHindi ? 'लाइव क्लास CSV डाउनलोड करें' : 'Download live class CSV') : (isHindi ? 'लाइव रिपोर्ट डाउनलोड करें' : 'Download live report')}
             aria-label={isTeacher ? (isHindi ? 'लाइव क्लास CSV डाउनलोड करें' : 'Download live class CSV') : (isHindi ? 'लाइव रिपोर्ट डाउनलोड करें' : 'Download live report')}
             onClick={() => { void (isTeacher ? handleTeacherClassExport(r.domain) : handleInstantRowExport(r)); }}
@@ -910,7 +910,7 @@ function ReportsPage() {
             <VFButton
               size="icon"
               variant="outline"
-              className="h-7 w-7 rounded-[4px] bg-white hover:bg-slate-100 border-border text-slate-600 hover:text-foreground shadow-xs transition-colors shrink-0 cursor-pointer"
+              className="h-7 w-7 rounded-[4px] shrink-0 cursor-pointer"
               onClick={() => handleOpenDrawerWithDomain(r.domain)}
               title={isHindi ? "कस्टम पैरामीटर कॉन्फ़िगर करें" : "Configure custom criteria"}
               aria-label={isHindi ? "कस्टम पैरामीटर कॉन्फ़िगर करें" : "Configure custom criteria"}

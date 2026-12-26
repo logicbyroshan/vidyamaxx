@@ -682,8 +682,8 @@ function Requests({
                         </VFButton>
                         <VFButton
                           size="sm"
-                          variant="outline"
-                          className="rounded-[4px] font-bold border-rose-200 text-rose-700 hover:bg-rose-50"
+                          variant="danger"
+                          className="rounded-[4px] font-bold"
                           disabled={save.isPending}
                           onClick={() => setDecisionTarget({ row, status: 'rejected' })}
                         >

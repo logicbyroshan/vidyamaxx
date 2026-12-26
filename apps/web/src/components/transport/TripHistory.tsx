@@ -423,9 +423,9 @@ export function TripHistory({ routes, scope, switcher }: {
                   {!trip.ended_at && canEnd && (
                     live ? (
                       <VFButton
-                        variant="outline"
+                        variant="warning"
                         size="sm"
-                        className="rounded-[4px] text-amber-700"
+                        className="rounded-[4px]"
                         leftIcon={<ShieldOff size={12} />}
                         onClick={() => setRevoking(trip)}
                       >

@@ -931,9 +931,9 @@ export default function CalendarPage() {
                       </VFButton>
                       <VFButton
                         type="button"
-                        variant="outline"
+                        variant="danger"
                         size="icon"
-                        className="h-7 w-7 rounded-[4px] text-muted-foreground hover:text-destructive"
+                        className="h-7 w-7 rounded-[4px]"
                         aria-label={tr('Delete entry', 'हटाएँ')}
                         onClick={() => setDeleteTarget(entry.rawEvent!)}
                       >

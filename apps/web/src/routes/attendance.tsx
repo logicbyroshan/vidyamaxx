@@ -1012,12 +1012,12 @@ function AttendancePage() {
           type="button"
           size="icon"
           variant="outline"
-          className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
+          className="h-7 w-7 rounded-[4px]"
           title={isHindi ? 'अटेंडेंस विवरण देखें' : 'View attendance dossier'}
           aria-label={isHindi ? `${r.name} की अटेंडेंस प्रोफाइल देखें` : `View attendance dossier for ${r.name}`}
           onClick={() => openStudentDrawer(r)}
         >
-          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+          <Eye className="h-3.5 w-3.5" />
         </VFButton>
       ),
     },
@@ -1355,11 +1355,11 @@ function AttendancePage() {
               <VFButton
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="success"
                 className="h-8 rounded-[4px]"
                 disabled={!studentRoster.some((student) => student.canMark && student.status !== 'Leave') || isSavingBulk}
                 onClick={() => setConfirmAction({ type: 'markAll' })}
-                leftIcon={<CheckSquare className="h-3.5 w-3.5 text-emerald-700" />}
+                leftIcon={<CheckSquare className="h-3.5 w-3.5" />}
               >
                 {t('attendance.markAll')}
               </VFButton>
