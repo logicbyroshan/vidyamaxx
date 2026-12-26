@@ -6,6 +6,7 @@ import { Sidebar } from './Sidebar';
 import { portalRedirect } from './portalRouting';
 import { Header } from './Header';
 import { CommandPalette } from './CommandPalette';
+import { GlobalActionModalHost } from './GlobalActionModalHost';
 import { ToastContainer } from './ToastContainer';
 import {
   useGlobalStore,
@@ -485,6 +486,7 @@ export function AppShell() {
             isOpen={isCommandPaletteOpen}
             onClose={() => setIsCommandPaletteOpen(false)}
           />
+          <GlobalActionModalHost />
           <ToastContainer />
         </VFPage>
       </div>

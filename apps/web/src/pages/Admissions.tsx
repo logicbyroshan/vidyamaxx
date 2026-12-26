@@ -49,6 +49,11 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+  showCompletionModal,
+  showErrorModal,
+  showRejectionModal,
+} from '../lib/actionModal';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import {
@@ -304,16 +309,32 @@ function AdmissionsWorkspace({
     },
     onSuccess: async () => {
       setFormError(null);
+      const isApp = createMode === 'application';
+      const candidateName = String(formValues.candidate_name || formValues.first_name || '').trim() || '—';
+      const gradeLabel = String(formValues.applied_grade_label || formValues.grade || '').trim();
       closeDrawer();
-      toast.success(
-        createMode === 'application'
-          ? t('Application submitted', 'आवेदन जमा हो गया')
-          : t('Enquiry recorded', 'पूछताछ दर्ज हो गई'),
-      );
+      showCompletionModal({
+        title: isApp
+          ? t('Admission Application Submitted', 'प्रवेश आवेदन जमा हो गया')
+          : t('Enquiry Logged Successfully', 'पूछताछ दर्ज हो गई'),
+        description: isApp
+          ? t('The new admission application has been recorded and is ready for review.', 'नया प्रवेश आवेदन सफलतापूर्वक दर्ज कर लिया गया है।')
+          : t('The new enquiry lead has been added to Step 1 of the enquiry funnel.', 'नई पूछताछ सफलतापूर्वक फ़नल के चरण 1 में जोड़ दी गई है।'),
+        details: [
+          { label: t('Candidate', 'आवेदक'), value: candidateName },
+          ...(gradeLabel ? [{ label: t('Class', 'कक्षा'), value: gradeLabel }] : []),
+          { label: t('Stage', 'चरण'), value: isApp ? t('Pending Review', 'समीक्षा लंबित') : t('1. New Enquiry', '1. नई पूछताछ') },
+        ],
+      });
       await refreshAll();
     },
     onError: (err) => {
-      setFormError(formatApiError(err, t, t('Could not save record.', 'रिकॉर्ड सेव नहीं हो सका।')));
+      const msg = formatApiError(err, t, t('Could not save record.', 'रिकॉर्ड सेव नहीं हो सका।'));
+      setFormError(msg);
+      showErrorModal({
+        title: t('Submission Failed', 'सेव नहीं हो सका'),
+        description: msg,
+      });
     },
   });
 
@@ -331,7 +352,7 @@ function AdmissionsWorkspace({
       );
       return res.data.enquiry ?? res.data.data ?? null;
     },
-    onSuccess: async (updated) => {
+    onSuccess: async (updated, vars) => {
       setActionError(null);
       setConfirmAction(null);
       if (updated) {
@@ -340,14 +361,46 @@ function AdmissionsWorkspace({
         setEnquiryNotesDraft(updated.follow_up_notes || '');
         setEnquiryNextDateDraft(updated.next_follow_up_date || '');
       }
-      toast.success(t('Enquiry funnel updated', 'पूछताछ फ़नल अपडेट हो गया'));
+      if (vars.payload.status === 'CLOSED') {
+        showRejectionModal({
+          title: t('Enquiry Lead Closed', 'पूछताछ लीड बंद कर दी गई'),
+          description: t('This enquiry has been marked as closed and removed from the active funnel steps.', 'इस पूछताछ को बंद चिह्नित कर सक्रिय फ़नल से हटा दिया गया है।'),
+          details: updated
+            ? [
+                { label: t('Candidate', 'आवेदक'), value: updated.candidate_name },
+                ...(updated.enquiry_number ? [{ label: t('Enquiry No.', 'क्रमांक'), value: updated.enquiry_number, mono: true }] : []),
+                { label: t('Status', 'स्थिति'), value: t('Closed', 'बंद') },
+              ]
+            : undefined,
+        });
+      } else {
+        showCompletionModal({
+          title: t('Enquiry Updated', 'पूछताछ फ़नल अपडेट हो गया'),
+          description: t('The enquiry funnel stage and follow-up details have been saved.', 'पूछताछ फ़नल चरण व फ़ॉलो-अप विवरण सहेजे गए हैं।'),
+          details: updated
+            ? [
+                { label: t('Candidate', 'आवेदक'), value: updated.candidate_name },
+                {
+                  label: t('Current Step', 'वर्तमान चरण'),
+                  value: (() => {
+                    const meta = ENQUIRY_STATUS_META[normalizeEnquiryStatus(updated.status)];
+                    return hi ? meta.labelHi : meta.labelEn;
+                  })(),
+                },
+              ]
+            : undefined,
+        });
+      }
       await refreshAll();
     },
     onError: (err) => {
       setConfirmAction(null);
-      setActionError(
-        formatApiError(err, t, t('Could not update enquiry.', 'पूछताछ अपडेट नहीं हो सकी।')),
-      );
+      const msg = formatApiError(err, t, t('Could not update enquiry.', 'पूछताछ अपडेट नहीं हो सकी।'));
+      setActionError(msg);
+      showErrorModal({
+        title: t('Update Rejected', 'अपडेट असफल रहा'),
+        description: msg,
+      });
     },
   });
 
@@ -356,21 +409,32 @@ function AdmissionsWorkspace({
       await apiClient.post(url, payload);
     },
     onSuccess: async (_d, vars) => {
+      const targetName = confirmAction?.description || selectedCandidate?.candidate_name || '';
+      const isEnroll = vars.url.endsWith('/enroll/');
       setConfirmAction(null);
       setActionError(null);
       closeDrawer();
-      toast.success(
-        vars.url.endsWith('/enroll/')
-          ? t('Student enrolled successfully', 'छात्र सफलतापूर्वक नामांकित हुआ')
-          : t('Application approved', 'आवेदन स्वीकृत हो गया'),
-      );
+      showCompletionModal({
+        title: isEnroll
+          ? t('Student Enrolled Successfully', 'छात्र सफलतापूर्वक नामांकित हुआ')
+          : t('Application Approved', 'आवेदन स्वीकृत हो गया'),
+        description: isEnroll
+          ? t('The student record has been created and added to the enrolled roster.', 'छात्र रिकॉर्ड बनाकर नामांकित सूची में जोड़ दिया गया है।')
+          : t('The application has been approved and is ready for final enrollment.', 'आवेदन स्वीकृत कर लिया गया है और अब नामांकन के लिए तैयार है।'),
+        details: targetName
+          ? [{ label: t('Details', 'विवरण'), value: targetName }]
+          : undefined,
+      });
       await refreshAll();
     },
     onError: (err) => {
       setConfirmAction(null);
-      setActionError(
-        formatApiError(err, t, t('Stage action failed.', 'यह कार्रवाई पूर्ण नहीं हो सकी।')),
-      );
+      const msg = formatApiError(err, t, t('Stage action failed.', 'यह कार्रवाई पूर्ण नहीं हो सकी।'));
+      setActionError(msg);
+      showErrorModal({
+        title: t('Action Failed', 'कार्रवाई पूर्ण नहीं हो सकी'),
+        description: msg,
+      });
     },
   });
 
@@ -649,19 +713,6 @@ function AdmissionsWorkspace({
     }),
     [apps],
   );
-  const enquiryFunnelCounts = useMemo(() => {
-    const counts: Record<EnquiryStage, number> = {
-      OPEN: 0,
-      FOLLOW_UP: 0,
-      VISIT_SCHEDULED: 0,
-      CONVERTED: 0,
-      CLOSED: 0,
-    };
-    for (const row of enquiries) {
-      counts[normalizeEnquiryStatus(row.status)] += 1;
-    }
-    return counts;
-  }, [enquiries]);
   const [closeEnquiryTarget, setCloseEnquiryTarget] = useState<Candidate | null>(null);
 
   const selectedGrade = selectedCandidate
@@ -1126,47 +1177,6 @@ function AdmissionsWorkspace({
               </div>
             ) : (
               <>
-                {/* 4-Step Enquiry Funnel Progress Strip */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
-                  {ENQUIRY_FUNNEL_STEPS.map((st, idx) => {
-                    const count = enquiryFunnelCounts[st.key];
-                    const convPct =
-                      enquiries.length > 0 ? Math.round((count / enquiries.length) * 100) : 0;
-                    const active = enquiryViewMode === 'list' && enquiryStatusFilter === st.key;
-                    return (
-                      <button
-                        key={st.key}
-                        type="button"
-                        onClick={() => {
-                          setEnquiryViewMode('list');
-                          setEnquiryStatusFilter(active ? 'all' : st.key);
-                        }}
-                        className={cn(
-                          'p-2.5 rounded-[4px] border bg-white text-left transition-colors cursor-pointer flex items-center justify-between gap-2 shadow-2xs',
-                          active ? 'border-primary bg-orange-50/40' : 'border-border hover:border-slate-300',
-                        )}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <VFBadge variant={st.variant} className="rounded-[3px] text-[10px]">
-                              {hi ? st.labelHi : st.labelEn}
-                            </VFBadge>
-                            {idx < ENQUIRY_FUNNEL_STEPS.length - 1 && (
-                              <ArrowRight className="h-3 w-3 text-muted-foreground/60 hidden xl:inline" />
-                            )}
-                          </div>
-                          <p className="text-[11px] text-muted-foreground mt-1 font-mono">
-                            {convPct}% {t('of funnel', 'कुल लीड')}
-                          </p>
-                        </div>
-                        <span className="text-xl font-black font-mono text-foreground shrink-0">
-                          {count}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
                 {enquiryViewMode === 'funnel' ? (
                   <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 overflow-hidden">
                     {ENQUIRY_FUNNEL_STEPS.map((stepMeta, stepIdx) => {

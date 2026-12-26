@@ -37,6 +37,11 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { printHtmlViaIframe } from '../components/profile/types';
 import { mapApiStudentToRecord, type ApiStudentRow } from '../lib/personProfiles';
+import {
+  confirmAction,
+  showCompletionModal,
+  showErrorModal,
+} from '../lib/actionModal';
 
 export interface DossierFieldConfig {
   key: string;
@@ -608,8 +613,24 @@ function StudentsPage() {
     setNewFieldLabel('');
   };
 
-  const handleDeleteCustomField = (key: string) => {
+  const handleDeleteCustomField = async (key: string) => {
+    const field = dossierFields.find((f) => f.key === key);
+    const confirmed = await confirmAction({
+      title: isHindi ? 'कस्टम फ़ील्ड हटाएँ?' : 'Delete Custom Field?',
+      description: isHindi
+        ? `क्या आप "${field?.label || key}" फ़ील्ड हटाना चाहते हैं?`
+        : `Remove "${field?.label || key}" from the student dossier configuration?`,
+      confirmLabel: isHindi ? 'हटाएँ' : 'Delete Field',
+      cancelLabel: isHindi ? 'रद्द करें' : 'Cancel',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     setDossierFields((prev) => prev.filter((f) => f.key !== key));
+    showCompletionModal({
+      title: isHindi ? 'फ़ील्ड हटा दिया गया' : 'Custom Field Removed',
+      description: isHindi ? 'छात्र डोज़ियर फ़ील्ड अपडेट हो गया है।' : 'The custom field has been removed from the configuration.',
+      details: [{ label: isHindi ? 'फ़ील्ड' : 'Field', value: field?.label || key }],
+    });
   };
 
   // ID Card Preview Modal State
@@ -1360,17 +1381,27 @@ function StudentsPage() {
       }
 
       setExportProgressText('Export completed successfully!');
-      setTimeout(() => {
-        setIsExporting(false);
-        setIsExportModalOpen(false);
-        setExportProgressText('');
-      }, 800);
+      setIsExporting(false);
+      setIsExportModalOpen(false);
+      setExportProgressText('');
+      showCompletionModal({
+        title: isHindi ? 'निर्यात पूर्ण हुआ' : 'Export Completed',
+        description: isHindi
+          ? 'छात्र रिकॉर्ड सफलतापूर्वक डाउनलोड हो गए हैं।'
+          : 'Your student records export has finished and started downloading.',
+        details: [
+          { label: isHindi ? 'फ़ॉर्मेट' : 'Format', value: exportFormat.toUpperCase(), mono: true },
+          { label: isHindi ? 'छात्र संख्या' : 'Records', value: String(targetList.length), mono: true },
+          { label: isHindi ? 'सत्र' : 'Session', value: activeSession, mono: true },
+        ],
+      });
     } catch (err) {
       console.error('Export failed', err);
-      addNotification({
-        title: 'Export Failed',
-        description: 'Export failed. Please check permissions and retry.',
-        type: 'error',
+      showErrorModal({
+        title: isHindi ? 'निर्यात विफल' : 'Export Failed',
+        description: isHindi
+          ? 'निर्यात पूरा नहीं हो सका। अनुमति जाँचें और पुनः प्रयास करें।'
+          : 'Export failed. Please check permissions and retry.',
       });
       setIsExporting(false);
       setExportProgressText('');
@@ -1383,21 +1414,21 @@ function StudentsPage() {
     {
       header: isHindi ? 'फोटो' : 'Photo',
       accessorKey: 'photo',
+      width: '64px',
+      align: 'center',
       sortable: false,
       cell: (r: any) => (
-        <div className="flex items-center justify-start">
-          <div
-            onClick={() => openStudentProfile(r)}
-            className="cursor-pointer group rounded-[4px] transition-transform hover:scale-[1.03]"
-            title={isHindi ? 'छात्र प्रोफ़ाइल खोलें' : 'Open Student Profile'}
-          >
-            <VFPersonPhoto
-              src={r.avatarUrl}
-              name={r.name}
-              size="sm"
-              className="group-hover:border-slate-600 transition-colors"
-            />
-          </div>
+        <div
+          onClick={() => openStudentProfile(r)}
+          className="cursor-pointer group rounded-[4px] inline-block"
+          title={isHindi ? 'छात्र प्रोफ़ाइल खोलें' : 'Open Student Profile'}
+        >
+          <VFPersonPhoto
+            src={r.avatarUrl}
+            name={r.name}
+            size="sm"
+            className="group-hover:border-slate-600 transition-colors"
+          />
         </div>
       ),
     },

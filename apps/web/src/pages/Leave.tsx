@@ -37,6 +37,7 @@ import {
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { showCompletionModal, showErrorModal, showRejectionModal } from '../lib/actionModal';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { ROLES, getEffectiveRoles, getUserTypeLabel } from '@vidyafloww/constants';
@@ -218,25 +219,69 @@ function Requests({
     },
     onSuccess: (_d, vars) => {
       if (!vars.path) {
+        const appliedStart = start;
+        const appliedEnd = end;
         setStart('');
         setEnd('');
         setReason('');
         setIsApplyOpen(false);
-        toast.success(tr('Leave request submitted', 'अवकाश आवेदन जमा हो गया'));
+        showCompletionModal({
+          title: tr('Leave Request Submitted', 'अवकाश आवेदन जमा हो गया'),
+          description: tr(
+            'Your leave request has been submitted for approval.',
+            'आपका अवकाश आवेदन स्वीकृति के लिए भेज दिया गया है।'
+          ),
+          details: [
+            { label: tr('From', 'प्रारंभ'), value: appliedStart, mono: true },
+            { label: tr('To', 'समाप्ति'), value: appliedEnd, mono: true },
+            { label: tr('Status', 'स्थिति'), value: tr('Pending Review', 'समीक्षा लंबित') },
+          ],
+        });
       } else {
+        const target = decisionTarget;
         setDecisionTarget(null);
-        toast.success(tr('Decision saved', 'निर्णय सेव हो गया'));
+        if (target?.status === 'rejected') {
+          showRejectionModal({
+            title: tr('Leave Request Rejected', 'अवकाश आवेदन अस्वीकृत'),
+            description: tr(
+              'The leave request has been marked as rejected and recorded.',
+              'अवकाश आवेदन अस्वीकृत कर दर्ज कर लिया गया है।'
+            ),
+            details: [
+              { label: tr('Applicant', 'आवेदक'), value: target.row.name || target.row.id.slice(0, 8) },
+              { label: tr('Dates', 'तिथियाँ'), value: `${target.row.start} → ${target.row.end}`, mono: true },
+            ],
+          });
+        } else {
+          showCompletionModal({
+            title: tr('Leave Request Approved', 'अवकाश आवेदन स्वीकृत'),
+            description: tr(
+              'The leave request has been approved successfully.',
+              'अवकाश आवेदन सफलतापूर्वक स्वीकृत हो गया है।'
+            ),
+            details: target
+              ? [
+                  { label: tr('Applicant', 'आवेदक'), value: target.row.name || target.row.id.slice(0, 8) },
+                  { label: tr('Dates', 'तिथियाँ'), value: `${target.row.start} → ${target.row.end}`, mono: true },
+                ]
+              : undefined,
+          });
+        }
       }
     },
     onError: () => {
-      toast.error(
-        principal
+      setDecisionTarget(null);
+      showErrorModal({
+        title: principal
+          ? tr('Decision Failed', 'निर्णय विफल')
+          : tr('Submission Rejected', 'आवेदन अस्वीकृत'),
+        description: principal
           ? tr('Decision failed. Check current status.', 'निर्णय विफल। स्थिति जाँचें।')
           : tr(
               'Check reason and dates. Pending/approved leave cannot overlap.',
               'कारण और तिथियाँ जाँचें। लंबित/स्वीकृत अवकाश दोहराए नहीं जा सकते।'
-            )
-      );
+            ),
+      });
     },
     onSettled: () => {
       void cache.invalidateQueries({ queryKey });

@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import {
   VFPageContainer,
   VFPageToolbar,
+  VFPersonPhoto,
   VFSearchBar,
   VFButton,
   VFSelect,
@@ -822,27 +823,22 @@ function AttendancePage() {
       width: '64px',
       align: 'center',
       sortable: false,
-      cell: (r: StudentAttendanceRecord) => {
-        const initials =
-          r.name
-            .trim()
-            .split(/\s+/)
-            .map((part) => part[0] ?? '')
-            .join('')
-            .slice(0, 2)
-            .toUpperCase() || 'ST';
-        return (
-          <button
-            type="button"
-            className="h-9 w-9 rounded-[4px] overflow-hidden bg-primary/10 border border-primary/20 shrink-0 cursor-pointer flex items-center justify-center text-xs font-black text-primary hover:border-primary/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
-            onClick={() => openStudentDrawer(r)}
-            aria-label={isHindi ? `${r.name} की अटेंडेंस प्रोफाइल देखें` : `View attendance dossier for ${r.name}`}
-            title={isHindi ? 'स्टूडेंट अटेंडेंस प्रोफाइल देखें' : 'View Student Attendance Dossier'}
-          >
-            {initials}
-          </button>
-        );
-      },
+      cell: (r: StudentAttendanceRecord) => (
+        <button
+          type="button"
+          className="rounded-[4px] inline-block cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+          onClick={() => openStudentDrawer(r)}
+          aria-label={isHindi ? `${r.name} की अटेंडेंस प्रोफाइल देखें` : `View attendance dossier for ${r.name}`}
+          title={isHindi ? 'स्टूडेंट अटेंडेंस प्रोफाइल देखें' : 'View Student Attendance Dossier'}
+        >
+          <VFPersonPhoto
+            src={(r as StudentAttendanceRecord & { avatarUrl?: string }).avatarUrl}
+            name={r.name}
+            size="sm"
+            className="group-hover:border-slate-600 transition-colors"
+          />
+        </button>
+      ),
     },
     {
       header: isHindi ? 'स्टूडेंट का नाम' : 'Student Name',

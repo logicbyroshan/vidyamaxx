@@ -59,6 +59,7 @@ import {
   type StudentRecord,
 } from '../lib/personProfiles';
 import { useGlobalStore } from '../stores/globalStore';
+import { showCompletionModal, showErrorModal, showRejectionModal } from '../lib/actionModal';
 
 export const Route = createFileRoute('/students_/$studentId')({
   component: StudentProfilePage,
@@ -514,16 +515,15 @@ function StudentProfilePage() {
         remarks: '',
       });
       await Promise.all([loadStudentData(), loadStudentHistory(activeStudentUuid)]);
-      addNotification({
+      showCompletionModal({
         title: isHindi ? 'छात्र पदोन्नत हुआ' : 'Student Promoted',
-        description: isHindi ? 'नए सत्र में नामांकन सफलतापूर्वक सहेजा गया।' : 'Promoted to selected academic session.',
-        type: 'success',
+        description: isHindi ? 'नए सत्र में नामांकन सफलतापूर्वक सहेजा गया।' : 'Promoted to the selected academic session.',
+        details: [{ label: isHindi ? 'छात्र' : 'Student', value: activeStudent?.name || '—' }],
       });
     } catch (err) {
-      addNotification({
+      showErrorModal({
         title: isHindi ? 'पदोन्नति विफल' : 'Promotion Failed',
         description: err instanceof Error ? err.message : 'Unable to promote student.',
-        type: 'error',
       });
     } finally {
       setLifecycleBusy(false);
@@ -532,33 +532,35 @@ function StudentProfilePage() {
 
   const handleLifecycleConfirm = async () => {
     if (!activeStudentUuid || !lifecycleConfirm) return;
+    const action = lifecycleConfirm;
     setLifecycleBusy(true);
     try {
       const endpoint =
-        lifecycleConfirm === 'withdraw'
+        action === 'withdraw'
           ? API_ENDPOINTS.STUDENTS.WITHDRAW(activeStudentUuid)
           : API_ENDPOINTS.STUDENTS.READMIT(activeStudentUuid);
       await apiClient.post(endpoint, { reason: lifecycleReason.trim() });
       setLifecycleConfirm(null);
       setLifecycleReason('');
       await Promise.all([loadStudentData(), loadStudentHistory(activeStudentUuid)]);
-      addNotification({
-        title:
-          lifecycleConfirm === 'withdraw'
-            ? isHindi
-              ? 'छात्र निकास दर्ज'
-              : 'Student Withdrawn'
-            : isHindi
-              ? 'छात्र पुनः प्रवेशित'
-              : 'Student Re-Admitted',
-        description: isHindi ? 'छात्र स्थिति अपडेट हो गई।' : 'Student lifecycle status updated.',
-        type: 'success',
-      });
+      if (action === 'withdraw') {
+        showRejectionModal({
+          title: isHindi ? 'छात्र निकास दर्ज हुआ' : 'Student Withdrawn',
+          description: isHindi ? 'छात्र को वापस लिया गया चिह्नित कर इतिहास में दर्ज किया गया।' : 'Student has been marked withdrawn and recorded in lifecycle history.',
+          details: [{ label: isHindi ? 'छात्र' : 'Student', value: activeStudent?.name || '—' }],
+        });
+      } else {
+        showCompletionModal({
+          title: isHindi ? 'छात्र पुनः प्रवेशित' : 'Student Re-Admitted',
+          description: isHindi ? 'छात्र को सक्रिय स्थिति में पुनः बहाल कर दिया गया है।' : 'Student has been restored to active enrollment.',
+          details: [{ label: isHindi ? 'छात्र' : 'Student', value: activeStudent?.name || '—' }],
+        });
+      }
     } catch (err) {
-      addNotification({
+      setLifecycleConfirm(null);
+      showErrorModal({
         title: isHindi ? 'कार्रवाई विफल' : 'Action Failed',
         description: err instanceof Error ? err.message : 'Unable to update student lifecycle status.',
-        type: 'error',
       });
     } finally {
       setLifecycleBusy(false);

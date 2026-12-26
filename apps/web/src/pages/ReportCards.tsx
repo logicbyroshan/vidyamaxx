@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import {
-  VFAvatar,
   VFBadge,
   VFButton,
   VFCheckbox,
@@ -15,6 +14,7 @@ import {
   VFInput,
   VFPageContainer,
   VFPageToolbar,
+  VFPersonPhoto,
   VFSelect,
   VFTable,
   VFTableBody,
@@ -562,12 +562,14 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
     {
       header: tr('Photo', 'फ़ोटो'),
       accessorKey: 'avatar_url',
+      width: '64px',
+      align: 'center' as const,
       sortable: false,
       cell: (r: ReportCardRecord) => (
-        <VFAvatar
+        <VFPersonPhoto
           src={r.avatar_url || undefined}
-          fallback={r.full_name}
-          className="h-9 w-8 rounded-[4px] border border-border bg-slate-100 text-[10px] font-bold shrink-0"
+          name={r.full_name}
+          size="sm"
         />
       ),
     },

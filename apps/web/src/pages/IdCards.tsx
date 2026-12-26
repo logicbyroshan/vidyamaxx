@@ -10,6 +10,7 @@ import {
   VFInput,
   VFPageContainer,
   VFPageToolbar,
+  VFPersonPhoto,
   VFSelect,
   VFTabs,
 } from '@vidyafloww/ui';
@@ -373,12 +374,14 @@ export default function IdCards() {
     {
       header: tr('Photo', 'फ़ोटो'),
       accessorKey: 'avatar_url',
+      width: '64px',
+      align: 'center' as const,
       sortable: false,
       cell: (r: AdarshIdCardRecord) => (
-        <VFAvatar
+        <VFPersonPhoto
           src={r.avatar_url || undefined}
-          fallback={r.full_name}
-          className="h-11 w-9 rounded-[4px] border border-border bg-slate-100 text-[11px] font-bold shrink-0"
+          name={r.full_name}
+          size="sm"
         />
       ),
     },

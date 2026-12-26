@@ -27,6 +27,7 @@ import {
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
+import { showErrorModal, showRejectionModal } from '../lib/actionModal';
 
 export const Route = createFileRoute('/settings')({
   component: SchoolAdministrationPage,
@@ -285,16 +286,19 @@ function SchoolAdministrationPage() {
       await apiClient.delete(`/schools/branches/${target.id}/`);
       setCampuses((prev) => prev.filter((c) => c.id !== target.id));
       setPendingDeleteCampusCode(null);
-      addNotification({
-        title: isHindi ? 'ब्रांच डिलीट हुई' : 'Branch Removed',
-        description: `Campus branch [${code}] deleted.`,
-        type: 'warning',
+      showRejectionModal({
+        title: isHindi ? 'ब्रांच हटा दी गई' : 'Branch Removed',
+        description: isHindi ? 'चयनित कैंपस ब्रांच सफलतापूर्वक हटा दी गई।' : 'The campus branch has been removed from this school.',
+        details: [
+          { label: isHindi ? 'ब्रांच कोड' : 'Branch Code', value: code, mono: true },
+          { label: isHindi ? 'नाम' : 'Name', value: target.name },
+        ],
       });
     } catch (err) {
-      addNotification({
-        title: 'Cannot Remove Branch',
+      setPendingDeleteCampusCode(null);
+      showErrorModal({
+        title: isHindi ? 'ब्रांच हटाना अस्वीकृत' : 'Cannot Remove Branch',
         description: err instanceof Error ? err.message : 'Delete failed.',
-        type: 'error',
       });
     } finally {
       setIsDeletingCampus(false);
