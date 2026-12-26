@@ -56,23 +56,33 @@ export default function ModuleControl() {
     setDraftDisabled(savedDisabled ?? []);
   }, [savedDisabled]);
 
-  const groups = useMemo(() => {
-    const q = search.trim().toLowerCase();
+  const moduleGroups = useMemo(() => {
+    const seen = new Set(NAVIGATION_GROUPS.flatMap((group) => group.items.map((item) => item.id)));
     return NAVIGATION_GROUPS.map((group) => ({
       ...group,
-      items: group.items.filter((item) => {
-        if (!q) return true;
-        return t(item.labelKey).toLowerCase().includes(q) || item.id.toLowerCase().includes(q);
+      items: group.items.flatMap((item) => {
+        const children = (item.children ?? []).flatMap((child) => {
+          if (!child.moduleId || seen.has(child.moduleId)) return [];
+          seen.add(child.moduleId);
+          return [{ id: child.moduleId, label: lang === 'hi' ? child.labelHi : child.labelEn, icon: child.icon }];
+        });
+        return [{ id: item.id, label: t(item.labelKey), icon: item.icon }, ...children];
       }),
-    })).filter((g) => g.items.length > 0);
-  }, [search, t]);
+    }));
+  }, [lang, t]);
+
+  const query = search.trim().toLowerCase();
+  const groups = moduleGroups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => item.label.toLowerCase().includes(query) || item.id.includes(query)),
+  })).filter((group) => group.items.length > 0);
 
   const configurableIds = useMemo(
     () =>
-      NAVIGATION_GROUPS.flatMap((g) => g.items)
+      moduleGroups.flatMap((g) => g.items)
         .filter((i) => settings?.included.includes(i.id))
         .map((i) => i.id),
-    [settings],
+    [moduleGroups, settings],
   );
 
   const totalConfigurable = configurableIds.length;
@@ -211,7 +221,7 @@ export default function ModuleControl() {
                     )}
                   >
                     <VFCheckbox
-                      label={t(item.labelKey)}
+                      label={item.label}
                       checked={checked}
                       disabled={locked || !canManage || saving}
                       onChange={() => toggleModule(item.id)}

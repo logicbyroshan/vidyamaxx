@@ -1,13 +1,22 @@
 import { useSchoolDisabledModules } from '../lib/schoolModules';
 import * as React from 'react';
-import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
+import { Navigate, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { portalRedirect } from './portalRouting';
+import { isMergedModulePath, mergedModuleForView, MERGED_MODULE_VIEWS } from '../lib/mergedModuleViews';
 import { Header } from './Header';
 import { CommandPalette } from './CommandPalette';
 import { GlobalActionModalHost } from './GlobalActionModalHost';
 import { ToastContainer } from './ToastContainer';
+
+const mergedViews = {
+  '/id-cards': React.lazy(() => import('../pages/IdCards')),
+  '/leave': React.lazy(() => import('../pages/Leave')),
+  '/payroll': React.lazy(() => import('../pages/Payroll')),
+  '/scheduler': React.lazy(() => import('../pages/Scheduler')),
+  '/report-cards': React.lazy(() => import('../pages/ReportCards')),
+};
 import {
   useGlobalStore,
   getEffectiveUserRoles,
@@ -391,9 +400,15 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const destination = isFullScreenPage || authStatus === 'authenticated'
+  const legacyRoute = isMergedModulePath(location.pathname) ? MERGED_MODULE_VIEWS[location.pathname] : null;
+  const selectedModule = mergedModuleForView(location.pathname, new URLSearchParams(location.searchStr).get('view'));
+  const MergedView = selectedModule ? mergedViews[selectedModule] : undefined;
+  const redirectOrigin = !legacyRoute && (isFullScreenPage || authStatus === 'authenticated')
     ? portalRedirect(import.meta.env.VITE_API_URL, window.location.origin, isFullScreenPage, activeUserType, location.pathname)
     : null;
+  const destination = redirectOrigin && selectedModule && new URL(redirectOrigin).pathname === location.pathname
+    ? redirectOrigin + location.searchStr
+    : redirectOrigin;
   React.useEffect(() => {
     if (destination) window.location.replace(destination);
   }, [destination]);
@@ -420,7 +435,8 @@ export function AppShell() {
     );
   }
 
-  const routeSegment = location.pathname.split('/').filter(Boolean)[0] ?? 'dashboard';
+  const permissionPath = selectedModule ?? location.pathname;
+  const routeSegment = permissionPath.split('/').filter(Boolean)[0] ?? 'dashboard';
   const applyTeacherModuleFilter =
     effectiveRoles.includes(ROLES.TEACHER) &&
     !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
@@ -435,7 +451,7 @@ export function AppShell() {
   const hasRouteAccess =
     !disabledModules.includes(routeSegment) &&
     teacherModuleAllowed &&
-    canAccessRouteForRoles(location.pathname, effectiveRoles, responsibilities);
+    canAccessRouteForRoles(permissionPath, effectiveRoles, responsibilities);
 
   return (
     <div className="w-full bg-background min-h-screen">
@@ -476,7 +492,13 @@ export function AppShell() {
                     transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                     className="w-full flex-1 flex flex-col h-full min-h-0 overflow-hidden"
                   >
-                    <Outlet />
+                    {legacyRoute ? (
+                      <Navigate to={legacyRoute.route} search={{ view: legacyRoute.view } as never} replace />
+                    ) : MergedView ? (
+                      <React.Suspense fallback={<RefreshCw className="m-auto h-5 w-5 animate-spin" />}>
+                        <MergedView />
+                      </React.Suspense>
+                    ) : <Outlet />}
                   </motion.div>
                 </AnimatePresence>
               )}

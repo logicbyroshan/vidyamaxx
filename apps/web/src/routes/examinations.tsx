@@ -30,7 +30,7 @@ function ExaminationsRoute() {
     <Examinations
       activeView={activeView}
       onNavigateView={(view) => navigate({ to: '/examinations', search: { view } as never })}
-      onOpenReportCards={() => navigate({ to: '/report-cards' })}
+      onOpenReportCards={() => navigate({ to: '/examinations', search: { view: 'report-cards' } as never })}
     />
   );
 }
