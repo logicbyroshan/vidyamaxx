@@ -39,6 +39,7 @@ from .serializers import (
 from .services import (
     create_razorpay_test_order,
     create_sandbox_payment_order,
+    get_payment_provider_status,
     process_razorpay_test_refund,
     process_sandbox_refund,
     process_signed_webhook_failure,
@@ -106,6 +107,7 @@ class PaymentOrderListCreateView(APIView):
                 "success": True,
                 "sandbox_mode": sandbox_enabled(),
                 "razorpay_test_mode": razorpay_test_mode_enabled(),
+                "provider_readiness": get_payment_provider_status(),
                 "data": orders_data,
                 "results": orders_data,
                 "orders": orders_data,
@@ -342,6 +344,7 @@ class PaymentReconciliationSummaryView(APIView):
                 "success": True,
                 "sandbox_mode": sandbox_enabled(),
                 "razorpay_test_mode": razorpay_test_mode_enabled(),
+                "provider_readiness": get_payment_provider_status(),
                 "data": summary,
                 **summary,
             }
@@ -676,3 +679,19 @@ class PaymentGatewayWebhookView(APIView):
             code="UNSUPPORTED_WEBHOOK_EVENT",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+
+
+class PaymentProviderStatusView(APIView):
+    """
+    Non-secret payment sandbox vs Razorpay Test Mode readiness endpoint.
+    """
+
+    work_division = WorkDivision.FEES_FINANCE
+    permission_classes = [HasWorkDivisionAccess]
+    serializer_class = CreatePaymentOrderSerializer
+
+    @extend_schema(operation_id="v1_integrations_payment_provider_status")
+    def get(self, request):
+        resolve_user_tenant_context(request, require_school=True)
+        payload = get_payment_provider_status()
+        return Response({"success": True, **payload, "data": payload})
