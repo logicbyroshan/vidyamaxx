@@ -398,12 +398,12 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
             />
           </div>
           {activeCycle && (
-            <VFBadge variant="outline" className="font-mono text-[11px]">
+            <VFBadge variant="outline" className="h-8 inline-flex items-center px-2.5 font-mono text-[11px]">
               {activeCycle.start_date} – {activeCycle.end_date}
             </VFBadge>
           )}
         </div>
-        <VFButton size="sm" variant="outline" disabled={rows.length === 0} leftIcon={<Printer className="h-3.5 w-3.5" />} onClick={handlePrint}>
+        <VFButton size="sm" variant="outline" className="h-8" disabled={rows.length === 0} leftIcon={<Printer className="h-3.5 w-3.5" />} onClick={handlePrint}>
           {hi ? 'डेट-शीट प्रिंट' : 'Print Date-sheet'}
         </VFButton>
       </VFPageToolbar>
@@ -781,7 +781,7 @@ export function ExamResultAnalyticsView({
             }
           />
         </div>
-        <VFBadge variant="outline" className="font-mono text-[11px]">
+        <VFBadge variant="outline" className="h-8 inline-flex items-center px-2.5 font-mono text-[11px]">
           {marks.length} {hi ? 'अंक प्रविष्टियाँ' : 'mark entries'}
         </VFBadge>
       </VFPageToolbar>
