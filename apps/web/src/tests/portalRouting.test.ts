@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { moduleHosts, portalRedirect } from '../layouts/portalRouting';
+import { moduleHosts, portalRedirect, preservePortalView } from '../layouts/portalRouting';
 import { canAccessRoute } from '@vidyafloww/constants';
 
 const api = 'https://api.vidyafloww.com/api/v1';
@@ -37,4 +37,23 @@ it('keeps local builds isolated and rejects unknown roles', () => {
   expect(portalRedirect(api, main + '.invalid', false, 'TEACHER')).toBeNull();
   expect(portalRedirect(api, main, false, 'UNKNOWN')).toBe(main + '/login');
   expect(portalRedirect(api, main, true)).toBeNull();
+});
+
+it('preserves the selected subview when entering a module host and drops unrelated parameters', () => {
+  const destination = portalRedirect(api, 'https://school.vidyafloww.com', false, 'SCHOOL_ADMIN', '/finance');
+  expect(destination).toBe('https://pay.vidyafloww.com/finance');
+  expect(preservePortalView(destination!, '/finance', '?view=collection&unexpected=example')).toBe(
+    'https://pay.vidyafloww.com/finance?view=collection',
+  );
+  expect(preservePortalView(main + '/login', '/finance', '?view=collection')).toBe(main + '/login');
+});
+
+it('keeps a student or staff profile link when leaving a module host', () => {
+  const profileId = '00000000-0000-4000-8000-000000000001';
+  for (const directory of ['students', 'teachers']) {
+    const path = `/${directory}/${profileId}`;
+    expect(portalRedirect(api, 'https://pay.vidyafloww.com', false, 'SCHOOL_ADMIN', path)).toBe(
+      `https://school.vidyafloww.com${path}`,
+    );
+  }
 });
