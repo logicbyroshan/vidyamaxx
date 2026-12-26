@@ -29,6 +29,19 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { PaperDesigner } from '../components/examinations/PaperDesigner';
 import { ExamSeatingWorkspace, useSeatingAccess } from '../components/examinations/ExamSeatingWorkspace';
+import {
+  ExamGradingConfigView,
+  ExamReportsView,
+  ExamResultAnalyticsView,
+  ExamsOverviewView,
+  ExamTimetableView,
+} from '../components/examinations/ExamSubViews';
+import {
+  computeGradeFromBands,
+  loadGradeBands,
+  type ExamView,
+  type GradeBand,
+} from '../components/examinations/gradingConfig';
 
 type StudentRow = {
   id: string;
@@ -97,21 +110,15 @@ function makeSubjectCode(name: string): string {
   return `SUB-${clean || 'GEN'}`;
 }
 
-function computeGrade(total: number, maxTotal: number, isAbsent: boolean): string {
-  if (isAbsent) return 'AB';
-  if (maxTotal <= 0) return '—';
-  const pct = (total / maxTotal) * 100;
-  if (pct >= 91) return 'A1';
-  if (pct >= 81) return 'A2';
-  if (pct >= 71) return 'B1';
-  if (pct >= 61) return 'B2';
-  if (pct >= 51) return 'C1';
-  if (pct >= 41) return 'C2';
-  if (pct >= 33) return 'D';
-  return 'E';
-}
-
-export default function Examinations() {
+export default function Examinations({
+  activeView: controlledView,
+  onNavigateView,
+  onOpenReportCards,
+}: {
+  activeView?: ExamView;
+  onNavigateView?: (view: ExamView) => void;
+  onOpenReportCards?: () => void;
+} = {}) {
   const { lang } = useTranslation();
   const membership = useGlobalStore((s) => s.activeMembership);
   const branch = useGlobalStore((s) => s.activeBranchId);
@@ -140,65 +147,142 @@ export default function Examinations() {
         membership.id,
         branch,
       ])}
+      controlledView={controlledView}
+      onNavigateView={onNavigateView}
+      onOpenReportCards={onOpenReportCards}
     />
   );
 }
 
-function ExaminationsWorkspace() {
+function ExaminationsWorkspace({
+  controlledView,
+  onNavigateView,
+  onOpenReportCards,
+}: {
+  controlledView?: ExamView;
+  onNavigateView?: (view: ExamView) => void;
+  onOpenReportCards?: () => void;
+}) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
-  const [activeTab, setActiveTab] = useState<'paper' | 'marks' | 'seating'>('paper');
-  const canViewSeating = useSeatingAccess();
-  const tabItems = [
-    {
-      id: 'paper',
-      label: t('Paper Format & Designer', 'पेपर फ़ॉर्मेट और डिज़ाइनर'),
-      icon: <FileText className="h-3.5 w-3.5" />,
-    },
-    {
-      id: 'marks',
-      label: t('Marks Entry', 'अंक प्रविष्टि'),
-      icon: <ClipboardEdit className="h-3.5 w-3.5" />,
-    },
-    {
-      id: 'seating',
-      label: t('Seating Plans', 'बैठक योजनाएँ'),
-      icon: <LayoutGrid className="h-3.5 w-3.5" />,
-    },
-  ] as const;
+  const scope = useGlobalStore((s) => s.activeMembership);
+  const branch = useGlobalStore((s) => s.activeBranchId);
 
-  const tabs = (
+  const [localView, setLocalView] = useState<ExamView>('overview');
+  const activeView: ExamView = controlledView ?? localView;
+  const navigateExamView = (view: ExamView) => {
+    if (onNavigateView) onNavigateView(view);
+    else setLocalView(view);
+  };
+
+  const [configSubTab, setConfigSubTab] = useState<'cycles' | 'paper' | 'seating'>('cycles');
+  const [gradeBands, setGradeBands] = useState<GradeBand[]>(() => loadGradeBands(scope?.school_id));
+  const canViewSeating = useSeatingAccess();
+
+  const cyclesQuery = useQuery({
+    queryKey: [base, scope?.tenant_id, scope?.school_id, scope?.id, branch],
+    gcTime: 0,
+    enabled: Boolean(scope?.school_id),
+    queryFn: async ({ signal }) =>
+      extractApiList<ExamCycleRow>(await apiClient.get(base + listPath, { signal })),
+  });
+  const cycles = cyclesQuery.data ?? [];
+
+  if (activeView === 'overview') {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <ExamsOverviewView
+          cycles={cycles}
+          isLoading={cyclesQuery.isLoading}
+          onNavigateView={navigateExamView}
+          onOpenReportCards={() => {
+            if (onOpenReportCards) onOpenReportCards();
+          }}
+        />
+      </VFPageContainer>
+    );
+  }
+
+  if (activeView === 'timetable') {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <ExamTimetableView cycles={cycles} />
+      </VFPageContainer>
+    );
+  }
+
+  if (activeView === 'grading') {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <ExamGradingConfigView onSaved={setGradeBands} />
+      </VFPageContainer>
+    );
+  }
+
+  if (activeView === 'analytics') {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <ExamResultAnalyticsView cycles={cycles} gradeBands={gradeBands} />
+      </VFPageContainer>
+    );
+  }
+
+  if (activeView === 'reports') {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <ExamReportsView cycles={cycles} gradeBands={gradeBands} />
+      </VFPageContainer>
+    );
+  }
+
+  if (activeView === 'marks') {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+          <MarksEntryWorkspace gradeBands={gradeBands} />
+        </div>
+      </VFPageContainer>
+    );
+  }
+
+  const configTabs = (
     <VFTabs
       variant="pills"
-      activeTabId={activeTab}
-      onTabChange={(id) => setActiveTab(id as 'paper' | 'marks' | 'seating')}
-      items={tabItems.filter((item) => item.id !== 'seating' || canViewSeating)}
+      activeTabId={configSubTab}
+      onTabChange={(id) => setConfigSubTab(id as 'cycles' | 'paper' | 'seating')}
+      items={[
+        { id: 'cycles', label: t('Exam Cycles', 'परीक्षा चक्र'), icon: <ClipboardEdit className="h-3.5 w-3.5" /> },
+        { id: 'paper', label: t('Paper Format & Designer', 'पेपर फ़ॉर्मेट और डिज़ाइनर'), icon: <FileText className="h-3.5 w-3.5" /> },
+        ...(canViewSeating
+          ? [{ id: 'seating', label: t('Seating Plans', 'बैठक योजनाएँ'), icon: <LayoutGrid className="h-3.5 w-3.5" /> }]
+          : []),
+      ]}
     />
   );
 
-  if (activeTab === 'seating' && canViewSeating) {
+  if (configSubTab === 'seating' && canViewSeating) {
     return (
       <VFPageContainer className="overflow-hidden">
-        <ExamSeatingWorkspace tabs={tabs} />
+        <ExamSeatingWorkspace tabs={configTabs} />
       </VFPageContainer>
     );
   }
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <VFPageToolbar>{tabs}</VFPageToolbar>
-      {activeTab === 'paper' ? (
+      <VFPageToolbar>{configTabs}</VFPageToolbar>
+      {configSubTab === 'paper' ? (
         <PaperDesigner />
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-          <MarksEntryWorkspace />
+          <MarksEntryWorkspace gradeBands={gradeBands} />
         </div>
       )}
     </VFPageContainer>
   );
 }
 
-function MarksEntryWorkspace() {
+function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const queryClient = useQueryClient();
@@ -507,7 +591,7 @@ function MarksEntryWorkspace() {
           );
         }
         const total = th + pr;
-        const grade = computeGrade(total, maxTotalNum, d.isAbsent);
+        const grade = computeGradeFromBands(total, maxTotalNum, d.isAbsent, gradeBands);
         await apiClient.post(base + 'marks/', {
           examination: currentCycle.id,
           student: stu.id,
@@ -802,7 +886,7 @@ function MarksEntryWorkspace() {
                     const prVal = entry.isAbsent ? 0 : Number(entry.practical || 0);
                     const hasAny = entry.isAbsent || entry.theory !== '' || entry.practical !== '';
                     const totalVal = thVal + prVal;
-                    const gradeVal = hasAny ? computeGrade(totalVal, maxTotalNum, entry.isAbsent) : '—';
+                    const gradeVal = hasAny ? computeGradeFromBands(totalVal, maxTotalNum, entry.isAbsent, gradeBands) : '—';
                     const isInvalid =
                       !entry.isAbsent &&
                       ((entry.theory !== '' && (thVal < 0 || thVal > maxThNum)) ||

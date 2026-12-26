@@ -163,7 +163,23 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'assessments',
     labelKey: 'navGroup.assessments',
     items: [
-      { id: 'examinations', labelKey: 'nav.examinations', route: '/examinations', icon: ClipboardCheck },
+      {
+        id: 'examinations',
+        labelKey: 'nav.examinations',
+        route: '/examinations',
+        icon: ClipboardCheck,
+        children: [
+          { id: 'exm-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/examinations', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'examinations' },
+          { id: 'exm-config', labelEn: 'Exam Config', labelHi: 'परीक्षा कॉन्फ़िग', route: '/examinations', search: { view: 'config' }, icon: SlidersHorizontal, moduleId: 'examinations' },
+          { id: 'exm-timetable', labelEn: 'Timetable', labelHi: 'समय-सारणी', route: '/examinations', search: { view: 'timetable' }, icon: Calendar, moduleId: 'examinations' },
+          { id: 'exm-marks', labelEn: 'Marks Entry', labelHi: 'अंक प्रविष्टि', route: '/examinations', search: { view: 'marks' }, icon: ListChecks, moduleId: 'examinations' },
+          { id: 'exm-grading', labelEn: 'Grading', labelHi: 'ग्रेडिंग', route: '/examinations', search: { view: 'grading' }, icon: Award, moduleId: 'examinations' },
+          { id: 'exm-report-cards', labelEn: 'Report Cards', labelHi: 'रिपोर्ट कार्ड', route: '/report-cards', icon: ClipboardList, moduleId: 'report-cards' },
+          { id: 'exm-analytics', labelEn: 'Analytics', labelHi: 'परिणाम विश्लेषण', route: '/examinations', search: { view: 'analytics' }, icon: BarChart3, moduleId: 'examinations' },
+          { id: 'exm-promotion', labelEn: 'Promotion', labelHi: 'पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students' },
+          { id: 'exm-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/examinations', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'examinations' },
+        ],
+      },
       { id: 'online-exams', labelKey: 'nav.online-exams', route: '/online-exams', icon: MonitorCheck },
       { id: 'scheduler', labelKey: 'nav.scheduler', route: '/scheduler', icon: CalendarRange },
     ],
@@ -319,7 +335,7 @@ export function Sidebar() {
   const isSubItemActive = (sub: NavSubItem) => {
     if (sub.search?.view) {
       if (location.pathname !== sub.route) return false;
-      if (sub.search.view === 'overview' && !currentView && (sub.route === '/attendance' || sub.route === '/finance')) return true;
+      if (sub.search.view === 'overview' && !currentView && (sub.route === '/attendance' || sub.route === '/finance' || sub.route === '/examinations')) return true;
       return currentView === sub.search.view;
     }
     if (sub.route === '/students' || sub.route === '/teachers') {
