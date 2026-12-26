@@ -26,7 +26,7 @@ export function VFTable({ className, containerClassName, maxHeight, style, ...pr
 }
 
 export function VFTableHead({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-slate-200/90 border-b border-border sticky top-0 z-10 backdrop-blur-md", className)} {...props} />;
+  return <thead className={cn("bg-slate-200 border-b-2 border-border sticky top-0 z-10", className)} {...props} />;
 }
 
 export function VFTableBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
@@ -81,11 +81,11 @@ export function VFTableHeaderCell({
     <th
       style={mergedStyle}
       className={cn(
-        "px-2.5 py-2 font-bold text-[11px] text-slate-800 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200/90 backdrop-blur-md",
+        "px-2.5 py-2 font-extrabold text-[11px] text-slate-950 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
-        sticky && "sticky top-0 z-10 border-b border-border shadow-2xs",
+        sticky && "sticky top-0 z-10 border-b-2 border-border shadow-2xs",
         className
       )}
       {...props}
@@ -305,10 +305,10 @@ export function VFDataTable<T extends Record<string, any>>({
   const hasToolbar = showSearch || showColumnToggle || Boolean(rightActions) || Boolean(leftActions);
 
   return (
-    <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-border rounded-[4px] shadow-sm overflow-hidden", className)}>
+    <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-border rounded-[4px] shadow-[0_2px_6px_rgba(15,23,42,0.08)] overflow-hidden", className)}>
       {/* Unified Table Header Command Toolbar */}
       {hasToolbar && (
-        <div className="p-3 border-b border-border bg-slate-100/90 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 shrink-0">
+        <div className="p-2.5 border-b border-border bg-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 shrink-0">
           {showSearch ? (
             <div className="relative max-w-md flex-1">
               <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 z-10 text-slate-700 pointer-events-none" />
@@ -389,7 +389,7 @@ export function VFDataTable<T extends Record<string, any>>({
           </div>
         ) : (
           <table className={cn("w-full min-w-full border-collapse text-left text-xs sm:text-sm table-auto", tableClassName)}>
-            <thead className="bg-card sticky top-0 z-10 border-b border-border shadow-2xs">
+            <thead className="bg-slate-200 sticky top-0 z-10 border-b-2 border-border shadow-2xs">
               <tr>
                 {activeColumns.map((col) => {
                   const key = String(col.accessorKey);
@@ -412,11 +412,11 @@ export function VFDataTable<T extends Record<string, any>>({
                       key={key}
                       style={colStyle}
                       className={cn(
-                        "px-2.5 sm:px-3 py-2 sm:py-2.5 font-bold text-[11px] sm:text-xs text-muted-foreground uppercase tracking-wider select-none whitespace-nowrap bg-card/95 backdrop-blur-md border-b border-border",
+                        "px-2.5 sm:px-3 py-2 font-extrabold text-[11px] sm:text-xs text-slate-950 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200 border-b-2 border-border",
                         colAlign === 'center' && "text-center",
                         colAlign === 'right' && "text-right",
                         colAlign === 'left' && "text-left",
-                        isSortable && "cursor-pointer hover:bg-muted/60 transition-colors",
+                        isSortable && "cursor-pointer hover:bg-slate-300/70 transition-colors",
                         col.headerClassName
                       )}
                       onClick={() => {
@@ -461,8 +461,8 @@ export function VFDataTable<T extends Record<string, any>>({
                       : undefined
                   }
                   className={cn(
-                    "transition-colors focus-within:bg-orange-50/75 outline-none",
-                    onRowClick ? "cursor-pointer hover:bg-orange-50/75" : "hover:bg-muted/30"
+                    "bg-white even:bg-slate-50/90 transition-colors focus-within:bg-orange-50/80 outline-none",
+                    onRowClick ? "cursor-pointer hover:bg-orange-50/80" : "hover:bg-slate-100/80"
                   )}
                 >
                   {activeColumns.map((col) => {

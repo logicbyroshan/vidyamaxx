@@ -14,25 +14,25 @@ export interface VFStatCardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const ACCENT_CARD_STYLES: Record<string, string> = {
-  blue: "bg-gradient-to-br from-white via-blue-50 to-blue-100/90 border-blue-400 hover:border-blue-600",
-  emerald: "bg-gradient-to-br from-white via-emerald-50 to-emerald-100/90 border-emerald-400 hover:border-emerald-600",
-  amber: "bg-gradient-to-br from-white via-amber-50 to-amber-100/90 border-amber-400 hover:border-amber-600",
-  purple: "bg-gradient-to-br from-white via-purple-50 to-purple-100/90 border-purple-400 hover:border-purple-600",
-  rose: "bg-gradient-to-br from-white via-rose-50 to-rose-100/90 border-rose-400 hover:border-rose-600",
-  cyan: "bg-gradient-to-br from-white via-cyan-50 to-cyan-100/90 border-cyan-400 hover:border-cyan-600",
-  indigo: "bg-gradient-to-br from-white via-indigo-50 to-indigo-100/90 border-indigo-400 hover:border-indigo-600",
-  primary: "bg-gradient-to-br from-white via-orange-50 to-orange-100/90 border-orange-400 hover:border-orange-600",
+  blue: "bg-gradient-to-br from-white via-blue-50 to-blue-100 border-blue-500 hover:border-blue-700",
+  emerald: "bg-gradient-to-br from-white via-emerald-50 to-emerald-100 border-emerald-500 hover:border-emerald-700",
+  amber: "bg-gradient-to-br from-white via-amber-50 to-amber-100 border-amber-500 hover:border-amber-700",
+  purple: "bg-gradient-to-br from-white via-purple-50 to-purple-100 border-purple-500 hover:border-purple-700",
+  rose: "bg-gradient-to-br from-white via-rose-50 to-rose-100 border-rose-500 hover:border-rose-700",
+  cyan: "bg-gradient-to-br from-white via-cyan-50 to-cyan-100 border-cyan-500 hover:border-cyan-700",
+  indigo: "bg-gradient-to-br from-white via-indigo-50 to-indigo-100 border-indigo-500 hover:border-indigo-700",
+  primary: "bg-gradient-to-br from-white via-orange-50 to-orange-100 border-orange-500 hover:border-orange-700",
 };
 
 const ACCENT_ICON_STYLES: Record<string, string> = {
-  blue: "bg-blue-700 text-white border border-blue-900 shadow-xs",
-  emerald: "bg-emerald-700 text-white border border-emerald-900 shadow-xs",
-  amber: "bg-amber-700 text-white border border-amber-900 shadow-xs",
-  purple: "bg-purple-700 text-white border border-purple-900 shadow-xs",
-  rose: "bg-rose-700 text-white border border-rose-900 shadow-xs",
-  cyan: "bg-cyan-700 text-white border border-cyan-900 shadow-xs",
-  indigo: "bg-indigo-700 text-white border border-indigo-900 shadow-xs",
-  primary: "bg-orange-700 text-white border border-orange-900 shadow-xs",
+  blue: "bg-blue-700 text-white border border-blue-950 shadow-xs",
+  emerald: "bg-emerald-700 text-white border border-emerald-950 shadow-xs",
+  amber: "bg-amber-700 text-white border border-amber-950 shadow-xs",
+  purple: "bg-purple-700 text-white border border-purple-950 shadow-xs",
+  rose: "bg-rose-700 text-white border border-rose-950 shadow-xs",
+  cyan: "bg-cyan-700 text-white border border-cyan-950 shadow-xs",
+  indigo: "bg-indigo-700 text-white border border-indigo-950 shadow-xs",
+  primary: "bg-orange-700 text-white border border-orange-950 shadow-xs",
 };
 
 export function VFStatCard({
@@ -50,16 +50,16 @@ export function VFStatCard({
 }: VFStatCardProps) {
   const cardSurface = accentColor !== 'none' && accentColor
     ? (ACCENT_CARD_STYLES[accentColor] || ACCENT_CARD_STYLES.primary)
-    : "bg-gradient-to-br from-white via-slate-50 to-slate-200/80 border-border hover:border-slate-600";
+    : "bg-gradient-to-br from-white via-slate-50 to-slate-100 border-border hover:border-slate-700";
 
   const iconAccent = accentColor !== 'none' && accentColor
     ? (ACCENT_ICON_STYLES[accentColor] || ACCENT_ICON_STYLES.primary)
-    : "bg-slate-800 text-white border border-slate-950 shadow-xs";
+    : "bg-slate-900 text-white border border-slate-950 shadow-xs";
 
   return (
     <div
       className={cn(
-        "rounded-[4px] border px-3 py-2 min-h-[66px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-colors duration-150 group min-w-0 shadow-sm",
+        "rounded-[4px] border px-3 py-2 min-h-[66px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-colors duration-150 group min-w-0 shadow-[0_2px_6px_rgba(15,23,42,0.08)]",
         cardSurface,
         className
       )}

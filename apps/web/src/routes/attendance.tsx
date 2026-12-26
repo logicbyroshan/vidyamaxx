@@ -918,8 +918,8 @@ function AttendancePage() {
                 className={cn(
                   'flex-1 h-6 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
                   r.status === 'Present'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : 'text-slate-700 hover:text-slate-950 hover:bg-white'
                 )}
                 title={t('action.markPresent')}
               >

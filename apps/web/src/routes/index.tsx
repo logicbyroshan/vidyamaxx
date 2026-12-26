@@ -177,7 +177,7 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="truncate">{isHindi ? 'नोटिफिकेशन्स' : 'Notifications'}</span>
             {unreadNotifCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-[3px] bg-primary/15 border border-primary/30 text-primary text-[10px] font-bold font-mono leading-none shrink-0">
+              <span className="px-1.5 py-0.5 rounded-[3px] bg-orange-100 border border-orange-500 text-orange-950 text-[10px] font-bold font-mono leading-none shrink-0">
                 {unreadNotifCount}
               </span>
             )}
