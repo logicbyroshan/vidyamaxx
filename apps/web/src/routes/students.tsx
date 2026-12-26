@@ -1,6 +1,13 @@
 import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { StudentsOverviewView } from '../components/students/StudentsOverviewView';
+import {
+  StudentClassSectionView,
+  StudentDocumentsView,
+  StudentPromotionView,
+  StudentReportsView,
+  StudentTransferView,
+} from '../components/students/StudentSubViews';
 import { AccessDelegationDrawer } from '../components/permissions/AccessDelegationDrawer';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
@@ -1532,21 +1539,31 @@ function StudentsPage() {
   ];
 
   const location = useLocation();
-  const isOverview = React.useMemo(() => {
+  const activeStudentView = React.useMemo(() => {
     try {
-      return new URLSearchParams(location.searchStr || '').get('view') === 'overview';
+      return new URLSearchParams(location.searchStr || '').get('view') || 'profile';
     } catch {
-      return false;
+      return 'profile';
     }
   }, [location.searchStr]);
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {isOverview ? (
+      {activeStudentView === 'overview' ? (
         <StudentsOverviewView
           students={currentEnrolledList}
           onOpenRoster={() => navigate({ to: '/students' })}
         />
+      ) : activeStudentView === 'classes' ? (
+        <StudentClassSectionView students={currentEnrolledList} />
+      ) : activeStudentView === 'promotion' ? (
+        <StudentPromotionView students={currentEnrolledList} onPromoted={() => void loadStudents()} />
+      ) : activeStudentView === 'transfer' ? (
+        <StudentTransferView students={currentEnrolledList} onUpdated={() => void loadStudents()} />
+      ) : activeStudentView === 'documents' ? (
+        <StudentDocumentsView students={currentEnrolledList} />
+      ) : activeStudentView === 'reports' ? (
+        <StudentReportsView students={currentEnrolledList} />
       ) : (
         <>
       {/* Main Clean Enrolled Students Master Table */}
