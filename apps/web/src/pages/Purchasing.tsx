@@ -117,7 +117,7 @@ export default function Purchasing() {
   const currentTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : defaultTab;
 
   return (
-    <div key={scope} className="flex flex-col flex-1 h-full min-h-0 overflow-hidden bg-background">
+    <div key={scope} className="flex flex-col flex-1 h-full min-h-0 overflow-hidden bg-[#1B263B]">
       <VFTabs
         variant="top-bar"
         className="shrink-0"

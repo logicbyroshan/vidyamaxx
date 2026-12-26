@@ -597,7 +597,7 @@ export const VFSwitch = React.forwardRef<HTMLInputElement, VFSwitchProps>(
             >
               <div
                 className={cn(
-                  "w-3 h-3 bg-background rounded-full absolute top-[2px] left-[2px] shadow-xs transition-transform duration-150",
+                  "w-3 h-3 bg-white rounded-full absolute top-[2px] left-[2px] shadow-xs transition-transform duration-150",
                   checked && "translate-x-3.5 bg-primary-foreground"
                 )}
               />

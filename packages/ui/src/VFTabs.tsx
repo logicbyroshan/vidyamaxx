@@ -121,7 +121,7 @@ export function VFTabs({
 
   if (variant === 'top-bar') {
     return (
-      <div className={cn("flex flex-col w-full bg-background", className)} {...props}>
+      <div className={cn("flex flex-col w-full bg-transparent", className)} {...props}>
         {/* Top Sub-Navigation Header - Clean open tabs without outer enclosing box */}
         <div className="w-full border-b border-border bg-white px-3 flex items-center justify-between shrink-0 sticky top-0 z-20 h-[40px] shadow-2xs">
           <div

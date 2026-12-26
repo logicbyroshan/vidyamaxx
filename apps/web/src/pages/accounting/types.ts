@@ -69,7 +69,7 @@ export type BalanceSheetResponse = {
 export const ACCOUNTING_BASE_URL = '/api/v1/accounting/';
 
 export const ACCOUNTING_INPUT_CLASS =
-  'h-9 w-full rounded-[4px] border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
+  'h-9 w-full rounded-[4px] border border-border bg-white px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
 
 export function formatAccountingInr(value: string | number, lang: string = 'en'): string {
   const num = typeof value === 'number' ? value : Number(value || 0);
