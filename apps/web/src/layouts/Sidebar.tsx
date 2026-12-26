@@ -201,7 +201,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         ],
       },
       { id: 'online-exams', labelKey: 'nav.online-exams', route: '/online-exams', icon: MonitorCheck },
-      { id: 'scheduler', labelKey: 'nav.scheduler', route: '/scheduler', icon: CalendarRange },
     ],
   },
   {
@@ -218,7 +217,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     labelKey: 'navGroup.documents',
     items: [
       { id: 'certificates', labelKey: 'nav.certificates', route: '/certificates', icon: Award },
-      { id: 'report-cards', labelKey: 'nav.report-cards', route: '/report-cards', icon: ClipboardList },
       { id: 'forms', labelKey: 'nav.forms', route: '/forms', icon: ListPlus },
     ],
   },
