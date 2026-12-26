@@ -40,6 +40,7 @@ from .models import (
     StudentLifecycleEvent,
 )
 from .serializers import (
+    BulkAssignSectionSerializer,
     GuardianSerializer,
     GuardianWriteSerializer,
     LifecycleActionSerializer,
@@ -52,6 +53,7 @@ from .serializers import (
 )
 from .services import (
     add_student_history_event,
+    assign_students_to_section,
     change_student_lifecycle_status,
     create_student_with_enrollment,
     promote_student_to_session,
@@ -247,6 +249,53 @@ class StudentDetailView(APIView):
         student = self._get_student(request, pk, membership)
         student.soft_delete(by_user_id=membership.user_id)
         return Response({"success": True, "data": {"id": str(pk), "deleted": True}}, status=status.HTTP_200_OK)
+
+
+class StudentAssignSectionView(APIView):
+    work_division = WorkDivision.STUDENTS
+    serializer_class = BulkAssignSectionSerializer
+    permission_classes = [HasWorkDivisionAccess]
+
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        serializer = BulkAssignSectionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+
+        target_class = get_object_or_404(
+            GradeClass.objects.for_school(request.school.id).for_branch(branch_id),
+            id=d["target_grade_class_id"],
+        )
+        target_sec = (
+            get_object_or_404(
+                Section.objects.for_school(request.school.id).for_branch(branch_id),
+                id=d["target_section_id"],
+            )
+            if d.get("target_section_id")
+            else None
+        )
+
+        unique_ids = list(dict.fromkeys(d["student_ids"]))
+        qs = _scope_students_for_membership(
+            Student.objects.for_school(request.school.id).for_branch(branch_id),
+            request,
+            membership,
+        ).filter(id__in=unique_ids)
+        students = list(qs)
+        if len(students) != len(unique_ids):
+            raise ForbiddenActionError(
+                message="One or more selected students are outside your scope or do not exist."
+            )
+
+        result = assign_students_to_section(
+            students=students,
+            target_grade_class=target_class,
+            target_section=target_sec,
+            reason=d.get("reason", ""),
+            actor_membership=membership,
+        )
+        return Response({"success": True, "data": result}, status=status.HTTP_200_OK)
 
 
 class StudentPromoteView(APIView):

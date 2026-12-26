@@ -77,6 +77,8 @@ export const API_ENDPOINTS = {
     SESSIONS: `${V1}/academics/sessions/`,
     CLASSES: `${V1}/academics/classes/`,
     CLASS_DETAIL: (id: string) => `${V1}/academics/classes/${id}/`,
+    SECTIONS: `${V1}/academics/sections/`,
+    SECTION_DETAIL: (id: string) => `${V1}/academics/sections/${id}/`,
     CLASS_SUBJECTS: `${V1}/academics/class-subjects/`,
     MILESTONES: `${V1}/academics/milestones/`,
   },
@@ -91,6 +93,7 @@ export const API_ENDPOINTS = {
   STUDENTS: {
     LIST: `${V1}/students/`,
     DETAIL: (id: string) => `${V1}/students/${id}/`,
+    ASSIGN_SECTION: `${V1}/students/assign-section/`,
     PROMOTE: (id: string) => `${V1}/students/${id}/promote/`,
     WITHDRAW: (id: string) => `${V1}/students/${id}/withdraw/`,
     READMIT: (id: string) => `${V1}/students/${id}/readmit/`,

@@ -246,6 +246,120 @@ def promote_student_to_session(
 
 
 @transaction.atomic
+def assign_students_to_section(
+    *,
+    students: list[Student],
+    target_grade_class: GradeClass,
+    target_section: Section | None,
+    reason: str = "",
+    actor_membership=None,
+) -> dict:
+    """
+    Reassigns one or more students to a target class and section within the same school,
+    syncing both the Student snapshot and active StudentEnrollment row and logging a lifecycle event.
+    """
+    if target_section and target_section.grade_class_id != target_grade_class.id:
+        raise VidyaFlowError(
+            message=f"Section '{target_section.name}' does not belong to {target_grade_class.name}.",
+            code="SECTION_CLASS_MISMATCH",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    new_label = (
+        f"{target_grade_class.numeric_grade}-{target_section.name}"
+        if target_section
+        else target_grade_class.name
+    )
+    actor_user_id = actor_membership.user_id if actor_membership else None
+    updated_ids: list[str] = []
+    skipped_ids: list[str] = []
+
+    for student in students:
+        if student.school_id != target_grade_class.school_id:
+            raise VidyaFlowError(
+                message="Target class belongs to a different school.",
+                code="CROSS_SCHOOL_ASSIGNMENT_FORBIDDEN",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
+        if (
+            student.current_grade_class_id == target_grade_class.id
+            and student.current_section_id == (target_section.id if target_section else None)
+            and student.class_section_label == new_label
+        ):
+            skipped_ids.append(str(student.id))
+            continue
+
+        old_label = student.class_section_label
+        student.current_grade_class = target_grade_class
+        student.current_section = target_section
+        student.class_section_label = new_label
+        student.updated_by_id = actor_user_id
+        student.save(
+            update_fields=[
+                "current_grade_class",
+                "current_section",
+                "class_section_label",
+                "updated_by_id",
+                "updated_at",
+            ]
+        )
+
+        active_enrollment = (
+            StudentEnrollment.objects.filter(
+                student=student,
+                enrollment_status=StudentEnrollment.EnrollmentStatus.ACTIVE,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        if active_enrollment:
+            active_enrollment.grade_class = target_grade_class
+            active_enrollment.section = target_section
+            active_enrollment.updated_by_id = actor_user_id
+            active_enrollment.save(update_fields=["grade_class", "section", "updated_by_id", "updated_at"])
+
+        StudentLifecycleEvent.objects.create(
+            school=student.school,
+            branch=student.branch,
+            created_by_id=actor_user_id,
+            student=student,
+            event_type=StudentLifecycleEvent.EventType.TRANSFERRED,
+            from_class_label=old_label,
+            to_class_label=new_label,
+            reason=reason.strip() or f"Moved from {old_label} to {new_label}",
+        )
+        updated_ids.append(str(student.id))
+
+    if updated_ids:
+        record_audit_event(
+            school_id=target_grade_class.school_id,
+            tenant_id=target_grade_class.school.tenant_id,
+            actor_user_id=actor_user_id,
+            actor_name=actor_membership.user.full_name if actor_membership else "System",
+            actor_role_label=actor_membership.user_type if actor_membership else "SYSTEM",
+            category="Students",
+            action="STUDENTS_SECTION_ASSIGNED",
+            target_type="GradeClass",
+            target_id=str(target_grade_class.id),
+            metadata={
+                "target_class": target_grade_class.name,
+                "target_section": target_section.name if target_section else None,
+                "moved_count": len(updated_ids),
+                "skipped_count": len(skipped_ids),
+            },
+        )
+
+    return {
+        "moved_count": len(updated_ids),
+        "skipped_count": len(skipped_ids),
+        "moved_student_ids": updated_ids,
+        "skipped_student_ids": skipped_ids,
+        "class_section_label": new_label,
+    }
+
+
+@transaction.atomic
 def change_student_lifecycle_status(
     *,
     student: Student,
