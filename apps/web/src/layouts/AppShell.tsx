@@ -3,7 +3,7 @@ import * as React from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './Sidebar';
-import { portalRedirect } from './portalRouting';
+import { portalRedirect, preservePortalView } from './portalRouting';
 import { isMergedModulePath, mergedModuleForView, MERGED_MODULE_VIEWS } from '../lib/mergedModuleViews';
 import { Header } from './Header';
 import { CommandPalette } from './CommandPalette';
@@ -408,9 +408,9 @@ export function AppShell() {
   const redirectOrigin = !legacyRoute && (isFullScreenPage || authStatus === 'authenticated')
     ? portalRedirect(import.meta.env.VITE_API_URL, window.location.origin, isFullScreenPage, activeUserType, location.pathname)
     : null;
-  const destination = redirectOrigin && selectedModule && new URL(redirectOrigin).pathname === location.pathname
-    ? redirectOrigin + location.searchStr
-    : redirectOrigin;
+  const destination = redirectOrigin
+    ? preservePortalView(redirectOrigin, location.pathname, location.searchStr)
+    : null;
   React.useEffect(() => {
     if (destination) window.location.replace(destination);
   }, [destination]);

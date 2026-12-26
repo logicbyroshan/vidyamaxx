@@ -54,6 +54,17 @@ function rewritePortalOrigin(url: string, domain: string): string {
   return url.replace(`.${DEFAULT_PORTAL_DOMAIN}`, `.${domain}`);
 }
 
+export function preservePortalView(destination: string, pathname: string, search: string): string {
+  const view = new URLSearchParams(search).get('view');
+  if (!view || !/^[a-z][a-z0-9-]*$/.test(view)) return destination;
+
+  const target = new URL(destination);
+  if (target.pathname !== pathname || pathname === '/login') return destination;
+
+  target.searchParams.set('view', view);
+  return target.toString();
+}
+
 // Only switch origins when all portals use the same host-only API session.
 export function portalRedirect(
   apiUrl: string | undefined,
@@ -111,6 +122,8 @@ export function portalRedirect(
     if (host) return host === origin ? null : host + pathname;
   }
   if (target === origin) return null;
-  const safePath = /^\/[a-z]+$/.test(pathname) && !activeModuleHosts.has(pathname);
+  const staticPath = /^\/[a-z]+(?:-[a-z]+)*$/.test(pathname);
+  const profilePath = /^\/(?:students|teachers)\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(pathname);
+  const safePath = (staticPath || profilePath) && !activeModuleHosts.has(pathname);
   return target + (modulePath && safePath ? pathname : '/');
 }
