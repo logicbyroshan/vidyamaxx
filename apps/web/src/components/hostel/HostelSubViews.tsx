@@ -21,9 +21,11 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
+  LayoutGrid,
   LogOut,
   Plus,
   Printer,
+  Table2,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -94,7 +96,7 @@ export function HostelOverviewView({
     <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
         <VFStatCard title={hi ? 'कुल बिस्तर' : 'Total Beds'} value={String(total)} accentColor="blue" icon={<BedDouble className="h-[18px] w-[18px]" />} isLoading={isLoading} />
-        <VFStatCard title={hi ? 'भरे हुए' : 'Occupied'} value={String(occupiedCount)} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} isLoading={isLoading} />
+        <VFStatCard title={hi ? 'भरे हुए' : 'Occupied'} value={`${occupiedCount} (${pct(occupiedCount)}%)`} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} isLoading={isLoading} />
         <VFStatCard title={hi ? 'उपलब्ध' : 'Available'} value={String(availableCount)} accentColor="amber" icon={<CheckCircle2 className="h-[18px] w-[18px]" />} isLoading={isLoading} />
         <VFStatCard title={hi ? 'ब्लॉक' : 'Hostel Blocks'} value={String(blockMap.length)} accentColor="indigo" icon={<Building2 className="h-[18px] w-[18px]" />} isLoading={isLoading} />
       </div>
@@ -196,9 +198,17 @@ export function HostelOverviewView({
                       </span>
                     </div>
                     <div className="h-2.5 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
-                      <div className="h-full bg-slate-900" style={{ width: `${Math.max(info.occupied > 0 ? 8 : 0, occPct)}%` }} />
+                      <div
+                        className={cn(
+                          'h-full',
+                          occPct >= 90 ? 'bg-rose-600' : occPct >= 50 ? 'bg-emerald-600' : 'bg-slate-900'
+                        )}
+                        style={{ width: `${Math.max(info.occupied > 0 ? 8 : 0, occPct)}%` }}
+                      />
                     </div>
-                    <p className="text-[10px] font-mono text-slate-600">{info.rooms.size} {hi ? 'कमरे' : 'rooms'}</p>
+                    <p className="text-[10px] font-mono text-slate-600">
+                      {info.rooms.size} {hi ? 'कमरे' : 'rooms'} · {info.total - info.occupied} {hi ? 'खाली' : 'free'}
+                    </p>
                   </div>
                 );
               })
@@ -257,7 +267,187 @@ export function HostelOverviewView({
   );
 }
 
-// 2. Hostel Allocations (Active Student Stays)
+// 2. Visual Room & Bed Occupancy Grid
+export function HostelRoomsGridView({
+  beds,
+  canCreate,
+  canRelease,
+  onCheckIn,
+  onCheckOut,
+  onSwitchToTable,
+}: {
+  beds: HostelBedRow[];
+  canCreate?: boolean;
+  canRelease?: boolean;
+  onCheckIn: (bed: HostelBedRow) => void;
+  onCheckOut: (bed: HostelBedRow) => void;
+  onSwitchToTable?: () => void;
+}) {
+  const { lang } = useTranslation();
+  const hi = lang === 'hi';
+
+  const grouped = React.useMemo(() => {
+    const blocks = new Map<string, Map<string, HostelBedRow[]>>();
+    for (const b of beds) {
+      const rooms = blocks.get(b.block) ?? new Map<string, HostelBedRow[]>();
+      const list = rooms.get(b.room) ?? [];
+      list.push(b);
+      rooms.set(b.room, list);
+      blocks.set(b.block, rooms);
+    }
+    return Array.from(blocks.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([block, rooms]) => ({
+        block,
+        rooms: Array.from(rooms.entries()).sort((a, b) => a[0].localeCompare(b[0])),
+      }));
+  }, [beds]);
+
+  if (grouped.length === 0) {
+    return (
+      <div className="p-8 flex-1 flex items-center justify-center">
+        <VFEmptyState
+          compact
+          icon={<BedDouble className="h-5 w-5" />}
+          title={hi ? 'कोई कक्ष या बिस्तर नहीं मिला' : 'No rooms or beds match this filter'}
+          description={hi ? 'फ़िल्टर बदलें या नया बिस्तर जोड़ें।' : 'Adjust filters or add a new hostel bed to visualize room occupancy.'}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-4">
+      {grouped.map(({ block, rooms }) => {
+        const blockBeds = rooms.flatMap(([, list]) => list);
+        const blockOcc = blockBeds.filter((b) => Boolean(b.occupant)).length;
+        const blockPct = blockBeds.length > 0 ? Math.round((blockOcc / blockBeds.length) * 100) : 0;
+        return (
+          <div key={block} className="space-y-2">
+            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border/60">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-slate-800" />
+                <h3 className="text-sm font-extrabold text-slate-950">{block}</h3>
+                <VFBadge variant="outline" className="font-mono text-[10px]">
+                  {rooms.length} {hi ? 'कमरे' : 'rooms'}
+                </VFBadge>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono font-bold text-slate-700">
+                  {blockOcc}/{blockBeds.length} {hi ? 'भरे' : 'occupied'} ({blockPct}%)
+                </span>
+                {onSwitchToTable && (
+                  <VFButton size="sm" variant="outline" leftIcon={<Table2 className="h-3 w-3" />} onClick={onSwitchToTable}>
+                    {hi ? 'तालिका' : 'Table'}
+                  </VFButton>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              {rooms.map(([room, roomBeds]) => {
+                const occ = roomBeds.filter((b) => Boolean(b.occupant)).length;
+                const roomPct = roomBeds.length > 0 ? Math.round((occ / roomBeds.length) * 100) : 0;
+                const isFull = occ === roomBeds.length;
+                return (
+                  <div
+                    key={`${block}-${room}`}
+                    className="rounded-[4px] border border-border bg-white overflow-hidden flex flex-col"
+                  >
+                    <div className="px-2.5 py-2 border-b border-border bg-slate-50 flex items-center justify-between gap-2">
+                      <span className="font-bold text-xs text-slate-950 inline-flex items-center gap-1.5">
+                        <LayoutGrid className="h-3.5 w-3.5 text-slate-700" />
+                        {hi ? `कमरा ${room}` : `Room ${room}`}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <div className="w-16 h-2 rounded-[2px] bg-slate-200 overflow-hidden border border-border/60">
+                          <div
+                            className={cn(
+                              'h-full',
+                              isFull ? 'bg-rose-600' : occ > 0 ? 'bg-emerald-600' : 'bg-slate-400'
+                            )}
+                            style={{ width: `${roomPct}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-[11px] font-bold text-slate-900">
+                          {occ}/{roomBeds.length}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-2 grid grid-cols-2 gap-1.5">
+                      {roomBeds.map((bed) =>
+                        bed.occupant ? (
+                          <div
+                            key={bed.id}
+                            className="p-2 rounded-[4px] border border-emerald-700/60 bg-emerald-50/70 flex flex-col justify-between gap-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-mono text-[11px] font-extrabold text-emerald-950">
+                                {bed.label}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded-[2px] bg-emerald-700 text-white text-[9px] font-bold uppercase tracking-wide">
+                                {hi ? 'भरा' : 'In'}
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-bold text-slate-950 truncate">{bed.occupant.name}</p>
+                              <p className="font-mono text-[10px] text-slate-700 truncate">
+                                {bed.occupant.admission_number}
+                              </p>
+                            </div>
+                            {canRelease && (
+                              <button
+                                type="button"
+                                onClick={() => onCheckOut(bed)}
+                                className="mt-0.5 h-6 w-full rounded-[3px] border border-slate-900 bg-white hover:bg-slate-900 hover:text-white text-[10px] font-bold text-slate-900 transition-colors cursor-pointer"
+                              >
+                                {hi ? 'प्रस्थान' : 'Check Out'}
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <div
+                            key={bed.id}
+                            className="p-2 rounded-[4px] border border-dashed border-slate-400 bg-white flex flex-col justify-between gap-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-mono text-[11px] font-bold text-slate-800">
+                                {bed.label}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded-[2px] bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-bold uppercase tracking-wide">
+                                {hi ? 'खाली' : 'Free'}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-500">
+                              {hi ? 'आवंटन हेतु उपलब्ध' : 'Ready for check-in'}
+                            </p>
+                            {canCreate && (
+                              <button
+                                type="button"
+                                onClick={() => onCheckIn(bed)}
+                                className="mt-0.5 h-6 w-full rounded-[3px] bg-slate-900 hover:bg-orange-700 text-white text-[10px] font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1"
+                              >
+                                <Plus className="h-2.5 w-2.5" />
+                                <span>{hi ? 'प्रवेश' : 'Check In'}</span>
+                              </button>
+                            )}
+                          </div>
+                        )
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// 3. Hostel Allocations (Active Student Stays)
 export function HostelAllocationsView({
   beds,
   canRelease,
