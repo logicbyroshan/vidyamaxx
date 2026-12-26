@@ -24,6 +24,7 @@ import {
   CalendarRange,
   CalendarOff,
   ChevronDown,
+  Clock,
   ListChecks,
   Contact,
   IdCard,
@@ -158,7 +159,9 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         icon: Calendar,
         children: [
           { id: 'tt-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/timetable', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'timetable' },
-          { id: 'tt-session', labelEn: 'Academic Year', labelHi: 'शैक्षणिक वर्ष', route: '/timetable', search: { view: 'session' }, icon: CalendarDays, moduleId: 'timetable' },
+          { id: 'tt-session', labelEn: 'Academic Year', labelHi: 'शैक्षणिक वर्ष', route: '/timetable', search: { view: 'session' }, icon: Clock, moduleId: 'timetable' },
+          { id: 'tt-calendar', labelEn: 'Yearly Calendar', labelHi: 'वार्षिक कैलेंडर', route: '/timetable', search: { view: 'calendar' }, icon: CalendarDays, moduleId: 'calendar' },
+          { id: 'tt-academics', labelEn: 'Syllabus', labelHi: 'पाठ्यक्रम', route: '/timetable', search: { view: 'academics' }, icon: School, moduleId: 'academics' },
           { id: 'tt-subjects', labelEn: 'Class Subjects', labelHi: 'कक्षा विषय', route: '/timetable', search: { view: 'subjects' }, icon: BookOpen, moduleId: 'timetable' },
           { id: 'tt-teachers', labelEn: 'Teacher Map', labelHi: 'शिक्षक मैप', route: '/timetable', search: { view: 'teachers' }, icon: UserCheck, moduleId: 'timetable' },
           { id: 'tt-load', labelEn: 'Teacher Load', labelHi: 'शिक्षक भार', route: '/timetable', search: { view: 'load' }, icon: Users, moduleId: 'timetable' },
@@ -167,14 +170,12 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'tt-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/timetable', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'timetable' },
         ],
       },
-      { id: 'calendar', labelKey: 'nav.calendar', route: '/calendar', icon: CalendarDays },
     ],
   },
   {
     id: 'academics',
     labelKey: 'navGroup.academics',
     items: [
-      { id: 'academics', labelKey: 'nav.academics', route: '/academics', icon: School },
       { id: 'teaching', labelKey: 'nav.teaching', route: '/teaching', icon: BookOpenCheck },
       { id: 'homework', labelKey: 'nav.homework', route: '/homework', icon: BookMarked },
     ],

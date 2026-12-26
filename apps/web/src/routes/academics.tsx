@@ -132,7 +132,7 @@ interface CurriculumSnapshot {
   class_teacher_grades: string[];
 }
 
-function AcademicsPage() {
+export default function AcademicsPage() {
   const school = useGlobalStore((s) => s.activeMembership?.school_id ?? s.currentUser?.active_school_id);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const membership = useGlobalStore((s) => s.activeMembership?.id);
