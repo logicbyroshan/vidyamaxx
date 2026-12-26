@@ -949,21 +949,21 @@ function AttendancePage() {
             aria-label={`${r.name} — ${t('attendance.todayStatus')}`}
             className="flex items-center gap-1.5 select-none flex-wrap"
           >
-            <div className="inline-flex items-center h-7 p-0.5 rounded-[4px] bg-slate-100 border border-border gap-1 w-[166px] shrink-0">
+            <div className="inline-flex items-center h-7 p-0.5 rounded-[4px] bg-slate-100 border border-border gap-0.5 shrink-0">
               <button
                 type="button"
                 aria-pressed={r.status === 'Present'}
                 disabled={!r.canMark || isSavingBulk}
                 onClick={() => handleStatusToggle(r.id, 'present')}
                 className={cn(
-                  'flex-1 h-6 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
+                  'h-full rounded-[3px] px-2.5 text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
                   r.status === 'Present'
-                    ? 'bg-emerald-700 text-white shadow-xs'
+                    ? 'bg-emerald-700 text-white'
                     : 'text-slate-700 hover:text-slate-950 hover:bg-white'
                 )}
                 title={t('action.markPresent')}
               >
-                <Check className={cn('h-3 w-3', r.status === 'Present' ? 'text-white stroke-[3]' : 'text-emerald-600')} />
+                <Check className={cn('h-3 w-3 shrink-0', r.status === 'Present' ? 'text-white stroke-[3]' : 'text-emerald-700')} />
                 <span>{t('attendance.present')}</span>
               </button>
 
@@ -973,60 +973,38 @@ function AttendancePage() {
                 disabled={!r.canMark || isSavingBulk}
                 onClick={() => handleStatusToggle(r.id, 'absent')}
                 className={cn(
-                  'flex-1 h-6 rounded-[3px] px-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
+                  'h-full rounded-[3px] px-2.5 text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
                   r.status === 'Absent'
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+                    ? 'bg-rose-600 text-white'
+                    : 'text-slate-700 hover:text-slate-950 hover:bg-white'
                 )}
                 title={t('action.markAbsent')}
               >
-                <X className={cn('h-3 w-3', r.status === 'Absent' ? 'text-white stroke-[3]' : 'text-rose-600')} />
+                <X className={cn('h-3 w-3 shrink-0', r.status === 'Absent' ? 'text-white stroke-[3]' : 'text-rose-700')} />
                 <span>{t('attendance.absent')}</span>
               </button>
+
+              {showOnLeave && (
+                <button
+                  type="button"
+                  aria-pressed={r.status === 'Leave'}
+                  disabled={!r.canMark || isSavingBulk}
+                  onClick={() => handleStatusToggle(r.id, 'medical_leave')}
+                  className={cn(
+                    'h-full rounded-[3px] px-2.5 text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
+                    r.status === 'Leave'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-700 hover:text-slate-950 hover:bg-white'
+                  )}
+                  title={isHindi ? 'अवकाश दर्ज करें' : 'Mark on leave'}
+                >
+                  <FileCheck className={cn('h-3 w-3 shrink-0', r.status === 'Leave' ? 'text-white' : 'text-indigo-700')} />
+                  <span>{isHindi ? 'छुट्टी' : 'Leave'}</span>
+                </button>
+              )}
             </div>
 
-            {showOnLeave && (
-              <button
-                type="button"
-                aria-pressed={r.status === 'Leave'}
-                disabled={!r.canMark || isSavingBulk}
-                onClick={() => handleStatusToggle(r.id, 'medical_leave')}
-                className={cn(
-                  'h-7 px-2 rounded-[4px] border text-xs font-bold transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
-                  r.status === 'Leave'
-                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                    : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
-                )}
-                title={isHindi ? 'अवकाश दर्ज करें' : 'Mark on leave'}
-              >
-                <FileCheck className="h-3 w-3 shrink-0" />
-                <span>{isHindi ? 'छुट्टी' : 'Leave'}</span>
-              </button>
-            )}
-
-            {r.canMark ? (
-              <div className="w-[108px] shrink-0">
-                <VFSelect
-                  size="sm"
-                  id={`more-status-${r.id}`}
-                  disabled={isSavingBulk}
-                  placeholder={isHindi ? 'लेट / आधा दिन' : 'Late / Half'}
-                  value={r.rawStatus === 'late' || r.rawStatus === 'half_day' ? r.rawStatus : ''}
-                  onChange={(e) => {
-                    const val = String(e.target.value) as SavedStatus | '';
-                    if (val) handleStatusToggle(r.id, val);
-                  }}
-                  options={[
-                    { value: 'late', label: t('attendance.late') },
-                    { value: 'half_day', label: isHindi ? 'आधा दिन' : 'Half Day' },
-                  ]}
-                  className={cn(
-                    (r.rawStatus === 'late' || r.rawStatus === 'half_day') &&
-                      'border-amber-600 bg-amber-50 text-amber-900'
-                  )}
-                />
-              </div>
-            ) : (
+            {!r.canMark && (
               <>
                 {r.status === 'Late' && (
                   <VFBadge variant="warning" className="rounded-[4px] text-[11px]">

@@ -1221,57 +1221,57 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
         <VFStatCard title={hi ? 'सत्र' : 'Session'} value={activeSession} accentColor="amber" icon={<Layers className="h-[18px] w-[18px]" />} />
       </div>
 
-      <VFPageToolbar>
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="w-36">
-            <VFSelect
-              size="sm"
-              value={classFilter}
-              onChange={(e) => setClassFilter(String(e.target.value))}
-              options={[
-                { value: '', label: hi ? 'सभी कक्षाएँ' : 'All Classes' },
-                ...classOptions.map((c) => ({ value: c, label: `Class ${c}` })),
-              ]}
-            />
-          </div>
-          <div className="w-36">
-            <VFSelect
-              size="sm"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(String(e.target.value))}
-              options={[
-                { value: '', label: hi ? 'सभी स्थिति' : 'All Statuses' },
-                { value: 'active', label: hi ? 'सक्रिय' : 'Active' },
-                { value: 'graduated', label: hi ? 'उत्तीर्ण' : 'Graduated' },
-                { value: 'withdrawn', label: hi ? 'निकासित' : 'Withdrawn' },
-              ]}
-            />
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <VFButton
-            size="sm"
-            variant="outline"
-            leftIcon={<Printer className="h-3.5 w-3.5" />}
-            onClick={() => {
-              const rowsHtml = filtered
-                .map((s) => `<tr><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.admNo)}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.name)}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.class)}-${escapeHtml(s.section || '')}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.status)}</td></tr>`)
-                .join('');
-              printHtmlViaIframe(
-                `<div style="font-family:sans-serif;padding:24px"><h2>Student Roster Report (${escapeHtml(activeSession)})</h2><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Adm No</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Name</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Class</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
-                'Student Report'
-              );
-            }}
-          >
-            {hi ? 'प्रिंट' : 'Print'}
-          </VFButton>
-          <VFButton size="sm" leftIcon={<Download className="h-3.5 w-3.5" />} onClick={handleExportCsv}>
-            {hi ? 'CSV डाउनलोड' : 'Export CSV'}
-          </VFButton>
-        </div>
-      </VFPageToolbar>
-
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
+        <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="w-36">
+              <VFSelect
+                size="sm"
+                value={classFilter}
+                onChange={(e) => setClassFilter(String(e.target.value))}
+                options={[
+                  { value: '', label: hi ? 'सभी कक्षाएँ' : 'All Classes' },
+                  ...classOptions.map((c) => ({ value: c, label: `Class ${c}` })),
+                ]}
+              />
+            </div>
+            <div className="w-36">
+              <VFSelect
+                size="sm"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(String(e.target.value))}
+                options={[
+                  { value: '', label: hi ? 'सभी स्थिति' : 'All Statuses' },
+                  { value: 'active', label: hi ? 'सक्रिय' : 'Active' },
+                  { value: 'graduated', label: hi ? 'उत्तीर्ण' : 'Graduated' },
+                  { value: 'withdrawn', label: hi ? 'निकासित' : 'Withdrawn' },
+                ]}
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <VFButton
+              size="sm"
+              variant="outline"
+              className="h-8"
+              leftIcon={<Printer className="h-3.5 w-3.5" />}
+              onClick={() => {
+                const rowsHtml = filtered
+                  .map((s) => `<tr><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.admNo)}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.name)}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.class)}-${escapeHtml(s.section || '')}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.status)}</td></tr>`)
+                  .join('');
+                printHtmlViaIframe(
+                  `<div style="font-family:sans-serif;padding:24px"><h2>Student Roster Report (${escapeHtml(activeSession)})</h2><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Adm No</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Name</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Class</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
+                  'Student Report'
+                );
+              }}
+            >
+              {hi ? 'प्रिंट' : 'Print'}
+            </VFButton>
+            <VFButton size="sm" className="h-8" leftIcon={<Download className="h-3.5 w-3.5" />} onClick={handleExportCsv}>
+              {hi ? 'CSV डाउनलोड' : 'Export CSV'}
+            </VFButton>
+          </div>
+        </div>
         <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
           <VFTableHead>
             <VFTableRow>

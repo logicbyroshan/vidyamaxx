@@ -9,7 +9,6 @@ import {
   VFCard,
   VFEmptyState,
   VFLoadingTable,
-  VFPageToolbar,
   VFPersonPhoto,
   VFSearchBar,
   VFSelect,
@@ -302,34 +301,33 @@ export function StaffAttendanceView() {
         <VFStatCard title={hi ? 'विभाग' : 'Departments'} value={String(departments.length)} accentColor="indigo" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
       </div>
 
-      <VFPageToolbar>
-        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
-          <VFSearchBar
-            value={search}
-            onChange={setSearch}
-            onSearch={setSearch}
-            placeholder={hi ? 'स्टाफ नाम, आईडी या विभाग खोजें...' : 'Search staff name, ID, or department...'}
-            className="w-60 sm:w-72"
-          />
-          <div className="w-44 shrink-0">
-            <VFSelect
-              size="sm"
-              value={deptFilter}
-              placeholder={hi ? 'सभी विभाग' : 'All Departments'}
-              options={[
-                { value: '', label: hi ? 'सभी विभाग' : 'All Departments' },
-                ...departments.map((d) => ({ value: d, label: d })),
-              ]}
-              onChange={(e) => setDeptFilter(String(e.target.value))}
-            />
-          </div>
-        </div>
-        <VFBadge variant="outline" className="font-mono text-[11px] shrink-0">
-          {filtered.length} {hi ? 'सदस्य' : 'records'}
-        </VFBadge>
-      </VFPageToolbar>
-
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
+        <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+            <VFSearchBar
+              value={search}
+              onChange={setSearch}
+              onSearch={setSearch}
+              placeholder={hi ? 'स्टाफ नाम, आईडी या विभाग खोजें...' : 'Search staff name, ID, or department...'}
+              className="w-60 sm:w-72"
+            />
+            <div className="w-44 shrink-0">
+              <VFSelect
+                size="sm"
+                value={deptFilter}
+                placeholder={hi ? 'सभी विभाग' : 'All Departments'}
+                options={[
+                  { value: '', label: hi ? 'सभी विभाग' : 'All Departments' },
+                  ...departments.map((d) => ({ value: d, label: d })),
+                ]}
+                onChange={(e) => setDeptFilter(String(e.target.value))}
+              />
+            </div>
+          </div>
+          <VFBadge variant="outline" className="font-mono text-[11px] shrink-0">
+            {filtered.length} {hi ? 'सदस्य' : 'records'}
+          </VFBadge>
+        </div>
         {staffQuery.isPending ? (
           <div className="p-4">
             <VFLoadingTable rows={5} cols={6} />
@@ -425,28 +423,27 @@ export function StudentLeaveView({
         <VFStatCard title={hi ? 'अस्वीकृत' : 'Rejected'} value={String(rejectedCount)} accentColor="rose" icon={<X className="h-[18px] w-[18px]" />} />
       </div>
 
-      <VFPageToolbar>
-        <div className="flex items-center gap-2">
-          <div className="w-40">
-            <VFSelect
-              size="sm"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(String(e.target.value) as typeof statusFilter)}
-              options={[
-                { value: 'all', label: hi ? 'सभी स्थिति' : 'All Statuses' },
-                { value: 'Pending', label: hi ? 'लंबित' : 'Pending' },
-                { value: 'Approved', label: hi ? 'स्वीकृत' : 'Approved' },
-                { value: 'Rejected', label: hi ? 'अस्वीकृत' : 'Rejected' },
-              ]}
-            />
-          </div>
-        </div>
-        <VFBadge variant="outline" className="font-mono text-[11px]">
-          {filtered.length} {hi ? 'आवेदन' : 'requests'}
-        </VFBadge>
-      </VFPageToolbar>
-
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
+        <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-2">
+            <div className="w-40">
+              <VFSelect
+                size="sm"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(String(e.target.value) as typeof statusFilter)}
+                options={[
+                  { value: 'all', label: hi ? 'सभी स्थिति' : 'All Statuses' },
+                  { value: 'Pending', label: hi ? 'लंबित' : 'Pending' },
+                  { value: 'Approved', label: hi ? 'स्वीकृत' : 'Approved' },
+                  { value: 'Rejected', label: hi ? 'अस्वीकृत' : 'Rejected' },
+                ]}
+              />
+            </div>
+          </div>
+          <VFBadge variant="outline" className="font-mono text-[11px]">
+            {filtered.length} {hi ? 'आवेदन' : 'requests'}
+          </VFBadge>
+        </div>
         {filtered.length === 0 ? (
           <div className="p-8">
             <VFEmptyState
