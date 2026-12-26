@@ -148,7 +148,7 @@ export function FeesOverviewView({
           title={hi ? 'शुल्क बिल एवं संग्रह झलक' : 'Fee Invoices & Collection Snapshot'}
           actions={
             <div className="flex items-center gap-1.5 flex-wrap">
-              <div className="inline-flex rounded-[4px] border border-border overflow-hidden bg-white">
+              <div className="inline-flex h-7 items-stretch rounded-[4px] border border-border overflow-hidden bg-white">
                 {(
                   [
                     { id: 'ALL', label: `${hi ? 'सभी' : 'All'} (${invoices.length})` },
@@ -162,7 +162,7 @@ export function FeesOverviewView({
                     type="button"
                     onClick={() => setStatusFilter(tab.id)}
                     className={cn(
-                      'px-2.5 py-1 text-[11px] font-bold transition-colors border-r last:border-r-0 border-border',
+                      'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap',
                       statusFilter === tab.id
                         ? 'bg-slate-900 text-white'
                         : 'bg-white text-slate-800 hover:bg-muted'

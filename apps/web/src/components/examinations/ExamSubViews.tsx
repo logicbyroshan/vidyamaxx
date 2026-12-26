@@ -155,14 +155,14 @@ export function ExamsOverviewView({
           title={hi ? 'परीक्षा चक्र झलक' : 'Examination Cycles Snapshot'}
           actions={
             <div className="flex items-center gap-1.5 flex-wrap">
-              <div className="inline-flex rounded-[4px] border border-border overflow-hidden bg-white">
+              <div className="inline-flex h-7 items-stretch rounded-[4px] border border-border overflow-hidden bg-white">
                 {(['all', 'open', 'locked'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
                     onClick={() => setFilter(tab)}
                     className={cn(
-                      'px-2.5 py-1 text-[11px] font-bold transition-colors border-r last:border-r-0 border-border',
+                      'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap',
                       filter === tab ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 hover:bg-muted'
                     )}
                   >
@@ -550,32 +550,31 @@ export function ExamGradingConfigView({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <VFPageToolbar>
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4 text-slate-700" />
-          <span className="text-xs font-bold text-slate-900">
-            {hi ? 'ग्रेड सीमाएँ और उत्तीर्ण नियम (CBSE मानक अनुकूलित)' : 'Configure Grade Bands, GPA Points & Pass Threshold'}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <VFButton size="sm" variant="outline" leftIcon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => void handleReset()}>
-            {hi ? 'डिफ़ॉल्ट' : 'Reset Default'}
-          </VFButton>
-          <VFButton
-            size="sm"
-            variant="outline"
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-            onClick={() => setBands((prev) => [...prev, { grade: 'NEW', minPct: 0, maxPct: 0, gradePoint: 0, isPassing: false, remark: '' }])}
-          >
-            {hi ? 'बैंड जोड़ें' : 'Add Band'}
-          </VFButton>
-          <VFButton size="sm" leftIcon={<Save className="h-3.5 w-3.5" />} onClick={() => void handleSave()}>
-            {hi ? 'स्केल सहेजें' : 'Save Scale'}
-          </VFButton>
-        </div>
-      </VFPageToolbar>
-
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
+        <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="h-4 w-4 text-slate-700" />
+            <span className="text-xs font-bold text-slate-900">
+              {hi ? 'ग्रेड सीमाएँ और उत्तीर्ण नियम (CBSE मानक अनुकूलित)' : 'Configure Grade Bands, GPA Points & Pass Threshold'}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <VFButton size="sm" variant="outline" leftIcon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => void handleReset()}>
+              {hi ? 'डिफ़ॉल्ट' : 'Reset Default'}
+            </VFButton>
+            <VFButton
+              size="sm"
+              variant="outline"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => setBands((prev) => [...prev, { grade: 'NEW', minPct: 0, maxPct: 0, gradePoint: 0, isPassing: false, remark: '' }])}
+            >
+              {hi ? 'बैंड जोड़ें' : 'Add Band'}
+            </VFButton>
+            <VFButton size="sm" leftIcon={<Save className="h-3.5 w-3.5" />} onClick={() => void handleSave()}>
+              {hi ? 'स्केल सहेजें' : 'Save Scale'}
+            </VFButton>
+          </div>
+        </div>
         <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
           <VFTableHead>
             <VFTableRow>
@@ -960,43 +959,42 @@ export function ExamReportsView({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <VFPageToolbar>
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="w-64">
-            <VFSelect
-              size="sm"
-              value={selectedCycleId}
-              onChange={(e) => setSelectedCycleId(String(e.target.value))}
-              options={
-                cycles.length === 0
-                  ? [{ value: '', label: hi ? 'कोई चक्र नहीं' : 'No Exam Cycles' }]
-                  : cycles.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))
-              }
-            />
-          </div>
-          <div className="w-40">
-            <VFSelect
-              size="sm"
-              value={classFilter}
-              onChange={(e) => setClassFilter(String(e.target.value))}
-              options={[
-                { value: '', label: hi ? 'सभी कक्षाएँ' : 'All Classes' },
-                ...classes.map((c) => ({ value: c, label: c })),
-              ]}
-            />
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <VFButton size="sm" variant="outline" disabled={filtered.length === 0} leftIcon={<Printer className="h-3.5 w-3.5" />} onClick={printReport}>
-            {hi ? 'प्रिंट' : 'Print'}
-          </VFButton>
-          <VFButton size="sm" disabled={filtered.length === 0} leftIcon={<Download className="h-3.5 w-3.5" />} onClick={exportCsv}>
-            {hi ? 'CSV डाउनलोड' : 'Export CSV'}
-          </VFButton>
-        </div>
-      </VFPageToolbar>
-
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
+        <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="w-64">
+              <VFSelect
+                size="sm"
+                value={selectedCycleId}
+                onChange={(e) => setSelectedCycleId(String(e.target.value))}
+                options={
+                  cycles.length === 0
+                    ? [{ value: '', label: hi ? 'कोई चक्र नहीं' : 'No Exam Cycles' }]
+                    : cycles.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))
+                }
+              />
+            </div>
+            <div className="w-40">
+              <VFSelect
+                size="sm"
+                value={classFilter}
+                onChange={(e) => setClassFilter(String(e.target.value))}
+                options={[
+                  { value: '', label: hi ? 'सभी कक्षाएँ' : 'All Classes' },
+                  ...classes.map((c) => ({ value: c, label: c })),
+                ]}
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <VFButton size="sm" variant="outline" className="h-8" disabled={filtered.length === 0} leftIcon={<Printer className="h-3.5 w-3.5" />} onClick={printReport}>
+              {hi ? 'प्रिंट' : 'Print'}
+            </VFButton>
+            <VFButton size="sm" className="h-8" disabled={filtered.length === 0} leftIcon={<Download className="h-3.5 w-3.5" />} onClick={exportCsv}>
+              {hi ? 'CSV डाउनलोड' : 'Export CSV'}
+            </VFButton>
+          </div>
+        </div>
         {marksQuery.isPending ? (
           <div className="p-4"><VFLoadingTable rows={6} cols={6} /></div>
         ) : filtered.length === 0 ? (
