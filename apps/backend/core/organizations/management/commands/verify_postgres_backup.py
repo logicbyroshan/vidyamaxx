@@ -109,7 +109,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--restored-db",
             required=True,
-            help="Disposable target PostgreSQL database name to restore into.",
+            help="Name of a pre-created, empty, disposable target PostgreSQL database.",
         )
         parser.add_argument(
             "--dump-path",
@@ -242,8 +242,8 @@ class Command(BaseCommand):
                 "pg_restore",
                 "--no-owner",
                 "--no-acl",
-                "--clean",
-                "--if-exists",
+                "--single-transaction",
+                "--exit-on-error",
                 "-h",
                 host,
                 "-p",

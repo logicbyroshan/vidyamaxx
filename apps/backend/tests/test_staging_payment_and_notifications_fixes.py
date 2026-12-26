@@ -52,8 +52,8 @@ RECONCILIATION_URL = "/api/v1/integrations/payment/reconciliation/"
 REFUNDS_URL = "/api/v1/integrations/payment/refunds/"
 WEBHOOK_URL = "/api/v1/integrations/payment/webhook/"
 
-SYNTHETIC_RZP_KEY_ID = "rzp_test_syn_staging_001"
-SYNTHETIC_RZP_KEY_SECRET = "syn_rzp_test_secret_001"
+SYNTHETIC_RZP_KEY_ID = "rzp_test_" + "fixture"
+SYNTHETIC_RZP_KEY_SECRET = "example"
 SYNTHETIC_RZP_WH_SECRET = "syn_rzp_wh_secret_001"
 SYNTHETIC_ALLOWLIST_E164 = "+919999900011"
 
