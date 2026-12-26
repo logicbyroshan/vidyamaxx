@@ -1,7 +1,9 @@
-import { Link, useLocation } from '@tanstack/react-router';
+import * as React from 'react';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { cn, VFAvatar } from '@vidyafloww/ui';
 import {
   BarChart3,
+  Bell,
   UserPlus,
   PhoneCall,
   Wallet,
@@ -19,6 +21,7 @@ import {
   BookOpen,
   CalendarRange,
   CalendarOff,
+  ChevronDown,
   ListChecks,
   Contact,
   IdCard,
@@ -32,6 +35,7 @@ import {
   GraduationCap,
   Key,
   LayoutDashboard,
+  LayoutGrid,
   Library,
   LucideIcon,
   MessageSquareWarning,
@@ -41,6 +45,7 @@ import {
   Settings,
   Shield,
   SlidersHorizontal,
+  UserCheck,
   Users,
   Vote,
 } from 'lucide-react';
@@ -57,11 +62,22 @@ import {
   useSchoolDisabledModules,
 } from '../lib/schoolModules';
 
+interface NavSubItem {
+  id: string;
+  labelEn: string;
+  labelHi: string;
+  route: string;
+  search?: Record<string, string>;
+  icon: LucideIcon;
+  moduleId?: string;
+}
+
 interface NavItem {
   id: string;
   labelKey: TranslationKey;
   route: string;
   icon: LucideIcon;
+  children?: NavSubItem[];
 }
 
 interface NavGroup {
@@ -81,11 +97,51 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'core',
     labelKey: 'navGroup.core',
     items: [
-      { id: 'students', labelKey: 'nav.students', route: '/students', icon: GraduationCap },
-      { id: 'attendance', labelKey: 'nav.attendance', route: '/attendance', icon: CalendarCheck },
+      {
+        id: 'attendance',
+        labelKey: 'nav.attendance',
+        route: '/attendance',
+        icon: CalendarCheck,
+        children: [
+          { id: 'att-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/attendance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'attendance' },
+          { id: 'att-students', labelEn: 'Student Attendance', labelHi: 'छात्र उपस्थिति', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance' },
+          { id: 'att-staff', labelEn: 'Staff Attendance', labelHi: 'स्टाफ उपस्थिति', route: '/attendance', search: { view: 'staff' }, icon: Users, moduleId: 'attendance' },
+          { id: 'att-student-leave', labelEn: 'Student Leave', labelHi: 'छात्र अवकाश', route: '/attendance', search: { view: 'student-leave' }, icon: CalendarOff, moduleId: 'attendance' },
+          { id: 'att-staff-leave', labelEn: 'Staff Leave', labelHi: 'स्टाफ अवकाश', route: '/attendance', search: { view: 'staff-leave' }, icon: CalendarOff, moduleId: 'leave' },
+          { id: 'att-reports', labelEn: 'Attendance Reports', labelHi: 'उपस्थिति रिपोर्ट', route: '/attendance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'attendance' },
+          { id: 'att-notifications', labelEn: 'Parent Notifications', labelHi: 'अभिभावक सूचनाएँ', route: '/attendance', search: { view: 'notifications' }, icon: Bell, moduleId: 'attendance' },
+        ],
+      },
+      {
+        id: 'students',
+        labelKey: 'nav.students',
+        route: '/students',
+        icon: GraduationCap,
+        children: [
+          { id: 'stu-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/students', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'students' },
+          { id: 'stu-all', labelEn: 'All Students', labelHi: 'सभी छात्र', route: '/students', icon: GraduationCap, moduleId: 'students' },
+          { id: 'stu-admissions', labelEn: 'Admissions', labelHi: 'प्रवेश', route: '/admissions', icon: UserPlus, moduleId: 'admissions' },
+          { id: 'stu-enquiries', labelEn: 'Enquiries', labelHi: 'पूछताछ', route: '/enquiries', icon: PhoneCall, moduleId: 'enquiries' },
+          { id: 'stu-certificates', labelEn: 'Certificates', labelHi: 'प्रमाण पत्र', route: '/certificates', icon: Award, moduleId: 'certificates' },
+          { id: 'stu-id-cards', labelEn: 'ID Cards', labelHi: 'पहचान पत्र', route: '/id-cards', icon: IdCard, moduleId: 'id-cards' },
+          { id: 'stu-report-cards', labelEn: 'Report Cards', labelHi: 'रिपोर्ट कार्ड', route: '/report-cards', icon: ClipboardList, moduleId: 'report-cards' },
+          { id: 'stu-alumni', labelEn: 'Alumni', labelHi: 'पूर्व छात्र', route: '/alumni', icon: Contact, moduleId: 'alumni' },
+        ],
+      },
+      {
+        id: 'teachers',
+        labelKey: 'nav.teachers',
+        route: '/teachers',
+        icon: Users,
+        children: [
+          { id: 'stf-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/teachers', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'teachers' },
+          { id: 'stf-directory', labelEn: 'Staff Directory', labelHi: 'स्टाफ सूची', route: '/teachers', icon: Users, moduleId: 'teachers' },
+          { id: 'stf-leave', labelEn: 'Staff Leave', labelHi: 'स्टाफ अवकाश', route: '/leave', icon: CalendarOff, moduleId: 'leave' },
+          { id: 'stf-payroll', labelEn: 'Payroll', labelHi: 'वेतन', route: '/payroll', icon: Banknote, moduleId: 'payroll' },
+        ],
+      },
       { id: 'timetable', labelKey: 'nav.timetable', route: '/timetable', icon: Calendar },
       { id: 'calendar', labelKey: 'nav.calendar', route: '/calendar', icon: CalendarDays },
-      { id: 'teachers', labelKey: 'nav.teachers', route: '/teachers', icon: Users },
     ],
   },
   {
@@ -107,21 +163,9 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'admissions',
-    labelKey: 'navGroup.admissions',
-    items: [
-      { id: 'admissions', labelKey: 'nav.admissions', route: '/admissions', icon: UserPlus },
-      { id: 'enquiries', labelKey: 'nav.enquiries', route: '/enquiries', icon: PhoneCall },
-      { id: 'alumni', labelKey: 'nav.alumni', route: '/alumni', icon: Contact },
-    ],
-  },
-  {
     id: 'documents',
     labelKey: 'navGroup.documents',
     items: [
-      { id: 'certificates', labelKey: 'nav.certificates', route: '/certificates', icon: Award },
-      { id: 'id-cards', labelKey: 'nav.id-cards', route: '/id-cards', icon: IdCard },
-      { id: 'report-cards', labelKey: 'nav.report-cards', route: '/report-cards', icon: ClipboardList },
       { id: 'forms', labelKey: 'nav.forms', route: '/forms', icon: ListPlus },
     ],
   },
@@ -131,7 +175,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     items: [
       { id: 'finance', labelKey: 'nav.finance', route: '/finance', icon: Wallet },
       { id: 'accounting', labelKey: 'nav.accounting', route: '/accounting', icon: BookOpen },
-      { id: 'payroll', labelKey: 'nav.payroll', route: '/payroll', icon: Banknote },
       { id: 'purchasing', labelKey: 'nav.purchasing', route: '/purchasing', icon: ShoppingCart },
     ],
   },
@@ -152,7 +195,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     items: [
       { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone },
       { id: 'messages', labelKey: 'nav.messages', route: '/messages', icon: MessageSquare },
-      { id: 'leave', labelKey: 'nav.leave', route: '/leave', icon: CalendarOff },
       { id: 'tasks', labelKey: 'nav.tasks', route: '/tasks', icon: ListChecks },
     ],
   },
@@ -181,8 +223,17 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
 
 export function Sidebar() {
   const { sidebarExpanded, currentUser, activeMembership, memberships, responsibilities, teacherModules } = useGlobalStore();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const isHindi = lang === 'hi';
   const location = useLocation();
+  const navigate = useNavigate();
+  const currentView = React.useMemo(() => {
+    try {
+      return new URLSearchParams(location.searchStr || '').get('view') || '';
+    } catch {
+      return '';
+    }
+  }, [location.searchStr]);
 
   const effectiveRoles = getEffectiveUserRoles(
     activeMembership,
@@ -200,28 +251,33 @@ export function Sidebar() {
     !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
     teacherModules !== null;
 
-  const allowedGroups = NAVIGATION_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) =>
-      canAccessRouteForRoles(item.route, effectiveRoles, responsibilities)
-    ),
-  })).filter((group) => group.items.length > 0);
+  const isSubItemAllowed = (sub: NavSubItem) => {
+    if (!canAccessRouteForRoles(sub.route, effectiveRoles, responsibilities)) return false;
+    const mid = sub.moduleId || sub.route.replace(/^\//, '');
+    if (ALWAYS_ENABLED_MODULE_IDS.has(mid)) return true;
+    if (disabledModules.includes(mid)) return false;
+    if (applyTeacherModuleFilter) return teacherModules.includes(mid);
+    return true;
+  };
 
-  // Every role sees ALL features allowed for their role (unless disabled for the school by an admin
-  // or removed from a teacher-only account's delegated module allowlist).
-  const visibleGroups = allowedGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => {
-        if (ALWAYS_ENABLED_MODULE_IDS.has(item.id)) return true;
-        if (disabledModules.includes(item.id)) return false;
-        if (applyTeacherModuleFilter) {
-          return teacherModules.includes(item.id);
+  const visibleGroups = NAVIGATION_GROUPS.map((group) => ({
+    ...group,
+    items: group.items
+      .map((item) => {
+        if (item.children) {
+          const allowedChildren = item.children.filter(isSubItemAllowed);
+          if (allowedChildren.length === 0) return null;
+          return { ...item, children: allowedChildren };
         }
-        return true;
-      }),
-    }))
-    .filter((group) => group.items.length > 0);
+        if (!canAccessRouteForRoles(item.route, effectiveRoles, responsibilities)) return null;
+        if (!ALWAYS_ENABLED_MODULE_IDS.has(item.id)) {
+          if (disabledModules.includes(item.id)) return null;
+          if (applyTeacherModuleFilter && !teacherModules.includes(item.id)) return null;
+        }
+        return item;
+      })
+      .filter((x): x is NavItem => x !== null),
+  })).filter((group) => group.items.length > 0);
 
   const dashboardItem =
     visibleGroups
@@ -230,13 +286,131 @@ export function Sidebar() {
 
   const scrollableGroups = visibleGroups.filter((group) => group.id !== 'primary');
 
+  const isSubItemActive = (sub: NavSubItem) => {
+    if (sub.search?.view) {
+      if (location.pathname !== sub.route) return false;
+      if (sub.search.view === 'overview' && !currentView) return true;
+      return currentView === sub.search.view;
+    }
+    if (sub.route === '/students' || sub.route === '/teachers') {
+      return (location.pathname === sub.route || location.pathname.startsWith(`${sub.route}/`)) && currentView !== 'overview';
+    }
+    return location.pathname === sub.route || location.pathname.startsWith(`${sub.route}/`);
+  };
+
+  const [openDropdowns, setOpenDropdowns] = React.useState<Record<string, boolean>>({});
+
+  React.useEffect(() => {
+    const updates: Record<string, boolean> = {};
+    for (const group of scrollableGroups) {
+      for (const item of group.items) {
+        if (item.children && item.children.some(isSubItemActive)) {
+          updates[item.id] = true;
+        }
+      }
+    }
+    if (Object.keys(updates).length > 0) {
+      setOpenDropdowns((prev) => ({ ...prev, ...updates }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, currentView]);
+
   // Compact sidebar widths; 57px collapsed = 56px interior (12px + 32px + 12px) + 1px border-r
-  const expandedWidth = 200;
+  const expandedWidth = 212;
   const collapsedWidth = 57;
 
   const renderNavItem = (item: NavItem) => {
     const Icon = item.icon;
-    const label = t(item.labelKey);
+    const label =
+      item.id === 'teachers'
+        ? isHindi
+          ? 'स्टाफ'
+          : 'Staff'
+        : t(item.labelKey);
+
+    if (item.children && item.children.length > 0) {
+      const childActive = item.children.some(isSubItemActive);
+      const isOpen = Boolean(openDropdowns[item.id]);
+
+      return (
+        <div key={item.id} className="flex flex-col">
+          <button
+            type="button"
+            title={!sidebarExpanded ? label : undefined}
+            onClick={() => {
+              if (!sidebarExpanded) {
+                const first = item.children![0];
+                navigate({
+                  to: first.route as never,
+                  search: (first.search ?? {}) as never,
+                });
+                return;
+              }
+              setOpenDropdowns((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
+            }}
+            className={cn(
+              'flex items-center w-full h-[32px] px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200 cursor-pointer',
+              childActive
+                ? 'bg-slate-900 border-slate-950 text-white font-bold shadow-sm'
+                : 'border-transparent text-slate-900 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-950 font-semibold'
+            )}
+          >
+            <Icon
+              className={cn(
+                'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
+                childActive ? 'text-orange-400' : 'text-slate-800'
+              )}
+            />
+            <span
+              aria-hidden={!sidebarExpanded}
+              className={cn(
+                'text-[13.5px] leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] text-left flex-1',
+                sidebarExpanded
+                  ? 'ml-2 opacity-100 max-w-[130px] translate-x-0'
+                  : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
+              )}
+            >
+              {label}
+            </span>
+            {sidebarExpanded && (
+              <ChevronDown
+                className={cn(
+                  'h-3.5 w-3.5 shrink-0 transition-transform duration-200',
+                  childActive ? 'text-orange-300' : 'text-slate-600',
+                  isOpen && 'rotate-180'
+                )}
+              />
+            )}
+          </button>
+
+          {sidebarExpanded && isOpen && (
+            <div className="ml-[14px] pl-2 mt-0.5 mb-1 border-l-2 border-slate-300 flex flex-col gap-0.5">
+              {item.children.map((sub) => {
+                const SubIcon = sub.icon;
+                const active = isSubItemActive(sub);
+                return (
+                  <Link
+                    key={sub.id}
+                    to={sub.route as never}
+                    search={(sub.search ?? {}) as never}
+                    className={cn(
+                      'flex items-center gap-2 h-[28px] px-2 rounded-[4px] border text-[12.5px] whitespace-nowrap truncate transition-colors',
+                      active
+                        ? 'bg-orange-50 border-orange-500 text-orange-950 font-bold'
+                        : 'border-transparent text-slate-800 hover:bg-slate-100 hover:text-slate-950 font-medium'
+                    )}
+                  >
+                    <SubIcon className={cn('h-3.5 w-3.5 shrink-0', active ? 'text-orange-700' : 'text-slate-600')} />
+                    <span className="truncate">{isHindi ? sub.labelHi : sub.labelEn}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     const isActive =
       item.route === '/'
         ? location.pathname === '/' ||
@@ -270,7 +444,7 @@ export function Sidebar() {
           className={cn(
             'text-[13.5px] leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
             sidebarExpanded
-              ? 'ml-2 opacity-100 max-w-[132px] translate-x-0'
+              ? 'ml-2 opacity-100 max-w-[144px] translate-x-0'
               : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
           )}
         >

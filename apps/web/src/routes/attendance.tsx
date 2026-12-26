@@ -1,6 +1,20 @@
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
+import {
+  AttendanceOverviewView,
+  ParentNotificationsView,
+  StaffAttendanceView,
+  StudentLeaveView,
+  type AttendanceView,
+} from '../components/attendance/AttendanceSubViews';
+import LeavePage from '../pages/Leave';
+import {
+  confirmAction as confirmModalAction,
+  showCompletionModal,
+  showErrorModal,
+  showRejectionModal,
+} from '../lib/actionModal';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -45,7 +59,6 @@ import {
   History,
   Download,
   Clock,
-  Users,
   CalendarOff,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
@@ -283,11 +296,42 @@ function AttendancePage() {
 
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
+  const location = useLocation();
+  const navigate = useNavigate();
   React.useEffect(() => {
     document.title = t('page.attendance') + ' – VidyaFloww';
   }, [t]);
 
+  const activeView = React.useMemo<AttendanceView>(() => {
+    try {
+      const raw = new URLSearchParams(location.searchStr || '').get('view') || 'overview';
+      const valid: AttendanceView[] = [
+        'overview',
+        'students',
+        'staff',
+        'student-leave',
+        'staff-leave',
+        'reports',
+        'notifications',
+      ];
+      return valid.includes(raw as AttendanceView) ? (raw as AttendanceView) : 'overview';
+    } catch {
+      return 'overview';
+    }
+  }, [location.searchStr]);
+
+  const setActiveView = React.useCallback(
+    (view: AttendanceView) => {
+      navigate({ to: '/attendance', search: { view } as never });
+    },
+    [navigate]
+  );
+
   const [mainTab, setMainTab] = React.useState<'register' | 'staffAbsences'>('register');
+  React.useEffect(() => {
+    if (activeView === 'reports') setMainTab('staffAbsences');
+    else setMainTab('register');
+  }, [activeView]);
   const [classFilter, setClassFilter] = React.useState('');
   const [selectedDate, setSelectedDate] = React.useState(localDateString);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -355,7 +399,7 @@ function AttendancePage() {
   // Staff Absence Report Query (Admin / Executive only)
   const staffAbsences = useQuery({
     queryKey: [...key, 'staff-absences', absenceStart, absenceEnd, absenceDept, absenceStatus],
-    enabled: !isStudentOrParent && isAdminOrExec && mainTab === 'staffAbsences',
+    enabled: !isStudentOrParent && isAdminOrExec && (mainTab === 'staffAbsences' || activeView === 'overview'),
     queryFn: async ({ signal }) =>
       (
         await apiClient.get<{ data: StaffAbsenceReportPayload } & StaffAbsenceReportPayload>(
@@ -1020,32 +1064,89 @@ function AttendancePage() {
   ];
 
   const absenceReport = staffAbsences.data?.data ?? staffAbsences.data;
+  const studentLeavesList = (roster.data?.active_leaves ?? []).map((lv) => ({
+    ...lv,
+    days_count: lv.days_count,
+  }));
+
+  const handleStudentLeaveDecide = async (
+    id: string,
+    decision: 'Approved' | 'Rejected',
+    label: string
+  ) => {
+    const confirmed = await confirmModalAction({
+      title:
+        decision === 'Approved'
+          ? isHindi ? 'छात्र अवकाश स्वीकृत करें?' : 'Approve Student Leave?'
+          : isHindi ? 'छात्र अवकाश अस्वीकृत करें?' : 'Reject Student Leave?',
+      description: `${label} · ${decision}`,
+      confirmLabel: decision === 'Approved' ? (isHindi ? 'स्वीकृत करें' : 'Approve') : (isHindi ? 'अस्वीकृत करें' : 'Reject'),
+      cancelLabel: isHindi ? 'रद्द करें' : 'Cancel',
+      variant: decision === 'Approved' ? 'success' : 'danger',
+    });
+    if (!confirmed) return;
+    try {
+      await apiClient.post(API_ENDPOINTS.ATTENDANCE.LEAVE_DECIDE(id), { status: decision });
+      await client.invalidateQueries({ queryKey: key });
+      if (decision === 'Approved') {
+        showCompletionModal({
+          title: isHindi ? 'अवकाश स्वीकृत' : 'Leave Approved',
+          description: isHindi ? 'छात्र अवकाश आवेदन स्वीकृत कर दिया गया है।' : 'The student leave request has been approved.',
+        });
+      } else {
+        showRejectionModal({
+          title: isHindi ? 'अवकाश अस्वीकृत' : 'Leave Rejected',
+          description: isHindi ? 'छात्र अवकाश आवेदन अस्वीकृत कर दिया गया है।' : 'The student leave request has been rejected.',
+        });
+      }
+    } catch (err) {
+      showErrorModal({
+        title: isHindi ? 'निर्णय विफल' : 'Decision Failed',
+        description: err instanceof Error ? err.message : 'Could not save leave decision.',
+      });
+    }
+  };
+
+  if (activeView === 'staff-leave') {
+    return <LeavePage />;
+  }
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Top Mode Switcher for School Admin / Executive */}
-      {isAdminOrExec && (
-        <div className="shrink-0 flex items-center justify-between gap-3 flex-wrap">
-          <VFTabs
-            variant="pills"
-            activeTabId={mainTab}
-            onTabChange={(id) => setMainTab(id as 'register' | 'staffAbsences')}
-            items={[
-              {
-                id: 'register',
-                label: t('attendance.studentTab'),
-                icon: <CalendarDays className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'staffAbsences',
-                label: isHindi ? 'स्टाफ अनुपस्थिति रिपोर्ट' : 'Staff Absence Report',
-                icon: <Users className="h-3.5 w-3.5" />,
-              },
-            ]}
-          />
-        </div>
-      )}
-
+      {activeView === 'overview' ? (
+        <AttendanceOverviewView
+          attendanceRate={`${attendanceRate}%`}
+          presentCount={presentCount}
+          absentCount={absentCount}
+          leaveCount={onLeaveCount}
+          staffTotal={absenceReport?.summary.total_staff ?? 0}
+          pendingStaffLeaves={absenceReport?.summary.pending_count ?? 0}
+          onNavigateView={setActiveView}
+          isAdminOrExec={isAdminOrExec}
+        />
+      ) : activeView === 'staff' && isAdminOrExec ? (
+        <StaffAttendanceView />
+      ) : activeView === 'student-leave' ? (
+        <StudentLeaveView
+          leaves={studentLeavesList}
+          onDecide={handleStudentLeaveDecide}
+          isAdminOrExec={isAdminOrExec}
+        />
+      ) : activeView === 'notifications' ? (
+        <ParentNotificationsView
+          selectedDate={selectedDate}
+          absentStudents={studentRoster
+            .filter((s) => s.status === 'Absent')
+            .map((s) => ({
+              id: s.id,
+              name: s.name,
+              rollNo: s.rollNo,
+              className: s.class,
+              status: s.status,
+            }))}
+        />
+      ) : (
+      <>
       {mainTab === 'staffAbsences' && isAdminOrExec ? (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
@@ -2058,6 +2159,8 @@ function AttendancePage() {
           if (confirmAction?.type === 'leave') void saveLeaveDecision(confirmAction.id, confirmAction.decision);
         }}
       />
+      </>
+      )}
     </VFPageContainer>
   );
 }

@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
+import { StudentsOverviewView } from '../components/students/StudentsOverviewView';
 import { AccessDelegationDrawer } from '../components/permissions/AccessDelegationDrawer';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
@@ -1530,8 +1531,24 @@ function StudentsPage() {
     },
   ];
 
+  const location = useLocation();
+  const isOverview = React.useMemo(() => {
+    try {
+      return new URLSearchParams(location.searchStr || '').get('view') === 'overview';
+    } catch {
+      return false;
+    }
+  }, [location.searchStr]);
+
   return (
     <VFPageContainer className="overflow-hidden">
+      {isOverview ? (
+        <StudentsOverviewView
+          students={currentEnrolledList}
+          onOpenRoster={() => navigate({ to: '/students' })}
+        />
+      ) : (
+        <>
       {/* Main Clean Enrolled Students Master Table */}
       <VFDataTable
         columns={enrolledStudentColumns}
@@ -2320,6 +2337,8 @@ function StudentsPage() {
           })}
         </div>
       </VFDrawer>
+        </>
+      )}
     </VFPageContainer>
   );
 }
