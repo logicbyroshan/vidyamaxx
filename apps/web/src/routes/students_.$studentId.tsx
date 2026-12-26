@@ -1,0 +1,1682 @@
+import * as React from 'react';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
+import { apiClient, extractApiList } from '@vidyafloww/api';
+import { escapeHtml } from '@vidyafloww/utils';
+import {
+  VFPageContainer,
+  VFPageToolbar,
+  VFBadge,
+  VFButton,
+  VFCard,
+  VFCheckbox,
+  VFConfirmDialog,
+  VFInput,
+  VFPersonPhoto,
+  VFSelect,
+  VFTable,
+  VFTableHead,
+  VFTableBody,
+  VFTableRow,
+  VFTableHeaderCell,
+  VFTableCell,
+  VFTabs,
+  cn,
+} from '@vidyafloww/ui';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  BarChart3,
+  Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  CreditCard,
+  Download,
+  Edit3,
+  ExternalLink,
+  FileText,
+  History,
+  MessageSquare,
+  Printer,
+  RotateCcw,
+  Upload,
+  UserCheck,
+  Users,
+  UserX,
+} from 'lucide-react';
+import { useGlobalStore } from '../stores/globalStore';
+import { useTranslation } from '../hooks/useTranslation';
+import { printHtmlViaIframe } from '../components/profile/types';
+import {
+  ACTIVE_STUDENT_SCHOLARSHIPS,
+  downloadStoredDocument,
+  getStudentFeeDetails,
+  getStudentFieldValue,
+  mapApiStudentToRecord,
+  type ApiStudentRow,
+  type StudentRecord,
+} from '../lib/personProfiles';
+
+export const Route = createFileRoute('/students_/$studentId')({
+  component: StudentProfilePage,
+});
+
+function StudentProfilePage() {
+  const { studentId } = Route.useParams();
+  const decodedParam = decodeURIComponent(studentId);
+  const navigate = useNavigate();
+  const { activeSession, addNotification, activeMembership, memberships, currentUser, activeBranchId } =
+    useGlobalStore();
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const activeRole = activeMembership?.user_type || currentUser?.user_type || ROLES.TEACHER;
+  const hasAdminOrExec =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
+    activeRole === ROLES.SCHOOL_ADMIN ||
+    activeRole === ROLES.SCHOOL_EXECUTIVE;
+  const isTeacher =
+    !hasAdminOrExec &&
+    (effectiveRoles.includes(ROLES.TEACHER) || activeRole === ROLES.TEACHER);
+  const { t, lang } = useTranslation();
+  const isHindi = lang === 'hi';
+
+  const initialTabFromQuery = React.useMemo(() => {
+    if (typeof window === 'undefined') return 'overview';
+    const raw = new URLSearchParams(window.location.search).get('tab')?.toLowerCase() || '';
+    if (!isTeacher && raw.startsWith('fee')) return 'fees';
+    if (raw.startsWith('academic')) return 'academics';
+    if (raw.startsWith('hist')) return 'history';
+    if (raw.startsWith('doc')) return 'documents';
+    if (raw.startsWith('guard')) return 'guardians';
+    return 'overview';
+  }, [isTeacher]);
+
+  const [students, setStudents] = React.useState<StudentRecord[]>([]);
+  const [directStudent, setDirectStudent] = React.useState<StudentRecord | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [activeTab, setActiveTab] = React.useState<
+    'overview' | 'academics' | 'fees' | 'history' | 'documents' | 'guardians'
+  >(initialTabFromQuery);
+
+  const [isEditingStudent, setIsEditingStudent] = React.useState(false);
+  const [studentFormData, setStudentFormData] = React.useState<StudentRecord | null>(null);
+  const [copiedText, setCopiedText] = React.useState<string | null>(null);
+  const avatarFileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const [historyEvents, setHistoryEvents] = React.useState<any[]>([]);
+  const [historyEnrollments, setHistoryEnrollments] = React.useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = React.useState(false);
+  const [remarkText, setRemarkText] = React.useState('');
+  const [remarkType, setRemarkType] = React.useState<'REMARK' | 'DISCIPLINE_NOTE'>('REMARK');
+  const [remarkSaving, setRemarkSaving] = React.useState(false);
+
+  const [studentDocs, setStudentDocs] = React.useState<any[]>([]);
+  const [docsLoading, setDocsLoading] = React.useState(false);
+  const [docTitle, setDocTitle] = React.useState('');
+  const [docCategory, setDocCategory] = React.useState('Identity KYC');
+  const [docConfidential, setDocConfidential] = React.useState(false);
+  const [docFile, setDocFile] = React.useState<File | null>(null);
+  const [docUploading, setDocUploading] = React.useState(false);
+
+  const [studentGuardians, setStudentGuardians] = React.useState<any[]>([]);
+  const [guardiansLoading, setGuardiansLoading] = React.useState(false);
+  const [guardianForm, setGuardianForm] = React.useState({
+    id: '',
+    full_name: '',
+    relationship: 'father',
+    phone: '',
+    email: '',
+    occupation: '',
+    is_primary_contact: false,
+    is_emergency_contact: true,
+  });
+  const [guardianSaving, setGuardianSaving] = React.useState(false);
+
+  const [academicSessionsList, setAcademicSessionsList] = React.useState<any[]>([]);
+  const [academicClassesList, setAcademicClassesList] = React.useState<any[]>([]);
+  const [promoteForm, setPromoteForm] = React.useState({
+    target_session_id: '',
+    target_grade_class_id: '',
+    target_section_id: '',
+    new_roll_number: '',
+    remarks: '',
+  });
+  const [showPromotePanel, setShowPromotePanel] = React.useState(false);
+  const [lifecycleConfirm, setLifecycleConfirm] = React.useState<'withdraw' | 'readmit' | null>(null);
+  const [lifecycleReason, setLifecycleReason] = React.useState('');
+  const [lifecycleBusy, setLifecycleBusy] = React.useState(false);
+
+  const loadStudentData = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const [listRes, detailRes] = await Promise.allSettled([
+        apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { params: { session: activeSession } }),
+        decodedParam.includes('-')
+          ? apiClient.get<{ data?: ApiStudentRow } | ApiStudentRow>(API_ENDPOINTS.STUDENTS.DETAIL(decodedParam))
+          : Promise.resolve(null),
+      ]);
+
+      let mappedList: StudentRecord[] = [];
+      if (listRes.status === 'fulfilled') {
+        mappedList = extractApiList<ApiStudentRow>(listRes.value).map((r) =>
+          mapApiStudentToRecord(r, activeSession),
+        );
+        setStudents(mappedList);
+      }
+
+      if (detailRes.status === 'fulfilled' && detailRes.value) {
+        const raw = (detailRes.value.data as { data?: ApiStudentRow })?.data ?? (detailRes.value.data as ApiStudentRow);
+        if (raw?.id) {
+          setDirectStudent(mapApiStudentToRecord(raw, activeSession));
+          return;
+        }
+      }
+
+      const matched = mappedList.find(
+        (s) =>
+          String(s.id) === decodedParam ||
+          s.admNo?.toLowerCase() === decodedParam.toLowerCase(),
+      );
+      setDirectStudent(matched ?? null);
+    } finally {
+      setLoading(false);
+    }
+  }, [activeSession, activeBranchId, activeMembership?.id, activeMembership?.school_id, decodedParam]);
+
+  React.useEffect(() => {
+    setIsEditingStudent(false);
+    setStudentFormData(null);
+    setShowPromotePanel(false);
+    void loadStudentData();
+  }, [loadStudentData]);
+
+  const currentIndex = React.useMemo(
+    () =>
+      students.findIndex(
+        (s) =>
+          String(s.id) === decodedParam ||
+          s.admNo?.toLowerCase() === decodedParam.toLowerCase(),
+      ),
+    [students, decodedParam],
+  );
+
+  const activeStudent = (currentIndex >= 0 ? students[currentIndex] : directStudent) ?? null;
+  const activeStudentUuid =
+    activeStudent?.id && String(activeStudent.id).includes('-') ? String(activeStudent.id) : null;
+
+  React.useEffect(() => {
+    document.title = `${activeStudent?.name || (isHindi ? 'छात्र प्रोफ़ाइल' : 'Student Profile')} – VidyaFloww`;
+  }, [activeStudent?.name, isHindi]);
+
+  const goToIndex = React.useCallback(
+    (idx: number) => {
+      if (idx < 0 || idx >= students.length) return;
+      const target = students[idx];
+      if (!target) return;
+      navigate({
+        to: '/students/$studentId',
+        params: { studentId: encodeURIComponent(String(target.id || target.admNo)) },
+      });
+    },
+    [navigate, students],
+  );
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isEditingStudent || students.length <= 1 || currentIndex < 0) return;
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowLeft' && currentIndex > 0) goToIndex(currentIndex - 1);
+      if (e.key === 'ArrowRight' && currentIndex < students.length - 1) goToIndex(currentIndex + 1);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isEditingStudent, students.length, currentIndex, goToIndex]);
+
+  const loadStudentHistory = React.useCallback(async (id: string) => {
+    setHistoryLoading(true);
+    try {
+      const res = await apiClient.get<{ events?: any[]; results?: any[]; enrollments?: any[] }>(
+        `/students/${id}/history/`,
+      );
+      setHistoryEvents(res.data?.events ?? res.data?.results ?? []);
+      setHistoryEnrollments(res.data?.enrollments ?? []);
+    } catch {
+      setHistoryEvents([]);
+      setHistoryEnrollments([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  const loadStudentDocuments = React.useCallback(async (id: string) => {
+    setDocsLoading(true);
+    try {
+      const res = await apiClient.get(`/students/${id}/documents/`);
+      setStudentDocs(extractApiList<any>(res));
+    } catch {
+      setStudentDocs([]);
+    } finally {
+      setDocsLoading(false);
+    }
+  }, []);
+
+  const loadStudentGuardians = React.useCallback(async (id: string) => {
+    setGuardiansLoading(true);
+    try {
+      const res = await apiClient.get(`/students/${id}/guardians/`);
+      setStudentGuardians(extractApiList<any>(res));
+    } catch {
+      setStudentGuardians([]);
+    } finally {
+      setGuardiansLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!activeStudentUuid) return;
+    if (activeTab === 'history') {
+      void loadStudentHistory(activeStudentUuid);
+      if (academicSessionsList.length === 0) {
+        apiClient
+          .get(API_ENDPOINTS.ACADEMICS.SESSIONS)
+          .then((res) => setAcademicSessionsList(extractApiList<any>(res)))
+          .catch(() => {});
+      }
+      if (academicClassesList.length === 0) {
+        apiClient
+          .get(API_ENDPOINTS.ACADEMICS.CLASSES)
+          .then((res) => setAcademicClassesList(extractApiList<any>(res)))
+          .catch(() => {});
+      }
+    } else if (activeTab === 'documents') {
+      void loadStudentDocuments(activeStudentUuid);
+    } else if (activeTab === 'guardians') {
+      void loadStudentGuardians(activeStudentUuid);
+    }
+  }, [
+    activeStudentUuid,
+    activeTab,
+    loadStudentHistory,
+    loadStudentDocuments,
+    loadStudentGuardians,
+    academicSessionsList.length,
+    academicClassesList.length,
+  ]);
+
+  const handleCopy = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedText(label);
+    setTimeout(() => setCopiedText(null), 2000);
+  };
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (event.target?.result) {
+          const resultStr = event.target.result as string;
+          setStudentFormData((prev) =>
+            prev
+              ? { ...prev, avatarUrl: resultStr }
+              : activeStudent
+                ? { ...activeStudent, avatarUrl: resultStr }
+                : null,
+          );
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleStartEdit = () => {
+    if (!activeStudent) return;
+    setStudentFormData({
+      ...activeStudent,
+      classSection: `${activeStudent.class || ''} (Sec ${activeStudent.section || 'A'})`,
+    });
+    setActiveTab('overview');
+    setIsEditingStudent(true);
+  };
+
+  const handleSaveStudent = async () => {
+    if (!studentFormData || !activeStudent) return;
+    if (studentFormData.id && String(studentFormData.id).includes('-')) {
+      try {
+        await apiClient.patch(API_ENDPOINTS.STUDENTS.DETAIL(String(studentFormData.id)), {
+          full_name: studentFormData.name,
+          primary_guardian_name: studentFormData.guardian,
+          mother_name: studentFormData.motherName,
+          guardian_phone: studentFormData.phone,
+          guardian_email: studentFormData.email,
+          address: studentFormData.address,
+          house_name: studentFormData.house,
+        });
+        await loadStudentData();
+        setIsEditingStudent(false);
+        setStudentFormData(null);
+        addNotification({
+          title: isHindi ? 'प्रोफ़ाइल अपडेट हुई' : 'Student Profile Updated',
+          description: isHindi
+            ? `${studentFormData.name} का विवरण सहेजा गया।`
+            : `Changes saved for ${studentFormData.name}.`,
+          type: 'success',
+        });
+      } catch (err) {
+        addNotification({
+          title: isHindi ? 'सहेजने में विफल' : 'Save Failed',
+          description: err instanceof Error ? err.message : 'Unable to save student changes.',
+          type: 'error',
+        });
+      }
+    }
+  };
+
+  const handleAddRemark = async () => {
+    if (!activeStudentUuid || !remarkText.trim()) return;
+    setRemarkSaving(true);
+    try {
+      await apiClient.post(`/students/${activeStudentUuid}/history/`, {
+        event_type: remarkType,
+        reason: remarkText.trim(),
+      });
+      setRemarkText('');
+      await loadStudentHistory(activeStudentUuid);
+      addNotification({
+        title: isHindi ? 'टिप्पणी दर्ज हुई' : 'Timeline Entry Added',
+        description: isHindi ? 'छात्र इतिहास में नई टिप्पणी सहेजी गई।' : 'Saved to student longitudinal timeline.',
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'त्रुटि' : 'Failed',
+        description: err instanceof Error ? err.message : 'Unable to save timeline remark.',
+        type: 'error',
+      });
+    } finally {
+      setRemarkSaving(false);
+    }
+  };
+
+  const handleUploadStudentDoc = async () => {
+    if (!activeStudentUuid || !docFile) return;
+    setDocUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', docFile);
+      formData.append('title', docTitle.trim() || docFile.name);
+      formData.append('document_category', docCategory);
+      formData.append('is_confidential', String(docConfidential));
+      await apiClient.post(`/students/${activeStudentUuid}/documents/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setDocFile(null);
+      setDocTitle('');
+      setDocConfidential(false);
+      await loadStudentDocuments(activeStudentUuid);
+      addNotification({
+        title: isHindi ? 'दस्तावेज़ अपलोड हुआ' : 'Document Uploaded',
+        description: isHindi ? 'छात्र दस्तावेज़ सुरक्षित रूप से सहेजा गया।' : 'Document saved to student dossier.',
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'अपलोड विफल' : 'Upload Failed',
+        description: err instanceof Error ? err.message : 'Unable to upload document.',
+        type: 'error',
+      });
+    } finally {
+      setDocUploading(false);
+    }
+  };
+
+  const handleDownloadDoc = async (doc: any) => {
+    try {
+      await downloadStoredDocument(doc);
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'डाउनलोड विफल' : 'Download Failed',
+        description: err instanceof Error ? err.message : 'Unable to download document.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleSaveGuardian = async () => {
+    if (!activeStudentUuid || !guardianForm.full_name.trim() || !guardianForm.phone.trim()) return;
+    setGuardianSaving(true);
+    try {
+      const payload = {
+        full_name: guardianForm.full_name.trim(),
+        relationship: guardianForm.relationship,
+        phone: guardianForm.phone.trim(),
+        email: guardianForm.email.trim(),
+        occupation: guardianForm.occupation.trim(),
+        is_primary_contact: guardianForm.is_primary_contact,
+        is_emergency_contact: guardianForm.is_emergency_contact,
+      };
+      if (guardianForm.id) {
+        await apiClient.patch(`/students/${activeStudentUuid}/guardians/`, {
+          guardian_id: guardianForm.id,
+          ...payload,
+        });
+      } else {
+        await apiClient.post(`/students/${activeStudentUuid}/guardians/`, payload);
+      }
+      setGuardianForm({
+        id: '',
+        full_name: '',
+        relationship: 'father',
+        phone: '',
+        email: '',
+        occupation: '',
+        is_primary_contact: false,
+        is_emergency_contact: true,
+      });
+      await Promise.all([loadStudentGuardians(activeStudentUuid), loadStudentData()]);
+      addNotification({
+        title: isHindi ? 'अभिभावक सहेजे गए' : 'Guardian Saved',
+        description: isHindi ? 'अभिभावक संपर्क विवरण अपडेट हो गए।' : 'Guardian contact directory updated.',
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'त्रुटि' : 'Save Failed',
+        description: err instanceof Error ? err.message : 'Unable to save guardian.',
+        type: 'error',
+      });
+    } finally {
+      setGuardianSaving(false);
+    }
+  };
+
+  const handlePromoteStudent = async () => {
+    if (!activeStudentUuid || !promoteForm.target_session_id || !promoteForm.target_grade_class_id) return;
+    setLifecycleBusy(true);
+    try {
+      await apiClient.post(API_ENDPOINTS.STUDENTS.PROMOTE(activeStudentUuid), {
+        target_session_id: promoteForm.target_session_id,
+        target_grade_class_id: promoteForm.target_grade_class_id,
+        target_section_id: promoteForm.target_section_id || null,
+        new_roll_number: promoteForm.new_roll_number.trim(),
+        remarks: promoteForm.remarks.trim(),
+      });
+      setShowPromotePanel(false);
+      setPromoteForm({
+        target_session_id: '',
+        target_grade_class_id: '',
+        target_section_id: '',
+        new_roll_number: '',
+        remarks: '',
+      });
+      await Promise.all([loadStudentData(), loadStudentHistory(activeStudentUuid)]);
+      addNotification({
+        title: isHindi ? 'छात्र पदोन्नत हुआ' : 'Student Promoted',
+        description: isHindi ? 'नए सत्र में नामांकन सफलतापूर्वक सहेजा गया।' : 'Promoted to selected academic session.',
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'पदोन्नति विफल' : 'Promotion Failed',
+        description: err instanceof Error ? err.message : 'Unable to promote student.',
+        type: 'error',
+      });
+    } finally {
+      setLifecycleBusy(false);
+    }
+  };
+
+  const handleLifecycleConfirm = async () => {
+    if (!activeStudentUuid || !lifecycleConfirm) return;
+    setLifecycleBusy(true);
+    try {
+      const endpoint =
+        lifecycleConfirm === 'withdraw'
+          ? API_ENDPOINTS.STUDENTS.WITHDRAW(activeStudentUuid)
+          : API_ENDPOINTS.STUDENTS.READMIT(activeStudentUuid);
+      await apiClient.post(endpoint, { reason: lifecycleReason.trim() });
+      setLifecycleConfirm(null);
+      setLifecycleReason('');
+      await Promise.all([loadStudentData(), loadStudentHistory(activeStudentUuid)]);
+      addNotification({
+        title:
+          lifecycleConfirm === 'withdraw'
+            ? isHindi
+              ? 'छात्र निकास दर्ज'
+              : 'Student Withdrawn'
+            : isHindi
+              ? 'छात्र पुनः प्रवेशित'
+              : 'Student Re-Admitted',
+        description: isHindi ? 'छात्र स्थिति अपडेट हो गई।' : 'Student lifecycle status updated.',
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'कार्रवाई विफल' : 'Action Failed',
+        description: err instanceof Error ? err.message : 'Unable to update student lifecycle status.',
+        type: 'error',
+      });
+    } finally {
+      setLifecycleBusy(false);
+    }
+  };
+
+  if (loading && !activeStudent) {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <VFPageToolbar>
+          <VFButton
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+            onClick={() => navigate({ to: '/students' })}
+          >
+            {isHindi ? 'छात्र सूची पर वापस' : 'Back to Students'}
+          </VFButton>
+        </VFPageToolbar>
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="rounded-[4px] border border-border bg-white px-5 py-4 text-xs font-semibold text-muted-foreground">
+            {isHindi ? 'छात्र प्रोफ़ाइल लोड हो रही है...' : 'Loading student profile...'}
+          </div>
+        </div>
+      </VFPageContainer>
+    );
+  }
+
+  if (!activeStudent) {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <VFPageToolbar>
+          <VFButton
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+            onClick={() => navigate({ to: '/students' })}
+          >
+            {isHindi ? 'छात्र सूची पर वापस' : 'Back to Students'}
+          </VFButton>
+        </VFPageToolbar>
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-5 text-center space-y-2.5 shadow-sm">
+            <h2 className="text-base font-bold text-foreground">
+              {isHindi ? 'छात्र रिकॉर्ड नहीं मिला' : 'Student Record Not Found'}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {isHindi
+                ? `सत्र ${activeSession} में यह छात्र प्रोफ़ाइल उपलब्ध नहीं है।`
+                : `No enrolled student matched this profile ID in session ${activeSession}.`}
+            </p>
+            <VFButton size="sm" onClick={() => navigate({ to: '/students' })}>
+              {isHindi ? 'छात्र सूची खोलें' : 'Go to Student Roster'}
+            </VFButton>
+          </div>
+        </div>
+      </VFPageContainer>
+    );
+  }
+
+  const displayedPhoto =
+    isEditingStudent && studentFormData?.avatarUrl ? studentFormData.avatarUrl : activeStudent.avatarUrl;
+
+  const testRows: Array<{ subject: string; max: number; score: number; grade: string }> = Array.isArray(
+    activeStudent.recentTestScores,
+  )
+    ? activeStudent.recentTestScores.map((ts, i) => {
+        const max = Number(ts.max) || 100;
+        const score = Number(ts.score) || 0;
+        const pctVal = max > 0 ? Math.round((score / max) * 100) : 0;
+        const grade = pctVal >= 91 ? 'A1' : pctVal >= 81 ? 'A2' : pctVal >= 71 ? 'B1' : pctVal >= 61 ? 'B2' : 'C1';
+        return { subject: ts.subject || `Subject ${i + 1}`, max, score, grade: ts.grade || grade };
+      })
+    : [];
+  const totalObtained = testRows.reduce((s, r) => s + r.score, 0);
+  const totalMax = testRows.reduce((s, r) => s + r.max, 0);
+  const aggPct = totalMax > 0 ? `${((totalObtained / totalMax) * 100).toFixed(1)}%` : '—';
+  const feeData = getStudentFeeDetails(activeStudent);
+  const activeScholarship = ACTIVE_STUDENT_SCHOLARSHIPS[activeStudent.admNo];
+
+  const tabItems = [
+    { id: 'overview', label: isHindi ? 'प्रोफ़ाइल' : 'Profile', icon: <UserCheck /> },
+    { id: 'academics', label: isHindi ? 'अकादमिक' : 'Academics', icon: <BarChart3 /> },
+    ...(!isTeacher ? [{ id: 'fees', label: isHindi ? 'शुल्क' : 'Fees', icon: <CreditCard /> }] : []),
+    { id: 'history', label: isHindi ? 'इतिहास' : 'History', icon: <History /> },
+    { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText /> },
+    { id: 'guardians', label: isHindi ? 'अभिभावक' : 'Guardians', icon: <Users /> },
+  ];
+
+  return (
+    <VFPageContainer className="overflow-hidden">
+      {/* Top Action Toolbar */}
+      <VFPageToolbar>
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+          <VFButton
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+            onClick={() => navigate({ to: '/students' })}
+          >
+            {isHindi ? 'छात्र सूची' : 'Students'}
+          </VFButton>
+
+          {students.length > 1 && currentIndex >= 0 && !isEditingStudent && (
+            <div className="flex items-center gap-1 bg-slate-100 h-7 px-1 rounded-[4px] border border-border">
+              <button
+                type="button"
+                onClick={() => goToIndex(currentIndex - 1)}
+                disabled={currentIndex <= 0}
+                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-700 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                title={isHindi ? 'पिछला छात्र (←)' : 'Previous Student (←)'}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <span className="text-[11px] font-mono font-bold px-1.5 text-slate-800 select-none leading-none">
+                {currentIndex + 1} / {students.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => goToIndex(currentIndex + 1)}
+                disabled={currentIndex >= students.length - 1}
+                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-700 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                title={isHindi ? 'अगला छात्र (→)' : 'Next Student (→)'}
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {isEditingStudent ? (
+            <>
+              <VFButton
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setIsEditingStudent(false);
+                  setStudentFormData(null);
+                }}
+              >
+                {t('action.cancel')}
+              </VFButton>
+              <VFButton size="sm" leftIcon={<Check className="h-3.5 w-3.5" />} onClick={handleSaveStudent}>
+                {t('action.saveChanges')}
+              </VFButton>
+            </>
+          ) : (
+            !isTeacher && (
+              <VFButton size="sm" leftIcon={<Edit3 className="h-3.5 w-3.5" />} onClick={handleStartEdit}>
+                {isHindi ? 'प्रोफ़ाइल संपादित करें' : 'Edit Profile'}
+              </VFButton>
+            )
+          )}
+        </div>
+      </VFPageToolbar>
+
+      {/* Profile Identity Header Card */}
+      <VFCard className="shrink-0" bodyClassName="p-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="relative shrink-0">
+              <input
+                type="file"
+                ref={avatarFileInputRef}
+                onChange={handleAvatarFileChange}
+                accept="image/*"
+                className="hidden"
+              />
+              <div
+                onClick={() => isEditingStudent && avatarFileInputRef.current?.click()}
+                className={cn(isEditingStudent && 'cursor-pointer')}
+              >
+                <VFPersonPhoto
+                  src={displayedPhoto}
+                  name={activeStudent.name}
+                  size="lg"
+                  editable={isEditingStudent}
+                />
+              </div>
+              {isEditingStudent && (
+                <button
+                  type="button"
+                  onClick={() => avatarFileInputRef.current?.click()}
+                  className="mt-1 w-full h-6 rounded-[4px] border border-slate-900 bg-slate-800 text-[10px] font-bold text-white hover:bg-slate-950 flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Camera className="h-3 w-3" />
+                  {isHindi ? 'बदलें' : 'Photo'}
+                </button>
+              )}
+            </div>
+
+            <div className="min-w-0 space-y-1 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-lg font-black text-foreground tracking-tight truncate">
+                  {activeStudent.name}
+                </h1>
+                <VFBadge variant={String(activeStudent.status).toLowerCase() === 'withdrawn' ? 'danger' : 'success'}>
+                  {activeStudent.status}
+                </VFBadge>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
+                <button
+                  type="button"
+                  onClick={() => handleCopy(activeStudent.admNo, 'admNo')}
+                  className="inline-flex items-center gap-1 font-mono font-bold text-slate-900 bg-slate-100 border border-border px-2 py-0.5 rounded-[4px] hover:bg-slate-200 cursor-pointer"
+                  title="Copy Admission Number"
+                >
+                  <span>{activeStudent.admNo}</span>
+                  {copiedText === 'admNo' ? (
+                    <Check className="h-3 w-3 text-emerald-700" />
+                  ) : (
+                    <Copy className="h-3 w-3 text-slate-600" />
+                  )}
+                </button>
+                <span className="font-semibold text-foreground">
+                  {activeStudent.class} · {isHindi ? 'सेक्शन' : 'Sec'} {activeStudent.section || 'A'}
+                </span>
+                <span>·</span>
+                <span className="font-mono">
+                  {isHindi ? 'रोल नं.' : 'Roll'} {activeStudent.roll}
+                </span>
+                <span>·</span>
+                <span>{activeStudent.house}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <div className="px-2.5 py-1.5 rounded-[4px] border border-border bg-slate-50 text-left min-w-[84px]">
+              <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
+              <p className="text-sm font-black font-mono text-emerald-700 leading-tight">{activeStudent.attendance || '—'}</p>
+            </div>
+            {!isTeacher && (
+              <div className="px-2.5 py-1.5 rounded-[4px] border border-border bg-slate-50 text-left min-w-[84px]">
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'शुल्क स्थिति' : 'Fee Status'}</p>
+                <p className="text-sm font-black font-mono text-foreground leading-tight">{activeStudent.feeStatus || 'Pending'}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </VFCard>
+
+      {/* Main Profile Tabs Workspace */}
+      <div className="flex-1 min-h-0 flex flex-col rounded-[4px] border border-border bg-card overflow-hidden shadow-sm">
+        <VFTabs
+          variant="top-bar"
+          items={tabItems}
+          activeTabId={activeTab}
+          onTabChange={(id) => setActiveTab(id as typeof activeTab)}
+          className="shrink-0"
+        />
+
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 space-y-2.5">
+          {activeTab === 'overview' && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+              <VFCard title={isHindi ? 'मूल पहचान विवरण' : 'Core Identity'} className="h-fit">
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { key: 'name', label: isHindi ? 'नाम' : 'Name', span: 'col-span-2' },
+                    { key: 'admNo', label: isHindi ? 'प्रवेश क्र.' : 'Adm No.', mono: true },
+                    { key: 'classSection', label: isHindi ? 'कक्षा / सेक्शन' : 'Class / Sec' },
+                    { key: 'roll', label: isHindi ? 'रोल नं.' : 'Roll No.', mono: true },
+                    { key: 'dob', label: isHindi ? 'जन्म तिथि' : 'DOB', mono: true },
+                    { key: 'bloodGroup', label: isHindi ? 'रक्त समूह' : 'Blood Group', mono: true },
+                    { key: 'house', label: isHindi ? 'सदन' : 'House' },
+                  ].map((f) => {
+                    const val =
+                      isEditingStudent && studentFormData
+                        ? String(studentFormData[f.key] ?? '')
+                        : getStudentFieldValue(activeStudent, f.key);
+                    return (
+                      <div key={f.key} className={f.span || ''}>
+                        <VFInput
+                          label={f.label}
+                          readOnly={!isEditingStudent || f.key === 'admNo' || f.key === 'classSection'}
+                          value={val}
+                          onChange={(e) =>
+                            isEditingStudent &&
+                            studentFormData &&
+                            setStudentFormData({ ...studentFormData, [f.key]: e.target.value })
+                          }
+                          className={cn(
+                            'text-xs',
+                            isEditingStudent ? 'bg-white font-semibold' : 'bg-slate-50 font-medium',
+                            f.mono && 'font-mono',
+                            f.key === 'name' && 'font-bold',
+                          )}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </VFCard>
+
+              <VFCard title={isHindi ? 'संपर्क एवं परिसर विवरण' : 'Contact & Campus Details'} className="h-fit">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <VFInput
+                    label={isHindi ? 'अभिभावक' : 'Guardian'}
+                    readOnly={!isEditingStudent}
+                    value={isEditingStudent && studentFormData ? (studentFormData.guardian ?? '') : (activeStudent.guardian ?? '')}
+                    onChange={(e) =>
+                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, guardian: e.target.value })
+                    }
+                    className={cn('text-xs', isEditingStudent ? 'bg-white font-semibold' : 'bg-slate-50')}
+                  />
+                  <VFInput
+                    label={isHindi ? 'माता का नाम' : 'Mother'}
+                    readOnly={!isEditingStudent}
+                    value={isEditingStudent && studentFormData ? (studentFormData.motherName ?? '') : (activeStudent.motherName ?? '')}
+                    onChange={(e) =>
+                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, motherName: e.target.value })
+                    }
+                    className={cn('text-xs', isEditingStudent ? 'bg-white font-semibold' : 'bg-slate-50')}
+                  />
+                  <div className="sm:col-span-2 flex items-end gap-1.5">
+                    <div className="flex-1">
+                      <VFInput
+                        label={isHindi ? 'फ़ोन' : 'Phone'}
+                        readOnly={!isEditingStudent}
+                        value={isEditingStudent && studentFormData ? (studentFormData.phone ?? '') : (activeStudent.phone ?? '')}
+                        onChange={(e) =>
+                          isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, phone: e.target.value })
+                        }
+                        className={cn('text-xs font-mono font-bold', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
+                      />
+                    </div>
+                    {!isEditingStudent && activeStudent.phone && String(activeStudent.phone).replace(/[^0-9]/g, '').length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => window.open(`https://wa.me/${String(activeStudent.phone).replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
+                          className="h-8 px-2.5 rounded-[4px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-400 text-emerald-900 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          WhatsApp
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(activeStudent.phone, 'phone')}
+                          className="h-8 w-8 rounded-[4px] bg-slate-100 hover:bg-slate-200 border border-border text-foreground inline-flex items-center justify-center cursor-pointer shrink-0"
+                          title="Copy Phone"
+                        >
+                          {copiedText === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5 text-slate-700" />}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  <VFInput
+                    label={isHindi ? 'ईमेल' : 'Email'}
+                    readOnly={!isEditingStudent}
+                    value={isEditingStudent && studentFormData ? (studentFormData.email ?? '') : (activeStudent.email ?? '')}
+                    onChange={(e) =>
+                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, email: e.target.value })
+                    }
+                    className={cn('text-xs font-mono', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
+                  />
+                  <VFInput
+                    label={isHindi ? 'कक्षा शिक्षक' : 'Class Teacher'}
+                    readOnly={!isEditingStudent}
+                    value={isEditingStudent && studentFormData ? (studentFormData.classTeacher ?? '') : (activeStudent.classTeacher ?? '—')}
+                    onChange={(e) =>
+                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, classTeacher: e.target.value })
+                    }
+                    className={cn('text-xs', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
+                  />
+                  <VFInput
+                    label={isHindi ? 'परिवहन' : 'Transport'}
+                    readOnly={!isEditingStudent}
+                    value={isEditingStudent && studentFormData ? (studentFormData.transport ?? '') : (activeStudent.transport ?? '—')}
+                    onChange={(e) =>
+                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, transport: e.target.value })
+                    }
+                    className={cn('text-xs', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
+                  />
+                  <VFInput
+                    label={isHindi ? 'चिकित्सा नोट' : 'Medical Note'}
+                    readOnly={!isEditingStudent}
+                    value={isEditingStudent && studentFormData ? (studentFormData.medical ?? '') : (activeStudent.medical ?? '—')}
+                    onChange={(e) =>
+                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, medical: e.target.value })
+                    }
+                    className={cn('text-xs', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
+                  />
+                  <div className="sm:col-span-2">
+                    <VFInput
+                      label={isHindi ? 'पता' : 'Address'}
+                      readOnly={!isEditingStudent}
+                      value={isEditingStudent && studentFormData ? (studentFormData.address ?? '') : (activeStudent.address ?? '')}
+                      onChange={(e) =>
+                        isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, address: e.target.value })
+                      }
+                      className={cn('text-xs', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
+                    />
+                  </div>
+                </div>
+              </VFCard>
+            </div>
+          )}
+
+          {activeTab === 'academics' && (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'प्राप्तांक' : 'Score'}</p>
+                  <p className="text-base font-black font-mono text-foreground mt-0.5">{aggPct}</p>
+                </div>
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'रैंक' : 'Rank'}</p>
+                  <p className="text-base font-black font-mono text-foreground mt-0.5">{activeStudent.rank || '—'}</p>
+                </div>
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
+                  <p className="text-base font-black font-mono text-emerald-700 mt-0.5">{activeStudent.attendance || '—'}</p>
+                </div>
+              </div>
+
+              <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                <VFTable className="text-xs">
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell sticky={false}>{isHindi ? 'विषय' : 'Subject'}</VFTableHeaderCell>
+                      <VFTableHeaderCell sticky={false} align="center">{isHindi ? 'अंक' : 'Marks'}</VFTableHeaderCell>
+                      <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'ग्रेड' : 'Grade'}</VFTableHeaderCell>
+                    </VFTableRow>
+                  </VFTableHead>
+                  <VFTableBody>
+                    {testRows.length === 0 ? (
+                      <VFTableRow>
+                        <VFTableCell colSpan={3} className="py-8 text-center text-xs text-muted-foreground">
+                          {isHindi ? 'इस सत्र के लिए अभी कोई अंक दर्ज नहीं हैं।' : `No marks recorded for ${activeSession} yet.`}
+                        </VFTableCell>
+                      </VFTableRow>
+                    ) : (
+                      testRows.map((row, idx) => (
+                        <VFTableRow key={idx}>
+                          <VFTableCell className="font-semibold text-foreground">{row.subject}</VFTableCell>
+                          <VFTableCell align="center" className="font-mono font-bold text-foreground">
+                            {row.score} / {row.max}
+                          </VFTableCell>
+                          <VFTableCell align="right">
+                            <VFBadge variant="success">{row.grade}</VFBadge>
+                          </VFTableCell>
+                        </VFTableRow>
+                      ))
+                    )}
+                  </VFTableBody>
+                </VFTable>
+              </div>
+
+              <div className="flex justify-end">
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  leftIcon={<Printer className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    const rowsHtml = testRows
+                      .map(
+                        (r) =>
+                          `<tr><td style="padding:6px;border:1px solid #ddd">${escapeHtml(r.subject)}</td><td style="padding:6px;border:1px solid #ddd;text-align:center">${r.score} / ${r.max}</td><td style="padding:6px;border:1px solid #ddd;text-align:right">${escapeHtml(r.grade)}</td></tr>`,
+                      )
+                      .join('');
+                    printHtmlViaIframe(
+                      `<div style="font-family:'Mukta',system-ui,sans-serif;padding:24px"><h2>${escapeHtml(activeStudent.name)} (${escapeHtml(activeStudent.admNo)})</h2><p>Session: ${escapeHtml(activeSession)} · Aggregate: ${escapeHtml(aggPct)}</p><table style="width:100%;border-collapse:collapse;margin-top:12px"><thead><tr><th style="padding:6px;border:1px solid #ddd;text-align:left">Subject</th><th style="padding:6px;border:1px solid #ddd">Marks</th><th style="padding:6px;border:1px solid #ddd;text-align:right">Grade</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
+                      `Academic Report - ${activeStudent.name}`,
+                    );
+                  }}
+                >
+                  {isHindi ? 'प्रिंट करें' : 'Print Report'}
+                </VFButton>
+              </div>
+            </div>
+          )}
+
+          {!isTeacher && activeTab === 'fees' && (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'कुल शुल्क' : 'Total Fee'}</p>
+                  <p className="text-base font-black font-mono text-foreground mt-0.5">₹{feeData.netAssessedFee.toLocaleString('en-IN')}</p>
+                </div>
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'जमा' : 'Paid'}</p>
+                  <p className="text-base font-black font-mono text-emerald-700 mt-0.5">₹{feeData.paidAmount.toLocaleString('en-IN')}</p>
+                </div>
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'बकाया' : 'Due'}</p>
+                  <p className={cn('text-base font-black font-mono mt-0.5', feeData.dueAmount > 0 ? 'text-destructive' : 'text-emerald-700')}>
+                    ₹{feeData.dueAmount.toLocaleString('en-IN')}
+                  </p>
+                </div>
+              </div>
+
+              {activeScholarship && (
+                <div className="p-2.5 rounded-[4px] border border-amber-300 bg-amber-50 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-bold text-amber-900 truncate">{activeScholarship.schemeName}</p>
+                    <p className="text-[11px] text-amber-800">{activeScholarship.category}</p>
+                  </div>
+                  <VFBadge variant="warning" className="shrink-0">
+                    {activeScholarship.waiverPercentage}% OFF
+                  </VFBadge>
+                </div>
+              )}
+
+              <div className="rounded-[4px] border border-border bg-white divide-y divide-border text-xs">
+                <div className="px-3 py-2 flex justify-between">
+                  <span className="text-muted-foreground">{isHindi ? 'शिक्षण शुल्क' : 'Tuition Fee'}</span>
+                  <span className="font-mono font-semibold">₹{feeData.baseTuition.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="px-3 py-2 flex justify-between">
+                  <span className="text-muted-foreground">{isHindi ? 'लैब एवं तकनीक' : 'Lab & Tech'}</span>
+                  <span className="font-mono font-semibold">₹{feeData.labTechFee.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="px-3 py-2 flex justify-between">
+                  <span className="text-muted-foreground">{isHindi ? 'परिवहन' : 'Transport'}</span>
+                  <span className="font-mono font-semibold">₹{feeData.transportFee.toLocaleString('en-IN')}</span>
+                </div>
+                {feeData.scholarshipRelief > 0 && (
+                  <div className="px-3 py-2 flex justify-between text-emerald-700 font-semibold">
+                    <span>{isHindi ? 'छात्रवृत्ति छूट' : 'Scholarship Relief'}</span>
+                    <span className="font-mono">-₹{feeData.scholarshipRelief.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+                <div className="px-3 py-2 flex justify-between font-black bg-slate-50">
+                  <span>{isHindi ? 'स्थिति' : 'Status'}</span>
+                  <span className={feeData.dueAmount === 0 ? 'text-emerald-700' : 'text-amber-700'}>{feeData.status}</span>
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <Link to="/finance">
+                  <VFButton size="sm" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>
+                    {isHindi ? 'फ़ीस मॉड्यूल खोलें' : 'Open Fees Module'}
+                  </VFButton>
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'history' && (
+            <div className="space-y-2.5">
+              {!activeStudentUuid ? (
+                <div className="p-3 rounded-[4px] border border-border bg-white text-xs text-muted-foreground">
+                  {isHindi
+                    ? 'यह छात्र रिकॉर्ड ऑफ़लाइन सैंपल है; बैकएंड इतिहास उपलब्ध नहीं है।'
+                    : 'Select a synced student record to view and manage longitudinal history.'}
+                </div>
+              ) : (
+                <>
+                  {!isTeacher && (
+                    <VFCard
+                      title={isHindi ? 'जीवनचक्र कार्रवाइयाँ' : 'Lifecycle Actions'}
+                      actions={
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            leftIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
+                            onClick={() => setShowPromotePanel((v) => !v)}
+                          >
+                            {isHindi ? 'पदोन्नत करें' : 'Promote Session'}
+                          </VFButton>
+                          {String(activeStudent.status).toLowerCase() !== 'withdrawn' ? (
+                            <VFButton
+                              size="sm"
+                              variant="danger"
+                              leftIcon={<UserX className="h-3.5 w-3.5" />}
+                              onClick={() => {
+                                setLifecycleReason('');
+                                setLifecycleConfirm('withdraw');
+                              }}
+                            >
+                              {isHindi ? 'निकास दर्ज करें' : 'Withdraw'}
+                            </VFButton>
+                          ) : (
+                            <VFButton
+                              size="sm"
+                              variant="success"
+                              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                              onClick={() => {
+                                setLifecycleReason('');
+                                setLifecycleConfirm('readmit');
+                              }}
+                            >
+                              {isHindi ? 'पुनः प्रवेश' : 'Re-Admit'}
+                            </VFButton>
+                          )}
+                        </div>
+                      }
+                    >
+                      {showPromotePanel ? (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                            <VFSelect
+                              size="sm"
+                              label={isHindi ? 'लक्ष्य सत्र *' : 'Target Session *'}
+                              value={promoteForm.target_session_id}
+                              onChange={(e) => setPromoteForm((p) => ({ ...p, target_session_id: String(e.target.value) }))}
+                              options={[
+                                { value: '', label: isHindi ? 'सत्र चुनें' : 'Select session' },
+                                ...academicSessionsList.map((s: any) => ({ value: s.id, label: s.name })),
+                              ]}
+                            />
+                            <VFSelect
+                              size="sm"
+                              label={isHindi ? 'लक्ष्य कक्षा *' : 'Target Class *'}
+                              value={promoteForm.target_grade_class_id}
+                              onChange={(e) =>
+                                setPromoteForm((p) => ({
+                                  ...p,
+                                  target_grade_class_id: String(e.target.value),
+                                  target_section_id: '',
+                                }))
+                              }
+                              options={[
+                                { value: '', label: isHindi ? 'कक्षा चुनें' : 'Select class' },
+                                ...academicClassesList.map((c: any) => ({ value: c.id, label: c.name })),
+                              ]}
+                            />
+                            <VFSelect
+                              size="sm"
+                              label={isHindi ? 'अनुभाग' : 'Section'}
+                              value={promoteForm.target_section_id}
+                              onChange={(e) => setPromoteForm((p) => ({ ...p, target_section_id: String(e.target.value) }))}
+                              options={[
+                                { value: '', label: isHindi ? 'वैकल्पिक' : 'Optional' },
+                                ...(
+                                  academicClassesList.find((c: any) => c.id === promoteForm.target_grade_class_id)?.sections ?? []
+                                ).map((sec: any) => ({ value: sec.id, label: sec.name })),
+                              ]}
+                            />
+                            <VFInput
+                              label={isHindi ? 'नया रोल नंबर' : 'New Roll No.'}
+                              value={promoteForm.new_roll_number}
+                              onChange={(e) => setPromoteForm((p) => ({ ...p, new_roll_number: e.target.value }))}
+                              placeholder="101"
+                              className="text-xs"
+                            />
+                          </div>
+                          <VFInput
+                            label={isHindi ? 'टिप्पणी' : 'Promotion Remarks'}
+                            value={promoteForm.remarks}
+                            onChange={(e) => setPromoteForm((p) => ({ ...p, remarks: e.target.value }))}
+                            placeholder={isHindi ? 'वार्षिक पदोन्नति...' : 'Annual academic promotion'}
+                            className="text-xs"
+                          />
+                          <div className="flex justify-end gap-1.5">
+                            <VFButton size="sm" variant="outline" onClick={() => setShowPromotePanel(false)}>
+                              {isHindi ? 'रद्द करें' : 'Cancel'}
+                            </VFButton>
+                            <VFButton
+                              size="sm"
+                              isLoading={lifecycleBusy}
+                              disabled={!promoteForm.target_session_id || !promoteForm.target_grade_class_id}
+                              onClick={handlePromoteStudent}
+                            >
+                              {isHindi ? 'पदोन्नति सहेजें' : 'Confirm Promote'}
+                            </VFButton>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          {isHindi
+                            ? 'छात्र पदोन्नति या निकास/पुनः प्रवेश कार्रवाइयाँ यहाँ से प्रबंधित करें।'
+                            : 'Manage session promotions, withdrawals, or re-admissions directly in the longitudinal student record.'}
+                        </p>
+                      )}
+                    </VFCard>
+                  )}
+
+                  {!isTeacher && (
+                    <VFCard title={isHindi ? 'नई टिप्पणी / अनुशासन नोट जोड़ें' : 'Add Remark / Discipline Note'}>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <VFSelect
+                          size="sm"
+                          value={remarkType}
+                          onChange={(e) => setRemarkType(String(e.target.value) as 'REMARK' | 'DISCIPLINE_NOTE')}
+                          options={[
+                            { value: 'REMARK', label: isHindi ? 'सामान्य टिप्पणी' : 'General Remark' },
+                            { value: 'DISCIPLINE_NOTE', label: isHindi ? 'अनुशासन नोट' : 'Discipline Note' },
+                          ]}
+                        />
+                        <div className="sm:col-span-2 flex gap-2">
+                          <VFInput
+                            value={remarkText}
+                            onChange={(e) => setRemarkText(e.target.value)}
+                            placeholder={isHindi ? 'टिप्पणी दर्ज करें...' : 'Enter longitudinal remark...'}
+                            className="text-xs"
+                          />
+                          <VFButton size="sm" isLoading={remarkSaving} disabled={!remarkText.trim()} onClick={handleAddRemark}>
+                            {isHindi ? 'जोड़ें' : 'Add'}
+                          </VFButton>
+                        </div>
+                      </div>
+                    </VFCard>
+                  )}
+
+                  {historyEnrollments.length > 0 && (
+                    <VFCard title={isHindi ? 'सत्रवार नामांकन इतिहास' : 'Session Enrollment History'} bodyClassName="p-0">
+                      <VFTable className="text-xs border-0 shadow-none">
+                        <VFTableHead>
+                          <VFTableRow>
+                            <VFTableHeaderCell sticky={false}>{isHindi ? 'सत्र' : 'Session'}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false}>{isHindi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false}>{isHindi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                          </VFTableRow>
+                        </VFTableHead>
+                        <VFTableBody>
+                          {historyEnrollments.map((enr: any) => (
+                            <VFTableRow key={enr.id}>
+                              <VFTableCell className="font-mono font-semibold">{enr.session_name || '—'}</VFTableCell>
+                              <VFTableCell>{`${enr.class_name || ''}${enr.section_name ? `-${enr.section_name}` : ''}`}</VFTableCell>
+                              <VFTableCell className="font-mono">{enr.roll_number || '—'}</VFTableCell>
+                              <VFTableCell align="right">
+                                <VFBadge variant={enr.enrollment_status === 'ACTIVE' ? 'success' : 'outline'}>
+                                  {enr.enrollment_status}
+                                </VFBadge>
+                              </VFTableCell>
+                            </VFTableRow>
+                          ))}
+                        </VFTableBody>
+                      </VFTable>
+                    </VFCard>
+                  )}
+
+                  <VFCard title={isHindi ? 'दीर्घकालिक टाइमलाइन' : 'Longitudinal Timeline'} bodyClassName="p-0">
+                    <VFTable className="text-xs border-0 shadow-none">
+                      <VFTableHead>
+                        <VFTableRow>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'घटना' : 'Event'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'विवरण' : 'Details'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'तिथि' : 'Date'}</VFTableHeaderCell>
+                        </VFTableRow>
+                      </VFTableHead>
+                      <VFTableBody>
+                        {historyLoading ? (
+                          <VFTableRow>
+                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'लोड हो रहा है...' : 'Loading timeline...'}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ) : historyEvents.length === 0 ? (
+                          <VFTableRow>
+                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'अभी कोई इतिहास प्रविष्टि नहीं है।' : 'No timeline events recorded yet.'}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ) : (
+                          historyEvents.map((ev: any) => (
+                            <VFTableRow key={ev.id}>
+                              <VFTableCell>
+                                <VFBadge variant="outline">{ev.event_type}</VFBadge>
+                              </VFTableCell>
+                              <VFTableCell className="text-foreground">
+                                <div>{ev.reason || '—'}</div>
+                                {(ev.from_class_label || ev.to_class_label) && (
+                                  <div className="text-[10px] text-muted-foreground font-mono">
+                                    {ev.from_class_label ? `${ev.from_class_label} → ` : ''}
+                                    {ev.to_class_label}
+                                  </div>
+                                )}
+                              </VFTableCell>
+                              <VFTableCell align="right" className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                                {ev.created_at ? new Date(ev.created_at).toLocaleDateString() : '—'}
+                              </VFTableCell>
+                            </VFTableRow>
+                          ))
+                        )}
+                      </VFTableBody>
+                    </VFTable>
+                  </VFCard>
+                </>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'documents' && (
+            <div className="space-y-2.5">
+              {!activeStudentUuid ? (
+                <div className="p-3 rounded-[4px] border border-border bg-white text-xs text-muted-foreground">
+                  {isHindi
+                    ? 'दस्तावेज़ प्रबंधित करने के लिए सिंक किया गया छात्र चुनें।'
+                    : 'Select a synced student record to view and upload scoped documents.'}
+                </div>
+              ) : (
+                <>
+                  {!isTeacher && (
+                    <VFCard title={isHindi ? 'दस्तावेज़ अपलोड करें' : 'Upload Student Document'}>
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <VFInput
+                            label={isHindi ? 'दस्तावेज़ शीर्षक' : 'Document Title'}
+                            value={docTitle}
+                            onChange={(e) => setDocTitle(e.target.value)}
+                            placeholder={isHindi ? 'जैसे: जन्म प्रमाण पत्र' : 'e.g. Birth Certificate'}
+                            className="text-xs"
+                          />
+                          <VFSelect
+                            size="sm"
+                            label={isHindi ? 'श्रेणी' : 'Category'}
+                            value={docCategory}
+                            onChange={(e) => setDocCategory(String(e.target.value))}
+                            options={[
+                              { value: 'Identity KYC', label: isHindi ? 'पहचान KYC' : 'Identity KYC' },
+                              { value: 'Transfer Certificate', label: isHindi ? 'स्थानांतरण प्रमाण पत्र' : 'Transfer Certificate' },
+                              { value: 'Marksheet', label: isHindi ? 'अंकतालिका' : 'Marksheet' },
+                              { value: 'Medical', label: isHindi ? 'चिकित्सा' : 'Medical' },
+                              { value: 'Other', label: isHindi ? 'अन्य' : 'Other' },
+                            ]}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-3">
+                            <VFInput
+                              type="file"
+                              accept=".pdf,.png,.jpg,.jpeg,.webp"
+                              onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+                              className="text-xs py-1 max-w-[230px]"
+                            />
+                            <VFCheckbox
+                              label={isHindi ? 'गोपनीय दस्तावेज़' : 'Confidential'}
+                              checked={docConfidential}
+                              onChange={(e) => setDocConfidential(e.target.checked)}
+                            />
+                          </div>
+                          <VFButton
+                            size="sm"
+                            isLoading={docUploading}
+                            disabled={!docFile}
+                            leftIcon={<Upload className="h-3.5 w-3.5" />}
+                            onClick={handleUploadStudentDoc}
+                          >
+                            {isHindi ? 'अपलोड करें' : 'Upload'}
+                          </VFButton>
+                        </div>
+                      </div>
+                    </VFCard>
+                  )}
+
+                  <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                    <VFTable className="text-xs">
+                      <VFTableHead>
+                        <VFTableRow>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'शीर्षक' : 'Title'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'श्रेणी' : 'Category'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'डाउनलोड' : 'Action'}</VFTableHeaderCell>
+                        </VFTableRow>
+                      </VFTableHead>
+                      <VFTableBody>
+                        {docsLoading ? (
+                          <VFTableRow>
+                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'लोड हो रहा है...' : 'Loading documents...'}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ) : studentDocs.length === 0 ? (
+                          <VFTableRow>
+                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'कोई दस्तावेज़ अपलोड नहीं है।' : 'No documents uploaded for this student.'}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ) : (
+                          studentDocs.map((doc: any) => (
+                            <VFTableRow key={doc.id}>
+                              <VFTableCell className="font-semibold text-foreground">
+                                <div className="flex items-center gap-1.5">
+                                  <span>{doc.title || doc.original_name}</span>
+                                  {doc.is_confidential && (
+                                    <VFBadge variant="warning">{isHindi ? 'गोपनीय' : 'Confidential'}</VFBadge>
+                                  )}
+                                </div>
+                              </VFTableCell>
+                              <VFTableCell className="text-muted-foreground">{doc.document_category || doc.category}</VFTableCell>
+                              <VFTableCell align="right">
+                                <VFButton
+                                  size="sm"
+                                  variant="outline"
+                                  leftIcon={<Download className="h-3 w-3" />}
+                                  onClick={() => void handleDownloadDoc(doc)}
+                                >
+                                  {isHindi ? 'डाउनलोड' : 'Download'}
+                                </VFButton>
+                              </VFTableCell>
+                            </VFTableRow>
+                          ))
+                        )}
+                      </VFTableBody>
+                    </VFTable>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'guardians' && (
+            <div className="space-y-2.5">
+              {!activeStudentUuid ? (
+                <div className="p-3 rounded-[4px] border border-border bg-white text-xs text-muted-foreground">
+                  {isHindi
+                    ? 'अभिभावक निर्देशिका देखने के लिए सिंक किया गया छात्र चुनें।'
+                    : 'Select a synced student record to view and manage guardians.'}
+                </div>
+              ) : (
+                <>
+                  <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                    <VFTable className="text-xs">
+                      <VFTableHead>
+                        <VFTableRow>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'नाम' : 'Name'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'संबंध' : 'Relation'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'फ़ोन' : 'Phone'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'कार्य' : 'Action'}</VFTableHeaderCell>
+                        </VFTableRow>
+                      </VFTableHead>
+                      <VFTableBody>
+                        {guardiansLoading ? (
+                          <VFTableRow>
+                            <VFTableCell colSpan={4} className="py-6 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'लोड हो रहा है...' : 'Loading guardians...'}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ) : studentGuardians.length === 0 ? (
+                          <VFTableRow>
+                            <VFTableCell colSpan={4} className="py-6 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'कोई अभिभावक लिंक नहीं है।' : 'No linked guardians found.'}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ) : (
+                          studentGuardians.map((g: any) => (
+                            <VFTableRow key={g.id}>
+                              <VFTableCell className="font-semibold text-foreground">
+                                <div className="flex items-center gap-1.5">
+                                  <span>{g.full_name}</span>
+                                  {g.is_primary_contact && (
+                                    <VFBadge variant="success">{isHindi ? 'प्राथमिक' : 'Primary'}</VFBadge>
+                                  )}
+                                </div>
+                              </VFTableCell>
+                              <VFTableCell className="capitalize">{g.link_relationship || g.relationship}</VFTableCell>
+                              <VFTableCell className="font-mono">{g.phone}</VFTableCell>
+                              <VFTableCell align="right">
+                                {!isTeacher && (
+                                  <VFButton
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                      setGuardianForm({
+                                        id: g.id,
+                                        full_name: g.full_name || '',
+                                        relationship: g.link_relationship || g.relationship || 'father',
+                                        phone: g.phone || '',
+                                        email: g.email || '',
+                                        occupation: g.occupation || '',
+                                        is_primary_contact: Boolean(g.is_primary_contact),
+                                        is_emergency_contact: Boolean(g.is_emergency_contact),
+                                      })
+                                    }
+                                  >
+                                    {isHindi ? 'संपादित' : 'Edit'}
+                                  </VFButton>
+                                )}
+                              </VFTableCell>
+                            </VFTableRow>
+                          ))
+                        )}
+                      </VFTableBody>
+                    </VFTable>
+                  </div>
+
+                  {!isTeacher && (
+                    <VFCard
+                      title={
+                        guardianForm.id
+                          ? isHindi
+                            ? 'अभिभावक अपडेट करें'
+                            : 'Edit Guardian Contact'
+                          : isHindi
+                            ? 'नया अभिभावक जोड़ें'
+                            : 'Add Guardian Contact'
+                      }
+                      actions={
+                        guardianForm.id ? (
+                          <button
+                            type="button"
+                            className="text-[11px] font-bold text-muted-foreground hover:text-foreground cursor-pointer"
+                            onClick={() =>
+                              setGuardianForm({
+                                id: '',
+                                full_name: '',
+                                relationship: 'father',
+                                phone: '',
+                                email: '',
+                                occupation: '',
+                                is_primary_contact: false,
+                                is_emergency_contact: true,
+                              })
+                            }
+                          >
+                            {isHindi ? 'नया जोड़ें' : 'Clear'}
+                          </button>
+                        ) : undefined
+                      }
+                    >
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          <VFInput
+                            label={isHindi ? 'पूरा नाम *' : 'Full Name *'}
+                            value={guardianForm.full_name}
+                            onChange={(e) => setGuardianForm((g) => ({ ...g, full_name: e.target.value }))}
+                            className="text-xs"
+                          />
+                          <VFSelect
+                            size="sm"
+                            label={isHindi ? 'संबंध' : 'Relationship'}
+                            value={guardianForm.relationship}
+                            onChange={(e) => setGuardianForm((g) => ({ ...g, relationship: String(e.target.value) }))}
+                            options={[
+                              { value: 'father', label: isHindi ? 'पिता' : 'Father' },
+                              { value: 'mother', label: isHindi ? 'माता' : 'Mother' },
+                              { value: 'guardian', label: isHindi ? 'अभिभावक' : 'Guardian' },
+                            ]}
+                          />
+                          <VFInput
+                            label={isHindi ? 'फ़ोन *' : 'Phone *'}
+                            value={guardianForm.phone}
+                            onChange={(e) => setGuardianForm((g) => ({ ...g, phone: e.target.value }))}
+                            className="text-xs font-mono"
+                          />
+                          <VFInput
+                            label={isHindi ? 'ईमेल' : 'Email'}
+                            type="email"
+                            value={guardianForm.email}
+                            onChange={(e) => setGuardianForm((g) => ({ ...g, email: e.target.value }))}
+                            className="text-xs"
+                          />
+                          <VFInput
+                            label={isHindi ? 'व्यवसाय' : 'Occupation'}
+                            value={guardianForm.occupation}
+                            onChange={(e) => setGuardianForm((g) => ({ ...g, occupation: e.target.value }))}
+                            className="text-xs"
+                          />
+                          <div className="flex items-center gap-4 pt-4">
+                            <VFCheckbox
+                              label={isHindi ? 'प्राथमिक संपर्क' : 'Primary Contact'}
+                              checked={guardianForm.is_primary_contact}
+                              onChange={(e) => setGuardianForm((g) => ({ ...g, is_primary_contact: e.target.checked }))}
+                            />
+                            <VFCheckbox
+                              label={isHindi ? 'आपातकालीन' : 'Emergency'}
+                              checked={guardianForm.is_emergency_contact}
+                              onChange={(e) => setGuardianForm((g) => ({ ...g, is_emergency_contact: e.target.checked }))}
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end">
+                          <VFButton
+                            size="sm"
+                            isLoading={guardianSaving}
+                            disabled={!guardianForm.full_name.trim() || !guardianForm.phone.trim()}
+                            onClick={handleSaveGuardian}
+                          >
+                            {guardianForm.id
+                              ? isHindi
+                                ? 'अभिभावक अपडेट करें'
+                                : 'Update Guardian'
+                              : isHindi
+                                ? 'अभिभावक जोड़ें'
+                                : 'Add Guardian'}
+                          </VFButton>
+                        </div>
+                      </div>
+                    </VFCard>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <VFConfirmDialog
+        isOpen={Boolean(lifecycleConfirm)}
+        onClose={() => {
+          if (!lifecycleBusy) setLifecycleConfirm(null);
+        }}
+        title={
+          lifecycleConfirm === 'withdraw'
+            ? isHindi
+              ? 'छात्र निकास की पुष्टि करें?'
+              : 'Withdraw Student?'
+            : isHindi
+              ? 'छात्र पुनः प्रवेश की पुष्टि करें?'
+              : 'Re-Admit Student?'
+        }
+        description={
+          lifecycleConfirm === 'withdraw'
+            ? isHindi
+              ? `${activeStudent.name} को निष्क्रिय/निकास स्थिति में चिह्नित किया जाएगा।`
+              : `Mark ${activeStudent.name} as withdrawn in longitudinal lifecycle history.`
+            : isHindi
+              ? `${activeStudent.name} को पुनः सक्रिय स्थिति में बहाल किया जाएगा।`
+              : `Restore ${activeStudent.name} to active enrolled status.`
+        }
+        confirmLabel={
+          lifecycleConfirm === 'withdraw'
+            ? isHindi
+              ? 'निकास दर्ज करें'
+              : 'Confirm Withdraw'
+            : isHindi
+              ? 'पुनः प्रवेश करें'
+              : 'Confirm Re-Admit'
+        }
+        cancelLabel={isHindi ? 'रद्द करें' : 'Cancel'}
+        variant={lifecycleConfirm === 'withdraw' ? 'danger' : 'primary'}
+        isLoading={lifecycleBusy}
+        onConfirm={handleLifecycleConfirm}
+      />
+    </VFPageContainer>
+  );
+}

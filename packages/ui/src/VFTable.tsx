@@ -214,6 +214,7 @@ export interface VFDataTableProps<T> {
   className?: string;
   tableClassName?: string;
   showColumnToggle?: boolean;
+  onRowClick?: (row: T) => void;
 }
 
 export function VFDataTable<T extends Record<string, any>>({
@@ -232,6 +233,7 @@ export function VFDataTable<T extends Record<string, any>>({
   className,
   tableClassName,
   showColumnToggle = true,
+  onRowClick,
 }: VFDataTableProps<T>) {
   const [sorting, setSorting] = React.useState<Array<{ id: string; desc: boolean }>>([]);
   const [globalFilter, setGlobalFilter] = React.useState("");
@@ -447,7 +449,21 @@ export function VFDataTable<T extends Record<string, any>>({
               {processedData.map((row: any, rowIndex: number) => (
                 <tr
                   key={row.id || rowIndex}
-                  className="hover:bg-muted/30 transition-colors focus-within:bg-muted/30 outline-none"
+                  onClick={
+                    onRowClick
+                      ? (e) => {
+                          const target = e.target as HTMLElement | null;
+                          if (target?.closest('button, a, input, select, textarea, [role="button"], [data-row-click-ignore]')) {
+                            return;
+                          }
+                          onRowClick(row);
+                        }
+                      : undefined
+                  }
+                  className={cn(
+                    "transition-colors focus-within:bg-orange-50/75 outline-none",
+                    onRowClick ? "cursor-pointer hover:bg-orange-50/75" : "hover:bg-muted/30"
+                  )}
                 >
                   {activeColumns.map((col) => {
                     const key = String(col.accessorKey);

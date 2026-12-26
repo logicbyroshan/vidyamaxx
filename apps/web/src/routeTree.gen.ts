@@ -54,6 +54,8 @@ import { Route as AdmissionsRouteImport } from './routes/admissions'
 import { Route as AccountingRouteImport } from './routes/accounting'
 import { Route as AcademicsRouteImport } from './routes/academics'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as TeachersStaffIdRouteImport } from './routes/teachers_.$staffId'
+import { Route as StudentsStudentIdRouteImport } from './routes/students_.$studentId'
 
 const TransportRoute = TransportRouteImport.update({
   id: '/transport',
@@ -280,6 +282,16 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeachersStaffIdRoute = TeachersStaffIdRouteImport.update({
+  id: '/teachers_/$staffId',
+  path: '/teachers/$staffId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudentsStudentIdRoute = StudentsStudentIdRouteImport.update({
+  id: '/students_/$studentId',
+  path: '/students/$studentId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -327,6 +339,8 @@ export interface FileRoutesByFullPath {
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
   '/transport': typeof TransportRoute
+  '/students/$studentId': typeof StudentsStudentIdRoute
+  '/teachers/$staffId': typeof TeachersStaffIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -374,6 +388,8 @@ export interface FileRoutesByTo {
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
   '/transport': typeof TransportRoute
+  '/students/$studentId': typeof StudentsStudentIdRoute
+  '/teachers/$staffId': typeof TeachersStaffIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -422,6 +438,8 @@ export interface FileRoutesById {
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
   '/transport': typeof TransportRoute
+  '/students_/$studentId': typeof StudentsStudentIdRoute
+  '/teachers_/$staffId': typeof TeachersStaffIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -471,6 +489,8 @@ export interface FileRouteTypes {
     | '/teaching'
     | '/timetable'
     | '/transport'
+    | '/students/$studentId'
+    | '/teachers/$staffId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -518,6 +538,8 @@ export interface FileRouteTypes {
     | '/teaching'
     | '/timetable'
     | '/transport'
+    | '/students/$studentId'
+    | '/teachers/$staffId'
   id:
     | '__root__'
     | '/'
@@ -565,6 +587,8 @@ export interface FileRouteTypes {
     | '/teaching'
     | '/timetable'
     | '/transport'
+    | '/students_/$studentId'
+    | '/teachers_/$staffId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -613,6 +637,8 @@ export interface RootRouteChildren {
   TeachingRoute: typeof TeachingRoute
   TimetableRoute: typeof TimetableRoute
   TransportRoute: typeof TransportRoute
+  StudentsStudentIdRoute: typeof StudentsStudentIdRoute
+  TeachersStaffIdRoute: typeof TeachersStaffIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -932,6 +958,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/teachers_/$staffId': {
+      id: '/teachers_/$staffId'
+      path: '/teachers/$staffId'
+      fullPath: '/teachers/$staffId'
+      preLoaderRoute: typeof TeachersStaffIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/students_/$studentId': {
+      id: '/students_/$studentId'
+      path: '/students/$studentId'
+      fullPath: '/students/$studentId'
+      preLoaderRoute: typeof StudentsStudentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -981,6 +1021,8 @@ const rootRouteChildren: RootRouteChildren = {
   TeachingRoute: TeachingRoute,
   TimetableRoute: TimetableRoute,
   TransportRoute: TransportRoute,
+  StudentsStudentIdRoute: StudentsStudentIdRoute,
+  TeachersStaffIdRoute: TeachersStaffIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

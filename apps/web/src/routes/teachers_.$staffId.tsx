@@ -1,0 +1,1210 @@
+import * as React from 'react';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { apiClient, extractApiList } from '@vidyafloww/api';
+import {
+  VFPageContainer,
+  VFPageToolbar,
+  VFBadge,
+  VFButton,
+  VFCard,
+  VFCheckbox,
+  VFConfirmDialog,
+  VFDialog,
+  VFInput,
+  VFPersonPhoto,
+  VFSelect,
+  VFTable,
+  VFTableHead,
+  VFTableBody,
+  VFTableRow,
+  VFTableHeaderCell,
+  VFTableCell,
+  VFTabs,
+  VFTextarea,
+  cn,
+} from '@vidyafloww/ui';
+import {
+  ArrowLeft,
+  Calendar,
+  Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  Edit3,
+  FileText,
+  History,
+  MessageSquare,
+  Receipt,
+  ShieldCheck,
+  Upload,
+  UserCheck,
+  UserX,
+} from 'lucide-react';
+import { useGlobalStore } from '../stores/globalStore';
+import { useTranslation } from '../hooks/useTranslation';
+import { TeacherAccessPanel } from '../components/permissions/AccessDelegationDrawer';
+import {
+  downloadStoredDocument,
+  getStaffFieldValue,
+  mapApiStaffToRecord,
+  type ApiStaffRow,
+  type StaffRecord,
+} from '../lib/personProfiles';
+
+export const Route = createFileRoute('/teachers_/$staffId')({
+  component: StaffProfilePage,
+});
+
+function StaffProfilePage() {
+  const { staffId } = Route.useParams();
+  const decodedParam = decodeURIComponent(staffId);
+  const navigate = useNavigate();
+  const { addNotification, activeBranchId, activeMembership } = useGlobalStore();
+  const { t, lang } = useTranslation();
+  const isHindi = lang === 'hi';
+
+  const [staffList, setStaffList] = React.useState<StaffRecord[]>([]);
+  const [directStaff, setDirectStaff] = React.useState<StaffRecord | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [activeTab, setActiveTab] = React.useState<
+    'overview' | 'academics' | 'payroll' | 'history' | 'documents' | 'access'
+  >('overview');
+
+  const [isEditingStaff, setIsEditingStaff] = React.useState(false);
+  const [staffFormData, setStaffFormData] = React.useState<StaffRecord | null>(null);
+  const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
+  const avatarFileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const [staffHistory, setStaffHistory] = React.useState<any[]>([]);
+  const [staffHistoryLoading, setStaffHistoryLoading] = React.useState(false);
+  const [staffRemarkType, setStaffRemarkType] = React.useState<'REMARK' | 'PROMOTION' | 'TRANSFER'>('REMARK');
+  const [staffRemarkTitle, setStaffRemarkTitle] = React.useState('');
+  const [staffRemarkText, setStaffRemarkText] = React.useState('');
+  const [staffRemarkSaving, setStaffRemarkSaving] = React.useState(false);
+
+  const [staffDocs, setStaffDocs] = React.useState<any[]>([]);
+  const [staffDocsLoading, setStaffDocsLoading] = React.useState(false);
+  const [staffDocTitle, setStaffDocTitle] = React.useState('');
+  const [staffDocCategory, setStaffDocCategory] = React.useState('Appointment / KYC');
+  const [staffDocConfidential, setStaffDocConfidential] = React.useState(false);
+  const [staffDocFile, setStaffDocFile] = React.useState<File | null>(null);
+  const [staffDocUploading, setStaffDocUploading] = React.useState(false);
+
+  const [showExitPanel, setShowExitPanel] = React.useState(false);
+  const [confirmExitOpen, setConfirmExitOpen] = React.useState(false);
+  const [exitSubmitting, setExitSubmitting] = React.useState(false);
+  const [exitForm, setExitForm] = React.useState({
+    exit_type: 'Resignation',
+    resignation_date: new Date().toISOString().slice(0, 10),
+    last_working_day: new Date().toISOString().slice(0, 10),
+    clearance_status: 'Pending',
+    exit_reason: '',
+    exit_remarks: '',
+    deactivate_access: true,
+  });
+
+  const loadStaffData = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const [listRes, detailRes] = await Promise.allSettled([
+        apiClient.get(API_ENDPOINTS.STAFF.LIST),
+        decodedParam.includes('-')
+          ? apiClient.get<{ data?: ApiStaffRow } | ApiStaffRow>(API_ENDPOINTS.STAFF.DETAIL(decodedParam))
+          : Promise.resolve(null),
+      ]);
+
+      let mappedList: StaffRecord[] = [];
+      if (listRes.status === 'fulfilled') {
+        mappedList = extractApiList<ApiStaffRow>(listRes.value).map(mapApiStaffToRecord);
+        setStaffList(mappedList);
+      }
+
+      if (detailRes.status === 'fulfilled' && detailRes.value) {
+        const raw = (detailRes.value.data as { data?: ApiStaffRow })?.data ?? (detailRes.value.data as ApiStaffRow);
+        if (raw?.id) {
+          setDirectStaff(mapApiStaffToRecord(raw));
+          return;
+        }
+      }
+
+      const matched = mappedList.find(
+        (s) =>
+          String(s.id) === decodedParam ||
+          s.code?.toLowerCase() === decodedParam.toLowerCase(),
+      );
+      setDirectStaff(matched ?? null);
+    } finally {
+      setLoading(false);
+    }
+  }, [activeBranchId, activeMembership?.id, activeMembership?.school_id, decodedParam]);
+
+  React.useEffect(() => {
+    setIsEditingStaff(false);
+    setStaffFormData(null);
+    setShowExitPanel(false);
+    void loadStaffData();
+  }, [loadStaffData]);
+
+  const currentIndex = React.useMemo(
+    () =>
+      staffList.findIndex(
+        (s) =>
+          String(s.id) === decodedParam ||
+          s.code?.toLowerCase() === decodedParam.toLowerCase(),
+      ),
+    [staffList, decodedParam],
+  );
+
+  const activeStaff = (currentIndex >= 0 ? staffList[currentIndex] : directStaff) ?? null;
+  const activeStaffUuid =
+    activeStaff?.id && String(activeStaff.id).includes('-') ? String(activeStaff.id) : null;
+
+  React.useEffect(() => {
+    document.title = `${activeStaff?.name || (isHindi ? 'स्टाफ़ प्रोफ़ाइल' : 'Staff Profile')} – VidyaFloww`;
+  }, [activeStaff?.name, isHindi]);
+
+  const goToIndex = React.useCallback(
+    (idx: number) => {
+      if (idx < 0 || idx >= staffList.length) return;
+      const target = staffList[idx];
+      if (!target) return;
+      navigate({
+        to: '/teachers/$staffId',
+        params: { staffId: encodeURIComponent(String(target.id || target.code)) },
+      });
+    },
+    [navigate, staffList],
+  );
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isEditingStaff || staffList.length <= 1 || currentIndex < 0) return;
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowLeft' && currentIndex > 0) goToIndex(currentIndex - 1);
+      if (e.key === 'ArrowRight' && currentIndex < staffList.length - 1) goToIndex(currentIndex + 1);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isEditingStaff, staffList.length, currentIndex, goToIndex]);
+
+  const loadStaffHistory = React.useCallback(async (id: string) => {
+    setStaffHistoryLoading(true);
+    try {
+      const res = await apiClient.get<{ events?: any[]; results?: any[] }>(`/staff/${id}/history/`);
+      setStaffHistory(res.data?.events ?? res.data?.results ?? []);
+    } catch {
+      setStaffHistory([]);
+    } finally {
+      setStaffHistoryLoading(false);
+    }
+  }, []);
+
+  const loadStaffDocuments = React.useCallback(async (id: string) => {
+    setStaffDocsLoading(true);
+    try {
+      const res = await apiClient.get(`/staff/${id}/documents/`);
+      setStaffDocs(extractApiList<any>(res));
+    } catch {
+      setStaffDocs([]);
+    } finally {
+      setStaffDocsLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!activeStaffUuid) return;
+    if (activeTab === 'history') {
+      void loadStaffHistory(activeStaffUuid);
+    } else if (activeTab === 'documents') {
+      void loadStaffDocuments(activeStaffUuid);
+    }
+  }, [activeStaffUuid, activeTab, loadStaffHistory, loadStaffDocuments]);
+
+  const handleCopy = (text: string, key: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 2000);
+  };
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (event.target?.result) {
+          const resultStr = event.target.result as string;
+          setStaffFormData((prev) =>
+            prev
+              ? { ...prev, avatarUrl: resultStr }
+              : activeStaff
+                ? { ...activeStaff, avatarUrl: resultStr }
+                : null,
+          );
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleStartEdit = () => {
+    if (!activeStaff) return;
+    setStaffFormData({ ...activeStaff });
+    setActiveTab('overview');
+    setIsEditingStaff(true);
+  };
+
+  const handleSaveStaff = async () => {
+    if (!staffFormData || !activeStaff) return;
+    try {
+      await apiClient.patch(API_ENDPOINTS.STAFF.DETAIL(staffFormData.id), {
+        full_name: staffFormData.name,
+        designation_title: staffFormData.designation,
+        department_name: staffFormData.department,
+        primary_subject: staffFormData.subject,
+        phone: staffFormData.phone,
+        email: staffFormData.email,
+      });
+      await loadStaffData();
+      setIsEditingStaff(false);
+      setStaffFormData(null);
+      addNotification({
+        title: isHindi ? 'स्टाफ़ प्रोफ़ाइल अपडेट हुई' : 'Faculty Record Updated',
+        description: `Changes to ${staffFormData.name}'s profile persisted to database.`,
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'अपडेट विफल' : 'Update Failed',
+        description: err instanceof Error ? err.message : 'Unable to save staff profile.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleAddStaffRemark = async () => {
+    if (!activeStaffUuid || !staffRemarkText.trim()) return;
+    setStaffRemarkSaving(true);
+    try {
+      await apiClient.post(`/staff/${activeStaffUuid}/history/`, {
+        event_type: staffRemarkType,
+        title: staffRemarkTitle.trim(),
+        remarks: staffRemarkText.trim(),
+      });
+      setStaffRemarkTitle('');
+      setStaffRemarkText('');
+      await loadStaffHistory(activeStaffUuid);
+      addNotification({
+        title: isHindi ? 'इतिहास प्रविष्टि सहेजी गई' : 'History Entry Added',
+        description: isHindi ? 'स्टाफ़ टाइमलाइन अपडेट हो गई।' : 'Saved to staff longitudinal history.',
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'त्रुटि' : 'Save Failed',
+        description: err instanceof Error ? err.message : 'Unable to add history entry.',
+        type: 'error',
+      });
+    } finally {
+      setStaffRemarkSaving(false);
+    }
+  };
+
+  const handleUploadStaffDoc = async () => {
+    if (!activeStaffUuid || !staffDocFile) return;
+    setStaffDocUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', staffDocFile);
+      formData.append('title', staffDocTitle.trim() || staffDocFile.name);
+      formData.append('document_category', staffDocCategory);
+      formData.append('is_confidential', String(staffDocConfidential));
+      await apiClient.post(`/staff/${activeStaffUuid}/documents/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setStaffDocFile(null);
+      setStaffDocTitle('');
+      setStaffDocConfidential(false);
+      await loadStaffDocuments(activeStaffUuid);
+      addNotification({
+        title: isHindi ? 'दस्तावेज़ अपलोड हुआ' : 'Document Uploaded',
+        description: isHindi ? 'स्टाफ़ दस्तावेज़ सहेजा गया।' : 'Document saved to staff dossier.',
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'अपलोड विफल' : 'Upload Failed',
+        description: err instanceof Error ? err.message : 'Unable to upload staff document.',
+        type: 'error',
+      });
+    } finally {
+      setStaffDocUploading(false);
+    }
+  };
+
+  const handleDownloadDoc = async (doc: any) => {
+    try {
+      await downloadStoredDocument(doc);
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'डाउनलोड विफल' : 'Download Failed',
+        description: err instanceof Error ? err.message : 'Unable to download document.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleConfirmStaffExit = async () => {
+    if (!activeStaffUuid) return;
+    setExitSubmitting(true);
+    try {
+      await apiClient.post(`/staff/${activeStaffUuid}/exit/`, {
+        exit_type: exitForm.exit_type,
+        resignation_date: exitForm.resignation_date || null,
+        last_working_day: exitForm.last_working_day || null,
+        clearance_status: exitForm.clearance_status,
+        exit_reason: exitForm.exit_reason.trim(),
+        exit_remarks: exitForm.exit_remarks.trim(),
+        deactivate_access: exitForm.deactivate_access,
+      });
+      setConfirmExitOpen(false);
+      setShowExitPanel(false);
+      await Promise.all([loadStaffData(), loadStaffHistory(activeStaffUuid)]);
+      addNotification({
+        title: isHindi ? 'निकास रिकॉर्ड सहेजा गया' : 'Staff Exit Recorded',
+        description: isHindi
+          ? `${activeStaff?.name || ''} का निकास रिकॉर्ड दर्ज हो गया।`
+          : `Exit record logged for ${activeStaff?.name || ''}.`,
+        type: 'success',
+      });
+    } catch (err) {
+      setConfirmExitOpen(false);
+      addNotification({
+        title: isHindi ? 'निकास दर्ज करने में त्रुटि' : 'Exit Recording Failed',
+        description: err instanceof Error ? err.message : 'Unable to record staff exit.',
+        type: 'error',
+      });
+    } finally {
+      setExitSubmitting(false);
+    }
+  };
+
+  if (loading && !activeStaff) {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <VFPageToolbar>
+          <VFButton
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+            onClick={() => navigate({ to: '/teachers' })}
+          >
+            {isHindi ? 'स्टाफ़ सूची पर वापस' : 'Back to Staff'}
+          </VFButton>
+        </VFPageToolbar>
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="rounded-[4px] border border-border bg-white px-5 py-4 text-xs font-semibold text-muted-foreground">
+            {isHindi ? 'स्टाफ़ प्रोफ़ाइल लोड हो रही है...' : 'Loading staff profile...'}
+          </div>
+        </div>
+      </VFPageContainer>
+    );
+  }
+
+  if (!activeStaff) {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <VFPageToolbar>
+          <VFButton
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+            onClick={() => navigate({ to: '/teachers' })}
+          >
+            {isHindi ? 'स्टाफ़ सूची पर वापस' : 'Back to Staff'}
+          </VFButton>
+        </VFPageToolbar>
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-5 text-center space-y-2.5 shadow-sm">
+            <h2 className="text-base font-bold text-foreground">
+              {isHindi ? 'स्टाफ़ रिकॉर्ड नहीं मिला' : 'Staff Record Not Found'}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {isHindi
+                ? 'यह संकाय/स्टाफ़ प्रोफ़ाइल वर्तमान शाखा में उपलब्ध नहीं है।'
+                : 'No staff profile matched this ID in the active branch.'}
+            </p>
+            <VFButton size="sm" onClick={() => navigate({ to: '/teachers' })}>
+              {isHindi ? 'स्टाफ़ सूची खोलें' : 'Go to Faculty Directory'}
+            </VFButton>
+          </div>
+        </div>
+      </VFPageContainer>
+    );
+  }
+
+  const displayedPhoto =
+    isEditingStaff && staffFormData?.avatarUrl ? staffFormData.avatarUrl : activeStaff.avatarUrl;
+  const displayedName = isEditingStaff && staffFormData?.name ? staffFormData.name : activeStaff.name;
+
+  const statusVariant =
+    activeStaff.status === 'Active'
+      ? 'success'
+      : activeStaff.status === 'Resigned' || activeStaff.status === 'Exited'
+        ? 'danger'
+        : 'warning';
+
+  const tabItems = [
+    { id: 'overview', label: isHindi ? 'प्रोफ़ाइल' : 'Profile', icon: <UserCheck /> },
+    { id: 'academics', label: isHindi ? 'समय-सारणी' : 'Schedule', icon: <Calendar /> },
+    { id: 'payroll', label: isHindi ? 'वेतन' : 'Salary', icon: <Receipt /> },
+    { id: 'history', label: isHindi ? 'इतिहास' : 'History', icon: <History /> },
+    { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText /> },
+    { id: 'access', label: isHindi ? 'एक्सेस' : 'Access', icon: <ShieldCheck /> },
+  ];
+
+  return (
+    <VFPageContainer className="overflow-hidden">
+      {/* Top Action Toolbar */}
+      <VFPageToolbar>
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+          <VFButton
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+            onClick={() => navigate({ to: '/teachers' })}
+          >
+            {isHindi ? 'स्टाफ़ सूची' : 'Staff Directory'}
+          </VFButton>
+
+          {staffList.length > 1 && currentIndex >= 0 && !isEditingStaff && (
+            <div className="flex items-center gap-1 bg-slate-100 h-7 px-1 rounded-[4px] border border-border">
+              <button
+                type="button"
+                onClick={() => goToIndex(currentIndex - 1)}
+                disabled={currentIndex <= 0}
+                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-700 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                title={isHindi ? 'पिछला स्टाफ़ (←)' : 'Previous Staff (←)'}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <span className="text-[11px] font-mono font-bold px-1.5 text-slate-800 select-none leading-none">
+                {currentIndex + 1} / {staffList.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => goToIndex(currentIndex + 1)}
+                disabled={currentIndex >= staffList.length - 1}
+                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-700 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                title={isHindi ? 'अगला स्टाफ़ (→)' : 'Next Staff (→)'}
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {isEditingStaff ? (
+            <>
+              <VFButton
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setIsEditingStaff(false);
+                  setStaffFormData(null);
+                }}
+              >
+                {isHindi ? 'रद्द करें' : 'Cancel'}
+              </VFButton>
+              <VFButton size="sm" leftIcon={<Check className="h-3.5 w-3.5" />} onClick={handleSaveStaff}>
+                {isHindi ? 'परिवर्तन सहेजें' : 'Save Changes'}
+              </VFButton>
+            </>
+          ) : (
+            <>
+              {activeStaffUuid && activeStaff.status !== 'Resigned' && activeStaff.status !== 'Exited' && (
+                <VFButton
+                  variant="danger"
+                  size="sm"
+                  leftIcon={<UserX className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    setActiveTab('history');
+                    setShowExitPanel(true);
+                  }}
+                >
+                  {isHindi ? 'निकास दर्ज करें' : 'Record Exit'}
+                </VFButton>
+              )}
+              <VFButton size="sm" leftIcon={<Edit3 className="h-3.5 w-3.5" />} onClick={handleStartEdit}>
+                {isHindi ? 'प्रोफ़ाइल संपादित करें' : 'Edit Profile'}
+              </VFButton>
+            </>
+          )}
+        </div>
+      </VFPageToolbar>
+
+      {/* Staff Identity Header Card */}
+      <VFCard className="shrink-0" bodyClassName="p-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="relative shrink-0">
+              <input
+                type="file"
+                ref={avatarFileInputRef}
+                onChange={handleAvatarFileChange}
+                accept="image/*"
+                className="hidden"
+              />
+              <div
+                onClick={() => {
+                  if (isEditingStaff && avatarFileInputRef.current) avatarFileInputRef.current.click();
+                  else if (displayedPhoto) setIsPhotoModalOpen(true);
+                }}
+                className={cn((isEditingStaff || displayedPhoto) && 'cursor-pointer')}
+              >
+                <VFPersonPhoto
+                  src={displayedPhoto}
+                  name={displayedName}
+                  size="lg"
+                  editable={isEditingStaff}
+                />
+              </div>
+              {isEditingStaff && (
+                <button
+                  type="button"
+                  onClick={() => avatarFileInputRef.current?.click()}
+                  className="mt-1 w-full h-6 rounded-[4px] border border-slate-900 bg-slate-800 text-[10px] font-bold text-white hover:bg-slate-950 flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Camera className="h-3 w-3" />
+                  {isHindi ? 'बदलें' : 'Photo'}
+                </button>
+              )}
+            </div>
+
+            <div className="min-w-0 space-y-1 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-lg font-black text-foreground tracking-tight truncate">
+                  {activeStaff.name}
+                </h1>
+                <VFBadge variant={statusVariant}>{activeStaff.status}</VFBadge>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
+                <button
+                  type="button"
+                  onClick={() => handleCopy(activeStaff.code, 'code')}
+                  className="inline-flex items-center gap-1 font-mono font-bold text-slate-900 bg-slate-100 border border-border px-2 py-0.5 rounded-[4px] hover:bg-slate-200 cursor-pointer"
+                  title="Copy Staff ID"
+                >
+                  <span>{activeStaff.code}</span>
+                  {copiedKey === 'code' ? (
+                    <Check className="h-3 w-3 text-emerald-700" />
+                  ) : (
+                    <Copy className="h-3 w-3 text-slate-600" />
+                  )}
+                </button>
+                <span className="font-semibold text-foreground">{activeStaff.designation}</span>
+                <span>·</span>
+                <span>{activeStaff.department}</span>
+                <span>·</span>
+                <span>{activeStaff.subject}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <div className="px-2.5 py-1.5 rounded-[4px] border border-border bg-slate-50 text-left min-w-[84px]">
+              <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'साप्ताहिक भार' : 'Weekly Load'}</p>
+              <p className="text-sm font-black font-mono text-foreground leading-tight">
+                {activeStaff.weeklyPeriods} / {activeStaff.maxWeeklyPeriods}
+              </p>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-[4px] border border-border bg-slate-50 text-left min-w-[84px]">
+              <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
+              <p className="text-sm font-black font-mono text-emerald-700 leading-tight">{activeStaff.attendance}</p>
+            </div>
+          </div>
+        </div>
+      </VFCard>
+
+      {/* Main Profile Tabs Workspace */}
+      <div className="flex-1 min-h-0 flex flex-col rounded-[4px] border border-border bg-card overflow-hidden shadow-sm">
+        <VFTabs
+          variant="top-bar"
+          items={tabItems}
+          activeTabId={activeTab}
+          onTabChange={(id) => setActiveTab(id as typeof activeTab)}
+          className="shrink-0"
+        />
+
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 space-y-2.5">
+          {activeTab === 'overview' && (
+            <div className="space-y-2.5">
+              {(activeStaff.status === 'Resigned' || activeStaff.status === 'Exited') && (
+                <div className="p-2.5 rounded-[4px] border border-red-300 bg-red-50/90 text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-black text-red-900 uppercase tracking-wide">
+                      {isHindi ? 'सेवा निकास विवरण' : 'Staff Exit Record'} ({activeStaff.exitType || activeStaff.status})
+                    </span>
+                    <VFBadge variant="danger">{activeStaff.clearanceStatus || 'Pending'}</VFBadge>
+                  </div>
+                  <p className="text-red-800">
+                    {isHindi ? 'अंतिम कार्य दिवस:' : 'Last Working Day:'}{' '}
+                    <span className="font-mono font-semibold">{activeStaff.lastWorkingDay || '—'}</span>
+                    {activeStaff.exitReason ? ` · ${activeStaff.exitReason}` : ''}
+                  </p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                <VFCard title={isHindi ? 'मुख्य पहचान एवं विभाग' : 'Core Faculty Identity'} className="h-fit">
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { key: 'name', label: isHindi ? 'नाम' : 'Name', span: 'col-span-2' },
+                      { key: 'code', label: isHindi ? 'स्टाफ आईडी' : 'Staff ID', mono: true },
+                      { key: 'designation', label: isHindi ? 'पद' : 'Designation' },
+                      { key: 'department', label: isHindi ? 'विभाग' : 'Department' },
+                      { key: 'subject', label: isHindi ? 'मुख्य विषय' : 'Subject' },
+                      { key: 'bloodGroup', label: isHindi ? 'रक्त समूह' : 'Blood Group', mono: true },
+                      { key: 'experience', label: isHindi ? 'अनुभव' : 'Experience' },
+                    ].map((f) => {
+                      const val =
+                        isEditingStaff && staffFormData
+                          ? String((staffFormData as unknown as Record<string, unknown>)[f.key] ?? '')
+                          : getStaffFieldValue(activeStaff, f.key);
+                      return (
+                        <div key={f.key} className={f.span || ''}>
+                          <VFInput
+                            label={f.label}
+                            readOnly={!isEditingStaff || f.key === 'code'}
+                            value={val}
+                            onChange={(e) =>
+                              isEditingStaff &&
+                              staffFormData &&
+                              setStaffFormData({ ...staffFormData, [f.key]: e.target.value } as StaffRecord)
+                            }
+                            className={cn(
+                              'text-xs',
+                              isEditingStaff ? 'bg-white font-semibold' : 'bg-slate-50 font-medium',
+                              f.mono && 'font-mono',
+                              f.key === 'name' && 'font-bold',
+                            )}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </VFCard>
+
+                <VFCard title={isHindi ? 'संपर्क एवं योग्यता विवरण' : 'Contact Details'} className="h-fit">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="sm:col-span-2 flex items-end gap-1.5">
+                      <div className="flex-1">
+                        <VFInput
+                          label={isHindi ? 'फ़ोन' : 'Phone'}
+                          readOnly={!isEditingStaff}
+                          value={isEditingStaff && staffFormData ? staffFormData.phone : activeStaff.phone}
+                          onChange={(e) =>
+                            isEditingStaff && staffFormData && setStaffFormData({ ...staffFormData, phone: e.target.value })
+                          }
+                          className={cn('text-xs font-mono font-bold', isEditingStaff ? 'bg-white' : 'bg-slate-50')}
+                        />
+                      </div>
+                      {!isEditingStaff && activeStaff.phone && activeStaff.phone.replace(/[^0-9]/g, '').length > 0 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => window.open(`https://wa.me/${activeStaff.phone.replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
+                            className="h-8 px-2.5 rounded-[4px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-400 text-emerald-900 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" />
+                            WhatsApp
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(activeStaff.phone, 'phone')}
+                            className="h-8 w-8 rounded-[4px] bg-slate-100 hover:bg-slate-200 border border-border text-foreground inline-flex items-center justify-center cursor-pointer shrink-0"
+                            title="Copy Phone"
+                          >
+                            {copiedKey === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5 text-slate-700" />}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    <VFInput
+                      label={isHindi ? 'ईमेल' : 'Email'}
+                      readOnly={!isEditingStaff}
+                      value={isEditingStaff && staffFormData ? staffFormData.email : activeStaff.email}
+                      onChange={(e) =>
+                        isEditingStaff && staffFormData && setStaffFormData({ ...staffFormData, email: e.target.value })
+                      }
+                      className={cn('text-xs font-mono', isEditingStaff ? 'bg-white' : 'bg-slate-50')}
+                    />
+                    <VFInput
+                      label={isHindi ? 'योग्यता' : 'Qualification'}
+                      readOnly={!isEditingStaff}
+                      value={isEditingStaff && staffFormData ? staffFormData.qualification : activeStaff.qualification}
+                      onChange={(e) =>
+                        isEditingStaff && staffFormData && setStaffFormData({ ...staffFormData, qualification: e.target.value })
+                      }
+                      className={cn('text-xs', isEditingStaff ? 'bg-white' : 'bg-slate-50')}
+                    />
+                    <div className="sm:col-span-2">
+                      <VFInput
+                        label={isHindi ? 'पता' : 'Address'}
+                        readOnly={!isEditingStaff}
+                        value={isEditingStaff && staffFormData ? staffFormData.address : activeStaff.address}
+                        onChange={(e) =>
+                          isEditingStaff && staffFormData && setStaffFormData({ ...staffFormData, address: e.target.value })
+                        }
+                        className={cn('text-xs', isEditingStaff ? 'bg-white' : 'bg-slate-50')}
+                      />
+                    </div>
+                  </div>
+                </VFCard>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'academics' && (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'साप्ताहिक भार' : 'Weekly Load'}</p>
+                  <p className="text-base font-black font-mono text-foreground mt-0.5">
+                    {activeStaff.weeklyPeriods} / {activeStaff.maxWeeklyPeriods}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
+                  <p className="text-base font-black font-mono text-emerald-700 mt-0.5">{activeStaff.attendance}</p>
+                </div>
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'शेष अवकाश' : 'Leave Balance'}</p>
+                  <p className="text-base font-black font-mono text-foreground mt-0.5">
+                    {activeStaff.leaveBalance.casual + activeStaff.leaveBalance.medical + activeStaff.leaveBalance.earned}
+                  </p>
+                </div>
+              </div>
+
+              {activeStaff.classTeacherOf && (
+                <div className="p-2.5 rounded-[4px] border border-emerald-300 bg-emerald-50 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-emerald-900">
+                    {isHindi ? 'कक्षा शिक्षक:' : 'Class Teacher:'} {activeStaff.classTeacherOf.grade} – {activeStaff.classTeacherOf.section} ({activeStaff.classTeacherOf.room})
+                  </span>
+                  <VFBadge variant="success">
+                    {activeStaff.classTeacherOf.studentCount} {isHindi ? 'छात्र' : 'Students'}
+                  </VFBadge>
+                </div>
+              )}
+
+              <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                <VFTable className="text-xs">
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell sticky={false}>{isHindi ? 'दिन' : 'Day'}</VFTableHeaderCell>
+                      <VFTableHeaderCell sticky={false}>{isHindi ? 'पीरियड' : 'Period'}</VFTableHeaderCell>
+                      <VFTableHeaderCell sticky={false}>{t('col.class')}</VFTableHeaderCell>
+                      <VFTableHeaderCell sticky={false}>{isHindi ? 'विषय' : 'Subject'}</VFTableHeaderCell>
+                      <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'कक्ष' : 'Room'}</VFTableHeaderCell>
+                    </VFTableRow>
+                  </VFTableHead>
+                  <VFTableBody>
+                    {activeStaff.schedule.length === 0 ? (
+                      <VFTableRow>
+                        <VFTableCell colSpan={5} className="py-8 text-center text-xs text-muted-foreground">
+                          {isHindi ? 'अभी कोई समय-सारणी आवंटित नहीं है।' : 'No timetable slots assigned yet.'}
+                        </VFTableCell>
+                      </VFTableRow>
+                    ) : (
+                      activeStaff.schedule.map((row, idx) => (
+                        <VFTableRow key={idx}>
+                          <VFTableCell className="font-semibold text-foreground">{row.day}</VFTableCell>
+                          <VFTableCell className="font-mono text-muted-foreground">{row.period}</VFTableCell>
+                          <VFTableCell className="font-bold text-foreground">{row.classSection}</VFTableCell>
+                          <VFTableCell className="text-foreground">{row.subject}</VFTableCell>
+                          <VFTableCell align="right" className="font-mono text-muted-foreground">{row.room}</VFTableCell>
+                        </VFTableRow>
+                      ))
+                    )}
+                  </VFTableBody>
+                </VFTable>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'payroll' && (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'सकल वेतन' : 'Gross Pay'}</p>
+                  <p className="text-base font-black font-mono text-foreground mt-0.5">{activeStaff.grossPay}</p>
+                </div>
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'शुद्ध वेतन' : 'Net Pay'}</p>
+                  <p className="text-base font-black font-mono text-emerald-700 mt-0.5">{activeStaff.netPay}</p>
+                </div>
+                <div className="p-2.5 rounded-[4px] border border-border bg-white">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'बैंक खाता' : 'Bank Account'}</p>
+                  <p className="text-xs font-mono font-bold text-foreground mt-1 truncate">{activeStaff.bankAccountNo || '—'}</p>
+                </div>
+              </div>
+
+              <div className="rounded-[4px] border border-border bg-white divide-y divide-border text-xs">
+                <div className="px-3 py-2 flex justify-between">
+                  <span className="text-muted-foreground">{isHindi ? 'मूल वेतन' : 'Basic Pay'}</span>
+                  <span className="font-mono font-semibold">{activeStaff.basicPay}</span>
+                </div>
+                <div className="px-3 py-2 flex justify-between">
+                  <span className="text-muted-foreground">HRA</span>
+                  <span className="font-mono font-semibold">{activeStaff.hra}</span>
+                </div>
+                <div className="px-3 py-2 flex justify-between">
+                  <span className="text-muted-foreground">DA</span>
+                  <span className="font-mono font-semibold">{activeStaff.da}</span>
+                </div>
+                <div className="px-3 py-2 flex justify-between">
+                  <span className="text-muted-foreground">{isHindi ? 'पीएफ कटौती' : 'PF Deduction'}</span>
+                  <span className="font-mono font-semibold">{activeStaff.pfDeduction}</span>
+                </div>
+                <div className="px-3 py-2 flex justify-between">
+                  <span className="text-muted-foreground">{isHindi ? 'टीडीएस / कर' : 'TDS / Tax'}</span>
+                  <span className="font-mono font-semibold">{activeStaff.taxDeduction}</span>
+                </div>
+                <div className="px-3 py-2 flex justify-between font-black bg-slate-50">
+                  <span>{isHindi ? 'कुल देय' : 'Net Take-Home'}</span>
+                  <span className="font-mono text-emerald-700">{activeStaff.netPay}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'history' && (
+            <div className="space-y-2.5">
+              {!activeStaffUuid ? (
+                <div className="p-3 rounded-[4px] border border-border bg-white text-xs text-muted-foreground">
+                  {isHindi ? 'सिंक किया गया स्टाफ़ रिकॉर्ड चुनें।' : 'Select a synced staff record to manage history and exits.'}
+                </div>
+              ) : (
+                <>
+                  {showExitPanel && activeStaff.status !== 'Resigned' && activeStaff.status !== 'Exited' && (
+                    <VFCard
+                      title={isHindi ? 'स्टाफ़ सेवा निकास रिकॉर्ड दर्ज करें' : 'Record Staff Exit & Clearance'}
+                      actions={
+                        <button
+                          type="button"
+                          className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                          onClick={() => setShowExitPanel(false)}
+                        >
+                          {isHindi ? 'रद्द करें' : 'Cancel'}
+                        </button>
+                      }
+                    >
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                          <VFSelect
+                            size="sm"
+                            label={isHindi ? 'निकास प्रकार *' : 'Exit Type *'}
+                            value={exitForm.exit_type}
+                            onChange={(e) => setExitForm((f) => ({ ...f, exit_type: String(e.target.value) }))}
+                            options={[
+                              { value: 'Resignation', label: isHindi ? 'त्यागपत्र' : 'Resignation' },
+                              { value: 'Retirement', label: isHindi ? 'सेवानिवृत्ति' : 'Retirement' },
+                              { value: 'Contract End', label: isHindi ? 'अनुबंध समाप्ति' : 'Contract End' },
+                              { value: 'Termination', label: isHindi ? 'सेवा समाप्ति' : 'Termination' },
+                            ]}
+                          />
+                          <VFSelect
+                            size="sm"
+                            label={isHindi ? 'क्लीयरेंस स्थिति' : 'Clearance Status'}
+                            value={exitForm.clearance_status}
+                            onChange={(e) => setExitForm((f) => ({ ...f, clearance_status: String(e.target.value) }))}
+                            options={[
+                              { value: 'Pending', label: isHindi ? 'लंबित' : 'Pending' },
+                              { value: 'Cleared', label: isHindi ? 'क्लीयर' : 'Cleared' },
+                            ]}
+                          />
+                          <VFInput
+                            type="date"
+                            label={isHindi ? 'त्यागपत्र तिथि' : 'Resignation Date'}
+                            value={exitForm.resignation_date}
+                            onChange={(e) => setExitForm((f) => ({ ...f, resignation_date: e.target.value }))}
+                            className="text-xs"
+                          />
+                          <VFInput
+                            type="date"
+                            label={isHindi ? 'अंतिम कार्य दिवस' : 'Last Working Day'}
+                            value={exitForm.last_working_day}
+                            onChange={(e) => setExitForm((f) => ({ ...f, last_working_day: e.target.value }))}
+                            className="text-xs"
+                          />
+                        </div>
+                        <VFInput
+                          label={isHindi ? 'निकास कारण' : 'Exit Reason'}
+                          value={exitForm.exit_reason}
+                          onChange={(e) => setExitForm((f) => ({ ...f, exit_reason: e.target.value }))}
+                          placeholder={isHindi ? 'जैसे: स्थानांतरण / व्यक्तिगत कारण' : 'e.g. Relocation / Personal reasons'}
+                          className="text-xs"
+                        />
+                        <VFTextarea
+                          label={isHindi ? 'निकास टिप्पणी' : 'Exit / Handover Remarks'}
+                          rows={2}
+                          value={exitForm.exit_remarks}
+                          onChange={(e) => setExitForm((f) => ({ ...f, exit_remarks: e.target.value }))}
+                          placeholder={isHindi ? 'आईडी कार्ड, लैपटॉप, पुस्तकालय क्लीयरेंस...' : 'Asset return, library & admin handover notes...'}
+                        />
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <VFCheckbox
+                            label={isHindi ? 'लॉगिन एक्सेस व कार्य असाइनमेंट निष्क्रिय करें' : 'Deactivate login access & revoke responsibilities'}
+                            checked={exitForm.deactivate_access}
+                            onChange={(e) => setExitForm((f) => ({ ...f, deactivate_access: e.target.checked }))}
+                          />
+                          <VFButton size="sm" variant="danger" onClick={() => setConfirmExitOpen(true)}>
+                            {isHindi ? 'निकास पुष्टि करें' : 'Submit Exit Record'}
+                          </VFButton>
+                        </div>
+                      </div>
+                    </VFCard>
+                  )}
+
+                  <VFCard title={isHindi ? 'नई HR टिप्पणी / पदोन्नति जोड़ें' : 'Add Staff Remark / Promotion / Transfer'}>
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <VFSelect
+                          size="sm"
+                          value={staffRemarkType}
+                          onChange={(e) => setStaffRemarkType(String(e.target.value) as 'REMARK' | 'PROMOTION' | 'TRANSFER')}
+                          options={[
+                            { value: 'REMARK', label: isHindi ? 'टिप्पणी' : 'Remark' },
+                            { value: 'PROMOTION', label: isHindi ? 'पदोन्नति' : 'Promotion' },
+                            { value: 'TRANSFER', label: isHindi ? 'स्थानांतरण' : 'Transfer' },
+                          ]}
+                        />
+                        <div className="sm:col-span-2">
+                          <VFInput
+                            value={staffRemarkTitle}
+                            onChange={(e) => setStaffRemarkTitle(e.target.value)}
+                            placeholder={isHindi ? 'शीर्षक (वैकल्पिक)' : 'Title (optional)'}
+                            className="text-xs"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <VFInput
+                          value={staffRemarkText}
+                          onChange={(e) => setStaffRemarkText(e.target.value)}
+                          placeholder={isHindi ? 'HR टिप्पणी दर्ज करें...' : 'Enter longitudinal HR remark...'}
+                          className="text-xs"
+                        />
+                        <VFButton size="sm" isLoading={staffRemarkSaving} disabled={!staffRemarkText.trim()} onClick={handleAddStaffRemark}>
+                          {isHindi ? 'जोड़ें' : 'Add'}
+                        </VFButton>
+                      </div>
+                    </div>
+                  </VFCard>
+
+                  <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                    <VFTable className="text-xs">
+                      <VFTableHead>
+                        <VFTableRow>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'प्रकार' : 'Event'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'विवरण' : 'Details'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'तिथि' : 'Date'}</VFTableHeaderCell>
+                        </VFTableRow>
+                      </VFTableHead>
+                      <VFTableBody>
+                        {staffHistoryLoading ? (
+                          <VFTableRow>
+                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'लोड हो रहा है...' : 'Loading history...'}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ) : staffHistory.length === 0 ? (
+                          <VFTableRow>
+                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'कोई इतिहास प्रविष्टि नहीं मिली।' : 'No lifecycle events recorded yet.'}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ) : (
+                          staffHistory.map((ev: any) => (
+                            <VFTableRow key={ev.id}>
+                              <VFTableCell>
+                                <VFBadge variant={ev.event_type === 'EXIT_RECORDED' ? 'danger' : 'outline'}>
+                                  {ev.event_type}
+                                </VFBadge>
+                              </VFTableCell>
+                              <VFTableCell>
+                                <div className="font-semibold text-foreground">{ev.title || '—'}</div>
+                                {ev.remarks && <div className="text-[11px] text-muted-foreground">{ev.remarks}</div>}
+                              </VFTableCell>
+                              <VFTableCell align="right" className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                                {ev.effective_date || (ev.created_at ? new Date(ev.created_at).toLocaleDateString() : '—')}
+                              </VFTableCell>
+                            </VFTableRow>
+                          ))
+                        )}
+                      </VFTableBody>
+                    </VFTable>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'documents' && (
+            <div className="space-y-2.5">
+              {!activeStaffUuid ? (
+                <div className="p-3 rounded-[4px] border border-border bg-white text-xs text-muted-foreground">
+                  {isHindi ? 'सिंक किया गया स्टाफ़ रिकॉर्ड चुनें।' : 'Select a synced staff record to manage documents.'}
+                </div>
+              ) : (
+                <>
+                  <VFCard title={isHindi ? 'स्टाफ़ दस्तावेज़ अपलोड करें' : 'Upload Staff Document'}>
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <VFInput
+                          label={isHindi ? 'दस्तावेज़ शीर्षक' : 'Document Title'}
+                          value={staffDocTitle}
+                          onChange={(e) => setStaffDocTitle(e.target.value)}
+                          placeholder={isHindi ? 'जैसे: नियुक्ति पत्र' : 'e.g. Appointment Letter'}
+                          className="text-xs"
+                        />
+                        <VFSelect
+                          size="sm"
+                          label={isHindi ? 'श्रेणी' : 'Category'}
+                          value={staffDocCategory}
+                          onChange={(e) => setStaffDocCategory(String(e.target.value))}
+                          options={[
+                            { value: 'Appointment / KYC', label: isHindi ? 'नियुक्ति / KYC' : 'Appointment / KYC' },
+                            { value: 'Qualification', label: isHindi ? 'शैक्षणिक योग्यता' : 'Qualification' },
+                            { value: 'Experience / Relieving', label: isHindi ? 'अनुभव / कार्यमुक्ति' : 'Experience / Relieving' },
+                            { value: 'Payroll / Tax', label: isHindi ? 'वेतन / कर' : 'Payroll / Tax' },
+                          ]}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <VFInput
+                            type="file"
+                            accept=".pdf,.png,.jpg,.jpeg,.webp"
+                            onChange={(e) => setStaffDocFile(e.target.files?.[0] || null)}
+                            className="text-xs py-1 max-w-[230px]"
+                          />
+                          <VFCheckbox
+                            label={isHindi ? 'गोपनीय' : 'Confidential'}
+                            checked={staffDocConfidential}
+                            onChange={(e) => setStaffDocConfidential(e.target.checked)}
+                          />
+                        </div>
+                        <VFButton
+                          size="sm"
+                          isLoading={staffDocUploading}
+                          disabled={!staffDocFile}
+                          leftIcon={<Upload className="h-3.5 w-3.5" />}
+                          onClick={handleUploadStaffDoc}
+                        >
+                          {isHindi ? 'अपलोड करें' : 'Upload'}
+                        </VFButton>
+                      </div>
+                    </div>
+                  </VFCard>
+
+                  <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                    <VFTable className="text-xs">
+                      <VFTableHead>
+                        <VFTableRow>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'शीर्षक' : 'Title'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'श्रेणी' : 'Category'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'डाउनलोड' : 'Action'}</VFTableHeaderCell>
+                        </VFTableRow>
+                      </VFTableHead>
+                      <VFTableBody>
+                        {staffDocsLoading ? (
+                          <VFTableRow>
+                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'लोड हो रहा है...' : 'Loading documents...'}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ) : staffDocs.length === 0 ? (
+                          <VFTableRow>
+                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'कोई दस्तावेज़ अपलोड नहीं है।' : 'No documents uploaded for this staff member.'}
+                            </VFTableCell>
+                          </VFTableRow>
+                        ) : (
+                          staffDocs.map((doc: any) => (
+                            <VFTableRow key={doc.id}>
+                              <VFTableCell className="font-semibold text-foreground">
+                                <div className="flex items-center gap-1.5">
+                                  <span>{doc.title || doc.original_name}</span>
+                                  {doc.is_confidential && (
+                                    <VFBadge variant="warning">{isHindi ? 'गोपनीय' : 'Confidential'}</VFBadge>
+                                  )}
+                                </div>
+                              </VFTableCell>
+                              <VFTableCell className="text-muted-foreground">{doc.document_category || doc.category}</VFTableCell>
+                              <VFTableCell align="right">
+                                <VFButton
+                                  size="sm"
+                                  variant="outline"
+                                  leftIcon={<Download className="h-3 w-3" />}
+                                  onClick={() => void handleDownloadDoc(doc)}
+                                >
+                                  {isHindi ? 'डाउनलोड' : 'Download'}
+                                </VFButton>
+                              </VFTableCell>
+                            </VFTableRow>
+                          ))
+                        )}
+                      </VFTableBody>
+                    </VFTable>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'access' && (
+            <TeacherAccessPanel teacherEmail={activeStaff.email} teacherName={activeStaff.name} />
+          )}
+        </div>
+      </div>
+
+      {/* Full Portrait Lightbox */}
+      <VFDialog
+        isOpen={isPhotoModalOpen}
+        onClose={() => setIsPhotoModalOpen(false)}
+        title={activeStaff.name}
+        description={`${activeStaff.designation} · ${activeStaff.code}`}
+        className="max-w-sm"
+      >
+        <div className="flex justify-center p-2">
+          <VFPersonPhoto src={displayedPhoto} name={displayedName} size="xl" className="w-48 h-60" />
+        </div>
+      </VFDialog>
+
+      {/* Exit Confirmation */}
+      <VFConfirmDialog
+        isOpen={confirmExitOpen}
+        onClose={() => {
+          if (!exitSubmitting) setConfirmExitOpen(false);
+        }}
+        title={isHindi ? 'स्टाफ़ सेवा निकास की पुष्टि करें?' : 'Confirm Staff Exit Record?'}
+        description={
+          isHindi
+            ? `${activeStaff.name} (${activeStaff.code}) का सेवा निकास दर्ज होगा।`
+            : `Record ${exitForm.exit_type} exit for ${activeStaff.name} (${activeStaff.code}).`
+        }
+        confirmLabel={isHindi ? 'निकास सहेजें' : 'Confirm Exit'}
+        cancelLabel={isHindi ? 'रद्द करें' : 'Cancel'}
+        variant="danger"
+        isLoading={exitSubmitting}
+        onConfirm={handleConfirmStaffExit}
+      />
+    </VFPageContainer>
+  );
+}
