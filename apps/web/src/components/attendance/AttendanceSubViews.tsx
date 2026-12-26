@@ -153,6 +153,8 @@ export function AttendanceOverviewView({
   ];
 
   const visibleCards = cards.filter((c) => !c.adminOnly || isAdminOrExec);
+  const totalMarked = presentCount + absentCount + leaveCount;
+  const pct = (val: number) => (totalMarked > 0 ? Math.round((val / totalMarked) * 100) : 0);
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
@@ -183,33 +185,86 @@ export function AttendanceOverviewView({
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        {visibleCards.map((card) => (
-          <button
-            key={card.id}
-            type="button"
-            onClick={() => onNavigateView(card.id)}
-            className="text-left rounded-[4px] border border-slate-500 bg-white hover:border-slate-900 shadow-xs p-3.5 transition-all cursor-pointer flex flex-col gap-2.5 group"
-          >
-            <div className="flex items-start justify-between gap-2">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        {/* Left: Module Navigation Cards */}
+        <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {visibleCards.map((card) => (
+            <button
+              key={card.id}
+              type="button"
+              onClick={() => onNavigateView(card.id)}
+              className="text-left rounded-[4px] border border-slate-500 bg-white hover:border-slate-900 shadow-xs p-3.5 transition-all cursor-pointer flex items-start gap-3 group"
+            >
               <div className={cn('h-9 w-9 shrink-0 rounded-[4px] border flex items-center justify-center', card.accent)}>
                 {card.icon}
               </div>
-              {card.stat && (
-                <VFBadge variant="outline" className="font-mono text-[10.5px]">
-                  {card.stat}
-                </VFBadge>
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-black text-slate-950 truncate">{card.title}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-500 group-hover:text-orange-700 group-hover:translate-x-0.5 transition-all shrink-0" />
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed">{card.desc}</p>
+                {card.stat && (
+                  <VFBadge variant="outline" className="font-mono text-[10px] mt-1">
+                    {card.stat}
+                  </VFBadge>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Right: Daily Breakdown + Quick Actions */}
+        <div className="space-y-3">
+          <VFCard title={hi ? 'दैनिक उपस्थिति सारांश' : 'Today’s Breakdown'} bodyClassName="p-3 space-y-3">
+            <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-200 border border-slate-400 flex">
+              {totalMarked > 0 ? (
+                <>
+                  <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct(presentCount)}%` }} title={`Present: ${presentCount}`} />
+                  <div className="h-full bg-rose-600 transition-all" style={{ width: `${pct(absentCount)}%` }} title={`Absent: ${absentCount}`} />
+                  <div className="h-full bg-indigo-600 transition-all" style={{ width: `${pct(leaveCount)}%` }} title={`Leave: ${leaveCount}`} />
+                </>
+              ) : (
+                <div className="h-full w-full bg-slate-200" />
               )}
             </div>
-            <div className="space-y-1 min-w-0">
-              <h3 className="text-sm font-black text-slate-950 flex items-center justify-between gap-2">
-                <span className="truncate">{card.title}</span>
-                <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-orange-700 group-hover:translate-x-0.5 transition-all shrink-0" />
-              </h3>
-              <p className="text-xs text-slate-700 leading-relaxed">{card.desc}</p>
+
+            <div className="divide-y divide-slate-200 text-xs">
+              {[
+                { label: hi ? 'उपस्थित' : 'Present', value: presentCount, color: 'bg-emerald-600', pct: pct(presentCount) },
+                { label: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: 'bg-rose-600', pct: pct(absentCount) },
+                { label: hi ? 'अवकाश' : 'On Leave', value: leaveCount, color: 'bg-indigo-600', pct: pct(leaveCount) },
+              ].map((row) => (
+                <div key={row.label} className="py-1.5 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-slate-800">
+                    <span className={cn('h-2.5 w-2.5 rounded-[2px] shrink-0', row.color)} />
+                    {row.label}
+                  </span>
+                  <span className="font-mono font-bold text-slate-950">
+                    {row.value} <span className="text-slate-500 font-medium">({row.pct}%)</span>
+                  </span>
+                </div>
+              ))}
             </div>
-          </button>
-        ))}
+          </VFCard>
+
+          <VFCard title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 flex flex-col gap-1.5">
+            <VFButton size="sm" className="w-full justify-between" onClick={() => onNavigateView('students')}>
+              <span>{hi ? 'आज की उपस्थिति दर्ज करें' : 'Mark Student Attendance'}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </VFButton>
+            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('notifications')}>
+              <span>{hi ? 'अनुपस्थित अलर्ट भेजें' : 'Send Parent Alerts'}</span>
+              <Bell className="h-3.5 w-3.5" />
+            </VFButton>
+            {isAdminOrExec && (
+              <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('reports')}>
+                <span>{hi ? 'अनुपस्थिति रिपोर्ट खोलें' : 'Open Absence Reports'}</span>
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+              </VFButton>
+            )}
+          </VFCard>
+        </div>
       </div>
     </div>
   );

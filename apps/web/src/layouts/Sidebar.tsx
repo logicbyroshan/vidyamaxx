@@ -317,20 +317,21 @@ export function Sidebar() {
     return location.pathname === sub.route || location.pathname.startsWith(`${sub.route}/`);
   };
 
-  const [openDropdowns, setOpenDropdowns] = React.useState<Record<string, boolean>>({});
+  // Single-open accordion: at most ONE dropdown module can be open at any time.
+  const [openDropdownId, setOpenDropdownId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    const updates: Record<string, boolean> = {};
+    let matchedId: string | null = null;
     for (const group of scrollableGroups) {
       for (const item of group.items) {
         if (item.children && item.children.some(isSubItemActive)) {
-          updates[item.id] = true;
+          matchedId = item.id;
+          break;
         }
       }
+      if (matchedId) break;
     }
-    if (Object.keys(updates).length > 0) {
-      setOpenDropdowns((prev) => ({ ...prev, ...updates }));
-    }
+    setOpenDropdownId(matchedId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, currentView]);
 
@@ -349,7 +350,7 @@ export function Sidebar() {
 
     if (item.children && item.children.length > 0) {
       const childActive = item.children.some(isSubItemActive);
-      const isOpen = Boolean(openDropdowns[item.id]);
+      const isOpen = openDropdownId === item.id;
 
       return (
         <div key={item.id} className="flex flex-col">
@@ -365,7 +366,7 @@ export function Sidebar() {
                 });
                 return;
               }
-              setOpenDropdowns((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
+              setOpenDropdownId((prev) => (prev === item.id ? null : item.id));
             }}
             className={cn(
               'flex items-center w-full h-[32px] px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200 cursor-pointer',
