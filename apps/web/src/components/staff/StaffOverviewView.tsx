@@ -6,7 +6,11 @@ import {
   Banknote,
   Building2,
   CalendarOff,
+  FileSpreadsheet,
+  FileText,
+  ShieldCheck,
   UserCheck,
+  UserPlus,
   Users,
   UserX,
 } from 'lucide-react';
@@ -43,32 +47,46 @@ export function StaffOverviewView({
 
   const modules = [
     {
-      title: hi ? 'स्टाफ निर्देशिका' : 'Staff Directory',
-      desc: hi ? 'शिक्षक व कर्मचारियों की प्रोफ़ाइल, योग्यता और विभाग देखें।' : 'Browse faculty profiles, qualifications, schedules, and exit records.',
-      icon: Users,
+      title: hi ? 'स्टाफ पंजीकरण' : 'Registration',
+      desc: hi ? 'स्टाफ निर्देशिका देखें, प्रोफ़ाइल खोलें व नए सदस्य जोड़ें।' : 'Browse staff directory, open profiles, and register new members.',
+      icon: UserPlus,
       accent: 'bg-orange-100 border-orange-400 text-orange-800',
       action: onOpenDirectory,
     },
     {
-      title: hi ? 'स्टाफ उपस्थिति' : 'Staff Attendance',
-      desc: hi ? 'उपस्थिति स्थिति और विभागवार स्टाफ सारांश खोलें।' : 'Open the staff attendance roster inside the Attendance module.',
-      icon: UserCheck,
-      accent: 'bg-emerald-100 border-emerald-400 text-emerald-800',
-      action: () => navigate({ to: '/attendance', search: { view: 'staff' } as never }),
+      title: hi ? 'स्टाफ दस्तावेज़' : 'Documents',
+      desc: hi ? 'नियुक्ति पत्र, KYC व प्रमाण पत्र अपलोड और डाउनलोड करें।' : 'Upload, verify, and download offer letters, KYC, and records.',
+      icon: FileText,
+      accent: 'bg-indigo-100 border-indigo-400 text-indigo-800',
+      action: () => navigate({ to: '/teachers', search: { view: 'documents' } as never }),
     },
     {
       title: hi ? 'स्टाफ अवकाश' : 'Staff Leave',
-      desc: hi ? 'अवकाश आवेदन, स्वीकृति/अस्वीकृति और अनुपस्थिति रिपोर्ट।' : 'Review leave requests, approvals, and staff absence reports.',
+      desc: hi ? 'अवकाश आवेदन, स्वीकृति/अस्वीकृति और अनुपस्थिति रिपोर्ट।' : 'Review leave requests, approvals, and absence reports.',
       icon: CalendarOff,
       accent: 'bg-amber-100 border-amber-400 text-amber-800',
       action: () => navigate({ to: '/leave' }),
     },
     {
-      title: hi ? 'वेतन (Payroll)' : 'Payroll',
+      title: hi ? 'स्टाफ वेतन' : 'Staff Salary',
       desc: hi ? 'मासिक वेतन संरचना, कटौतियाँ और भुगतान प्रक्रिया।' : 'Manage monthly payroll runs, deductions, and salary slips.',
       icon: Banknote,
-      accent: 'bg-blue-100 border-blue-400 text-blue-800',
+      accent: 'bg-emerald-100 border-emerald-400 text-emerald-800',
       action: () => navigate({ to: '/payroll' }),
+    },
+    {
+      title: hi ? 'स्टाफ रिपोर्ट' : 'Reports',
+      desc: hi ? 'विभाग-वार स्टाफ रिपोर्ट प्रिंट व CSV निर्यात करें।' : 'Filter staff records by department or status, print, and export CSV.',
+      icon: FileSpreadsheet,
+      accent: 'bg-blue-100 border-blue-400 text-blue-800',
+      action: () => navigate({ to: '/teachers', search: { view: 'reports' } as never }),
+    },
+    {
+      title: hi ? 'भूमिका एवं पहुँच' : 'Role Access',
+      desc: hi ? 'एग्ज़ीक्यूटिव व कक्षा-वार मॉड्यूल एक्सेस प्रबंधित करें।' : 'Assign executive roles, delegated modules, and RBAC matrix.',
+      icon: ShieldCheck,
+      accent: 'bg-rose-100 border-rose-400 text-rose-800',
+      action: () => navigate({ to: '/teachers', search: { view: 'roles' } as never }),
     },
   ];
 
@@ -90,7 +108,7 @@ export function StaffOverviewView({
                 key={mod.title}
                 type="button"
                 onClick={mod.action}
-                className="text-left rounded-[4px] border border-slate-500 bg-white hover:border-slate-900 shadow-xs p-3.5 transition-all cursor-pointer flex items-start gap-3 group"
+                className="text-left rounded-[4px] border border-slate-500 bg-white hover:border-slate-900 shadow-xs p-3 transition-all cursor-pointer flex items-start gap-3 group"
               >
                 <div className={cn('h-9 w-9 shrink-0 rounded-[4px] border flex items-center justify-center', mod.accent)}>
                   <Icon className="h-5 w-5" />

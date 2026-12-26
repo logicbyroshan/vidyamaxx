@@ -108,12 +108,12 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         icon: CalendarCheck,
         children: [
           { id: 'att-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/attendance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'attendance' },
-          { id: 'att-students', labelEn: 'Student Attendance', labelHi: 'छात्र उपस्थिति', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance' },
-          { id: 'att-staff', labelEn: 'Staff Attendance', labelHi: 'स्टाफ उपस्थिति', route: '/attendance', search: { view: 'staff' }, icon: Users, moduleId: 'attendance' },
+          { id: 'att-students', labelEn: 'Students', labelHi: 'छात्र', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance' },
+          { id: 'att-staff', labelEn: 'Staff', labelHi: 'स्टाफ', route: '/attendance', search: { view: 'staff' }, icon: Users, moduleId: 'attendance' },
           { id: 'att-student-leave', labelEn: 'Student Leave', labelHi: 'छात्र अवकाश', route: '/attendance', search: { view: 'student-leave' }, icon: CalendarOff, moduleId: 'attendance' },
           { id: 'att-staff-leave', labelEn: 'Staff Leave', labelHi: 'स्टाफ अवकाश', route: '/attendance', search: { view: 'staff-leave' }, icon: CalendarOff, moduleId: 'leave' },
-          { id: 'att-reports', labelEn: 'Attendance Reports', labelHi: 'उपस्थिति रिपोर्ट', route: '/attendance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'attendance' },
-          { id: 'att-notifications', labelEn: 'Parent Notifications', labelHi: 'अभिभावक सूचनाएँ', route: '/attendance', search: { view: 'notifications' }, icon: Bell, moduleId: 'attendance' },
+          { id: 'att-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/attendance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'attendance' },
+          { id: 'att-notifications', labelEn: 'Parent Alerts', labelHi: 'सूचनाएँ', route: '/attendance', search: { view: 'notifications' }, icon: Bell, moduleId: 'attendance' },
         ],
       },
       {
@@ -123,13 +123,13 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         icon: GraduationCap,
         children: [
           { id: 'stu-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/students', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'students' },
-          { id: 'stu-profile', labelEn: 'Student Profile', labelHi: 'छात्र प्रोफ़ाइल', route: '/students', icon: GraduationCap, moduleId: 'students' },
-          { id: 'stu-id-cards', labelEn: 'Student ID Cards', labelHi: 'छात्र पहचान पत्र', route: '/id-cards', icon: IdCard, moduleId: 'id-cards' },
-          { id: 'stu-classes', labelEn: 'Class & Sections', labelHi: 'कक्षा एवं अनुभाग', route: '/students', search: { view: 'classes' }, icon: Layers, moduleId: 'students' },
-          { id: 'stu-promotion', labelEn: 'Student Promotion', labelHi: 'छात्र पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students' },
-          { id: 'stu-transfer', labelEn: 'Transfer & Exit', labelHi: 'स्थानांतरण एवं निकास', route: '/students', search: { view: 'transfer' }, icon: UserX, moduleId: 'students' },
-          { id: 'stu-documents', labelEn: 'Student Documents', labelHi: 'छात्र दस्तावेज़', route: '/students', search: { view: 'documents' }, icon: FileText, moduleId: 'students' },
-          { id: 'stu-reports', labelEn: 'Student Reports', labelHi: 'छात्र रिपोर्ट', route: '/students', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'students' },
+          { id: 'stu-profile', labelEn: 'Profiles', labelHi: 'प्रोफ़ाइल', route: '/students', icon: GraduationCap, moduleId: 'students' },
+          { id: 'stu-id-cards', labelEn: 'ID Cards', labelHi: 'पहचान पत्र', route: '/id-cards', icon: IdCard, moduleId: 'id-cards' },
+          { id: 'stu-classes', labelEn: 'Classes', labelHi: 'कक्षाएँ', route: '/students', search: { view: 'classes' }, icon: Layers, moduleId: 'students' },
+          { id: 'stu-promotion', labelEn: 'Promotion', labelHi: 'पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students' },
+          { id: 'stu-transfer', labelEn: 'Transfer', labelHi: 'स्थानांतरण', route: '/students', search: { view: 'transfer' }, icon: UserX, moduleId: 'students' },
+          { id: 'stu-documents', labelEn: 'Documents', labelHi: 'दस्तावेज़', route: '/students', search: { view: 'documents' }, icon: FileText, moduleId: 'students' },
+          { id: 'stu-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/students', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'students' },
         ],
       },
       {
@@ -139,9 +139,12 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         icon: Users,
         children: [
           { id: 'stf-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/teachers', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'teachers' },
-          { id: 'stf-directory', labelEn: 'Staff Directory', labelHi: 'स्टाफ सूची', route: '/teachers', icon: Users, moduleId: 'teachers' },
-          { id: 'stf-leave', labelEn: 'Staff Leave', labelHi: 'स्टाफ अवकाश', route: '/leave', icon: CalendarOff, moduleId: 'leave' },
-          { id: 'stf-payroll', labelEn: 'Payroll', labelHi: 'वेतन', route: '/payroll', icon: Banknote, moduleId: 'payroll' },
+          { id: 'stf-registration', labelEn: 'Registration', labelHi: 'पंजीकरण', route: '/teachers', icon: UserPlus, moduleId: 'teachers' },
+          { id: 'stf-documents', labelEn: 'Documents', labelHi: 'दस्तावेज़', route: '/teachers', search: { view: 'documents' }, icon: FileText, moduleId: 'teachers' },
+          { id: 'stf-leave', labelEn: 'Staff Leave', labelHi: 'अवकाश', route: '/leave', icon: CalendarOff, moduleId: 'leave' },
+          { id: 'stf-salary', labelEn: 'Staff Salary', labelHi: 'वेतन', route: '/payroll', icon: Banknote, moduleId: 'payroll' },
+          { id: 'stf-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/teachers', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'teachers' },
+          { id: 'stf-roles', labelEn: 'Role Access', labelHi: 'भूमिकाएँ', route: '/teachers', search: { view: 'roles' }, icon: Shield, moduleId: 'teachers' },
         ],
       },
       { id: 'timetable', labelKey: 'nav.timetable', route: '/timetable', icon: Calendar },
@@ -304,7 +307,7 @@ export function Sidebar() {
   const isSubItemActive = (sub: NavSubItem) => {
     if (sub.search?.view) {
       if (location.pathname !== sub.route) return false;
-      if (sub.search.view === 'overview' && !currentView) return true;
+      if (sub.search.view === 'overview' && !currentView && sub.route === '/attendance') return true;
       return currentView === sub.search.view;
     }
     if (sub.route === '/students' || sub.route === '/teachers') {
@@ -400,7 +403,7 @@ export function Sidebar() {
           </button>
 
           {sidebarExpanded && isOpen && (
-            <div className="ml-[14px] pl-2 mt-0.5 mb-1 border-l-2 border-slate-300 flex flex-col gap-0.5">
+            <div className="mt-1 mb-1.5 ml-1 p-1 rounded-[4px] border border-slate-300 bg-slate-100/90 flex flex-col gap-0.5">
               {item.children.map((sub) => {
                 const SubIcon = sub.icon;
                 const active = isSubItemActive(sub);
@@ -410,14 +413,15 @@ export function Sidebar() {
                     to={sub.route as never}
                     search={(sub.search ?? {}) as never}
                     className={cn(
-                      'flex items-center gap-2 h-[28px] px-2 rounded-[4px] border text-[12.5px] whitespace-nowrap truncate transition-colors',
+                      'flex items-center gap-2 h-[28px] px-2 rounded-[3px] border text-[12.5px] whitespace-nowrap truncate transition-colors',
                       active
-                        ? 'bg-orange-50 border-orange-500 text-orange-950 font-bold'
-                        : 'border-transparent text-slate-800 hover:bg-slate-100 hover:text-slate-950 font-medium'
+                        ? 'bg-white border-orange-500 text-orange-950 font-bold shadow-2xs'
+                        : 'border-transparent text-slate-800 hover:bg-white/80 hover:border-slate-300 hover:text-slate-950 font-semibold'
                     )}
                   >
                     <SubIcon className={cn('h-3.5 w-3.5 shrink-0', active ? 'text-orange-700' : 'text-slate-600')} />
                     <span className="truncate">{isHindi ? sub.labelHi : sub.labelEn}</span>
+                    {active && <span className="ml-auto h-1.5 w-1.5 rounded-[1px] bg-orange-600 shrink-0" />}
                   </Link>
                 );
               })}
