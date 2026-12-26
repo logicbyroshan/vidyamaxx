@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
+import { StaffOverviewView } from '../components/staff/StaffOverviewView';
 import JSZip from 'jszip';
 import {
   VFPageContainer,
@@ -850,8 +851,24 @@ function StaffPage() {
     },
   ];
 
+  const location = useLocation();
+  const isOverview = React.useMemo(() => {
+    try {
+      return new URLSearchParams(location.searchStr || '').get('view') === 'overview';
+    } catch {
+      return false;
+    }
+  }, [location.searchStr]);
+
   return (
     <VFPageContainer className="overflow-hidden">
+      {isOverview ? (
+        <StaffOverviewView
+          staff={staffList}
+          onOpenDirectory={() => navigate({ to: '/teachers' })}
+        />
+      ) : (
+        <>
       {/* MAIN STAFF DATA TABLE */}
       <VFDataTable
         columns={staffColumns}
@@ -1282,6 +1299,8 @@ function StaffPage() {
           )}
         </div>
       </VFDrawer>
+        </>
+      )}
     </VFPageContainer>
   );
 }
