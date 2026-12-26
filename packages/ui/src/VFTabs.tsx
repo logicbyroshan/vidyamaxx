@@ -59,7 +59,7 @@ export function VFTabs({
       <div
         role="tablist"
         className={cn(
-          "inline-flex h-8 max-w-full box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-200 p-0.5 overflow-x-auto no-scrollbar shrink-0",
+          "inline-flex h-7 max-w-full box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-200 p-0.5 overflow-x-auto no-scrollbar shrink-0",
           !hasContent && !rightActions && className
         )}
         {...(!hasContent && !rightActions ? props : {})}
@@ -76,7 +76,7 @@ export function VFTabs({
               disabled={item.disabled}
               onClick={() => handleTabClick(item.id, item.disabled)}
               className={cn(
-                "inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none transition-colors outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
+                "inline-flex h-full items-center gap-1 rounded-[3px] px-2.5 text-xs font-bold leading-none transition-colors outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
                 isActive
                   ? "bg-white text-slate-950 border border-border shadow-xs"
                   : "text-slate-700 hover:text-slate-950 border border-transparent",
@@ -105,7 +105,7 @@ export function VFTabs({
     }
 
     return (
-      <div className={cn("flex flex-col w-full space-y-3", className)} {...props}>
+      <div className={cn("flex flex-col w-full space-y-2", className)} {...props}>
         <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
           {tabList}
           {rightActions && <div className="flex items-center gap-2 shrink-0">{rightActions}</div>}
@@ -123,9 +123,9 @@ export function VFTabs({
     return (
       <div className={cn("flex flex-col w-full bg-background", className)} {...props}>
         {/* Top Sub-Navigation Header - Clean open tabs without outer enclosing box */}
-        <div className="w-full border-b border-border bg-white px-4 flex items-center justify-between shrink-0 sticky top-0 z-20 h-[46px] shadow-2xs">
+        <div className="w-full border-b border-border bg-white px-3 flex items-center justify-between shrink-0 sticky top-0 z-20 h-[40px] shadow-2xs">
           <div
-            className="flex items-center gap-6 max-w-full overflow-x-auto no-scrollbar h-full"
+            className="flex items-center gap-4 max-w-full overflow-x-auto no-scrollbar h-full"
             role="tablist"
           >
             {items.map((item) => {
@@ -179,7 +179,7 @@ export function VFTabs({
 
         {/* Tab Content (only rendered when active tab actually supplies content) */}
         {activeItem && activeItem.content !== null && activeItem.content !== undefined && (
-          <div className={cn("p-4 sm:p-5 w-full min-w-0 flex-1", panelClassName)} role="tabpanel">
+          <div className={cn("p-3 w-full min-w-0 flex-1", panelClassName)} role="tabpanel">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeId}
@@ -187,7 +187,7 @@ export function VFTabs({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -3 }}
                 transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-5 w-full"
+                className="space-y-3 w-full"
               >
                 {activeItem.content}
               </motion.div>
@@ -199,9 +199,9 @@ export function VFTabs({
   }
 
   return (
-    <div className={cn("w-full space-y-4", className)} {...props}>
+    <div className={cn("w-full space-y-2.5", className)} {...props}>
       <div
-        className="flex items-center max-w-full overflow-x-auto no-scrollbar border-b border-border gap-6"
+        className="flex items-center max-w-full overflow-x-auto no-scrollbar border-b border-border gap-4"
         role="tablist"
       >
         {items.map((item) => {
@@ -217,7 +217,7 @@ export function VFTabs({
               disabled={item.disabled}
               onClick={() => handleTabClick(item.id, item.disabled)}
               className={cn(
-                "relative inline-flex items-center gap-2 py-2.5 text-xs transition-colors outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
+                "relative inline-flex items-center gap-1.5 py-2 text-xs transition-colors outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
                 isActive
                   ? "text-foreground font-bold"
                   : "text-muted-foreground hover:text-foreground font-semibold",

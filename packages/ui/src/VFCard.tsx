@@ -62,7 +62,7 @@ export function VFCard({
 
       {(title || description || actions) && (
         <div className={cn(
-          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border-b border-border shrink-0 bg-slate-200/80",
+          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 border-b border-border shrink-0 bg-slate-200/80",
           headerBgClassName,
           headerClassName
         )}>
@@ -82,7 +82,7 @@ export function VFCard({
               child.type === VFCardFooter)
         );
         return (
-          <div className={cn("relative z-1 flex-1 min-h-0", hasCompoundChild ? "p-0" : "p-3", bodyClassName)}>
+          <div className={cn("relative z-1 flex-1 min-h-0", hasCompoundChild ? "p-0" : "p-2.5", bodyClassName)}>
             {children}
           </div>
         );
@@ -92,7 +92,7 @@ export function VFCard({
 }
 
 export function VFCardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center justify-between px-3.5 py-2.5 border-b border-border bg-slate-200/80", className)} {...props} />;
+  return <div className={cn("flex items-center justify-between px-3 py-2 border-b border-border bg-slate-200/80", className)} {...props} />;
 }
 
 export function VFCardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {

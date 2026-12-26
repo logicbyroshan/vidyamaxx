@@ -7,7 +7,6 @@ import { portalRedirect } from './portalRouting';
 import { Header } from './Header';
 import { CommandPalette } from './CommandPalette';
 import { ToastContainer } from './ToastContainer';
-import { AIChatDrawer } from '../components/AIChatDrawer';
 import {
   useGlobalStore,
   getEffectiveUserRoles,
@@ -28,7 +27,6 @@ import {
   canAccessRouteForRoles,
   formatEffectiveRoleLabels,
   getUserTierLabel,
-  type Role,
 } from '@vidyafloww/constants';
 import { VFPage } from '@vidyafloww/ui';
 import { Monitor, Smartphone, Laptop, ArrowRight, RefreshCw, ShieldAlert } from 'lucide-react';
@@ -174,9 +172,6 @@ export function AppShell() {
     addNotification,
     schoolProfile,
     language,
-    isAIDrawerOpen,
-    setAIDrawerOpen,
-    toggleAIDrawer,
   } = useGlobalStore();
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = React.useState(false);
@@ -384,38 +379,16 @@ export function AppShell() {
     currentUser?.user_type,
   );
   const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || currentUser?.active_school_id || 'platform');
-  const canUseCopilot = Boolean(
-    activeMembership?.school_id &&
-    effectiveRoles.some((role) =>
-      ([
-        ROLES.SCHOOL_ADMIN,
-        ROLES.SCHOOL_EXECUTIVE,
-        ROLES.PLATFORM_ADMIN,
-        ROLES.PLATFORM_EXECUTIVE,
-      ] as Role[]).includes(role)
-    )
-  );
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isEditable =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement ||
-        Boolean(target?.isContentEditable);
-
-      if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'k') {
-        if (isEditable || !canUseCopilot) return;
-        e.preventDefault();
-        toggleAIDrawer();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsCommandPaletteOpen(true);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [canUseCopilot, toggleAIDrawer]);
+  }, []);
 
   const destination = isFullScreenPage || authStatus === 'authenticated'
     ? portalRedirect(import.meta.env.VITE_API_URL, window.location.origin, isFullScreenPage, activeUserType, location.pathname)
@@ -512,10 +485,6 @@ export function AppShell() {
             isOpen={isCommandPaletteOpen}
             onClose={() => setIsCommandPaletteOpen(false)}
           />
-          {canUseCopilot && <AIChatDrawer
-            isOpen={isAIDrawerOpen}
-            onClose={() => setAIDrawerOpen(false)}
-          />}
           <ToastContainer />
         </VFPage>
       </div>

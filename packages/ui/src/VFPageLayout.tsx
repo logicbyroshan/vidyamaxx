@@ -14,7 +14,7 @@ export function VFPage({ className, ...props }: React.HTMLAttributes<HTMLDivElem
 export function VFPageContainer({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("w-full max-w-[2000px] min-w-0 h-full min-h-0 mx-auto flex-1 flex flex-col overflow-y-auto no-scrollbar p-3 bg-background animate-fade-in space-y-3", className)}
+      className={cn("w-full max-w-[2000px] min-w-0 h-full min-h-0 mx-auto flex-1 flex flex-col overflow-y-auto no-scrollbar p-2.5 bg-background animate-fade-in space-y-2", className)}
       {...props}
     />
   );
@@ -25,7 +25,7 @@ export function VFPageToolbar({ className, ...props }: React.HTMLAttributes<HTML
   return (
     <div
       className={cn(
-        "p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 shadow-sm",
+        "p-2.5 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0 shadow-sm",
         className
       )}
       {...props}
@@ -37,7 +37,7 @@ export function VFPageToolbar({ className, ...props }: React.HTMLAttributes<HTML
 export function VFPageActions({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex items-center gap-2 sm:ml-auto flex-wrap", className)}
+      className={cn("flex items-center gap-1.5 sm:ml-auto flex-wrap", className)}
       {...props}
     />
   );
@@ -62,7 +62,7 @@ export function VFPageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col sm:flex-row sm:items-center justify-between pb-2.5 border-b border-border/60 gap-2 shrink-0",
+        "flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-border/60 gap-1.5 shrink-0",
         className
       )}
       {...props}
@@ -93,9 +93,9 @@ export function VFSection({
   ...props
 }: VFSectionProps) {
   return (
-    <section className={cn("space-y-3.5", className)} {...props}>
+    <section className={cn("space-y-2", className)} {...props}>
       {(title || description || actions) && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
           <div className="space-y-0.5 min-w-0">
             {title && <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</h2>}
             {description && <p className="text-xs text-muted-foreground">{description}</p>}

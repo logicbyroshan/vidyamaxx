@@ -382,23 +382,23 @@ function HeroBanner({ title, subtitle, logoUrl, logoPreset, showSchoolLogo, isHi
 
   const metrics = React.Children.toArray(statsContent);
   return (
-    <div className="space-y-3 shrink-0">
-      <header className="flex items-center justify-between gap-3 rounded-[4px] border border-border bg-white p-3 shadow-sm">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-primary border border-orange-950/30 shadow-xs">
+    <div className="space-y-2 shrink-0">
+      <header className="flex items-center justify-between gap-2.5 rounded-[4px] border border-border bg-white p-2.5 shadow-sm">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-primary border border-orange-950/30 shadow-xs">
             {showSchoolLogo && logoUrl && !logoError ? (
               <img src={logoUrl} alt="" onError={() => setLogoError(true)} className="h-full w-full object-contain p-1" />
             ) : renderSchoolLogoPreset(showSchoolLogo ? logoPreset : 'shield')}
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-bold text-foreground">{title}</h1>
+            <h1 className="truncate text-base font-bold text-foreground">{title}</h1>
             <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
           </div>
         </div>
         <LiveClock isHindi={isHindi} />
       </header>
       {metrics.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(165px,1fr))] gap-3">{metrics}</div>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2">{metrics}</div>
       )}
     </div>
   );
@@ -1202,11 +1202,11 @@ function SchoolDashboard() {
       <HeroBanner title={schoolProfile.name} subtitle={`${roleLabel} · ${activeSession}`}
         logoUrl={schoolProfile.customLogoUrl} logoPreset={schoolProfile.logoPreset}
         isHindi={isHindi} showSchoolLogo statsContent={metrics} />
-      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
-        <div className="min-h-0 min-w-0 flex-[3] space-y-3 overflow-y-auto">
-          {summary.isError && <p role="status" className="rounded-[4px] border border-border p-3 text-sm text-muted-foreground">{tr('Could not load the school summary.', 'विद्यालय सारांश लोड नहीं हुआ।')}</p>}
+      <div className="flex min-h-0 flex-1 gap-2.5 overflow-hidden">
+        <div className="min-h-0 min-w-0 flex-[3] space-y-2.5 overflow-y-auto">
+          {summary.isError && <p role="status" className="rounded-[4px] border border-border p-2.5 text-sm text-muted-foreground">{tr('Could not load the school summary.', 'विद्यालय सारांश लोड नहीं हुआ।')}</p>}
           {visibleAttendance && (
-            <VFCard title={t('nav.attendance')} headerClassName="p-3" bodyClassName="space-y-3 p-3"
+            <VFCard title={t('nav.attendance')} headerClassName="px-3 py-2" bodyClassName="space-y-2 p-2.5"
               actions={<Link to="/attendance" className="inline-flex items-center gap-1 text-xs font-semibold text-primary">{tr('Open register', 'रजिस्टर खोलें')} <ArrowRight className="h-3 w-3" /></Link>}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-muted-foreground">{attendanceDescription}</p>
@@ -1215,7 +1215,7 @@ function SchoolDashboard() {
               {data.attendance_exceptions?.length ? (
                 <ul className="divide-y divide-border rounded-[4px] border border-border">
                   {data.attendance_exceptions.slice(0, 5).map((exception) => (
-                    <li key={exception.id} className="flex items-center justify-between gap-3 p-3">
+                    <li key={exception.id} className="flex items-center justify-between gap-2.5 px-2.5 py-2">
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold">{exception.student}</p>
                         <p className="truncate text-xs text-muted-foreground">{[exception.class_section, exception.roll_number, exception.remarks].filter(Boolean).join(' · ')}</p>
@@ -1230,25 +1230,25 @@ function SchoolDashboard() {
             </VFCard>
           )}
           {hasTeacherScope && teacherWorkspace.cards.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {teacherWorkspace.cards}
             </div>
           )}
           {hasPlatformScope && platformSections.length > 0 && (
             <VFCard
               title={tr('Platform Governance', 'प्लेटफ़ॉर्म प्रशासन')}
-              headerClassName="p-3"
-              bodyClassName="p-3"
+              headerClassName="px-3 py-2"
+              bodyClassName="p-2.5"
               className="rounded-[4px] border-border/80 bg-card shadow-xs"
             >
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {platformSections.map((section) => {
                   const Icon = section.icon;
                   return (
                     <Link
                       key={section.id}
                       to={section.route}
-                      className="flex items-start gap-2.5 p-2.5 rounded-[4px] border border-border bg-slate-100/90 hover:bg-slate-200/80 transition-colors shadow-2xs"
+                      className="flex items-start gap-2 p-2 rounded-[4px] border border-border bg-slate-100/90 hover:bg-slate-200/80 transition-colors shadow-2xs"
                     >
                       <span className={cn('h-7 w-7 rounded-[4px] border flex items-center justify-center shrink-0', section.accent)}>
                         <Icon className="h-3.5 w-3.5" />
@@ -1264,11 +1264,11 @@ function SchoolDashboard() {
             </VFCard>
           )}
           {rows.length > 0 && (
-            <VFCard title={tr('School overview', 'विद्यालय का सारांश')} headerClassName="p-3" bodyClassName="p-3">
+            <VFCard title={tr('School overview', 'विद्यालय का सारांश')} headerClassName="px-3 py-2" bodyClassName="p-2.5">
               <ul className="divide-y rounded-[4px] border border-border">
                 {rows.map(({ route, label, icon: Icon, value, detail }) => (
                   <li key={route}>
-                    <Link to={route} className="flex items-center gap-3 p-3 hover:bg-muted/50">
+                    <Link to={route} className="flex items-center gap-2.5 px-2.5 py-2 hover:bg-muted/50">
                       <Icon className="h-4 w-4 shrink-0 text-primary" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-semibold">{label}</p>

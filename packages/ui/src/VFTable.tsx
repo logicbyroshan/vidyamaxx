@@ -81,7 +81,7 @@ export function VFTableHeaderCell({
     <th
       style={mergedStyle}
       className={cn(
-        "px-3 py-2.5 font-bold text-[11px] text-slate-800 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200/90 backdrop-blur-md",
+        "px-2.5 py-2 font-bold text-[11px] text-slate-800 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200/90 backdrop-blur-md",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
@@ -144,7 +144,7 @@ export function VFTableCell({
       style={mergedStyle}
       title={computedTitle}
       className={cn(
-        "px-3 py-2.5 align-middle text-slate-800 whitespace-nowrap text-xs font-medium",
+        "px-2.5 py-1.5 align-middle text-slate-800 whitespace-nowrap text-xs font-medium",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",

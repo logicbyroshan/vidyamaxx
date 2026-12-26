@@ -59,24 +59,24 @@ export function VFStatCard({
   return (
     <div
       className={cn(
-        "rounded-[4px] border px-3.5 py-3 min-h-[82px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-colors duration-150 group min-w-0 shadow-sm",
+        "rounded-[4px] border px-3 py-2 min-h-[66px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-colors duration-150 group min-w-0 shadow-sm",
         cardSurface,
         className
       )}
       {...props}
     >
       {/* Main Section: Left has Title & Value, Right has Icon Badge */}
-      <div className="relative z-1 flex items-center justify-between gap-3 min-w-0 my-auto">
-        <div className="flex flex-col gap-1 min-w-0 flex-1">
+      <div className="relative z-1 flex items-center justify-between gap-2.5 min-w-0 my-auto">
+        <div className="flex flex-col gap-0.5 min-w-0 flex-1">
           {title && (
             <span className="text-xs font-bold text-slate-800 tracking-normal truncate" title={title}>
               {title}
             </span>
           )}
           {isLoading ? (
-            <div className="h-7 w-24 bg-muted animate-pulse rounded-[4px]" />
+            <div className="h-6 w-20 bg-muted animate-pulse rounded-[4px]" />
           ) : (
-            <div className="text-xl sm:text-2xl font-black tracking-tight text-foreground leading-tight tabular-nums truncate">
+            <div className="text-lg sm:text-xl font-black tracking-tight text-foreground leading-tight tabular-nums truncate">
               {value}
             </div>
           )}
@@ -85,7 +85,7 @@ export function VFStatCard({
         {icon && (
           <div
             className={cn(
-              "h-10 w-10 rounded-[4px] flex items-center justify-center shrink-0 [&>svg]:h-[18px] [&>svg]:w-[18px]",
+              "h-8 w-8 rounded-[4px] flex items-center justify-center shrink-0 [&>svg]:h-4 [&>svg]:w-4",
               iconAccent
             )}
           >
