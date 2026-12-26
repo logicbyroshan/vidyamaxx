@@ -15,31 +15,31 @@
     --ui-line-height: 1.5;
     --ui-letter-spacing: 0.01em;
 
-    --background: 214 34% 89%;
-    --foreground: 222 47% 9%;
+    --background: 215 36% 85%;
+    --foreground: 222 55% 7%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 9%;
+    --card-foreground: 222 55% 7%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 9%;
-    --primary: 21 92% 44%;
+    --popover-foreground: 222 55% 7%;
+    --primary: 20 92% 41%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 192 92% 28%;
+    --secondary: 192 92% 24%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 214 30% 91%;
-    --muted-foreground: 216 26% 27%;
-    --accent: 214 32% 88%;
-    --accent-foreground: 222 47% 9%;
-    --border: 215 28% 66%;
-    --input: 215 30% 56%;
-    --ring: 21 92% 44%;
+    --muted: 214 32% 88%;
+    --muted-foreground: 217 30% 23%;
+    --accent: 214 34% 85%;
+    --accent-foreground: 222 55% 7%;
+    --border: 215 32% 58%;
+    --input: 215 34% 48%;
+    --ring: 20 92% 41%;
     --radius: 0.25rem;
-    --success: 142 74% 30%;
+    --success: 142 76% 27%;
     --success-foreground: 0 0% 100%;
-    --warning: 32 95% 42%;
+    --warning: 32 95% 38%;
     --warning-foreground: 0 0% 100%;
-    --destructive: 0 80% 48%;
+    --destructive: 0 82% 44%;
     --destructive-foreground: 0 0% 100%;
-    --info: 217 91% 46%;
+    --info: 217 91% 42%;
     --info-foreground: 0 0% 100%;
   }
 

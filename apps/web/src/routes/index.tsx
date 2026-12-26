@@ -200,7 +200,7 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
             <button
               type="button"
               onClick={onViewAll}
-              className="h-7 px-2.5 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-[11px] font-bold text-primary hover:text-orange-700 flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+              className="h-7 px-2.5 rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 text-[11px] font-bold text-white flex items-center justify-center transition-colors cursor-pointer shadow-xs"
             >
               {isHindi ? 'सभी देखें' : 'View All'}
             </button>
@@ -227,8 +227,8 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
                 className={cn(
                   'px-2.5 py-2 rounded-[4px] border transition-colors cursor-pointer flex items-center gap-2',
                   !item.read
-                    ? 'bg-orange-50 border-orange-300 hover:bg-orange-100/70'
-                    : 'bg-slate-50/60 border-border hover:bg-slate-100/70'
+                    ? 'bg-orange-100/90 border-orange-400 hover:bg-orange-200/70'
+                    : 'bg-slate-100 border-border hover:bg-slate-200/80'
                 )}
               >
                 {renderNotifIcon(item.type)}
@@ -383,9 +383,9 @@ function HeroBanner({ title, subtitle, logoUrl, logoPreset, showSchoolLogo, isHi
   const metrics = React.Children.toArray(statsContent);
   return (
     <div className="space-y-3 shrink-0">
-      <header className="flex items-center justify-between gap-3 rounded-[4px] border border-border bg-card p-3">
+      <header className="flex items-center justify-between gap-3 rounded-[4px] border border-border bg-white p-3 shadow-sm">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-primary">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-primary border border-orange-950/30 shadow-xs">
             {showSchoolLogo && logoUrl && !logoError ? (
               <img src={logoUrl} alt="" onError={() => setLogoError(true)} className="h-full w-full object-contain p-1" />
             ) : renderSchoolLogoPreset(showSchoolLogo ? logoPreset : 'shield')}
@@ -494,7 +494,7 @@ function getPlatformGovernanceSections(
       route: '/modules',
       icon: SlidersHorizontal,
       desc: isHindi ? 'विद्यालय मॉड्यूल और फीचर नियंत्रण' : 'School module enablement & feature control',
-      accent: 'text-indigo-600 bg-indigo-50 border-indigo-200',
+      accent: 'text-white bg-indigo-700 border-indigo-900',
     },
     {
       id: 'license',
@@ -502,7 +502,7 @@ function getPlatformGovernanceSections(
       route: '/license',
       icon: Key,
       desc: isHindi ? 'सब्सक्रिप्शन व प्लान स्थिति' : 'Subscription plan & billing details',
-      accent: 'text-violet-600 bg-violet-50 border-violet-200',
+      accent: 'text-white bg-violet-700 border-violet-900',
     },
     {
       id: 'settings',
@@ -510,7 +510,7 @@ function getPlatformGovernanceSections(
       route: '/settings',
       icon: Settings,
       desc: isHindi ? 'स्कूल प्रोफ़ाइल व ब्रांच नियंत्रण' : 'School identity, branding & campuses',
-      accent: 'text-orange-600 bg-orange-50 border-orange-200',
+      accent: 'text-white bg-orange-700 border-orange-900',
     },
     {
       id: 'security',
@@ -518,7 +518,7 @@ function getPlatformGovernanceSections(
       route: '/security',
       icon: Shield,
       desc: isHindi ? 'सुरक्षा नीतियाँ व अधिकार मैट्रिक्स' : 'Policies & scoped teacher responsibilities',
-      accent: 'text-rose-600 bg-rose-50 border-rose-200',
+      accent: 'text-white bg-rose-700 border-rose-900',
     },
     {
       id: 'audit',
@@ -526,7 +526,7 @@ function getPlatformGovernanceSections(
       route: '/audit',
       icon: ScrollText,
       desc: isHindi ? 'कंप्लायंस व सुरक्षा इवेंट्स' : 'Immutable activity & compliance events',
-      accent: 'text-sky-600 bg-sky-50 border-sky-200',
+      accent: 'text-white bg-sky-700 border-sky-900',
     },
   ].filter((section) => canOpen(section.route));
 }
@@ -1248,7 +1248,7 @@ function SchoolDashboard() {
                     <Link
                       key={section.id}
                       to={section.route}
-                      className="flex items-start gap-2.5 p-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
+                      className="flex items-start gap-2.5 p-2.5 rounded-[4px] border border-border bg-slate-100/90 hover:bg-slate-200/80 transition-colors shadow-2xs"
                     >
                       <span className={cn('h-7 w-7 rounded-[4px] border flex items-center justify-center shrink-0', section.accent)}>
                         <Icon className="h-3.5 w-3.5" />
