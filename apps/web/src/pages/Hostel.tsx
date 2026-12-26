@@ -18,6 +18,12 @@ import { AlertCircle, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
+import {
+  HostelAllocationsView,
+  HostelOverviewView,
+  HostelReportsView,
+  type HostelView,
+} from '../components/hostel/HostelSubViews';
 
 const BEDS_URL = '/api/v1/operations/hostel/beds/';
 const EMPTY_BED = { block: '', room: '', label: '' };
@@ -49,16 +55,38 @@ async function saveBed(action: BedAction) {
   }
 }
 
-export default function Hostel() {
+export default function Hostel({
+  activeView: controlledView,
+  onNavigateView,
+}: {
+  activeView?: HostelView;
+  onNavigateView?: (view: HostelView) => void;
+} = {}) {
   const membership = useGlobalStore((state) => state.activeMembership);
   const branchId = useGlobalStore((state) => state.activeBranchId);
   const scope = [membership?.id, membership?.school_id, branchId].join('/');
-  return membership?.school_id ? <HostelWorkspace key={scope} scope={scope} /> : null;
+  return membership?.school_id ? (
+    <HostelWorkspace key={scope} scope={scope} controlledView={controlledView} onNavigateView={onNavigateView} />
+  ) : null;
 }
 
-function HostelWorkspace({ scope }: { scope: string }) {
+function HostelWorkspace({
+  scope,
+  controlledView,
+  onNavigateView,
+}: {
+  scope: string;
+  controlledView?: HostelView;
+  onNavigateView?: (view: HostelView) => void;
+}) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
+  const [localView, setLocalView] = useState<HostelView>('overview');
+  const activeView: HostelView = controlledView ?? localView;
+  const navigateHostelView = (view: HostelView) => {
+    if (onNavigateView) onNavigateView(view);
+    else setLocalView(view);
+  };
   const canCreate = useGlobalStore((state) => state.hasDivisionAccess('hostel', 'create'));
   const canRelease = useGlobalStore((state) => state.hasDivisionAccess('hostel', 'edit'));
   const queryClient = useQueryClient();
@@ -224,6 +252,35 @@ function HostelWorkspace({ scope }: { scope: string }) {
 
   return (
     <VFPageContainer className="overflow-hidden">
+      {activeView === 'overview' && !bedsQuery.isError ? (
+        <HostelOverviewView
+          beds={beds}
+          isLoading={bedsQuery.isPending}
+          canCreate={canCreate}
+          onNavigateView={navigateHostelView}
+          onAddBed={() => {
+            setFields(EMPTY_BED);
+            setDrawer('add');
+          }}
+          onSelectBed={(bed) => {
+            if (bed.occupant && canRelease) {
+              setCheckout(bed);
+            } else if (!bed.occupant && canCreate) {
+              setAdmissionNumber('');
+              setDrawer(bed);
+            }
+          }}
+        />
+      ) : activeView === 'allocations' && !bedsQuery.isError ? (
+        <HostelAllocationsView
+          beds={beds}
+          canRelease={canRelease}
+          onCheckout={(bed) => setCheckout(bed)}
+        />
+      ) : activeView === 'reports' && !bedsQuery.isError ? (
+        <HostelReportsView beds={beds} />
+      ) : (
+        <>
       <VFPageToolbar>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <VFSearchBar
@@ -290,6 +347,8 @@ function HostelWorkspace({ scope }: { scope: string }) {
                 )
           }
         />
+      )}
+        </>
       )}
 
       <VFDrawer

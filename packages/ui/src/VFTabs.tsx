@@ -59,7 +59,7 @@ export function VFTabs({
       <div
         role="tablist"
         className={cn(
-          "inline-flex h-7 max-w-full box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-200 p-0.5 overflow-x-auto no-scrollbar shrink-0",
+          "inline-flex h-8 max-w-full box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-200 p-0.5 overflow-x-auto no-scrollbar shrink-0",
           !hasContent && !rightActions && className
         )}
         {...(!hasContent && !rightActions ? props : {})}

@@ -4,6 +4,7 @@ import { cn, VFAvatar } from '@vidyafloww/ui';
 import {
   ArrowUpRight,
   BarChart3,
+  BedDouble,
   Bell,
   UserPlus,
   PhoneCall,
@@ -35,11 +36,13 @@ import {
   CalendarDays,
   FileSpreadsheet,
   GraduationCap,
+  History,
   Key,
   LayoutDashboard,
   LayoutGrid,
   Library,
   LucideIcon,
+  MapPin,
   MessageSquareWarning,
   Package,
   Receipt,
@@ -49,6 +52,7 @@ import {
   Settings,
   Shield,
   SlidersHorizontal,
+  Ticket,
   UserCheck,
   Users,
   UserX,
@@ -228,9 +232,33 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'campus',
     labelKey: 'navGroup.campus',
     items: [
-      { id: 'transport', labelKey: 'nav.transport', route: '/transport', icon: Bus },
+      {
+        id: 'transport',
+        labelKey: 'nav.transport',
+        route: '/transport',
+        icon: Bus,
+        children: [
+          { id: 'trn-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/transport', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'transport' },
+          { id: 'trn-routes', labelEn: 'Routes', labelHi: 'मार्ग', route: '/transport', search: { view: 'routes' }, icon: Bus, moduleId: 'transport' },
+          { id: 'trn-passes', labelEn: 'Bus Passes', labelHi: 'बस पास', route: '/transport', search: { view: 'passes' }, icon: Ticket, moduleId: 'transport' },
+          { id: 'trn-map', labelEn: 'Live Map', labelHi: 'लाइव मैप', route: '/transport', search: { view: 'map' }, icon: MapPin, moduleId: 'transport' },
+          { id: 'trn-trips', labelEn: 'Trip History', labelHi: 'यात्रा इतिहास', route: '/transport', search: { view: 'trips' }, icon: History, moduleId: 'transport' },
+          { id: 'trn-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/transport', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'transport' },
+        ],
+      },
       { id: 'library', labelKey: 'nav.library', route: '/library', icon: Library },
-      { id: 'hostel', labelKey: 'nav.hostel', route: '/hostel', icon: Building2 },
+      {
+        id: 'hostel',
+        labelKey: 'nav.hostel',
+        route: '/hostel',
+        icon: Building2,
+        children: [
+          { id: 'hst-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/hostel', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'hostel' },
+          { id: 'hst-rooms', labelEn: 'Rooms & Beds', labelHi: 'कक्ष व बिस्तर', route: '/hostel', search: { view: 'rooms' }, icon: BedDouble, moduleId: 'hostel' },
+          { id: 'hst-allocations', labelEn: 'Allocations', labelHi: 'आवंटन', route: '/hostel', search: { view: 'allocations' }, icon: Users, moduleId: 'hostel' },
+          { id: 'hst-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/hostel', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'hostel' },
+        ],
+      },
       { id: 'operations', labelKey: 'nav.operations', route: '/operations', icon: Package },
       { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
     ],
@@ -335,7 +363,17 @@ export function Sidebar() {
   const isSubItemActive = (sub: NavSubItem) => {
     if (sub.search?.view) {
       if (location.pathname !== sub.route) return false;
-      if (sub.search.view === 'overview' && !currentView && (sub.route === '/attendance' || sub.route === '/finance' || sub.route === '/examinations')) return true;
+      if (
+        sub.search.view === 'overview' &&
+        !currentView &&
+        (sub.route === '/attendance' ||
+          sub.route === '/finance' ||
+          sub.route === '/examinations' ||
+          sub.route === '/hostel' ||
+          sub.route === '/transport')
+      ) {
+        return true;
+      }
       return currentView === sub.search.view;
     }
     if (sub.route === '/students' || sub.route === '/teachers') {
