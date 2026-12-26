@@ -554,7 +554,7 @@ function TimetablePage() {
               <head>
                 <title>Timetable - ${escapeHtml(selectedClass)}</title>
                 <style>
-                  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #111; }
+                  body { font-family: 'Mukta', system-ui, -apple-system, sans-serif; padding: 24px; color: #111; }
                   .header { border-bottom: 2px solid #333; padding-bottom: 12px; margin-bottom: 18px; }
                   .school-name { font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
                   .sub { font-size: 12px; color: #555; margin-top: 4px; }
