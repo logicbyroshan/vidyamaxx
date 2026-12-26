@@ -4,7 +4,10 @@ import {
   VFButton,
   VFCard,
   VFEmptyState,
+  VFInput,
+  VFPersonPhoto,
   VFSearchBar,
+  VFSelect,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -19,13 +22,12 @@ import {
   BedDouble,
   Building2,
   CheckCircle2,
+  DoorOpen,
   Download,
   FileSpreadsheet,
-  LayoutGrid,
   LogOut,
   Plus,
   Printer,
-  Table2,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -46,6 +48,18 @@ export interface HostelBedRow {
     admission_number: string;
     since: string;
   } | null;
+}
+
+export interface HostelStudentOption {
+  admission_number: string;
+  full_name: string;
+  class_section_label?: string;
+}
+
+function getInitials(name?: string): string {
+  if (!name) return '?';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return (parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '');
 }
 
 // 1. Hostel Overview
@@ -127,7 +141,7 @@ export function HostelOverviewView({
                 ))}
               </div>
               <VFButton size="sm" onClick={() => onNavigateView('rooms')}>
-                {hi ? 'सभी देखें' : 'View All'}
+                {hi ? 'सीट मैप खोलें' : 'Open Bed Map'}
               </VFButton>
             </div>
           }
@@ -238,7 +252,7 @@ export function HostelOverviewView({
 
           <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 grid grid-cols-2 gap-1.5">
             <VFButton size="sm" className="w-full justify-between" onClick={() => onNavigateView('rooms')}>
-              <span>{hi ? 'कक्ष / बिस्तर' : 'Rooms & Beds'}</span>
+              <span>{hi ? 'सीट मैप' : 'Bed Map'}</span>
               <BedDouble className="h-3.5 w-3.5" />
             </VFButton>
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('allocations')}>
@@ -267,24 +281,41 @@ export function HostelOverviewView({
   );
 }
 
-// 2. Visual Room & Bed Occupancy Grid
+// 2. Creative Theater-Seat-Booking Style Hostel Floor Plan & Live Booking Inspector
 export function HostelRoomsGridView({
   beds,
+  allBeds,
+  studentOptions,
   canCreate,
   canRelease,
-  onCheckIn,
+  isSaving,
+  searchTerm,
+  onAssignBed,
   onCheckOut,
-  onSwitchToTable,
 }: {
   beds: HostelBedRow[];
+  allBeds: HostelBedRow[];
+  studentOptions: HostelStudentOption[];
   canCreate?: boolean;
   canRelease?: boolean;
-  onCheckIn: (bed: HostelBedRow) => void;
+  isSaving?: boolean;
+  searchTerm?: string;
+  onAssignBed: (bedId: string, admissionNumber: string) => void;
   onCheckOut: (bed: HostelBedRow) => void;
-  onSwitchToTable?: () => void;
 }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
+  const [selectedBedId, setSelectedBedId] = React.useState<string | null>(null);
+  const [admInput, setAdmInput] = React.useState('');
+
+  const selectedBed = React.useMemo(
+    () => allBeds.find((b) => b.id === selectedBedId) ?? null,
+    [allBeds, selectedBedId]
+  );
+
+  React.useEffect(() => {
+    setAdmInput('');
+  }, [selectedBedId]);
 
   const grouped = React.useMemo(() => {
     const blocks = new Map<string, Map<string, HostelBedRow[]>>();
@@ -303,6 +334,20 @@ export function HostelRoomsGridView({
       }));
   }, [beds]);
 
+  const roommates = React.useMemo(() => {
+    if (!selectedBed) return [];
+    return allBeds.filter(
+      (b) => b.block === selectedBed.block && b.room === selectedBed.room && b.id !== selectedBed.id
+    );
+  }, [allBeds, selectedBed]);
+
+  const q = (searchTerm || '').trim().toLowerCase();
+  const daysStayed = (iso?: string) => {
+    if (!iso) return 0;
+    const ms = Date.now() - new Date(iso).getTime();
+    return Math.max(0, Math.floor(ms / 86_400_000));
+  };
+
   if (grouped.length === 0) {
     return (
       <div className="p-8 flex-1 flex items-center justify-center">
@@ -310,139 +355,342 @@ export function HostelRoomsGridView({
           compact
           icon={<BedDouble className="h-5 w-5" />}
           title={hi ? 'कोई कक्ष या बिस्तर नहीं मिला' : 'No rooms or beds match this filter'}
-          description={hi ? 'फ़िल्टर बदलें या नया बिस्तर जोड़ें।' : 'Adjust filters or add a new hostel bed to visualize room occupancy.'}
+          description={hi ? 'फ़िल्टर बदलें या नया बिस्तर जोड़ें।' : 'Adjust filters or add a hostel bed to explore the interactive floor plan.'}
         />
       </div>
     );
   }
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-4">
-      {grouped.map(({ block, rooms }) => {
-        const blockBeds = rooms.flatMap(([, list]) => list);
-        const blockOcc = blockBeds.filter((b) => Boolean(b.occupant)).length;
-        const blockPct = blockBeds.length > 0 ? Math.round((blockOcc / blockBeds.length) * 100) : 0;
-        return (
-          <div key={block} className="space-y-2">
-            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border/60">
-              <div className="flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-slate-800" />
-                <h3 className="text-sm font-extrabold text-slate-950">{block}</h3>
-                <VFBadge variant="outline" className="font-mono text-[10px]">
-                  {rooms.length} {hi ? 'कमरे' : 'rooms'}
-                </VFBadge>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-bold text-slate-700">
-                  {blockOcc}/{blockBeds.length} {hi ? 'भरे' : 'occupied'} ({blockPct}%)
-                </span>
-                {onSwitchToTable && (
-                  <VFButton size="sm" variant="outline" leftIcon={<Table2 className="h-3 w-3" />} onClick={onSwitchToTable}>
-                    {hi ? 'तालिका' : 'Table'}
-                  </VFButton>
-                )}
-              </div>
-            </div>
+    <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+      {/* LEFT: Architectural Floor Plan / Theater Seat Map */}
+      <div className="lg:col-span-8 min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-border overflow-hidden bg-slate-50/70">
+        {/* Legend Bar */}
+        <div className="px-3 py-2 border-b border-border bg-white flex flex-wrap items-center justify-between gap-2 shrink-0 text-[11px] font-bold text-slate-800">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-[3px] border-2 border-dashed border-emerald-600 bg-emerald-50 inline-block" />
+              {hi ? 'उपलब्ध बिस्तर' : 'Available'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-[3px] border border-slate-900 bg-slate-800 inline-block" />
+              {hi ? 'भरा हुआ' : 'Occupied'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-[3px] border-2 border-orange-600 bg-orange-500 inline-block" />
+              {hi ? 'चयनित' : 'Selected'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-[3px] bg-rose-600 inline-block" />
+              {hi ? 'पूर्ण कक्ष' : 'Full Room'}
+            </span>
+          </div>
+          <span className="text-[10px] uppercase tracking-wider text-slate-500 font-mono">
+            {hi ? 'किसी भी बिस्तर पर क्लिक करें' : 'Click any bed seat to inspect / book'}
+          </span>
+        </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-              {rooms.map(([room, roomBeds]) => {
-                const occ = roomBeds.filter((b) => Boolean(b.occupant)).length;
-                const roomPct = roomBeds.length > 0 ? Math.round((occ / roomBeds.length) * 100) : 0;
-                const isFull = occ === roomBeds.length;
-                return (
-                  <div
-                    key={`${block}-${room}`}
-                    className="rounded-[4px] border border-border bg-white overflow-hidden flex flex-col"
-                  >
-                    <div className="px-2.5 py-2 border-b border-border bg-slate-50 flex items-center justify-between gap-2">
-                      <span className="font-bold text-xs text-slate-950 inline-flex items-center gap-1.5">
-                        <LayoutGrid className="h-3.5 w-3.5 text-slate-700" />
-                        {hi ? `कमरा ${room}` : `Room ${room}`}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <div className="w-16 h-2 rounded-[2px] bg-slate-200 overflow-hidden border border-border/60">
-                          <div
+        {/* Scrollable Wing / Corridor Map */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-5">
+          {grouped.map(({ block, rooms }) => {
+            const blockBeds = rooms.flatMap(([, list]) => list);
+            const blockOcc = blockBeds.filter((b) => Boolean(b.occupant)).length;
+            const blockPct = blockBeds.length > 0 ? Math.round((blockOcc / blockBeds.length) * 100) : 0;
+
+            return (
+              <div key={block} className="space-y-2.5">
+                {/* Corridor / Wing Header */}
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b-2 border-slate-900">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-[3px] bg-slate-900 text-white text-[11px] font-extrabold uppercase tracking-wider">
+                      {block}
+                    </span>
+                    <span className="text-xs font-bold text-slate-700 font-mono">
+                      {rooms.length} {hi ? 'कक्ष' : 'rooms'} · {blockBeds.length - blockOcc} {hi ? 'खाली' : 'free'}
+                    </span>
+                  </div>
+                  <span className="font-mono text-xs font-extrabold text-slate-900">
+                    {blockPct}% {hi ? 'भरा' : 'occupied'}
+                  </span>
+                </div>
+
+                {/* Room Pods Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {rooms.map(([room, roomBeds]) => {
+                    const occ = roomBeds.filter((b) => Boolean(b.occupant)).length;
+                    const isFull = occ === roomBeds.length;
+                    const roomPct = roomBeds.length > 0 ? Math.round((occ / roomBeds.length) * 100) : 0;
+
+                    return (
+                      <div
+                        key={`${block}-${room}`}
+                        className={cn(
+                          'relative rounded-[6px] border-2 bg-white overflow-hidden transition-shadow',
+                          isFull ? 'border-rose-700/80' : 'border-slate-800/80'
+                        )}
+                      >
+                        {/* Architectural Doorway Notch */}
+                        <div className="flex items-center justify-center bg-slate-100 border-b border-border py-0.5">
+                          <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold uppercase tracking-widest text-slate-500">
+                            <DoorOpen className="h-2.5 w-2.5" />
+                            {hi ? 'प्रवेश' : 'Door'}
+                          </span>
+                        </div>
+
+                        {/* Room Header Bar */}
+                        <div className="px-2.5 py-1.5 border-b border-border flex items-center justify-between gap-2 bg-white">
+                          <span className="text-xs font-extrabold text-slate-950 tracking-wide">
+                            {hi ? `कक्ष ${room}` : `Room ${room}`}
+                          </span>
+                          <span
                             className={cn(
-                              'h-full',
-                              isFull ? 'bg-rose-600' : occ > 0 ? 'bg-emerald-600' : 'bg-slate-400'
+                              'px-1.5 py-0.5 rounded-[3px] font-mono text-[10px] font-bold',
+                              isFull
+                                ? 'bg-rose-600 text-white'
+                                : occ > 0
+                                ? 'bg-emerald-100 text-emerald-900 border border-emerald-400'
+                                : 'bg-amber-100 text-amber-900 border border-amber-400'
                             )}
+                          >
+                            {isFull ? (hi ? 'पूर्ण' : 'FULL') : `${occ}/${roomBeds.length}`}
+                          </span>
+                        </div>
+
+                        {/* Seat-Map Bed Tiles */}
+                        <div className="p-2.5 grid grid-cols-2 gap-2">
+                          {roomBeds.map((bed) => {
+                            const isSelected = bed.id === selectedBedId;
+                            const isSearchHit =
+                              Boolean(q) &&
+                              Boolean(
+                                bed.occupant?.name?.toLowerCase().includes(q) ||
+                                  bed.occupant?.admission_number?.toLowerCase().includes(q)
+                              );
+                            const occupied = Boolean(bed.occupant);
+
+                            return (
+                              <button
+                                key={bed.id}
+                                type="button"
+                                onClick={() => setSelectedBedId(isSelected ? null : bed.id)}
+                                title={
+                                  occupied
+                                    ? `${bed.label} — ${bed.occupant?.name} (${bed.occupant?.admission_number})`
+                                    : `${bed.label} — Available (Click to assign)`
+                                }
+                                className={cn(
+                                  'group relative p-2 rounded-[4px] flex flex-col items-center justify-center gap-1 text-center transition-all cursor-pointer min-h-[68px]',
+                                  isSelected
+                                    ? 'bg-orange-600 text-white border-2 border-orange-800 ring-2 ring-orange-300 shadow-md -translate-y-0.5'
+                                    : occupied
+                                    ? isSearchHit
+                                      ? 'bg-amber-400 text-slate-950 border-2 border-slate-950 ring-2 ring-amber-300'
+                                      : 'bg-slate-800 text-white border border-slate-950 hover:bg-slate-900'
+                                    : 'bg-emerald-50/70 text-emerald-950 border-2 border-dashed border-emerald-600 hover:bg-emerald-100 hover:border-emerald-800'
+                                )}
+                              >
+                                <BedDouble
+                                  className={cn(
+                                    'h-4 w-4 shrink-0',
+                                    isSelected ? 'text-white' : occupied ? (isSearchHit ? 'text-slate-950' : 'text-emerald-300') : 'text-emerald-700'
+                                  )}
+                                />
+                                <span className="font-mono text-[11px] font-extrabold leading-none">
+                                  {bed.label}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'text-[9px] font-bold leading-none truncate max-w-full',
+                                    isSelected ? 'text-orange-100' : occupied ? (isSearchHit ? 'text-slate-900' : 'text-slate-300') : 'text-emerald-800'
+                                  )}
+                                >
+                                  {occupied ? getInitials(bed.occupant?.name).toUpperCase() : hi ? 'खाली' : 'OPEN'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Subtle bottom fill bar */}
+                        <div className="h-1.5 w-full bg-slate-100">
+                          <div
+                            className={cn('h-full transition-all', isFull ? 'bg-rose-600' : occ > 0 ? 'bg-emerald-600' : 'bg-amber-400')}
                             style={{ width: `${roomPct}%` }}
                           />
                         </div>
-                        <span className="font-mono text-[11px] font-bold text-slate-900">
-                          {occ}/{roomBeds.length}
-                        </span>
                       </div>
-                    </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
-                    <div className="p-2 grid grid-cols-2 gap-1.5">
-                      {roomBeds.map((bed) =>
-                        bed.occupant ? (
-                          <div
-                            key={bed.id}
-                            className="p-2 rounded-[4px] border border-emerald-700/60 bg-emerald-50/70 flex flex-col justify-between gap-1.5"
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="font-mono text-[11px] font-extrabold text-emerald-950">
-                                {bed.label}
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded-[2px] bg-emerald-700 text-white text-[9px] font-bold uppercase tracking-wide">
-                                {hi ? 'भरा' : 'In'}
-                              </span>
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-bold text-slate-950 truncate">{bed.occupant.name}</p>
-                              <p className="font-mono text-[10px] text-slate-700 truncate">
-                                {bed.occupant.admission_number}
-                              </p>
-                            </div>
-                            {canRelease && (
-                              <button
-                                type="button"
-                                onClick={() => onCheckOut(bed)}
-                                className="mt-0.5 h-6 w-full rounded-[3px] border border-slate-900 bg-white hover:bg-slate-900 hover:text-white text-[10px] font-bold text-slate-900 transition-colors cursor-pointer"
-                              >
-                                {hi ? 'प्रस्थान' : 'Check Out'}
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <div
-                            key={bed.id}
-                            className="p-2 rounded-[4px] border border-dashed border-slate-400 bg-white flex flex-col justify-between gap-1.5"
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="font-mono text-[11px] font-bold text-slate-800">
-                                {bed.label}
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded-[2px] bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-bold uppercase tracking-wide">
-                                {hi ? 'खाली' : 'Free'}
-                              </span>
-                            </div>
-                            <p className="text-[10px] text-slate-500">
-                              {hi ? 'आवंटन हेतु उपलब्ध' : 'Ready for check-in'}
-                            </p>
-                            {canCreate && (
-                              <button
-                                type="button"
-                                onClick={() => onCheckIn(bed)}
-                                className="mt-0.5 h-6 w-full rounded-[3px] bg-slate-900 hover:bg-orange-700 text-white text-[10px] font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1"
-                              >
-                                <Plus className="h-2.5 w-2.5" />
-                                <span>{hi ? 'प्रवेश' : 'Check In'}</span>
-                              </button>
-                            )}
-                          </div>
-                        )
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+      {/* RIGHT: Sticky Live Bed Booking / Occupant Inspector Sidebar */}
+      <div className="lg:col-span-4 min-h-0 flex flex-col bg-white overflow-y-auto p-3.5 gap-3">
+        {!selectedBed ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-4 space-y-3">
+            <div className="h-14 w-14 rounded-[6px] border-2 border-dashed border-slate-400 bg-slate-50 flex items-center justify-center text-slate-700">
+              <BedDouble className="h-7 w-7" />
+            </div>
+            <div className="space-y-1">
+              <h4 className="text-sm font-extrabold text-slate-950">
+                {hi ? 'बिस्तर चुनें (सीट बुकिंग व्यू)' : 'Select a Bed on the Map'}
+              </h4>
+              <p className="text-xs text-slate-600 max-w-xs">
+                {hi
+                  ? 'बाईं ओर किसी भी खाली या भरे बिस्तर पर क्लिक करें — तुरंत छात्र विवरण देखें, प्रवेश दें या प्रस्थान दर्ज करें।'
+                  : 'Click any open seat to check in a student directly, or click an occupied bed to inspect their stay, roommates, and check out.'}
+              </p>
+            </div>
+            <div className="w-full pt-3 border-t border-border grid grid-cols-2 gap-2 text-xs">
+              <div className="p-2 rounded-[4px] border border-border bg-emerald-50">
+                <p className="text-[10px] uppercase font-bold text-emerald-800">{hi ? 'खाली बिस्तर' : 'Open Beds'}</p>
+                <p className="text-lg font-mono font-extrabold text-emerald-950">
+                  {allBeds.filter((b) => !b.occupant).length}
+                </p>
+              </div>
+              <div className="p-2 rounded-[4px] border border-border bg-slate-50">
+                <p className="text-[10px] uppercase font-bold text-slate-700">{hi ? 'आवंटित' : 'Occupied'}</p>
+                <p className="text-lg font-mono font-extrabold text-slate-950">
+                  {allBeds.filter((b) => Boolean(b.occupant)).length}
+                </p>
+              </div>
             </div>
           </div>
-        );
-      })}
+        ) : (
+          <>
+            {/* Selected Bed Ticket Header */}
+            <div className="rounded-[4px] border-2 border-slate-900 bg-slate-900 text-white p-3 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider font-bold text-orange-400">
+                  {selectedBed.occupant ? (hi ? 'चयनित आवंटित बिस्तर' : 'Occupied Bed') : hi ? 'बुकिंग हेतु चयनित' : 'Selected Open Bed'}
+                </p>
+                <p className="text-base font-extrabold tracking-wide">
+                  {selectedBed.block} · Room {selectedBed.room}
+                </p>
+              </div>
+              <div className="px-2.5 py-1 rounded-[4px] bg-orange-600 text-white font-mono text-sm font-extrabold">
+                {selectedBed.label}
+              </div>
+            </div>
+
+            {selectedBed.occupant ? (
+              /* OCCUPIED INSPECTOR */
+              <div className="rounded-[4px] border border-border bg-white p-3 space-y-3">
+                <div className="flex items-center gap-3">
+                  <VFPersonPhoto name={selectedBed.occupant.name} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-extrabold text-slate-950 truncate">{selectedBed.occupant.name}</p>
+                    <p className="font-mono text-xs text-slate-600">{selectedBed.occupant.admission_number}</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="p-2 rounded-[4px] border border-border bg-slate-50">
+                    <p className="text-[10px] font-bold uppercase text-slate-500">{hi ? 'प्रवेश तिथि' : 'Checked In'}</p>
+                    <p className="font-mono font-bold text-slate-900">
+                      {new Date(selectedBed.occupant.since).toLocaleDateString(hi ? 'hi-IN' : 'en-IN')}
+                    </p>
+                  </div>
+                  <div className="p-2 rounded-[4px] border border-border bg-slate-50">
+                    <p className="text-[10px] font-bold uppercase text-slate-500">{hi ? 'कुल दिन' : 'Stay Duration'}</p>
+                    <p className="font-mono font-bold text-slate-900">
+                      {daysStayed(selectedBed.occupant.since)} {hi ? 'दिन' : 'days'}
+                    </p>
+                  </div>
+                </div>
+                {canRelease && (
+                  <VFButton
+                    className="w-full"
+                    variant="danger"
+                    isLoading={isSaving}
+                    leftIcon={<LogOut className="h-3.5 w-3.5" />}
+                    onClick={() => onCheckOut(selectedBed)}
+                  >
+                    {hi ? 'छात्र प्रस्थान दर्ज करें' : 'Check Out Student'}
+                  </VFButton>
+                )}
+              </div>
+            ) : (
+              /* QUICK CHECK-IN BOOKING FORM */
+              <div className="rounded-[4px] border border-border bg-emerald-50/40 p-3 space-y-3">
+                <p className="text-xs font-extrabold text-emerald-950">
+                  {hi ? 'इस बिस्तर पर छात्र का प्रवेश दर्ज करें' : 'Quick Check-In Student'}
+                </p>
+                {canCreate ? (
+                  <>
+                    {studentOptions.length > 0 && (
+                      <VFSelect
+                        label={hi ? 'छात्र चुनें (नामांकित सूची)' : 'Pick Enrolled Student'}
+                        value={studentOptions.some((s) => s.admission_number === admInput) ? admInput : ''}
+                        onChange={(e) => setAdmInput(String(e.target.value))}
+                        placeholder={hi ? 'सूची से छात्र चुनें...' : 'Select student...'}
+                        options={studentOptions.map((s) => ({
+                          value: s.admission_number,
+                          label: `${s.full_name} (${s.admission_number}${s.class_section_label ? ` · ${s.class_section_label}` : ''})`,
+                        }))}
+                      />
+                    )}
+                    <VFInput
+                      label={hi ? 'या प्रवेश संख्या दर्ज करें' : 'Or Enter Admission No.'}
+                      value={admInput}
+                      onChange={(e) => setAdmInput(e.target.value)}
+                      placeholder="ADM-2024-089"
+                    />
+                    <VFButton
+                      className="w-full"
+                      disabled={!admInput.trim() || isSaving}
+                      isLoading={isSaving}
+                      leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                      onClick={() => {
+                        if (admInput.trim()) onAssignBed(selectedBed.id, admInput.trim());
+                      }}
+                    >
+                      {hi ? `बिस्तर ${selectedBed.label} बुक करें` : `Confirm Check-In (${selectedBed.label})`}
+                    </VFButton>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-600">
+                    {hi ? 'इस खाते को छात्र प्रवेश की अनुमति नहीं है।' : 'You do not have permission to assign beds.'}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Roommates Section */}
+            {roommates.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                  {hi ? `इसी कक्ष के अन्य बिस्तर (${roommates.length})` : `Other Beds in Room ${selectedBed.room}`}
+                </p>
+                <div className="rounded-[4px] border border-border divide-y divide-border overflow-hidden">
+                  {roommates.map((mate) => (
+                    <button
+                      key={mate.id}
+                      type="button"
+                      onClick={() => setSelectedBedId(mate.id)}
+                      className="w-full px-2.5 py-2 flex items-center justify-between gap-2 text-left text-xs hover:bg-muted/40 transition-colors cursor-pointer"
+                    >
+                      <span className="font-mono font-bold text-slate-900">{mate.label}</span>
+                      {mate.occupant ? (
+                        <span className="font-semibold text-slate-800 truncate flex-1 text-right">
+                          {mate.occupant.name}
+                        </span>
+                      ) : (
+                        <VFBadge variant="success" className="text-[10px]">
+                          {hi ? 'खाली' : 'Open'}
+                        </VFBadge>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -494,7 +742,7 @@ export function HostelAllocationsView({
             compact
             icon={<Users className="h-5 w-5" />}
             title={hi ? 'कोई सक्रिय आवंटन नहीं' : 'No active student allocations'}
-            description={hi ? 'Rooms & Beds में जाकर छात्रों का प्रवेश दर्ज करें।' : 'Check in students from Rooms & Beds to manage their stays here.'}
+            description={hi ? 'सीट मैप में जाकर छात्रों का प्रवेश दर्ज करें।' : 'Check in students from the Bed Map to manage their stays here.'}
           />
         </div>
       ) : (
@@ -537,7 +785,7 @@ export function HostelAllocationsView({
   );
 }
 
-// 3. Hostel Reports
+// 4. Hostel Reports
 export function HostelReportsView({ beds }: { beds: HostelBedRow[] }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';

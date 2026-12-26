@@ -101,6 +101,12 @@ class TransportRouteDetailsSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=("Active", "Delayed", "Maintenance"))
     notes = serializers.CharField(max_length=5000, allow_blank=True)
     stops = TransportStopSerializer(many=True, max_length=100)
+    replacementVehicle = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+    replacementDriver = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    replacementPhone = serializers.CharField(max_length=25, required=False, allow_blank=True, default="")
+    delayReason = serializers.CharField(max_length=250, required=False, allow_blank=True, default="")
+    delayEtaMinutes = serializers.IntegerField(min_value=0, max_value=360, required=False, allow_null=True, default=None)
+    incidentReportedAt = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
 
 
 class TransportRouteSerializer(serializers.ModelSerializer):

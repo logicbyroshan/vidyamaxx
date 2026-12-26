@@ -17,6 +17,12 @@ export interface TransportRouteMeta {
   status: TransportRouteStatus;
   notes: string;
   stops: RouteStop[];
+  replacementVehicle?: string;
+  replacementDriver?: string;
+  replacementPhone?: string;
+  delayReason?: string;
+  delayEtaMinutes?: number | null;
+  incidentReportedAt?: string;
 }
 
 export interface TransportRouteRow {
