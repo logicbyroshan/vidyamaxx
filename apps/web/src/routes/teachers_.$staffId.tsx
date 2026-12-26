@@ -1011,7 +1011,7 @@ function StaffProfilePage() {
                   </VFCard>
 
                   <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                    <VFTable className="text-xs">
+                    <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                       <VFTableHead>
                         <VFTableRow>
                           <VFTableHeaderCell sticky={false}>{isHindi ? 'प्रकार' : 'Event'}</VFTableHeaderCell>
@@ -1117,7 +1117,7 @@ function StaffProfilePage() {
                   </VFCard>
 
                   <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                    <VFTable className="text-xs">
+                    <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                       <VFTableHead>
                         <VFTableRow>
                           <VFTableHeaderCell sticky={false}>{isHindi ? 'शीर्षक' : 'Title'}</VFTableHeaderCell>

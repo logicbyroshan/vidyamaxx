@@ -232,7 +232,7 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
 
           <SelectPrimitive.Portal>
             <SelectPrimitive.Content
-              className="z-50 min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-[4px] border border-border bg-popover p-1 shadow-xl animate-scale-in text-xs text-popover-foreground"
+              className="z-50 min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-[4px] border border-border bg-popover p-1 shadow-xl animate-scale-in text-sm text-popover-foreground"
               position="popper"
               sideOffset={4}
             >
@@ -245,7 +245,7 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
                       key={radixItemValue}
                       value={radixItemValue}
                       disabled={opt.disabled}
-                      className="relative flex w-full select-none items-center justify-between rounded-[3px] px-2.5 py-1.5 text-xs font-medium outline-none cursor-pointer data-[highlighted]:bg-muted data-[highlighted]:text-foreground data-[state=checked]:bg-primary/10 data-[state=checked]:text-primary data-[state=checked]:font-bold data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed transition-colors"
+                      className="relative flex w-full select-none items-center justify-between rounded-[3px] px-2.5 py-1.5 text-sm font-medium outline-none cursor-pointer data-[highlighted]:bg-muted data-[highlighted]:text-foreground data-[state=checked]:bg-primary/10 data-[state=checked]:text-primary data-[state=checked]:font-bold data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed transition-colors"
                     >
                       <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
                       <SelectPrimitive.ItemIndicator>

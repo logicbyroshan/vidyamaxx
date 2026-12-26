@@ -1288,7 +1288,7 @@ function StudentProfilePage() {
 
                   {historyEnrollments.length > 0 && (
                     <VFCard title={isHindi ? 'सत्रवार नामांकन इतिहास' : 'Session Enrollment History'} bodyClassName="p-0">
-                      <VFTable className="text-xs border-0 shadow-none">
+                      <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                         <VFTableHead>
                           <VFTableRow>
                             <VFTableHeaderCell sticky={false}>{isHindi ? 'सत्र' : 'Session'}</VFTableHeaderCell>
@@ -1316,7 +1316,7 @@ function StudentProfilePage() {
                   )}
 
                   <VFCard title={isHindi ? 'दीर्घकालिक टाइमलाइन' : 'Longitudinal Timeline'} bodyClassName="p-0">
-                    <VFTable className="text-xs border-0 shadow-none">
+                    <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                       <VFTableHead>
                         <VFTableRow>
                           <VFTableHeaderCell sticky={false}>{isHindi ? 'घटना' : 'Event'}</VFTableHeaderCell>
@@ -1430,7 +1430,7 @@ function StudentProfilePage() {
                   )}
 
                   <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                    <VFTable className="text-xs">
+                    <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                       <VFTableHead>
                         <VFTableRow>
                           <VFTableHeaderCell sticky={false}>{isHindi ? 'शीर्षक' : 'Title'}</VFTableHeaderCell>
@@ -1495,7 +1495,7 @@ function StudentProfilePage() {
               ) : (
                 <>
                   <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                    <VFTable className="text-xs">
+                    <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                       <VFTableHead>
                         <VFTableRow>
                           <VFTableHeaderCell sticky={false}>{isHindi ? 'नाम' : 'Name'}</VFTableHeaderCell>
