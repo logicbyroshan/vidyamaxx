@@ -56,6 +56,14 @@ export type AttendanceView =
   | 'reports'
   | 'notifications';
 
+interface OverviewStudentItem {
+  id: string;
+  name: string;
+  rollNo: string;
+  className: string;
+  status: string;
+}
+
 interface OverviewProps {
   attendanceRate: string;
   presentCount: number;
@@ -63,6 +71,7 @@ interface OverviewProps {
   leaveCount: number;
   staffTotal: number;
   pendingStaffLeaves: number;
+  recentStudents?: OverviewStudentItem[];
   onNavigateView: (view: AttendanceView) => void;
   isAdminOrExec: boolean;
 }
@@ -74,85 +83,12 @@ export function AttendanceOverviewView({
   leaveCount,
   staffTotal,
   pendingStaffLeaves,
+  recentStudents = [],
   onNavigateView,
   isAdminOrExec,
 }: OverviewProps) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
-
-  const cards: Array<{
-    id: AttendanceView;
-    title: string;
-    desc: string;
-    icon: React.ReactNode;
-    accent: string;
-    stat?: string;
-    adminOnly?: boolean;
-  }> = [
-    {
-      id: 'students',
-      title: hi ? 'छात्र उपस्थिति' : 'Student Attendance',
-      desc: hi
-        ? 'दैनिक कक्षा-वार रजिस्टर दर्ज करें, अनुपस्थिति जाँचें व सुधार सहेजें।'
-        : 'Mark daily class-wise registers, review absences, and log corrections.',
-      icon: <CalendarCheck className="h-5 w-5" />,
-      accent: 'bg-orange-100 border-orange-400 text-orange-800',
-      stat: `${attendanceRate} ${hi ? 'दर' : 'rate'}`,
-    },
-    {
-      id: 'staff',
-      title: hi ? 'स्टाफ उपस्थिति' : 'Staff Attendance',
-      desc: hi
-        ? 'शिक्षक व गैर-शिक्षण स्टाफ की दैनिक स्थिति और विभागवार सारांश देखें।'
-        : 'View daily status, attendance percentage, and department summaries for staff.',
-      icon: <Users className="h-5 w-5" />,
-      accent: 'bg-blue-100 border-blue-400 text-blue-800',
-      stat: `${staffTotal} ${hi ? 'स्टाफ' : 'staff'}`,
-      adminOnly: true,
-    },
-    {
-      id: 'student-leave',
-      title: hi ? 'छात्र अवकाश' : 'Student Leave',
-      desc: hi
-        ? 'छात्र अवकाश आवेदनों की समीक्षा करें, स्वीकृत या अस्वीकृत करें।'
-        : 'Review pending student leave requests with approve/reject confirmation.',
-      icon: <CalendarOff className="h-5 w-5" />,
-      accent: 'bg-indigo-100 border-indigo-400 text-indigo-800',
-      stat: `${leaveCount} ${hi ? 'अवकाश पर' : 'on leave'}`,
-    },
-    {
-      id: 'staff-leave',
-      title: hi ? 'स्टाफ अवकाश' : 'Staff Leave',
-      desc: hi
-        ? 'शिक्षक अवकाश अनुरोध, स्वीकृति प्रक्रिया और अनुपस्थिति सारांश प्रबंधित करें।'
-        : 'Manage faculty leave applications, approvals, and absence summaries.',
-      icon: <Clock className="h-5 w-5" />,
-      accent: 'bg-amber-100 border-amber-400 text-amber-800',
-      stat: `${pendingStaffLeaves} ${hi ? 'लंबित' : 'pending'}`,
-    },
-    {
-      id: 'reports',
-      title: hi ? 'उपस्थिति रिपोर्ट' : 'Attendance Reports',
-      desc: hi
-        ? 'तिथि और विभाग के अनुसार अनुपस्थिति विश्लेषण और CSV निर्यात।'
-        : 'Date/department filtered attendance summaries and CSV report export.',
-      icon: <FileSpreadsheet className="h-5 w-5" />,
-      accent: 'bg-emerald-100 border-emerald-400 text-emerald-800',
-      adminOnly: true,
-    },
-    {
-      id: 'notifications',
-      title: hi ? 'अभिभावक सूचनाएँ' : 'Parent Notifications',
-      desc: hi
-        ? 'अनुपस्थित छात्रों के अभिभावकों को SMS/WhatsApp अलर्ट तैयार और समीक्षा करें।'
-        : 'Prepare consent-aware SMS, WhatsApp, or in-app alerts for absent students.',
-      icon: <Bell className="h-5 w-5" />,
-      accent: 'bg-rose-100 border-rose-400 text-rose-800',
-      stat: `${absentCount} ${hi ? 'अनुपस्थित' : 'absent'}`,
-    },
-  ];
-
-  const visibleCards = cards.filter((c) => !c.adminOnly || isAdminOrExec);
   const totalMarked = presentCount + absentCount + leaveCount;
   const pct = (val: number) => (totalMarked > 0 ? Math.round((val / totalMarked) * 100) : 0);
 
@@ -186,58 +122,88 @@ export function AttendanceOverviewView({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        {/* Left: Module Navigation Cards */}
-        <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {visibleCards.map((card) => (
-            <button
-              key={card.id}
-              type="button"
-              onClick={() => onNavigateView(card.id)}
-              className="text-left rounded-[4px] border border-slate-500 bg-white hover:border-slate-900 shadow-xs p-3.5 transition-all cursor-pointer flex items-start gap-3 group"
-            >
-              <div className={cn('h-9 w-9 shrink-0 rounded-[4px] border flex items-center justify-center', card.accent)}>
-                {card.icon}
-              </div>
-              <div className="space-y-1 min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-black text-slate-950 truncate">{card.title}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-slate-500 group-hover:text-orange-700 group-hover:translate-x-0.5 transition-all shrink-0" />
-                </div>
-                <p className="text-xs text-slate-700 leading-relaxed">{card.desc}</p>
-                {card.stat && (
-                  <VFBadge variant="outline" className="font-mono text-[10px] mt-1">
-                    {card.stat}
-                  </VFBadge>
-                )}
-              </div>
-            </button>
-          ))}
-        </div>
+        {/* Left: Live Today's Register Table (no duplicate sidebar launcher boxes) */}
+        <VFCard
+          className="lg:col-span-2 lg:self-start"
+          title={hi ? 'आज का उपस्थिति रजिस्टर' : 'Today’s Register Snapshot'}
+          actions={
+            <VFButton size="sm" onClick={() => onNavigateView('students')}>
+              {hi ? 'पूरा रजिस्टर खोलें' : 'Open Register'}
+            </VFButton>
+          }
+          bodyClassName="p-0"
+        >
+          {recentStudents.length === 0 ? (
+            <div className="p-8">
+              <VFEmptyState
+                compact
+                title={hi ? 'आज की कोई प्रविष्टि नहीं' : 'No register entries loaded'}
+                description={hi ? 'छात्र उपस्थिति में जाकर आज का रजिस्टर दर्ज करें।' : 'Open Student Attendance to mark today’s class register.'}
+              />
+            </div>
+          ) : (
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell width="64px" align="center" sticky={false}>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {recentStudents.slice(0, 8).map((s) => (
+                  <VFTableRow key={s.id}>
+                    <VFTableCell align="center">
+                      <VFPersonPhoto name={s.name} size="sm" />
+                    </VFTableCell>
+                    <VFTableCell className="font-bold text-slate-950">{s.name}</VFTableCell>
+                    <VFTableCell align="center" className="text-xs text-slate-800">{s.className}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-slate-800">{s.rollNo}</VFTableCell>
+                    <VFTableCell align="center">
+                      <VFBadge
+                        variant={
+                          s.status === 'Present'
+                            ? 'success'
+                            : s.status === 'Absent'
+                            ? 'danger'
+                            : s.status === 'Leave'
+                            ? 'warning'
+                            : 'outline'
+                        }
+                      >
+                        {s.status}
+                      </VFBadge>
+                    </VFTableCell>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          )}
+        </VFCard>
 
-        {/* Right: Daily Breakdown + Quick Actions */}
+        {/* Right: Daily Breakdown + Staff/Leave Summary + Quick Actions */}
         <div className="space-y-3">
-          <VFCard title={hi ? 'दैनिक उपस्थिति सारांश' : 'Today’s Breakdown'} bodyClassName="p-3 space-y-3">
+          <VFCard title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-3 space-y-3">
             <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-200 border border-slate-400 flex">
-              {totalMarked > 0 ? (
+              {totalMarked > 0 && (
                 <>
-                  <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct(presentCount)}%` }} title={`Present: ${presentCount}`} />
-                  <div className="h-full bg-rose-600 transition-all" style={{ width: `${pct(absentCount)}%` }} title={`Absent: ${absentCount}`} />
-                  <div className="h-full bg-indigo-600 transition-all" style={{ width: `${pct(leaveCount)}%` }} title={`Leave: ${leaveCount}`} />
+                  <div className="h-full bg-emerald-600" style={{ width: `${pct(presentCount)}%` }} />
+                  <div className="h-full bg-rose-600" style={{ width: `${pct(absentCount)}%` }} />
+                  <div className="h-full bg-indigo-600" style={{ width: `${pct(leaveCount)}%` }} />
                 </>
-              ) : (
-                <div className="h-full w-full bg-slate-200" />
               )}
             </div>
-
             <div className="divide-y divide-slate-200 text-xs">
               {[
                 { label: hi ? 'उपस्थित' : 'Present', value: presentCount, color: 'bg-emerald-600', pct: pct(presentCount) },
                 { label: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: 'bg-rose-600', pct: pct(absentCount) },
-                { label: hi ? 'अवकाश' : 'On Leave', value: leaveCount, color: 'bg-indigo-600', pct: pct(leaveCount) },
+                { label: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: 'bg-indigo-600', pct: pct(leaveCount) },
               ].map((row) => (
-                <div key={row.label} className="py-1.5 flex items-center justify-between gap-2">
+                <div key={row.label} className="py-1.5 flex items-center justify-between">
                   <span className="flex items-center gap-2 font-semibold text-slate-800">
-                    <span className={cn('h-2.5 w-2.5 rounded-[2px] shrink-0', row.color)} />
+                    <span className={cn('h-2.5 w-2.5 rounded-[2px]', row.color)} />
                     {row.label}
                   </span>
                   <span className="font-mono font-bold text-slate-950">
@@ -248,18 +214,29 @@ export function AttendanceOverviewView({
             </div>
           </VFCard>
 
+          <VFCard title={hi ? 'स्टाफ एवं अवकाश स्थिति' : 'Leave & Staff Pulse'} bodyClassName="p-3 divide-y divide-slate-200 text-xs">
+            <div className="py-1.5 flex items-center justify-between">
+              <span className="font-semibold text-slate-700">{hi ? 'कुल स्टाफ' : 'Total Staff'}</span>
+              <span className="font-mono font-black text-slate-950">{staffTotal}</span>
+            </div>
+            <div className="py-1.5 flex items-center justify-between">
+              <span className="font-semibold text-slate-700">{hi ? 'लंबित स्टाफ अवकाश' : 'Pending Staff Leaves'}</span>
+              <VFBadge variant={pendingStaffLeaves > 0 ? 'warning' : 'success'}>{pendingStaffLeaves}</VFBadge>
+            </div>
+          </VFCard>
+
           <VFCard title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 flex flex-col gap-1.5">
             <VFButton size="sm" className="w-full justify-between" onClick={() => onNavigateView('students')}>
-              <span>{hi ? 'आज की उपस्थिति दर्ज करें' : 'Mark Student Attendance'}</span>
+              <span>{hi ? 'उपस्थिति दर्ज करें' : 'Mark Register'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </VFButton>
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('notifications')}>
-              <span>{hi ? 'अनुपस्थित अलर्ट भेजें' : 'Send Parent Alerts'}</span>
+              <span>{hi ? 'अभिभावक अलर्ट' : 'Parent Alerts'}</span>
               <Bell className="h-3.5 w-3.5" />
             </VFButton>
             {isAdminOrExec && (
               <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('reports')}>
-                <span>{hi ? 'अनुपस्थिति रिपोर्ट खोलें' : 'Open Absence Reports'}</span>
+                <span>{hi ? 'रिपोर्ट निर्यात' : 'Absence Reports'}</span>
                 <FileSpreadsheet className="h-3.5 w-3.5" />
               </VFButton>
             )}

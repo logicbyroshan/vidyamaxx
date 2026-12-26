@@ -1121,6 +1121,13 @@ function AttendancePage() {
           leaveCount={onLeaveCount}
           staffTotal={absenceReport?.summary.total_staff ?? 0}
           pendingStaffLeaves={absenceReport?.summary.pending_count ?? 0}
+          recentStudents={studentRoster.map((s) => ({
+            id: s.id,
+            name: s.name,
+            rollNo: s.rollNo,
+            className: s.class,
+            status: s.status,
+          }))}
           onNavigateView={setActiveView}
           isAdminOrExec={isAdminOrExec}
         />
