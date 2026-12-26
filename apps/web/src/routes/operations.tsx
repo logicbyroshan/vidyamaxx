@@ -381,7 +381,7 @@ function CampusOperationsHubPage() {
   };
 
   return (
-    <div className="flex flex-col flex-1 h-full min-h-0 overflow-hidden bg-[#F5D5B8]">
+    <div className="flex flex-col flex-1 h-full min-h-0 overflow-hidden bg-background">
       <VFTabs
         variant="top-bar"
         className="shrink-0"

@@ -212,7 +212,7 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
           <SelectPrimitive.Trigger
             id={selectId}
             className={cn(
-              "flex w-full items-center justify-between rounded-[4px] border border-input bg-white text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:bg-slate-50 hover:border-slate-600 data-[state=open]:border-primary shadow-xs box-border",
+              "flex w-full items-center justify-between rounded-[4px] border border-input bg-card text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:bg-muted/50 hover:border-foreground data-[state=open]:border-primary shadow-xs box-border",
               computedSize === 'sm' ? "h-7 min-h-0 px-2 text-xs leading-none" : computedSize === 'lg' ? "h-9 min-h-0 px-3 text-sm leading-none" : "h-8 min-h-0 px-2.5 text-xs leading-none",
               error && "border-destructive",
               disabled && "opacity-50 cursor-not-allowed",
@@ -232,7 +232,7 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
 
           <SelectPrimitive.Portal>
             <SelectPrimitive.Content
-              className="z-50 min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-[4px] border border-border bg-white p-1 shadow-xl animate-scale-in text-sm text-foreground"
+              className="z-50 min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-[4px] border border-border bg-popover p-1 shadow-xl animate-scale-in text-xs text-popover-foreground"
               position="popper"
               sideOffset={4}
             >
@@ -245,11 +245,11 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
                       key={radixItemValue}
                       value={radixItemValue}
                       disabled={opt.disabled}
-                      className="relative flex w-full select-none items-center justify-between rounded-[3px] px-2.5 py-1.5 text-sm font-medium outline-none cursor-pointer data-[highlighted]:bg-slate-100 data-[highlighted]:text-foreground data-[state=checked]:bg-emerald-50 data-[state=checked]:text-emerald-700 data-[state=checked]:font-bold data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed transition-colors"
+                      className="relative flex w-full select-none items-center justify-between rounded-[3px] px-2.5 py-1.5 text-xs font-medium outline-none cursor-pointer data-[highlighted]:bg-muted data-[highlighted]:text-foreground data-[state=checked]:bg-primary/10 data-[state=checked]:text-primary data-[state=checked]:font-bold data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed transition-colors"
                     >
                       <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
                       <SelectPrimitive.ItemIndicator>
-                        <Check className="h-3 w-3 text-emerald-600 shrink-0 ml-1.5" />
+                        <Check className="h-3.5 w-3.5 text-primary shrink-0 ml-1.5" />
                       </SelectPrimitive.ItemIndicator>
                     </SelectPrimitive.Item>
                   );

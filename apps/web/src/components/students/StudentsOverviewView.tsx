@@ -137,9 +137,9 @@ export function StudentsOverviewView({
                   <span className="font-bold text-slate-900">{cls}</span>
                   <span className="font-mono font-bold text-slate-800">{count}</span>
                 </div>
-                <div className="h-2.5 w-full rounded-[3px] bg-orange-100 border border-orange-300 overflow-hidden">
+                <div className="h-2.5 w-full rounded-[3px] bg-muted border border-border overflow-hidden">
                   <div
-                    className="h-full bg-orange-600"
+                    className="h-full bg-slate-900"
                     style={{ width: `${Math.max(10, Math.round((count / maxClassCount) * 100))}%` }}
                   />
                 </div>

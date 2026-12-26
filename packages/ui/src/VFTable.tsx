@@ -305,7 +305,7 @@ export function VFDataTable<T extends Record<string, any>>({
   const hasToolbar = showSearch || showColumnToggle || Boolean(rightActions) || Boolean(leftActions);
 
   return (
-    <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-slate-500 rounded-[4px] shadow-[0_2px_8px_rgba(15,23,42,0.12)] overflow-hidden", className)}>
+    <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-border rounded-[4px] shadow-[0_1px_4px_rgba(15,23,42,0.08)] overflow-hidden", className)}>
       {/* Unified Table Header Command Toolbar */}
       {hasToolbar && (
         <div className="p-2.5 border-b border-border bg-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 shrink-0">
@@ -341,8 +341,8 @@ export function VFDataTable<T extends Record<string, any>>({
                     Columns ({activeColumns.length}/{columns.length})
                   </VFButton>
                   {showColumnDropdown && (
-                    <div className="absolute right-0 mt-1.5 w-56 max-h-72 overflow-y-auto no-scrollbar bg-card border border-border rounded-[4px] shadow-xl z-30 p-1.5 space-y-0.5 animate-scale-in">
-                      <span className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider px-2 py-1 select-none">
+                    <div className="absolute right-0 mt-1.5 w-56 max-h-72 overflow-y-auto no-scrollbar bg-popover text-popover-foreground border border-border rounded-[4px] shadow-xl z-30 p-1.5 space-y-0.5 animate-scale-in">
+                      <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider px-2 py-1 select-none">
                         Visible Columns
                       </span>
                       {columns.map((c) => {
@@ -351,7 +351,7 @@ export function VFDataTable<T extends Record<string, any>>({
                         return (
                           <label
                             key={key}
-                            className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-100 rounded-[3px] text-xs text-slate-800 cursor-pointer select-none font-medium transition-colors"
+                            className="flex items-center gap-2 px-2 py-1.5 hover:bg-muted rounded-[3px] text-xs text-popover-foreground cursor-pointer select-none font-medium transition-colors"
                           >
                             <input
                               type="checkbox"

@@ -404,7 +404,7 @@ export function Sidebar() {
           </button>
 
           {sidebarExpanded && isOpen && (
-            <div className="mt-1 mb-1.5 ml-1 p-1 rounded-[4px] border border-orange-300 bg-orange-50/90 flex flex-col gap-0.5">
+            <div className="mt-1 mb-1.5 ml-1 p-1 rounded-[4px] border border-border bg-muted/50 flex flex-col gap-0.5">
               {item.children.map((sub) => {
                 const SubIcon = sub.icon;
                 const active = isSubItemActive(sub);
@@ -477,13 +477,13 @@ export function Sidebar() {
 
   return (
     <aside
-      className="flex flex-col h-full bg-white border-r-2 border-slate-400 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] relative z-40 shrink-0 select-none overflow-hidden shadow-sm"
+      className="flex flex-col h-full bg-card border-r-2 border-border transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] relative z-40 shrink-0 select-none overflow-hidden shadow-sm"
       style={{
         width: sidebarExpanded ? `${expandedWidth}px` : `${collapsedWidth}px`,
       }}
     >
       {/* Keep the logo aligned with the main header in both sidebar states (56px height, 12px all-4-side padding). */}
-      <div className="flex h-[56px] items-center justify-start p-[12px] border-b-2 border-slate-400 bg-slate-50 relative shrink-0 overflow-hidden">
+      <div className="flex h-[56px] items-center justify-start p-[12px] border-b-2 border-border bg-card relative shrink-0 overflow-hidden">
         {/* Logo: strictly centered horizontally & vertically with uniform 12px padding */}
         <div className="h-[32px] w-[32px] min-w-[32px] shrink-0 flex items-center justify-center overflow-hidden">
           <img src="/logo.png" alt="VidyaFlow Logo" className="h-[32px] w-[32px] object-contain" />
@@ -529,7 +529,7 @@ export function Sidebar() {
       </div>
 
       {/* ── BOTTOM USER PROFILE CARD ── 12px on all 4 sides keeps 32px item dead-center */}
-      <div className="border-t-2 border-slate-400 bg-slate-50 shrink-0 p-[12px]">
+      <div className="border-t-2 border-border bg-card shrink-0 p-[12px]">
         <Link
           to="/profile"
           className={cn(
