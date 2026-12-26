@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { cn, VFAvatar } from '@vidyafloww/ui';
 import {
+  ArrowUpRight,
   BarChart3,
   Bell,
   UserPlus,
@@ -22,9 +23,11 @@ import {
   CalendarRange,
   CalendarOff,
   ChevronDown,
+  FileText,
   ListChecks,
   Contact,
   IdCard,
+  Layers,
   ClipboardList,
   BookMarked,
   BookOpenCheck,
@@ -47,6 +50,7 @@ import {
   SlidersHorizontal,
   UserCheck,
   Users,
+  UserX,
   Vote,
 } from 'lucide-react';
 import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
@@ -119,13 +123,13 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         icon: GraduationCap,
         children: [
           { id: 'stu-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/students', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'students' },
-          { id: 'stu-all', labelEn: 'All Students', labelHi: 'सभी छात्र', route: '/students', icon: GraduationCap, moduleId: 'students' },
-          { id: 'stu-admissions', labelEn: 'Admissions', labelHi: 'प्रवेश', route: '/admissions', icon: UserPlus, moduleId: 'admissions' },
-          { id: 'stu-enquiries', labelEn: 'Enquiries', labelHi: 'पूछताछ', route: '/enquiries', icon: PhoneCall, moduleId: 'enquiries' },
-          { id: 'stu-certificates', labelEn: 'Certificates', labelHi: 'प्रमाण पत्र', route: '/certificates', icon: Award, moduleId: 'certificates' },
-          { id: 'stu-id-cards', labelEn: 'ID Cards', labelHi: 'पहचान पत्र', route: '/id-cards', icon: IdCard, moduleId: 'id-cards' },
-          { id: 'stu-report-cards', labelEn: 'Report Cards', labelHi: 'रिपोर्ट कार्ड', route: '/report-cards', icon: ClipboardList, moduleId: 'report-cards' },
-          { id: 'stu-alumni', labelEn: 'Alumni', labelHi: 'पूर्व छात्र', route: '/alumni', icon: Contact, moduleId: 'alumni' },
+          { id: 'stu-profile', labelEn: 'Student Profile', labelHi: 'छात्र प्रोफ़ाइल', route: '/students', icon: GraduationCap, moduleId: 'students' },
+          { id: 'stu-id-cards', labelEn: 'Student ID Cards', labelHi: 'छात्र पहचान पत्र', route: '/id-cards', icon: IdCard, moduleId: 'id-cards' },
+          { id: 'stu-classes', labelEn: 'Class & Sections', labelHi: 'कक्षा एवं अनुभाग', route: '/students', search: { view: 'classes' }, icon: Layers, moduleId: 'students' },
+          { id: 'stu-promotion', labelEn: 'Student Promotion', labelHi: 'छात्र पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students' },
+          { id: 'stu-transfer', labelEn: 'Transfer & Exit', labelHi: 'स्थानांतरण एवं निकास', route: '/students', search: { view: 'transfer' }, icon: UserX, moduleId: 'students' },
+          { id: 'stu-documents', labelEn: 'Student Documents', labelHi: 'छात्र दस्तावेज़', route: '/students', search: { view: 'documents' }, icon: FileText, moduleId: 'students' },
+          { id: 'stu-reports', labelEn: 'Student Reports', labelHi: 'छात्र रिपोर्ट', route: '/students', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'students' },
         ],
       },
       {
@@ -163,9 +167,20 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     ],
   },
   {
+    id: 'admissions',
+    labelKey: 'navGroup.admissions',
+    items: [
+      { id: 'admissions', labelKey: 'nav.admissions', route: '/admissions', icon: UserPlus },
+      { id: 'enquiries', labelKey: 'nav.enquiries', route: '/enquiries', icon: PhoneCall },
+      { id: 'alumni', labelKey: 'nav.alumni', route: '/alumni', icon: Contact },
+    ],
+  },
+  {
     id: 'documents',
     labelKey: 'navGroup.documents',
     items: [
+      { id: 'certificates', labelKey: 'nav.certificates', route: '/certificates', icon: Award },
+      { id: 'report-cards', labelKey: 'nav.report-cards', route: '/report-cards', icon: ClipboardList },
       { id: 'forms', labelKey: 'nav.forms', route: '/forms', icon: ListPlus },
     ],
   },
@@ -293,7 +308,8 @@ export function Sidebar() {
       return currentView === sub.search.view;
     }
     if (sub.route === '/students' || sub.route === '/teachers') {
-      return (location.pathname === sub.route || location.pathname.startsWith(`${sub.route}/`)) && currentView !== 'overview';
+      const hasView = Boolean(currentView);
+      return (location.pathname === sub.route || location.pathname.startsWith(`${sub.route}/`)) && !hasView;
     }
     return location.pathname === sub.route || location.pathname.startsWith(`${sub.route}/`);
   };
