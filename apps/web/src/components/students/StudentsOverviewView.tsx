@@ -63,27 +63,27 @@ export function StudentsOverviewView({
   const maxClassCount = Math.max(1, ...classMap.map(([, c]) => c));
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
         <VFStatCard title={hi ? 'कुल छात्र' : 'Total Students'} value={String(total)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'सक्रिय छात्र' : 'Active Enrolled'} value={String(activeCount)} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'उत्तीर्ण' : 'Graduated'} value={String(graduatedCount)} accentColor="indigo" icon={<GraduationCap className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'कक्षाएँ' : 'Classes'} value={String(classMap.length)} accentColor="amber" icon={<ClipboardList className="h-[18px] w-[18px]" />} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-2.5 overflow-hidden">
         {/* Left: Clean Live Roster Table */}
         <VFCard
-          className="lg:col-span-2 lg:self-start"
+          className="lg:col-span-2 min-h-0 h-full flex flex-col"
           title={hi ? 'छात्र निर्देशिका झलक' : 'Enrolled Student Snapshot'}
           actions={
             <VFButton size="sm" onClick={onOpenRoster}>
               {hi ? 'सभी छात्र देखें' : 'View All'}
             </VFButton>
           }
-          bodyClassName="p-0"
+          bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
         >
-          <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
+          <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
             <VFTableHead>
               <VFTableRow>
                 <VFTableHeaderCell width="64px" align="center" sticky={false}>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
@@ -129,8 +129,8 @@ export function StudentsOverviewView({
         </VFCard>
 
         {/* Right: Class Distribution + Quick Actions */}
-        <div className="space-y-3">
-          <VFCard title={hi ? 'कक्षा-वार संख्या' : 'Class Enrollment'} bodyClassName="p-3 space-y-2.5">
+        <div className="min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
+          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'कक्षा-वार संख्या' : 'Class Enrollment'} bodyClassName="p-3 space-y-2.5 overflow-y-auto no-scrollbar">
             {classMap.map(([cls, count]) => (
               <div key={cls} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
@@ -147,7 +147,7 @@ export function StudentsOverviewView({
             ))}
           </VFCard>
 
-          <VFCard title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 flex flex-col gap-1.5">
+          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 flex flex-col gap-1.5">
             <VFButton size="sm" className="w-full justify-between" onClick={onOpenRoster}>
               <span>{hi ? 'छात्र प्रोफ़ाइल' : 'Open Profiles'}</span>
               <ArrowRight className="h-3.5 w-3.5" />

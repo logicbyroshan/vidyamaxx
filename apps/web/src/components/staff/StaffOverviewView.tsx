@@ -61,27 +61,27 @@ export function StaffOverviewView({
   const maxDeptCount = Math.max(1, ...deptMap.map(([, c]) => c));
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
         <VFStatCard title={hi ? 'कुल स्टाफ' : 'Total Staff'} value={String(total)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'सक्रिय' : 'Active Staff'} value={String(activeCount)} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'निष्क्रिय / निकास' : 'Inactive / Exited'} value={String(inactiveCount)} accentColor="rose" icon={<UserX className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'विभाग' : 'Departments'} value={String(deptMap.length)} accentColor="indigo" icon={<Building2 className="h-[18px] w-[18px]" />} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-2.5 overflow-hidden">
         {/* Left: Clean Live Faculty & Staff Roster Table */}
         <VFCard
-          className="lg:col-span-2 lg:self-start"
+          className="lg:col-span-2 min-h-0 h-full flex flex-col"
           title={hi ? 'स्टाफ निर्देशिका झलक' : 'Faculty & Staff Snapshot'}
           actions={
             <VFButton size="sm" onClick={onOpenDirectory}>
               {hi ? 'सभी देखें' : 'View All'}
             </VFButton>
           }
-          bodyClassName="p-0"
+          bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
         >
-          <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
+          <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
             <VFTableHead>
               <VFTableRow>
                 <VFTableHeaderCell width="64px" align="center" sticky={false}>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
@@ -125,8 +125,8 @@ export function StaffOverviewView({
         </VFCard>
 
         {/* Right: Department Breakdown + Quick Actions */}
-        <div className="space-y-3">
-          <VFCard title={hi ? 'विभाग-वार वितरण' : 'Department Strength'} bodyClassName="p-3 space-y-2.5">
+        <div className="min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
+          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'विभाग-वार वितरण' : 'Department Strength'} bodyClassName="p-3 space-y-2.5 overflow-y-auto no-scrollbar">
             {deptMap.map(([dept, count]) => (
               <div key={dept} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
@@ -143,7 +143,7 @@ export function StaffOverviewView({
             ))}
           </VFCard>
 
-          <VFCard title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 flex flex-col gap-1.5">
+          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 flex flex-col gap-1.5">
             <VFButton size="sm" className="w-full justify-between" onClick={onOpenDirectory}>
               <span>{hi ? 'स्टाफ पंजीकरण' : 'Open Registration'}</span>
               <ArrowRight className="h-3.5 w-3.5" />

@@ -9,7 +9,6 @@ import {
   VFDrawer,
   VFInput,
   VFPageContainer,
-  VFPageToolbar,
   VFPersonPhoto,
   VFSelect,
   VFTabs,
@@ -646,65 +645,66 @@ export default function IdCards() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <VFPageToolbar>
-        {stageTabs}
-        <div className="flex items-center gap-2 flex-wrap">
-          {selectedRecords.length > 0 && batchNextStage && (
-            <VFButton
-              size="sm"
-              className="h-8 rounded-[4px] font-bold"
-              leftIcon={
-                stage === 'approved' ? (
-                  <Printer className="h-3.5 w-3.5" />
-                ) : (
-                  <Check className="h-3.5 w-3.5" />
-                )
-              }
-              onClick={() =>
-                setConfirmState({
-                  title:
-                    stage === 'approved'
-                      ? `${tr('Print & mark printed', 'प्रिंट करें')} (${selectedRecords.length})?`
-                      : `${tr('Move selected to', 'चयनित को भेजें:')} ${hi ? STAGE_META[batchNextStage].hi : STAGE_META[batchNextStage].en}?`,
-                  description: `${selectedRecords.length} ${tr('selected card(s)', 'चयनित कार्ड')}`,
-                  confirmLabel:
-                    stage === 'approved' ? tr('Print All', 'सभी प्रिंट करें') : tr('Confirm', 'पुष्टि करें'),
-                  onConfirm: () =>
-                    stage === 'approved'
-                      ? printAndMark(selectedRecords, true)
-                      : moveCardsToStage(
-                          selectedRecords.map((r) => r.id),
-                          batchNextStage,
-                        ),
-                })
-              }
-            >
-              {stage === 'pending'
-                ? `${tr('Verify', 'सत्यापित')} (${selectedRecords.length})`
-                : stage === 'verified'
-                  ? `${tr('Approve', 'स्वीकृत')} (${selectedRecords.length})`
-                  : `${tr('Print', 'प्रिंट')} (${selectedRecords.length})`}
-            </VFButton>
-          )}
-          <VFButton
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-[4px]"
-            leftIcon={<Link2 className="h-3.5 w-3.5" />}
-            onClick={() => {
-              setApiUrlDraft(panelConfig.apiUrl);
-              setSchoolCodeDraft(panelConfig.schoolCode);
-              setApiKeyDraft(panelConfig.apiKey);
-              setDrawerMode('connect');
-            }}
-          >
-            {tr('Adarsh Pro Panel', 'Adarsh Pro Panel')}
-          </VFButton>
-        </div>
-      </VFPageToolbar>
-
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <VFDataTable
+          topBar={
+            <>
+              {stageTabs}
+              <div className="flex items-center gap-2 flex-wrap">
+                {selectedRecords.length > 0 && batchNextStage && (
+                  <VFButton
+                    size="sm"
+                    className="h-8 rounded-[4px] font-bold"
+                    leftIcon={
+                      stage === 'approved' ? (
+                        <Printer className="h-3.5 w-3.5" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5" />
+                      )
+                    }
+                    onClick={() =>
+                      setConfirmState({
+                        title:
+                          stage === 'approved'
+                            ? `${tr('Print & mark printed', 'प्रिंट करें')} (${selectedRecords.length})?`
+                            : `${tr('Move selected to', 'चयनित को भेजें:')} ${hi ? STAGE_META[batchNextStage].hi : STAGE_META[batchNextStage].en}?`,
+                        description: `${selectedRecords.length} ${tr('selected card(s)', 'चयनित कार्ड')}`,
+                        confirmLabel:
+                          stage === 'approved' ? tr('Print All', 'सभी प्रिंट करें') : tr('Confirm', 'पुष्टि करें'),
+                        onConfirm: () =>
+                          stage === 'approved'
+                            ? printAndMark(selectedRecords, true)
+                            : moveCardsToStage(
+                                selectedRecords.map((r) => r.id),
+                                batchNextStage,
+                              ),
+                      })
+                    }
+                  >
+                    {stage === 'pending'
+                      ? `${tr('Verify', 'सत्यापित')} (${selectedRecords.length})`
+                      : stage === 'verified'
+                        ? `${tr('Approve', 'स्वीकृत')} (${selectedRecords.length})`
+                        : `${tr('Print', 'प्रिंट')} (${selectedRecords.length})`}
+                  </VFButton>
+                )}
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  className="h-8 rounded-[4px]"
+                  leftIcon={<Link2 className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    setApiUrlDraft(panelConfig.apiUrl);
+                    setSchoolCodeDraft(panelConfig.schoolCode);
+                    setApiKeyDraft(panelConfig.apiKey);
+                    setDrawerMode('connect');
+                  }}
+                >
+                  {tr('Adarsh Pro Panel', 'Adarsh Pro Panel')}
+                </VFButton>
+              </div>
+            </>
+          }
           columns={columns}
           data={stageRows}
           emptyTitle={`${tr('No cards in', 'इस चरण में कोई कार्ड नहीं:')} ${hi ? STAGE_META[stage].hi : STAGE_META[stage].en}`}

@@ -93,8 +93,8 @@ export function AttendanceOverviewView({
   const pct = (val: number) => (totalMarked > 0 ? Math.round((val / totalMarked) * 100) : 0);
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
         <VFStatCard
           title={hi ? 'छात्र उपस्थिति दर' : 'Attendance Rate'}
           value={attendanceRate}
@@ -121,20 +121,20 @@ export function AttendanceOverviewView({
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        {/* Left: Live Today's Register Table (no duplicate sidebar launcher boxes) */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-2.5 overflow-hidden">
+        {/* Left: Live Today's Register Table */}
         <VFCard
-          className="lg:col-span-2 lg:self-start"
+          className="lg:col-span-2 min-h-0 h-full flex flex-col"
           title={hi ? 'आज का उपस्थिति रजिस्टर' : 'Today’s Register Snapshot'}
           actions={
             <VFButton size="sm" onClick={() => onNavigateView('students')}>
               {hi ? 'पूरा रजिस्टर खोलें' : 'Open Register'}
             </VFButton>
           }
-          bodyClassName="p-0"
+          bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
         >
           {recentStudents.length === 0 ? (
-            <div className="p-8">
+            <div className="p-8 flex-1 flex items-center justify-center">
               <VFEmptyState
                 compact
                 title={hi ? 'आज की कोई प्रविष्टि नहीं' : 'No register entries loaded'}
@@ -142,7 +142,7 @@ export function AttendanceOverviewView({
               />
             </div>
           ) : (
-            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell width="64px" align="center" sticky={false}>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
@@ -184,8 +184,8 @@ export function AttendanceOverviewView({
         </VFCard>
 
         {/* Right: Daily Breakdown + Staff/Leave Summary + Quick Actions */}
-        <div className="space-y-3">
-          <VFCard title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-3 space-y-3">
+        <div className="min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
+          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-3 space-y-3 overflow-y-auto no-scrollbar">
             <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-200 border border-slate-400 flex">
               {totalMarked > 0 && (
                 <>
@@ -214,7 +214,7 @@ export function AttendanceOverviewView({
             </div>
           </VFCard>
 
-          <VFCard title={hi ? 'स्टाफ एवं अवकाश स्थिति' : 'Leave & Staff Pulse'} bodyClassName="p-3 divide-y divide-slate-200 text-xs">
+          <VFCard className="shrink-0" title={hi ? 'स्टाफ एवं अवकाश स्थिति' : 'Leave & Staff Pulse'} bodyClassName="p-3 divide-y divide-slate-200 text-xs">
             <div className="py-1.5 flex items-center justify-between">
               <span className="font-semibold text-slate-700">{hi ? 'कुल स्टाफ' : 'Total Staff'}</span>
               <span className="font-mono font-black text-slate-950">{staffTotal}</span>
@@ -225,7 +225,7 @@ export function AttendanceOverviewView({
             </div>
           </VFCard>
 
-          <VFCard title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 flex flex-col gap-1.5">
+          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 flex flex-col gap-1.5">
             <VFButton size="sm" className="w-full justify-between" onClick={() => onNavigateView('students')}>
               <span>{hi ? 'उपस्थिति दर्ज करें' : 'Mark Register'}</span>
               <ArrowRight className="h-3.5 w-3.5" />

@@ -209,6 +209,7 @@ export interface VFDataTableProps<T> {
   showSearch?: boolean;
   filterPlaceholder?: string;
   onFilterChange?: (value: string) => void;
+  topBar?: React.ReactNode;
   leftActions?: React.ReactNode;
   rightActions?: React.ReactNode;
   className?: string;
@@ -228,6 +229,7 @@ export function VFDataTable<T extends Record<string, any>>({
   showSearch = true,
   filterPlaceholder,
   onFilterChange,
+  topBar,
   leftActions,
   rightActions,
   className,
@@ -306,6 +308,11 @@ export function VFDataTable<T extends Record<string, any>>({
 
   return (
     <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-border rounded-[4px] shadow-[0_1px_4px_rgba(15,23,42,0.08)] overflow-hidden", className)}>
+      {topBar && (
+        <div className="p-2.5 border-b border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+          {topBar}
+        </div>
+      )}
       {/* Unified Table Header Command Toolbar */}
       {hasToolbar && (
         <div className="p-2.5 border-b border-border bg-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 shrink-0">
