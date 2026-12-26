@@ -366,7 +366,7 @@ export function TimetableOverviewView({
                 icon={<Calendar className="h-5 w-5" />}
                 title={hi ? 'अभी कोई पीरियड निर्धारित नहीं' : 'No timetable periods scheduled yet'}
                 description={hi ? 'Class Subjects व Teacher Map सेट करें या Auto Build चलाएँ।' : 'Configure class subjects and teachers, or run Auto Build to generate timetables.'}
-                primaryAction={{ label: hi ? 'ऑटो बिल्ड खोलें' : 'Open Auto Build', onClick: () => navigate({ to: '/scheduler' }) }}
+                primaryAction={{ label: hi ? 'ऑटो बिल्ड खोलें' : 'Open Auto Build', onClick: () => navigate({ to: '/timetable', search: { view: 'auto-build' } as never }) }}
               />
             </div>
           ) : (
@@ -456,7 +456,7 @@ export function TimetableOverviewView({
               <span>{hi ? 'कक्षा ग्रिड' : 'Class Grid'}</span>
               <Calendar className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/scheduler' })}>
+            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/timetable', search: { view: 'auto-build' } as never })}>
               <span>{hi ? 'ऑटो बिल्ड' : 'Auto Build'}</span>
               <CalendarRange className="h-3.5 w-3.5" />
             </VFButton>

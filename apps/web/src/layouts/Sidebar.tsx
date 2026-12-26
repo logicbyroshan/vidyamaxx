@@ -62,6 +62,7 @@ import {
 import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { TranslationKey } from '../lib/i18n';
+import { mergedModuleForView } from '../lib/mergedModuleViews';
 import {
   ROLES,
   canAccessRouteForRoles,
@@ -130,7 +131,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         children: [
           { id: 'stu-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/students', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'students' },
           { id: 'stu-profile', labelEn: 'Profiles', labelHi: 'प्रोफ़ाइल', route: '/students', icon: GraduationCap, moduleId: 'students' },
-          { id: 'stu-id-cards', labelEn: 'ID Cards', labelHi: 'पहचान पत्र', route: '/id-cards', icon: IdCard, moduleId: 'id-cards' },
+          { id: 'stu-id-cards', labelEn: 'ID Cards', labelHi: 'पहचान पत्र', route: '/students', search: { view: 'id-cards' }, icon: IdCard, moduleId: 'id-cards' },
           { id: 'stu-classes', labelEn: 'Classes', labelHi: 'कक्षाएँ', route: '/students', search: { view: 'classes' }, icon: Layers, moduleId: 'students' },
           { id: 'stu-promotion', labelEn: 'Promotion', labelHi: 'पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students' },
           { id: 'stu-transfer', labelEn: 'Transfer', labelHi: 'स्थानांतरण', route: '/students', search: { view: 'transfer' }, icon: UserX, moduleId: 'students' },
@@ -145,8 +146,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         children: [
           { id: 'stf-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/teachers', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'teachers' },
           { id: 'stf-registration', labelEn: 'Registration', labelHi: 'पंजीकरण', route: '/teachers', icon: UserPlus, moduleId: 'teachers' },
-          { id: 'stf-leave', labelEn: 'Staff Leave', labelHi: 'अवकाश', route: '/leave', icon: CalendarOff, moduleId: 'leave' },
-          { id: 'stf-salary', labelEn: 'Staff Salary', labelHi: 'वेतन', route: '/payroll', icon: Banknote, moduleId: 'payroll' },
+          { id: 'stf-salary', labelEn: 'Staff Salary', labelHi: 'वेतन', route: '/teachers', search: { view: 'payroll' }, icon: Banknote, moduleId: 'payroll' },
           { id: 'stf-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/teachers', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'teachers' },
           { id: 'stf-roles', labelEn: 'Role Access', labelHi: 'भूमिकाएँ', route: '/teachers', search: { view: 'roles' }, icon: Shield, moduleId: 'teachers' },
         ],
@@ -163,7 +163,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'tt-teachers', labelEn: 'Teacher Map', labelHi: 'शिक्षक मैप', route: '/timetable', search: { view: 'teachers' }, icon: UserCheck, moduleId: 'timetable' },
           { id: 'tt-load', labelEn: 'Teacher Load', labelHi: 'शिक्षक भार', route: '/timetable', search: { view: 'load' }, icon: Users, moduleId: 'timetable' },
           { id: 'tt-grid', labelEn: 'Class Grid', labelHi: 'कक्षा ग्रिड', route: '/timetable', search: { view: 'grid' }, icon: Calendar, moduleId: 'timetable' },
-          { id: 'tt-auto', labelEn: 'Auto Build', labelHi: 'ऑटो बिल्ड', route: '/scheduler', icon: CalendarRange, moduleId: 'scheduler' },
+          { id: 'tt-auto', labelEn: 'Auto Build', labelHi: 'ऑटो बिल्ड', route: '/timetable', search: { view: 'auto-build' }, icon: CalendarRange, moduleId: 'scheduler' },
           { id: 'tt-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/timetable', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'timetable' },
         ],
       },
@@ -194,7 +194,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'exm-timetable', labelEn: 'Timetable', labelHi: 'समय-सारणी', route: '/examinations', search: { view: 'timetable' }, icon: Calendar, moduleId: 'examinations' },
           { id: 'exm-marks', labelEn: 'Marks Entry', labelHi: 'अंक प्रविष्टि', route: '/examinations', search: { view: 'marks' }, icon: ListChecks, moduleId: 'examinations' },
           { id: 'exm-grading', labelEn: 'Grading', labelHi: 'ग्रेडिंग', route: '/examinations', search: { view: 'grading' }, icon: Award, moduleId: 'examinations' },
-          { id: 'exm-report-cards', labelEn: 'Report Cards', labelHi: 'रिपोर्ट कार्ड', route: '/report-cards', icon: ClipboardList, moduleId: 'report-cards' },
+          { id: 'exm-report-cards', labelEn: 'Report Cards', labelHi: 'रिपोर्ट कार्ड', route: '/examinations', search: { view: 'report-cards' }, icon: ClipboardList, moduleId: 'report-cards' },
           { id: 'exm-analytics', labelEn: 'Analytics', labelHi: 'परिणाम विश्लेषण', route: '/examinations', search: { view: 'analytics' }, icon: BarChart3, moduleId: 'examinations' },
           { id: 'exm-promotion', labelEn: 'Promotion', labelHi: 'पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students' },
           { id: 'exm-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/examinations', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'examinations' },
@@ -353,7 +353,8 @@ export function Sidebar() {
     teacherModules !== null;
 
   const isSubItemAllowed = (sub: NavSubItem) => {
-    if (!canAccessRouteForRoles(sub.route, effectiveRoles, responsibilities)) return false;
+    const permissionPath = mergedModuleForView(sub.route, sub.search?.view ?? null) ?? sub.route;
+    if (!canAccessRouteForRoles(permissionPath, effectiveRoles, responsibilities)) return false;
     const mid = sub.moduleId || sub.route.replace(/^\//, '');
     if (ALWAYS_ENABLED_MODULE_IDS.has(mid)) return true;
     if (disabledModules.includes(mid)) return false;

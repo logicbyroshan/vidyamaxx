@@ -211,11 +211,11 @@ export function StaffOverviewView({
               <span>{hi ? 'पंजीकरण' : 'Register'}</span>
               <UserPlus className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/leave' })}>
+            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/attendance', search: { view: 'staff-leave' } as never })}>
               <span>{hi ? 'अवकाश' : 'Staff Leave'}</span>
               <CalendarOff className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/payroll' })}>
+            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/teachers', search: { view: 'payroll' } as never })}>
               <span>{hi ? 'वेतन' : 'Staff Salary'}</span>
               <Banknote className="h-3.5 w-3.5" />
             </VFButton>

@@ -796,7 +796,8 @@ function TimetablePage() {
             {canEditTimetable && (
               <>
                 <Link
-                  to="/scheduler"
+                  to="/timetable"
+                  search={{ view: 'auto-build' } as never}
                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-slate-900 bg-slate-800 hover:bg-slate-950 text-xs font-bold text-white transition-colors shadow-sm"
                 >
                   <CalendarRange className="h-3.5 w-3.5 text-orange-400" />
