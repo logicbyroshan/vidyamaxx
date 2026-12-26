@@ -42,6 +42,8 @@ import {
   LucideIcon,
   MessageSquareWarning,
   Package,
+  Receipt,
+  RotateCcw,
   School,
   ScrollText,
   Settings,
@@ -188,7 +190,20 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'finance',
     labelKey: 'navGroup.finance',
     items: [
-      { id: 'finance', labelKey: 'nav.finance', route: '/finance', icon: Wallet },
+      {
+        id: 'finance',
+        labelKey: 'nav.finance',
+        route: '/finance',
+        icon: Wallet,
+        children: [
+          { id: 'fee-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/finance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'finance' },
+          { id: 'fee-structure', labelEn: 'Fee Structure', labelHi: 'शुल्क संरचना', route: '/finance', search: { view: 'structure' }, icon: Layers, moduleId: 'finance' },
+          { id: 'fee-allocation', labelEn: 'Fee Allocation', labelHi: 'शुल्क आवंटन', route: '/finance', search: { view: 'allocation' }, icon: Award, moduleId: 'finance' },
+          { id: 'fee-collection', labelEn: 'Fee Collection', labelHi: 'शुल्क संग्रह', route: '/finance', search: { view: 'collection' }, icon: Receipt, moduleId: 'finance' },
+          { id: 'fee-refunds', labelEn: 'Refunds', labelHi: 'रिफ़ंड', route: '/finance', search: { view: 'refunds' }, icon: RotateCcw, moduleId: 'finance' },
+          { id: 'fee-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/finance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'finance' },
+        ],
+      },
       { id: 'accounting', labelKey: 'nav.accounting', route: '/accounting', icon: BookOpen },
       { id: 'purchasing', labelKey: 'nav.purchasing', route: '/purchasing', icon: ShoppingCart },
     ],
@@ -304,7 +319,7 @@ export function Sidebar() {
   const isSubItemActive = (sub: NavSubItem) => {
     if (sub.search?.view) {
       if (location.pathname !== sub.route) return false;
-      if (sub.search.view === 'overview' && !currentView && sub.route === '/attendance') return true;
+      if (sub.search.view === 'overview' && !currentView && (sub.route === '/attendance' || sub.route === '/finance')) return true;
       return currentView === sub.search.view;
     }
     if (sub.route === '/students' || sub.route === '/teachers') {
@@ -343,6 +358,10 @@ export function Sidebar() {
         ? isHindi
           ? 'स्टाफ'
           : 'Staff'
+        : item.id === 'finance'
+        ? isHindi
+          ? 'शुल्क'
+          : 'Fees'
         : t(item.labelKey);
 
     if (item.children && item.children.length > 0) {
