@@ -2,7 +2,7 @@ import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
-import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
+import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFPageContainer,
@@ -24,7 +24,6 @@ import {
   BookOpenCheck,
   Clock,
   Plus,
-  Sparkles,
   Trash2,
   Calendar,
   NotebookPen,
@@ -133,12 +132,7 @@ function formatClassDisplay(raw?: string): string {
 
 function TeachingPage() {
   const { t, lang } = useTranslation();
-  const { addNotification, activeMembership, memberships, currentUser } = useGlobalStore();
-  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
-  const isTeacher =
-    effectiveRoles.length > 0
-      ? effectiveRoles.includes(ROLES.TEACHER) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
-      : (activeMembership?.user_type || currentUser?.user_type) === ROLES.TEACHER;
+  const { addNotification, currentUser } = useGlobalStore();
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
@@ -171,7 +165,6 @@ function TeachingPage() {
   const [newDate, setNewDate] = React.useState(() => new Date().toISOString().slice(0, 10));
   const [newDuration, setNewDuration] = React.useState('45');
   const [newObjective, setNewObjective] = React.useState('');
-  const [isGeneratingAI, setIsGeneratingAI] = React.useState(false);
   const [isSavingPlan, setIsSavingPlan] = React.useState(false);
 
   // New Teaching Diary Entry Form State
@@ -624,28 +617,6 @@ function TeachingPage() {
       });
     } finally {
       setIsDeleting(false);
-    }
-  };
-
-  const handleAIAssist = async () => {
-    const topic = newTitle.trim() || `${newSubject} Lesson (${newClass})`;
-    if (!newTitle.trim()) setNewTitle(topic);
-    setIsGeneratingAI(true);
-    try {
-      const res = await apiClient.post(API_ENDPOINTS.ANALYTICS.AI_ASSIST, {
-        capability: 'lesson_plan',
-        prompt: `${newSubject} for ${newClass}: ${topic}`,
-      });
-      const suggestion = res.data?.data?.suggestion || res.data?.suggestion || '';
-      setNewObjective(suggestion);
-    } catch (err) {
-      addNotification({
-        title: 'AI Assist Unavailable',
-        description: err instanceof Error ? err.message : 'Unable to generate lesson plan.',
-        type: 'error',
-      });
-    } finally {
-      setIsGeneratingAI(false);
     }
   };
 
@@ -1323,24 +1294,9 @@ function TeachingPage() {
       >
         <form onSubmit={handleCreatePlan} className="space-y-3.5">
           <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-bold text-foreground">
-                {isHindi ? 'लेसन टॉपिक / टाइटल *' : 'Lesson Topic / Title *'}
-              </label>
-              {!isTeacher && (
-                <VFButton
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  leftIcon={<Sparkles className="h-3 w-3 text-amber-400" />}
-                  onClick={handleAIAssist}
-                  disabled={isGeneratingAI}
-                  className="h-7 px-2 rounded-[4px] text-[11px]"
-                >
-                  {isGeneratingAI ? 'AI...' : 'AI Suggest'}
-                </VFButton>
-              )}
-            </div>
+            <label className="text-xs font-bold text-foreground">
+              {isHindi ? 'लेसन टॉपिक / टाइटल *' : 'Lesson Topic / Title *'}
+            </label>
             <VFInput
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}

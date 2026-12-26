@@ -269,13 +269,13 @@ export function QuickActionsCard({
   return (
     <VFCard
       title={title}
-      headerClassName="p-3 shrink-0"
+      headerClassName="px-3 py-2 shrink-0"
       className={cn('border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0', className)}
-      bodyClassName="p-3 flex-1 min-h-0 overflow-y-auto"
+      bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto"
       actions={
         isDashboardRouteAccessible('/shortcuts', access) ? (
           <Link to="/shortcuts" aria-label={t('action.edit')} title={t('action.edit')}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-slate-900 bg-slate-800 text-white hover:bg-slate-950 shadow-xs">
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-slate-900 bg-slate-800 text-white hover:bg-slate-950 shadow-xs">
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </Link>
         ) : undefined
@@ -290,7 +290,7 @@ export function QuickActionsCard({
               key={action.id}
               to={action.route}
               className={cn(
-                'relative overflow-hidden py-2.5 px-2 rounded-[4px] border transition-all duration-200 flex flex-col items-center justify-center gap-1.5 text-center group/shortcut shadow-sm cursor-pointer',
+                'relative overflow-hidden py-2 px-1.5 rounded-[4px] border transition-all duration-200 flex flex-col items-center justify-center gap-1 text-center group/shortcut shadow-sm cursor-pointer',
                 style.card
               )}
             >
@@ -302,7 +302,7 @@ export function QuickActionsCard({
               />
               <div
                 className={cn(
-                  'relative z-1 w-9 h-9 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5 shrink-0',
+                  'relative z-1 w-8 h-8 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5 shrink-0',
                   style.plate
                 )}
               >

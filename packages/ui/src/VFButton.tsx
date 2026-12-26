@@ -17,10 +17,10 @@ const buttonVariants = cva(
         warning: "bg-warning text-warning-foreground border-amber-950/30 hover:bg-amber-800 shadow-sm",
       },
       size: {
-        sm: "h-8 px-3 text-xs font-bold rounded-[4px] gap-1.5",
-        md: "h-9 px-4 text-sm font-semibold rounded-[4px] gap-2",
-        lg: "h-10 px-5 text-sm font-bold rounded-[4px] gap-2.5",
-        icon: "h-8 w-8 p-0 rounded-[4px]",
+        sm: "h-7 px-2.5 text-xs font-bold rounded-[4px] gap-1",
+        md: "h-8 px-3 text-xs font-semibold rounded-[4px] gap-1.5",
+        lg: "h-9 px-4 text-sm font-bold rounded-[4px] gap-2",
+        icon: "h-7 w-7 p-0 rounded-[4px]",
       },
     },
     defaultVariants: {

@@ -215,11 +215,6 @@ interface GlobalState {
   setDashboardShortcuts: (shortcuts: string[]) => void;
   resetDashboardShortcuts: () => void;
 
-  // AI Copilot Drawer state
-  isAIDrawerOpen: boolean;
-  setAIDrawerOpen: (isOpen: boolean) => void;
-  toggleAIDrawer: () => void;
-
   // Notifications
   notifications: Notification[];
   setNotificationsFromServer: (items: Notification[]) => void;
@@ -438,11 +433,6 @@ export const useGlobalStore = create<GlobalState>()(
       dashboardShortcuts: DEFAULT_DASHBOARD_SHORTCUTS,
       setDashboardShortcuts: (dashboardShortcuts) => set({ dashboardShortcuts }),
       resetDashboardShortcuts: () => set({ dashboardShortcuts: DEFAULT_DASHBOARD_SHORTCUTS }),
-
-      // AI Copilot Drawer state
-      isAIDrawerOpen: false,
-      setAIDrawerOpen: (isAIDrawerOpen) => set({ isAIDrawerOpen }),
-      toggleAIDrawer: () => set((state) => ({ isAIDrawerOpen: !state.isAIDrawerOpen })),
 
       // Notifications state
       notifications: [],
