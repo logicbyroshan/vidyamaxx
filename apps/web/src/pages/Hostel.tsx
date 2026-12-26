@@ -4,17 +4,24 @@ import { ApiError, apiClient } from '@vidyafloww/api';
 import {
   VFBadge,
   VFButton,
+  VFCard,
   VFConfirmDialog,
-  VFDataTable,
   VFDrawer,
   VFEmptyState,
   VFInput,
+  VFLoadingTable,
   VFPageContainer,
-  VFPageToolbar,
   VFSearchBar,
-  type ColumnDef,
+  VFSelect,
+  VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
+  cn,
 } from '@vidyafloww/ui';
-import { AlertCircle, Plus } from 'lucide-react';
+import { AlertCircle, LayoutGrid, Plus, Table2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
@@ -22,6 +29,7 @@ import {
   HostelAllocationsView,
   HostelOverviewView,
   HostelReportsView,
+  HostelRoomsGridView,
   type HostelView,
 } from '../components/hostel/HostelSubViews';
 
@@ -92,6 +100,9 @@ function HostelWorkspace({
   const queryClient = useQueryClient();
   const queryKey = ['hostel-beds', scope];
   const [search, setSearch] = useState('');
+  const [blockFilter, setBlockFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'occupied' | 'available'>('all');
+  const [roomsMode, setRoomsMode] = useState<'grid' | 'table'>('grid');
   const [drawer, setDrawer] = useState<'add' | Bed | null>(null);
   const [fields, setFields] = useState(EMPTY_BED);
   const [admissionNumber, setAdmissionNumber] = useState('');
@@ -147,78 +158,17 @@ function HostelWorkspace({
 
   const beds = bedsQuery.data ?? [];
   const occupied = beds.filter((bed) => bed.occupant).length;
+  const blocks = Array.from(new Set(beds.map((b) => b.block).filter(Boolean))).sort();
   const term = search.trim().toLowerCase();
-  const visibleBeds = beds.filter((bed) =>
-    [bed.block, bed.room, bed.label, bed.occupant?.name, bed.occupant?.admission_number].some(
+  const visibleBeds = beds.filter((bed) => {
+    if (blockFilter && bed.block !== blockFilter) return false;
+    if (statusFilter === 'occupied' && !bed.occupant) return false;
+    if (statusFilter === 'available' && bed.occupant) return false;
+    if (!term) return true;
+    return [bed.block, bed.room, bed.label, bed.occupant?.name, bed.occupant?.admission_number].some(
       (value) => value?.toLowerCase().includes(term),
-    ),
-  );
-  const columns: ColumnDef<Bed>[] = [
-    { header: t('Block', 'ब्लॉक'), accessorKey: 'block' },
-    { header: t('Room', 'कमरा'), accessorKey: 'room' },
-    { header: t('Bed', 'बिस्तर'), accessorKey: 'label' },
-    {
-      header: t('Status', 'स्थिति'),
-      accessorKey: 'occupancy',
-      cell: (bed) => (
-        <VFBadge variant={bed.occupant ? 'outline' : 'success'}>
-          {bed.occupant ? t('Occupied', 'भरा हुआ') : t('Available', 'उपलब्ध')}
-        </VFBadge>
-      ),
-    },
-    {
-      header: t('Student', 'छात्र'),
-      accessorKey: 'occupant',
-      cell: ({ occupant }) =>
-        occupant ? (
-          <div>
-            <div className="font-medium">{occupant.name}</div>
-            <div className="text-xs text-muted-foreground">{occupant.admission_number}</div>
-          </div>
-        ) : (
-          '—'
-        ),
-    },
-    {
-      header: t('Checked in', 'प्रवेश की तारीख'),
-      accessorKey: 'since',
-      cell: ({ occupant }) =>
-        occupant
-          ? new Date(occupant.since).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN')
-          : '—',
-    },
-  ];
-
-  if (canCreate || canRelease) {
-    columns.push({
-      header: t('Action', 'कार्रवाई'),
-      accessorKey: 'actions',
-      align: 'right',
-      cell: (bed) => {
-        if (bed.occupant ? !canRelease : !canCreate) return null;
-        return (
-          <VFButton
-            size="sm"
-            variant="outline"
-            disabled={save.isPending || bedsQuery.isError}
-            onClick={() => {
-              if (bed.occupant) {
-                setCheckout(bed);
-              } else {
-                setAdmissionNumber('');
-                setDrawer(bed);
-              }
-            }}
-          >
-            {bed.occupant
-              ? t('Check out', 'प्रस्थान दर्ज करें')
-              : t('Check in', 'प्रवेश दर्ज करें')}
-          </VFButton>
-        );
-      },
-    });
-  }
-
+    );
+  });
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!drawer || !canCreate || save.isPending) return;
@@ -280,75 +230,209 @@ function HostelWorkspace({
       ) : activeView === 'reports' && !bedsQuery.isError ? (
         <HostelReportsView beds={beds} />
       ) : (
-        <>
-      <VFPageToolbar>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <VFSearchBar
-            value={search}
-            onSearch={setSearch}
-            aria-label={searchLabel}
-            placeholder={searchLabel}
-          />
-          {bedsQuery.isSuccess && (
-            <span className="whitespace-nowrap text-xs text-muted-foreground">
-              {t('Available', 'उपलब्ध')} {beds.length - occupied}
-              <span aria-hidden="true"> · </span>
-              {t('Occupied', 'भरा हुआ')} {occupied}
-            </span>
-          )}
-        </div>
-        {canCreate && bedsQuery.isSuccess && (
-          <VFButton
-            size="sm"
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-            disabled={save.isPending}
-            onClick={() => {
-              setFields(EMPTY_BED);
-              setDrawer('add');
-            }}
-          >
-            {t('Add bed', 'बिस्तर जोड़ें')}
-          </VFButton>
-        )}
-      </VFPageToolbar>
+        <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
+          <div className="p-2.5 border-b border-border bg-muted/20 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <VFSearchBar
+                value={search}
+                onChange={setSearch}
+                onSearch={setSearch}
+                aria-label={searchLabel}
+                placeholder={searchLabel}
+                className="w-56 sm:w-64"
+              />
+              <div className="w-36">
+                <VFSelect
+                  size="sm"
+                  value={blockFilter}
+                  onChange={(e) => setBlockFilter(String(e.target.value))}
+                  options={[
+                    { value: '', label: t('All Blocks', 'सभी ब्लॉक') },
+                    ...blocks.map((b) => ({ value: b, label: b })),
+                  ]}
+                />
+              </div>
+              <div className="w-32">
+                <VFSelect
+                  size="sm"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(String(e.target.value) as typeof statusFilter)}
+                  options={[
+                    { value: 'all', label: t('All Beds', 'सभी बिस्तर') },
+                    { value: 'occupied', label: t('Occupied', 'भरे हुए') },
+                    { value: 'available', label: t('Available', 'उपलब्ध') },
+                  ]}
+                />
+              </div>
+              {bedsQuery.isSuccess && (
+                <VFBadge variant="outline" className="h-8 inline-flex items-center px-2.5 font-mono text-[11px] whitespace-nowrap">
+                  {occupied}/{beds.length} {t('occupied', 'भरे')}
+                </VFBadge>
+              )}
+            </div>
 
-      {bedsQuery.isError ? (
-        <VFEmptyState
-          role="alert"
-          icon={<AlertCircle className="h-5 w-5 text-destructive" />}
-          title={t('Could not load the bed register.', 'बिस्तर रजिस्टर लोड नहीं हुआ।')}
-          description={t(
-            'Check your connection or permissions and try again.',
-            'अपना कनेक्शन या अनुमतियाँ जाँचें और फिर कोशिश करें।',
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="inline-flex h-8 items-stretch rounded-[4px] border border-border overflow-hidden bg-white">
+                <button
+                  type="button"
+                  onClick={() => setRoomsMode('grid')}
+                  className={cn(
+                    'h-full px-2.5 inline-flex items-center gap-1 text-xs font-bold border-r border-border transition-colors cursor-pointer',
+                    roomsMode === 'grid' ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                  )}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  <span>{t('Grid', 'ग्रिड')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoomsMode('table')}
+                  className={cn(
+                    'h-full px-2.5 inline-flex items-center gap-1 text-xs font-bold transition-colors cursor-pointer',
+                    roomsMode === 'table' ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                  )}
+                >
+                  <Table2 className="h-3.5 w-3.5" />
+                  <span>{t('Table', 'तालिका')}</span>
+                </button>
+              </div>
+              {canCreate && bedsQuery.isSuccess && (
+                <VFButton
+                  size="sm"
+                  className="h-8"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  disabled={save.isPending}
+                  onClick={() => {
+                    setFields(EMPTY_BED);
+                    setDrawer('add');
+                  }}
+                >
+                  {t('Add bed', 'बिस्तर जोड़ें')}
+                </VFButton>
+              )}
+            </div>
+          </div>
+
+          {bedsQuery.isError ? (
+            <div className="p-8 flex-1 flex items-center justify-center">
+              <VFEmptyState
+                role="alert"
+                icon={<AlertCircle className="h-5 w-5 text-destructive" />}
+                title={t('Could not load the bed register.', 'बिस्तर रजिस्टर लोड नहीं हुआ।')}
+                description={t(
+                  'Check your connection or permissions and try again.',
+                  'अपना कनेक्शन या अनुमतियाँ जाँचें और फिर कोशिश करें।',
+                )}
+                primaryAction={{
+                  label: t('Retry', 'फिर कोशिश करें'),
+                  onClick: () => void bedsQuery.refetch(),
+                }}
+              />
+            </div>
+          ) : bedsQuery.isPending ? (
+            <div className="p-4">
+              <VFLoadingTable rows={5} cols={4} />
+            </div>
+          ) : roomsMode === 'grid' ? (
+            <HostelRoomsGridView
+              beds={visibleBeds}
+              canCreate={canCreate}
+              canRelease={canRelease}
+              onCheckIn={(bed) => {
+                setAdmissionNumber('');
+                setDrawer(bed);
+              }}
+              onCheckOut={(bed) => setCheckout(bed)}
+            />
+          ) : visibleBeds.length === 0 ? (
+            <div className="p-8 flex-1 flex items-center justify-center">
+              <VFEmptyState
+                compact
+                title={
+                  search.trim()
+                    ? t('No matching beds', 'कोई मिलता बिस्तर नहीं')
+                    : t('No beds registered', 'कोई बिस्तर दर्ज नहीं है')
+                }
+                description={
+                  search.trim()
+                    ? t('Try a different search.', 'अलग खोज शब्द आज़माएँ।')
+                    : t(
+                        'Beds for the active branch will appear here.',
+                        'सक्रिय शाखा के बिस्तर यहाँ दिखेंगे।',
+                      )
+                }
+              />
+            </div>
+          ) : (
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell sticky>{t('Block', 'ब्लॉक')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{t('Room', 'कमरा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{t('Bed', 'बिस्तर')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{t('Student', 'छात्र')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{t('Checked in', 'प्रवेश की तारीख')}</VFTableHeaderCell>
+                  {(canCreate || canRelease) && (
+                    <VFTableHeaderCell sticky align="right">{t('Action', 'कार्रवाई')}</VFTableHeaderCell>
+                  )}
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {visibleBeds.map((bed) => (
+                  <VFTableRow key={bed.id}>
+                    <VFTableCell className="font-bold text-slate-950">{bed.block}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs">{bed.room}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs font-bold">{bed.label}</VFTableCell>
+                    <VFTableCell align="center">
+                      <VFBadge variant={bed.occupant ? 'outline' : 'success'}>
+                        {bed.occupant ? t('Occupied', 'भरा हुआ') : t('Available', 'उपलब्ध')}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell>
+                      {bed.occupant ? (
+                        <div>
+                          <div className="font-bold text-slate-950">{bed.occupant.name}</div>
+                          <div className="text-[11px] font-mono text-slate-600">{bed.occupant.admission_number}</div>
+                        </div>
+                      ) : (
+                        '—'
+                      )}
+                    </VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs">
+                      {bed.occupant
+                        ? new Date(bed.occupant.since).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN')
+                        : '—'}
+                    </VFTableCell>
+                    {(canCreate || canRelease) && (
+                      <VFTableCell align="right">
+                        {(bed.occupant ? canRelease : canCreate) && (
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            disabled={save.isPending}
+                            onClick={() => {
+                              if (bed.occupant) {
+                                setCheckout(bed);
+                              } else {
+                                setAdmissionNumber('');
+                                setDrawer(bed);
+                              }
+                            }}
+                          >
+                            {bed.occupant
+                              ? t('Check out', 'प्रस्थान दर्ज करें')
+                              : t('Check in', 'प्रवेश दर्ज करें')}
+                          </VFButton>
+                        )}
+                      </VFTableCell>
+                    )}
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
           )}
-          primaryAction={{
-            label: t('Retry', 'फिर कोशिश करें'),
-            onClick: () => void bedsQuery.refetch(),
-          }}
-        />
-      ) : (
-        <VFDataTable
-          columns={columns}
-          data={visibleBeds}
-          isLoading={bedsQuery.isPending}
-          showSearch={false}
-          showColumnToggle={false}
-          emptyTitle={
-            search.trim()
-              ? t('No matching beds', 'कोई मिलता बिस्तर नहीं')
-              : t('No beds registered', 'कोई बिस्तर दर्ज नहीं है')
-          }
-          emptyDescription={
-            search.trim()
-              ? t('Try a different search.', 'अलग खोज शब्द आज़माएँ।')
-              : t(
-                  'Beds for the active branch will appear here.',
-                  'सक्रिय शाखा के बिस्तर यहाँ दिखेंगे।',
-                )
-          }
-        />
-      )}
-        </>
+        </VFCard>
       )}
 
       <VFDrawer

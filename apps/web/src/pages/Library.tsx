@@ -13,7 +13,6 @@ import {
   VFInput,
   VFLoadingTable,
   VFPageContainer,
-  VFPageToolbar,
   VFSearchBar,
   VFTable,
   VFTableBody,
@@ -21,16 +20,21 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
-  VFTabs,
+  cn,
 } from '@vidyafloww/ui';
+import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
+import {
+  LibraryOverviewView,
+  LibraryReportsView,
+  type LibraryView,
+} from '../components/library/LibrarySubViews';
 
 const base = '/operations/library/';
 const localDate = new Intl.DateTimeFormat('sv-SE');
-const sections = ['search', 'loans', 'holds', 'fines'] as const;
-type Section = (typeof sections)[number];
+type Section = 'search' | 'loans' | 'holds' | 'fines';
 type Row = {
   id: string;
   title?: string;
@@ -79,30 +83,85 @@ function Field({ label, name, ...props }: React.ComponentProps<'input'> & { labe
   return <VFInput label={label} name={name} {...props} />;
 }
 
-export default function Library() {
+export default function Library({
+  activeView: controlledView,
+  onNavigateView,
+}: {
+  activeView?: LibraryView;
+  onNavigateView?: (view: LibraryView) => void;
+} = {}) {
   const membership = useGlobalStore((state) => state.activeMembership);
   const branch = useGlobalStore((state) => state.activeBranchId);
   const scope = [membership?.id, membership?.school_id, branch].join('/');
-  return <LibraryRegister key={scope} scope={scope} />;
+  return <LibraryRegister key={scope} scope={scope} controlledView={controlledView} onNavigateView={onNavigateView} />;
 }
 
-function LibraryRegister({ scope }: { scope: string }) {
+function LibraryRegister({
+  scope,
+  controlledView,
+  onNavigateView,
+}: {
+  scope: string;
+  controlledView?: LibraryView;
+  onNavigateView?: (view: LibraryView) => void;
+}) {
   const { lang } = useTranslation();
   const tr = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const client = useQueryClient();
   const canView = useGlobalStore((state) => state.hasDivisionAccess('library'));
   const canCreate = useGlobalStore((state) => state.hasDivisionAccess('library', 'create'));
   const canEdit = useGlobalStore((state) => state.hasDivisionAccess('library', 'edit'));
-  const [section, setSection] = useState<Section>('search');
+  const [localView, setLocalView] = useState<LibraryView>('overview');
+  const activeView: LibraryView = controlledView ?? localView;
+  const navigateLibraryView = (view: LibraryView) => {
+    setSearch('');
+    if (onNavigateView) onNavigateView(view);
+    else setLocalView(view);
+  };
+  const section: Section =
+    activeView === 'loans'
+      ? 'loans'
+      : activeView === 'holds'
+      ? 'holds'
+      : activeView === 'fines'
+      ? 'fines'
+      : 'search';
   const [search, setSearch] = useState('');
   const query = useDebounce(search.trim());
   const [selection, setSelection] = useState<Selection>();
   const [dueDate, setDueDate] = useState('');
   const [dueDateError, setDueDateError] = useState<string | null>(null);
   const queryKey = ['library-register', scope];
+  const needsSummary = activeView === 'overview' || activeView === 'reports';
+
+  const booksAllQuery = useQuery({
+    queryKey: [...queryKey, 'search-all'],
+    enabled: canView && needsSummary,
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<{ results: Row[] }>(base + 'search/', { signal, params: { q: '' } })).data.results,
+  });
+  const loansAllQuery = useQuery({
+    queryKey: [...queryKey, 'loans-all'],
+    enabled: canView && needsSummary,
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<{ results: Row[] }>(base + 'loans/', { signal, params: { q: '' } })).data.results,
+  });
+  const holdsAllQuery = useQuery({
+    queryKey: [...queryKey, 'holds-all'],
+    enabled: canView && activeView === 'overview',
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<{ results: Row[] }>(base + 'holds/', { signal, params: { q: '' } })).data.results,
+  });
+  const finesAllQuery = useQuery({
+    queryKey: [...queryKey, 'fines-all'],
+    enabled: canView && needsSummary,
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<{ results: Row[] }>(base + 'fines/', { signal, params: { q: '' } })).data.results,
+  });
+
   const records = useQuery({
     queryKey: [...queryKey, section, query],
-    enabled: canView,
+    enabled: canView && !needsSummary,
     queryFn: async ({ signal }) =>
       (
         await apiClient.get<{ results: Row[] }>(base + section + '/', {
@@ -212,7 +271,7 @@ function LibraryRegister({ scope }: { scope: string }) {
   const studentLabel = tr('Student', 'विद्यार्थी');
   const dateLabel = tr('Due date', 'वापसी की तारीख');
   const headers: Record<Section, string[]> = {
-    search: [bookLabel, tr('Author', 'लेखक'), tr('Copies available', 'उपलब्ध प्रतियाँ')],
+    search: [bookLabel, tr('Author', 'लेखक'), tr('Category', 'श्रेणी'), tr('Availability', 'उपलब्धता')],
     loans: [bookLabel, studentLabel, dateLabel, tr('Status', 'स्थिति')],
     holds: [bookLabel, studentLabel, tr('Queue', 'कतार'), tr('Status', 'स्थिति')],
     fines: [bookLabel, studentLabel, tr('Fine', 'जुर्माना'), tr('Status', 'स्थिति')],
@@ -220,16 +279,41 @@ function LibraryRegister({ scope }: { scope: string }) {
   const cells = (row: Row): ReactNode[] => {
     const book = (
       <>
-        <span className="block font-medium">{row.title ?? row.book_title}</span>
-        <span className="text-xs text-muted-foreground">{row.isbn_or_code}</span>
+        <span className="block font-bold text-slate-950">{row.title ?? row.book_title}</span>
+        <span className="text-[11px] font-mono text-slate-600">{row.isbn_or_code}</span>
       </>
     );
-    if (section === 'search')
-      return [book, row.author || '—', `${row.available_copies} / ${row.total_copies}`];
+    if (section === 'search') {
+      const total = Math.max(1, row.total_copies ?? 0);
+      const avail = row.available_copies ?? 0;
+      const ratio = Math.round((avail / total) * 100);
+      return [
+        book,
+        row.author || '—',
+        <VFBadge variant="outline">{row.category || 'General'}</VFBadge>,
+        <div className="w-32 space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-mono font-bold">
+            <span className={avail === 0 ? 'text-rose-700' : avail <= 2 ? 'text-amber-800' : 'text-emerald-800'}>
+              {avail} / {row.total_copies ?? 0}
+            </span>
+            <span className="text-slate-500">{ratio}%</span>
+          </div>
+          <div className="h-2 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
+            <div
+              className={cn(
+                'h-full',
+                avail === 0 ? 'bg-rose-600' : avail <= 2 ? 'bg-amber-500' : 'bg-emerald-600'
+              )}
+              style={{ width: `${Math.max(avail > 0 ? 8 : 0, ratio)}%` }}
+            />
+          </div>
+        </div>,
+      ];
+    }
     const student = (
       <>
-        <span className="block">{row.student_name}</span>
-        <span className="text-xs text-muted-foreground">{row.admission_number}</span>
+        <span className="block font-medium text-slate-950">{row.student_name}</span>
+        <span className="text-[11px] font-mono text-slate-600">{row.admission_number}</span>
       </>
     );
     if (section === 'loans') {
@@ -240,14 +324,25 @@ function LibraryRegister({ scope }: { scope: string }) {
         : overdue
           ? tr('Overdue', 'वापसी लंबित')
           : tr('On loan', 'उधार पर');
-      return [book, student, row.due_date, <VFBadge variant="outline">{status}</VFBadge>];
+      return [
+        book,
+        student,
+        <span className="font-mono text-xs">{row.due_date}</span>,
+        <VFBadge variant={row.returned_at ? 'success' : overdue ? 'danger' : 'warning'}>{status}</VFBadge>,
+      ];
     }
-    const detail = section === 'holds' ? (row.queue_position ?? '—') : `₹${row.amount_inr}`;
+    const detail = section === 'holds' ? <span className="font-mono font-bold">{row.queue_position ?? '—'}</span> : <span className="font-mono font-bold">₹{row.amount_inr}</span>;
+    const badgeVariant =
+      row.status === 'paid' || row.status === 'ready' || row.status === 'fulfilled'
+        ? 'success'
+        : row.status === 'cancelled' || row.status === 'waived'
+        ? 'danger'
+        : 'warning';
     return [
       book,
       student,
       detail,
-      <VFBadge variant="outline">{statusLabels[row.status ?? ''] ?? '—'}</VFBadge>,
+      <VFBadge variant={badgeVariant}>{statusLabels[row.status ?? ''] ?? '—'}</VFBadge>,
     ];
   };
   const selectedRow = selection?.row;
@@ -265,42 +360,50 @@ function LibraryRegister({ scope }: { scope: string }) {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <VFPageToolbar>
-        <VFTabs
-          variant="pills"
-          aria-label={tr('Library registers', 'पुस्तकालय रजिस्टर')}
-          activeTabId={section}
-          onTabChange={(id) => {
-            setSection(id as Section);
-            setSearch('');
-          }}
-          items={sections.map((item) => ({
-            id: item,
-            label: tabs[item],
-          }))}
+      {activeView === 'overview' ? (
+        <LibraryOverviewView
+          books={booksAllQuery.data ?? []}
+          loans={loansAllQuery.data ?? []}
+          holds={holdsAllQuery.data ?? []}
+          fines={finesAllQuery.data ?? []}
+          isLoading={booksAllQuery.isPending}
+          onNavigateView={navigateLibraryView}
+          onAddBook={canCreate ? () => open('add') : undefined}
+          onIssueBook={canCreate ? (book) => open('issue', book) : undefined}
         />
-        <div className="ml-auto flex items-center gap-2">
-          <VFSearchBar
-            size="sm"
-            value={search}
-            onChange={setSearch}
-            onSearch={setSearch}
-            showShortcut={false}
-            placeholder={
-              section === 'search'
-                ? tr('Search title, barcode or ISBN…', 'शीर्षक, बारकोड या ISBN खोजें…')
-                : tr('Search book or student…', 'पुस्तक या विद्यार्थी खोजें…')
-            }
-          />
-          {section === 'search' && canCreate && (
-            <VFButton size="sm" onClick={() => open('add')}>
-              {actionLabels.add}
-            </VFButton>
-          )}
-        </div>
-      </VFPageToolbar>
-      <div className="min-h-0 flex-1 overflow-y-auto no-scrollbar">
-        <VFCard bodyClassName="p-0" className="overflow-hidden">
+      ) : activeView === 'reports' ? (
+        <LibraryReportsView
+          books={booksAllQuery.data ?? []}
+          loans={loansAllQuery.data ?? []}
+          fines={finesAllQuery.data ?? []}
+        />
+      ) : (
+        <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
+          <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
+            <div className="flex items-center gap-2">
+              <VFSearchBar
+                size="sm"
+                value={search}
+                onChange={setSearch}
+                onSearch={setSearch}
+                showShortcut={false}
+                placeholder={
+                  section === 'search'
+                    ? tr('Search title, barcode or ISBN…', 'शीर्षक, बारकोड या ISBN खोजें…')
+                    : tr('Search book or student…', 'पुस्तक या विद्यार्थी खोजें…')
+                }
+                className="w-60 sm:w-72"
+              />
+              <VFBadge variant="outline" className="h-8 inline-flex items-center px-2.5 font-mono text-[11px]">
+                {tabs[section]} · {records.data?.length ?? 0}
+              </VFBadge>
+            </div>
+            {section === 'search' && canCreate && (
+              <VFButton size="sm" className="h-8" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => open('add')}>
+                {actionLabels.add}
+              </VFButton>
+            )}
+          </div>
           {records.isError ? (
             <div role="alert" className="p-4">
               <VFEmptyState
@@ -320,8 +423,9 @@ function LibraryRegister({ scope }: { scope: string }) {
               cols={headers[section].length + (showActions ? 1 : 0)}
             />
           ) : !records.data?.length ? (
-            <div className="p-4">
+            <div className="p-8 flex-1 flex items-center justify-center">
               <VFEmptyState
+                compact
                 title={tr('No matching records.', 'कोई मेल खाता रिकॉर्ड नहीं मिला।')}
                 description={tr(
                   'Records for this library register will appear here.',
@@ -330,16 +434,16 @@ function LibraryRegister({ scope }: { scope: string }) {
               />
             </div>
           ) : (
-            <VFTable containerClassName="border-0 rounded-none">
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
                   {headers[section].map((title) => (
-                    <VFTableHeaderCell key={title} scope="col">
+                    <VFTableHeaderCell key={title} scope="col" sticky>
                       {title}
                     </VFTableHeaderCell>
                   ))}
                   {showActions && (
-                    <VFTableHeaderCell scope="col" align="right">
+                    <VFTableHeaderCell scope="col" align="right" sticky>
                       {tr('Actions', 'कार्रवाई')}
                     </VFTableHeaderCell>
                   )}
@@ -351,14 +455,18 @@ function LibraryRegister({ scope }: { scope: string }) {
                     {cells(row).map((value, index) => (
                       <VFTableCell key={index}>{value}</VFTableCell>
                     ))}
-                    {showActions && <VFTableCell align="right">{buttons(row)}</VFTableCell>}
+                    {showActions && (
+                      <VFTableCell align="right">
+                        <div className="inline-flex items-center gap-1">{buttons(row)}</div>
+                      </VFTableCell>
+                    )}
                   </VFTableRow>
                 ))}
               </VFTableBody>
             </VFTable>
           )}
         </VFCard>
-      </div>
+      )}
       {selection && formActions.includes(selection.action) && (
         <VFDrawer
           isOpen

@@ -31,6 +31,7 @@ import {
   ClipboardList,
   BookMarked,
   BookOpenCheck,
+  BookmarkCheck,
   Calendar,
   CalendarCheck,
   CalendarDays,
@@ -246,7 +247,20 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'trn-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/transport', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'transport' },
         ],
       },
-      { id: 'library', labelKey: 'nav.library', route: '/library', icon: Library },
+      {
+        id: 'library',
+        labelKey: 'nav.library',
+        route: '/library',
+        icon: Library,
+        children: [
+          { id: 'lib-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/library', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'library' },
+          { id: 'lib-catalog', labelEn: 'Catalog', labelHi: 'पुस्तक सूची', route: '/library', search: { view: 'catalog' }, icon: BookOpen, moduleId: 'library' },
+          { id: 'lib-loans', labelEn: 'Loans', labelHi: 'उधार', route: '/library', search: { view: 'loans' }, icon: BookMarked, moduleId: 'library' },
+          { id: 'lib-holds', labelEn: 'Reservations', labelHi: 'आरक्षण', route: '/library', search: { view: 'holds' }, icon: BookmarkCheck, moduleId: 'library' },
+          { id: 'lib-fines', labelEn: 'Fines', labelHi: 'जुर्माने', route: '/library', search: { view: 'fines' }, icon: Wallet, moduleId: 'library' },
+          { id: 'lib-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/library', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'library' },
+        ],
+      },
       {
         id: 'hostel',
         labelKey: 'nav.hostel',
@@ -370,7 +384,8 @@ export function Sidebar() {
           sub.route === '/finance' ||
           sub.route === '/examinations' ||
           sub.route === '/hostel' ||
-          sub.route === '/transport')
+          sub.route === '/transport' ||
+          sub.route === '/library')
       ) {
         return true;
       }
