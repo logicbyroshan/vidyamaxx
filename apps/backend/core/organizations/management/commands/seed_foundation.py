@@ -131,6 +131,9 @@ class Command(BaseCommand):
         alumni_user = upsert_user(
             "alumni@vidyafloww.edu.in", "+919876500099", "Riya Mehta", "रिया मेहता", date(2007, 9, 14)
         )
+        demo_user = upsert_user(
+            "demo@vidyafloww.edu.in", "+919876500077", "Demo Showcase User", "डेमो उपयोगकर्ता", date(1992, 1, 1), is_staff=True
+        )
 
         tenant, _ = CustomerTenant.objects.get_or_create(
             slug="vidyafloww-academy-trust",
@@ -275,6 +278,13 @@ class Command(BaseCommand):
             tenant=tenant,
             school=school,
             user_type=UserType.STUDENT,
+            defaults={"default_branch": primary_branch},
+        )
+        Membership.objects.get_or_create(
+            user=demo_user,
+            tenant=tenant,
+            school=school,
+            user_type=UserType.DEMO,
             defaults={"default_branch": primary_branch},
         )
         m_alumni, _ = Membership.objects.get_or_create(

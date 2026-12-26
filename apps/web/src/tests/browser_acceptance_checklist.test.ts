@@ -6,9 +6,12 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { NAVIGATION_GROUPS } from '../layouts/Sidebar';
+import { isDashboardRouteAccessible } from '../components/dashboard/QuickActionsCard';
 import {
   ROLES,
   ROLE_LABELS,
+  ROUTE_ACCESS_RULES,
   canAccessRoute,
   canAccessRouteForRoles,
   formatEffectiveRoleLabels,
@@ -221,9 +224,42 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(useGlobalStore.getState().hasDivisionAccess('library', 'view')).toBe(false);
   });
 
-  it('verifies exact 7 canonical ROLES, ROLE_LABELS, and combined-role route unions', () => {
-    expect(Object.keys(ROLES)).toHaveLength(7);
-    expect(Object.keys(ROLE_LABELS)).toHaveLength(7);
+  it('verifies all 8 ROLES (7 core + DEMO), ROLE_LABELS, and DEMO full module access', () => {
+    expect(Object.keys(ROLES)).toHaveLength(8);
+    expect(Object.keys(ROLE_LABELS)).toHaveLength(8);
+
+    const demoMembership: UserMembership = {
+      id: 'mem-demo',
+      user_type: ROLES.DEMO,
+      tenant_id: 'acc-tenant-1',
+      tenant_name: 'Acceptance Testing Education Trust',
+      school_id: 'acc-north',
+      school_name: 'Acceptance North Academy',
+      school_code: 'ACC-NORTH',
+      default_branch_id: 'acc-branch-main',
+    };
+    const demoEffective = getEffectiveRoles(demoMembership, [demoMembership]);
+    expect(formatEffectiveRoleLabels(demoEffective)).toBe('Demo');
+    for (const route of Object.keys(ROUTE_ACCESS_RULES)) {
+      expect(canAccessRoute(route, ROLES.DEMO), `canAccessRoute(${route}, DEMO)`).toBe(true);
+      expect(canAccessRouteForRoles(route, demoEffective), `canAccessRouteForRoles(${route}, demoEffective)`).toBe(true);
+    }
+    const sidebarRoutes = NAVIGATION_GROUPS.flatMap((g) => g.items.map((item) => ({ id: item.id, route: item.route })));
+    for (const item of sidebarRoutes) {
+      expect(canAccessRoute(item.route, ROLES.DEMO), `Sidebar ${item.route} -> DEMO`).toBe(true);
+      expect(
+        isDashboardRouteAccessible(
+          item.route,
+          {
+            effectiveRoles: demoEffective,
+            disabledModules: ['accounting', 'finance', 'library', 'transport', 'hostel'],
+            moduleAccessKnown: false,
+          },
+          item.id,
+        ),
+        `Dashboard access with disabled modules bypassed for ${item.id}`,
+      ).toBe(true);
+    }
 
     const paMembership: UserMembership = {
       id: 'mem-pa',

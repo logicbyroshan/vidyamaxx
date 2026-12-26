@@ -87,6 +87,12 @@ def plan_modules(subscription):
 def enforce_school_module(request, school):
     if not request.path_info.startswith("/api/v1/"):
         return
+    from common.permissions import request_has_role
+    from core.users.models import UserType
+
+    # Demo accounts bypass plan/disabled-module locks to demonstrate every module inside their assigned school.
+    if request_has_role(request, UserType.DEMO):
+        return
     path = request.path_info.removeprefix("/api/v1/")
     module = next((module for prefix, module in MODULE_APIS.items() if path.startswith(prefix)), None)
     if module is not None:

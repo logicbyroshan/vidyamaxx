@@ -126,6 +126,15 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/online-exams': false,
       '/dashboard': true,
     },
+    [ROLES.DEMO]: {
+      '/admissions': true,
+      '/students': true,
+      '/attendance': true,
+      '/homework': true,
+      '/examinations': true,
+      '/online-exams': true,
+      '/dashboard': true,
+    },
   };
 
   it('enforces exact base route access across all 7 roles for every school-day route', () => {

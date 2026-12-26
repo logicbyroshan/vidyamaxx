@@ -33,6 +33,8 @@ export const ROLES = {
   // End-User Tier
   STUDENT: 'STUDENT',
   PARENT: 'PARENT',
+  // Showcase Tier (all modules)
+  DEMO: 'DEMO',
 } as const;
 
 export type Role = (typeof ROLES)[keyof typeof ROLES];
@@ -45,6 +47,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   [ROLES.TEACHER]: 'Teacher',
   [ROLES.STUDENT]: 'Student',
   [ROLES.PARENT]: 'Parent',
+  [ROLES.DEMO]: 'Demo',
 };
 
 export const ROLE_TIERS: Record<Role, UserTier> = {
@@ -55,6 +58,7 @@ export const ROLE_TIERS: Record<Role, UserTier> = {
   [ROLES.TEACHER]: USER_TIERS.TEACHER,
   [ROLES.STUDENT]: USER_TIERS.END_USER,
   [ROLES.PARENT]: USER_TIERS.END_USER,
+  [ROLES.DEMO]: USER_TIERS.SCHOOL,
 };
 
 export interface ResponsibilityLike {
@@ -81,6 +85,7 @@ const ALL_ROLES: Role[] = [
   ROLES.TEACHER,
   ROLES.STUDENT,
   ROLES.PARENT,
+  ROLES.DEMO,
 ];
 
 const PLATFORM_ONLY: Role[] = [
@@ -94,14 +99,15 @@ const SCHOOL_ONLY: Role[] = [
 ];
 
 /**
- * Strict separate module access map across all 4 tiers & 7 roles:
+ * Strict separate module access map across all tiers & roles:
  * - Platform Admin / Platform Executive: Governance, Licensing, Settings, Security, Audit, Statistics, Reports
  * - School Admin: Full school management, oversight, accounting & operations
  * - School Executive: Operational & HR modules (Teachers, Admissions, Finance, Payroll, Library, Hostel, Transport, etc.)
  * - Teacher: Classroom & common teacher modules; when marked as School Executive by a School Admin, gets union of both
  * - Student / Parent: Self-service portal modules only
+ * - Demo: Showcase role with interactive access to every module across the platform
  */
-export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
+const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   // Common across all roles
   '/': { roles: ALL_ROLES },
   '/dashboard': { roles: ALL_ROLES },
@@ -153,6 +159,16 @@ export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/security': { roles: PLATFORM_ONLY },
   '/audit': { roles: PLATFORM_ONLY },
 };
+
+export const ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = Object.fromEntries(
+  Object.entries(BASE_ROUTE_ACCESS_RULES).map(([route, rule]) => [
+    route,
+    {
+      ...rule,
+      roles: rule.roles.includes(ROLES.DEMO) ? rule.roles : [...rule.roles, ROLES.DEMO],
+    },
+  ])
+);
 
 /**
  * Modules assignable to Teacher accounts by School Admin or School Executive.
@@ -223,6 +239,15 @@ export function getEffectiveRoles(
 ): Role[] {
   const activeRole = normalizeUserType(activeMembership?.user_type);
   if (!activeRole) return [];
+  if (activeRole === ROLES.DEMO) {
+    return [
+      ROLES.DEMO,
+      ROLES.PLATFORM_ADMIN,
+      ROLES.PLATFORM_EXECUTIVE,
+      ROLES.SCHOOL_ADMIN,
+      ROLES.SCHOOL_EXECUTIVE,
+    ];
+  }
   const roles = new Set<Role>([activeRole]);
   const tenantId = activeMembership?.tenant_id ?? null;
   const schoolId = activeMembership?.school_id ?? null;
@@ -257,7 +282,9 @@ export function getEffectiveRoles(
 
 export function formatEffectiveRoleLabels(roles: Role[]): string {
   if (roles.length === 0) return ROLE_LABELS[ROLES.TEACHER];
+  if (roles.includes(ROLES.DEMO)) return ROLE_LABELS[ROLES.DEMO];
   const order: Role[] = [
+    ROLES.DEMO,
     ROLES.PLATFORM_ADMIN,
     ROLES.PLATFORM_EXECUTIVE,
     ROLES.SCHOOL_ADMIN,

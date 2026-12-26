@@ -82,7 +82,8 @@ export function isDashboardRouteAccessible(
   const cleanRoute = route === '/' ? '/' : `/${route.split('/').filter(Boolean)[0] ?? ''}`;
   const resolvedId = moduleId ?? (cleanRoute === '/' ? 'dashboard' : cleanRoute.slice(1));
 
-  const alwaysAvailable = ALWAYS_ENABLED_MODULE_IDS.has(resolvedId) ||
+  const isDemo = effectiveRoles.includes(ROLES.DEMO);
+  const alwaysAvailable = isDemo || ALWAYS_ENABLED_MODULE_IDS.has(resolvedId) ||
     resolvedId === 'profile' || resolvedId === 'shortcuts';
   if (!alwaysAvailable && (!moduleAccessKnown || disabledModules.includes(resolvedId))) {
     return false;

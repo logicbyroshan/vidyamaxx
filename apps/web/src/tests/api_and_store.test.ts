@@ -108,8 +108,8 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(useGlobalStore.getState().hasDivisionAccess('counselling_support')).toBe(false);
   });
 
-  it('defines exactly 7 canonical ROLES and ROLE_LABELS across all 4 tiers', () => {
-    expect(Object.keys(ROLES)).toHaveLength(7);
+  it('defines all canonical ROLES and ROLE_LABELS across tiers including DEMO', () => {
+    expect(Object.keys(ROLES)).toHaveLength(8);
     expect(Object.values(ROLES)).toEqual([
       'PLATFORM_ADMIN',
       'PLATFORM_EXECUTIVE',
@@ -118,8 +118,9 @@ describe('useGlobalStore RBAC & auth state', () => {
       'TEACHER',
       'STUDENT',
       'PARENT',
+      'DEMO',
     ]);
-    expect(Object.keys(ROLE_LABELS)).toHaveLength(7);
+    expect(Object.keys(ROLE_LABELS)).toHaveLength(8);
     expect(ROLE_LABELS).toEqual({
       PLATFORM_ADMIN: 'Platform Admin',
       PLATFORM_EXECUTIVE: 'Platform Executive',
@@ -128,10 +129,11 @@ describe('useGlobalStore RBAC & auth state', () => {
       TEACHER: 'Teacher',
       STUDENT: 'Student',
       PARENT: 'Parent',
+      DEMO: 'Demo',
     });
   });
 
-  it('maps all 4 tiers, 7 user types, exact labels, and separate module access', () => {
+  it('maps all 4 tiers, user types, exact labels, and separate module access', () => {
     expect(getUserTypeLabel(ROLES.PLATFORM_ADMIN)).toBe('Platform Admin');
     expect(getUserTypeLabel(ROLES.PLATFORM_EXECUTIVE)).toBe('Platform Executive');
     expect(getUserTypeLabel(ROLES.SCHOOL_ADMIN)).toBe('School Admin');
@@ -139,6 +141,7 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(getUserTypeLabel(ROLES.TEACHER)).toBe('Teacher');
     expect(getUserTypeLabel(ROLES.STUDENT)).toBe('Student');
     expect(getUserTypeLabel(ROLES.PARENT)).toBe('Parent');
+    expect(getUserTypeLabel(ROLES.DEMO)).toBe('Demo');
 
     expect(getUserTier(ROLES.PLATFORM_ADMIN)).toBe(USER_TIERS.PLATFORM);
     expect(getUserTier(ROLES.PLATFORM_EXECUTIVE)).toBe(USER_TIERS.PLATFORM);

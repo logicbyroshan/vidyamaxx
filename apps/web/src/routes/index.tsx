@@ -72,12 +72,13 @@ function useDashboardAccess(): DashboardAccessOptions {
     memberships,
     currentUser?.user_type,
   );
+  const isDemo = effectiveRoles.includes(ROLES.DEMO);
   return {
     effectiveRoles,
     responsibilities,
     teacherModules,
-    disabledModules: settings.data?.disabled,
-    moduleAccessKnown: !schoolId || Boolean(settings.data),
+    disabledModules: isDemo ? [] : settings.data?.disabled,
+    moduleAccessKnown: isDemo || !schoolId || Boolean(settings.data),
   };
 }
 

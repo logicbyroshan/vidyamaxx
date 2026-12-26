@@ -13,7 +13,7 @@ def send(request, body, subject=None, pk=None):
     scope = dict(school=request.school, branch=getattr(request, "branch", None))
     actor_id = request.user.id
     if pk is None:
-        if request_has_role(request, UserType.SCHOOL_ADMIN):
+        if request_has_role(request, UserType.SCHOOL_ADMIN) and not request_has_role(request, UserType.DEMO):
             raise PermissionDenied("School administrators cannot initiate unsolicited family threads.")
         thread = FamilyThread.objects.create(
             **scope,

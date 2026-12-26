@@ -53,6 +53,7 @@ const ROLE_OPTIONS = [
   { label: ROLE_LABELS[ROLES.TEACHER], value: ROLES.TEACHER },
   { label: ROLE_LABELS[ROLES.PARENT], value: ROLES.PARENT },
   { label: ROLE_LABELS[ROLES.STUDENT], value: ROLES.STUDENT },
+  { label: ROLE_LABELS[ROLES.DEMO], value: ROLES.DEMO },
 ];
 
 const CATEGORY_OPTIONS = [

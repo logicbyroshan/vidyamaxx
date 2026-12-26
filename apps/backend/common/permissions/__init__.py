@@ -72,7 +72,7 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
         membership = school_mems[0] if school_mems else None
         if not membership:
             platform_membership = active_memberships_qs.filter(
-                user_type__in=[UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE],
+                user_type__in=[UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.DEMO],
                 tenant__schools__id=requested_school_id,
             ).first()
             if platform_membership:
@@ -109,6 +109,8 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
             membership = school_memberships[0]
         elif not require_school:
             membership = active_memberships_qs.first()
+            if membership and membership.school is not None:
+                request.school = membership.school
         elif len(distinct_school_ids) > 1:
             raise TenantAccessDeniedError(
                 message="Multiple schools are linked to your account. Specify X-School-ID header.",
@@ -149,6 +151,16 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
             school_admin_mems = [m for m in same_tenant if m.user_type == UserType.SCHOOL_ADMIN and m.school_id is not None]
             if UserType.PLATFORM_ADMIN in platform_roles and school_admin_mems:
                 effective.update({UserType.PLATFORM_ADMIN, UserType.SCHOOL_ADMIN})
+        if UserType.DEMO in effective:
+            effective.update(
+                {
+                    UserType.DEMO,
+                    UserType.PLATFORM_ADMIN,
+                    UserType.PLATFORM_EXECUTIVE,
+                    UserType.SCHOOL_ADMIN,
+                    UserType.SCHOOL_EXECUTIVE,
+                }
+            )
     request.effective_user_types = effective
 
     # Prioritize SCHOOL_EXECUTIVE ahead of TEACHER or preserve primary school membership on request.membership

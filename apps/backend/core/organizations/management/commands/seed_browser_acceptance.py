@@ -199,6 +199,14 @@ class Command(BaseCommand):
             hindi_name="विक्रम स्वीकृति",
             dev_password=dev_password,
         )
+        demo_user = self._upsert_user(
+            email="acc.demo@acceptance.vidyafloww.local",
+            phone="+919900010010",
+            full_name="Acceptance Demo User",
+            hindi_name="स्वीकृति डेमो उपयोगकर्ता",
+            dev_password=dev_password,
+            is_staff=True,
+        )
 
         # ── 2. Isolated Tenant, Subscription, 2 Schools, and 3 Branches ──
         tenant, _ = CustomerTenant.objects.get_or_create(
@@ -412,6 +420,13 @@ class Command(BaseCommand):
             tenant=tenant,
             school=school_north,
             user_type=UserType.PARENT,
+            defaults={"default_branch": branch_n_main},
+        )
+        Membership.objects.get_or_create(
+            user=demo_user,
+            tenant=tenant,
+            school=school_north,
+            user_type=UserType.DEMO,
             defaults={"default_branch": branch_n_main},
         )
 

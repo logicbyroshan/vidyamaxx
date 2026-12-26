@@ -25,6 +25,7 @@ def test_exact_seven_canonical_user_types_and_no_legacy_roles():
         "TEACHER",
         "STUDENT",
         "PARENT",
+        "DEMO",
     ]
     assert dict(UserType.choices) == {
         "PLATFORM_ADMIN": "Platform Admin",
@@ -34,6 +35,7 @@ def test_exact_seven_canonical_user_types_and_no_legacy_roles():
         "TEACHER": "Teacher",
         "STUDENT": "Student",
         "PARENT": "Parent",
+        "DEMO": "Demo",
     }
     for legacy in ("SUPER_ADMIN", "SUPER_EXECUTIVE", "STAFF"):
         assert legacy not in UserType.values
