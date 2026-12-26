@@ -213,7 +213,7 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
             id={selectId}
             className={cn(
               "flex w-full items-center justify-between rounded-[4px] border border-input bg-card text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:bg-muted/50 hover:border-foreground data-[state=open]:border-primary shadow-xs box-border",
-              computedSize === 'sm' ? "h-7 min-h-0 px-2 text-xs leading-none" : computedSize === 'lg' ? "h-9 min-h-0 px-3 text-sm leading-none" : "h-8 min-h-0 px-2.5 text-xs leading-none",
+              computedSize === 'lg' ? "h-9 min-h-0 px-3 text-sm leading-none" : "h-8 min-h-0 px-2.5 text-xs leading-none",
               error && "border-destructive",
               disabled && "opacity-50 cursor-not-allowed",
               className
@@ -377,9 +377,9 @@ export const VFDatePicker = React.forwardRef<HTMLDivElement, VFDatePickerProps>(
           disabled={disabled}
           onClick={() => !disabled && setIsOpen(!isOpen)}
           className={cn(
-            "flex w-full items-center justify-between rounded-[4px] border border-border bg-white text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:border-slate-300 hover:bg-slate-50 shadow-xs",
+            "flex w-full items-center justify-between rounded-[4px] border border-input bg-card text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:border-foreground hover:bg-muted/50 shadow-xs",
             size === 'sm' ? "h-8 px-2.5 py-1 text-xs" : "h-9 px-3 py-1.5 text-sm",
-            isOpen && "border-primary bg-white ring-2 ring-primary/15",
+            isOpen && "border-primary bg-card",
             error && "border-destructive",
             disabled && "opacity-50 cursor-not-allowed",
             className
@@ -396,7 +396,7 @@ export const VFDatePicker = React.forwardRef<HTMLDivElement, VFDatePickerProps>(
 
         {/* Custom Light Calendar Popover Container with GAP (top-[calc(100%+6px)]) */}
         {isOpen && (
-          <div className="absolute top-[calc(100%+6px)] left-0 z-[100] w-64 rounded-[4px] border border-border bg-white p-3 shadow-xl animate-scale-in">
+          <div className="absolute top-[calc(100%+6px)] left-0 z-[100] w-64 rounded-[4px] border border-border bg-popover text-popover-foreground p-3 shadow-xl animate-scale-in">
             {/* Month / Year Header Navigator */}
             <div className="flex items-center justify-between mb-2.5">
               <button

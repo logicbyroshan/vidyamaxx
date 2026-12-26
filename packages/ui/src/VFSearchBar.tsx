@@ -58,7 +58,7 @@ export function VFSearchBar({
   const isSm = size === 'sm';
   return (
     <div className={cn(
-      "relative flex items-center w-full max-w-sm rounded-[4px] border border-input bg-white hover:border-slate-600 focus-within:border-primary transition-colors duration-150 shadow-xs box-border",
+      "relative flex items-center w-full max-w-sm rounded-[4px] border border-input bg-card hover:border-foreground focus-within:border-primary transition-colors duration-150 shadow-xs box-border",
       isSm ? "h-8" : "h-9",
       className
     )}>
