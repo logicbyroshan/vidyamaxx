@@ -1159,17 +1159,17 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                   className="h-7 w-7 rounded-[4px]"
                   title={isHindi ? 'सब्जेक्ट डिटेल्स एडिट करें' : 'Edit Subject'}
                 >
-                  <Edit2 className="h-3.5 w-3.5 text-muted-foreground" />
+                  <Edit2 className="h-3.5 w-3.5" />
                 </VFButton>
                 <VFButton
                   type="button"
                   size="icon"
-                  variant="outline"
+                  variant="danger"
                   onClick={() => setDeleteSubjectTarget({ code: r.code, name: r.name, mappingId: r.mappingId })}
-                  className="h-7 w-7 rounded-[4px] hover:border-rose-300 hover:bg-rose-50"
+                  className="h-7 w-7 rounded-[4px]"
                   title={isHindi ? 'सब्जेक्ट डिलीट करें' : 'Delete Subject'}
                 >
-                  <Trash2 className="h-3.5 w-3.5 text-rose-700" />
+                  <Trash2 className="h-3.5 w-3.5" />
                 </VFButton>
               </div>
             ),
@@ -1482,7 +1482,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                     size="sm"
                     variant="outline"
                     onClick={handleExport}
-                    className="h-8 px-3 text-xs font-bold bg-white hover:bg-slate-100 border-border text-foreground rounded-[4px]"
+                    className="h-8 px-3 text-xs font-bold rounded-[4px]"
                     leftIcon={<Download className="h-3.5 w-3.5" />}
                   >
                     {isHindi ? 'एक्सपोर्ट' : 'Export'}
@@ -1572,7 +1572,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                   variant="outline"
                   onClick={handleOpenClassDetailsDrawer}
                   className="h-7 px-2.5 text-xs font-bold rounded-[4px]"
-                  leftIcon={<UserCheck className="h-3.5 w-3.5 text-muted-foreground" />}
+                  leftIcon={<UserCheck className="h-3.5 w-3.5" />}
                 >
                   {isHindi ? 'एडिट करें' : 'Edit Class'}
                 </VFButton>
@@ -1654,10 +1654,10 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                                   size="icon"
                                   variant="outline"
                                   onClick={() => handleOpenEditSubject(sub)}
-                                  className="h-7 w-7 rounded-[4px] opacity-80 group-hover:opacity-100 shrink-0"
+                                  className="h-7 w-7 rounded-[4px] shrink-0"
                                   title={isHindi ? 'एडिट करें' : 'Edit Subject'}
                                 >
-                                  <Edit2 className="h-3 w-3 text-muted-foreground" />
+                                  <Edit2 className="h-3 w-3" />
                                 </VFButton>
                               )}
                             </div>
@@ -1777,17 +1777,17 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                           className="h-7 w-7 rounded-[4px]"
                           title={isHindi ? 'माइलस्टोन एडिट करें' : 'Edit Milestone'}
                         >
-                          <Edit2 className="h-3 w-3 text-muted-foreground" />
+                          <Edit2 className="h-3 w-3" />
                         </VFButton>
                         <VFButton
                           type="button"
                           size="icon"
-                          variant="outline"
+                          variant="danger"
                           onClick={() => setDeleteMilestoneTarget({ id: ms.id, title: ms.title })}
-                          className="h-7 w-7 rounded-[4px] hover:border-rose-300 hover:bg-rose-50"
+                          className="h-7 w-7 rounded-[4px]"
                           title={isHindi ? 'माइलस्टोन डिलीट करें' : 'Delete Milestone'}
                         >
-                          <Trash2 className="h-3 w-3 text-rose-700" />
+                          <Trash2 className="h-3 w-3" />
                         </VFButton>
                       </div>
                     )}
@@ -2499,16 +2499,16 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                       <VFButton
                         type="button"
                         size="icon"
-                        variant="outline"
+                        variant="danger"
                         disabled={chapterSave.isPending}
                         onClick={() => {
                           const next = chs.filter((item) => item.id !== ch.id);
                           persistChapters(syllabusTarget, next);
                         }}
-                        className="h-7 w-7 rounded-[4px] hover:border-rose-300 hover:bg-rose-50 shrink-0"
+                        className="h-7 w-7 rounded-[4px] shrink-0"
                         title={isHindi ? 'हटाएँ' : 'Remove'}
                       >
-                        <Trash2 className="h-3.5 w-3.5 text-rose-700" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </VFButton>
                     )}
                   </div>

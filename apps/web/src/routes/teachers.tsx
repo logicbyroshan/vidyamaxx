@@ -1339,12 +1339,12 @@ function StaffPage() {
         <VFButton
           size="icon"
           variant="outline"
-          className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
+          className="h-7 w-7 rounded-[4px]"
           title={isHindi ? 'प्रोफाइल देखें' : 'View Profile'}
           aria-label={isHindi ? 'प्रोफाइल देखें' : 'View Profile'}
           onClick={() => openStaffDrawer(r)}
         >
-          <Eye className="h-3.5 w-3.5 text-slate-600" />
+          <Eye className="h-3.5 w-3.5" />
         </VFButton>
       ),
     },
@@ -1362,7 +1362,7 @@ function StaffPage() {
             <VFButton
               variant="outline"
               size="sm"
-              leftIcon={<Download className="h-3.5 w-3.5 text-slate-600" />}
+              leftIcon={<Download className="h-3.5 w-3.5" />}
               onClick={() => setIsExportModalOpen(true)}
             >
               {t('action.export')}

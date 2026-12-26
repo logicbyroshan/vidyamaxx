@@ -303,19 +303,19 @@ export function VFDataTable<T extends Record<string, any>>({
   const hasToolbar = showSearch || showColumnToggle || Boolean(rightActions) || Boolean(leftActions);
 
   return (
-    <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-border/90 rounded-[4px] shadow-xs overflow-hidden", className)}>
+    <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-border rounded-[4px] shadow-sm overflow-hidden", className)}>
       {/* Unified Table Header Command Toolbar */}
       {hasToolbar && (
-        <div className="p-3 border-b border-border bg-card flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 shrink-0">
+        <div className="p-3 border-b border-border bg-slate-100/90 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 shrink-0">
           {showSearch ? (
             <div className="relative max-w-md flex-1">
-              <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 z-10 text-slate-500 pointer-events-none" />
+              <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 z-10 text-slate-700 pointer-events-none" />
               <input
                 type="text"
                 value={globalFilter}
                 onChange={handleFilterChange}
                 placeholder={filterPlaceholder || "Search records..."}
-                className="w-full pl-9 pr-3.5 h-8 border border-border rounded-[4px] bg-white hover:bg-slate-50 focus:bg-white text-xs focus:border-primary focus:outline-none transition-all text-foreground placeholder:text-slate-400 font-medium"
+                className="w-full pl-9 pr-3.5 h-8 border border-input rounded-[4px] bg-white hover:bg-slate-50 focus:bg-white text-xs focus:border-primary focus:outline-none transition-all text-foreground placeholder:text-slate-500 font-medium"
               />
             </div>
           ) : (
@@ -334,13 +334,13 @@ export function VFDataTable<T extends Record<string, any>>({
                     variant="outline"
                     size="sm"
                     onClick={() => setShowColumnDropdown(!showColumnDropdown)}
-                    leftIcon={<SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />}
+                    leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
                   >
                     Columns ({activeColumns.length}/{columns.length})
                   </VFButton>
                   {showColumnDropdown && (
                     <div className="absolute right-0 mt-1.5 w-56 max-h-72 overflow-y-auto no-scrollbar bg-card border border-border rounded-[4px] shadow-xl z-30 p-1.5 space-y-0.5 animate-scale-in">
-                      <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider px-2 py-1 select-none">
+                      <span className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider px-2 py-1 select-none">
                         Visible Columns
                       </span>
                       {columns.map((c) => {

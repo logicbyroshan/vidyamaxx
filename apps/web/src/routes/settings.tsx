@@ -318,7 +318,7 @@ function SchoolAdministrationPage() {
               size="sm"
               variant="outline"
               className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-700" />}
+              leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-400" />}
             >
               {isHindi ? 'लाइव ऑडिट लॉग्स ↗' : 'Audit Logs ↗'}
             </VFButton>
@@ -328,7 +328,7 @@ function SchoolAdministrationPage() {
               size="sm"
               variant="outline"
               className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-700" />}
+              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-400" />}
             >
               {isHindi ? 'सिक्योरिटी & रोल्स ↗' : 'Security & Roles ↗'}
             </VFButton>
@@ -357,7 +357,7 @@ function SchoolAdministrationPage() {
                 size="sm"
                 variant="outline"
                 onClick={handleCancelBrandingEdit}
-                className="h-8 px-3 text-xs bg-white hover:bg-slate-100 border-border text-foreground rounded-[4px]"
+                className="h-8 px-3 text-xs rounded-[4px]"
                 leftIcon={<X className="h-3.5 w-3.5" />}
               >
                 {t('action.cancel')}
@@ -378,8 +378,8 @@ function SchoolAdministrationPage() {
               size="sm"
               variant="outline"
               onClick={() => setIsEditingBranding(true)}
-              className="h-8 px-3 text-xs font-bold bg-white hover:bg-slate-100 border-border text-foreground rounded-[4px]"
-              leftIcon={<Edit2 className="h-3.5 w-3.5 text-primary" />}
+              className="h-8 px-3 text-xs font-bold rounded-[4px]"
+              leftIcon={<Edit2 className="h-3.5 w-3.5 text-orange-400" />}
             >
               {isHindi ? 'प्रोफाइल एडिट करें' : 'Edit Profile'}
             </VFButton>
@@ -580,7 +580,7 @@ function SchoolAdministrationPage() {
                       setNewCampus(branch);
                       setIsAddCampusModalOpen(true);
                     }}
-                    leftIcon={<Edit2 className="h-3 w-3 text-primary" />}
+                    leftIcon={<Edit2 className="h-3 w-3 text-orange-400" />}
                     className="px-2.5 bg-black/75 hover:bg-black/95 text-white border-white/20 backdrop-blur-xs"
                     title={isHindi ? 'ब्रांच एडिट करें' : 'Edit Branch'}
                   >

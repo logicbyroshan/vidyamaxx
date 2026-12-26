@@ -949,7 +949,7 @@ export function PaperDesigner() {
                                       size="sm"
                                       variant="outline"
                                       className="h-7 px-2 text-[11px] rounded-[4px]"
-                                      leftIcon={<Pencil className="h-3 w-3 text-primary" />}
+                                      leftIcon={<Pencil className="h-3 w-3 text-orange-400" />}
                                       onClick={() => openDiagramPicker(q, true)}
                                     >
                                       {t('Edit Values', 'वैल्यू बदलें')}
@@ -1063,7 +1063,7 @@ export function PaperDesigner() {
                             size="sm"
                             variant="outline"
                             className="h-7 px-2.5 text-xs rounded-[4px]"
-                            leftIcon={<ImagePlus className="h-3.5 w-3.5 text-primary" />}
+                            leftIcon={<ImagePlus className="h-3.5 w-3.5 text-orange-400" />}
                             onClick={() => openDiagramPicker(q, false)}
                           >
                             {q.imageUrl
@@ -1553,8 +1553,8 @@ export function PaperDesigner() {
                       </VFButton>
                       <VFButton
                         size="sm"
-                        variant="outline"
-                        className="h-7 px-2 text-rose-700 border-rose-200 hover:bg-rose-50 rounded-[4px]"
+                        variant="danger"
+                        className="h-7 px-2 rounded-[4px]"
                         onClick={() => setDeletePaperTarget(p)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />

@@ -1165,9 +1165,9 @@ export function PaymentSandboxPanel({
 
                           {canRefund && (
                             <VFButton
-                              variant="outline"
+                              variant="danger"
                               size="sm"
-                              className="rounded-[4px] border-rose-200 text-rose-700 hover:bg-rose-50"
+                              className="rounded-[4px]"
                               disabled={Boolean(busyOrderAction)}
                               onClick={() => openRefundModal(order)}
                               leftIcon={<Undo2 className="h-3.5 w-3.5" />}

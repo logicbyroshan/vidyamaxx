@@ -462,26 +462,16 @@ function ProfilePage() {
                     <VFButton
                       type="button"
                       size="sm"
-                      variant="outline"
+                      variant={lang === 'en' ? 'primary' : 'outline'}
                       onClick={() => handleLanguageChange('en')}
-                      className={cn(
-                        lang === 'en'
-                          ? 'bg-orange-50 border-orange-300 text-orange-800 hover:bg-orange-50 hover:border-orange-300'
-                          : 'bg-white border-border text-muted-foreground hover:bg-slate-50'
-                      )}
                     >
                       English
                     </VFButton>
                     <VFButton
                       type="button"
                       size="sm"
-                      variant="outline"
+                      variant={lang === 'hi' ? 'primary' : 'outline'}
                       onClick={() => handleLanguageChange('hi')}
-                      className={cn(
-                        lang === 'hi'
-                          ? 'bg-orange-50 border-orange-300 text-orange-800 hover:bg-orange-50 hover:border-orange-300'
-                          : 'bg-white border-border text-muted-foreground hover:bg-slate-50'
-                      )}
                     >
                       हिन्दी
                     </VFButton>

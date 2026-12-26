@@ -1084,7 +1084,7 @@ function TasksKanban({ scope }: { scope: string }) {
                             checklist: m.checklist.filter((c) => c.id !== item.id),
                           }))
                         }
-                        className="h-8 w-8 text-slate-400 hover:text-rose-700 shrink-0"
+                        className="h-8 w-8 text-slate-700 hover:text-rose-700 shrink-0"
                         aria-label={tr('Remove item', 'आइटम हटाएं')}
                       >
                         <X className="h-3.5 w-3.5" />
@@ -1205,7 +1205,7 @@ function TasksKanban({ scope }: { scope: string }) {
                                         commentId: entry.id,
                                       })
                                     }
-                                    className="h-8 w-8 text-slate-400 hover:text-rose-700"
+                                    className="h-8 w-8 text-slate-700 hover:text-rose-700"
                                     title={tr('Delete comment', 'हटाएं')}
                                     aria-label={tr('Delete comment', 'हटाएं')}
                                   >
@@ -1292,7 +1292,7 @@ function TasksKanban({ scope }: { scope: string }) {
                           'h-8 px-2.5 rounded-[4px] text-[11px] font-bold',
                           selected
                             ? lbl.chipCls
-                            : 'bg-white text-slate-600 border-border hover:bg-slate-50',
+                            : 'bg-slate-200 text-slate-900 border-slate-400 hover:bg-slate-300',
                         )}
                       >
                         {lang === 'hi' ? lbl.hi : lbl.label}
@@ -1326,9 +1326,9 @@ function TasksKanban({ scope }: { scope: string }) {
                   {tr('Duplicate Card', 'कार्ड की कॉपी बनाएं')}
                 </VFButton>
                 <VFButton
-                  variant="outline"
+                  variant="danger"
                   size="sm"
-                  className="w-full justify-start h-8 rounded-[4px] border-rose-200 text-rose-700 hover:bg-rose-50"
+                  className="w-full justify-start h-8 rounded-[4px]"
                   leftIcon={<Trash2 className="h-3.5 w-3.5" />}
                   disabled={updateMutation.isPending || deleteMutation.isPending}
                   onClick={() => setDeleteTarget(editingTask)}

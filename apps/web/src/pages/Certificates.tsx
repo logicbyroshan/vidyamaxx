@@ -24,7 +24,6 @@ import {
   VFTableHeaderCell,
   VFTableRow,
   VFTabs,
-  cn,
 } from '@vidyafloww/ui';
 import {
   Archive,
@@ -641,8 +640,8 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                           </VFButton>
                           <VFButton
                             size="sm"
-                            variant="outline"
-                            className={cn('h-7 rounded-[4px] text-[10px] font-bold', isRevoked ? 'text-emerald-700' : 'text-destructive')}
+                            variant={isRevoked ? 'success' : 'danger'}
+                            className="h-7 rounded-[4px] text-[10px] font-bold"
                             onClick={() =>
                               setConfirmState({
                                 title: isRevoked ? t('Re-issue Certificate?', 'पुनः जारी करें?') : t('Revoke Certificate?', 'प्रमाणपत्र रद्द करें?'),

@@ -954,7 +954,7 @@ function AdmissionsWorkspace({
                     variant="outline"
                     size="sm"
                     className="h-8 rounded-[4px]"
-                    leftIcon={<LayoutTemplate className="h-3.5 w-3.5 text-slate-600" />}
+                    leftIcon={<LayoutTemplate className="h-3.5 w-3.5" />}
                     onClick={() => setViewMode('designer')}
                   >
                     {t('Design Form', 'फ़ॉर्म डिज़ाइन')}
@@ -963,7 +963,7 @@ function AdmissionsWorkspace({
                     variant="outline"
                     size="sm"
                     className="h-8 rounded-[4px]"
-                    leftIcon={<Share2 className="h-3.5 w-3.5 text-slate-600" />}
+                    leftIcon={<Share2 className="h-3.5 w-3.5" />}
                     onClick={() => setDrawerMode('share')}
                   >
                     {t('Share Form', 'फ़ॉर्म शेयर')}
@@ -972,7 +972,7 @@ function AdmissionsWorkspace({
                     variant="outline"
                     size="sm"
                     className="h-8 rounded-[4px]"
-                    leftIcon={<Printer className="h-3.5 w-3.5 text-slate-600" />}
+                    leftIcon={<Printer className="h-3.5 w-3.5" />}
                     onClick={handlePrintAdmissionForm}
                   >
                     {t('Print Form', 'प्रिंट फ़ॉर्म')}

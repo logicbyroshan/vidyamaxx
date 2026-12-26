@@ -743,15 +743,15 @@ function TimetablePage() {
               <>
                 <Link
                   to="/scheduler"
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-xs font-bold text-foreground transition-colors"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-slate-900 bg-slate-800 hover:bg-slate-950 text-xs font-bold text-white transition-colors shadow-sm"
                 >
-                  <CalendarRange className="h-3.5 w-3.5 text-primary" />
+                  <CalendarRange className="h-3.5 w-3.5 text-orange-400" />
                   <span>{t('nav.scheduler')}</span>
                 </Link>
                 <VFButton
                   variant="outline"
                   size="sm"
-                  leftIcon={<Clock className="h-3.5 w-3.5 text-slate-600" />}
+                  leftIcon={<Clock className="h-3.5 w-3.5" />}
                   onClick={() => setIsConfigurePeriodsOpen(true)}
                 >
                   {t('action.edit') + ' ' + t('timetable.period')}
@@ -759,7 +759,7 @@ function TimetablePage() {
                 <VFButton
                   variant="outline"
                   size="sm"
-                  leftIcon={<SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />}
+                  leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
                   onClick={() => setIsConfigureTimetableOpen(true)}
                 >
                   {t('action.edit') + ' ' + t('nav.timetable')}
@@ -767,11 +767,11 @@ function TimetablePage() {
                 <VFButton
                   variant="outline"
                   size="sm"
-                  leftIcon={<Users className="h-3.5 w-3.5 text-slate-600" />}
+                  leftIcon={<Users className="h-3.5 w-3.5" />}
                   onClick={() => setIsWorkloadDrawerOpen(true)}
                 >
                   {t('nav.teachers')}
-                  <span className="ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 text-slate-700 rounded">
+                  <span className="ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-950 text-white border border-slate-700 rounded">
                     {substitutionsList.length}
                   </span>
                 </VFButton>
@@ -780,7 +780,7 @@ function TimetablePage() {
             <VFButton
               variant="outline"
               size="sm"
-              leftIcon={<Download className="h-3.5 w-3.5 text-slate-600" />}
+              leftIcon={<Download className="h-3.5 w-3.5" />}
               onClick={() => setIsExportModalOpen(true)}
             >
               {t('action.export')}
@@ -1521,9 +1521,9 @@ function TimetablePage() {
                       <VFButton
                         type="button"
                         size="icon"
-                        variant="outline"
+                        variant="danger"
                         onClick={() => setDeleteProxyTarget(sub)}
-                        className="h-7 w-7 rounded-[4px] bg-slate-50 border-slate-200 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 text-slate-500"
+                        className="h-7 w-7 rounded-[4px]"
                         title={tr('Remove proxy appointment', 'प्रॉक्सी नियुक्ति हटाएं')}
                         aria-label={tr('Remove proxy appointment', 'प्रॉक्सी नियुक्ति हटाएं')}
                       >

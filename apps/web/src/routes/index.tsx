@@ -243,7 +243,7 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
                 <span
                   className={cn(
                     'text-[10px] whitespace-nowrap shrink-0',
-                    !item.read ? 'text-orange-700 font-semibold' : 'text-slate-400'
+                    !item.read ? 'text-orange-800 font-semibold' : 'text-slate-600'
                   )}
                 >
                   {formatRelativeTime(item.createdAt || Date.now(), isHindi)}

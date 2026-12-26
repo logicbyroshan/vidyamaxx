@@ -1362,9 +1362,9 @@ function FinanceWorkspace() {
                         {Number(r.due_amount_inr) > 0 && (
                           <VFButton
                             size="sm"
-                            variant="outline"
+                            variant="warning"
                             className="rounded-[4px]"
-                            leftIcon={<AlertTriangle className="h-3 w-3 text-amber-600" />}
+                            leftIcon={<AlertTriangle className="h-3 w-3" />}
                             onClick={() => openAssessFineDrawer(r)}
                           >
                             {t('Late Fine', 'विलंब शुल्क')}
@@ -1480,9 +1480,9 @@ function FinanceWorkspace() {
                         {s.is_active && (
                           <VFButton
                             size="sm"
-                            variant="outline"
+                            variant="danger"
                             className="rounded-[4px]"
-                            leftIcon={<Archive className="h-3 w-3 text-rose-600" />}
+                            leftIcon={<Archive className="h-3 w-3" />}
                             onClick={() => requestArchiveStructure(s)}
                           >
                             {t('Archive', 'संग्रहीत')}
@@ -1797,10 +1797,10 @@ function FinanceWorkspace() {
               {currentInvoice && Number(currentInvoice.due_amount_inr) > 0 && (
                 <VFButton
                   type="button"
-                  variant="outline"
+                  variant="warning"
                   size="sm"
                   className="rounded-[4px]"
-                  leftIcon={<AlertTriangle className="h-3.5 w-3.5 text-amber-600" />}
+                  leftIcon={<AlertTriangle className="h-3.5 w-3.5" />}
                   onClick={() => openAssessFineDrawer(currentInvoice)}
                 >
                   {t('Assess Late Fine', 'विलंब शुल्क लागू करें')}
@@ -2338,14 +2338,14 @@ function FinanceWorkspace() {
                       <VFButton
                         type="button"
                         size="sm"
-                        variant="outline"
+                        variant="danger"
                         className="rounded-[4px] px-2"
                         aria-label={t('Remove head', 'मद हटाएँ')}
                         onClick={() =>
                           setStructCustomHeads((prev) => prev.filter((_, i) => i !== idx))
                         }
                       >
-                        <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </VFButton>
                     </div>
                   </div>

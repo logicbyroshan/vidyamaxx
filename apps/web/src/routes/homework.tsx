@@ -981,20 +981,20 @@ function HomeworkPage() {
                           <VFButton
                             size="icon"
                             variant="outline"
-                            className="h-7 w-7 border-border hover:border-slate-400 rounded-[4px]"
+                            className="h-7 w-7 rounded-[4px]"
                             title={isHindi ? 'होमवर्क देखें' : 'View Homework'}
                             onClick={() => setDetailHW(hw)}
                           >
-                            <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                            <Eye className="h-3.5 w-3.5" />
                           </VFButton>
                           <VFButton
                             size="icon"
-                            variant="outline"
-                            className="h-7 w-7 border-border hover:border-rose-300 hover:bg-rose-50 rounded-[4px]"
+                            variant="danger"
+                            className="h-7 w-7 rounded-[4px]"
                             title={isHindi ? 'होमवर्क हटाएं' : 'Remove Homework'}
                             onClick={() => setDeleteTargetHW(hw)}
                           >
-                            <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                            <Trash2 className="h-3.5 w-3.5" />
                           </VFButton>
                         </div>
                       </VFTableCell>

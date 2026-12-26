@@ -217,7 +217,7 @@ export default function ModuleControl() {
                       onChange={() => toggleModule(item.id)}
                     />
                     {locked ? (
-                      <Lock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      <Lock className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                     ) : (
                       <Icon className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                     )}

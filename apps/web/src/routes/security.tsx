@@ -358,7 +358,7 @@ function SecurityManagementPage() {
             <VFButton
               size="sm"
               variant="outline"
-              className="h-8 px-2.5 text-xs font-bold rounded-[4px] bg-white hover:bg-slate-100 border-border text-foreground"
+              className="h-8 px-2.5 text-xs font-bold rounded-[4px]"
               leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
             >
               {isHindi ? 'सेटिंग्स' : 'Settings'}
@@ -749,9 +749,9 @@ function SecurityManagementPage() {
                 </div>
                 <VFButton
                   size="sm"
-                  variant="outline"
+                  variant="danger"
                   onClick={() => setPendingRevokeId(resp.id)}
-                  className="text-rose-700 border-rose-500/30 hover:bg-rose-500/10 shrink-0"
+                  className="shrink-0"
                 >
                   {tr('Revoke', 'निरस्त करें')}
                 </VFButton>
