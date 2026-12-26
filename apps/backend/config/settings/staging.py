@@ -18,6 +18,7 @@ CSRF_TRUSTED_ORIGINS = parse_csv_env("CSRF_TRUSTED_ORIGINS")  # noqa: F405
 
 SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "true").lower() in ("true", "1", "yes")  # noqa: F405
 SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/$"]
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Avoid shared-root HSTS pinning across *.vidyafloww.com by default in staging
 SECURE_HSTS_INCLUDE_SUBDOMAINS = os.getenv("SECURE_HSTS_INCLUDE_SUBDOMAINS", "false").lower() in ("true", "1", "yes")  # noqa: F405
@@ -32,6 +33,33 @@ CSRF_COOKIE_SECURE = os.getenv(  # noqa: F405
     "CSRF_COOKIE_SECURE",
     "true" if SECURE_SSL_REDIRECT else "false",
 ).lower() in ("true", "1", "yes")
+
+# ─── Ephemeral Single-Node Bootstrap Overrides (Explicit Opt-In Only) ────────
+
+if USE_SQLITE:  # noqa: F405
+    _staging_sqlite_path = os.getenv("VIDYAFLOWW_DEV_SQLITE_PATH", "").strip()  # noqa: F405
+    if not _staging_sqlite_path:
+        raise ImproperlyConfigured(  # noqa: F405
+            "VIDYAFLOWW_DEV_SQLITE_PATH must be set when USE_SQLITE=true in staging."
+        )
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": _staging_sqlite_path,
+        }
+    }
+
+if os.getenv("USE_LOCMEM_CACHE", "false").lower() in ("true", "1", "yes"):  # noqa: F405
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        }
+    }
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
 
 # ─── Sentry Monitoring ────────────────────────────────────────────────────────
 

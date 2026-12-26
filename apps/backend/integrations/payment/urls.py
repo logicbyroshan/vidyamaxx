@@ -4,12 +4,14 @@ from .views import (
     PaymentOrderListCreateView,
     PaymentOrderReconcileView,
     PaymentOrderSimulateView,
+    PaymentProviderStatusView,
     PaymentRazorpayVerifyCheckoutView,
     PaymentReconciliationSummaryView,
     PaymentRefundListCreateView,
 )
 
 urlpatterns = [
+    path("status/", PaymentProviderStatusView.as_view(), name="integrations-payment-status"),
     path("orders/", PaymentOrderListCreateView.as_view(), name="integrations-payment-order"),
     path(
         "orders/<uuid:pk>/simulate/",

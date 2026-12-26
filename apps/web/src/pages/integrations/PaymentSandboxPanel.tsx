@@ -141,9 +141,23 @@ export interface ReconciliationSummaryData {
   discrepancies: PaymentGatewayOrderRecord[];
 }
 
+export interface PaymentProviderReadiness {
+  active_mode: 'razorpay_test_mode' | 'local_sandbox_simulation' | 'unconfigured';
+  is_simulated: boolean;
+  sandbox_enabled: boolean;
+  razorpay_test_mode_enabled: boolean;
+  razorpay_credentials_configured: boolean;
+  razorpay_webhook_secret_configured: boolean;
+  live_keys_blocked: boolean;
+  live_key_rejected?: boolean;
+  environment_blocker: string;
+}
+
 interface OrdersListResponse {
   success: boolean;
   sandbox_mode: boolean;
+  razorpay_test_mode?: boolean;
+  provider_readiness?: PaymentProviderReadiness;
   orders: PaymentGatewayOrderRecord[];
   summary: Omit<ReconciliationSummaryData, 'discrepancies'>;
   available_invoices: PayableInvoiceOption[];
@@ -306,6 +320,7 @@ export function PaymentSandboxPanel({
   const orders = ordersQuery.data?.orders ?? [];
   const refunds = refundsQuery.data?.refunds ?? [];
   const reconSummary = reconciliationQuery.data;
+  const readiness = ordersQuery.data?.provider_readiness;
 
   const selectedInvoice = React.useMemo(
     () => availableInvoices.find((inv) => inv.id === selectedInvoiceId) ?? null,
@@ -684,19 +699,38 @@ export function PaymentSandboxPanel({
       >
         <div className="flex items-start gap-2.5">
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
-          <div>
-            <p className="font-bold text-sky-950">
-              {tr(
-                'Local Sandbox Mode — Simulated Transactions Only (No Real Payments)',
-                'लोकल सैंडबॉक्स मोड — केवल सिम्युलेटेड लेनदेन (कोई वास्तविक भुगतान नहीं)'
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-bold text-sky-950">
+                {tr(
+                  'Local Sandbox Mode — Simulated Transactions Only (No Real Payments)',
+                  'लोकल सैंडबॉक्स मोड — केवल सिम्युलेटेड लेनदेन (कोई वास्तविक भुगतान नहीं)'
+                )}
+              </p>
+              <VFBadge variant={readiness?.is_simulated !== false ? 'info' : 'success'}>
+                {readiness?.active_mode === 'razorpay_test_mode'
+                  ? tr('Razorpay Test Mode Ready', 'Razorpay टेस्ट मोड तैयार')
+                  : readiness?.active_mode === 'unconfigured'
+                  ? tr('Provider Unconfigured', 'प्रदाता अपूर्ण')
+                  : tr('Local Simulation Active', 'लोकल सिमुलेशन सक्रिय')}
+              </VFBadge>
+              {readiness && (
+                <VFBadge variant="outline">
+                  {readiness.razorpay_credentials_configured
+                    ? tr('rzp_test_* Keys Loaded', 'rzp_test_* कुंजी लोड')
+                    : tr('rzp_test_* Keys Unset', 'rzp_test_* कुंजी अनुपलब्ध')}
+                </VFBadge>
               )}
-            </p>
-            <p className="mt-0.5 text-sky-800">
+            </div>
+            <p className="text-sky-800">
               {tr(
                 'All orders, checkout outcomes, reconciliations, and refunds execute deterministically inside VidyaFloww with zero outbound payment gateway network calls.',
                 'सभी ऑर्डर, चेकआउट परिणाम, मिलान और रिफंड बिना किसी बाहरी पेमेंट गेटवे नेटवर्क कॉल के VidyaFloww के भीतर स्थानीय रूप से सिम्युलेट होते हैं।'
               )}
             </p>
+            {readiness?.environment_blocker && (
+              <p className="font-medium text-amber-900">{readiness.environment_blocker}</p>
+            )}
           </div>
         </div>
         <VFButton

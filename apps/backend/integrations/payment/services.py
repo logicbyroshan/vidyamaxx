@@ -1867,3 +1867,75 @@ def process_signed_webhook_refund(
         },
     )
     return refund_record, order, False
+
+
+def get_payment_provider_status() -> Dict[str, Any]:
+    """
+    Return strictly non-secret readiness status for local payment sandbox simulation
+    vs Razorpay Test Mode (rzp_test_*). Never returns key values or webhook secrets.
+    """
+    sb_enabled = bool(getattr(settings, "PAYMENT_SANDBOX_ENABLED", False))
+    rzp_flag = razorpay_test_mode_enabled()
+
+    key_id = (
+        getattr(settings, "RAZORPAY_KEY_ID", None) or os.getenv("RAZORPAY_KEY_ID", "")
+    ).strip()
+    key_secret = (
+        getattr(settings, "RAZORPAY_KEY_SECRET", None)
+        or os.getenv("RAZORPAY_KEY_SECRET", "")
+    ).strip()
+    webhook_secret = (
+        getattr(settings, "RAZORPAY_WEBHOOK_SECRET", None)
+        or os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
+    ).strip()
+
+    live_key_rejected = bool(key_id and not key_id.startswith("rzp_test_"))
+    rzp_creds_valid = bool(key_id.startswith("rzp_test_") and key_secret)
+    rzp_ready = rzp_flag and rzp_creds_valid
+
+    if rzp_ready:
+        active_mode = "razorpay_test_mode"
+        is_simulated = False
+        blocker = (
+            ""
+            if webhook_secret
+            else "RAZORPAY_WEBHOOK_SECRET is unset; webhook signature verification will fail closed (403)."
+        )
+    elif sb_enabled:
+        active_mode = "local_sandbox_simulation"
+        is_simulated = True
+        if live_key_rejected:
+            blocker = (
+                "Non-test Razorpay key prefix detected and rejected; configure rzp_test_* "
+                "with RAZORPAY_TEST_MODE_ENABLED=1 for gateway testing."
+            )
+        elif not rzp_flag:
+            blocker = (
+                "Local deterministic sandbox is active (no outbound gateway calls). "
+                "Set RAZORPAY_TEST_MODE_ENABLED=1 and rzp_test_* credentials for Razorpay Test Mode."
+            )
+        else:
+            blocker = (
+                "RAZORPAY_TEST_MODE_ENABLED=1 is active without valid rzp_test_* RAZORPAY_KEY_ID / "
+                "RAZORPAY_KEY_SECRET; falling back to local sandbox simulation."
+            )
+    else:
+        active_mode = "unconfigured"
+        is_simulated = False
+        blocker = (
+            "Non-test Razorpay key prefix detected and blocked."
+            if live_key_rejected
+            else "Both PAYMENT_SANDBOX_ENABLED and RAZORPAY_TEST_MODE_ENABLED (with rzp_test_* keys) are disabled."
+        )
+
+    return {
+        "active_mode": active_mode,
+        "is_simulated": is_simulated,
+        "sandbox_enabled": sb_enabled,
+        "razorpay_test_mode_enabled": rzp_flag,
+        "razorpay_credentials_configured": rzp_creds_valid,
+        "razorpay_webhook_secret_configured": bool(webhook_secret),
+        "live_keys_blocked": True,
+        "live_key_rejected": live_key_rejected,
+        "environment_blocker": blocker,
+    }

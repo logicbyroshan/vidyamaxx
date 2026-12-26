@@ -79,6 +79,15 @@ interface OrdersListResponse {
   success: boolean;
   sandbox_mode: boolean;
   razorpay_test_mode?: boolean;
+  provider_readiness?: {
+    active_mode: string;
+    is_simulated: boolean;
+    razorpay_test_mode_enabled: boolean;
+    razorpay_credentials_configured: boolean;
+    razorpay_webhook_secret_configured: boolean;
+    live_keys_blocked: boolean;
+    environment_blocker: string;
+  };
   orders: PaymentGatewayOrderRecord[];
   available_invoices: PayableInvoiceOption[];
 }
@@ -224,6 +233,7 @@ export function RazorpayTestCheckoutPanel({
     [ordersQuery.data?.orders]
   );
   const serverTestModeEnabled = Boolean(ordersQuery.data?.razorpay_test_mode);
+  const readiness = ordersQuery.data?.provider_readiness;
 
   const selectedInvoice = React.useMemo(
     () => availableInvoices.find((inv) => inv.id === selectedInvoiceId) ?? null,
@@ -484,27 +494,39 @@ export function RazorpayTestCheckoutPanel({
       >
         <div className="flex items-start gap-2.5">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-          <div>
+          <div className="space-y-1">
             <p className="font-bold">
               {tr(
                 'Razorpay Test Mode (rzp_test_* Only — No Real Money)',
                 'Razorpay टेस्ट मोड (केवल rzp_test_* — कोई वास्तविक धनराशि नहीं)'
               )}
             </p>
-            <p className="mt-0.5 text-emerald-900">
+            <p className="text-emerald-900">
               {tr(
                 'Orders are created against Razorpay Test API with strict rzp_test_* key enforcement. Live keys (rzp_live_*) are rejected by the backend, and checkout completions are verified via HMAC-SHA256 before posting FeeReceipts.',
                 'ऑर्डर सख्त rzp_test_* कुंजी नियम के साथ Razorpay टेस्ट API पर बनाए जाते हैं। लाइव कुंजियाँ (rzp_live_*) बैकएंड द्वारा अस्वीकार की जाती हैं और रसीद जारी करने से पहले HMAC-SHA256 से सत्यापित की जाती हैं।'
               )}
             </p>
+            {readiness && !readiness.razorpay_credentials_configured && readiness.environment_blocker && (
+              <p className="font-medium text-amber-900">{readiness.environment_blocker}</p>
+            )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <VFBadge variant={serverTestModeEnabled ? 'success' : 'warning'}>
-            {serverTestModeEnabled
-              ? tr('Server Test Mode: Enabled', 'सर्वर टेस्ट मोड: सक्रिय')
-              : tr('Server Test Mode: Off (On-Demand)', 'सर्वर टेस्ट मोड: बंद')}
+        <div className="flex flex-wrap items-center gap-2">
+          <VFBadge variant={readiness?.razorpay_credentials_configured && serverTestModeEnabled ? 'success' : 'warning'}>
+            {readiness?.razorpay_credentials_configured && serverTestModeEnabled
+              ? tr('Test Mode + rzp_test_* Ready', 'टेस्ट मोड + rzp_test_* तैयार')
+              : serverTestModeEnabled
+              ? tr('Test Flag On (Keys Unset)', 'टेस्ट फ्लैग सक्रिय (कुंजी अनुपलब्ध)')
+              : tr('Gateway Test Mode Unconfigured', 'गेटवे टेस्ट मोड अपूर्ण')}
           </VFBadge>
+          {readiness && (
+            <VFBadge variant={readiness.razorpay_webhook_secret_configured ? 'success' : 'outline'}>
+              {readiness.razorpay_webhook_secret_configured
+                ? tr('Webhook HMAC Set', 'वेबहुक HMAC सक्रिय')
+                : tr('Webhook HMAC Unset', 'वेबहुक HMAC अनुपलब्ध')}
+            </VFBadge>
+          )}
           <VFButton
             type="button"
             variant="outline"

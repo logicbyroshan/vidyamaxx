@@ -15,31 +15,98 @@ concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  NODE_VERSION: "20"
+  PYTHON_VERSION: "3.13"
+  PNPM_VERSION: "9"
+
 jobs:
-  # ─── Deploy Staging ─────────────────────────────────────────────────────────
-  deploy-staging:
-    name: Deploy to Staging
+  # ─── Staging Readiness Verification (Non-Secret Synthetic Checks) ───────────
+  staging-readiness-verify:
+    name: Staging Readiness Verification
     runs-on: ubuntu-latest
-    environment: staging
-    if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
 
-      # TODO: Add Docker build, push, and deployment steps
-      # Steps will vary based on hosting provider (AWS ECS, GCP Cloud Run, etc.)
-      - name: Placeholder — Deploy Staging
-        run: echo "TODO — Implement staging deployment pipeline"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
 
-  # ─── Deploy Production ──────────────────────────────────────────────────────
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "pnpm"
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Web type-check
+        run: pnpm --filter @vidyafloww/web type-check
+
+      - name: Web unit tests
+        run: pnpm --filter @vidyafloww/web test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Poetry
+        run: pip install poetry==1.8.0
+
+      - name: Install backend dependencies
+        run: poetry install
+        working-directory: apps/backend
+
+      - name: Check Django migrations drift
+        run: poetry run python manage.py makemigrations --check --dry-run
+        working-directory: apps/backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.testing
+
+      - name: Run Django staging deploy check (synthetic non-secret env)
+        run: poetry run python manage.py check --deploy --settings=config.settings.staging
+        working-directory: apps/backend
+        env:
+          DJANGO_SECRET_KEY: synthetic-ci-staging-readiness-key-0123456789
+          USE_SQLITE: "true"
+          DJANGO_ALLOWED_HOSTS: staging.local
+          CORS_ALLOWED_ORIGINS: https://staging.local
+          CSRF_TRUSTED_ORIGINS: https://staging.local
+
+      - name: Run staging readiness pytest suite
+        run: >
+          poetry run pytest
+          tests/test_staging_https_and_backup_readiness.py
+          tests/test_staging_payment_and_notifications_fixes.py
+          tests/test_browser_acceptance_fixture.py
+        working-directory: apps/backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.testing
+
+  # ─── Deploy Staging (Unprovisioned — Disabled) ─────────────────────────────
+  deploy-staging:
+    name: Deploy to Staging (Unprovisioned)
+    runs-on: ubuntu-latest
+    environment: staging
+    needs: staging-readiness-verify
+    # Disabled: no cloud staging target, container registry, or deployment credentials are provisioned.
+    if: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unprovisioned — Staging cloud deploy disabled
+        run: echo "Staging cloud deployment target is not provisioned."
+
+  # ─── Deploy Production (Unprovisioned — Disabled) ──────────────────────────
   deploy-production:
-    name: Deploy to Production
+    name: Deploy to Production (Unprovisioned)
     runs-on: ubuntu-latest
     environment: production
     needs: deploy-staging
-    if: github.event.inputs.environment == 'production'
+    # Disabled: no cloud production target, container registry, or deployment credentials are provisioned.
+    if: false
     steps:
       - uses: actions/checkout@v4
 
-      # TODO: Add production deployment steps
-      - name: Placeholder — Deploy Production
-        run: echo "TODO — Implement production deployment pipeline"
+      - name: Unprovisioned — Production cloud deploy disabled
+        run: echo "Production cloud deployment target is not provisioned."

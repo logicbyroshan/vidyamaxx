@@ -500,3 +500,68 @@ def get_secure_download_info(stored_file: StoredFile) -> dict:
         "mode": "stream",
         "path": f"/api/v1/storage/files/{stored_file.id}/download/",
     }
+
+
+def get_storage_and_scan_status() -> dict:
+    """
+    Report non-secret storage backend and ClamAV malware scanner readiness.
+    Explicitly labels local heuristic scanning vs real ClamAV daemon vs private S3.
+    """
+    clamd_host = os.getenv("CLAMD_HOST", "").strip()
+    clamd_configured = bool(clamd_host)
+    clamd_reachable = False
+    clamd_blocker = (
+        "CLAMD_HOST is not configured; malware screening uses local deterministic "
+        "EICAR and executable/script signature checks only (simulated ClamAV fallback)."
+    )
+
+    if clamd_configured:
+        try:
+            clamd_port = int(os.getenv("CLAMD_PORT", "3310"))
+        except ValueError:
+            clamd_port = 3310
+        try:
+            with socket.create_connection((clamd_host, clamd_port), timeout=2.0) as sock:
+                sock.settimeout(2.0)
+                sock.sendall(b"zPING\0")
+                pong = sock.recv(64)
+                clamd_reachable = b"PONG" in pong
+            clamd_blocker = (
+                ""
+                if clamd_reachable
+                else f"Configured ClamAV daemon at port {clamd_port} did not return PONG; uploads fail closed to PENDING."
+            )
+        except OSError as exc:
+            clamd_reachable = False
+            clamd_blocker = (
+                f"Configured ClamAV daemon is unreachable ({type(exc).__name__}); uploads fail closed to PENDING."
+            )
+
+    bucket_configured = bool((getattr(settings, "AWS_STORAGE_BUCKET_NAME", "") or os.getenv("AWS_STORAGE_BUCKET_NAME", "")).strip())
+    s3_active = bool(bucket_configured and not settings.DEBUG and hasattr(default_storage, "bucket"))
+    storage_blocker = (
+        ""
+        if s3_active
+        else (
+            "S3 bucket configured, awaiting non-DEBUG S3 storage backend initialization."
+            if bucket_configured
+            else "AWS_STORAGE_BUCKET_NAME is not configured; protected files stream locally via RBAC FileDownloadView."
+        )
+    )
+
+    return {
+        "scan_mode": "clamav_daemon" if clamd_configured else "local_heuristic_simulation",
+        "is_simulated_scanner": not clamd_configured,
+        "clamav_configured": clamd_configured,
+        "clamav_reachable": clamd_reachable,
+        "clamav_blocker": clamd_blocker,
+        "storage_mode": "s3_presigned_private" if s3_active else "local_rbac_stream",
+        "s3_private_storage_configured": bucket_configured,
+        "s3_private_storage_active": s3_active,
+        "storage_blocker": storage_blocker,
+        "quarantine_enforced": True,
+        "private_download_headers": [
+            "Cache-Control: private, no-store",
+            "X-Content-Type-Options: nosniff",
+        ],
+    }

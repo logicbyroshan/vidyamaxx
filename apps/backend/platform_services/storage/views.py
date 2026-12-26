@@ -23,6 +23,7 @@ from .models import StoredFile
 from .services import (
     FileQuarantinedError,
     get_secure_download_info,
+    get_storage_and_scan_status,
     purge_quarantined_file,
     quarantined_response_payload,
     raise_storage_validation_error,
@@ -358,3 +359,18 @@ class StorageQuarantineView(APIView):
             message="Invalid quarantine action. Expected 'release' or 'purge'.",
             code="VALIDATION_ERROR",
         )
+
+
+class StorageReadinessStatusView(APIView):
+    """
+    Returns non-secret storage backend and ClamAV malware-scanner readiness.
+    Restricted to authenticated institutional staff and administrators.
+    """
+
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+    serializer_class = StoredFileSerializer
+
+    def get(self, request):
+        resolve_user_tenant_context(request, require_school=True)
+        payload = get_storage_and_scan_status()
+        return Response({"success": True, **payload, "data": payload})
