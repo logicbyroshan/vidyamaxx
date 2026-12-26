@@ -6,7 +6,7 @@ import * as SelectPrimitive from '@radix-ui/react-select';
 
 // Helper component for form labels
 export const VFFormLabel = ({ children, htmlFor, className, required }: { children: React.ReactNode; htmlFor?: string; className?: string; required?: boolean }) => (
-  <label htmlFor={htmlFor} className={cn("block text-xs font-bold text-slate-700 tracking-wide mb-1.5 select-none", className)}>
+  <label htmlFor={htmlFor} className={cn("block text-xs font-bold text-slate-800 tracking-wide mb-1.5 select-none", className)}>
     {children}
     {required && <span className="text-destructive ml-1">*</span>}
   </label>
@@ -53,7 +53,7 @@ export const VFInput = React.forwardRef<HTMLInputElement, VFInputProps>(
             type={type}
             ref={ref}
             className={cn(
-              "flex h-9 w-full rounded-[4px] border border-border bg-white px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
+              "flex h-9 w-full rounded-[4px] border border-input bg-white px-3 py-1.5 text-sm text-foreground placeholder:text-slate-500 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
               leftIcon && "pl-9",
               rightIcon && "pr-9",
               error && "border-destructive focus-visible:border-destructive",
@@ -95,7 +95,7 @@ export const VFTextarea = React.forwardRef<HTMLTextAreaElement, VFTextareaProps>
           id={inputId}
           ref={ref}
           className={cn(
-            "flex min-h-[56px] w-full rounded-[4px] border border-border bg-white px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
+            "flex min-h-[56px] w-full rounded-[4px] border border-input bg-white px-3 py-2 text-sm text-foreground placeholder:text-slate-500 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
             error && "border-destructive focus-visible:border-destructive",
             className
           )}
@@ -212,7 +212,7 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
           <SelectPrimitive.Trigger
             id={selectId}
             className={cn(
-              "flex w-full items-center justify-between rounded-[4px] border border-border bg-white text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:bg-slate-50 hover:border-slate-300 data-[state=open]:border-primary shadow-xs box-border",
+              "flex w-full items-center justify-between rounded-[4px] border border-input bg-white text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:bg-slate-50 hover:border-slate-600 data-[state=open]:border-primary shadow-xs box-border",
               computedSize === 'sm' ? "h-8 min-h-0 px-2.5 text-xs leading-none" : computedSize === 'lg' ? "h-10 min-h-0 px-3.5 text-base leading-none" : "h-9 min-h-0 px-3 text-sm leading-none",
               error && "border-destructive",
               disabled && "opacity-50 cursor-not-allowed",

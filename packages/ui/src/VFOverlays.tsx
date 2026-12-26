@@ -51,13 +51,13 @@ export function VFDialog({
                   exit={{ opacity: 0, scale: 0.95, y: 4 }}
                   transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
                   className={cn(
-                    "pointer-events-auto w-full max-w-lg bg-card border border-border/70 rounded-[4px] shadow-xl overflow-hidden flex flex-col max-h-[88vh] outline-none",
+                    "pointer-events-auto w-full max-w-lg bg-card border border-border rounded-[4px] shadow-2xl overflow-hidden flex flex-col max-h-[88vh] outline-none",
                     className
                   )}
                 >
                   {/* Header */}
                   {!hideHeader && (title || description) && (
-                    <div className="flex items-start justify-between p-4 border-b border-border/50">
+                    <div className="flex items-start justify-between p-4 border-b border-border bg-slate-100">
                       <div className="space-y-0.5">
                         {title && (
                           <DialogPrimitive.Title className="text-sm font-black text-foreground leading-tight tracking-tight">
@@ -91,7 +91,7 @@ export function VFDialog({
 
                   {/* Footer */}
                   {footerActions && (
-                    <div className="flex items-center justify-end gap-2 p-4 border-t border-border/50 bg-muted/15">
+                    <div className="flex items-center justify-end gap-2 p-4 border-t border-border bg-slate-100">
                       {footerActions}
                     </div>
                   )}
@@ -224,7 +224,7 @@ export function VFDrawer({
 
                   {/* Visible Header (if not hidden) */}
                   {!hideHeader && (
-                    <div className="flex items-center justify-between p-4 border-b border-border bg-card shrink-0">
+                    <div className="flex items-center justify-between p-4 border-b border-border bg-slate-100 shrink-0">
                       <div className="space-y-0.5 min-w-0 flex-1 pr-3">
                         <DialogPrimitive.Title className="text-base font-black text-foreground leading-tight tracking-tight truncate">
                           {title}
@@ -260,7 +260,7 @@ export function VFDrawer({
 
                   {/* Footer */}
                   {footerActions && (
-                    <div className="flex items-center justify-between gap-3 p-4 border-t border-border bg-card shrink-0">
+                    <div className="flex items-center justify-between gap-3 p-4 border-t border-border bg-slate-100 shrink-0">
                       {footerActions}
                     </div>
                   )}

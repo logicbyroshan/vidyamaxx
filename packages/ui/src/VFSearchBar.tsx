@@ -58,11 +58,11 @@ export function VFSearchBar({
   const isSm = size === 'sm';
   return (
     <div className={cn(
-      "relative flex items-center w-full max-w-sm rounded-[4px] border border-border bg-white hover:border-slate-300 focus-within:border-primary transition-colors duration-150 shadow-xs box-border",
+      "relative flex items-center w-full max-w-sm rounded-[4px] border border-input bg-white hover:border-slate-600 focus-within:border-primary transition-colors duration-150 shadow-xs box-border",
       isSm ? "h-8" : "h-9",
       className
     )}>
-      <div className={cn("absolute text-slate-500 pointer-events-none flex items-center", isSm ? "left-2.5" : "left-3")}>
+      <div className={cn("absolute text-slate-600 pointer-events-none flex items-center", isSm ? "left-2.5" : "left-3")}>
         <svg className={cn(isSm ? "h-3.5 w-3.5" : "h-4 w-4")} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
@@ -74,7 +74,7 @@ export function VFSearchBar({
         onChange={handleChange}
         placeholder={placeholder}
         className={cn(
-          "w-full h-full bg-transparent border-0 outline-none placeholder:text-muted-foreground/70 text-foreground font-medium",
+          "w-full h-full bg-transparent border-0 outline-none placeholder:text-slate-500 text-foreground font-medium",
           isSm ? "pl-8 pr-8 text-xs" : "pl-9 pr-10 text-sm"
         )}
         {...props}

@@ -235,7 +235,7 @@ export function Sidebar() {
       }}
     >
       {/* Keep the logo aligned with the main header in both sidebar states. */}
-      <div className="flex h-[72px] items-center justify-start px-3 border-b border-border bg-card relative shrink-0 overflow-hidden">
+      <div className="flex h-[72px] items-center justify-start px-3 border-b border-border bg-slate-100 relative shrink-0 overflow-hidden">
         {/* Logo: strictly centered at x = 28px in both states (zero horizontal jump) */}
         <div className="h-8 w-8 min-w-[32px] shrink-0 flex items-center justify-center overflow-hidden">
           <img src="/logo.png" alt="VidyaFlow Logo" className="h-8 w-8 object-contain" />
@@ -285,15 +285,15 @@ export function Sidebar() {
                     className={cn(
                       'flex items-center w-full h-8 px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
                       isActive
-                        ? 'bg-orange-50 border-orange-200 text-orange-700 font-bold shadow-xs'
-                        : 'border-transparent text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
+                        ? 'bg-orange-100 border-orange-400 text-orange-900 font-bold shadow-xs'
+                        : 'border-transparent text-slate-700 hover:bg-slate-200/80 hover:text-slate-950 font-medium'
                     )}
                   >
                     {/* Icon: always visible, fixed 18px, 19px from left & right in collapsed mode */}
                     <Icon
                       className={cn(
                         'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
-                        isActive ? 'text-orange-600' : 'text-slate-500'
+                        isActive ? 'text-orange-700' : 'text-slate-600'
                       )}
                     />
 
@@ -318,20 +318,20 @@ export function Sidebar() {
       </div>
 
       {/* ── BOTTOM USER PROFILE CARD ── p-3 (12px) on all 4 sides keeps 32px avatar dead-center */}
-      <div className="border-t border-border bg-card shrink-0 p-3">
+      <div className="border-t border-border bg-slate-100 shrink-0 p-3">
         <Link
           to="/profile"
           className={cn(
             'flex items-center h-8 w-full justify-start overflow-hidden rounded-[4px] cursor-pointer transition-colors duration-200 border',
             location.pathname === '/profile'
-              ? 'bg-orange-50 border-orange-200'
-              : 'border-transparent hover:bg-slate-100/80'
+              ? 'bg-orange-100 border-orange-400'
+              : 'border-transparent hover:bg-slate-200/80'
           )}
           title={`${displayName} (${roleLabel})`}
         >
           {/* Avatar: strictly 32px, centered when collapsed without jumping */}
           <div className="h-8 w-8 min-w-[32px] max-w-[32px] shrink-0 flex items-center justify-center">
-            <VFAvatar fallback={displayName} size="sm" className="h-8 w-8 text-xs font-bold rounded-[4px] bg-orange-50 text-orange-700 border border-orange-200" />
+            <VFAvatar fallback={displayName} size="sm" className="h-8 w-8 text-xs font-bold rounded-[4px] bg-orange-100 text-orange-800 border border-orange-400" />
           </div>
 
           {/* User info: fades and collapses smoothly */}

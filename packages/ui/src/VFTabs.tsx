@@ -59,7 +59,7 @@ export function VFTabs({
       <div
         role="tablist"
         className={cn(
-          "inline-flex h-8 max-w-full box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-100 p-0.5 overflow-x-auto no-scrollbar shrink-0",
+          "inline-flex h-8 max-w-full box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-200 p-0.5 overflow-x-auto no-scrollbar shrink-0",
           !hasContent && !rightActions && className
         )}
         {...(!hasContent && !rightActions ? props : {})}
@@ -78,8 +78,8 @@ export function VFTabs({
               className={cn(
                 "inline-flex h-full items-center gap-1.5 rounded-[3px] px-3 text-xs font-bold leading-none transition-colors outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
                 isActive
-                  ? "bg-white text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "bg-white text-slate-950 border border-border shadow-xs"
+                  : "text-slate-700 hover:text-slate-950 border border-transparent",
                 item.disabled && "opacity-40 cursor-not-allowed"
               )}
             >
@@ -123,7 +123,7 @@ export function VFTabs({
     return (
       <div className={cn("flex flex-col w-full bg-background", className)} {...props}>
         {/* Top Sub-Navigation Header - Clean open tabs without outer enclosing box */}
-        <div className="w-full border-b border-border bg-card px-4 flex items-center justify-between shrink-0 sticky top-0 z-20 h-[46px]">
+        <div className="w-full border-b border-border bg-white px-4 flex items-center justify-between shrink-0 sticky top-0 z-20 h-[46px] shadow-2xs">
           <div
             className="flex items-center gap-6 max-w-full overflow-x-auto no-scrollbar h-full"
             role="tablist"

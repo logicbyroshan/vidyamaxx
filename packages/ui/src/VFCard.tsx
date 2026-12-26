@@ -44,7 +44,7 @@ export function VFCard({
   return (
     <div
       className={cn(
-        "rounded-[4px] border border-border bg-card text-card-foreground shadow-xs transition-all duration-200 relative overflow-hidden flex flex-col group/vfcard hover:border-slate-300",
+        "rounded-[4px] border border-border bg-card text-card-foreground shadow-sm transition-all duration-200 relative overflow-hidden flex flex-col group/vfcard hover:border-slate-500",
         className
       )}
       {...props}
@@ -62,7 +62,7 @@ export function VFCard({
 
       {(title || description || actions) && (
         <div className={cn(
-          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border-b border-border shrink-0 bg-card",
+          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border-b border-border shrink-0 bg-slate-100/95",
           headerBgClassName,
           headerClassName
         )}>
@@ -92,7 +92,7 @@ export function VFCard({
 }
 
 export function VFCardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center justify-between px-3.5 py-2.5 border-b border-border", className)} {...props} />;
+  return <div className={cn("flex items-center justify-between px-3.5 py-2.5 border-b border-border bg-slate-100/95", className)} {...props} />;
 }
 
 export function VFCardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
@@ -112,5 +112,5 @@ export function VFCardContent({ className, ...props }: React.HTMLAttributes<HTML
 }
 
 export function VFCardFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center gap-2 px-3.5 py-2.5 border-t border-border bg-muted/20", className)} {...props} />;
+  return <div className={cn("flex items-center gap-2 px-3.5 py-2.5 border-t border-border bg-slate-100/80", className)} {...props} />;
 }
