@@ -7,14 +7,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/90 shadow-xs",
-        outline: "border-input bg-white text-slate-900 hover:bg-slate-100 hover:border-slate-600 shadow-xs",
-        ghost: "hover:bg-slate-200/80 text-slate-700 hover:text-slate-950 border-transparent",
+        primary: "bg-primary text-primary-foreground border-orange-950/30 hover:bg-orange-800 shadow-sm",
+        secondary: "bg-secondary text-secondary-foreground border-cyan-950/30 hover:bg-cyan-900 shadow-sm",
+        outline: "border-slate-900 bg-slate-800 text-white hover:bg-slate-950 hover:border-slate-950 shadow-sm",
+        ghost: "bg-slate-200/80 hover:bg-slate-300 text-slate-900 hover:text-slate-950 border-slate-300",
         link: "text-primary underline-offset-4 hover:underline bg-transparent p-0 h-auto border-none",
-        danger: "bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-xs",
-        success: "bg-success text-success-foreground hover:bg-success/90 shadow-xs",
-        warning: "bg-warning text-warning-foreground hover:bg-warning/90 shadow-xs",
+        danger: "bg-destructive text-destructive-foreground border-red-950/30 hover:bg-red-800 shadow-sm",
+        success: "bg-success text-success-foreground border-emerald-950/30 hover:bg-emerald-800 shadow-sm",
+        warning: "bg-warning text-warning-foreground border-amber-950/30 hover:bg-amber-800 shadow-sm",
       },
       size: {
         sm: "h-8 px-3 text-xs font-bold rounded-[4px] gap-1.5",

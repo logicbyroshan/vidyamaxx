@@ -121,88 +121,88 @@ export const SHORTCUT_ACCENT_STYLES: Record<
   ShortcutAccent,
   {
     glow: string;
-    cardHover: string;
+    card: string;
     plate: string;
     icon: string;
     titleHover: string;
   }
 > = {
   blue: {
-    glow: 'rgba(59, 130, 246, 0.12)',
-    cardHover: 'hover:border-blue-300',
-    plate: 'bg-gradient-to-b from-blue-50 to-blue-100/60 border-blue-200/90 group-hover/shortcut:border-blue-300 group-hover/shortcut:bg-blue-100/80 shadow-xs',
-    icon: 'text-blue-600 group-hover/shortcut:text-blue-700',
-    titleHover: 'group-hover/shortcut:text-blue-700',
+    glow: 'rgba(29, 78, 216, 0.14)',
+    card: 'bg-gradient-to-b from-blue-50 to-blue-100 border-blue-300 hover:border-blue-600 hover:to-blue-200/80',
+    plate: 'bg-blue-700 border-blue-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-blue-900',
   },
   emerald: {
-    glow: 'rgba(16, 185, 129, 0.12)',
-    cardHover: 'hover:border-emerald-300',
-    plate: 'bg-gradient-to-b from-emerald-50 to-emerald-100/60 border-emerald-200/90 group-hover/shortcut:border-emerald-300 group-hover/shortcut:bg-emerald-100/80 shadow-xs',
-    icon: 'text-emerald-600 group-hover/shortcut:text-emerald-700',
-    titleHover: 'group-hover/shortcut:text-emerald-700',
+    glow: 'rgba(4, 120, 87, 0.14)',
+    card: 'bg-gradient-to-b from-emerald-50 to-emerald-100 border-emerald-300 hover:border-emerald-600 hover:to-emerald-200/80',
+    plate: 'bg-emerald-700 border-emerald-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-emerald-900',
   },
   violet: {
-    glow: 'rgba(139, 92, 246, 0.12)',
-    cardHover: 'hover:border-violet-300',
-    plate: 'bg-gradient-to-b from-violet-50 to-violet-100/60 border-violet-200/90 group-hover/shortcut:border-violet-300 group-hover/shortcut:bg-violet-100/80 shadow-xs',
-    icon: 'text-violet-600 group-hover/shortcut:text-violet-700',
-    titleHover: 'group-hover/shortcut:text-violet-700',
+    glow: 'rgba(109, 40, 217, 0.14)',
+    card: 'bg-gradient-to-b from-violet-50 to-violet-100 border-violet-300 hover:border-violet-600 hover:to-violet-200/80',
+    plate: 'bg-violet-700 border-violet-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-violet-900',
   },
   cyan: {
-    glow: 'rgba(6, 182, 212, 0.12)',
-    cardHover: 'hover:border-cyan-300',
-    plate: 'bg-gradient-to-b from-cyan-50 to-cyan-100/60 border-cyan-200/90 group-hover/shortcut:border-cyan-300 group-hover/shortcut:bg-cyan-100/80 shadow-xs',
-    icon: 'text-cyan-600 group-hover/shortcut:text-cyan-700',
-    titleHover: 'group-hover/shortcut:text-cyan-700',
+    glow: 'rgba(14, 116, 144, 0.14)',
+    card: 'bg-gradient-to-b from-cyan-50 to-cyan-100 border-cyan-300 hover:border-cyan-600 hover:to-cyan-200/80',
+    plate: 'bg-cyan-700 border-cyan-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-cyan-900',
   },
   amber: {
-    glow: 'rgba(245, 158, 11, 0.12)',
-    cardHover: 'hover:border-amber-300',
-    plate: 'bg-gradient-to-b from-amber-50 to-amber-100/60 border-amber-200/90 group-hover/shortcut:border-amber-300 group-hover/shortcut:bg-amber-100/80 shadow-xs',
-    icon: 'text-amber-600 group-hover/shortcut:text-amber-700',
-    titleHover: 'group-hover/shortcut:text-amber-700',
+    glow: 'rgba(180, 83, 9, 0.14)',
+    card: 'bg-gradient-to-b from-amber-50 to-amber-100 border-amber-300 hover:border-amber-600 hover:to-amber-200/80',
+    plate: 'bg-amber-700 border-amber-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-amber-950',
   },
   indigo: {
-    glow: 'rgba(99, 102, 241, 0.12)',
-    cardHover: 'hover:border-indigo-300',
-    plate: 'bg-gradient-to-b from-indigo-50 to-indigo-100/60 border-indigo-200/90 group-hover/shortcut:border-indigo-300 group-hover/shortcut:bg-indigo-100/80 shadow-xs',
-    icon: 'text-indigo-600 group-hover/shortcut:text-indigo-700',
-    titleHover: 'group-hover/shortcut:text-indigo-700',
+    glow: 'rgba(67, 56, 202, 0.14)',
+    card: 'bg-gradient-to-b from-indigo-50 to-indigo-100 border-indigo-300 hover:border-indigo-600 hover:to-indigo-200/80',
+    plate: 'bg-indigo-700 border-indigo-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-indigo-900',
   },
   pink: {
-    glow: 'rgba(236, 72, 153, 0.12)',
-    cardHover: 'hover:border-pink-300',
-    plate: 'bg-gradient-to-b from-pink-50 to-pink-100/60 border-pink-200/90 group-hover/shortcut:border-pink-300 group-hover/shortcut:bg-pink-100/80 shadow-xs',
-    icon: 'text-pink-600 group-hover/shortcut:text-pink-700',
-    titleHover: 'group-hover/shortcut:text-pink-700',
+    glow: 'rgba(190, 24, 93, 0.14)',
+    card: 'bg-gradient-to-b from-pink-50 to-pink-100 border-pink-300 hover:border-pink-600 hover:to-pink-200/80',
+    plate: 'bg-pink-700 border-pink-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-pink-900',
   },
   teal: {
-    glow: 'rgba(20, 184, 166, 0.12)',
-    cardHover: 'hover:border-teal-300',
-    plate: 'bg-gradient-to-b from-teal-50 to-teal-100/60 border-teal-200/90 group-hover/shortcut:border-teal-300 group-hover/shortcut:bg-teal-100/80 shadow-xs',
-    icon: 'text-teal-600 group-hover/shortcut:text-teal-700',
-    titleHover: 'group-hover/shortcut:text-teal-700',
+    glow: 'rgba(15, 118, 110, 0.14)',
+    card: 'bg-gradient-to-b from-teal-50 to-teal-100 border-teal-300 hover:border-teal-600 hover:to-teal-200/80',
+    plate: 'bg-teal-700 border-teal-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-teal-900',
   },
   rose: {
-    glow: 'rgba(244, 63, 94, 0.12)',
-    cardHover: 'hover:border-rose-300',
-    plate: 'bg-gradient-to-b from-rose-50 to-rose-100/60 border-rose-200/90 group-hover/shortcut:border-rose-300 group-hover/shortcut:bg-rose-100/80 shadow-xs',
-    icon: 'text-rose-600 group-hover/shortcut:text-rose-700',
-    titleHover: 'group-hover/shortcut:text-rose-700',
+    glow: 'rgba(190, 18, 60, 0.14)',
+    card: 'bg-gradient-to-b from-rose-50 to-rose-100 border-rose-300 hover:border-rose-600 hover:to-rose-200/80',
+    plate: 'bg-rose-700 border-rose-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-rose-900',
   },
   sky: {
-    glow: 'rgba(14, 165, 233, 0.12)',
-    cardHover: 'hover:border-sky-300',
-    plate: 'bg-gradient-to-b from-sky-50 to-sky-100/60 border-sky-200/90 group-hover/shortcut:border-sky-300 group-hover/shortcut:bg-sky-100/80 shadow-xs',
-    icon: 'text-sky-600 group-hover/shortcut:text-sky-700',
-    titleHover: 'group-hover/shortcut:text-sky-700',
+    glow: 'rgba(3, 105, 161, 0.14)',
+    card: 'bg-gradient-to-b from-sky-50 to-sky-100 border-sky-300 hover:border-sky-600 hover:to-sky-200/80',
+    plate: 'bg-sky-700 border-sky-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-sky-900',
   },
   orange: {
-    glow: 'rgba(249, 115, 22, 0.12)',
-    cardHover: 'hover:border-orange-300',
-    plate: 'bg-gradient-to-b from-orange-50 to-orange-100/60 border-orange-200/90 group-hover/shortcut:border-orange-300 group-hover/shortcut:bg-orange-100/80 shadow-xs',
-    icon: 'text-orange-600 group-hover/shortcut:text-orange-700',
-    titleHover: 'group-hover/shortcut:text-orange-700',
+    glow: 'rgba(194, 65, 12, 0.14)',
+    card: 'bg-gradient-to-b from-orange-50 to-orange-100 border-orange-300 hover:border-orange-600 hover:to-orange-200/80',
+    plate: 'bg-orange-700 border-orange-900 shadow-xs',
+    icon: 'text-white',
+    titleHover: 'group-hover/shortcut:text-orange-950',
   },
 };
 
@@ -275,7 +275,7 @@ export function QuickActionsCard({
       actions={
         isDashboardRouteAccessible('/shortcuts', access) ? (
           <Link to="/shortcuts" aria-label={t('action.edit')} title={t('action.edit')}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-border hover:bg-muted">
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-slate-900 bg-slate-800 text-white hover:bg-slate-950 shadow-xs">
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </Link>
         ) : undefined
@@ -290,12 +290,12 @@ export function QuickActionsCard({
               key={action.id}
               to={action.route}
               className={cn(
-                'relative overflow-hidden py-2.5 px-2 rounded-[4px] border border-border bg-white hover:bg-slate-50/90 transition-all duration-200 flex flex-col items-center justify-center gap-1.5 text-center group/shortcut shadow-xs hover:shadow-sm cursor-pointer',
-                style.cardHover
+                'relative overflow-hidden py-2.5 px-2 rounded-[4px] border transition-all duration-200 flex flex-col items-center justify-center gap-1.5 text-center group/shortcut shadow-sm cursor-pointer',
+                style.card
               )}
             >
               <div
-                className="absolute inset-0 pointer-events-none transition-opacity duration-300 opacity-35 group-hover/shortcut:opacity-80"
+                className="absolute inset-0 pointer-events-none transition-opacity duration-300 opacity-50 group-hover/shortcut:opacity-90"
                 style={{
                   background: `radial-gradient(circle at 50% 38%, ${style.glow} 0%, rgba(255, 255, 255, 0) 68%)`,
                 }}
@@ -306,9 +306,9 @@ export function QuickActionsCard({
                   style.plate
                 )}
               >
-                <Icon className={cn('w-4 h-4 transition-colors shrink-0', style.icon)} strokeWidth={2} />
+                <Icon className={cn('w-4 h-4 transition-colors shrink-0', style.icon)} strokeWidth={2.2} />
               </div>
-              <p className={cn('relative z-1 w-full text-[11px] font-bold text-foreground transition-colors leading-tight truncate px-0.5', style.titleHover)}>
+              <p className={cn('relative z-1 w-full text-[11px] font-bold text-slate-900 transition-colors leading-tight truncate px-0.5', style.titleHover)}>
                 {t(action.labelKey)}
               </p>
             </Link>

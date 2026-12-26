@@ -13,15 +13,26 @@ export interface VFStatCardProps extends React.HTMLAttributes<HTMLDivElement> {
   showTopBar?: boolean;
 }
 
+const ACCENT_CARD_STYLES: Record<string, string> = {
+  blue: "bg-gradient-to-br from-white via-blue-50 to-blue-100/90 border-blue-400 hover:border-blue-600",
+  emerald: "bg-gradient-to-br from-white via-emerald-50 to-emerald-100/90 border-emerald-400 hover:border-emerald-600",
+  amber: "bg-gradient-to-br from-white via-amber-50 to-amber-100/90 border-amber-400 hover:border-amber-600",
+  purple: "bg-gradient-to-br from-white via-purple-50 to-purple-100/90 border-purple-400 hover:border-purple-600",
+  rose: "bg-gradient-to-br from-white via-rose-50 to-rose-100/90 border-rose-400 hover:border-rose-600",
+  cyan: "bg-gradient-to-br from-white via-cyan-50 to-cyan-100/90 border-cyan-400 hover:border-cyan-600",
+  indigo: "bg-gradient-to-br from-white via-indigo-50 to-indigo-100/90 border-indigo-400 hover:border-indigo-600",
+  primary: "bg-gradient-to-br from-white via-orange-50 to-orange-100/90 border-orange-400 hover:border-orange-600",
+};
+
 const ACCENT_ICON_STYLES: Record<string, string> = {
-  blue: "bg-blue-100 text-blue-700 border border-blue-300",
-  emerald: "bg-emerald-100 text-emerald-700 border border-emerald-300",
-  amber: "bg-amber-100 text-amber-800 border border-amber-300",
-  purple: "bg-purple-100 text-purple-700 border border-purple-300",
-  rose: "bg-rose-100 text-rose-700 border border-rose-300",
-  cyan: "bg-cyan-100 text-cyan-800 border border-cyan-300",
-  indigo: "bg-indigo-100 text-indigo-700 border border-indigo-300",
-  primary: "bg-orange-100 text-orange-700 border border-orange-300",
+  blue: "bg-blue-700 text-white border border-blue-900 shadow-xs",
+  emerald: "bg-emerald-700 text-white border border-emerald-900 shadow-xs",
+  amber: "bg-amber-700 text-white border border-amber-900 shadow-xs",
+  purple: "bg-purple-700 text-white border border-purple-900 shadow-xs",
+  rose: "bg-rose-700 text-white border border-rose-900 shadow-xs",
+  cyan: "bg-cyan-700 text-white border border-cyan-900 shadow-xs",
+  indigo: "bg-indigo-700 text-white border border-indigo-900 shadow-xs",
+  primary: "bg-orange-700 text-white border border-orange-900 shadow-xs",
 };
 
 export function VFStatCard({
@@ -37,14 +48,19 @@ export function VFStatCard({
   className,
   ...props
 }: VFStatCardProps) {
+  const cardSurface = accentColor !== 'none' && accentColor
+    ? (ACCENT_CARD_STYLES[accentColor] || ACCENT_CARD_STYLES.primary)
+    : "bg-gradient-to-br from-white via-slate-50 to-slate-200/80 border-border hover:border-slate-600";
+
   const iconAccent = accentColor !== 'none' && accentColor
     ? (ACCENT_ICON_STYLES[accentColor] || ACCENT_ICON_STYLES.primary)
-    : "bg-slate-200 text-slate-800 border border-slate-300";
+    : "bg-slate-800 text-white border border-slate-950 shadow-xs";
 
   return (
     <div
       className={cn(
-        "rounded-[4px] border border-border bg-card px-3.5 py-3 min-h-[82px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-colors duration-150 group min-w-0 shadow-sm hover:border-slate-500",
+        "rounded-[4px] border px-3.5 py-3 min-h-[82px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-colors duration-150 group min-w-0 shadow-sm",
+        cardSurface,
         className
       )}
       {...props}
@@ -53,7 +69,7 @@ export function VFStatCard({
       <div className="relative z-1 flex items-center justify-between gap-3 min-w-0 my-auto">
         <div className="flex flex-col gap-1 min-w-0 flex-1">
           {title && (
-            <span className="text-xs font-bold text-slate-700 tracking-normal truncate" title={title}>
+            <span className="text-xs font-bold text-slate-800 tracking-normal truncate" title={title}>
               {title}
             </span>
           )}
