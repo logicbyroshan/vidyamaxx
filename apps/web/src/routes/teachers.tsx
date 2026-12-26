@@ -662,6 +662,8 @@ function StaffPage() {
     {
       header: isHindi ? 'फोटो' : 'Photo',
       accessorKey: 'photo',
+      width: '64px',
+      align: 'center',
       sortable: false,
       cell: (r: StaffRecord) => (
         <div

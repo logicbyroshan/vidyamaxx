@@ -45,6 +45,7 @@ import {
   UserX,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
+import { showErrorModal, showRejectionModal } from '../lib/actionModal';
 import { useTranslation } from '../hooks/useTranslation';
 import { TeacherAccessPanel } from '../components/permissions/AccessDelegationDrawer';
 import {
@@ -375,19 +376,21 @@ function StaffProfilePage() {
       setConfirmExitOpen(false);
       setShowExitPanel(false);
       await Promise.all([loadStaffData(), loadStaffHistory(activeStaffUuid)]);
-      addNotification({
-        title: isHindi ? 'निकास रिकॉर्ड सहेजा गया' : 'Staff Exit Recorded',
+      showRejectionModal({
+        title: isHindi ? 'स्टाफ़ निकास दर्ज हुआ' : 'Staff Exit Recorded',
         description: isHindi
-          ? `${activeStaff?.name || ''} का निकास रिकॉर्ड दर्ज हो गया।`
-          : `Exit record logged for ${activeStaff?.name || ''}.`,
-        type: 'success',
+          ? `${activeStaff?.name || ''} का सेवा निकास रिकॉर्ड सफलतापूर्वक दर्ज हो गया।`
+          : `The exit record for ${activeStaff?.name || ''} has been saved.`,
+        details: [
+          { label: isHindi ? 'नाम' : 'Staff Member', value: activeStaff?.name || '—' },
+          { label: isHindi ? 'आईडी' : 'Staff ID', value: activeStaff?.code || '—', mono: true },
+        ],
       });
     } catch (err) {
       setConfirmExitOpen(false);
-      addNotification({
+      showErrorModal({
         title: isHindi ? 'निकास दर्ज करने में त्रुटि' : 'Exit Recording Failed',
         description: err instanceof Error ? err.message : 'Unable to record staff exit.',
-        type: 'error',
       });
     } finally {
       setExitSubmitting(false);

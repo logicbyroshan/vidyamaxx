@@ -36,6 +36,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
+import { showErrorModal, showRejectionModal } from '../lib/actionModal';
 
 export const Route = createFileRoute('/operations')({
   component: CampusOperationsHubPage,
@@ -360,12 +361,19 @@ function CampusOperationsHubPage() {
       await apiClient.delete(`${tabCfg.endpoint}${id}/`);
       setRows((prev) => prev.filter((r) => String(r.id) !== id));
       setPendingDeleteId(null);
-      addNotification({ title: 'Record Deleted', description: 'Removed from database.', type: 'info' });
+      showRejectionModal({
+        title: 'Record Deleted',
+        description: 'The selected record has been permanently removed.',
+        details: [
+          { label: 'Module', value: tabCfg.label },
+          { label: 'Record ID', value: id.slice(0, 8), mono: true },
+        ],
+      });
     } catch (err: unknown) {
-      addNotification({
+      setPendingDeleteId(null);
+      showErrorModal({
         title: 'Delete Rejected',
-        description: err instanceof Error ? err.message : 'Insufficient permission.',
-        type: 'error',
+        description: err instanceof Error ? err.message : 'Insufficient permission to delete this record.',
       });
     } finally {
       setDeleting(false);
