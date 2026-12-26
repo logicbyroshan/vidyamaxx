@@ -53,7 +53,7 @@ export const VFInput = React.forwardRef<HTMLInputElement, VFInputProps>(
             type={type}
             ref={ref}
             className={cn(
-              "flex h-8 w-full rounded-[4px] border border-input bg-white px-2.5 py-1 text-sm text-foreground placeholder:text-slate-500 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
+              "flex h-8 min-h-0 box-border w-full rounded-[4px] border border-input bg-white px-2.5 py-1 text-sm leading-none text-foreground placeholder:text-slate-500 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
               leftIcon && "pl-9",
               rightIcon && "pr-9",
               error && "border-destructive focus-visible:border-destructive",
@@ -377,8 +377,8 @@ export const VFDatePicker = React.forwardRef<HTMLDivElement, VFDatePickerProps>(
           disabled={disabled}
           onClick={() => !disabled && setIsOpen(!isOpen)}
           className={cn(
-            "flex w-full items-center justify-between rounded-[4px] border border-input bg-card text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:border-foreground hover:bg-muted/50 shadow-xs",
-            size === 'sm' ? "h-8 px-2.5 py-1 text-xs" : "h-9 px-3 py-1.5 text-sm",
+            "flex w-full items-center justify-between rounded-[4px] border border-input bg-card text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:border-foreground hover:bg-muted/50 shadow-xs box-border leading-none",
+            size === 'sm' ? "h-8 min-h-0 px-2.5 py-1 text-xs" : "h-8 min-h-0 px-2.5 py-1 text-sm",
             isOpen && "border-primary bg-card",
             error && "border-destructive",
             disabled && "opacity-50 cursor-not-allowed",
