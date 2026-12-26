@@ -497,7 +497,7 @@ function Requests({
                 description={tr('No matching staff leave records found.', 'कोई मिलता-जुलता स्टाफ रिकॉर्ड नहीं मिला।')}
               />
             ) : (
-              <VFTable className="flex-1" maxHeight="100%">
+              <VFTable className="flex-1" containerClassName="border-0 rounded-none shadow-none" maxHeight="100%">
                 <VFTableHead>
                   <VFTableRow>
                     <VFTableHeaderCell>{tr('Emp Code', 'कोड')}</VFTableHeaderCell>

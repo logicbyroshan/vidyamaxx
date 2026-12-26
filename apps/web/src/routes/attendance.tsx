@@ -765,7 +765,7 @@ function AttendancePage() {
                 description={isHindi ? 'अभी कोई उपस्थिति रिकॉर्ड दर्ज नहीं है।' : 'No attendance records recorded yet.'}
               />
             ) : (
-              <VFTable className="flex-1" maxHeight="100%">
+              <VFTable className="flex-1" containerClassName="border-0 rounded-none shadow-none" maxHeight="100%">
                 <VFTableHead>
                   <VFTableRow>
                     <VFTableHeaderCell>{isHindi ? 'तारीख' : 'Date'}</VFTableHeaderCell>
@@ -1246,7 +1246,7 @@ function AttendancePage() {
 
           <VFCard
             className="flex-1 min-h-0 flex flex-col rounded-[4px]"
-            bodyClassName="p-3 flex-1 min-h-0 flex flex-col overflow-hidden"
+            bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
           >
             {staffAbsences.isPending ? (
               <VFLoadingTable rows={5} cols={6} />
@@ -1261,7 +1261,7 @@ function AttendancePage() {
                 description={isHindi ? 'चुने गए फ़िल्टर के लिए कोई स्टाफ रिकॉर्ड नहीं मिला।' : 'No staff absence records matched the selected filters.'}
               />
             ) : (
-              <VFTable className="flex-1" maxHeight="100%">
+              <VFTable className="flex-1" containerClassName="border-0 rounded-none shadow-none" maxHeight="100%">
                 <VFTableHead>
                   <VFTableRow>
                     <VFTableHeaderCell>{isHindi ? 'कोड' : 'Emp Code'}</VFTableHeaderCell>
