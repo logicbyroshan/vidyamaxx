@@ -39,6 +39,7 @@ from .serializers import (
 from .services import (
     create_razorpay_test_order,
     create_sandbox_payment_order,
+    process_razorpay_test_refund,
     process_sandbox_refund,
     process_signed_webhook_failure,
     process_signed_webhook_refund,
@@ -163,6 +164,7 @@ class PaymentOrderListCreateView(APIView):
                 status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
             )
 
+        require_sandbox()
         order, created = create_sandbox_payment_order(
             school=request.school,
             branch=getattr(request, "branch", None),
@@ -338,7 +340,8 @@ class PaymentReconciliationSummaryView(APIView):
         return Response(
             {
                 "success": True,
-                "sandbox_mode": True,
+                "sandbox_mode": sandbox_enabled(),
+                "razorpay_test_mode": razorpay_test_mode_enabled(),
                 "data": summary,
                 **summary,
             }
@@ -378,7 +381,8 @@ class PaymentRefundListCreateView(APIView):
         return Response(
             {
                 "success": True,
-                "sandbox_mode": True,
+                "sandbox_mode": sandbox_enabled(),
+                "razorpay_test_mode": razorpay_test_mode_enabled(),
                 "data": refunds_data,
                 "results": refunds_data,
                 "refunds": refunds_data,
@@ -388,16 +392,67 @@ class PaymentRefundListCreateView(APIView):
 
     @extend_schema(operation_id="v1_integrations_payment_create_refund")
     def post(self, request):
-        require_sandbox()
         membership = resolve_user_tenant_context(request, require_school=True)
         serializer = CreateRefundSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
 
+        branch = getattr(request, "branch", None)
+        branch_id = branch.id if branch else None
         idem_key = d.get("idempotency_key") or request.META.get("HTTP_IDEMPOTENCY_KEY", "")
+        requested_sandbox = d.get("sandbox")
+
+        if requested_sandbox is True:
+            use_razorpay_test = False
+        elif requested_sandbox is False:
+            use_razorpay_test = True
+        elif razorpay_test_mode_enabled():
+            if not sandbox_enabled():
+                use_razorpay_test = True
+            else:
+                target_order = (
+                    PaymentGatewayOrder.objects.for_school(request.school.id)
+                    .for_branch(branch_id)
+                    .filter(id=d["order_id"])
+                    .only("id", "is_sandbox")
+                    .first()
+                )
+                use_razorpay_test = bool(target_order and not target_order.is_sandbox)
+        else:
+            use_razorpay_test = False
+
+        if use_razorpay_test:
+            refund, order, idempotent_replay = process_razorpay_test_refund(
+                school=request.school,
+                branch=branch,
+                actor_membership=membership,
+                order_id=d["order_id"],
+                amount_inr=Decimal(str(d["amount_inr"])),
+                reason=d["reason"],
+                idempotency_key=idem_key,
+            )
+            refund_data = PaymentRefundRecordSerializer(refund).data
+            order_data = PaymentGatewayOrderSerializer(order).data
+            return Response(
+                {
+                    "success": True,
+                    "live_gateway": True,
+                    "sandbox_mode": False,
+                    "razorpay_test_mode": True,
+                    "mode": "razorpay_test",
+                    "idempotent_replay": idempotent_replay,
+                    "refund": refund_data,
+                    "order": order_data,
+                    "invoice": StudentFeeInvoiceSerializer(order.invoice).data,
+                    "data": refund_data,
+                },
+                status=status.HTTP_200_OK if idempotent_replay else status.HTTP_201_CREATED,
+            )
+
+        require_sandbox()
         refund, order, idempotent_replay = process_sandbox_refund(
             school=request.school,
-            branch=getattr(request, "branch", None),
+            branch=branch,
             actor_membership=membership,
             order_id=d["order_id"],
             amount_inr=Decimal(str(d["amount_inr"])),
@@ -409,7 +464,10 @@ class PaymentRefundListCreateView(APIView):
         return Response(
             {
                 "success": True,
+                "live_gateway": False,
                 "sandbox_mode": True,
+                "razorpay_test_mode": razorpay_test_mode_enabled(),
+                "mode": "sandbox",
                 "idempotent_replay": idempotent_replay,
                 "refund": refund_data,
                 "order": order_data,
@@ -427,7 +485,9 @@ class PaymentGatewayWebhookView(APIView):
     PaymentGatewayOrder.
     """
 
+    authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = []
     serializer_class = PaymentWebhookInputSerializer
 
     @extend_schema(operation_id="v1_integrations_payment_webhook")

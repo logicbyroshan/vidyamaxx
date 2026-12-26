@@ -103,20 +103,43 @@ export const SUBSYSTEMS = {
 
 export type SubsystemKey = keyof typeof SUBSYSTEMS;
 
+const DEFAULT_SUBSYSTEM_DOMAIN = 'vidyafloww.com';
+
+function resolveSubsystemHost(
+  subsystem: (typeof SUBSYSTEMS)[SubsystemKey] | SubsystemDefinition,
+  baseDomainOverride?: string
+): string {
+  const cleaned = baseDomainOverride?.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  if (!cleaned || cleaned === DEFAULT_SUBSYSTEM_DOMAIN) {
+    return subsystem.subdomain;
+  }
+  if (subsystem.subdomain.endsWith(`.${DEFAULT_SUBSYSTEM_DOMAIN}`)) {
+    const prefix = subsystem.subdomain.slice(0, -`.${DEFAULT_SUBSYSTEM_DOMAIN}`.length);
+    return `${prefix}.${cleaned}`;
+  }
+  return `${subsystem.id}.${cleaned}`;
+}
+
 /**
  * Resolve target URL for a subsystem in local dev, staging, or production.
- * Supports environment variable overrides and automatic domain resolution.
+ * Supports environment variable overrides, VITE_SUBSYSTEM_BASE_DOMAIN, and automatic domain resolution.
  */
 export function getSubsystemUrl(
   subsystem: (typeof SUBSYSTEMS)[SubsystemKey] | SubsystemDefinition,
   path: string = '',
-  envOverride?: string
+  envOverride?: string,
+  baseDomainOverride?: string
 ): string {
-  if (envOverride && typeof envOverride === 'string') {
-    return `${envOverride.replace(/\/$/, '')}${path}`;
+  const viteEnv = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env;
+  const resolvedEnvOverride = envOverride ?? viteEnv?.[subsystem.envKey];
+  if (resolvedEnvOverride && typeof resolvedEnvOverride === 'string' && resolvedEnvOverride.trim()) {
+    return `${resolvedEnvOverride.trim().replace(/\/$/, '')}${path}`;
   }
 
-  // If in browser, inspect hostname to determine whether to use localhost ports or production subdomains
+  const resolvedBaseDomain = baseDomainOverride ?? viteEnv?.VITE_SUBSYSTEM_BASE_DOMAIN;
+  const targetHost = resolveSubsystemHost(subsystem, resolvedBaseDomain);
+
+  // If in browser, inspect hostname to determine whether to use localhost ports or configured HTTPS subdomains
   if (typeof window !== 'undefined') {
     const isLocalhost =
       window.location.hostname === 'localhost' ||
@@ -127,8 +150,12 @@ export function getSubsystemUrl(
       return `http://localhost:${subsystem.localPort}${path}`;
     }
 
-    // In production, route via the configured HTTPS subdomain
-    return `https://${subsystem.subdomain}${path}`;
+    // In staging/production, route via the configured HTTPS subdomain
+    return `https://${targetHost}${path}`;
+  }
+
+  if (resolvedBaseDomain && resolvedBaseDomain.trim()) {
+    return `https://${targetHost}${path}`;
   }
 
   return `http://localhost:${subsystem.localPort}${path}`;

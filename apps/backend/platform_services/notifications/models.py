@@ -130,7 +130,7 @@ class NotificationDeliveryAttempt(TenantScopedModel):
     attempt_count = models.PositiveSmallIntegerField(default=0)
     max_retries = models.PositiveSmallIntegerField(default=3)
     is_simulated = models.BooleanField(default=True)
-    simulated_provider_ref = models.CharField(max_length=100, blank=True, default="")
+    simulated_provider_ref = models.CharField(max_length=160, blank=True, default="")
     last_error = models.CharField(max_length=255, blank=True, default="")
     idempotency_key = models.CharField(max_length=120, blank=True, default="")
     next_retry_at = models.DateTimeField(null=True, blank=True)

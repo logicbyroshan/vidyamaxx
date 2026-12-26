@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from common.exceptions import ForbiddenActionError, VidyaFlowError
 from common.permissions import (
     IsAuthenticatedTenantMember,
+    IsInstitutionalStaffOrAdmin,
     effective_roles,
     evaluate_staff_responsibility,
     resolve_user_tenant_context,
@@ -19,7 +20,15 @@ from core.users.models import UserType
 from modules.students.models import Student, StudentGuardianLink
 from modules.students.views import _scope_students_for_membership
 from .models import StoredFile
-from .services import get_secure_download_info, store_uploaded_file
+from .services import (
+    FileQuarantinedError,
+    get_secure_download_info,
+    purge_quarantined_file,
+    quarantined_response_payload,
+    raise_storage_validation_error,
+    release_quarantined_file,
+    store_uploaded_file,
+)
 
 
 class StoredFileSerializer(serializers.ModelSerializer):
@@ -43,6 +52,11 @@ class StoredFileSerializer(serializers.ModelSerializer):
             "sha256_checksum",
             "visibility",
             "category",
+            "scan_status",
+            "scanned_at",
+            "quarantined_at",
+            "scan_engine",
+            "quarantine_reason",
             "created_at",
             "download",
         ]
@@ -52,7 +66,7 @@ class StoredFileSerializer(serializers.ModelSerializer):
 
 
 class FileUploadView(APIView):
-    permission_classes = [IsAuthenticatedTenantMember]
+    permission_classes = [IsInstitutionalStaffOrAdmin]
     parser_classes = [MultiPartParser, FormParser]
     serializer_class = StoredFileSerializer
 
@@ -63,11 +77,14 @@ class FileUploadView(APIView):
             raise VidyaFlowError(message="No file provided in `file` field.", code="FILE_MISSING")
 
         category = request.data.get("category", StoredFile.Category.DOCUMENT)
-        visibility = request.data.get("visibility", StoredFile.Visibility.SCHOOL)
+        requested_visibility = request.data.get("visibility")
         if category not in StoredFile.Category.values:
             raise VidyaFlowError(message="Invalid file category.", code="VALIDATION_ERROR")
-        if visibility not in StoredFile.Visibility.values:
-            raise VidyaFlowError(message="Invalid file visibility.", code="VALIDATION_ERROR")
+
+        title = (request.data.get("title") or "").strip()[:255]
+        doc_category = (request.data.get("document_category") or "").strip()[:80]
+        is_confidential = str(request.data.get("is_confidential", "false")).lower() in ("1", "true", "yes")
+
         try:
             stored = store_uploaded_file(
                 uploaded_file=uploaded,
@@ -75,19 +92,15 @@ class FileUploadView(APIView):
                 branch=getattr(request, "branch", None),
                 uploaded_by_id=membership.user_id,
                 category=category,
-                visibility=visibility,
+                visibility=requested_visibility,
+                is_confidential=is_confidential,
+                title=title,
+                document_category=doc_category or (category if (title or is_confidential) else ""),
             )
         except DjangoValidationError as exc:
-            raise VidyaFlowError(message=str(exc.message), code="FILE_VALIDATION_ERROR") from exc
-
-        title = (request.data.get("title") or "").strip()[:255]
-        doc_category = (request.data.get("document_category") or "").strip()[:80]
-        is_confidential = str(request.data.get("is_confidential", "false")).lower() in ("1", "true", "yes")
-        if title or doc_category or is_confidential:
-            stored.title = title or stored.original_name
-            stored.document_category = doc_category or category
-            stored.is_confidential = is_confidential
-            stored.save(update_fields=["title", "document_category", "is_confidential", "updated_at"])
+            raise_storage_validation_error(exc)
+        except FileQuarantinedError as exc:
+            return Response(quarantined_response_payload(exc), status=status.HTTP_422_UNPROCESSABLE_ENTITY)
 
         return Response({"success": True, "file": StoredFileSerializer(stored).data}, status=status.HTTP_201_CREATED)
 
@@ -106,14 +119,30 @@ class FileDownloadView(APIView):
             id=pk,
         )
 
+        is_entity_owned = bool(stored.student_id or stored.staff_profile_id or stored.applicant_id)
+        is_unlinked = not is_entity_owned
         roles = effective_roles(request)
+
         if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN}:
             pass
         elif UserType.SCHOOL_EXECUTIVE in roles:
+            has_audit = evaluate_staff_responsibility(
+                membership,
+                work_division=WorkDivision.SECURITY_AUDIT,
+                action="view",
+                effective_user_types=roles,
+            )
             if stored.student_id and not _scope_students_for_membership(
                 Student.objects.filter(school=request.school, id=stored.student_id), request, membership
             ).exists():
                 raise ForbiddenActionError(message="You do not have access to this student's document.")
+            if (
+                stored.visibility == StoredFile.Visibility.PRIVATE
+                and is_unlinked
+                and stored.uploaded_by_id != membership.user_id
+                and not has_audit
+            ):
+                raise ForbiddenActionError(message="You do not have access to this private file.")
         elif UserType.TEACHER in roles:
             has_audit = evaluate_staff_responsibility(
                 membership,
@@ -123,6 +152,7 @@ class FileDownloadView(APIView):
             )
             if (
                 stored.visibility == StoredFile.Visibility.PRIVATE
+                and is_unlinked
                 and stored.uploaded_by_id != membership.user_id
                 and not has_audit
             ):
@@ -179,6 +209,18 @@ class FileDownloadView(APIView):
                 )
                 if not (can_view_adm or has_audit):
                     raise ForbiddenActionError(message="You do not have access to this applicant document.")
+                can_manage_adm = evaluate_staff_responsibility(
+                    membership,
+                    work_division=WorkDivision.ADMISSIONS,
+                    action="manage",
+                    effective_user_types=roles,
+                )
+                if (
+                    stored.is_confidential
+                    and stored.uploaded_by_id != membership.user_id
+                    and not (has_audit or can_manage_adm)
+                ):
+                    raise ForbiddenActionError(message="You do not have access to this confidential applicant document.")
             elif (
                 stored.is_confidential
                 and stored.uploaded_by_id != membership.user_id
@@ -186,22 +228,18 @@ class FileDownloadView(APIView):
             ):
                 raise ForbiddenActionError(message="You do not have access to this confidential file.")
         elif UserType.STUDENT in roles:
-            if stored.visibility == StoredFile.Visibility.PUBLIC and not stored.is_confidential:
+            if is_unlinked and stored.visibility == StoredFile.Visibility.PUBLIC and not stored.is_confidential:
                 pass
             elif (
                 stored.student_id
                 and stored.student.user_id == membership.user_id
                 and not stored.is_confidential
-                and (
-                    stored.visibility != StoredFile.Visibility.PRIVATE
-                    or stored.uploaded_by_id == membership.user_id
-                )
             ):
                 pass
             else:
                 raise ForbiddenActionError(message="Students can only access their own non-confidential documents.")
         elif UserType.PARENT in roles:
-            if stored.visibility == StoredFile.Visibility.PUBLIC and not stored.is_confidential:
+            if is_unlinked and stored.visibility == StoredFile.Visibility.PUBLIC and not stored.is_confidential:
                 pass
             elif (
                 stored.student_id
@@ -211,10 +249,6 @@ class FileDownloadView(APIView):
                     guardian__user_id=membership.user_id,
                 ).exists()
                 and not stored.is_confidential
-                and (
-                    stored.visibility != StoredFile.Visibility.PRIVATE
-                    or stored.uploaded_by_id == membership.user_id
-                )
             ):
                 pass
             else:
@@ -224,7 +258,103 @@ class FileDownloadView(APIView):
         else:
             raise ForbiddenActionError(message="You do not have access to this file.")
 
+        if stored.scan_status == StoredFile.ScanStatus.QUARANTINED:
+            raise VidyaFlowError(
+                message="This file has been quarantined due to security policy and cannot be downloaded.",
+                code="FILE_QUARANTINED",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        if stored.scan_status != StoredFile.ScanStatus.CLEAN:
+            raise VidyaFlowError(
+                message="This file has not completed security scanning and cannot be downloaded.",
+                code="FILE_NOT_SCANNED",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+
         if not default_storage.exists(stored.storage_key):
             raise VidyaFlowError(message="Stored file object not found on disk.", code="FILE_NOT_FOUND", status_code=404)
         fh = default_storage.open(stored.storage_key, "rb")
-        return FileResponse(fh, content_type=stored.content_type, as_attachment=True, filename=stored.original_name)
+        response = FileResponse(
+            fh,
+            content_type=stored.content_type,
+            as_attachment=True,
+            filename=stored.original_name,
+        )
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+class StorageQuarantineView(APIView):
+    """
+    Lists and manages quarantined files for security administrators and SECURITY_AUDIT (manage).
+    """
+
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+    serializer_class = StoredFileSerializer
+
+    def _assert_quarantine_manage_access(self, request, membership) -> None:
+        roles = effective_roles(request)
+        if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN}:
+            return
+        if evaluate_staff_responsibility(
+            membership,
+            work_division=WorkDivision.SECURITY_AUDIT,
+            action="manage",
+            effective_user_types=roles,
+        ):
+            return
+        raise ForbiddenActionError(message="Only security administrators can view or manage quarantined files.")
+
+    def get(self, request, pk=None):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        self._assert_quarantine_manage_access(request, membership)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = (
+            StoredFile.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .filter(scan_status=StoredFile.ScanStatus.QUARANTINED)
+        )
+        if pk is not None:
+            stored = get_object_or_404(qs, id=pk)
+            return Response({"success": True, "file": StoredFileSerializer(stored).data})
+
+        payload = StoredFileSerializer(qs, many=True).data
+        return Response({"success": True, "data": payload, "results": payload})
+
+    def post(self, request, pk=None):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        self._assert_quarantine_manage_access(request, membership)
+        if pk is None:
+            raise VidyaFlowError(message="Quarantined file ID is required.", code="VALIDATION_ERROR")
+
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        stored = get_object_or_404(
+            StoredFile.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        action = (request.data.get("action") or "").strip().lower()
+        if action in {"release", "rescan_and_release", "release_after_rescan"}:
+            released = release_quarantined_file(stored_file=stored, actor_user_id=membership.user_id)
+            return Response(
+                {
+                    "success": True,
+                    "action": "release",
+                    "file": StoredFileSerializer(released).data,
+                },
+                status=status.HTTP_200_OK,
+            )
+        if action in {"purge", "delete"}:
+            purged_id = purge_quarantined_file(stored_file=stored, actor_user_id=membership.user_id)
+            return Response(
+                {
+                    "success": True,
+                    "action": "purge",
+                    "purged_file_id": purged_id,
+                },
+                status=status.HTTP_200_OK,
+            )
+        raise VidyaFlowError(
+            message="Invalid quarantine action. Expected 'release' or 'purge'.",
+            code="VALIDATION_ERROR",
+        )

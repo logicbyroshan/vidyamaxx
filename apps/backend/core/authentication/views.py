@@ -57,7 +57,8 @@ def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
         value=refresh_token,
         httponly=True,
         secure=not settings.DEBUG,
-        samesite="Lax",
+        samesite=getattr(settings, "AUTH_COOKIE_SAMESITE", "Lax"),
+        domain=getattr(settings, "AUTH_COOKIE_DOMAIN", None),
         max_age=7 * 24 * 60 * 60,
         path="/api/v1/auth/",
     )
@@ -285,7 +286,12 @@ class LogoutView(APIView):
             ip_address=get_client_ip(request),
         )
         resp = Response({"success": True, "message": "Logged out cleanly."}, status=status.HTTP_200_OK)
-        resp.delete_cookie("vidyafloww_refresh", path="/api/v1/auth/")
+        resp.delete_cookie(
+            "vidyafloww_refresh",
+            path="/api/v1/auth/",
+            domain=getattr(settings, "AUTH_COOKIE_DOMAIN", None),
+            samesite=getattr(settings, "AUTH_COOKIE_SAMESITE", "Lax"),
+        )
         return resp
 
 

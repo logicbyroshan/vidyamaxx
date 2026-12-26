@@ -25,7 +25,13 @@ from core.users.models import UserType
 from modules.academics.models import AcademicSession, GradeClass, Section
 from platform_services.audit.services import record_audit_event
 from platform_services.storage.models import StoredFile
-from platform_services.storage.services import get_secure_download_info, store_uploaded_file
+from platform_services.storage.services import (
+    FileQuarantinedError,
+    get_secure_download_info,
+    quarantined_response_payload,
+    raise_storage_validation_error,
+    store_uploaded_file,
+)
 from .models import (
     Guardian,
     Student,
@@ -500,7 +506,12 @@ class StudentDocumentListCreateView(APIView):
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         student = _resolve_student_for_actor(request, pk, membership, require_write=False)
 
-        docs_qs = StoredFile.objects.for_school(request.school.id).for_branch(branch_id).filter(student=student)
+        docs_qs = (
+            StoredFile.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .filter(student=student)
+            .exclude(scan_status=StoredFile.ScanStatus.QUARANTINED)
+        )
         roles = effective_roles(request)
         is_admin_or_exec = bool(
             roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}
@@ -522,11 +533,6 @@ class StudentDocumentListCreateView(APIView):
             )
             if not can_view_confidential:
                 docs_qs = docs_qs.filter(Q(is_confidential=False) | Q(uploaded_by_id=membership.user_id))
-            if roles <= {UserType.STUDENT, UserType.PARENT}:
-                docs_qs = docs_qs.filter(
-                    Q(visibility__in=[StoredFile.Visibility.SCHOOL, StoredFile.Visibility.PUBLIC])
-                    | Q(uploaded_by_id=membership.user_id)
-                )
 
         payload = [_serialize_stored_doc(sf) for sf in docs_qs]
         return Response({"success": True, "data": payload, "results": payload})
@@ -542,11 +548,9 @@ class StudentDocumentListCreateView(APIView):
             raise VidyaFlowError(message="No file provided in `file` field.", code="FILE_MISSING")
 
         category = request.data.get("category", StoredFile.Category.DOCUMENT)
-        visibility = request.data.get("visibility", StoredFile.Visibility.SCHOOL)
+        requested_visibility = request.data.get("visibility")
         if category not in StoredFile.Category.values:
             raise VidyaFlowError(message="Invalid file category.", code="VALIDATION_ERROR")
-        if visibility not in StoredFile.Visibility.values:
-            raise VidyaFlowError(message="Invalid file visibility.", code="VALIDATION_ERROR")
 
         title = (request.data.get("title") or uploaded.name or "Student Document").strip()[:255]
         doc_category = (request.data.get("document_category") or category).strip()[:80]
@@ -559,16 +563,16 @@ class StudentDocumentListCreateView(APIView):
                 branch=student.branch or branch,
                 uploaded_by_id=membership.user_id,
                 category=category,
-                visibility=visibility,
+                visibility=requested_visibility,
+                is_confidential=is_confidential,
+                title=title,
+                document_category=doc_category,
+                student=student,
             )
         except DjangoValidationError as exc:
-            raise VidyaFlowError(message=str(exc.message), code="FILE_VALIDATION_ERROR") from exc
-
-        stored.student = student
-        stored.title = title
-        stored.document_category = doc_category
-        stored.is_confidential = is_confidential
-        stored.save(update_fields=["student", "title", "document_category", "is_confidential", "updated_at"])
+            raise_storage_validation_error(exc)
+        except FileQuarantinedError as exc:
+            return Response(quarantined_response_payload(exc), status=status.HTTP_422_UNPROCESSABLE_ENTITY)
 
         add_student_history_event(
             student=student,

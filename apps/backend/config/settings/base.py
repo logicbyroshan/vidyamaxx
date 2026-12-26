@@ -8,10 +8,70 @@ Environment-specific settings are in development.py, production.py, and testing.
 import os
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 from corsheaders.defaults import default_headers
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+
+def parse_csv_env(name: str, default: str = "") -> list[str]:
+    """Parse a comma-separated environment variable into a stripped list."""
+    return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
+
+
+def build_postgres_database_config(default_sslmode: str = "prefer") -> dict:
+    """Build PostgreSQL DATABASES['default'] config with optional DATABASE_URL and PgBouncer support."""
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    explicit_pg_override = bool(os.getenv("POSTGRES_DB") or os.getenv("POSTGRES_HOST"))
+
+    db_name = os.getenv("POSTGRES_DB", "vidyafloww_db")
+    db_user = os.getenv("POSTGRES_USER", "vidyafloww")
+    db_password = os.getenv("POSTGRES_PASSWORD", "password")
+    db_host = os.getenv("POSTGRES_HOST", "localhost")
+    db_port = os.getenv("POSTGRES_PORT", "5432")
+    url_sslmode = None
+
+    if database_url and not explicit_pg_override:
+        parsed = urlparse(database_url)
+        scheme = parsed.scheme.split("+")[0].lower()
+        if scheme in ("postgres", "postgresql"):
+            if parsed.path and parsed.path.lstrip("/"):
+                db_name = unquote(parsed.path.lstrip("/"))
+            if parsed.username is not None:
+                db_user = unquote(parsed.username)
+            if parsed.password is not None:
+                db_password = unquote(parsed.password)
+            if parsed.hostname:
+                db_host = parsed.hostname
+            if parsed.port:
+                db_port = str(parsed.port)
+            query_params = parse_qs(parsed.query)
+            if query_params.get("sslmode"):
+                url_sslmode = query_params["sslmode"][0]
+
+    use_transaction_pooler = os.getenv("USE_TRANSACTION_POOLER", "0").lower() in ("1", "true", "yes")
+    conn_max_age = 0 if use_transaction_pooler else int(os.getenv("PG_CONN_MAX_AGE", "60"))
+    sslmode = os.getenv("POSTGRES_SSL_MODE") or url_sslmode or default_sslmode
+    connect_timeout = int(os.getenv("PG_CONNECT_TIMEOUT", "5"))
+
+    config = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": db_name,
+        "USER": db_user,
+        "PASSWORD": db_password,
+        "HOST": db_host,
+        "PORT": db_port,
+        "CONN_MAX_AGE": conn_max_age,
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "sslmode": sslmode,
+            "connect_timeout": connect_timeout,
+        },
+    }
+    if use_transaction_pooler:
+        config["DISABLE_SERVER_SIDE_CURSORS"] = True
+    return config
 
 # ─── Application Definition ───────────────────────────────────────────────────
 
@@ -133,19 +193,9 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 # ─── Database ─────────────────────────────────────────────────────────────────
-# TODO: Configure in environment-specific settings
 
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("POSTGRES_DB", "vidyafloww_db"),
-        "USER": os.getenv("POSTGRES_USER", "vidyafloww"),
-        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "password"),
-        "HOST": os.getenv("POSTGRES_HOST", "localhost"),
-        "PORT": os.getenv("POSTGRES_PORT", "5432"),
-        "CONN_MAX_AGE": 60,
-        "OPTIONS": {"sslmode": os.getenv("POSTGRES_SSL_MODE", "prefer")},
-    }
+    "default": build_postgres_database_config(default_sslmode="prefer"),
 }
 
 # ─── Caching (Redis) ──────────────────────────────────────────────────────────
@@ -304,6 +354,7 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
+CSRF_TRUSTED_ORIGINS = parse_csv_env("CSRF_TRUSTED_ORIGINS")
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
 

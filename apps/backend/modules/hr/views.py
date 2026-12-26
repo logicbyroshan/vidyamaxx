@@ -21,7 +21,13 @@ from common.permissions import (
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from platform_services.storage.models import StoredFile
-from platform_services.storage.services import get_secure_download_info, store_uploaded_file
+from platform_services.storage.services import (
+    FileQuarantinedError,
+    get_secure_download_info,
+    quarantined_response_payload,
+    raise_storage_validation_error,
+    store_uploaded_file,
+)
 from .models import (
     PayrollRun,
     Payslip,
@@ -378,7 +384,12 @@ class StaffDocumentListCreateView(APIView):
             id=pk,
         )
         is_admin_or_exec = _assert_staff_read_access(request, membership, staff)
-        docs_qs = StoredFile.objects.for_school(request.school.id).for_branch(branch_id).filter(staff_profile=staff)
+        docs_qs = (
+            StoredFile.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .filter(staff_profile=staff)
+            .exclude(scan_status=StoredFile.ScanStatus.QUARANTINED)
+        )
         if not is_admin_or_exec:
             roles = effective_roles(request)
             can_conf = evaluate_staff_responsibility(
@@ -405,11 +416,9 @@ class StaffDocumentListCreateView(APIView):
             raise VidyaFlowError(message="No file provided in `file` field.", code="FILE_MISSING")
 
         category = request.data.get("category", StoredFile.Category.DOCUMENT)
-        visibility = request.data.get("visibility", StoredFile.Visibility.SCHOOL)
+        requested_visibility = request.data.get("visibility")
         if category not in StoredFile.Category.values:
             raise VidyaFlowError(message="Invalid file category.", code="VALIDATION_ERROR")
-        if visibility not in StoredFile.Visibility.values:
-            raise VidyaFlowError(message="Invalid file visibility.", code="VALIDATION_ERROR")
 
         title = (request.data.get("title") or uploaded.name or "Staff Document").strip()[:255]
         doc_category = (request.data.get("document_category") or category).strip()[:80]
@@ -422,16 +431,16 @@ class StaffDocumentListCreateView(APIView):
                 branch=staff.branch or branch,
                 uploaded_by_id=membership.user_id,
                 category=category,
-                visibility=visibility,
+                visibility=requested_visibility,
+                is_confidential=is_confidential,
+                title=title,
+                document_category=doc_category,
+                staff_profile=staff,
             )
         except DjangoValidationError as exc:
-            raise VidyaFlowError(message=str(exc.message), code="FILE_VALIDATION_ERROR") from exc
-
-        stored.staff_profile = staff
-        stored.title = title
-        stored.document_category = doc_category
-        stored.is_confidential = is_confidential
-        stored.save(update_fields=["staff_profile", "title", "document_category", "is_confidential", "updated_at"])
+            raise_storage_validation_error(exc)
+        except FileQuarantinedError as exc:
+            return Response(quarantined_response_payload(exc), status=status.HTTP_422_UNPROCESSABLE_ENTITY)
 
         add_staff_history_event(
             staff=staff,
