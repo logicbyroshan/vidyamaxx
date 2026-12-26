@@ -1,28 +1,28 @@
-import * as React from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { escapeHtml } from '@vidyafloww/utils';
+import { API_ENDPOINTS, getEffectiveRoles, ROLES } from '@vidyafloww/constants';
 import {
-  VFPageContainer,
-  VFPageToolbar,
+  cn,
   VFBadge,
   VFButton,
   VFCard,
   VFCheckbox,
   VFConfirmDialog,
   VFInput,
+  VFPageContainer,
+  VFPageToolbar,
   VFPersonPhoto,
   VFSelect,
+  VFStatCard,
   VFTable,
-  VFTableHead,
   VFTableBody,
-  VFTableRow,
-  VFTableHeaderCell,
   VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
   VFTabs,
-  cn,
 } from '@vidyafloww/ui';
+import { escapeHtml } from '@vidyafloww/utils';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -46,9 +46,9 @@ import {
   Users,
   UserX,
 } from 'lucide-react';
-import { useGlobalStore } from '../stores/globalStore';
-import { useTranslation } from '../hooks/useTranslation';
+import * as React from 'react';
 import { printHtmlViaIframe } from '../components/profile/types';
+import { useTranslation } from '../hooks/useTranslation';
 import {
   ACTIVE_STUDENT_SCHOLARSHIPS,
   downloadStoredDocument,
@@ -58,6 +58,7 @@ import {
   type ApiStudentRow,
   type StudentRecord,
 } from '../lib/personProfiles';
+import { useGlobalStore } from '../stores/globalStore';
 
 export const Route = createFileRoute('/students_/$studentId')({
   component: StudentProfilePage,
@@ -639,18 +640,27 @@ function StudentProfilePage() {
   const activeScholarship = ACTIVE_STUDENT_SCHOLARSHIPS[activeStudent.admNo];
 
   const tabItems = [
-    { id: 'overview', label: isHindi ? 'प्रोफ़ाइल' : 'Profile', icon: <UserCheck /> },
-    { id: 'academics', label: isHindi ? 'अकादमिक' : 'Academics', icon: <BarChart3 /> },
-    ...(!isTeacher ? [{ id: 'fees', label: isHindi ? 'शुल्क' : 'Fees', icon: <CreditCard /> }] : []),
-    { id: 'history', label: isHindi ? 'इतिहास' : 'History', icon: <History /> },
-    { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText /> },
-    { id: 'guardians', label: isHindi ? 'अभिभावक' : 'Guardians', icon: <Users /> },
+    { id: 'overview', label: isHindi ? 'प्रोफ़ाइल' : 'Profile', icon: <UserCheck className="h-3.5 w-3.5" /> },
+    { id: 'academics', label: isHindi ? 'अकादमिक' : 'Academics', icon: <BarChart3 className="h-3.5 w-3.5" /> },
+    ...(!isTeacher ? [{ id: 'fees', label: isHindi ? 'शुल्क' : 'Fees', icon: <CreditCard className="h-3.5 w-3.5" /> }] : []),
+    { id: 'history', label: isHindi ? 'इतिहास' : 'History', icon: <History className="h-3.5 w-3.5" /> },
+    { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText className="h-3.5 w-3.5" /> },
+    { id: 'guardians', label: isHindi ? 'अभिभावक' : 'Guardians', icon: <Users className="h-3.5 w-3.5" /> },
   ];
+
+  const InfoTile = ({ label, value, mono = false, className = '' }: { label: string; value?: string | number | null; mono?: boolean; className?: string }) => (
+    <div className={cn('px-3 py-2 rounded-[4px] border border-slate-300 bg-slate-50/90 space-y-0.5 min-w-0', className)}>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{label}</p>
+      <p className={cn('text-xs font-bold text-slate-950 truncate', mono && 'font-mono')}>
+        {value !== undefined && value !== null && String(value).trim() !== '' ? value : '—'}
+      </p>
+    </div>
+  );
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Top Action Toolbar */}
-      <VFPageToolbar>
+      {/* Single Unified Toolbar: Back + Pills Tabs + Stepper & Actions */}
+      <VFPageToolbar className="flex-wrap gap-2">
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <VFButton
             variant="outline"
@@ -661,34 +671,41 @@ function StudentProfilePage() {
             {isHindi ? 'छात्र सूची' : 'Students'}
           </VFButton>
 
+          <VFTabs
+            variant="pills"
+            items={tabItems}
+            activeTabId={activeTab}
+            onTabChange={(id) => setActiveTab(id as typeof activeTab)}
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0 sm:ml-auto">
           {students.length > 1 && currentIndex >= 0 && !isEditingStudent && (
-            <div className="flex items-center gap-1 bg-slate-100 h-7 px-1 rounded-[4px] border border-border">
+            <div className="flex items-center gap-0.5 bg-slate-100 h-7 px-1 rounded-[4px] border border-slate-400">
               <button
                 type="button"
                 onClick={() => goToIndex(currentIndex - 1)}
                 disabled={currentIndex <= 0}
-                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-700 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-800 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                 title={isHindi ? 'पिछला छात्र (←)' : 'Previous Student (←)'}
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
-              <span className="text-[11px] font-mono font-bold px-1.5 text-slate-800 select-none leading-none">
+              <span className="text-[11px] font-mono font-bold px-1.5 text-slate-900 select-none leading-none">
                 {currentIndex + 1} / {students.length}
               </span>
               <button
                 type="button"
                 onClick={() => goToIndex(currentIndex + 1)}
                 disabled={currentIndex >= students.length - 1}
-                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-700 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-800 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                 title={isHindi ? 'अगला छात्र (→)' : 'Next Student (→)'}
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
-        </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
           {isEditingStudent ? (
             <>
               <VFButton
@@ -708,18 +725,22 @@ function StudentProfilePage() {
           ) : (
             !isTeacher && (
               <VFButton size="sm" leftIcon={<Edit3 className="h-3.5 w-3.5" />} onClick={handleStartEdit}>
-                {isHindi ? 'प्रोफ़ाइल संपादित करें' : 'Edit Profile'}
+                {isHindi ? 'संपादित करें' : 'Edit Profile'}
               </VFButton>
             )
           )}
         </div>
       </VFPageToolbar>
 
-      {/* Profile Identity Header Card */}
-      <VFCard className="shrink-0" bodyClassName="p-2.5">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="relative shrink-0">
+      {/* Main 2-Column Master-Detail Profile Workspace */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 overflow-hidden">
+        {/* Left Identity Summary Rail */}
+        <VFCard
+          className="w-full lg:w-[264px] shrink-0 overflow-hidden lg:self-start lg:max-h-full"
+          bodyClassName="p-3 flex flex-col gap-3 overflow-y-auto no-scrollbar"
+        >
+          <div className="flex flex-col items-center text-center gap-2">
+            <div className="relative">
               <input
                 type="file"
                 ref={avatarFileInputRef}
@@ -734,36 +755,43 @@ function StudentProfilePage() {
                 <VFPersonPhoto
                   src={displayedPhoto}
                   name={activeStudent.name}
-                  size="lg"
-                  editable={isEditingStudent}
+                  size="xl"
                 />
               </div>
               {isEditingStudent && (
                 <button
                   type="button"
                   onClick={() => avatarFileInputRef.current?.click()}
-                  className="mt-1 w-full h-6 rounded-[4px] border border-slate-900 bg-slate-800 text-[10px] font-bold text-white hover:bg-slate-950 flex items-center justify-center gap-1 cursor-pointer"
+                  className="mt-1.5 w-full h-6 rounded-[4px] border border-slate-900 bg-slate-800 text-[10px] font-bold text-white hover:bg-slate-950 flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Camera className="h-3 w-3" />
-                  {isHindi ? 'बदलें' : 'Photo'}
+                  {isHindi ? 'फ़ोटो बदलें' : 'Change Photo'}
                 </button>
               )}
             </div>
 
-            <div className="min-w-0 space-y-1 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg font-black text-foreground tracking-tight truncate">
-                  {activeStudent.name}
-                </h1>
-                <VFBadge variant={String(activeStudent.status).toLowerCase() === 'withdrawn' ? 'danger' : 'success'}>
-                  {activeStudent.status}
+            <div className="space-y-1 w-full min-w-0">
+              <h1 className="text-base font-black text-slate-950 tracking-tight leading-snug break-words">
+                {activeStudent.name}
+              </h1>
+              <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                <VFBadge
+                  variant={
+                    String(activeStudent.status).toLowerCase() === 'withdrawn'
+                      ? 'danger'
+                      : String(activeStudent.status).toLowerCase() === 'active'
+                      ? 'success'
+                      : 'outline'
+                  }
+                >
+                  {activeStudent.status
+                    ? String(activeStudent.status).charAt(0).toUpperCase() + String(activeStudent.status).slice(1)
+                    : '—'}
                 </VFBadge>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
                 <button
                   type="button"
                   onClick={() => handleCopy(activeStudent.admNo, 'admNo')}
-                  className="inline-flex items-center gap-1 font-mono font-bold text-slate-900 bg-slate-100 border border-border px-2 py-0.5 rounded-[4px] hover:bg-slate-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 h-5 font-mono text-[11px] font-bold text-slate-900 bg-slate-100 border border-slate-400 px-1.5 rounded-[4px] hover:bg-slate-200 cursor-pointer"
                   title="Copy Admission Number"
                 >
                   <span>{activeStudent.admNo}</span>
@@ -773,210 +801,239 @@ function StudentProfilePage() {
                     <Copy className="h-3 w-3 text-slate-600" />
                   )}
                 </button>
-                <span className="font-semibold text-foreground">
-                  {activeStudent.class} · {isHindi ? 'सेक्शन' : 'Sec'} {activeStudent.section || 'A'}
-                </span>
-                <span>·</span>
-                <span className="font-mono">
-                  {isHindi ? 'रोल नं.' : 'Roll'} {activeStudent.roll}
-                </span>
-                <span>·</span>
-                <span>{activeStudent.house}</span>
               </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <div className="px-2.5 py-1.5 rounded-[4px] border border-border bg-slate-50 text-left min-w-[84px]">
-              <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
-              <p className="text-sm font-black font-mono text-emerald-700 leading-tight">{activeStudent.attendance || '—'}</p>
-            </div>
-            {!isTeacher && (
-              <div className="px-2.5 py-1.5 rounded-[4px] border border-border bg-slate-50 text-left min-w-[84px]">
-                <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'शुल्क स्थिति' : 'Fee Status'}</p>
-                <p className="text-sm font-black font-mono text-foreground leading-tight">{activeStudent.feeStatus || 'Pending'}</p>
+            {!isEditingStudent && activeStudent.phone && String(activeStudent.phone).replace(/[^0-9]/g, '').length > 0 && (
+              <div className="flex items-center gap-1.5 w-full">
+                <button
+                  type="button"
+                  onClick={() => window.open(`https://wa.me/${String(activeStudent.phone).replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
+                  className="flex-1 h-7 px-2 rounded-[4px] bg-emerald-700 hover:bg-emerald-800 border border-emerald-900 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <MessageSquare className="h-3 w-3" />
+                  WhatsApp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(activeStudent.phone, 'phone')}
+                  className="h-7 w-7 rounded-[4px] bg-slate-100 hover:bg-slate-200 border border-slate-400 text-slate-900 inline-flex items-center justify-center cursor-pointer shrink-0"
+                  title="Copy Phone"
+                >
+                  {copiedText === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
               </div>
             )}
           </div>
-        </div>
-      </VFCard>
 
-      {/* Main Profile Tabs Workspace */}
-      <div className="flex-1 min-h-0 flex flex-col rounded-[4px] border border-border bg-card overflow-hidden shadow-sm">
-        <VFTabs
-          variant="top-bar"
-          items={tabItems}
-          activeTabId={activeTab}
-          onTabChange={(id) => setActiveTab(id as typeof activeTab)}
-          className="shrink-0"
-        />
+          {/* Core Identity Summary Facts (Single source of truth — not duplicated on right) */}
+          <div className="border-t border-slate-300 pt-2 divide-y divide-slate-200 text-xs">
+            {[
+              { label: isHindi ? 'कक्षा / सेक्शन' : 'Class / Sec', value: `${activeStudent.class} · ${activeStudent.section || 'A'}` },
+              { label: isHindi ? 'रोल नं.' : 'Roll No.', value: activeStudent.roll, mono: true },
+              { label: isHindi ? 'सदन' : 'House', value: activeStudent.house },
+              { label: isHindi ? 'जन्म तिथि' : 'DOB', value: activeStudent.dob, mono: true },
+              { label: isHindi ? 'रक्त समूह' : 'Blood Group', value: activeStudent.bloodGroup, mono: true },
+              { label: isHindi ? 'सत्र' : 'Session', value: activeSession, mono: true },
+            ].map((row) => (
+              <div key={row.label} className="py-1.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-slate-600">{row.label}</span>
+                <span className={cn('text-xs font-bold text-slate-950 truncate', row.mono && 'font-mono')}>
+                  {row.value || '—'}
+                </span>
+              </div>
+            ))}
+          </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 space-y-2.5">
+          {/* Bottom Quick KPI Strip */}
+          <div className={cn('grid gap-1.5 pt-2 border-t border-slate-300', isTeacher ? 'grid-cols-1' : 'grid-cols-2')}>
+            <div className="p-2 rounded-[4px] border border-emerald-400 bg-emerald-50">
+              <p className="text-[10px] font-bold uppercase text-emerald-900">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
+              <p className="text-sm font-black font-mono text-emerald-800 leading-tight mt-0.5">{activeStudent.attendance || '—'}</p>
+            </div>
+            {!isTeacher && (
+              <div
+                className={cn(
+                  'p-2 rounded-[4px] border',
+                  feeData.status === 'Cleared'
+                    ? 'border-emerald-400 bg-emerald-50'
+                    : feeData.status === 'Overdue'
+                    ? 'border-red-400 bg-red-50'
+                    : 'border-amber-400 bg-amber-50',
+                )}
+              >
+                <p
+                  className={cn(
+                    'text-[10px] font-bold uppercase',
+                    feeData.status === 'Cleared'
+                      ? 'text-emerald-900'
+                      : feeData.status === 'Overdue'
+                      ? 'text-red-900'
+                      : 'text-amber-900',
+                  )}
+                >
+                  {isHindi ? 'शुल्क' : 'Fee Status'}
+                </p>
+                <p
+                  className={cn(
+                    'text-sm font-black font-mono leading-tight mt-0.5 truncate',
+                    feeData.status === 'Cleared'
+                      ? 'text-emerald-800'
+                      : feeData.status === 'Overdue'
+                      ? 'text-red-800'
+                      : 'text-amber-900',
+                  )}
+                >
+                  {feeData.status}
+                </p>
+              </div>
+            )}
+          </div>
+        </VFCard>
+
+        {/* Right Tabbed Detail Workspace (cards sit cleanly on the #C5D1E0 canvas) */}
+        <div className="flex-1 min-w-0 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pr-0.5">
           {activeTab === 'overview' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-              <VFCard title={isHindi ? 'मूल पहचान विवरण' : 'Core Identity'} className="h-fit">
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { key: 'name', label: isHindi ? 'नाम' : 'Name', span: 'col-span-2' },
-                    { key: 'admNo', label: isHindi ? 'प्रवेश क्र.' : 'Adm No.', mono: true },
-                    { key: 'classSection', label: isHindi ? 'कक्षा / सेक्शन' : 'Class / Sec' },
-                    { key: 'roll', label: isHindi ? 'रोल नं.' : 'Roll No.', mono: true },
-                    { key: 'dob', label: isHindi ? 'जन्म तिथि' : 'DOB', mono: true },
-                    { key: 'bloodGroup', label: isHindi ? 'रक्त समूह' : 'Blood Group', mono: true },
-                    { key: 'house', label: isHindi ? 'सदन' : 'House' },
-                  ].map((f) => {
-                    const val =
-                      isEditingStudent && studentFormData
-                        ? String(studentFormData[f.key] ?? '')
-                        : getStudentFieldValue(activeStudent, f.key);
-                    return (
+            isEditingStudent && studentFormData ? (
+              <div className="space-y-2.5">
+                <VFCard title={isHindi ? 'मूल पहचान विवरण' : 'Core Identity'}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {[
+                      { key: 'name', label: isHindi ? 'छात्र का नाम' : 'Full Name', span: 'sm:col-span-2 lg:col-span-2' },
+                      { key: 'admNo', label: isHindi ? 'प्रवेश क्र.' : 'Admission No.', mono: true, ro: true },
+                      { key: 'classSection', label: isHindi ? 'कक्षा / सेक्शन' : 'Class / Section', ro: true },
+                      { key: 'roll', label: isHindi ? 'रोल नं.' : 'Roll No.', mono: true },
+                      { key: 'dob', label: isHindi ? 'जन्म तिथि' : 'DOB', mono: true },
+                      { key: 'bloodGroup', label: isHindi ? 'रक्त समूह' : 'Blood Group', mono: true },
+                      { key: 'house', label: isHindi ? 'सदन' : 'House' },
+                    ].map((f) => (
                       <div key={f.key} className={f.span || ''}>
                         <VFInput
                           label={f.label}
-                          readOnly={!isEditingStudent || f.key === 'admNo' || f.key === 'classSection'}
-                          value={val}
+                          readOnly={Boolean(f.ro)}
+                          value={f.ro ? getStudentFieldValue(activeStudent, f.key) : String(studentFormData[f.key] ?? '')}
                           onChange={(e) =>
-                            isEditingStudent &&
-                            studentFormData &&
-                            setStudentFormData({ ...studentFormData, [f.key]: e.target.value })
+                            !f.ro && setStudentFormData({ ...studentFormData, [f.key]: e.target.value })
                           }
-                          className={cn(
-                            'text-xs',
-                            isEditingStudent ? 'bg-white font-semibold' : 'bg-slate-50 font-medium',
-                            f.mono && 'font-mono',
-                            f.key === 'name' && 'font-bold',
-                          )}
+                          className={cn('text-xs', f.ro ? 'bg-slate-100' : 'bg-white font-semibold', f.mono && 'font-mono')}
                         />
                       </div>
-                    );
-                  })}
-                </div>
-              </VFCard>
+                    ))}
+                  </div>
+                </VFCard>
 
-              <VFCard title={isHindi ? 'संपर्क एवं परिसर विवरण' : 'Contact & Campus Details'} className="h-fit">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <VFInput
-                    label={isHindi ? 'अभिभावक' : 'Guardian'}
-                    readOnly={!isEditingStudent}
-                    value={isEditingStudent && studentFormData ? (studentFormData.guardian ?? '') : (activeStudent.guardian ?? '')}
-                    onChange={(e) =>
-                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, guardian: e.target.value })
-                    }
-                    className={cn('text-xs', isEditingStudent ? 'bg-white font-semibold' : 'bg-slate-50')}
-                  />
-                  <VFInput
-                    label={isHindi ? 'माता का नाम' : 'Mother'}
-                    readOnly={!isEditingStudent}
-                    value={isEditingStudent && studentFormData ? (studentFormData.motherName ?? '') : (activeStudent.motherName ?? '')}
-                    onChange={(e) =>
-                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, motherName: e.target.value })
-                    }
-                    className={cn('text-xs', isEditingStudent ? 'bg-white font-semibold' : 'bg-slate-50')}
-                  />
-                  <div className="sm:col-span-2 flex items-end gap-1.5">
-                    <div className="flex-1">
+                <VFCard title={isHindi ? 'परिवार, संपर्क एवं परिसर' : 'Family, Contact & Campus'}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    <VFInput
+                      label={isHindi ? 'अभिभावक का नाम' : 'Guardian Name'}
+                      value={studentFormData.guardian ?? ''}
+                      onChange={(e) => setStudentFormData({ ...studentFormData, guardian: e.target.value })}
+                      className="text-xs bg-white font-semibold"
+                    />
+                    <VFInput
+                      label={isHindi ? 'माता का नाम' : 'Mother Name'}
+                      value={studentFormData.motherName ?? ''}
+                      onChange={(e) => setStudentFormData({ ...studentFormData, motherName: e.target.value })}
+                      className="text-xs bg-white font-semibold"
+                    />
+                    <VFInput
+                      label={isHindi ? 'फ़ोन' : 'Phone'}
+                      value={studentFormData.phone ?? ''}
+                      onChange={(e) => setStudentFormData({ ...studentFormData, phone: e.target.value })}
+                      className="text-xs font-mono bg-white font-bold"
+                    />
+                    <VFInput
+                      label={isHindi ? 'ईमेल' : 'Email'}
+                      value={studentFormData.email ?? ''}
+                      onChange={(e) => setStudentFormData({ ...studentFormData, email: e.target.value })}
+                      className="text-xs font-mono bg-white"
+                    />
+                    <VFInput
+                      label={isHindi ? 'कक्षा शिक्षक' : 'Class Teacher'}
+                      value={studentFormData.classTeacher ?? ''}
+                      onChange={(e) => setStudentFormData({ ...studentFormData, classTeacher: e.target.value })}
+                      className="text-xs bg-white"
+                    />
+                    <VFInput
+                      label={isHindi ? 'परिवहन' : 'Transport'}
+                      value={studentFormData.transport ?? ''}
+                      onChange={(e) => setStudentFormData({ ...studentFormData, transport: e.target.value })}
+                      className="text-xs bg-white"
+                    />
+                    <VFInput
+                      label={isHindi ? 'चिकित्सा नोट' : 'Medical Note'}
+                      value={studentFormData.medical ?? ''}
+                      onChange={(e) => setStudentFormData({ ...studentFormData, medical: e.target.value })}
+                      className="text-xs bg-white"
+                    />
+                    <div className="sm:col-span-2">
                       <VFInput
-                        label={isHindi ? 'फ़ोन' : 'Phone'}
-                        readOnly={!isEditingStudent}
-                        value={isEditingStudent && studentFormData ? (studentFormData.phone ?? '') : (activeStudent.phone ?? '')}
-                        onChange={(e) =>
-                          isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, phone: e.target.value })
-                        }
-                        className={cn('text-xs font-mono font-bold', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
+                        label={isHindi ? 'पता' : 'Residential Address'}
+                        value={studentFormData.address ?? ''}
+                        onChange={(e) => setStudentFormData({ ...studentFormData, address: e.target.value })}
+                        className="text-xs bg-white"
                       />
                     </div>
-                    {!isEditingStudent && activeStudent.phone && String(activeStudent.phone).replace(/[^0-9]/g, '').length > 0 && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => window.open(`https://wa.me/${String(activeStudent.phone).replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
-                          className="h-8 px-2.5 rounded-[4px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-400 text-emerald-900 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          WhatsApp
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(activeStudent.phone, 'phone')}
-                          className="h-8 w-8 rounded-[4px] bg-slate-100 hover:bg-slate-200 border border-border text-foreground inline-flex items-center justify-center cursor-pointer shrink-0"
-                          title="Copy Phone"
-                        >
-                          {copiedText === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5 text-slate-700" />}
-                        </button>
-                      </>
-                    )}
                   </div>
-                  <VFInput
-                    label={isHindi ? 'ईमेल' : 'Email'}
-                    readOnly={!isEditingStudent}
-                    value={isEditingStudent && studentFormData ? (studentFormData.email ?? '') : (activeStudent.email ?? '')}
-                    onChange={(e) =>
-                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, email: e.target.value })
-                    }
-                    className={cn('text-xs font-mono', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
-                  />
-                  <VFInput
-                    label={isHindi ? 'कक्षा शिक्षक' : 'Class Teacher'}
-                    readOnly={!isEditingStudent}
-                    value={isEditingStudent && studentFormData ? (studentFormData.classTeacher ?? '') : (activeStudent.classTeacher ?? '—')}
-                    onChange={(e) =>
-                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, classTeacher: e.target.value })
-                    }
-                    className={cn('text-xs', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
-                  />
-                  <VFInput
-                    label={isHindi ? 'परिवहन' : 'Transport'}
-                    readOnly={!isEditingStudent}
-                    value={isEditingStudent && studentFormData ? (studentFormData.transport ?? '') : (activeStudent.transport ?? '—')}
-                    onChange={(e) =>
-                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, transport: e.target.value })
-                    }
-                    className={cn('text-xs', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
-                  />
-                  <VFInput
-                    label={isHindi ? 'चिकित्सा नोट' : 'Medical Note'}
-                    readOnly={!isEditingStudent}
-                    value={isEditingStudent && studentFormData ? (studentFormData.medical ?? '') : (activeStudent.medical ?? '—')}
-                    onChange={(e) =>
-                      isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, medical: e.target.value })
-                    }
-                    className={cn('text-xs', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
-                  />
-                  <div className="sm:col-span-2">
-                    <VFInput
-                      label={isHindi ? 'पता' : 'Address'}
-                      readOnly={!isEditingStudent}
-                      value={isEditingStudent && studentFormData ? (studentFormData.address ?? '') : (activeStudent.address ?? '')}
-                      onChange={(e) =>
-                        isEditingStudent && studentFormData && setStudentFormData({ ...studentFormData, address: e.target.value })
-                      }
-                      className={cn('text-xs', isEditingStudent ? 'bg-white' : 'bg-slate-50')}
-                    />
+                </VFCard>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <VFCard title={isHindi ? 'परिवार एवं संपर्क विवरण' : 'Family & Contact Details'}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    <InfoTile label={isHindi ? 'अभिभावक' : 'Primary Guardian'} value={activeStudent.guardian} />
+                    <InfoTile label={isHindi ? 'माता का नाम' : 'Mother Name'} value={activeStudent.motherName} />
+                    <InfoTile label={isHindi ? 'फ़ोन' : 'Phone'} value={activeStudent.phone} mono />
+                    <InfoTile label={isHindi ? 'ईमेल' : 'Email'} value={activeStudent.email} mono />
+                    <InfoTile label={isHindi ? 'पता' : 'Residential Address'} value={activeStudent.address} className="sm:col-span-2" />
                   </div>
-                </div>
-              </VFCard>
-            </div>
+                </VFCard>
+
+                <VFCard title={isHindi ? 'विद्यालय एवं परिवहन विवरण' : 'School & Campus Details'}>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <InfoTile label={isHindi ? 'कक्षा शिक्षक' : 'Class Teacher'} value={activeStudent.classTeacher} />
+                    <InfoTile label={isHindi ? 'परिवहन' : 'Transport Route'} value={activeStudent.transport} />
+                    <InfoTile label={isHindi ? 'चिकित्सा नोट' : 'Medical Remarks'} value={activeStudent.medical} />
+                  </div>
+                </VFCard>
+              </div>
+            )
           )}
 
           {activeTab === 'academics' && (
             <div className="space-y-2.5">
-              <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'प्राप्तांक' : 'Score'}</p>
-                  <p className="text-base font-black font-mono text-foreground mt-0.5">{aggPct}</p>
-                </div>
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'रैंक' : 'Rank'}</p>
-                  <p className="text-base font-black font-mono text-foreground mt-0.5">{activeStudent.rank || '—'}</p>
-                </div>
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
-                  <p className="text-base font-black font-mono text-emerald-700 mt-0.5">{activeStudent.attendance || '—'}</p>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <VFStatCard title={isHindi ? 'प्राप्तांक' : 'Aggregate Score'} value={aggPct} accentColor="blue" icon={<BarChart3 />} />
+                <VFStatCard title={isHindi ? 'रैंक' : 'Class Rank'} value={activeStudent.rank || '—'} accentColor="primary" icon={<UserCheck />} />
+                <VFStatCard title={isHindi ? 'उपस्थिति' : 'Attendance'} value={activeStudent.attendance || '—'} accentColor="emerald" icon={<History />} />
               </div>
 
-              <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                <VFTable className="text-xs">
+              <VFCard
+                title={isHindi ? 'विषयवार परिणाम' : 'Subject-wise Assessment Marks'}
+                bodyClassName="p-0"
+                actions={
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    leftIcon={<Printer className="h-3.5 w-3.5" />}
+                    onClick={() => {
+                      const rowsHtml = testRows
+                        .map(
+                          (r) =>
+                            `<tr><td style="padding:6px;border:1px solid #ddd">${escapeHtml(r.subject)}</td><td style="padding:6px;border:1px solid #ddd;text-align:center">${r.score} / ${r.max}</td><td style="padding:6px;border:1px solid #ddd;text-align:right">${escapeHtml(r.grade)}</td></tr>`,
+                        )
+                        .join('');
+                      printHtmlViaIframe(
+                        `<div style="font-family:'Mukta',system-ui,sans-serif;padding:24px"><h2>${escapeHtml(activeStudent.name)} (${escapeHtml(activeStudent.admNo)})</h2><p>Session: ${escapeHtml(activeSession)} · Aggregate: ${escapeHtml(aggPct)}</p><table style="width:100%;border-collapse:collapse;margin-top:12px"><thead><tr><th style="padding:6px;border:1px solid #ddd;text-align:left">Subject</th><th style="padding:6px;border:1px solid #ddd">Marks</th><th style="padding:6px;border:1px solid #ddd;text-align:right">Grade</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
+                        `Academic Report - ${activeStudent.name}`,
+                      );
+                    }}
+                  >
+                    {isHindi ? 'प्रिंट करें' : 'Print Report'}
+                  </VFButton>
+                }
+              >
+                <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                   <VFTableHead>
                     <VFTableRow>
                       <VFTableHeaderCell sticky={false}>{isHindi ? 'विषय' : 'Subject'}</VFTableHeaderCell>
@@ -1006,56 +1063,23 @@ function StudentProfilePage() {
                     )}
                   </VFTableBody>
                 </VFTable>
-              </div>
-
-              <div className="flex justify-end">
-                <VFButton
-                  size="sm"
-                  variant="outline"
-                  leftIcon={<Printer className="h-3.5 w-3.5" />}
-                  onClick={() => {
-                    const rowsHtml = testRows
-                      .map(
-                        (r) =>
-                          `<tr><td style="padding:6px;border:1px solid #ddd">${escapeHtml(r.subject)}</td><td style="padding:6px;border:1px solid #ddd;text-align:center">${r.score} / ${r.max}</td><td style="padding:6px;border:1px solid #ddd;text-align:right">${escapeHtml(r.grade)}</td></tr>`,
-                      )
-                      .join('');
-                    printHtmlViaIframe(
-                      `<div style="font-family:'Mukta',system-ui,sans-serif;padding:24px"><h2>${escapeHtml(activeStudent.name)} (${escapeHtml(activeStudent.admNo)})</h2><p>Session: ${escapeHtml(activeSession)} · Aggregate: ${escapeHtml(aggPct)}</p><table style="width:100%;border-collapse:collapse;margin-top:12px"><thead><tr><th style="padding:6px;border:1px solid #ddd;text-align:left">Subject</th><th style="padding:6px;border:1px solid #ddd">Marks</th><th style="padding:6px;border:1px solid #ddd;text-align:right">Grade</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
-                      `Academic Report - ${activeStudent.name}`,
-                    );
-                  }}
-                >
-                  {isHindi ? 'प्रिंट करें' : 'Print Report'}
-                </VFButton>
-              </div>
+              </VFCard>
             </div>
           )}
 
           {!isTeacher && activeTab === 'fees' && (
             <div className="space-y-2.5">
-              <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'कुल शुल्क' : 'Total Fee'}</p>
-                  <p className="text-base font-black font-mono text-foreground mt-0.5">₹{feeData.netAssessedFee.toLocaleString('en-IN')}</p>
-                </div>
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'जमा' : 'Paid'}</p>
-                  <p className="text-base font-black font-mono text-emerald-700 mt-0.5">₹{feeData.paidAmount.toLocaleString('en-IN')}</p>
-                </div>
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'बकाया' : 'Due'}</p>
-                  <p className={cn('text-base font-black font-mono mt-0.5', feeData.dueAmount > 0 ? 'text-destructive' : 'text-emerald-700')}>
-                    ₹{feeData.dueAmount.toLocaleString('en-IN')}
-                  </p>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <VFStatCard title={isHindi ? 'कुल शुल्क' : 'Total Assessed'} value={`₹${feeData.netAssessedFee.toLocaleString('en-IN')}`} accentColor="blue" icon={<CreditCard />} />
+                <VFStatCard title={isHindi ? 'जमा' : 'Collected / Paid'} value={`₹${feeData.paidAmount.toLocaleString('en-IN')}`} accentColor="emerald" icon={<Check />} />
+                <VFStatCard title={isHindi ? 'बकाया' : 'Balance Due'} value={`₹${feeData.dueAmount.toLocaleString('en-IN')}`} accentColor={feeData.dueAmount > 0 ? 'rose' : 'emerald'} icon={<CreditCard />} />
               </div>
 
               {activeScholarship && (
-                <div className="p-2.5 rounded-[4px] border border-amber-300 bg-amber-50 flex items-center justify-between gap-2 text-xs">
+                <div className="p-2.5 rounded-[4px] border border-amber-500 bg-amber-50 flex items-center justify-between gap-2 text-xs shadow-sm">
                   <div className="min-w-0">
-                    <p className="font-bold text-amber-900 truncate">{activeScholarship.schemeName}</p>
-                    <p className="text-[11px] text-amber-800">{activeScholarship.category}</p>
+                    <p className="font-bold text-amber-950 truncate">{activeScholarship.schemeName}</p>
+                    <p className="text-[11px] text-amber-900">{activeScholarship.category}</p>
                   </div>
                   <VFBadge variant="warning" className="shrink-0">
                     {activeScholarship.waiverPercentage}% OFF
@@ -1063,38 +1087,42 @@ function StudentProfilePage() {
                 </div>
               )}
 
-              <div className="rounded-[4px] border border-border bg-white divide-y divide-border text-xs">
-                <div className="px-3 py-2 flex justify-between">
-                  <span className="text-muted-foreground">{isHindi ? 'शिक्षण शुल्क' : 'Tuition Fee'}</span>
-                  <span className="font-mono font-semibold">₹{feeData.baseTuition.toLocaleString('en-IN')}</span>
-                </div>
-                <div className="px-3 py-2 flex justify-between">
-                  <span className="text-muted-foreground">{isHindi ? 'लैब एवं तकनीक' : 'Lab & Tech'}</span>
-                  <span className="font-mono font-semibold">₹{feeData.labTechFee.toLocaleString('en-IN')}</span>
-                </div>
-                <div className="px-3 py-2 flex justify-between">
-                  <span className="text-muted-foreground">{isHindi ? 'परिवहन' : 'Transport'}</span>
-                  <span className="font-mono font-semibold">₹{feeData.transportFee.toLocaleString('en-IN')}</span>
-                </div>
-                {feeData.scholarshipRelief > 0 && (
-                  <div className="px-3 py-2 flex justify-between text-emerald-700 font-semibold">
-                    <span>{isHindi ? 'छात्रवृत्ति छूट' : 'Scholarship Relief'}</span>
-                    <span className="font-mono">-₹{feeData.scholarshipRelief.toLocaleString('en-IN')}</span>
+              <VFCard
+                title={isHindi ? 'शुल्क विवरण' : 'Fee Ledger Breakdown'}
+                bodyClassName="p-0"
+                actions={
+                  <Link to="/finance">
+                    <VFButton size="sm" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>
+                      {isHindi ? 'फ़ीस मॉड्यूल खोलें' : 'Open Fees Module'}
+                    </VFButton>
+                  </Link>
+                }
+              >
+                <div className="divide-y divide-slate-200 text-xs">
+                  <div className="px-3 py-2 flex justify-between">
+                    <span className="text-slate-700 font-medium">{isHindi ? 'शिक्षण शुल्क' : 'Tuition Fee'}</span>
+                    <span className="font-mono font-bold text-slate-950">₹{feeData.baseTuition.toLocaleString('en-IN')}</span>
                   </div>
-                )}
-                <div className="px-3 py-2 flex justify-between font-black bg-slate-50">
-                  <span>{isHindi ? 'स्थिति' : 'Status'}</span>
-                  <span className={feeData.dueAmount === 0 ? 'text-emerald-700' : 'text-amber-700'}>{feeData.status}</span>
+                  <div className="px-3 py-2 flex justify-between">
+                    <span className="text-slate-700 font-medium">{isHindi ? 'लैब एवं तकनीक' : 'Lab & Tech'}</span>
+                    <span className="font-mono font-bold text-slate-950">₹{feeData.labTechFee.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="px-3 py-2 flex justify-between">
+                    <span className="text-slate-700 font-medium">{isHindi ? 'परिवहन' : 'Transport'}</span>
+                    <span className="font-mono font-bold text-slate-950">₹{feeData.transportFee.toLocaleString('en-IN')}</span>
+                  </div>
+                  {feeData.scholarshipRelief > 0 && (
+                    <div className="px-3 py-2 flex justify-between text-emerald-800 font-semibold">
+                      <span>{isHindi ? 'छात्रवृत्ति छूट' : 'Scholarship Relief'}</span>
+                      <span className="font-mono">-₹{feeData.scholarshipRelief.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
+                  <div className="px-3 py-2 flex justify-between font-black bg-slate-100">
+                    <span>{isHindi ? 'स्थिति' : 'Status'}</span>
+                    <VFBadge variant={feeData.dueAmount === 0 ? 'success' : 'warning'}>{feeData.status}</VFBadge>
+                  </div>
                 </div>
-              </div>
-
-              <div className="flex justify-end">
-                <Link to="/finance">
-                  <VFButton size="sm" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>
-                    {isHindi ? 'फ़ीस मॉड्यूल खोलें' : 'Open Fees Module'}
-                  </VFButton>
-                </Link>
-              </div>
+              </VFCard>
             </div>
           )}
 
