@@ -15,7 +15,7 @@ export function VFTable({ className, containerClassName, maxHeight, style, ...pr
   return (
     <div
       className={cn(
-        "w-full min-w-full overflow-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border border-border rounded-[4px] bg-card",
+        "w-full min-w-full overflow-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border border-border rounded-[4px] bg-card shadow-xs",
         containerClassName
       )}
       style={maxHeight ? { maxHeight, ...style } : style}
@@ -26,18 +26,18 @@ export function VFTable({ className, containerClassName, maxHeight, style, ...pr
 }
 
 export function VFTableHead({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-slate-50/95 border-b border-border sticky top-0 z-10 backdrop-blur-md", className)} {...props} />;
+  return <thead className={cn("bg-slate-200/90 border-b border-border sticky top-0 z-10 backdrop-blur-md", className)} {...props} />;
 }
 
 export function VFTableBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn("divide-y divide-border/80", className)} {...props} />;
+  return <tbody className={cn("divide-y divide-border", className)} {...props} />;
 }
 
 export function VFTableRow({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
   return (
     <tr
       className={cn(
-        "hover:bg-slate-50/90 transition-colors focus-within:bg-slate-50/90 outline-none",
+        "bg-white even:bg-slate-50/90 hover:bg-orange-50/75 transition-colors focus-within:bg-orange-50/75 outline-none",
         className
       )}
       {...props}
@@ -81,7 +81,7 @@ export function VFTableHeaderCell({
     <th
       style={mergedStyle}
       className={cn(
-        "px-3 py-2.5 font-bold text-[11px] text-slate-600 uppercase tracking-wider select-none whitespace-nowrap bg-slate-50/95 backdrop-blur-md",
+        "px-3 py-2.5 font-bold text-[11px] text-slate-800 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200/90 backdrop-blur-md",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
@@ -144,7 +144,7 @@ export function VFTableCell({
       style={mergedStyle}
       title={computedTitle}
       className={cn(
-        "px-3 py-2.5 align-middle text-slate-700 whitespace-nowrap text-xs font-medium",
+        "px-3 py-2.5 align-middle text-slate-800 whitespace-nowrap text-xs font-medium",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
