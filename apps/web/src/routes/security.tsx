@@ -35,6 +35,7 @@ interface RolePermission {
   key: string;
   moduleEn: string;
   moduleHi: string;
+  demo: boolean;
   platformAdmin: boolean;
   platformExecutive: boolean;
   schoolAdmin: boolean;
@@ -49,6 +50,7 @@ const DEFAULT_PERMISSIONS: RolePermission[] = [
     key: 'students',
     moduleEn: 'Student Directory & Dossiers',
     moduleHi: 'छात्र निर्देशिका व डोजियर',
+    demo: true,
     platformAdmin: true,
     platformExecutive: true,
     schoolAdmin: true,
@@ -61,6 +63,7 @@ const DEFAULT_PERMISSIONS: RolePermission[] = [
     key: 'admissions',
     moduleEn: 'Admissions Intake Pipeline',
     moduleHi: 'प्रवेश प्रक्रिया पाइपलाइन',
+    demo: true,
     platformAdmin: true,
     platformExecutive: true,
     schoolAdmin: true,
@@ -73,6 +76,7 @@ const DEFAULT_PERMISSIONS: RolePermission[] = [
     key: 'attendance',
     moduleEn: 'Daily Attendance & Bio-Logs',
     moduleHi: 'दैनिक उपस्थिति व बायो-लॉग्स',
+    demo: true,
     platformAdmin: true,
     platformExecutive: true,
     schoolAdmin: true,
@@ -85,6 +89,7 @@ const DEFAULT_PERMISSIONS: RolePermission[] = [
     key: 'timetable',
     moduleEn: 'Timetable Schedules & Proxy Allocation',
     moduleHi: 'समय-सारणी व प्रॉक्सी आवंटन',
+    demo: true,
     platformAdmin: true,
     platformExecutive: true,
     schoolAdmin: true,
@@ -97,6 +102,7 @@ const DEFAULT_PERMISSIONS: RolePermission[] = [
     key: 'examinations',
     moduleEn: 'Examination Marks & Grade Moderation',
     moduleHi: 'परीक्षा अंक व ग्रेड मॉडरेशन',
+    demo: true,
     platformAdmin: true,
     platformExecutive: true,
     schoolAdmin: true,
@@ -109,6 +115,7 @@ const DEFAULT_PERMISSIONS: RolePermission[] = [
     key: 'finance',
     moduleEn: 'Fee Collections, Receipts & Accounting',
     moduleHi: 'शुल्क संग्रह, रसीदें व लेखांकन',
+    demo: true,
     platformAdmin: true,
     platformExecutive: true,
     schoolAdmin: true,
@@ -121,6 +128,7 @@ const DEFAULT_PERMISSIONS: RolePermission[] = [
     key: 'staff_hr',
     moduleEn: 'Faculty Workload, HR & Payroll',
     moduleHi: 'शिक्षक कार्यभार, एचआर व पेरोल',
+    demo: true,
     platformAdmin: true,
     platformExecutive: true,
     schoolAdmin: true,
@@ -133,6 +141,7 @@ const DEFAULT_PERMISSIONS: RolePermission[] = [
     key: 'security_settings',
     moduleEn: 'Institutional Settings, Licensing & Security',
     moduleHi: 'संस्थागत सेटिंग्स, लाइसेंस व सुरक्षा',
+    demo: true,
     platformAdmin: true,
     platformExecutive: true,
     schoolAdmin: false,
@@ -379,12 +388,12 @@ function SecurityManagementPage() {
             <div className="h-6 w-6 rounded-[4px] bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/30">
               <Users className="h-3.5 w-3.5" />
             </div>
-            <span>{tr('Enterprise 7-Role Authorization Matrix', 'एंटरप्राइज 7-भूमिका ऑथराइजेशन मैट्रिक्स')}</span>
+            <span>{tr('Enterprise 8-Role Authorization Matrix', 'एंटरप्राइज 8-भूमिका ऑथराइजेशन मैट्रिक्स')}</span>
           </div>
         }
         description={tr(
-          'Platform Tier access (PLATFORM_ADMIN / PLATFORM_EXECUTIVE) is code-enforced (read-only). Toggle school/teacher/portal preferences and click Save Changes; per-teacher division permissions are additionally enforced by Scoped Staff Responsibilities below.',
-          'प्लेटफ़ॉर्म टियर (PLATFORM_ADMIN / PLATFORM_EXECUTIVE) कोड द्वारा नियंत्रित है (केवल पढ़ने योग्य)। स्कूल/शिक्षक/पोर्टल प्राथमिकताएँ टॉगल कर सहेजें; प्रत्येक शिक्षक की डिवीजन अनुमतियाँ नीचे स्कोप्ड दायित्वों द्वारा भी लागू होती हैं।'
+          'Platform Tier (PLATFORM_ADMIN / PLATFORM_EXECUTIVE) and Demo showcase access (DEMO — all modules) are code-enforced (read-only). Toggle school/teacher/portal preferences and click Save Changes; per-teacher division permissions are additionally enforced by Scoped Staff Responsibilities below.',
+          'प्लेटफ़ॉर्म टियर (PLATFORM_ADMIN / PLATFORM_EXECUTIVE) और डेमो एक्सेस (DEMO — सभी मॉड्यूल) कोड द्वारा नियंत्रित हैं (केवल पढ़ने योग्य)। स्कूल/शिक्षक/पोर्टल प्राथमिकताएँ टॉगल कर सहेजें; प्रत्येक शिक्षक की डिवीजन अनुमतियाँ नीचे स्कोप्ड दायित्वों द्वारा भी लागू होती हैं।'
         )}
         className="bg-slate-50 border-border/90"
         bodyClassName="p-0 overflow-hidden"
@@ -433,6 +442,12 @@ function SecurityManagementPage() {
                 <div className="flex flex-col items-center leading-tight">
                   <span>{tr('Parent', 'अभिभावक')}</span>
                   <span className="text-[9px] text-blue-700 font-mono">PARENT</span>
+                </div>
+              </VFTableHeaderCell>
+              <VFTableHeaderCell sticky={false} align="center">
+                <div className="flex flex-col items-center leading-tight">
+                  <span>{tr('Demo', 'डेमो')}</span>
+                  <span className="text-[9px] text-emerald-700 font-mono">DEMO · {tr('locked', 'लॉक्ड')}</span>
                 </div>
               </VFTableHeaderCell>
             </VFTableRow>
@@ -540,6 +555,18 @@ function SecurityManagementPage() {
                     }`}
                   >
                     {row.parent && <CheckCircle2 className="h-3.5 w-3.5" />}
+                  </button>
+                </VFTableCell>
+
+                {/* DEMO (code-enforced all-modules showcase) */}
+                <VFTableCell align="center">
+                  <button
+                    type="button"
+                    disabled
+                    className="h-5 w-5 rounded-[3px] bg-emerald-500/20 text-emerald-700 border border-emerald-500/40 inline-flex items-center justify-center cursor-not-allowed"
+                    title={tr('DEMO grants code-enforced interactive access across all modules.', 'DEMO सभी मॉड्यूल में कोड-नियंत्रित पूर्ण पहुँच प्रदान करता है।')}
+                  >
+                    {row.demo && <CheckCircle2 className="h-3.5 w-3.5" />}
                   </button>
                 </VFTableCell>
               </VFTableRow>

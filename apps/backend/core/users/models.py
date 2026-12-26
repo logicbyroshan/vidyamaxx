@@ -29,6 +29,8 @@ class UserType(models.TextChoices):
     # End-User Tier
     STUDENT = "STUDENT", "Student"
     PARENT = "PARENT", "Parent"
+    # Full-Access Showcase Tier
+    DEMO = "DEMO", "Demo"
 
 
 USER_TYPE_TIER_MAP = {
@@ -39,6 +41,7 @@ USER_TYPE_TIER_MAP = {
     UserType.TEACHER: UserTier.TEACHER,
     UserType.STUDENT: UserTier.END_USER,
     UserType.PARENT: UserTier.END_USER,
+    UserType.DEMO: UserTier.SCHOOL,
 }
 
 

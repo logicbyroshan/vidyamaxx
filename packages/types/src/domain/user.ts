@@ -13,7 +13,8 @@ export type UserRole =
   | 'SCHOOL_EXECUTIVE'
   | 'TEACHER'
   | 'STUDENT'
-  | 'PARENT';
+  | 'PARENT'
+  | 'DEMO';
 
 export interface User extends Auditable {
   email: string;

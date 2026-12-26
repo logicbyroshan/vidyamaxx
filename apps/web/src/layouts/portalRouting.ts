@@ -99,6 +99,7 @@ export function portalRedirect(
   if (login) return origin === mainOrigin ? null : mainOrigin + '/login';
   const role = normalizeUserType(userType);
   if (!role) return mainOrigin + '/login';
+  if (role === 'DEMO') return null;
   const tier = ROLE_TIERS[role];
   const target = activePortals[tier];
   const familyModule = (path: string) =>

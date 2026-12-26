@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useGlobalStore } from '../stores/globalStore';
 
 export const schoolModuleSettingsPath = '/schools/module-settings/';
@@ -35,7 +36,13 @@ export const ALWAYS_ENABLED_MODULE_IDS = new Set([
 ]);
 
 export function useSchoolDisabledModules(scopeId: string): string[] {
+  const activeMembership = useGlobalStore((state) => state.activeMembership);
+  const memberships = useGlobalStore((state) => state.memberships);
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const { data } = useSchoolModuleSettings(scopeId);
+  if (effectiveRoles.includes(ROLES.DEMO)) {
+    return EMPTY_MODULES;
+  }
   return data?.disabled ?? EMPTY_MODULES;
 }
 

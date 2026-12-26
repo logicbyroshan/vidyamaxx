@@ -19,7 +19,7 @@ class FormAccess(IsAuthenticatedTenantMember):
         if isinstance(view, Forms) and request.method == "GET":
             return request_has_role(request, UserType.SCHOOL_ADMIN, UserType.STUDENT, UserType.PARENT)
         if isinstance(view, Respond):
-            return request_has_role(request, UserType.STUDENT, UserType.PARENT)
+            return request_has_role(request, UserType.STUDENT, UserType.PARENT, UserType.DEMO)
         return request_has_role(request, UserType.SCHOOL_ADMIN)
 
 
