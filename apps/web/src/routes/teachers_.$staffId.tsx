@@ -14,6 +14,7 @@ import {
   VFInput,
   VFPersonPhoto,
   VFSelect,
+  VFStatCard,
   VFTable,
   VFTableHead,
   VFTableBody,
@@ -459,18 +460,29 @@ function StaffProfilePage() {
         : 'warning';
 
   const tabItems = [
-    { id: 'overview', label: isHindi ? 'प्रोफ़ाइल' : 'Profile', icon: <UserCheck /> },
-    { id: 'academics', label: isHindi ? 'समय-सारणी' : 'Schedule', icon: <Calendar /> },
-    { id: 'payroll', label: isHindi ? 'वेतन' : 'Salary', icon: <Receipt /> },
-    { id: 'history', label: isHindi ? 'इतिहास' : 'History', icon: <History /> },
-    { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText /> },
-    { id: 'access', label: isHindi ? 'एक्सेस' : 'Access', icon: <ShieldCheck /> },
+    { id: 'overview', label: isHindi ? 'प्रोफ़ाइल' : 'Profile', icon: <UserCheck className="h-3.5 w-3.5" /> },
+    { id: 'academics', label: isHindi ? 'समय-सारणी' : 'Schedule', icon: <Calendar className="h-3.5 w-3.5" /> },
+    { id: 'payroll', label: isHindi ? 'वेतन' : 'Salary', icon: <Receipt className="h-3.5 w-3.5" /> },
+    { id: 'history', label: isHindi ? 'इतिहास' : 'History', icon: <History className="h-3.5 w-3.5" /> },
+    { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText className="h-3.5 w-3.5" /> },
+    { id: 'access', label: isHindi ? 'एक्सेस' : 'Access', icon: <ShieldCheck className="h-3.5 w-3.5" /> },
   ];
+
+  const InfoTile = ({ label, value, mono = false, className = '' }: { label: string; value?: string | number | null; mono?: boolean; className?: string }) => (
+    <div className={cn('px-3 py-2 rounded-[4px] border border-slate-300 bg-slate-50/90 space-y-0.5 min-w-0', className)}>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{label}</p>
+      <p className={cn('text-xs font-bold text-slate-950 truncate', mono && 'font-mono')}>
+        {value !== undefined && value !== null && String(value).trim() !== '' ? value : '—'}
+      </p>
+    </div>
+  );
+
+  const totalLeaveBalance = activeStaff.leaveBalance.casual + activeStaff.leaveBalance.medical + activeStaff.leaveBalance.earned;
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Top Action Toolbar */}
-      <VFPageToolbar>
+      {/* Single Unified Toolbar: Back + Pills Tabs + Stepper & Actions */}
+      <VFPageToolbar className="flex-wrap gap-2">
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <VFButton
             variant="outline"
@@ -478,37 +490,44 @@ function StaffProfilePage() {
             leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
             onClick={() => navigate({ to: '/teachers' })}
           >
-            {isHindi ? 'स्टाफ़ सूची' : 'Staff Directory'}
+            {isHindi ? 'स्टाफ़ सूची' : 'Staff'}
           </VFButton>
 
+          <VFTabs
+            variant="pills"
+            items={tabItems}
+            activeTabId={activeTab}
+            onTabChange={(id) => setActiveTab(id as typeof activeTab)}
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0 sm:ml-auto">
           {staffList.length > 1 && currentIndex >= 0 && !isEditingStaff && (
-            <div className="flex items-center gap-1 bg-slate-100 h-7 px-1 rounded-[4px] border border-border">
+            <div className="flex items-center gap-0.5 bg-slate-100 h-7 px-1 rounded-[4px] border border-slate-400">
               <button
                 type="button"
                 onClick={() => goToIndex(currentIndex - 1)}
                 disabled={currentIndex <= 0}
-                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-700 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-800 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                 title={isHindi ? 'पिछला स्टाफ़ (←)' : 'Previous Staff (←)'}
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
-              <span className="text-[11px] font-mono font-bold px-1.5 text-slate-800 select-none leading-none">
+              <span className="text-[11px] font-mono font-bold px-1.5 text-slate-900 select-none leading-none">
                 {currentIndex + 1} / {staffList.length}
               </span>
               <button
                 type="button"
                 onClick={() => goToIndex(currentIndex + 1)}
                 disabled={currentIndex >= staffList.length - 1}
-                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-700 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                className="h-5 w-5 flex items-center justify-center rounded-[3px] text-slate-800 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                 title={isHindi ? 'अगला स्टाफ़ (→)' : 'Next Staff (→)'}
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
-        </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
           {isEditingStaff ? (
             <>
               <VFButton
@@ -541,18 +560,22 @@ function StaffProfilePage() {
                 </VFButton>
               )}
               <VFButton size="sm" leftIcon={<Edit3 className="h-3.5 w-3.5" />} onClick={handleStartEdit}>
-                {isHindi ? 'प्रोफ़ाइल संपादित करें' : 'Edit Profile'}
+                {isHindi ? 'संपादित करें' : 'Edit Profile'}
               </VFButton>
             </>
           )}
         </div>
       </VFPageToolbar>
 
-      {/* Staff Identity Header Card */}
-      <VFCard className="shrink-0" bodyClassName="p-2.5">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="relative shrink-0">
+      {/* Main 2-Column Master-Detail Profile Workspace */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 overflow-hidden">
+        {/* Left Identity Summary Rail */}
+        <VFCard
+          className="w-full lg:w-[264px] shrink-0 overflow-hidden lg:self-start lg:max-h-full"
+          bodyClassName="p-3 flex flex-col gap-3 overflow-y-auto no-scrollbar"
+        >
+          <div className="flex flex-col items-center text-center gap-2">
+            <div className="relative">
               <input
                 type="file"
                 ref={avatarFileInputRef}
@@ -570,34 +593,31 @@ function StaffProfilePage() {
                 <VFPersonPhoto
                   src={displayedPhoto}
                   name={displayedName}
-                  size="lg"
-                  editable={isEditingStaff}
+                  size="xl"
                 />
               </div>
               {isEditingStaff && (
                 <button
                   type="button"
                   onClick={() => avatarFileInputRef.current?.click()}
-                  className="mt-1 w-full h-6 rounded-[4px] border border-slate-900 bg-slate-800 text-[10px] font-bold text-white hover:bg-slate-950 flex items-center justify-center gap-1 cursor-pointer"
+                  className="mt-1.5 w-full h-6 rounded-[4px] border border-slate-900 bg-slate-800 text-[10px] font-bold text-white hover:bg-slate-950 flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Camera className="h-3 w-3" />
-                  {isHindi ? 'बदलें' : 'Photo'}
+                  {isHindi ? 'फ़ोटो बदलें' : 'Change Photo'}
                 </button>
               )}
             </div>
 
-            <div className="min-w-0 space-y-1 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg font-black text-foreground tracking-tight truncate">
-                  {activeStaff.name}
-                </h1>
+            <div className="space-y-1 w-full min-w-0">
+              <h1 className="text-base font-black text-slate-950 tracking-tight leading-snug break-words">
+                {activeStaff.name}
+              </h1>
+              <div className="flex items-center justify-center gap-1.5 flex-wrap">
                 <VFBadge variant={statusVariant}>{activeStaff.status}</VFBadge>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
                 <button
                   type="button"
                   onClick={() => handleCopy(activeStaff.code, 'code')}
-                  className="inline-flex items-center gap-1 font-mono font-bold text-slate-900 bg-slate-100 border border-border px-2 py-0.5 rounded-[4px] hover:bg-slate-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 h-5 font-mono text-[11px] font-bold text-slate-900 bg-slate-100 border border-slate-400 px-1.5 rounded-[4px] hover:bg-slate-200 cursor-pointer"
                   title="Copy Staff ID"
                 >
                   <span>{activeStaff.code}</span>
@@ -607,52 +627,78 @@ function StaffProfilePage() {
                     <Copy className="h-3 w-3 text-slate-600" />
                   )}
                 </button>
-                <span className="font-semibold text-foreground">{activeStaff.designation}</span>
-                <span>·</span>
-                <span>{activeStaff.department}</span>
-                <span>·</span>
-                <span>{activeStaff.subject}</span>
               </div>
             </div>
+
+            {!isEditingStaff && activeStaff.phone && activeStaff.phone.replace(/[^0-9]/g, '').length > 0 && (
+              <div className="flex items-center gap-1.5 w-full">
+                <button
+                  type="button"
+                  onClick={() => window.open(`https://wa.me/${activeStaff.phone.replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
+                  className="flex-1 h-7 px-2 rounded-[4px] bg-emerald-700 hover:bg-emerald-800 border border-emerald-900 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <MessageSquare className="h-3 w-3" />
+                  WhatsApp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(activeStaff.phone, 'phone')}
+                  className="h-7 w-7 rounded-[4px] bg-slate-100 hover:bg-slate-200 border border-slate-400 text-slate-900 inline-flex items-center justify-center cursor-pointer shrink-0"
+                  title="Copy Phone"
+                >
+                  {copiedKey === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <div className="px-2.5 py-1.5 rounded-[4px] border border-border bg-slate-50 text-left min-w-[84px]">
-              <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'साप्ताहिक भार' : 'Weekly Load'}</p>
-              <p className="text-sm font-black font-mono text-foreground leading-tight">
-                {activeStaff.weeklyPeriods} / {activeStaff.maxWeeklyPeriods}
+          {/* Core Identity Summary Facts */}
+          <div className="border-t border-slate-300 pt-2 divide-y divide-slate-200 text-xs">
+            {[
+              { label: isHindi ? 'पद' : 'Designation', value: activeStaff.designation },
+              { label: isHindi ? 'विभाग' : 'Department', value: activeStaff.department },
+              { label: isHindi ? 'मुख्य विषय' : 'Subject', value: activeStaff.subject },
+              { label: isHindi ? 'अनुभव' : 'Experience', value: activeStaff.experience },
+              { label: isHindi ? 'रक्त समूह' : 'Blood Group', value: activeStaff.bloodGroup, mono: true },
+              { label: isHindi ? 'नियुक्ति तिथि' : 'Joined', value: activeStaff.joinDate, mono: true },
+            ].map((row) => (
+              <div key={row.label} className="py-1.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-slate-600">{row.label}</span>
+                <span className={cn('text-xs font-bold text-slate-950 truncate', row.mono && 'font-mono')}>
+                  {row.value || '—'}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Bottom Quick KPI Strip */}
+          <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-300">
+            <div className="p-2 rounded-[4px] border border-slate-400 bg-slate-100">
+              <p className="text-[10px] font-bold uppercase text-slate-700">{isHindi ? 'साप्ताहिक भार' : 'Load'}</p>
+              <p className="text-sm font-black font-mono text-slate-950 leading-tight mt-0.5">
+                {activeStaff.weeklyPeriods}/{activeStaff.maxWeeklyPeriods}
               </p>
             </div>
-            <div className="px-2.5 py-1.5 rounded-[4px] border border-border bg-slate-50 text-left min-w-[84px]">
-              <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
-              <p className="text-sm font-black font-mono text-emerald-700 leading-tight">{activeStaff.attendance}</p>
+            <div className="p-2 rounded-[4px] border border-emerald-400 bg-emerald-50">
+              <p className="text-[10px] font-bold uppercase text-emerald-900">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
+              <p className="text-sm font-black font-mono text-emerald-800 leading-tight mt-0.5">{activeStaff.attendance}</p>
             </div>
           </div>
-        </div>
-      </VFCard>
+        </VFCard>
 
-      {/* Main Profile Tabs Workspace */}
-      <div className="flex-1 min-h-0 flex flex-col rounded-[4px] border border-border bg-card overflow-hidden shadow-sm">
-        <VFTabs
-          variant="top-bar"
-          items={tabItems}
-          activeTabId={activeTab}
-          onTabChange={(id) => setActiveTab(id as typeof activeTab)}
-          className="shrink-0"
-        />
-
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 space-y-2.5">
+        {/* Right Tabbed Detail Workspace */}
+        <div className="flex-1 min-w-0 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pr-0.5">
           {activeTab === 'overview' && (
             <div className="space-y-2.5">
               {(activeStaff.status === 'Resigned' || activeStaff.status === 'Exited') && (
-                <div className="p-2.5 rounded-[4px] border border-red-300 bg-red-50/90 text-xs space-y-1">
+                <div className="p-2.5 rounded-[4px] border border-red-500 bg-red-50 text-xs space-y-1 shadow-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-red-900 uppercase tracking-wide">
+                    <span className="font-black text-red-950 uppercase tracking-wide">
                       {isHindi ? 'सेवा निकास विवरण' : 'Staff Exit Record'} ({activeStaff.exitType || activeStaff.status})
                     </span>
                     <VFBadge variant="danger">{activeStaff.clearanceStatus || 'Pending'}</VFBadge>
                   </div>
-                  <p className="text-red-800">
+                  <p className="text-red-900">
                     {isHindi ? 'अंतिम कार्य दिवस:' : 'Last Working Day:'}{' '}
                     <span className="font-mono font-semibold">{activeStaff.lastWorkingDay || '—'}</span>
                     {activeStaff.exitReason ? ` · ${activeStaff.exitReason}` : ''}
@@ -660,140 +706,101 @@ function StaffProfilePage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-                <VFCard title={isHindi ? 'मुख्य पहचान एवं विभाग' : 'Core Faculty Identity'} className="h-fit">
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { key: 'name', label: isHindi ? 'नाम' : 'Name', span: 'col-span-2' },
-                      { key: 'code', label: isHindi ? 'स्टाफ आईडी' : 'Staff ID', mono: true },
-                      { key: 'designation', label: isHindi ? 'पद' : 'Designation' },
-                      { key: 'department', label: isHindi ? 'विभाग' : 'Department' },
-                      { key: 'subject', label: isHindi ? 'मुख्य विषय' : 'Subject' },
-                      { key: 'bloodGroup', label: isHindi ? 'रक्त समूह' : 'Blood Group', mono: true },
-                      { key: 'experience', label: isHindi ? 'अनुभव' : 'Experience' },
-                    ].map((f) => {
-                      const val =
-                        isEditingStaff && staffFormData
-                          ? String((staffFormData as unknown as Record<string, unknown>)[f.key] ?? '')
-                          : getStaffFieldValue(activeStaff, f.key);
-                      return (
+              {isEditingStaff && staffFormData ? (
+                <div className="space-y-2.5">
+                  <VFCard title={isHindi ? 'मुख्य पहचान एवं विभाग' : 'Core Faculty Identity'}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {[
+                        { key: 'name', label: isHindi ? 'नाम' : 'Full Name', span: 'sm:col-span-2 lg:col-span-2' },
+                        { key: 'code', label: isHindi ? 'स्टाफ आईडी' : 'Staff ID', mono: true, ro: true },
+                        { key: 'designation', label: isHindi ? 'पद' : 'Designation' },
+                        { key: 'department', label: isHindi ? 'विभाग' : 'Department' },
+                        { key: 'subject', label: isHindi ? 'मुख्य विषय' : 'Subject' },
+                        { key: 'bloodGroup', label: isHindi ? 'रक्त समूह' : 'Blood Group', mono: true },
+                        { key: 'experience', label: isHindi ? 'अनुभव' : 'Experience' },
+                      ].map((f) => (
                         <div key={f.key} className={f.span || ''}>
                           <VFInput
                             label={f.label}
-                            readOnly={!isEditingStaff || f.key === 'code'}
-                            value={val}
+                            readOnly={Boolean(f.ro)}
+                            value={f.ro ? getStaffFieldValue(activeStaff, f.key) : String((staffFormData as unknown as Record<string, unknown>)[f.key] ?? '')}
                             onChange={(e) =>
-                              isEditingStaff &&
-                              staffFormData &&
+                              !f.ro &&
                               setStaffFormData({ ...staffFormData, [f.key]: e.target.value } as StaffRecord)
                             }
-                            className={cn(
-                              'text-xs',
-                              isEditingStaff ? 'bg-white font-semibold' : 'bg-slate-50 font-medium',
-                              f.mono && 'font-mono',
-                              f.key === 'name' && 'font-bold',
-                            )}
+                            className={cn('text-xs', f.ro ? 'bg-slate-100' : 'bg-white font-semibold', f.mono && 'font-mono')}
                           />
                         </div>
-                      );
-                    })}
-                  </div>
-                </VFCard>
+                      ))}
+                    </div>
+                  </VFCard>
 
-                <VFCard title={isHindi ? 'संपर्क एवं योग्यता विवरण' : 'Contact Details'} className="h-fit">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div className="sm:col-span-2 flex items-end gap-1.5">
-                      <div className="flex-1">
+                  <VFCard title={isHindi ? 'संपर्क एवं योग्यता विवरण' : 'Contact & Qualifications'}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      <VFInput
+                        label={isHindi ? 'फ़ोन' : 'Phone'}
+                        value={staffFormData.phone}
+                        onChange={(e) => setStaffFormData({ ...staffFormData, phone: e.target.value })}
+                        className="text-xs font-mono font-bold bg-white"
+                      />
+                      <VFInput
+                        label={isHindi ? 'ईमेल' : 'Email'}
+                        value={staffFormData.email}
+                        onChange={(e) => setStaffFormData({ ...staffFormData, email: e.target.value })}
+                        className="text-xs font-mono bg-white"
+                      />
+                      <VFInput
+                        label={isHindi ? 'योग्यता' : 'Qualification'}
+                        value={staffFormData.qualification}
+                        onChange={(e) => setStaffFormData({ ...staffFormData, qualification: e.target.value })}
+                        className="text-xs bg-white"
+                      />
+                      <div className="sm:col-span-2 lg:col-span-3">
                         <VFInput
-                          label={isHindi ? 'फ़ोन' : 'Phone'}
-                          readOnly={!isEditingStaff}
-                          value={isEditingStaff && staffFormData ? staffFormData.phone : activeStaff.phone}
-                          onChange={(e) =>
-                            isEditingStaff && staffFormData && setStaffFormData({ ...staffFormData, phone: e.target.value })
-                          }
-                          className={cn('text-xs font-mono font-bold', isEditingStaff ? 'bg-white' : 'bg-slate-50')}
+                          label={isHindi ? 'पता' : 'Residential Address'}
+                          value={staffFormData.address}
+                          onChange={(e) => setStaffFormData({ ...staffFormData, address: e.target.value })}
+                          className="text-xs bg-white"
                         />
                       </div>
-                      {!isEditingStaff && activeStaff.phone && activeStaff.phone.replace(/[^0-9]/g, '').length > 0 && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => window.open(`https://wa.me/${activeStaff.phone.replace(/[^0-9]/g, '')}`, '_blank', 'noopener,noreferrer')}
-                            className="h-8 px-2.5 rounded-[4px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-400 text-emerald-900 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
-                          >
-                            <MessageSquare className="h-3.5 w-3.5" />
-                            WhatsApp
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(activeStaff.phone, 'phone')}
-                            className="h-8 w-8 rounded-[4px] bg-slate-100 hover:bg-slate-200 border border-border text-foreground inline-flex items-center justify-center cursor-pointer shrink-0"
-                            title="Copy Phone"
-                          >
-                            {copiedKey === 'phone' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5 text-slate-700" />}
-                          </button>
-                        </>
-                      )}
                     </div>
-                    <VFInput
-                      label={isHindi ? 'ईमेल' : 'Email'}
-                      readOnly={!isEditingStaff}
-                      value={isEditingStaff && staffFormData ? staffFormData.email : activeStaff.email}
-                      onChange={(e) =>
-                        isEditingStaff && staffFormData && setStaffFormData({ ...staffFormData, email: e.target.value })
-                      }
-                      className={cn('text-xs font-mono', isEditingStaff ? 'bg-white' : 'bg-slate-50')}
-                    />
-                    <VFInput
-                      label={isHindi ? 'योग्यता' : 'Qualification'}
-                      readOnly={!isEditingStaff}
-                      value={isEditingStaff && staffFormData ? staffFormData.qualification : activeStaff.qualification}
-                      onChange={(e) =>
-                        isEditingStaff && staffFormData && setStaffFormData({ ...staffFormData, qualification: e.target.value })
-                      }
-                      className={cn('text-xs', isEditingStaff ? 'bg-white' : 'bg-slate-50')}
-                    />
-                    <div className="sm:col-span-2">
-                      <VFInput
-                        label={isHindi ? 'पता' : 'Address'}
-                        readOnly={!isEditingStaff}
-                        value={isEditingStaff && staffFormData ? staffFormData.address : activeStaff.address}
-                        onChange={(e) =>
-                          isEditingStaff && staffFormData && setStaffFormData({ ...staffFormData, address: e.target.value })
-                        }
-                        className={cn('text-xs', isEditingStaff ? 'bg-white' : 'bg-slate-50')}
-                      />
+                  </VFCard>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <VFCard title={isHindi ? 'संपर्क एवं योग्यता विवरण' : 'Contact & Qualifications'}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      <InfoTile label={isHindi ? 'फ़ोन' : 'Phone'} value={activeStaff.phone} mono />
+                      <InfoTile label={isHindi ? 'ईमेल' : 'Email'} value={activeStaff.email} mono />
+                      <InfoTile label={isHindi ? 'योग्यता' : 'Qualification'} value={activeStaff.qualification} />
+                      <InfoTile label={isHindi ? 'पता' : 'Residential Address'} value={activeStaff.address} className="sm:col-span-2 lg:col-span-3" />
                     </div>
-                  </div>
-                </VFCard>
-              </div>
+                  </VFCard>
+
+                  <VFCard title={isHindi ? 'रोज़गार एवं अवकाश सारांश' : 'Employment & Leave Summary'}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                      <InfoTile label={isHindi ? 'अतिरिक्त विषय' : 'Secondary Subject'} value={activeStaff.secondarySubject} />
+                      <InfoTile label={isHindi ? 'वेतन ग्रेड' : 'Salary Grade'} value={activeStaff.salaryGrade} mono />
+                      <InfoTile label={isHindi ? 'शेष अवकाश' : 'Leave Balance'} value={`${totalLeaveBalance} days`} mono />
+                      <InfoTile label={isHindi ? 'आपातकालीन संपर्क' : 'Emergency Contact'} value={activeStaff.emergencyContact} mono />
+                    </div>
+                  </VFCard>
+                </div>
+              )}
             </div>
           )}
 
           {activeTab === 'academics' && (
             <div className="space-y-2.5">
-              <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'साप्ताहिक भार' : 'Weekly Load'}</p>
-                  <p className="text-base font-black font-mono text-foreground mt-0.5">
-                    {activeStaff.weeklyPeriods} / {activeStaff.maxWeeklyPeriods}
-                  </p>
-                </div>
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
-                  <p className="text-base font-black font-mono text-emerald-700 mt-0.5">{activeStaff.attendance}</p>
-                </div>
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'शेष अवकाश' : 'Leave Balance'}</p>
-                  <p className="text-base font-black font-mono text-foreground mt-0.5">
-                    {activeStaff.leaveBalance.casual + activeStaff.leaveBalance.medical + activeStaff.leaveBalance.earned}
-                  </p>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <VFStatCard title={isHindi ? 'साप्ताहिक भार' : 'Weekly Load'} value={`${activeStaff.weeklyPeriods} / ${activeStaff.maxWeeklyPeriods}`} accentColor="blue" icon={<Calendar />} />
+                <VFStatCard title={isHindi ? 'उपस्थिति' : 'Attendance'} value={activeStaff.attendance} accentColor="emerald" icon={<UserCheck />} />
+                <VFStatCard title={isHindi ? 'शेष अवकाश' : 'Leave Balance'} value={totalLeaveBalance} accentColor="amber" icon={<History />} />
               </div>
 
               {activeStaff.classTeacherOf && (
-                <div className="p-2.5 rounded-[4px] border border-emerald-300 bg-emerald-50 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold text-emerald-900">
+                <div className="p-2.5 rounded-[4px] border border-emerald-500 bg-emerald-50 flex items-center justify-between gap-2 text-xs shadow-sm">
+                  <span className="font-bold text-emerald-950">
                     {isHindi ? 'कक्षा शिक्षक:' : 'Class Teacher:'} {activeStaff.classTeacherOf.grade} – {activeStaff.classTeacherOf.section} ({activeStaff.classTeacherOf.room})
                   </span>
                   <VFBadge variant="success">
@@ -802,8 +809,8 @@ function StaffProfilePage() {
                 </div>
               )}
 
-              <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                <VFTable className="text-xs">
+              <VFCard title={isHindi ? 'आवंटित समय-सारणी' : 'Assigned Timetable Slots'} bodyClassName="p-0">
+                <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                   <VFTableHead>
                     <VFTableRow>
                       <VFTableHeaderCell sticky={false}>{isHindi ? 'दिन' : 'Day'}</VFTableHeaderCell>
@@ -833,53 +840,46 @@ function StaffProfilePage() {
                     )}
                   </VFTableBody>
                 </VFTable>
-              </div>
+              </VFCard>
             </div>
           )}
 
           {activeTab === 'payroll' && (
             <div className="space-y-2.5">
-              <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'सकल वेतन' : 'Gross Pay'}</p>
-                  <p className="text-base font-black font-mono text-foreground mt-0.5">{activeStaff.grossPay}</p>
-                </div>
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'शुद्ध वेतन' : 'Net Pay'}</p>
-                  <p className="text-base font-black font-mono text-emerald-700 mt-0.5">{activeStaff.netPay}</p>
-                </div>
-                <div className="p-2.5 rounded-[4px] border border-border bg-white">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{isHindi ? 'बैंक खाता' : 'Bank Account'}</p>
-                  <p className="text-xs font-mono font-bold text-foreground mt-1 truncate">{activeStaff.bankAccountNo || '—'}</p>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <VFStatCard title={isHindi ? 'सकल वेतन' : 'Gross Pay'} value={activeStaff.grossPay} accentColor="blue" icon={<Receipt />} />
+                <VFStatCard title={isHindi ? 'शुद्ध वेतन' : 'Net Take-Home'} value={activeStaff.netPay} accentColor="emerald" icon={<Check />} />
+                <VFStatCard title={isHindi ? 'बैंक खाता' : 'Bank Account'} value={activeStaff.bankAccountNo || '—'} accentColor="primary" icon={<ShieldCheck />} />
               </div>
 
-              <div className="rounded-[4px] border border-border bg-white divide-y divide-border text-xs">
-                <div className="px-3 py-2 flex justify-between">
-                  <span className="text-muted-foreground">{isHindi ? 'मूल वेतन' : 'Basic Pay'}</span>
-                  <span className="font-mono font-semibold">{activeStaff.basicPay}</span>
+              <VFCard title={isHindi ? 'वेतन संरचना' : 'Compensation Breakdown'} bodyClassName="p-0">
+                <div className="divide-y divide-slate-200 text-xs">
+                  <div className="px-3 py-2 flex justify-between">
+                    <span className="text-slate-700 font-medium">{isHindi ? 'मूल वेतन' : 'Basic Pay'}</span>
+                    <span className="font-mono font-bold text-slate-950">{activeStaff.basicPay}</span>
+                  </div>
+                  <div className="px-3 py-2 flex justify-between">
+                    <span className="text-slate-700 font-medium">HRA</span>
+                    <span className="font-mono font-bold text-slate-950">{activeStaff.hra}</span>
+                  </div>
+                  <div className="px-3 py-2 flex justify-between">
+                    <span className="text-slate-700 font-medium">DA</span>
+                    <span className="font-mono font-bold text-slate-950">{activeStaff.da}</span>
+                  </div>
+                  <div className="px-3 py-2 flex justify-between">
+                    <span className="text-slate-700 font-medium">{isHindi ? 'पीएफ कटौती' : 'PF Deduction'}</span>
+                    <span className="font-mono font-bold text-slate-950">{activeStaff.pfDeduction}</span>
+                  </div>
+                  <div className="px-3 py-2 flex justify-between">
+                    <span className="text-slate-700 font-medium">{isHindi ? 'टीडीएस / कर' : 'TDS / Tax'}</span>
+                    <span className="font-mono font-bold text-slate-950">{activeStaff.taxDeduction}</span>
+                  </div>
+                  <div className="px-3 py-2 flex justify-between font-black bg-slate-100">
+                    <span>{isHindi ? 'कुल देय' : 'Net Take-Home'}</span>
+                    <span className="font-mono text-emerald-800">{activeStaff.netPay}</span>
+                  </div>
                 </div>
-                <div className="px-3 py-2 flex justify-between">
-                  <span className="text-muted-foreground">HRA</span>
-                  <span className="font-mono font-semibold">{activeStaff.hra}</span>
-                </div>
-                <div className="px-3 py-2 flex justify-between">
-                  <span className="text-muted-foreground">DA</span>
-                  <span className="font-mono font-semibold">{activeStaff.da}</span>
-                </div>
-                <div className="px-3 py-2 flex justify-between">
-                  <span className="text-muted-foreground">{isHindi ? 'पीएफ कटौती' : 'PF Deduction'}</span>
-                  <span className="font-mono font-semibold">{activeStaff.pfDeduction}</span>
-                </div>
-                <div className="px-3 py-2 flex justify-between">
-                  <span className="text-muted-foreground">{isHindi ? 'टीडीएस / कर' : 'TDS / Tax'}</span>
-                  <span className="font-mono font-semibold">{activeStaff.taxDeduction}</span>
-                </div>
-                <div className="px-3 py-2 flex justify-between font-black bg-slate-50">
-                  <span>{isHindi ? 'कुल देय' : 'Net Take-Home'}</span>
-                  <span className="font-mono text-emerald-700">{activeStaff.netPay}</span>
-                </div>
-              </div>
+              </VFCard>
             </div>
           )}
 
