@@ -305,7 +305,7 @@ export function VFDataTable<T extends Record<string, any>>({
   const hasToolbar = showSearch || showColumnToggle || Boolean(rightActions) || Boolean(leftActions);
 
   return (
-    <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-border rounded-[4px] shadow-[0_2px_6px_rgba(15,23,42,0.08)] overflow-hidden", className)}>
+    <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-slate-300 rounded-[4px] shadow-[0_4px_14px_rgba(2,6,23,0.3)] overflow-hidden", className)}>
       {/* Unified Table Header Command Toolbar */}
       {hasToolbar && (
         <div className="p-2.5 border-b border-border bg-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 shrink-0">

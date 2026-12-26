@@ -19,9 +19,6 @@ import {
   BookMarked,
   MessageSquareWarning,
   Shield,
-  BookOpen,
-  Award,
-  Building2,
   School,
   ScrollText,
   Settings,
@@ -47,7 +44,6 @@ import { useTranslation } from '../hooks/useTranslation';
 import {
   API_ENDPOINTS,
   ROLES,
-  formatEffectiveRoleLabels,
 } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { FamilyDashboard } from '../pages/FamilyDashboard';
@@ -95,22 +91,6 @@ function renderNotifIcon(type: 'success' | 'error' | 'warning' | 'info') {
   }
 }
 
-function renderSchoolLogoPreset(preset?: string) {
-  switch (preset) {
-    case 'shield':
-      return <Shield className="h-6 w-6 sm:h-7 sm:w-7 text-white shrink-0" />;
-    case 'graduation':
-      return <GraduationCap className="h-6 w-6 sm:h-7 sm:w-7 text-white shrink-0" />;
-    case 'award':
-      return <Award className="h-6 w-6 sm:h-7 sm:w-7 text-white shrink-0" />;
-    case 'book':
-      return <BookOpen className="h-6 w-6 sm:h-7 sm:w-7 text-white shrink-0" />;
-    case 'building':
-    default:
-      return <Building2 className="h-6 w-6 sm:h-7 sm:w-7 text-white shrink-0" />;
-  }
-}
-
 function formatRelativeTime(timestampMs: number, isHindi: boolean): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - timestampMs) / 1000));
   if (diffSec < 60) return isHindi ? 'अभी' : 'Just now';
@@ -121,35 +101,6 @@ function formatRelativeTime(timestampMs: number, isHindi: boolean): string {
   const diffDays = Math.floor(diffHr / 24);
   return isHindi ? `${diffDays} दि. पहले` : `${diffDays}d ago`;
 }
-
-const LiveClock = React.memo(function LiveClock({ isHindi }: { isHindi: boolean }) {
-  const [currentDateTime, setCurrentDateTime] = React.useState(() => new Date());
-  React.useEffect(() => {
-    const timer = setInterval(() => setCurrentDateTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const locale = isHindi ? 'hi-IN' : 'en-US';
-  const dayName = currentDateTime.toLocaleDateString(locale, { weekday: 'long' });
-  const dateFormatted = currentDateTime.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
-  const timeFormatted = currentDateTime.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-        hour12: true,
-  });
-
-  return (
-    <div className="flex shrink-0 flex-col items-end text-right">
-      <div className="text-sm font-bold tabular-nums text-foreground">
-        {timeFormatted}
-      </div>
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">
-        <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-        <span>{dayName}, {dateFormatted}</span>
-      </div>
-    </div>
-  );
-});
 
 interface NotificationsPanelProps {
   isHindi: boolean;
@@ -363,44 +314,6 @@ function AllNotificationsDialog({
         )}
       </div>
     </VFDrawer>
-  );
-}
-
-interface HeroBannerProps {
-  title: string;
-  subtitle: string;
-  logoUrl?: string;
-  logoPreset?: string;
-  showSchoolLogo: boolean;
-  isHindi: boolean;
-  statsContent: React.ReactNode;
-}
-
-function HeroBanner({ title, subtitle, logoUrl, logoPreset, showSchoolLogo, isHindi, statsContent }: HeroBannerProps) {
-  const [logoError, setLogoError] = React.useState(false);
-  React.useEffect(() => setLogoError(false), [logoUrl]);
-
-  const metrics = React.Children.toArray(statsContent);
-  return (
-    <div className="space-y-2 shrink-0">
-      <header className="flex items-center justify-between gap-2.5 rounded-[4px] border border-border bg-white p-2.5 shadow-sm">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-primary border border-orange-950/30 shadow-xs">
-            {showSchoolLogo && logoUrl && !logoError ? (
-              <img src={logoUrl} alt="" onError={() => setLogoError(true)} className="h-full w-full object-contain p-1" />
-            ) : renderSchoolLogoPreset(showSchoolLogo ? logoPreset : 'shield')}
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-bold text-foreground">{title}</h1>
-            <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
-          </div>
-        </div>
-        <LiveClock isHindi={isHindi} />
-      </header>
-      {metrics.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2">{metrics}</div>
-      )}
-    </div>
   );
 }
 
@@ -956,16 +869,12 @@ function useTeacherClassroomWorkspace(
 
 function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
   const {
-    schoolProfile,
     activeSession,
-    currentUser,
-    activeMembership,
     notifications,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const access = useDashboardAccess();
-  const roleLabel = formatEffectiveRoleLabels(access.effectiveRoles);
   const canOpen = (route: string) => isDashboardRouteAccessible(route, access);
 
   const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
@@ -982,13 +891,6 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
   );
 
   const platformSections = getPlatformGovernanceSections(t, isHindi, canOpen);
-
-  const heroTitle = isTeacher
-    ? (schoolProfile.name || t('nav.dashboard'))
-    : (isHindi ? 'प्लेटफ़ॉर्म डैशबोर्ड' : 'Platform Governance Console');
-  const heroSubtitle = currentUser?.full_name
-    ? `${currentUser.full_name} · ${roleLabel}${activeMembership?.school_name ? ` · ${activeMembership.school_name}` : ''}`
-    : roleLabel;
 
   const metrics = isTeacher ? teacherWorkspace.metrics : [
     { id: 'permissions', visible: platformSections.length > 0, title: isHindi ? 'उपलब्ध प्रशासनिक मॉड्यूल' : 'Governance modules', value: platformSections.length, icon: Shield, accent: 'blue' },
@@ -1008,15 +910,9 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <HeroBanner
-        title={heroTitle}
-        subtitle={heroSubtitle}
-        logoUrl={schoolProfile.customLogoUrl}
-        logoPreset={schoolProfile.logoPreset}
-        showSchoolLogo={isTeacher}
-        isHindi={isHindi}
-        statsContent={statsContent}
-      />
+      {statsContent.length > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2 shrink-0">{statsContent}</div>
+      )}
 
       {/* ── MAIN CONTENT: WORKSPACE (72%) + NOTIFICATIONS (28%) ── */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 items-stretch overflow-hidden">
@@ -1105,7 +1001,7 @@ interface SchoolSummary {
 
 function SchoolDashboard() {
   const {
-    dashboardKpiOrder, dashboardShortcuts, schoolProfile, activeSession, activeMembership, activeBranchId,
+    dashboardKpiOrder, dashboardShortcuts, activeSession, activeMembership, activeBranchId,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
@@ -1113,7 +1009,6 @@ function SchoolDashboard() {
   const access = useDashboardAccess();
   const canOpen = (route: string) => isDashboardRouteAccessible(route, access);
   const effectiveRoles = access.effectiveRoles;
-  const roleLabel = formatEffectiveRoleLabels(effectiveRoles);
   const hasPlatformScope =
     effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
     effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
@@ -1199,12 +1094,12 @@ function SchoolDashboard() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <HeroBanner title={schoolProfile.name} subtitle={`${roleLabel} · ${activeSession}`}
-        logoUrl={schoolProfile.customLogoUrl} logoPreset={schoolProfile.logoPreset}
-        isHindi={isHindi} showSchoolLogo statsContent={metrics} />
+      {metrics.some(Boolean) && (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2 shrink-0">{metrics}</div>
+      )}
       <div className="flex min-h-0 flex-1 gap-2.5 overflow-hidden">
         <div className="min-h-0 min-w-0 flex-[3] space-y-2.5 overflow-y-auto">
-          {summary.isError && <p role="status" className="rounded-[4px] border border-border p-2.5 text-sm text-muted-foreground">{tr('Could not load the school summary.', 'विद्यालय सारांश लोड नहीं हुआ।')}</p>}
+          {summary.isError && <p role="status" className="rounded-[4px] border border-border bg-white p-2.5 text-sm text-foreground">{tr('Could not load the school summary.', 'विद्यालय सारांश लोड नहीं हुआ।')}</p>}
           {visibleAttendance && (
             <VFCard title={t('nav.attendance')} headerClassName="px-3 py-2" bodyClassName="space-y-2 p-2.5"
               actions={<Link to="/attendance" className="inline-flex items-center gap-1 text-xs font-semibold text-primary">{tr('Open register', 'रजिस्टर खोलें')} <ArrowRight className="h-3 w-3" /></Link>}>

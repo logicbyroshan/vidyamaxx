@@ -114,7 +114,7 @@ export interface InventoryDisposalsResponse {
 }
 
 export const FIELD_CLASS =
-  'h-9 w-full min-w-0 rounded-[4px] border border-border bg-background px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary';
+  'h-9 w-full min-w-0 rounded-[4px] border border-border bg-white px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary';
 
 export function localIsoDate(offsetDays = 0): string {
   const date = new Date(Date.now() + offsetDays * 86_400_000);

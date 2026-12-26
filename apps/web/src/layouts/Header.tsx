@@ -133,7 +133,7 @@ export function Header({ onSearchClick }: HeaderProps) {
   };
 
   return (
-    <header className="h-[56px] border-b-2 border-border bg-white flex items-center justify-between gap-2 p-[12px] sticky top-0 z-20 shrink-0 select-none shadow-sm">
+    <header className="h-[56px] border-b border-slate-700 bg-slate-900 flex items-center justify-between gap-2 p-[12px] sticky top-0 z-20 shrink-0 select-none shadow-md">
       {/* Left: Sidebar Toggle + Academic Session + Campus Branch */}
       <div className="flex items-center gap-1.5 min-w-0">
         {/* Sidebar Toggle */}
@@ -141,7 +141,7 @@ export function Header({ onSearchClick }: HeaderProps) {
           onClick={toggleSidebar}
           aria-expanded={sidebarExpanded}
           aria-label={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
-          className="text-white rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 transition-colors active:scale-95 outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm shrink-0"
+          className="text-white rounded-[4px] bg-slate-800 hover:bg-slate-700 border border-slate-600 transition-colors active:scale-95 outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm shrink-0"
           title={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
         >
           {sidebarExpanded
@@ -149,15 +149,15 @@ export function Header({ onSearchClick }: HeaderProps) {
             : <PanelLeftOpen className="h-4 w-4 transition-transform duration-200" />}
         </button>
 
-        <div className="h-5 w-px bg-border mx-0.5 shrink-0" />
+        <div className="h-5 w-px bg-slate-700 mx-0.5 shrink-0" />
 
         {isTeacherOnly ? (
           <div
-            className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-50 border border-border text-foreground shrink-0"
+            className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-800 border border-slate-600 text-white shrink-0"
             title={isHindi ? 'वर्तमान एकेडमिक वर्ष' : 'Current Academic Year'}
           >
-            <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
-            <span className="text-xs font-bold text-foreground font-mono">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-orange-400" />
+            <span className="text-xs font-bold text-white font-mono">
               {activeSession}
             </span>
           </div>
@@ -165,7 +165,7 @@ export function Header({ onSearchClick }: HeaderProps) {
         <div className="relative shrink-0" ref={sessionMenuRef}>
           <button
             onClick={() => setIsSessionMenuOpen(!isSessionMenuOpen)}
-            className="flex items-center justify-between gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 text-white shadow-sm transition-colors cursor-pointer outline-none group"
+            className="flex items-center justify-between gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white shadow-sm transition-colors cursor-pointer outline-none group"
             title={isHindi ? 'एकेडमिक वर्ष बदलें' : 'Switch Academic Year'}
           >
             <Calendar className="h-3.5 w-3.5 shrink-0 text-orange-400" />
@@ -228,17 +228,17 @@ export function Header({ onSearchClick }: HeaderProps) {
         {branches.length > 0 && activeBranch && (
           isTeacherOnly ? (
             <div
-              className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-50 border border-border text-foreground max-w-[200px]"
+              className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-800 border border-slate-600 text-white max-w-[200px]"
               title={activeBranch.name}
             >
-              <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-orange-400" />
               <span className="text-xs font-bold truncate">{activeBranch.code} · {activeBranch.city}</span>
             </div>
           ) : (
           <div className="relative" ref={branchMenuRef}>
             <button
               onClick={() => setIsBranchMenuOpen(!isBranchMenuOpen)}
-              className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 text-white shadow-sm transition-all cursor-pointer outline-none max-w-[200px]"
+              className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white shadow-sm transition-all cursor-pointer outline-none max-w-[200px]"
               title="Switch Campus / Branch"
             >
               <Building2 className="h-3.5 w-3.5 shrink-0 text-orange-400" />
@@ -291,7 +291,7 @@ export function Header({ onSearchClick }: HeaderProps) {
         {/* Square Search Button Beside Notifications */}
         <button
           onClick={onSearchClick}
-          className="relative text-white rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group"
+          className="relative text-white rounded-[4px] bg-slate-800 hover:bg-slate-700 border border-slate-600 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group"
           title={isHindi ? "सर्च करें... (Ctrl+K)" : "Search students, faculty, records... (⌘K / Ctrl+K)"}
         >
           <Search className="h-3.5 w-3.5 text-white transition-colors" />
@@ -308,8 +308,8 @@ export function Header({ onSearchClick }: HeaderProps) {
             className={cn(
               'relative rounded-[4px] border transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group',
               isNotifMenuOpen
-                ? 'bg-primary text-white border-orange-900'
-                : 'bg-slate-800 hover:bg-slate-950 text-white border-slate-900',
+                ? 'bg-orange-600 text-white border-orange-400'
+                : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-600',
             )}
           >
             <Bell className="h-4 w-4 transition-colors" />
@@ -450,7 +450,7 @@ export function Header({ onSearchClick }: HeaderProps) {
               type: 'info',
             });
           }}
-          className="relative text-white rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group"
+          className="relative text-white rounded-[4px] bg-slate-800 hover:bg-slate-700 border border-slate-600 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group"
           title={isHindi ? "Switch to English" : "Switch to हिन्दी"}
           aria-label={isHindi ? "Switch to English" : "Switch to Hindi"}
         >

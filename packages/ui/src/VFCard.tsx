@@ -44,7 +44,7 @@ export function VFCard({
   return (
     <div
       className={cn(
-        "rounded-[4px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(15,23,42,0.08)] transition-all duration-200 relative overflow-hidden flex flex-col group/vfcard hover:border-slate-700",
+        "rounded-[4px] border border-slate-300 bg-card text-card-foreground shadow-[0_4px_12px_rgba(2,6,23,0.28)] transition-all duration-200 relative overflow-hidden flex flex-col group/vfcard hover:border-orange-400",
         className
       )}
       {...props}

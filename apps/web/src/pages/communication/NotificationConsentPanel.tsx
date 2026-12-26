@@ -247,7 +247,7 @@ export function NotificationConsentPanel({ scope }: { scope: string }) {
         }
       >
         <form onSubmit={handleSave} noValidate className="space-y-5">
-          <div className="divide-y divide-border rounded-[4px] border border-border bg-background">
+          <div className="divide-y divide-border rounded-[4px] border border-border bg-white">
             <div className="flex items-center justify-between gap-4 p-3.5">
               <div className="min-w-0 flex-1">
                 <VFSwitch

@@ -437,15 +437,15 @@ export function AppShell() {
     canAccessRouteForRoles(location.pathname, effectiveRoles, responsibilities);
 
   return (
-    <div className="w-full bg-background min-h-screen">
-      <div className="max-w-[2000px] mx-auto min-w-[1000px] h-screen overflow-hidden flex flex-row bg-background">
-        <VFPage className="flex-row h-screen overflow-hidden w-full bg-background">
+    <div className="w-full bg-[#1B263B] min-h-screen">
+      <div className="max-w-[2000px] mx-auto min-w-[1000px] h-screen overflow-hidden flex flex-row bg-[#1B263B]">
+        <VFPage className="flex-row h-screen overflow-hidden w-full bg-[#1B263B]">
           <Sidebar />
-          <div className="flex-1 flex flex-col h-full overflow-hidden relative transition-all duration-300 ease-in-out min-w-0 bg-background">
+          <div className="flex-1 flex flex-col h-full overflow-hidden relative transition-all duration-300 ease-in-out min-w-0 bg-[#1B263B]">
             <Header
               onSearchClick={() => setIsCommandPaletteOpen(true)}
             />
-            <main ref={mainRef} className="flex-1 min-h-0 overflow-hidden min-w-0 bg-background relative flex flex-col">
+            <main ref={mainRef} className="flex-1 min-h-0 overflow-hidden min-w-0 bg-[#1B263B] relative flex flex-col">
               {!hasRouteAccess ? (
                 <div className="flex-1 flex items-center justify-center p-6">
                   <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-6 text-center space-y-3 shadow-xs">
