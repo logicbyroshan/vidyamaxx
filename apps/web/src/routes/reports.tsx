@@ -316,7 +316,7 @@ function generatePrintableHTML(
   <meta charset="utf-8">
   <title>${escapeHtml(title)} – ${escapeHtml(schoolName)}</title>
   <style>
-    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; color: #111; }
+    body { font-family: 'Mukta', system-ui, -apple-system, sans-serif; margin: 40px; color: #111; }
     .header { border-bottom: 2px solid #2563eb; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; }
     .school-title { font-size: 22px; font-weight: 800; color: #0f172a; margin: 0; }
     .affiliation { font-size: 11px; color: #64748b; font-family: monospace; margin-top: 4px; }
