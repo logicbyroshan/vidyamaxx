@@ -8,12 +8,24 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import VidyaFlowError
-from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
+from common.permissions import (
+    HasWorkDivisionAccess,
+    effective_roles,
+    evaluate_staff_responsibility,
+    resolve_user_tenant_context,
+)
 from core.permissions.models import WorkDivision
+from core.users.models import UserType
 from modules.academics.models import Section
 from platform_services.audit.services import record_audit_event
 from platform_services.storage.models import StoredFile
-from platform_services.storage.services import get_secure_download_info, store_uploaded_file
+from platform_services.storage.services import (
+    FileQuarantinedError,
+    get_secure_download_info,
+    quarantined_response_payload,
+    raise_storage_validation_error,
+    store_uploaded_file,
+)
 from .models import AdmissionApplication, AdmissionEnquiry, ApplicantDocument
 from .services import (
     approve_admission_application,
@@ -308,13 +320,48 @@ class ApplicantDocumentListCreateView(APIView):
         }
 
     def get(self, request, pk):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         app_obj = get_object_or_404(
             AdmissionApplication.objects.for_school(request.school.id).for_branch(branch_id),
             id=pk,
         )
-        docs = app_obj.documents.select_related("stored_file").all()
+        docs = (
+            app_obj.documents.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_related("stored_file")
+            .exclude(stored_file__scan_status=StoredFile.ScanStatus.QUARANTINED)
+        )
+        if branch_id is not None:
+            docs = docs.filter(
+                Q(stored_file__isnull=True)
+                | Q(stored_file__branch_id=branch_id)
+                | Q(stored_file__branch_id__isnull=True)
+            )
+
+        roles = effective_roles(request)
+        is_admin_or_exec = bool(
+            roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}
+        )
+        if not is_admin_or_exec:
+            can_conf = evaluate_staff_responsibility(
+                membership,
+                work_division=WorkDivision.ADMISSIONS,
+                action="manage",
+                effective_user_types=roles,
+            ) or evaluate_staff_responsibility(
+                membership,
+                work_division=WorkDivision.SECURITY_AUDIT,
+                action="view",
+                effective_user_types=roles,
+            )
+            if not can_conf:
+                docs = docs.filter(
+                    Q(stored_file__isnull=True)
+                    | Q(stored_file__is_confidential=False)
+                    | Q(stored_file__uploaded_by_id=membership.user_id)
+                )
+
         payload = [self._serialize(d) for d in docs]
         return Response({"success": True, "data": payload, "results": payload})
 
@@ -331,6 +378,11 @@ class ApplicantDocumentListCreateView(APIView):
         if not uploaded:
             raise VidyaFlowError(message="No file provided in `file` field.", code="FILE_MISSING")
 
+        category = request.data.get("category", StoredFile.Category.DOCUMENT)
+        requested_visibility = request.data.get("visibility")
+        if category not in StoredFile.Category.values:
+            raise VidyaFlowError(message="Invalid file category.", code="VALIDATION_ERROR")
+
         doc_type = (request.data.get("document_type") or request.data.get("document_category") or "Application Document").strip()
         title = (request.data.get("title") or uploaded.name or doc_type).strip()[:255]
         is_conf = str(request.data.get("is_confidential", "false")).lower() in ("1", "true", "yes")
@@ -341,18 +393,18 @@ class ApplicantDocumentListCreateView(APIView):
                 school=request.school,
                 branch=app_obj.branch or branch,
                 uploaded_by_id=membership.user_id,
-                category=StoredFile.Category.DOCUMENT,
-                visibility=StoredFile.Visibility.SCHOOL,
+                category=category,
+                visibility=requested_visibility,
+                is_confidential=is_conf,
+                title=title,
+                document_category=doc_type[:80],
+                applicant=app_obj,
+                student=app_obj.enrolled_student,
             )
         except DjangoValidationError as exc:
-            raise VidyaFlowError(message=str(exc.message), code="FILE_VALIDATION_ERROR") from exc
-
-        stored.applicant = app_obj
-        stored.student = app_obj.enrolled_student
-        stored.title = title
-        stored.document_category = doc_type[:80]
-        stored.is_confidential = is_conf
-        stored.save(update_fields=["applicant", "student", "title", "document_category", "is_confidential", "updated_at"])
+            raise_storage_validation_error(exc)
+        except FileQuarantinedError as exc:
+            return Response(quarantined_response_payload(exc), status=status.HTTP_422_UNPROCESSABLE_ENTITY)
 
         doc = ApplicantDocument.objects.create(
             school=request.school,

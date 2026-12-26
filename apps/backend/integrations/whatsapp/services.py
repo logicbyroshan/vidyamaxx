@@ -246,7 +246,7 @@ def dispatch_whatsapp_test_message(
     payload = {
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
-        "to": normalized_phone,
+        "to": normalized_phone.lstrip("+"),
         "type": "template",
         "template": template_obj,
     }
@@ -392,8 +392,16 @@ def process_whatsapp_webhook_statuses(payload: Dict[str, Any]) -> Dict[str, int]
                         elif title:
                             err_msg = str(title)
                     attempt.status = NotificationDeliveryAttempt.Status.FAILED
+                    attempt.delivered_at = None
                     attempt.last_error = err_msg[:255]
-                    attempt.save(update_fields=["status", "last_error", "updated_at"])
+                    attempt.save(
+                        update_fields=[
+                            "status",
+                            "delivered_at",
+                            "last_error",
+                            "updated_at",
+                        ]
+                    )
                     updated += 1
                 elif wa_status == "sent":
                     # Accepted by Meta; keep existing status (or mark queued->delivered if needed).

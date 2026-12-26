@@ -8,6 +8,10 @@ from .base import *  # noqa: F401, F403
 
 PAYMENT_SANDBOX_ENABLED = True
 RAZORPAY_PROVIDER_TEST_MODE = os.getenv("RAZORPAY_PROVIDER_TEST_MODE") == "1"
+RAZORPAY_TEST_MODE_ENABLED = (
+    os.getenv("RAZORPAY_TEST_MODE_ENABLED") == "1"
+    or os.getenv("RAZORPAY_PROVIDER_TEST_MODE") == "1"
+)
 
 # ─── Security ─────────────────────────────────────────────────────────────────
 

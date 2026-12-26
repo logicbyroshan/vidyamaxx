@@ -17,6 +17,11 @@ class StoredFile(TenantScopedModel):
         SCHOOL = "SCHOOL", "School Internal"
         PUBLIC = "PUBLIC", "Public Asset"
 
+    class ScanStatus(models.TextChoices):
+        PENDING = "PENDING", "Pending Scan"
+        CLEAN = "CLEAN", "Clean"
+        QUARANTINED = "QUARANTINED", "Quarantined"
+
     class Category(models.TextChoices):
         AVATAR = "avatar", "Avatar Photo"
         DOCUMENT = "document", "Document"
@@ -31,8 +36,18 @@ class StoredFile(TenantScopedModel):
     content_type = models.CharField(max_length=120)
     size_bytes = models.PositiveBigIntegerField()
     sha256_checksum = models.CharField(max_length=64, db_index=True)
-    visibility = models.CharField(max_length=20, choices=Visibility.choices, default=Visibility.SCHOOL)
+    visibility = models.CharField(max_length=20, choices=Visibility.choices, default=Visibility.PRIVATE)
     category = models.CharField(max_length=30, choices=Category.choices, default=Category.DOCUMENT)
+    scan_status = models.CharField(
+        max_length=20,
+        choices=ScanStatus.choices,
+        default=ScanStatus.PENDING,
+        db_index=True,
+    )
+    scanned_at = models.DateTimeField(null=True, blank=True)
+    quarantined_at = models.DateTimeField(null=True, blank=True)
+    scan_engine = models.CharField(max_length=60, blank=True, default="")
+    quarantine_reason = models.CharField(max_length=255, blank=True, default="")
     title = models.CharField(max_length=255, blank=True, default="")
     document_category = models.CharField(max_length=80, blank=True, default="")
     is_confidential = models.BooleanField(default=False)
