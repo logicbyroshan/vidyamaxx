@@ -10,3 +10,7 @@
 1. Execute `python manage.py migrate --plan` and verify backward-compatible migrations.
 2. Verify `DEBUG=False`, `CORS_ALLOWED_ORIGINS` strictly locked to staging subdomains, and Sentry DSN active.
 3. Run `GET /api/v1/health/` smoke verification after rollout.
+
+## PostgreSQL recovery drill
+
+Create an empty, disposable database before running `python manage.py verify_postgres_backup --source-db <synthetic-source> --restored-db <disposable-target>`. Use a separate test PostgreSQL instance and configure credentials through the service environment. Keep the target separate from staging and production databases.

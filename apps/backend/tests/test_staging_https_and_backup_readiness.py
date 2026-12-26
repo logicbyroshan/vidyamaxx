@@ -382,6 +382,8 @@ def test_verify_postgres_backup_mocked_dump_restore_and_parity(tmp_path):
     restore_cmd, _ = executed_cmds[1]
     assert dump_cmd[0] == "pg_dump" and "-Fc" in dump_cmd
     assert restore_cmd[0] == "pg_restore" and "--no-owner" in restore_cmd and "--no-acl" in restore_cmd
+    assert "--single-transaction" in restore_cmd and "--exit-on-error" in restore_cmd
+    assert "--clean" not in restore_cmd
     output_text = out.getvalue()
     assert "top-secret-db-pass" not in output_text
     assert "parity verified across 7 critical tables" in output_text
