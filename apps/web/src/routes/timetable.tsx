@@ -1,5 +1,13 @@
 import * as React from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useLocation, useNavigate } from '@tanstack/react-router';
+import {
+  TimetableClassSubjectsView,
+  TimetableOverviewView,
+  TimetableReportsView,
+  TimetableSessionView,
+  TimetableTeacherLoadView,
+  type TimetableView,
+} from '../components/timetable/TimetableSubViews';
 import JSZip from 'jszip';
 import {
   VFPageContainer,
@@ -182,6 +190,32 @@ const INITIAL_ROOM_LOAD: RoomLoad[] = [
 
 function TimetablePage() {
   const { addNotification, activeSession, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const activeTimetableView: TimetableView = React.useMemo(() => {
+    try {
+      const v = new URLSearchParams(location.searchStr || '').get('view') || 'overview';
+      if (
+        v === 'session' ||
+        v === 'subjects' ||
+        v === 'teachers' ||
+        v === 'load' ||
+        v === 'grid' ||
+        v === 'reports'
+      ) {
+        return v;
+      }
+      return 'overview';
+    } catch {
+      return 'overview';
+    }
+  }, [location.searchStr]);
+  const navigateTimetableView = React.useCallback(
+    (view: TimetableView) => {
+      navigate({ to: '/timetable', search: { view } as never });
+    },
+    [navigate]
+  );
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const fallbackRole = activeMembership?.user_type ?? currentUser?.user_type ?? null;
   const hasAdminOrExec =
@@ -692,6 +726,26 @@ function TimetablePage() {
       setExportProgressText('');
     }
   };
+
+  if (activeTimetableView !== 'grid' && !isFixedTimetableScope) {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        {activeTimetableView === 'overview' ? (
+          <TimetableOverviewView onNavigateView={navigateTimetableView} />
+        ) : activeTimetableView === 'session' ? (
+          <TimetableSessionView />
+        ) : activeTimetableView === 'subjects' ? (
+          <TimetableClassSubjectsView mode="subjects" />
+        ) : activeTimetableView === 'teachers' ? (
+          <TimetableClassSubjectsView mode="teachers" />
+        ) : activeTimetableView === 'load' ? (
+          <TimetableTeacherLoadView />
+        ) : (
+          <TimetableReportsView />
+        )}
+      </VFPageContainer>
+    );
+  }
 
   return (
     <VFPageContainer className="overflow-hidden">

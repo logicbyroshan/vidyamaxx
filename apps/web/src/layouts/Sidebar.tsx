@@ -151,7 +151,22 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'stf-roles', labelEn: 'Role Access', labelHi: 'भूमिकाएँ', route: '/teachers', search: { view: 'roles' }, icon: Shield, moduleId: 'teachers' },
         ],
       },
-      { id: 'timetable', labelKey: 'nav.timetable', route: '/timetable', icon: Calendar },
+      {
+        id: 'timetable',
+        labelKey: 'nav.timetable',
+        route: '/timetable',
+        icon: Calendar,
+        children: [
+          { id: 'tt-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/timetable', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'timetable' },
+          { id: 'tt-session', labelEn: 'Academic Year', labelHi: 'शैक्षणिक वर्ष', route: '/timetable', search: { view: 'session' }, icon: CalendarDays, moduleId: 'timetable' },
+          { id: 'tt-subjects', labelEn: 'Class Subjects', labelHi: 'कक्षा विषय', route: '/timetable', search: { view: 'subjects' }, icon: BookOpen, moduleId: 'timetable' },
+          { id: 'tt-teachers', labelEn: 'Teacher Map', labelHi: 'शिक्षक मैप', route: '/timetable', search: { view: 'teachers' }, icon: UserCheck, moduleId: 'timetable' },
+          { id: 'tt-load', labelEn: 'Teacher Load', labelHi: 'शिक्षक भार', route: '/timetable', search: { view: 'load' }, icon: Users, moduleId: 'timetable' },
+          { id: 'tt-grid', labelEn: 'Class Grid', labelHi: 'कक्षा ग्रिड', route: '/timetable', search: { view: 'grid' }, icon: Calendar, moduleId: 'timetable' },
+          { id: 'tt-auto', labelEn: 'Auto Build', labelHi: 'ऑटो बिल्ड', route: '/scheduler', icon: CalendarRange, moduleId: 'scheduler' },
+          { id: 'tt-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/timetable', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'timetable' },
+        ],
+      },
       { id: 'calendar', labelKey: 'nav.calendar', route: '/calendar', icon: CalendarDays },
     ],
   },
@@ -385,7 +400,8 @@ export function Sidebar() {
           sub.route === '/examinations' ||
           sub.route === '/hostel' ||
           sub.route === '/transport' ||
-          sub.route === '/library')
+          sub.route === '/library' ||
+          sub.route === '/timetable')
       ) {
         return true;
       }
