@@ -44,7 +44,7 @@ export function VFCard({
   return (
     <div
       className={cn(
-        "rounded-[4px] border border-border bg-card text-card-foreground shadow-sm transition-all duration-200 relative overflow-hidden flex flex-col group/vfcard hover:border-slate-500",
+        "rounded-[4px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(15,23,42,0.08)] transition-all duration-200 relative overflow-hidden flex flex-col group/vfcard hover:border-slate-700",
         className
       )}
       {...props}
@@ -62,13 +62,13 @@ export function VFCard({
 
       {(title || description || actions) && (
         <div className={cn(
-          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 border-b border-border shrink-0 bg-slate-200/80",
+          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 border-b border-border shrink-0 bg-slate-100",
           headerBgClassName,
           headerClassName
         )}>
           <div className="min-w-0">
-            {title && <h3 className="text-sm font-extrabold text-foreground tracking-tight leading-snug">{title}</h3>}
-            {description && <p className="text-xs text-muted-foreground font-medium mt-0.5 leading-snug">{description}</p>}
+            {title && <h3 className="text-sm font-black text-slate-950 tracking-tight leading-snug">{title}</h3>}
+            {description && <p className="text-xs text-slate-700 font-medium mt-0.5 leading-snug">{description}</p>}
           </div>
           {actions && <div className="shrink-0">{actions}</div>}
         </div>
@@ -92,7 +92,7 @@ export function VFCard({
 }
 
 export function VFCardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center justify-between px-3 py-2 border-b border-border bg-slate-200/80", className)} {...props} />;
+  return <div className={cn("flex items-center justify-between px-3 py-2 border-b border-border bg-slate-100", className)} {...props} />;
 }
 
 export function VFCardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {

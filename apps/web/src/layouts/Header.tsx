@@ -22,7 +22,6 @@ import { apiClient, getAuthToken } from '@vidyafloww/api';
 import {
   API_ENDPOINTS,
   ROLES,
-  formatEffectiveRoleLabels,
 } from '@vidyafloww/constants';
 
 interface HeaderProps {
@@ -66,7 +65,6 @@ export function Header({ onSearchClick }: HeaderProps) {
     currentUser?.user_type,
   );
   const isTeacherOnly = effectiveRoles.length === 1 && effectiveRoles[0] === ROLES.TEACHER;
-  const roleLabel = formatEffectiveRoleLabels(effectiveRoles);
 
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -135,7 +133,7 @@ export function Header({ onSearchClick }: HeaderProps) {
   };
 
   return (
-    <header className="h-[56px] border-b border-border bg-white flex items-center justify-between gap-2 p-[12px] sticky top-0 z-20 shrink-0 select-none shadow-xs">
+    <header className="h-[56px] border-b-2 border-border bg-white flex items-center justify-between gap-2 p-[12px] sticky top-0 z-20 shrink-0 select-none shadow-sm">
       {/* Left: Sidebar Toggle + Academic Session + Campus Branch */}
       <div className="flex items-center gap-1.5 min-w-0">
         {/* Sidebar Toggle */}
@@ -288,18 +286,8 @@ export function Header({ onSearchClick }: HeaderProps) {
         )}
       </div>
 
-      {/* Right: Role Label, Search, Notifications & Language */}
+      {/* Right: Search, Notifications & Language */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {effectiveRoles.length > 0 && (
-          <VFBadge
-            variant="secondary"
-            className="h-[26px] px-2.5 rounded-[4px] border border-slate-950 bg-slate-900 text-[11px] font-bold text-white shrink-0 hidden md:inline-flex items-center shadow-xs"
-            title={roleLabel}
-          >
-            {roleLabel}
-          </VFBadge>
-        )}
-
         {/* Square Search Button Beside Notifications */}
         <button
           onClick={onSearchClick}
