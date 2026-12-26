@@ -15,7 +15,7 @@
     --ui-line-height: 1.5;
     --ui-letter-spacing: 0.01em;
 
-    --background: 29 76% 84%;
+    --background: 0 0% 100%;
     --foreground: 222 65% 5%;
     --card: 0 0% 100%;
     --card-foreground: 222 65% 5%;
@@ -25,12 +25,12 @@
     --primary-foreground: 0 0% 100%;
     --secondary: 192 92% 22%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 210 30% 92%;
+    --muted: 210 30% 94%;
     --muted-foreground: 218 32% 18%;
-    --accent: 210 34% 90%;
+    --accent: 210 34% 92%;
     --accent-foreground: 222 65% 5%;
-    --border: 215 32% 40%;
-    --input: 215 36% 32%;
+    --border: 215 36% 24%;
+    --input: 215 40% 20%;
     --ring: 20 92% 41%;
     --radius: 0.25rem;
     --success: 142 76% 27%;

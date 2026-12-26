@@ -1005,24 +1005,27 @@ function AttendancePage() {
             )}
 
             {r.canMark ? (
-              <select
-                aria-label={`${r.name} — ${isHindi ? 'अन्य स्थिति' : 'More status options'}`}
-                disabled={isSavingBulk}
-                value={r.rawStatus === 'late' || r.rawStatus === 'half_day' ? r.rawStatus : ''}
-                onChange={(e) => {
-                  const val = e.target.value as SavedStatus | '';
-                  if (val) handleStatusToggle(r.id, val);
-                }}
-                className={cn(
-                  'h-7 rounded-[4px] border border-border bg-white px-1.5 text-xs font-semibold text-slate-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                  (r.rawStatus === 'late' || r.rawStatus === 'half_day') &&
-                    'border-amber-400 bg-amber-50 text-amber-800'
-                )}
-              >
-                <option value="">{isHindi ? 'लेट / आधा दिन' : 'Late / Half'}</option>
-                <option value="late">{t('attendance.late')}</option>
-                <option value="half_day">{isHindi ? 'आधा दिन' : 'Half Day'}</option>
-              </select>
+              <div className="w-[108px] shrink-0">
+                <VFSelect
+                  size="sm"
+                  id={`more-status-${r.id}`}
+                  disabled={isSavingBulk}
+                  placeholder={isHindi ? 'लेट / आधा दिन' : 'Late / Half'}
+                  value={r.rawStatus === 'late' || r.rawStatus === 'half_day' ? r.rawStatus : ''}
+                  onChange={(e) => {
+                    const val = String(e.target.value) as SavedStatus | '';
+                    if (val) handleStatusToggle(r.id, val);
+                  }}
+                  options={[
+                    { value: 'late', label: t('attendance.late') },
+                    { value: 'half_day', label: isHindi ? 'आधा दिन' : 'Half Day' },
+                  ]}
+                  className={cn(
+                    (r.rawStatus === 'late' || r.rawStatus === 'half_day') &&
+                      'border-amber-600 bg-amber-50 text-amber-900'
+                  )}
+                />
+              </div>
             ) : (
               <>
                 {r.status === 'Late' && (

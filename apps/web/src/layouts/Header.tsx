@@ -133,7 +133,7 @@ export function Header({ onSearchClick }: HeaderProps) {
   };
 
   return (
-    <header className="h-[56px] border-b-2 border-slate-400 bg-white flex items-center justify-between gap-2 p-[12px] sticky top-0 z-20 shrink-0 select-none shadow-sm">
+    <header className="h-[56px] border-b-2 border-border bg-card flex items-center justify-between gap-2 p-[12px] sticky top-0 z-20 shrink-0 select-none shadow-sm">
       {/* Left: Sidebar Toggle + Academic Session + Campus Branch */}
       <div className="flex items-center gap-1.5 min-w-0">
         {/* Sidebar Toggle */}
@@ -177,7 +177,7 @@ export function Header({ onSearchClick }: HeaderProps) {
 
           {/* Custom Animated Dropdown Menu */}
           {isSessionMenuOpen && (
-            <div className="absolute left-0 mt-2 w-56 rounded-[4px] border border-border bg-white shadow-xl p-1.5 z-50 animate-scale-in space-y-1">
+            <div className="absolute left-0 mt-2 w-56 rounded-[4px] border border-border bg-popover text-popover-foreground shadow-xl p-1.5 z-50 animate-scale-in space-y-1">
               <div className="px-2.5 py-1.5 border-b border-border/60 mb-1">
                 <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
                   {isHindi ? 'एकेडमिक वर्ष चुनें' : 'Academic Year'}
@@ -204,7 +204,7 @@ export function Header({ onSearchClick }: HeaderProps) {
                     <div className="flex items-center gap-2">
                       <div className="w-4 flex items-center justify-center shrink-0">
                         {isCurrent ? (
-                          <Check className="h-4 w-4 text-emerald-600" />
+                          <Check className="h-4 w-4 text-primary" />
                         ) : (
                           <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
                         )}
@@ -246,7 +246,7 @@ export function Header({ onSearchClick }: HeaderProps) {
               <ChevronDown className={cn("h-3.5 w-3.5 text-slate-300 transition-transform duration-200 shrink-0", isBranchMenuOpen && "rotate-180")} />
             </button>
             {isBranchMenuOpen && (
-              <div className="absolute left-0 mt-2 w-72 rounded-[4px] border border-border bg-white shadow-xl p-1.5 z-50 space-y-1">
+              <div className="absolute left-0 mt-2 w-72 rounded-[4px] border border-border bg-popover text-popover-foreground shadow-xl p-1.5 z-50 space-y-1">
                 <div className="px-2.5 py-1.5 border-b border-border/60 mb-1">
                   <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
                     Campus Branch
@@ -275,7 +275,7 @@ export function Header({ onSearchClick }: HeaderProps) {
                         <p className="truncate font-semibold text-slate-900">{br.name}</p>
                         <p className="text-[11px] text-slate-600">{br.code} · {br.city}</p>
                       </div>
-                      {selected && <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />}
+                      {selected && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
                     </button>
                   );
                 })}
@@ -324,7 +324,7 @@ export function Header({ onSearchClick }: HeaderProps) {
           </button>
 
           {isNotifMenuOpen && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-[4px] border border-border bg-white shadow-xl z-50 overflow-hidden">
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-[4px] border border-border bg-popover text-popover-foreground shadow-xl z-50 overflow-hidden">
               <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-border bg-slate-50/70">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xs font-bold text-foreground truncate">

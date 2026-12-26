@@ -11,6 +11,7 @@ import {
   VFDialog,
   VFDrawer,
   VFInput,
+  VFSelect,
   VFTable,
   VFTableHead,
   VFTableHeaderCell,
@@ -915,43 +916,32 @@ function LicenseManagement() {
         >
           <form id="create-subscription-form" onSubmit={handleCreateSubscription} className="space-y-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-bold text-foreground mb-1">
-                  {isHindi ? 'प्लान' : 'Subscription Plan'}
-                </label>
-                <select
-                  value={subForm.plan_code}
-                  onChange={(e) => setSubForm((prev) => ({ ...prev, plan_code: e.target.value }))}
-                  className="w-full h-9 rounded-[4px] border border-border bg-white px-2.5 text-xs font-medium text-foreground"
-                >
-                  {(availablePlans.length > 0
-                    ? availablePlans
-                    : [{ code: 'ENTERPRISE', name: 'Enterprise' }]
-                  ).map((p) => (
-                    <option key={p.code} value={p.code}>
-                      {p.name} ({p.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-foreground mb-1">
-                  {isHindi ? 'बिलिंग चक्र' : 'Billing Cycle'}
-                </label>
-                <select
-                  value={subForm.billing_cycle}
-                  onChange={(e) =>
-                    setSubForm((prev) => ({
-                      ...prev,
-                      billing_cycle: e.target.value === 'monthly' ? 'monthly' : 'annual',
-                    }))
-                  }
-                  className="w-full h-9 rounded-[4px] border border-border bg-white px-2.5 text-xs font-medium text-foreground"
-                >
-                  <option value="annual">{isHindi ? 'वार्षिक' : 'Annual'}</option>
-                  <option value="monthly">{isHindi ? 'मासिक' : 'Monthly'}</option>
-                </select>
-              </div>
+              <VFSelect
+                label={isHindi ? 'प्लान' : 'Subscription Plan'}
+                value={subForm.plan_code}
+                onChange={(e) => setSubForm((prev) => ({ ...prev, plan_code: String(e.target.value) }))}
+                options={(availablePlans.length > 0
+                  ? availablePlans
+                  : [{ code: 'ENTERPRISE', name: 'Enterprise' }]
+                ).map((p) => ({
+                  value: p.code,
+                  label: `${p.name} (${p.code})`,
+                }))}
+              />
+              <VFSelect
+                label={isHindi ? 'बिलिंग चक्र' : 'Billing Cycle'}
+                value={subForm.billing_cycle}
+                onChange={(e) =>
+                  setSubForm((prev) => ({
+                    ...prev,
+                    billing_cycle: String(e.target.value) === 'monthly' ? 'monthly' : 'annual',
+                  }))
+                }
+                options={[
+                  { value: 'annual', label: isHindi ? 'वार्षिक' : 'Annual' },
+                  { value: 'monthly', label: isHindi ? 'मासिक' : 'Monthly' },
+                ]}
+              />
             </div>
 
             <VFInput
