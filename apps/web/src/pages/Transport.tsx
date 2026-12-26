@@ -36,6 +36,12 @@ import {
 } from '../lib/transportMeta';
 import { RouteMapView } from '../components/transport/RouteMapView';
 import { TripHistory } from '../components/transport/TripHistory';
+import {
+  TransportOverviewView,
+  TransportPassesView,
+  TransportReportsView,
+  type TransportView,
+} from '../components/transport/TransportSubViews';
 
 const ROUTES_URL = '/api/v1/operations/transport/routes/';
 const PASSES_URL = '/api/v1/operations/transport/passes/';
@@ -67,24 +73,47 @@ function createEmptyRouteMeta(): TransportRouteMeta {
   };
 }
 
-export default function Transport() {
+export default function Transport({
+  activeView: controlledView,
+  onNavigateView,
+}: {
+  activeView?: TransportView;
+  onNavigateView?: (view: TransportView) => void;
+} = {}) {
   const membership = useGlobalStore((s) => s.activeMembership);
   const activeSchoolId = useGlobalStore((s) => s.currentUser?.active_school_id);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const schoolId = membership?.school_id || activeSchoolId;
   const scope = [membership?.id, schoolId, branch].join('/');
   return schoolId ? (
-    <TransportWorkspace key={scope} scope={scope} />
+    <TransportWorkspace key={scope} scope={scope} controlledView={controlledView} onNavigateView={onNavigateView} />
   ) : null;
 }
 
-function TransportWorkspace({ scope }: { scope: string }) {
+function TransportWorkspace({
+  scope,
+  controlledView,
+  onNavigateView,
+}: {
+  scope: string;
+  controlledView?: TransportView;
+  onNavigateView?: (view: TransportView) => void;
+}) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const t = (en: string, h: string) => (hi ? h : en);
   const queryClient = useQueryClient();
 
-  const [tab, setTab] = React.useState<'table' | 'map' | 'trips'>('table');
+  const [localView, setLocalView] = React.useState<TransportView>('overview');
+  const activeView: TransportView = controlledView ?? localView;
+  const navigateTransportView = (view: TransportView) => {
+    if (onNavigateView) onNavigateView(view);
+    else setLocalView(view);
+  };
+  const tab: 'table' | 'map' | 'trips' =
+    activeView === 'map' ? 'map' : activeView === 'trips' ? 'trips' : 'table';
+  const setTab = (next: 'table' | 'map' | 'trips') =>
+    navigateTransportView(next === 'table' ? 'routes' : next);
   const [mapRouteId, setMapRouteId] = React.useState<string | 'ALL'>('ALL');
 
   // Reused single drawer for Add / Edit Route + Stops + Student Passes
@@ -209,14 +238,16 @@ function TransportWorkspace({ scope }: { scope: string }) {
   });
 
   const passMutation = useMutation({
-    mutationFn: async ({ releaseId }: { releaseId?: string }) => {
-      if (releaseId) {
-        await apiClient.delete(`${PASSES_URL}${releaseId}/`);
-      } else if (editingRoute) {
+    mutationFn: async (vars: { releaseId?: string; routeId?: string; admissionNo?: string; stop?: string }) => {
+      if (vars.releaseId) {
+        await apiClient.delete(`${PASSES_URL}${vars.releaseId}/`);
+      } else {
+        const targetRouteId = vars.routeId || editingRoute?.id;
+        if (!targetRouteId) return;
         await apiClient.post(PASSES_URL, {
-          route: editingRoute.id,
-          admission_number: passAdmNo.trim(),
-          stop: passStop.trim(),
+          route: targetRouteId,
+          admission_number: (vars.admissionNo ?? passAdmNo).trim(),
+          stop: (vars.stop ?? passStop).trim(),
         });
       }
     },
@@ -552,31 +583,67 @@ function TransportWorkspace({ scope }: { scope: string }) {
 
   return (
     <VFPageContainer className="overflow-hidden">
+      {/* VIEW 0: OVERVIEW */}
+      {activeView === 'overview' && (
+        <TransportOverviewView
+          routes={routes}
+          passes={passResults}
+          metaMap={metaMap}
+          isLoading={routesQuery.isPending}
+          onNavigateView={navigateTransportView}
+          onAddRoute={openAddDrawer}
+          onOpenRoute={(route) => openEditDrawer(route)}
+        />
+      )}
+
+      {/* VIEW 0B: STUDENT BUS PASSES */}
+      {activeView === 'passes' && (
+        <TransportPassesView
+          routes={routes}
+          passes={passResults}
+          availability={availability}
+          isPending={passMutation.isPending}
+          onIssuePass={(routeId, admissionNo, stop) =>
+            passMutation.mutate({ routeId, admissionNo, stop })
+          }
+          onReleasePass={(p) =>
+            setConfirmState({
+              title: t('Release Bus Pass?', 'बस पास रद्द करें?'),
+              description: `${p.student_name} (${p.admission_number})`,
+              confirmLabel: t('Release', 'सीट खाली करें'),
+              onConfirm: () => passMutation.mutate({ releaseId: p.id }),
+            })
+          }
+        />
+      )}
+
+      {/* VIEW 0C: REPORTS */}
+      {activeView === 'reports' && (
+        <TransportReportsView routes={routes} passes={passResults} metaMap={metaMap} />
+      )}
+
       {/* VIEW 1: CLEAN STUDENTS-STYLE VFDataTable */}
-      {tab === 'table' && (
+      {activeView === 'routes' && (
         <VFDataTable
           columns={routeColumns}
           data={filteredRoutes}
           isLoading={routesQuery.isPending}
           filterPlaceholder={t('Search route, vehicle, driver...', 'मार्ग, वाहन या चालक खोजें...')}
           rightActions={
-            <div className="flex items-center gap-2 flex-wrap">
-              {viewSwitcher}
-              <VFButton
-                size="sm"
-                className="h-8 rounded-[4px] font-bold"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
-                onClick={openAddDrawer}
-              >
-                {t('Add Route', 'नया मार्ग')}
-              </VFButton>
-            </div>
+            <VFButton
+              size="sm"
+              className="h-8 rounded-[4px] font-bold"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={openAddDrawer}
+            >
+              {t('Add Route', 'नया मार्ग')}
+            </VFButton>
           }
         />
       )}
 
       {/* VIEW 2: ROAD-FOLLOWING ROUTE MAP */}
-      {tab === 'map' && (
+      {activeView === 'map' && (
         <>
           <VFPageToolbar>
             {viewSwitcher}
@@ -628,7 +695,7 @@ function TransportWorkspace({ scope }: { scope: string }) {
         </>
       )}
 
-      {tab === 'trips' && <TripHistory routes={routes} scope={scope} switcher={viewSwitcher} />}
+      {activeView === 'trips' && <TripHistory routes={routes} scope={scope} switcher={viewSwitcher} />}
 
       {/* REUSED DRAWER: ADD / EDIT ROUTE + STOPS + STUDENT PASSES */}
       <VFDrawer
