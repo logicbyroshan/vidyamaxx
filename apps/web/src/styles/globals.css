@@ -53,7 +53,7 @@
     ─────────────────────────────────────────────────────────────── */
     --ui-font: 'Anek Devanagari', system-ui, -apple-system, sans-serif;
     --ui-font-stretch: 90%;
-    --ui-font-weight: 480;
+    --ui-font-weight: 460;
     --ui-line-height: 1.48;
     --ui-letter-spacing: 0.005em;
 
@@ -103,7 +103,7 @@
   html.lang-hi {
     --ui-font: 'Anek Devanagari', system-ui, -apple-system, sans-serif;
     --ui-font-stretch: 90%;
-    --ui-font-weight: 480;
+    --ui-font-weight: 460;
     --ui-line-height: 1.55;
     --ui-letter-spacing: 0.005em;
   }
@@ -212,6 +212,17 @@
     font-family: inherit;
     font-stretch: inherit;
   }
+
+  /* Calibrate Tailwind font weights specifically for Anek Devanagari (sturdy variable strokes)
+     so headings, badges, and buttons stay crisp and legible without looking overly thick/heavy. */
+  .font-normal { font-weight: 420 !important; }
+  .font-medium { font-weight: 480 !important; }
+  .font-semibold { font-weight: 520 !important; }
+  .font-bold,
+  strong,
+  b { font-weight: 580 !important; }
+  .font-extrabold { font-weight: 620 !important; }
+  .font-black { font-weight: 640 !important; }
 
   /* Unify font-mono globally with Anek Devanagari + crisp tabular digits */
   .font-mono,
