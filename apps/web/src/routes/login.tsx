@@ -210,10 +210,11 @@ function ProfessionalAuthPage() {
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-[#060607] text-slate-900 flex flex-col justify-between relative font-sans select-none">
-      {/* Floating Auth Toast Notifications */}
+      {/* Floating Auth Toast Notifications — locked to bottom-right site-wide */}
       <Toaster
-        position="top-right"
-        offset={{ top: 68, right: 20 }}
+        position="bottom-right"
+        gap={6}
+        visibleToasts={4}
         toastOptions={{
           className: 'font-sans border-0 bg-transparent p-0 shadow-none',
         }}
