@@ -346,15 +346,53 @@ function AdmissionsWorkspace({
   };
 
   const createMutation = useMutation({
-    mutationFn: async ({ url, payload }: { url: string; payload: Record<string, unknown> }) => {
-      await apiClient.post(url, payload);
+    mutationFn: async ({
+      url,
+      payload,
+      photoDataUrl,
+    }: {
+      url: string;
+      payload: Record<string, unknown>;
+      photoDataUrl?: string;
+    }) => {
+      const res = await apiClient.post<{
+        data?: { id?: string };
+        application?: { id?: string };
+        id?: string;
+      }>(url, payload);
+      const createdId = res.data?.application?.id || res.data?.data?.id || res.data?.id;
+      let photoWarning = false;
+      if (createdId && photoDataUrl && url === '/admissions/applications/') {
+        try {
+          const blob = await (await fetch(photoDataUrl)).blob();
+          const ext = blob.type.includes('png') ? 'png' : 'jpg';
+          const fd = new FormData();
+          fd.append('file', blob, `applicant-photo.${ext}`);
+          fd.append('document_type', 'Candidate Photo');
+          fd.append('category', 'avatar');
+          await apiClient.post(`/admissions/applications/${createdId}/documents/`, fd, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+          });
+        } catch {
+          photoWarning = true;
+        }
+      }
+      return { createdId, photoWarning };
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       setFormError(null);
       const isApp = createMode === 'application';
       const candidateName = String(formValues.candidate_name || formValues.first_name || '').trim() || '—';
       const gradeLabel = String(formValues.applied_grade_label || formValues.grade || '').trim();
       closeDrawer();
+      if (result?.photoWarning) {
+        toast.warning(
+          t(
+            'Application saved, but photo upload could not complete. Upload it from application details.',
+            'आवेदन सहेजा गया, लेकिन फ़ोटो अपलोड नहीं हो सकी।',
+          ),
+        );
+      }
       showCompletionModal({
         title: isApp
           ? t('Admission Application Submitted', 'प्रवेश आवेदन जमा हो गया')
@@ -614,12 +652,11 @@ function AdmissionsWorkspace({
       if (gradeObj) payload.applied_grade_label = gradeObj.name;
       if (!payload.gender) payload.gender = 'female';
       if (!payload.primary_guardian_relation) payload.primary_guardian_relation = 'father';
-      if (photoPreview) extraLines.push('Photo: Attached');
       if (checkedDocs.length > 0) {
         const labels = enabledDocuments
           .filter((d) => checkedDocs.includes(d.key))
           .map((d) => d.label);
-        extraLines.push(`Documents Submitted: ${labels.join(', ')}`);
+        extraLines.push(`Documents Verified: ${labels.join(', ')}`);
       }
       if (extraLines.length > 0) {
         const existing = String(payload.decision_remarks || '').trim();
@@ -628,7 +665,11 @@ function AdmissionsWorkspace({
       if (convertingEnquiryId) {
         payload.source_enquiry_id = convertingEnquiryId;
       }
-      createMutation.mutate({ url: '/admissions/applications/', payload });
+      createMutation.mutate({
+        url: '/admissions/applications/',
+        payload,
+        photoDataUrl: photoPreview || undefined,
+      });
     } else {
       if (extraLines.length > 0) {
         const existing = String(payload.follow_up_notes || '').trim();
@@ -638,16 +679,25 @@ function AdmissionsWorkspace({
     }
   };
 
-  // Support shared direct form URL: /admissions?action=apply
+  // Reset auto-open guard when mode changes so Overview quick actions always open the drawer cleanly
+  useEffect(() => {
+    autoOpenedFromUrlRef.current = false;
+  }, [mode]);
+
+  // Support shared direct form URLs: /admissions?action=apply or ?action=new-enquiry
   useEffect(() => {
     if (autoOpenedFromUrlRef.current || typeof window === 'undefined') return;
     if (!gradesQuery.isSuccess) return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get('action') === 'apply') {
+    const action = params.get('action');
+    if (action === 'apply') {
       autoOpenedFromUrlRef.current = true;
       openCreateDrawer('application');
+    } else if (action === 'new-enquiry') {
+      autoOpenedFromUrlRef.current = true;
+      openCreateDrawer('enquiry');
     }
-  }, [gradesQuery.isSuccess]);
+  }, [gradesQuery.isSuccess, mode]);
 
   // Official Blank Printable A4 Admission Form driven by Form Designer templates & 1/2 page mode
   const handlePrintAdmissionForm = () => {
@@ -988,10 +1038,10 @@ function AdmissionsWorkspace({
           applications={apps}
           enquiries={enquiries}
           onNewAdmission={() => {
-            navigate({ to: '/admissions', search: { view: 'applications' } as never });
+            navigate({ to: '/admissions', search: { view: 'applications', action: 'apply' } as never });
           }}
           onNewEnquiry={() => {
-            navigate({ to: '/admissions', search: { view: 'enquiries' } as never });
+            navigate({ to: '/admissions', search: { view: 'enquiries', action: 'new-enquiry' } as never });
           }}
           onOpenApplications={() =>
             navigate({ to: '/admissions', search: { view: 'applications' } as never })

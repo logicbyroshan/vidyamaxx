@@ -266,9 +266,7 @@ export function AppShell() {
               name: sc.name,
               shortCode: sc.short_code || schoolProfile.shortCode,
               tagline: sc.tagline || schoolProfile.tagline,
-              affiliation: sc.affiliation_number
-                ? `${sc.board_affiliation || 'CBSE'} Affiliation #${sc.affiliation_number}`
-                : schoolProfile.affiliation,
+              affiliation: sc.affiliation_number ? String(sc.affiliation_number) : '',
               city: sc.city || schoolProfile.city,
               establishedYear: sc.established_year,
               academicLevel: sc.academic_level,

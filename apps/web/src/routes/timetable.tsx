@@ -46,6 +46,7 @@ import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeCsvCell, escapeHtml } from '@vidyafloww/utils';
+import { showToast } from '../layouts/ToastContainer';
 
 export const Route = createFileRoute('/timetable')({
   component: TimetablePage,
@@ -93,9 +94,20 @@ interface RoomLoad {
   id: string;
   name: string;
   type: string;
-  capacity: number;
+  capacity?: number;
+  assignedPeriods: number;
   utilizationRate: number;
   currentClass: string;
+}
+
+interface TimetableEntryRow {
+  class_section_label?: string;
+  day_of_week: string;
+  period_number: number;
+  subject_name: string;
+  teacher_name: string;
+  room_label: string;
+  entry_type: string;
 }
 
 const DEFAULT_PERIOD_CONFIG: PeriodTiming[] = [
@@ -168,25 +180,6 @@ const DAY_THEMES: Record<string, { label: string; text: string; bg: string; bord
     badgeBg: 'bg-lime-500/15 text-lime-700 border-lime-500/30',
   },
 };
-
-const INITIAL_FACULTY_LOAD: FacultyLoad[] = [
-  { id: 'F1', name: 'Mrs. Sunita Verma', department: 'Mathematics', assignedPeriods: 24, maxPeriods: 28, freePeriodsToday: 'Periods 2, 6', status: 'Optimal' },
-  { id: 'F2', name: 'Dr. Rajesh Sharma', department: 'Physics', assignedPeriods: 22, maxPeriods: 28, freePeriodsToday: 'Periods 1, 4', status: 'Available' },
-  { id: 'F3', name: 'Ms. Ananya Gupta', department: 'English', assignedPeriods: 26, maxPeriods: 28, freePeriodsToday: 'Period 5', status: 'Near Capacity' },
-  { id: 'F4', name: 'Dr. Manoj Nair', department: 'Chemistry', assignedPeriods: 23, maxPeriods: 28, freePeriodsToday: 'Periods 3, 7', status: 'Optimal' },
-  { id: 'F5', name: 'Mr. Vivek Patel', department: 'Social Sciences', assignedPeriods: 21, maxPeriods: 28, freePeriodsToday: 'Periods 1, 3, 5', status: 'Available' },
-  { id: 'F6', name: 'Mr. Rahul Kumar', department: 'Biology', assignedPeriods: 25, maxPeriods: 28, freePeriodsToday: 'Period 2', status: 'Optimal' },
-  { id: 'F7', name: 'Mr. Subhash Das', department: 'Computer Science', assignedPeriods: 20, maxPeriods: 28, freePeriodsToday: 'Periods 4, 6', status: 'Available' },
-];
-
-const INITIAL_ROOM_LOAD: RoomLoad[] = [
-  { id: 'R1', name: 'Physics Laboratory 204', type: 'Laboratory', capacity: 40, utilizationRate: 85, currentClass: 'Class 11-Sci (Dr. Sharma)' },
-  { id: 'R2', name: 'Chemistry Laboratory 102', type: 'Laboratory', capacity: 40, utilizationRate: 90, currentClass: 'Class 12-Sci (Dr. Nair)' },
-  { id: 'R3', name: 'Computer Lab 3 (Turing Lab)', type: 'Computer Lab', capacity: 45, utilizationRate: 75, currentClass: 'Class 9-A (Mr. Das)' },
-  { id: 'R4', name: 'Biology Laboratory 105', type: 'Laboratory', capacity: 35, utilizationRate: 70, currentClass: 'Class 10-B (Mr. Kumar)' },
-  { id: 'R5', name: 'Fine Arts Studio 1', type: 'Special Activity', capacity: 30, utilizationRate: 60, currentClass: 'Class 8-C (Ms. Roy)' },
-  { id: 'R6', name: 'Central School Auditorium', type: 'Assembly & Events', capacity: 600, utilizationRate: 40, currentClass: 'Dramatics Club' },
-];
 
 function TimetablePage() {
   const { addNotification, activeSession, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
@@ -264,8 +257,7 @@ function TimetablePage() {
   const [isWorkloadDrawerOpen, setIsWorkloadDrawerOpen] = React.useState<boolean>(false);
   const [workloadDrawerTab, setWorkloadDrawerTab] = React.useState<'substitutions' | 'faculty' | 'rooms'>('substitutions');
   const [substitutionsList, setSubstitutionsList] = React.useState<ProxySubstitution[]>([]);
-  const [facultyList] = React.useState<FacultyLoad[]>(INITIAL_FACULTY_LOAD);
-  const [roomList] = React.useState<RoomLoad[]>(INITIAL_ROOM_LOAD);
+  const [scheduleRows, setScheduleRows] = React.useState<TimetableEntryRow[]>([]);
 
   // Populate class selector from /api/v1/academics/classes/
   React.useEffect(() => {
@@ -316,8 +308,15 @@ function TimetablePage() {
             return first.value;
           });
         }
-      } catch {
-        if (active) setClassOptions([]);
+      } catch (err) {
+        if (active) {
+          setClassOptions([]);
+          showToast({
+            type: 'error',
+            title: tr('Could not load classes', 'कक्षाएं लोड नहीं हो सकीं'),
+            description: err instanceof Error ? err.message : tr('Please try again.', 'कृपया पुनः प्रयास करें।'),
+          });
+        }
       }
     })();
     return () => {
@@ -329,6 +328,7 @@ function TimetablePage() {
   const loadTimetable = React.useCallback(async () => {
     if (!isFixedTimetableScope && !selectedClass) {
       setScheduleData({});
+      setScheduleRows([]);
       return;
     }
     try {
@@ -340,15 +340,8 @@ function TimetablePage() {
         isFixedTimetableScope ? Promise.resolve(null) : apiClient.get(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS),
       ]);
       if (entRes.status === 'fulfilled') {
-        const rows = extractApiList<{
-          class_section_label?: string;
-          day_of_week: string;
-          period_number: number;
-          subject_name: string;
-          teacher_name: string;
-          room_label: string;
-          entry_type: string;
-        }>(entRes.value);
+        const rows = extractApiList<TimetableEntryRow>(entRes.value);
+        setScheduleRows(rows);
         const nextSchedule: Record<string, PeriodSlot[]> = {};
         if (isFamilyRole && rows.length > 0) {
           const labels = Array.from(new Set(rows.map((r) => r.class_section_label).filter(Boolean)));
@@ -370,6 +363,12 @@ function TimetablePage() {
           };
         }
         setScheduleData(nextSchedule);
+      } else {
+        showToast({
+          type: 'error',
+          title: tr('Could not load timetable entries', 'टाइमटेबल प्रविष्टियां लोड नहीं हो सकीं'),
+          description: entRes.reason instanceof Error ? entRes.reason.message : tr('Please try again.', 'कृपया पुनः प्रयास करें।'),
+        });
       }
       if (subRes.status === 'fulfilled' && subRes.value) {
         const subRows = extractApiList<{
@@ -397,11 +396,21 @@ function TimetablePage() {
             status: (s.status as ProxySubstitution['status']) || 'Assigned',
           }))
         );
+      } else if (subRes.status === 'rejected') {
+        showToast({
+          type: 'error',
+          title: tr('Could not load substitutions', 'प्रॉक्सी प्रतिस्थापन लोड नहीं हो सके'),
+          description: subRes.reason instanceof Error ? subRes.reason.message : tr('Please try again.', 'कृपया पुनः प्रयास करें।'),
+        });
       }
-    } catch {
-      // Handled gracefully
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: tr('Could not load timetable', 'टाइमटेबल लोड नहीं हो सका'),
+        description: err instanceof Error ? err.message : tr('Please try again.', 'कृपया पुनः प्रयास करें।'),
+      });
     }
-  }, [isFixedTimetableScope, isTeacher, isFamilyRole, selectedClass, activeBranchId, activeMembership?.id, activeMembership?.school_id]);
+  }, [isFixedTimetableScope, isTeacher, isFamilyRole, selectedClass, activeBranchId, activeMembership?.id, activeMembership?.school_id, tr]);
 
   React.useEffect(() => {
     loadTimetable();
@@ -439,6 +448,91 @@ function TimetablePage() {
     : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
   const classPeriods = periodConfig.filter((p) => p.type === 'Class');
+  const totalWeeklySlots = Math.max(1, activeDays.length * classPeriods.length);
+
+  const facultyList = React.useMemo<FacultyLoad[]>(() => {
+    const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+    const hasTodaySchedule = activeDays.includes(todayName);
+    const byTeacher = new Map<
+      string,
+      { subjects: Set<string>; count: number; busyToday: Set<number> }
+    >();
+    for (const row of scheduleRows) {
+      const name = (row.teacher_name || '').trim();
+      if (!name) continue;
+      let bucket = byTeacher.get(name);
+      if (!bucket) {
+        bucket = { subjects: new Set(), count: 0, busyToday: new Set() };
+        byTeacher.set(name, bucket);
+      }
+      bucket.count += 1;
+      if (row.subject_name?.trim()) bucket.subjects.add(row.subject_name.trim());
+      if (hasTodaySchedule && row.day_of_week === todayName) {
+        bucket.busyToday.add(row.period_number);
+      }
+    }
+    return Array.from(byTeacher.entries())
+      .map(([name, info]) => {
+        const maxPeriods = 28;
+        let freePeriodsToday = tr('No classes today', 'आज कोई कक्षा नहीं');
+        if (hasTodaySchedule) {
+          const free = classPeriods
+            .map((_, i) => i + 1)
+            .filter((p) => !info.busyToday.has(p));
+          freePeriodsToday =
+            free.length > 0
+              ? `${tr('Periods', 'पीरियड')} ${free.join(', ')}`
+              : tr('None', 'कोई नहीं');
+        }
+        const status: FacultyLoad['status'] =
+          info.count >= 25 ? 'Near Capacity' : info.count >= 15 ? 'Optimal' : 'Available';
+        return {
+          id: name,
+          name,
+          department: Array.from(info.subjects).join(', ') || tr('Unassigned', 'अनाबंटित'),
+          assignedPeriods: info.count,
+          maxPeriods,
+          freePeriodsToday,
+          status,
+        };
+      })
+      .sort((a, b) => b.assignedPeriods - a.assignedPeriods || a.name.localeCompare(b.name));
+  }, [scheduleRows, activeDays, classPeriods, tr]);
+
+  const roomList = React.useMemo<RoomLoad[]>(() => {
+    const byRoom = new Map<
+      string,
+      { isLab: boolean; slots: Set<string>; classes: Set<string> }
+    >();
+    for (const row of scheduleRows) {
+      const name = (row.room_label || '').trim();
+      if (!name) continue;
+      let bucket = byRoom.get(name);
+      if (!bucket) {
+        bucket = { isLab: false, slots: new Set(), classes: new Set() };
+        byRoom.set(name, bucket);
+      }
+      if (row.entry_type === 'Lab') bucket.isLab = true;
+      bucket.slots.add(`${row.day_of_week}-${row.period_number}`);
+      const clsLabel = row.class_section_label
+        ? `${row.class_section_label}${row.teacher_name ? ` (${row.teacher_name})` : ''}`
+        : row.subject_name;
+      if (clsLabel) bucket.classes.add(clsLabel);
+    }
+    return Array.from(byRoom.entries())
+      .map(([name, info]) => {
+        const assignedPeriods = info.slots.size;
+        return {
+          id: name,
+          name,
+          type: info.isLab ? tr('Laboratory', 'प्रयोगशाला') : tr('Classroom', 'कक्षा कक्ष'),
+          assignedPeriods,
+          utilizationRate: Math.min(100, Math.round((assignedPeriods / totalWeeklySlots) * 100)),
+          currentClass: Array.from(info.classes).slice(0, 2).join(', ') || '—',
+        };
+      })
+      .sort((a, b) => b.utilizationRate - a.utilizationRate || a.name.localeCompare(b.name));
+  }, [scheduleRows, totalWeeklySlots, tr]);
 
   const handleClassChange = (newClass: string) => {
     setSelectedClass(newClass);
@@ -487,6 +581,30 @@ function TimetablePage() {
           isLab: editingSlot.isLab,
         };
         return { ...prev, [editingSlot.day]: daySlots };
+      });
+      setScheduleRows((prev) => {
+        const sectionLabel = selectedClass.replace('Class ', '');
+        const entry: TimetableEntryRow = {
+          class_section_label: sectionLabel,
+          day_of_week: editingSlot.day,
+          period_number: editingSlot.slotIndex + 1,
+          subject_name: editingSlot.subject,
+          teacher_name: editingSlot.teacher,
+          room_label: editingSlot.room,
+          entry_type: editingSlot.isLab ? 'Lab' : 'Core',
+        };
+        const idx = prev.findIndex(
+          (r) =>
+            r.day_of_week === entry.day_of_week &&
+            r.period_number === entry.period_number &&
+            (r.class_section_label || sectionLabel) === sectionLabel
+        );
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = entry;
+          return next;
+        }
+        return [...prev, entry];
       });
       addNotification({
         title: 'Timetable Slot Updated',
@@ -1610,39 +1728,45 @@ function TimetablePage() {
               </div>
 
               <div className="space-y-2.5">
-                {facultyList.map((f) => {
-                  const percentage = Math.round((f.assignedPeriods / f.maxPeriods) * 100);
-                  return (
-                    <div
-                      key={f.id}
-                      className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">{f.name}</p>
-                          <p className="text-xs text-slate-600 font-medium">
-                            {f.department} · {tr('Available', 'उपलब्ध')}: {f.freePeriodsToday}
-                          </p>
+                {facultyList.length === 0 ? (
+                  <div className="p-6 rounded-[4px] bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                    {tr('No faculty workload data yet. Schedule timetable periods to see live assignments.', 'अभी कोई शिक्षक कार्यभार डेटा नहीं है। लाइव आवंटन देखने के लिए टाइमटेबल पीरियड शेड्यूल करें।')}
+                  </div>
+                ) : (
+                  facultyList.map((f) => {
+                    const percentage = Math.min(100, Math.round((f.assignedPeriods / f.maxPeriods) * 100));
+                    return (
+                      <div
+                        key={f.id}
+                        className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-bold text-slate-900">{f.name}</p>
+                            <p className="text-xs text-slate-600 font-medium">
+                              {f.department} · {tr('Available', 'उपलब्ध')}: {f.freePeriodsToday}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-xs font-mono font-bold text-slate-900">
+                              {f.assignedPeriods} / {f.maxPeriods} {tr('Periods', 'पीरियड')}
+                            </span>
+                            <span className="text-xs font-mono block mt-0.5 text-slate-600">
+                              {f.status}
+                            </span>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <span className="text-xs font-mono font-bold text-slate-900">
-                            {f.assignedPeriods} / {f.maxPeriods} {tr('Periods', 'पीरियड')}
-                          </span>
-                          <span className="text-xs font-mono block mt-0.5 text-slate-600">
-                            {f.status}
-                          </span>
-                        </div>
-                      </div>
 
-                      <div className="w-full h-1.5 bg-slate-200 rounded-xs overflow-hidden">
-                        <div
-                          className="h-full rounded-xs bg-primary transition-all"
-                          style={{ width: `${percentage}%` }}
-                        />
+                        <div className="w-full h-1.5 bg-slate-200 rounded-xs overflow-hidden">
+                          <div
+                            className="h-full rounded-xs bg-primary transition-all"
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
             </div>
           )}
@@ -1665,31 +1789,37 @@ function TimetablePage() {
               </div>
 
               <div className="space-y-2.5">
-                {roomList.map((r) => (
-                  <div
-                    key={r.id}
-                    className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between gap-3"
-                  >
-                    <div className="space-y-0.5 min-w-0">
-                      <p className="text-sm font-bold text-slate-900">{r.name}</p>
-                      <p className="text-xs text-slate-600 font-medium">
-                        {r.type} · {tr('Capacity', 'क्षमता')}: {r.capacity} {tr('Students', 'छात्र')}
-                      </p>
-                      <p className="text-xs font-mono text-slate-600 font-semibold truncate">
-                        {tr('Active', 'सक्रिय')}: {r.currentClass}
-                      </p>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <span className="text-sm font-bold font-mono block text-slate-900">
-                        {r.utilizationRate}% {tr('Utilized', 'उपयोग')}
-                      </span>
-                      <span className="text-xs font-mono text-slate-600 mt-0.5 block">
-                        {tr('Occupied', 'व्यस्त')}
-                      </span>
-                    </div>
+                {roomList.length === 0 ? (
+                  <div className="p-6 rounded-[4px] bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                    {tr('No room utilization data yet. Schedule timetable periods to see live occupancy.', 'अभी कोई कक्ष उपयोग डेटा नहीं है। लाइव उपलब्धता देखने के लिए टाइमटेबल पीरियड शेड्यूल करें।')}
                   </div>
-                ))}
+                ) : (
+                  roomList.map((r) => (
+                    <div
+                      key={r.id}
+                      className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between gap-3"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <p className="text-sm font-bold text-slate-900">{r.name}</p>
+                        <p className="text-xs text-slate-600 font-medium">
+                          {r.type} · {r.capacity ? `${tr('Capacity', 'क्षमता')}: ${r.capacity} ${tr('Students', 'छात्र')}` : `${r.assignedPeriods} / ${totalWeeklySlots} ${tr('Slots', 'स्लॉट')}`}
+                        </p>
+                        <p className="text-xs font-mono text-slate-600 font-semibold truncate">
+                          {tr('Active', 'सक्रिय')}: {r.currentClass}
+                        </p>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <span className="text-sm font-bold font-mono block text-slate-900">
+                          {r.utilizationRate}% {tr('Utilized', 'उपयोग')}
+                        </span>
+                        <span className="text-xs font-mono text-slate-600 mt-0.5 block">
+                          {tr('Occupied', 'व्यस्त')}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}

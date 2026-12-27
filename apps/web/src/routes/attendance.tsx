@@ -407,6 +407,7 @@ function AttendancePage() {
           classes: string[];
           class_section: string | null;
           active_leaves?: AttendanceLeave[];
+          all_leaves?: AttendanceLeave[];
           submission?: AttendanceSubmissionSummary | null;
         }>('/attendance/roster/', {
           signal,
@@ -1154,7 +1155,7 @@ function AttendancePage() {
   ];
 
   const absenceReport = staffAbsences.data?.data ?? staffAbsences.data;
-  const studentLeavesList = (roster.data?.active_leaves ?? []).map((lv) => ({
+  const studentLeavesList = (roster.data?.all_leaves ?? roster.data?.active_leaves ?? []).map((lv) => ({
     ...lv,
     days_count: lv.days_count,
   }));

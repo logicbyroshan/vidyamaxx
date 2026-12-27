@@ -15,9 +15,12 @@ import {
   VFTableRow,
   VFTableCell,
   VFLoadingTableRows,
+  VFModal,
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Download,
   RotateCcw,
   Shield,
@@ -32,17 +35,23 @@ export const Route = createFileRoute('/audit')({
   component: AuditLogPage,
 });
 
+const AUDIT_PAGE_SIZE = 25;
+
 interface AuditLogEntry {
   id: string;
   timestamp: string;
   actor: string;
   role: string;
+  rawRole: string;
   rawId: string;
+  schoolId: string | null;
   action: string;
+  rawAction: string;
   target: string;
   category: 'Auth' | 'Students' | 'Exams' | 'Finance' | 'Settings' | 'Gate' | 'Permissions' | 'Storage';
   ip: string;
   status: 'Success' | 'Warning' | 'Blocked';
+  metadata: Record<string, unknown>;
 }
 
 const ROLE_OPTIONS = [
@@ -76,6 +85,14 @@ const STATUS_OPTIONS = [
   { label: 'Warning (400 Alert)', value: 'Warning' },
 ];
 
+function safeFormatMetadata(metadata: Record<string, unknown>): string {
+  try {
+    return JSON.stringify(metadata, null, 2);
+  } catch {
+    return '{}';
+  }
+}
+
 function AuditLogPage() {
   const { addNotification } = useGlobalStore();
   const { t, lang } = useTranslation();
@@ -89,8 +106,20 @@ function AuditLogPage() {
   const [selectedCategoryFilter, setSelectedCategoryFilter] = React.useState<string>('All');
   const [selectedStatusFilter, setSelectedStatusFilter] = React.useState<string>('All');
 
+  // Pagination State
+  const [page, setPage] = React.useState(1);
+  const [totalCount, setTotalCount] = React.useState(0);
+  const [hasNextPage, setHasNextPage] = React.useState(false);
+  const [hasPreviousPage, setHasPreviousPage] = React.useState(false);
+
+  // Detail modal state
+  const [selectedLog, setSelectedLog] = React.useState<AuditLogEntry | null>(null);
+
   React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+      setPage(1);
+    }, 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
@@ -109,23 +138,43 @@ function AuditLogPage() {
     setIsLoadingLogs(true);
     setLoadError(null);
     try {
-      const params: Record<string, string> = {};
+      const params: Record<string, string> = {
+        page: String(page),
+        page_size: String(AUDIT_PAGE_SIZE),
+      };
+      if (selectedRoleFilter !== 'All') params.role = selectedRoleFilter;
       if (selectedCategoryFilter !== 'All') params.category = selectedCategoryFilter;
       if (selectedStatusFilter !== 'All') params.status = selectedStatusFilter;
       if (debouncedSearch) params.search = debouncedSearch;
       const res = await apiClient.get('/audit/events/', { params });
       if (seq !== fetchSeqRef.current) return;
-      const rows = res.data?.results ?? res.data?.data ?? [];
+      const payload = res.data;
+      const rows = payload?.results ?? payload?.data ?? [];
+      const count = typeof payload?.count === 'number'
+        ? payload.count
+        : (Array.isArray(rows) ? rows.length : 0);
+      setTotalCount(count);
+      setHasNextPage(Boolean(payload?.next));
+      setHasPreviousPage(Boolean(payload?.previous));
+
       const validCategories = ['Auth', 'Students', 'Exams', 'Finance', 'Settings', 'Gate', 'Permissions', 'Storage'];
       const mapped: AuditLogEntry[] = (Array.isArray(rows) ? rows : []).map((r: Record<string, unknown>, idx: number) => {
         const rawId = String(r.id ?? `row-${idx}`);
+        const rawRole = String(r.actor_role_label || '').trim().toUpperCase();
+        const rawAction = String(r.action || 'EVENT');
+        const metadata = (r.metadata_json && typeof r.metadata_json === 'object' && !Array.isArray(r.metadata_json))
+          ? (r.metadata_json as Record<string, unknown>)
+          : {};
         return {
           rawId,
           id: rawId.slice(0, 8).toUpperCase(),
+          schoolId: r.school_id ? String(r.school_id) : null,
           timestamp: r.created_at ? new Date(String(r.created_at)).toLocaleString('en-IN') : '—',
           actor: String(r.actor_name || 'System'),
-          role: getUserTypeLabel(String(r.actor_role_label || ROLES.TEACHER)),
-          action: formatAuditAction(String(r.action || 'EVENT')),
+          rawRole,
+          role: rawRole ? getUserTypeLabel(rawRole) : 'System',
+          rawAction,
+          action: formatAuditAction(rawAction),
           target: formatAuditTarget(String(r.target_type || 'Resource'), r.target_id ? String(r.target_id) : undefined),
           category: (validCategories.includes(String(r.category))
             ? String(r.category)
@@ -134,6 +183,7 @@ function AuditLogPage() {
           status: (['Success', 'Warning', 'Blocked'].includes(String(r.status))
             ? String(r.status)
             : 'Success') as AuditLogEntry['status'],
+          metadata,
         };
       });
       setLiveStreamLogs(mapped);
@@ -146,7 +196,7 @@ function AuditLogPage() {
         setIsLoadingLogs(false);
       }
     }
-  }, [selectedCategoryFilter, selectedStatusFilter, debouncedSearch]);
+  }, [page, selectedRoleFilter, selectedCategoryFilter, selectedStatusFilter, debouncedSearch]);
 
   React.useEffect(() => {
     fetchAuditEvents();
@@ -170,7 +220,7 @@ function AuditLogPage() {
 
     addNotification({
       title: 'Audit Log Exported',
-      description: `Exported ${filteredLogs.length} audit event(s) as CSV.`,
+      description: `Exported ${filteredLogs.length} audit event(s) from page ${page} as CSV.`,
       type: 'success',
     });
   };
@@ -180,26 +230,26 @@ function AuditLogPage() {
     setSelectedCategoryFilter('All');
     setSelectedStatusFilter('All');
     setSearchQuery('');
+    setDebouncedSearch('');
+    setPage(1);
   };
 
   const hasActiveFilters = selectedRoleFilter !== 'All' || selectedCategoryFilter !== 'All' || selectedStatusFilter !== 'All' || Boolean(searchQuery);
 
   const filteredLogs = React.useMemo(() => {
     return liveStreamLogs.filter((log) => {
-      const matchesSearch =
-        log.actor.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        log.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        log.target.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        log.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        log.ip.includes(searchQuery);
-
-      const matchesRole = selectedRoleFilter === 'All' || log.role.toLowerCase().includes(selectedRoleFilter.toLowerCase());
+      const matchesRole =
+        selectedRoleFilter === 'All' ||
+        log.rawRole === selectedRoleFilter.toUpperCase();
       const matchesCategory = selectedCategoryFilter === 'All' || log.category === selectedCategoryFilter;
       const matchesStatus = selectedStatusFilter === 'All' || log.status === selectedStatusFilter;
-
-      return matchesSearch && matchesRole && matchesCategory && matchesStatus;
+      return matchesRole && matchesCategory && matchesStatus;
     });
-  }, [liveStreamLogs, searchQuery, selectedRoleFilter, selectedCategoryFilter, selectedStatusFilter]);
+  }, [liveStreamLogs, selectedRoleFilter, selectedCategoryFilter, selectedStatusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / AUDIT_PAGE_SIZE));
+  const rangeStart = totalCount === 0 ? 0 : (page - 1) * AUDIT_PAGE_SIZE + 1;
+  const rangeEnd = totalCount === 0 ? 0 : Math.min(totalCount, (page - 1) * AUDIT_PAGE_SIZE + liveStreamLogs.length);
 
   return (
     <VFPageContainer className="overflow-hidden space-y-3 sm:space-y-3.5 lg:space-y-4">
@@ -218,7 +268,7 @@ function AuditLogPage() {
           </Link>
 
           <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-mono font-bold">
-            {filteredLogs.length} Events
+            {totalCount} {isHindi ? 'इवेंट्स' : 'Events'}
           </VFBadge>
         </div>
 
@@ -268,8 +318,12 @@ function AuditLogPage() {
               size="sm"
               value={searchQuery}
               onChange={setSearchQuery}
-              onSearch={setSearchQuery}
-              placeholder={isHindi ? "एक्टर, एक्शन, टारगेट, आईपी या इवेंट आईडी से खोजें..." : "Search logs by actor, action, target, IP, or event ID..."}
+              onSearch={(val) => {
+                setSearchQuery(val);
+                setDebouncedSearch(val.trim());
+                setPage(1);
+              }}
+              placeholder={isHindi ? "एक्टर, एक्शन, टारगेट, आईपी या इवेंट आईडी से खोजें..." : "Search logs by actor, action, target, type, or IP..."}
               showShortcut={false}
               className="w-full max-w-none"
             />
@@ -279,7 +333,10 @@ function AuditLogPage() {
           <VFSelect
             size="sm"
             value={selectedRoleFilter}
-            onChange={(e) => setSelectedRoleFilter(String(e.target.value))}
+            onChange={(e) => {
+              setSelectedRoleFilter(String(e.target.value));
+              setPage(1);
+            }}
             options={ROLE_OPTIONS}
             className="w-40 shrink-0 bg-white border-border rounded-[4px]"
           />
@@ -288,7 +345,10 @@ function AuditLogPage() {
           <VFSelect
             size="sm"
             value={selectedCategoryFilter}
-            onChange={(e) => setSelectedCategoryFilter(String(e.target.value))}
+            onChange={(e) => {
+              setSelectedCategoryFilter(String(e.target.value));
+              setPage(1);
+            }}
             options={CATEGORY_OPTIONS}
             className="w-40 shrink-0 bg-white border-border rounded-[4px]"
           />
@@ -297,7 +357,10 @@ function AuditLogPage() {
           <VFSelect
             size="sm"
             value={selectedStatusFilter}
-            onChange={(e) => setSelectedStatusFilter(String(e.target.value))}
+            onChange={(e) => {
+              setSelectedStatusFilter(String(e.target.value));
+              setPage(1);
+            }}
             options={STATUS_OPTIONS}
             className="w-36 shrink-0 bg-white border-border rounded-[4px]"
           />
@@ -346,7 +409,19 @@ function AuditLogPage() {
               </VFTableRow>
             ) : filteredLogs.length > 0 ? (
               filteredLogs.map((log) => (
-                <VFTableRow key={log.rawId} className="hover:bg-slate-100">
+                <VFTableRow
+                  key={log.rawId}
+                  onClick={() => setSelectedLog(log)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedLog(log);
+                    }
+                  }}
+                  tabIndex={0}
+                  title={isHindi ? 'विवरण देखने के लिए क्लिक करें' : 'Click to inspect event metadata'}
+                  className="hover:bg-slate-100 cursor-pointer focus-visible:outline-none focus-visible:bg-slate-100"
+                >
                   <VFTableCell className="font-mono font-bold text-primary">{log.id}</VFTableCell>
                   <VFTableCell className="text-muted-foreground whitespace-nowrap">{log.timestamp}</VFTableCell>
                   <VFTableCell className="font-bold text-foreground">{log.actor}</VFTableCell>
@@ -361,7 +436,16 @@ function AuditLogPage() {
                       {log.category}
                     </VFBadge>
                   </VFTableCell>
-                  <VFTableCell className="text-muted-foreground">{log.target}</VFTableCell>
+                  <VFTableCell className="text-muted-foreground">
+                    <div className="flex items-center gap-1.5">
+                      <span>{log.target}</span>
+                      {log.schoolId === null && (
+                        <VFBadge variant="outline" className="text-[9px] font-mono uppercase rounded-[2px]">
+                          {isHindi ? 'टेनेंट' : 'Tenant'}
+                        </VFBadge>
+                      )}
+                    </div>
+                  </VFTableCell>
                   <VFTableCell className="font-mono text-[11px] text-foreground">{log.ip}</VFTableCell>
                   <VFTableCell align="right">
                     <VFBadge
@@ -386,7 +470,115 @@ function AuditLogPage() {
             )}
           </VFTableBody>
         </VFTable>
+
+        {/* Pagination Footer */}
+        <div className="px-3 py-2 border-t border-border bg-white flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
+          <span className="text-muted-foreground font-medium">
+            {totalCount === 0
+              ? (isHindi ? '0 इवेंट्स' : 'Showing 0 events')
+              : (isHindi
+                  ? `${totalCount} में से ${rangeStart}–${rangeEnd} दिखा रहे हैं`
+                  : `Showing ${rangeStart}–${rangeEnd} of ${totalCount} events`)}
+          </span>
+          <div className="flex items-center gap-2">
+            <VFButton
+              size="sm"
+              variant="outline"
+              disabled={isLoadingLogs || !hasPreviousPage || page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="h-7 px-2.5 text-xs font-bold rounded-[4px]"
+              leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
+            >
+              {isHindi ? 'पिछला' : 'Prev'}
+            </VFButton>
+            <span className="font-mono font-bold text-foreground px-1">
+              {isHindi ? `पृष्ठ ${page} / ${totalPages}` : `Page ${page} / ${totalPages}`}
+            </span>
+            <VFButton
+              size="sm"
+              variant="outline"
+              disabled={isLoadingLogs || !hasNextPage || page >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              className="h-7 px-2.5 text-xs font-bold rounded-[4px]"
+              rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
+            >
+              {isHindi ? 'अगला' : 'Next'}
+            </VFButton>
+          </div>
+        </div>
       </VFCard>
+
+      {/* 4. Audit Event Metadata Detail Modal */}
+      <VFModal
+        isOpen={Boolean(selectedLog)}
+        onClose={() => setSelectedLog(null)}
+        title={selectedLog ? `${selectedLog.action} (${selectedLog.id})` : 'Audit Event Details'}
+        description={selectedLog ? `${selectedLog.timestamp} · ${selectedLog.rawAction}` : undefined}
+        className="max-w-xl"
+        footerActions={
+          <VFButton
+            size="sm"
+            variant="outline"
+            className="h-8 px-3 text-xs font-bold rounded-[4px]"
+            onClick={() => setSelectedLog(null)}
+          >
+            {isHindi ? 'बंद करें' : 'Close'}
+          </VFButton>
+        }
+      >
+        {selectedLog && (
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="p-2 rounded-[4px] bg-slate-50 border border-border">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground block">
+                  {isHindi ? 'उपयोगकर्ता' : 'Actor'}
+                </span>
+                <span className="font-bold text-foreground">{selectedLog.actor}</span>
+              </div>
+              <div className="p-2 rounded-[4px] bg-slate-50 border border-border">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground block">
+                  {isHindi ? 'रोल' : 'Role'}
+                </span>
+                <span className="font-bold text-foreground">
+                  {selectedLog.role}
+                  {selectedLog.rawRole ? (
+                    <span className="ml-1.5 font-mono text-[10px] text-muted-foreground">({selectedLog.rawRole})</span>
+                  ) : null}
+                </span>
+              </div>
+              <div className="p-2 rounded-[4px] bg-slate-50 border border-border">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground block">
+                  {isHindi ? 'टारगेट' : 'Target'}
+                </span>
+                <span className="font-semibold text-foreground break-all">{selectedLog.target}</span>
+              </div>
+              <div className="p-2 rounded-[4px] bg-slate-50 border border-border">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground block">
+                  {isHindi ? 'क्लाइंट आईपी व दायरा' : 'IP & Scope'}
+                </span>
+                <span className="font-mono font-semibold text-foreground">
+                  {selectedLog.ip} · {selectedLog.schoolId === null ? 'Tenant-wide' : 'School'}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground block">
+                {isHindi ? 'मेटाडेटा (JSON)' : 'Event Metadata (JSON)'}
+              </span>
+              {Object.keys(selectedLog.metadata).length > 0 ? (
+                <pre className="p-3 rounded-[4px] bg-slate-900 text-slate-100 font-mono text-[11px] leading-relaxed overflow-auto max-h-64 whitespace-pre-wrap break-all border border-border">
+                  {safeFormatMetadata(selectedLog.metadata)}
+                </pre>
+              ) : (
+                <div className="p-3 rounded-[4px] bg-slate-50 border border-dashed border-border text-muted-foreground">
+                  {isHindi ? 'इस इवेंट के लिए कोई अतिरिक्त मेटाडेटा दर्ज नहीं है।' : 'No additional metadata recorded for this event.'}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </VFModal>
     </VFPageContainer>
   );
 }

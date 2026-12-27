@@ -216,6 +216,71 @@ class AdmissionApplicationListCreateView(APIView):
         )
 
 
+class AdmissionApplicationDetailView(APIView):
+    """GET/PATCH individual admission application (supports review/waitlist/reject/edit)."""
+
+    work_division = WorkDivision.ADMISSIONS
+    serializer_class = AdmissionApplicationSerializer
+    permission_classes = [HasWorkDivisionAccess]
+
+    def _get_application(self, request, pk):
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        return get_object_or_404(
+            AdmissionApplication.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+
+    def get(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        app_obj = self._get_application(request, pk)
+        payload = AdmissionApplicationSerializer(app_obj).data
+        return Response({"success": True, "data": payload, "application": payload})
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        app_obj = get_object_or_404(
+            AdmissionApplication.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_for_update(),
+            id=pk,
+        )
+        data = dict(request.data)
+        next_stage = data.pop("stage", None)
+        serializer = AdmissionApplicationSerializer(app_obj, data=data, partial=True)
+        for field in ("academic_session", "applied_class"):
+            relation = serializer.fields[field]
+            relation.queryset = relation.queryset.for_school(request.school.id).for_branch(branch_id)
+        serializer.is_valid(raise_exception=True)
+        updated = serializer.save(updated_by_id=membership.user_id)
+        if next_stage is not None:
+            allowed_stages = {
+                c for c in AdmissionApplication.Stage.values if c != AdmissionApplication.Stage.ENROLLED
+            }
+            cleaned_stage = str(next_stage).strip().lower()
+            if cleaned_stage not in allowed_stages:
+                raise serializers.ValidationError({"stage": f"Unsupported stage '{next_stage}'."})
+            if updated.stage == AdmissionApplication.Stage.ENROLLED:
+                raise serializers.ValidationError({"stage": "Enrolled applications cannot change stage."})
+            updated.stage = cleaned_stage
+            updated.save(update_fields=["stage", "updated_at"])
+        record_audit_event(
+            school_id=updated.school_id,
+            tenant_id=membership.tenant_id,
+            actor_user_id=membership.user_id,
+            actor_name=getattr(request.user, "full_name", "") or getattr(request.user, "email", ""),
+            actor_role_label=membership.user_type,
+            category="Students",
+            action="ADMISSION_APPLICATION_UPDATED",
+            target_type="AdmissionApplication",
+            target_id=str(updated.id),
+            metadata={"application_number": updated.application_number, "stage": updated.stage},
+        )
+        payload = AdmissionApplicationSerializer(updated).data
+        return Response({"success": True, "data": payload, "application": payload})
+
+
 class AdmissionApproveView(APIView):
     work_division = WorkDivision.ADMISSIONS
     required_action = "approve"

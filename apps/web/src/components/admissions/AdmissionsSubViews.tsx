@@ -17,7 +17,8 @@ import {
   VFTableRow,
   cn,
 } from '@vidyafloww/ui';
-import { escapeCsvCell } from '@vidyafloww/utils';
+import { escapeCsvCell, escapeHtml } from '@vidyafloww/utils';
+import { printHtmlViaIframe } from '../profile/types';
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -62,7 +63,8 @@ function normalizeEnquiryStatus(status?: string) {
   const s = String(status || '').toUpperCase();
   if (s === 'CONVERTED') return 'CONVERTED';
   if (s === 'CLOSED') return 'CLOSED';
-  if (s === 'CONTACTED' || s === 'FOLLOW_UP') return 'CONTACTED';
+  if (s === 'FOLLOW_UP') return 'FOLLOW_UP';
+  if (s === 'CONTACTED') return 'CONTACTED';
   if (s === 'VISIT_SCHEDULED' || s === 'VISITED') return 'VISIT_SCHEDULED';
   return 'OPEN';
 }
@@ -154,6 +156,8 @@ export function AdmissionsOverviewView({
             ? hi ? 'बंद' : 'Closed'
             : st === 'VISIT_SCHEDULED'
             ? hi ? 'भेंट तय' : 'Visit Scheduled'
+            : st === 'FOLLOW_UP'
+            ? hi ? 'फ़ॉलो-अप' : 'Follow-Up'
             : st === 'CONTACTED'
             ? hi ? 'संपर्कित' : 'Contacted'
             : hi ? 'नई पूछताछ' : 'New Enquiry',
@@ -459,6 +463,43 @@ export function AdmissionsReportsView({
     URL.revokeObjectURL(url);
   };
 
+  const handlePrintReport = () => {
+    const title = hi ? 'प्रवेश व पूछताछ रिपोर्ट' : 'Admissions & Enquiries Report';
+    const bodyRows = rows
+      .map(
+        (r) => `<tr>
+          <td>${escapeHtml(r.typeLabel)}</td>
+          <td>${escapeHtml(r.refNo)}</td>
+          <td>${escapeHtml(r.candidate)}</td>
+          <td>${escapeHtml(r.grade)}</td>
+          <td>${escapeHtml(r.guardian)}</td>
+          <td>${escapeHtml(r.phone)}</td>
+          <td>${escapeHtml(r.source)}</td>
+          <td style="text-transform:uppercase">${escapeHtml(r.status)}</td>
+        </tr>`
+      )
+      .join('');
+    const html = `<!doctype html><html><head><meta charset="utf-8" /><title>${escapeHtml(title)}</title>
+      <style>
+        body { font-family: 'Anek Devanagari', system-ui, sans-serif; padding: 20px; color: #0f172a; }
+        h1 { font-size: 18px; margin: 0 0 6px; }
+        .meta { font-size: 12px; color: #475569; margin-bottom: 14px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+        th { background: #f1f5f9; font-weight: 700; text-transform: uppercase; font-size: 11px; }
+      </style></head><body>
+      <h1>${escapeHtml(title)}</h1>
+      <div class="meta">${escapeHtml(new Date().toLocaleString(hi ? 'hi-IN' : 'en-IN'))} · ${rows.length} ${hi ? 'रिकॉर्ड' : 'records'}</div>
+      <table><thead><tr>
+        <th>${hi ? 'प्रकार' : 'Type'}</th><th>${hi ? 'क्रमांक' : 'Ref No.'}</th>
+        <th>${hi ? 'आवेदक' : 'Candidate'}</th><th>${hi ? 'कक्षा' : 'Class'}</th>
+        <th>${hi ? 'अभिभावक' : 'Guardian'}</th><th>${hi ? 'फ़ोन' : 'Phone'}</th>
+        <th>${hi ? 'स्रोत' : 'Source'}</th><th>${hi ? 'स्थिति' : 'Status'}</th>
+      </tr></thead><tbody>${bodyRows}</tbody></table>
+    </body></html>`;
+    printHtmlViaIframe(html, title);
+  };
+
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
@@ -515,7 +556,7 @@ export function AdmissionsReportsView({
             size="sm"
             variant="outline"
             leftIcon={<Printer className="h-3.5 w-3.5" />}
-            onClick={() => window.print()}
+            onClick={handlePrintReport}
           >
             {hi ? 'प्रिंट' : 'Print'}
           </VFButton>

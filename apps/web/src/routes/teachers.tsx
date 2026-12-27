@@ -37,6 +37,7 @@ import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeHtml, printHtmlViaIframe } from '../components/profile/types';
 import { mapApiStaffToRecord, type ApiStaffRow, type StaffRecord } from '../lib/personProfiles';
+import { showToast } from '../layouts/ToastContainer';
 
 export const Route = createFileRoute('/teachers')({
   component: StaffPage,
@@ -467,10 +468,14 @@ function StaffPage() {
       const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST);
       const rows = extractApiList<ApiStaffRow>(res);
       setStaffList(rows.map(mapApiStaffToRecord));
-    } catch {
-      setStaffList([]);
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'स्टाफ सूची लोड नहीं हुई' : 'Failed to Load Staff Roster',
+        description: err instanceof Error ? err.message : undefined,
+      });
     }
-  }, [activeBranchId, activeMembership?.id, activeMembership?.school_id]);
+  }, [activeBranchId, activeMembership?.id, activeMembership?.school_id, isHindi]);
 
   React.useEffect(() => {
     loadStaff();
@@ -560,6 +565,19 @@ function StaffPage() {
       return;
     }
     try {
+      const numericBasicPay = Number(String(newStaffForm.basicPay || '').replace(/[^0-9.]/g, ''));
+      const experienceYears = parseInt(String(newStaffForm.experience || '1'), 10);
+      const maskedAcct = newStaffForm.bankAccountNo.trim()
+        ? `XXXX-${newStaffForm.bankAccountNo.trim().slice(-4)}`
+        : '';
+      const assignedClassesList = String(newStaffForm.assignedClassGrades || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const classMentorLabel = [newStaffForm.classTeacherOfGrade, newStaffForm.classTeacherOfSection]
+        .filter(Boolean)
+        .join('-');
+
       await apiClient.post(API_ENDPOINTS.STAFF.LIST, {
         employee_code: newStaffForm.code,
         full_name: newStaffForm.name.trim(),
@@ -568,9 +586,28 @@ function StaffPage() {
         primary_subject: newStaffForm.subject,
         secondary_subject: newStaffForm.secondarySubject || '',
         qualification: newStaffForm.qualification,
+        experience_years: Number.isFinite(experienceYears) && experienceYears > 0 ? experienceYears : 1,
         phone: newStaffForm.phone,
         email: newStaffForm.email || `${newStaffForm.name.toLowerCase().replace(/\s+/g, '.')}@vidyafloww.edu.in`,
+        class_mentor_label: classMentorLabel,
+        room_number: newStaffForm.classTeacherRoom || '',
         weekly_periods_load: Number(newStaffForm.weeklyPeriods) || 22,
+        ...(Number.isFinite(numericBasicPay) && numericBasicPay > 0
+          ? { base_salary_inr: numericBasicPay.toFixed(2) }
+          : {}),
+        bank_account_masked: maskedAcct,
+        assigned_classes_json: assignedClassesList,
+        custom_fields_json: {
+          dob: newStaffForm.dob || '',
+          blood_group: newStaffForm.bloodGroup || '',
+          address: newStaffForm.address || '',
+          tet_certification: newStaffForm.tetCertification || '',
+          salary_grade: newStaffForm.salaryGrade || '',
+          gross_pay_label: newStaffForm.grossPay || '',
+          bank_name: newStaffForm.bankName || '',
+          bank_ifsc: newStaffForm.bankIfsc || '',
+          pf_account_no: newStaffForm.pfAccountNo || '',
+        },
       });
       await loadStaff();
       const createdName = newStaffForm.name.trim();

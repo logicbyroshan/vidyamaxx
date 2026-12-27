@@ -30,6 +30,7 @@ import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import { showErrorModal, showRejectionModal } from '../lib/actionModal';
+import { showToast } from '../layouts/ToastContainer';
 
 export const Route = createFileRoute('/settings')({
   component: SchoolAdministrationPage,
@@ -120,17 +121,34 @@ function SchoolAdministrationPage() {
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
-        const result = uploadEvent.target?.result as string;
-        setFormData((prev) => ({
-          ...prev,
-          customLogoUrl: result,
-        }));
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'अमान्य फ़ाइल प्रकार' : 'Invalid File Type',
+        description: isHindi ? 'कृपया PNG, JPG, SVG या WebP इमेज चुनें।' : 'Please select an image file (PNG, JPG, SVG, or WebP).',
+      });
+      e.target.value = '';
+      return;
     }
+    if (file.size > 2 * 1024 * 1024) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'फ़ाइल बहुत बड़ी है' : 'Image Too Large',
+        description: isHindi ? 'लोगो इमेज 2 MB से छोटी होनी चाहिए।' : 'Logo image must be 2 MB or smaller.',
+      });
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (uploadEvent) => {
+      const result = uploadEvent.target?.result as string;
+      setFormData((prev) => ({
+        ...prev,
+        customLogoUrl: result,
+      }));
+    };
+    reader.readAsDataURL(file);
   };
 
   // Load live school profile and campus branches from Django backend
@@ -153,10 +171,14 @@ function SchoolAdministrationPage() {
         logoUrl: b.logo_url ? String(b.logo_url) : undefined,
       }));
       setCampuses(mapped);
-    } catch {
-      // handled gracefully
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'कैंपस शाखाएँ लोड नहीं हुईं' : 'Failed to Load Branches',
+        description: err instanceof Error ? err.message : undefined,
+      });
     }
-  }, []);
+  }, [isHindi]);
 
   React.useEffect(() => {
     loadBranches();
@@ -164,20 +186,25 @@ function SchoolAdministrationPage() {
 
   const handleSaveBranding = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    const cleanedAffiliation = formData.affiliation
+      .trim()
+      .replace(/^(?:(?:CBSE|ICSE|IB|STATE)\s+Affiliation\s*#\s*)+/i, '');
+    const cleanedName = formData.name.trim() || 'VidyaFloww International Academy';
     try {
       await apiClient.patch('/schools/current/', {
-        name: formData.name.trim() || 'VidyaFloww International Academy',
+        name: cleanedName,
         short_code: formData.shortCode.trim(),
         tagline: formData.tagline.trim(),
-        affiliation_number: formData.affiliation.trim(),
+        affiliation_number: cleanedAffiliation,
         city: formData.city.trim(),
         principal_name: formData.principalName.trim(),
+        ...(formData.customLogoUrl ? { custom_logo_url: formData.customLogoUrl } : { custom_logo_url: '' }),
       });
       updateSchoolProfile({
-        name: formData.name.trim() || 'VidyaFloww International Academy',
+        name: cleanedName,
         shortCode: formData.shortCode.trim(),
         tagline: formData.tagline.trim(),
-        affiliation: formData.affiliation.trim(),
+        affiliation: cleanedAffiliation,
         city: formData.city.trim(),
         principalName: formData.principalName.trim(),
         customLogoUrl: formData.customLogoUrl,
@@ -186,7 +213,7 @@ function SchoolAdministrationPage() {
       setIsEditingBranding(false);
       addNotification({
         title: isHindi ? 'स्कूल प्रोफाइल अपडेटेड' : 'School Profile Updated',
-        description: `Saved profile details for "${formData.name}" to database.`,
+        description: `Saved profile details for "${cleanedName}" to database.`,
         type: 'success',
       });
     } catch (err) {
@@ -340,7 +367,7 @@ function SchoolAdministrationPage() {
         <div className="flex items-center gap-2">
           <Lock className="h-3.5 w-3.5 text-rose-700" />
           <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-bold font-mono">
-            {isHindi ? '5 एक्टिव टियर्स' : '5 Active Tiers'}
+            {isHindi ? '4 टियर · 8 भूमिकाएँ' : '4 Tiers · 8 Roles'}
           </VFBadge>
         </div>
 

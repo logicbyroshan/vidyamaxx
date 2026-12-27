@@ -184,6 +184,7 @@ export function StaffRoleAccessView({ staff }: { staff: StaffRecord[] }) {
   const hi = lang === 'hi';
   const [search, setSearch] = React.useState('');
   const [delegationOpen, setDelegationOpen] = React.useState(false);
+  const [selectedEmail, setSelectedEmail] = React.useState<string | undefined>(undefined);
 
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -227,7 +228,10 @@ export function StaffRoleAccessView({ staff }: { staff: StaffRecord[] }) {
               size="sm"
               className="h-8"
               leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}
-              onClick={() => setDelegationOpen(true)}
+              onClick={() => {
+                setSelectedEmail(undefined);
+                setDelegationOpen(true);
+              }}
             >
               {hi ? 'एक्सेस असाइन करें' : 'Assign Role Access'}
             </VFButton>
@@ -266,7 +270,10 @@ export function StaffRoleAccessView({ staff }: { staff: StaffRecord[] }) {
                     size="sm"
                     variant="outline"
                     leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-orange-700" />}
-                    onClick={() => setDelegationOpen(true)}
+                    onClick={() => {
+                      setSelectedEmail(member.email || undefined);
+                      setDelegationOpen(true);
+                    }}
                   >
                     {hi ? 'प्रबंधित करें' : 'Manage'}
                   </VFButton>
@@ -279,8 +286,12 @@ export function StaffRoleAccessView({ staff }: { staff: StaffRecord[] }) {
 
       <AccessDelegationDrawer
         isOpen={delegationOpen}
-        onClose={() => setDelegationOpen(false)}
+        onClose={() => {
+          setDelegationOpen(false);
+          setSelectedEmail(undefined);
+        }}
         defaultFilter="all"
+        initialTargetEmail={selectedEmail}
       />
     </div>
   );

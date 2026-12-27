@@ -313,6 +313,8 @@ function StaffProfilePage() {
   const handleSaveStaff = async () => {
     if (!staffFormData || !activeStaff) return;
     try {
+      const avatarUrlCandidate = staffFormData.avatarUrl?.trim() || '';
+      const hasRemoteAvatar = /^https?:\/\//i.test(avatarUrlCandidate);
       await apiClient.patch(API_ENDPOINTS.STAFF.DETAIL(staffFormData.id), {
         full_name: staffFormData.name,
         designation_title: staffFormData.designation,
@@ -320,6 +322,7 @@ function StaffProfilePage() {
         primary_subject: staffFormData.subject,
         phone: staffFormData.phone,
         email: staffFormData.email,
+        ...(hasRemoteAvatar ? { avatar_url: avatarUrlCandidate } : {}),
       });
       await loadStaffData();
       setIsEditingStaff(false);

@@ -293,6 +293,22 @@ class AttendanceRosterView(APIView):
         for leave_row in active_leaves_qs:
             active_leaves_by_adm.setdefault(leave_row.applicant_code, leave_row)
 
+        all_leaves_qs = (
+            LeaveApplication.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .filter(applicant_type=LeaveApplication.ApplicantType.STUDENT)
+        )
+        if not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
+            scoped_adm_nos = list(roster.values_list("admission_number", flat=True))
+            all_leaves_qs = all_leaves_qs.filter(applicant_code__in=scoped_adm_nos)
+        all_leaves_qs = all_leaves_qs.order_by("-created_at")[:200]
+
         rec_ids = [rec.id for rec in recorded.values()]
         correction_meta: dict = {}
         if rec_ids:
@@ -348,6 +364,7 @@ class AttendanceRosterView(APIView):
             "classes": classes,
             "class_section": selected_class,
             "active_leaves": LeaveApplicationSerializer(active_leaves_qs, many=True).data,
+            "all_leaves": LeaveApplicationSerializer(all_leaves_qs, many=True).data,
             "submission": (
                 AttendanceSubmissionSerializer(submission_obj).data if submission_obj else None
             ),

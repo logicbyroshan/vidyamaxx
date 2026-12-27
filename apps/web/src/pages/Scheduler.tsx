@@ -241,6 +241,7 @@ function Planner({ scope }: { scope: string }) {
         await Promise.all([
           metaQuery.refetch(),
           queryClient.invalidateQueries({ queryKey: ['timetable'] }),
+          queryClient.invalidateQueries({ queryKey: ['tt-all-entries'] }),
         ]);
       }
     },

@@ -80,6 +80,7 @@ class BranchDetailView(APIView):
             school_id=request.school.id,
             tenant_id=request.school.tenant_id,
             actor_user_id=membership.user_id,
+            actor_name=getattr(request.user, "full_name", "") or getattr(request.user, "email", ""),
             category="Settings",
             action="BRANCH_UPDATED",
             target_type="Branch",
