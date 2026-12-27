@@ -446,7 +446,7 @@ export function Header({ onSearchClick }: HeaderProps) {
             }
             addNotification({
               title: nextLang === 'hi' ? 'लैंग्वेज चेंज की गई' : 'Language Changed',
-              description: nextLang === 'hi' ? 'प्लेटफॉर्म लैंग्वेज हिन्दी (Hinglish) सेट की गई।' : 'Platform language set to English (Mukta).',
+              description: nextLang === 'hi' ? 'प्लेटफॉर्म लैंग्वेज हिन्दी (Anek Devanagari) सेट की गई।' : 'Platform language set to English (Anek Devanagari).',
               type: 'info',
             });
           }}

@@ -457,7 +457,7 @@ export function CertificateDesigner({
               options={[
                 { value: 'georgia', label: 'Classic Georgia' },
                 { value: 'serif', label: 'Times Serif' },
-                { value: 'sans', label: 'Modern Mukta' },
+                { value: 'sans', label: 'Modern Anek' },
                 { value: 'mono', label: 'Monospace' },
               ]}
             />

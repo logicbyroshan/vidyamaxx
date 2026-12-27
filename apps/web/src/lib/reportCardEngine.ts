@@ -139,7 +139,7 @@ export function getReportFontCss(font: ReportCardFontFamily): string {
       return '"Courier New", Courier, monospace';
     case 'mukta':
     default:
-      return 'Mukta, system-ui, -apple-system, sans-serif';
+      return "'Anek Devanagari', system-ui, -apple-system, sans-serif";
   }
 }
 

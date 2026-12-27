@@ -62,8 +62,8 @@ const config: Config = {
         sm: 'calc(var(--radius) - 4px)',
       },
       fontFamily: {
-        sans: ['Mukta', 'system-ui', '-apple-system', 'sans-serif'],
-        heading: ['Mukta', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['"Anek Devanagari"', 'system-ui', '-apple-system', 'sans-serif'],
+        heading: ['"Anek Devanagari"', 'system-ui', '-apple-system', 'sans-serif'],
       },
       spacing: {
         '8.5': '2.125rem',

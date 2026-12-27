@@ -433,7 +433,7 @@ export function PaperDesigner() {
     draft.format.margin === 'narrow' ? 20 : draft.format.margin === 'wide' ? 44 : 30;
   const fontCss =
     draft.format.fontFamily === 'sans'
-      ? '"Mukta", system-ui, -apple-system, sans-serif'
+      ? '"Anek Devanagari", system-ui, -apple-system, sans-serif'
       : '"Times New Roman", Georgia, serif';
 
   const buildPrintHtml = (): string => {
@@ -1138,7 +1138,7 @@ export function PaperDesigner() {
                 <div className="grid grid-cols-2 gap-2">
                   {([
                     { id: 'serif', label: t('Classic Exam (Serif)', 'क्लासिक परीक्षा (Serif)') },
-                    { id: 'sans', label: t('Clean Modern (Sans)', 'आधुनिक (Sans / Mukta)') },
+                    { id: 'sans', label: t('Clean Modern (Sans)', 'आधुनिक (Sans / Anek)') },
                   ] as const).map((opt) => (
                     <button
                       key={opt.id}

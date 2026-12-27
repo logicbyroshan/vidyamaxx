@@ -266,7 +266,7 @@ export function ReportCardTemplateForm({
               value={draft.font_family}
               onChange={(e) => patch({ font_family: String(e.target.value) as ReportCardFontFamily })}
               options={[
-                { value: 'mukta', label: 'Modern Mukta' },
+                { value: 'mukta', label: 'Modern Anek' },
                 { value: 'georgia', label: 'Classic Georgia' },
                 { value: 'serif', label: 'Times Serif' },
                 { value: 'mono', label: 'Monospace' },
