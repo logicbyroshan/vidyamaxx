@@ -40,7 +40,7 @@ export const DEFAULT_ADMISSION_DOCUMENTS: AdmissionDocumentConfig[] = [
 
 export const DEFAULT_ADMISSION_FIELDS: AdmissionFieldConfig[] = [
   // ── APPLICATION: Core (Locked) ─────────────────────────────────────────────
-  { key: 'application_number', label: 'Application Number', labelHi: 'आवेदन क्रमांक', target: 'application', section: 'candidate', type: 'text', enabled: true, required: true, locked: true, placeholder: 'APP-2026-102' },
+  { key: 'application_number', label: 'Application Number', labelHi: 'आवेदन क्रमांक', target: 'application', section: 'candidate', type: 'text', enabled: true, required: false, locked: true, placeholder: 'Auto-generated (APP-YYYY-NNNN)' },
   { key: 'candidate_name', label: 'Candidate Name', labelHi: 'आवेदक का नाम', target: 'application', section: 'candidate', type: 'text', enabled: true, required: true, locked: true, placeholder: 'Aarav Gupta' },
   { key: 'academic_session', label: 'Academic Session', labelHi: 'शैक्षणिक सत्र', target: 'application', section: 'academic', type: 'select', enabled: true, required: true, locked: true },
   { key: 'applied_class', label: 'Applied Class', labelHi: 'आवेदित कक्षा', target: 'application', section: 'academic', type: 'select', enabled: true, required: true, locked: true },

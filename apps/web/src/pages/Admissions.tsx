@@ -240,8 +240,10 @@ function AdmissionsWorkspace({
   const [viewMode, setViewMode] = useState<'pipeline' | 'designer' | 'apply'>(
     mode === 'designer' ? 'designer' : mode === 'apply' ? 'apply' : 'pipeline'
   );
+  const [applyStep, setApplyStep] = useState<number>(0);
   useEffect(() => {
     setViewMode(mode === 'designer' ? 'designer' : mode === 'apply' ? 'apply' : 'pipeline');
+    if (mode === 'apply') setApplyStep(0);
   }, [mode]);
   const [appStageFilter, setAppStageFilter] = useState<'all' | PipelineColumn>('all');
   const [draggedEnquiryId, setDraggedEnquiryId] = useState<string | null>(null);
@@ -563,6 +565,7 @@ function AdmissionsWorkspace({
     setInitialFormValues(initialValues);
     setPhotoPreview('');
     setCheckedDocs([]);
+    setApplyStep(0);
     if (mode === 'application') {
       setDrawerMode(null);
       setViewMode('apply');
@@ -871,18 +874,18 @@ function AdmissionsWorkspace({
 
     if (f.type === 'photo') {
       return (
-        <div key={f.key} className="sm:col-span-2 flex items-center gap-4 p-3 rounded-[4px] border border-border bg-slate-50/60">
-          <div className="h-24 w-20 rounded-[4px] border border-dashed border-slate-300 bg-white overflow-hidden flex items-center justify-center shrink-0">
+        <div key={f.key} className="sm:col-span-2 lg:col-span-3 flex items-center gap-3 p-2 rounded-[4px] border border-border bg-slate-50/60">
+          <div className="h-16 w-14 rounded-[4px] border border-dashed border-slate-300 bg-white overflow-hidden flex items-center justify-center shrink-0">
             {photoPreview ? (
               <img src={photoPreview} alt="Candidate" className="h-full w-full object-cover" />
             ) : (
-              <Camera className="h-5 w-5 text-slate-400" />
+              <Camera className="h-4 w-4 text-slate-400" />
             )}
           </div>
-          <div className="space-y-1.5 min-w-0">
+          <div className="space-y-1 min-w-0">
             <p className="text-xs font-bold text-foreground">{label}</p>
             <p className="text-[11px] text-muted-foreground">
-              {t('Passport-size photo (JPG/PNG, max 2 MB).', 'पासपोर्ट फ़ोटो (JPG/PNG, अधिकतम 2 MB)।')}
+              {t('Passport photo (JPG/PNG, max 2 MB)', 'पासपोर्ट फ़ोटो (JPG/PNG, अधिकतम 2 MB)')}
             </p>
             <input
               ref={photoInputRef}
@@ -1146,159 +1149,333 @@ function AdmissionsWorkspace({
           }
           onShare={() => setDrawerMode('share')}
         />
-      ) : viewMode === 'apply' ? (
-        <>
-          <VFPageToolbar>
-            <div className="flex items-center gap-2 min-w-0">
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-8 rounded-[4px]"
-                leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-                onClick={() =>
-                  unsavedGuard.confirmAction(() => {
-                    setViewMode('pipeline');
-                    navigate({ to: '/admissions', search: { view: 'applications' } as never });
-                  })
-                }
-              >
-                {t('Applications', 'आवेदन सूची')}
-              </VFButton>
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-foreground truncate">
-                  {t('New Admission Application', 'नया प्रवेश आवेदन')}
-                </h2>
-                <p className="text-[11px] text-muted-foreground truncate">
-                  {convertingEnquiryId
-                    ? t('Converting enquiry into formal admission application', 'पूछताछ को प्रवेश आवेदन में बदला जा रहा है')
-                    : t('Complete the configured fields and submit the admission form', 'निर्धारित फ़ील्ड भरकर प्रवेश आवेदन जमा करें')}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-8 rounded-[4px]"
-                leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
-                onClick={() =>
-                  navigate({ to: '/admissions', search: { view: 'configure' } as never })
-                }
-              >
-                {t('Configure Fields', 'फ़ील्ड सेट करें')}
-              </VFButton>
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-8 rounded-[4px]"
-                onClick={() => {
-                  setFormValues(initialFormValues);
-                  setPhotoPreview('');
-                  setCheckedDocs([]);
-                  setFormError(null);
-                }}
-              >
-                {t('Reset', 'रीसेट')}
-              </VFButton>
-              <VFButton
-                size="sm"
-                type="submit"
-                form="admissions-fullpage-form"
-                className="h-8 rounded-[4px] font-bold"
-                isLoading={createMutation.isPending}
-              >
-                {t('Submit Application', 'आवेदन जमा करें')}
-              </VFButton>
-            </div>
-          </VFPageToolbar>
-          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
-            <form
-              id="admissions-fullpage-form"
-              onSubmit={handleCreateSubmit}
-              className="space-y-2 pb-4"
-            >
-              {formError && (
-                <div
-                  role="alert"
-                  className="p-2.5 rounded-[4px] border border-destructive/30 bg-destructive/10 text-xs font-medium text-destructive"
+      ) : viewMode === 'apply' ? (() => {
+        const applySteps = [
+          {
+            key: 'candidate',
+            title: t('Candidate', 'आवेदक'),
+            subtitle: t('Basic student details & photo', 'विद्यार्थी का विवरण व फ़ोटो'),
+            sections: ['candidate'] as Array<AdmissionFieldConfig['section']>,
+          },
+          {
+            key: 'guardian',
+            title: t('Guardian', 'अभिभावक'),
+            subtitle: t('Parent / guardian contact details', 'अभिभावक संपर्क विवरण'),
+            sections: ['guardian'] as Array<AdmissionFieldConfig['section']>,
+          },
+          {
+            key: 'academic',
+            title: t('Academic & Address', 'शैक्षणिक व पता'),
+            subtitle: t('Session, class & residential details', 'सत्र, कक्षा एवं पता'),
+            sections: ['academic', 'address'] as Array<AdmissionFieldConfig['section']>,
+          },
+          {
+            key: 'documents',
+            title: t('Documents & Review', 'दस्तावेज़ व समीक्षा'),
+            subtitle: t('Checklist, extra fields & submit', 'दस्तावेज़ जांच व जमा करें'),
+            sections: ['custom'] as Array<AdmissionFieldConfig['section']>,
+          },
+        ];
+
+        const safeStep = Math.min(Math.max(0, applyStep), applySteps.length - 1);
+        const currentStepDef = applySteps[safeStep];
+        const getStepFields = (stepIndex: number) =>
+          formConfig.filter(
+            (f) =>
+              f.target === 'application' &&
+              f.enabled &&
+              f.key !== 'application_number' &&
+              applySteps[stepIndex].sections.includes(f.section),
+          );
+        const currentStepFields = getStepFields(safeStep);
+
+        const validateCurrentStep = (): boolean => {
+          setFormError(null);
+          for (const f of currentStepFields) {
+            if (f.type === 'photo') {
+              if (f.required && !photoPreview) {
+                setFormError(t('Student photograph is required.', 'छात्र फ़ोटो आवश्यक है।'));
+                return false;
+              }
+              continue;
+            }
+            const val = (formValues[f.key] ?? '').trim();
+            if (f.required && !val) {
+              setFormError(`${hi ? f.labelHi : f.label} ${t('is required.', 'आवश्यक है।')}`);
+              return false;
+            }
+            if (f.type === 'tel' && val && !/^[+\d\s()-]{7,25}$/.test(val)) {
+              setFormError(t('Enter a valid phone number.', 'मान्य फ़ोन नंबर दर्ज करें।'));
+              return false;
+            }
+          }
+          return true;
+        };
+
+        const isLastStep = safeStep === applySteps.length - 1;
+        const selectedClassLabel =
+          gradesQuery.data?.find((g) => g.id === formValues.applied_class)?.name ||
+          formValues.applied_grade_label ||
+          '—';
+        const selectedSessionLabel =
+          sessions.find((s) => s.id === formValues.academic_session)?.name || activeSession;
+
+        return (
+          <>
+            {/* Clean Minimal Header Bar (Configure stays in its own sidebar module) */}
+            <VFPageToolbar>
+              <div className="flex items-center gap-2 min-w-0">
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px]"
+                  leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    unsavedGuard.confirmAction(() => {
+                      setViewMode('pipeline');
+                      navigate({ to: '/admissions', search: { view: 'applications' } as never });
+                    })
+                  }
                 >
-                  {formError}
+                  {t('Applications', 'आवेदन सूची')}
+                </VFButton>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-foreground truncate">
+                    {t('New Admission Application', 'नया प्रवेश आवेदन')}
+                  </h2>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {t(`Step ${safeStep + 1} of ${applySteps.length} · ${currentStepDef.subtitle}`, `चरण ${safeStep + 1} / ${applySteps.length} · ${currentStepDef.subtitle}`)}
+                  </p>
                 </div>
-              )}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 items-start">
-                {formSections.map((sec) => {
-                  const secFields = formConfig.filter(
-                    (f) => f.target === 'application' && f.enabled && f.section === sec.key,
-                  );
-                  if (secFields.length === 0) return null;
-                  return (
-                    <div
-                      key={sec.key}
-                      className="rounded-[4px] border border-border bg-white overflow-hidden"
-                    >
-                      <div className="px-3 py-1.5 bg-slate-100 border-b border-border text-[11px] font-bold uppercase tracking-wider text-slate-800">
-                        {sec.title}
-                      </div>
-                      <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {secFields.map(renderFieldInput)}
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
-              {enabledDocuments.length > 0 && (
-                <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                  <div className="px-3 py-1.5 bg-slate-100 border-b border-border flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-800">
-                    <span>
-                      {t('Documents Checklist', 'दस्तावेज़ सूची')} ({checkedDocs.length}/{enabledDocuments.length})
-                    </span>
-                    <div className="flex items-center gap-2 normal-case">
+              <VFBadge variant="outline" className="h-8 px-2.5 inline-flex items-center rounded-[4px] font-mono text-[11px] shrink-0">
+                {t('App No: Auto', 'आवेदन क्र.: स्वतः')}
+              </VFBadge>
+            </VFPageToolbar>
+
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+              <form
+                id="admissions-fullpage-form"
+                onSubmit={(e) => {
+                  if (!isLastStep) {
+                    e.preventDefault();
+                    if (validateCurrentStep()) setApplyStep(safeStep + 1);
+                    return;
+                  }
+                  handleCreateSubmit(e);
+                }}
+                className="max-w-4xl mx-auto space-y-2 pb-2"
+              >
+                {/* Step Progress Bar */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {applySteps.map((stepDef, idx) => {
+                    const active = idx === safeStep;
+                    const completed = idx < safeStep;
+                    return (
                       <button
+                        key={stepDef.key}
                         type="button"
-                        className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
-                        onClick={() => setCheckedDocs(enabledDocuments.map((d) => d.key))}
+                        onClick={() => {
+                          if (idx <= safeStep || validateCurrentStep()) {
+                            setFormError(null);
+                            setApplyStep(idx);
+                          }
+                        }}
+                        className={cn(
+                          'flex items-center gap-2 px-2.5 py-2 rounded-[4px] border text-left transition-colors cursor-pointer',
+                          active
+                            ? 'border-primary bg-orange-50/80 text-foreground'
+                            : completed
+                              ? 'border-emerald-300 bg-emerald-50/60 text-emerald-900'
+                              : 'border-border bg-white text-muted-foreground hover:border-slate-400',
+                        )}
                       >
-                        {t('Select All', 'सभी चुनें')}
-                      </button>
-                      <button
-                        type="button"
-                        className="text-[11px] font-bold text-muted-foreground hover:text-foreground cursor-pointer"
-                        onClick={() => setCheckedDocs([])}
-                      >
-                        {t('Clear', 'हटाएँ')}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {enabledDocuments.map((d) => {
-                      const checked = checkedDocs.includes(d.key);
-                      return (
-                        <div
-                          key={d.key}
+                        <span
                           className={cn(
-                            'px-2.5 py-2 rounded-[4px] border flex items-center gap-2',
-                            checked ? 'border-emerald-300 bg-emerald-50/50' : 'border-border bg-slate-50/40',
+                            'h-5 w-5 rounded-[3px] text-[11px] font-bold font-mono inline-flex items-center justify-center shrink-0',
+                            active
+                              ? 'bg-primary text-white'
+                              : completed
+                                ? 'bg-emerald-700 text-white'
+                                : 'bg-slate-100 text-slate-600 border border-slate-300',
                           )}
                         >
-                          <VFCheckbox
-                            label={`${hi ? d.labelHi : d.label}${d.required ? ' *' : ''}`}
-                            checked={checked}
-                            onChange={() =>
-                              setCheckedDocs((prev) =>
-                                prev.includes(d.key) ? prev.filter((x) => x !== d.key) : [...prev, d.key],
-                              )
-                            }
-                          />
+                          {completed ? <Check className="h-3 w-3" /> : idx + 1}
+                        </span>
+                        <span className="text-xs font-bold truncate">{stepDef.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Inline Compact Validation Error */}
+                {formError && (
+                  <div
+                    role="alert"
+                    className="px-2.5 py-1.5 rounded-[4px] border border-rose-300 bg-rose-50 text-xs font-medium text-rose-800"
+                  >
+                    {formError}
+                  </div>
+                )}
+
+                {/* Step Content */}
+                <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                  <div className="px-3 py-2 bg-slate-100 border-b border-border flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-foreground">
+                      {safeStep + 1}. {currentStepDef.title}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {currentStepDef.subtitle}
+                    </span>
+                  </div>
+
+                  <div className="p-3 space-y-3">
+                    {currentStepFields.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {currentStepFields.map(renderFieldInput)}
+                      </div>
+                    )}
+
+                    {/* Final Step: Documents Checklist + Compact Review Summary */}
+                    {isLastStep && (
+                      <>
+                        {enabledDocuments.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-foreground">
+                                {t('Documents Checklist', 'दस्तावेज़ सूची')} ({checkedDocs.length}/{enabledDocuments.length})
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                                  onClick={() => setCheckedDocs(enabledDocuments.map((d) => d.key))}
+                                >
+                                  {t('Select All', 'सभी चुनें')}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="text-[11px] font-bold text-muted-foreground hover:text-foreground cursor-pointer"
+                                  onClick={() => setCheckedDocs([])}
+                                >
+                                  {t('Clear', 'हटाएँ')}
+                                </button>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                              {enabledDocuments.map((d) => {
+                                const checked = checkedDocs.includes(d.key);
+                                return (
+                                  <div
+                                    key={d.key}
+                                    className={cn(
+                                      'px-2.5 py-2 rounded-[4px] border flex items-center gap-2',
+                                      checked ? 'border-emerald-300 bg-emerald-50/50' : 'border-border bg-slate-50/40',
+                                    )}
+                                  >
+                                    <VFCheckbox
+                                      label={`${hi ? d.labelHi : d.label}${d.required ? ' *' : ''}`}
+                                      checked={checked}
+                                      onChange={() =>
+                                        setCheckedDocs((prev) =>
+                                          prev.includes(d.key) ? prev.filter((x) => x !== d.key) : [...prev, d.key],
+                                        )
+                                      }
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="rounded-[4px] border border-border bg-slate-50/70 p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Candidate', 'आवेदक')}</p>
+                            <p className="font-bold text-foreground truncate">{formValues.candidate_name || '—'}</p>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Class / Session', 'कक्षा / सत्र')}</p>
+                            <p className="font-bold text-foreground truncate">{selectedClassLabel} · {selectedSessionLabel}</p>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Guardian', 'अभिभावक')}</p>
+                            <p className="font-bold text-foreground truncate">{formValues.primary_guardian_name || '—'}</p>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Phone', 'फ़ोन')}</p>
+                            <p className="font-bold font-mono text-foreground truncate">{formValues.guardian_phone || '—'}</p>
+                          </div>
                         </div>
-                      );
-                    })}
+                      </>
+                    )}
+                  </div>
+
+                  {/* Step Navigation Footer */}
+                  <div className="px-3 py-2 bg-slate-50 border-t border-border flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {safeStep > 0 && (
+                        <VFButton
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                          className="h-8 rounded-[4px]"
+                          leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                          onClick={() => {
+                            setFormError(null);
+                            setApplyStep(safeStep - 1);
+                          }}
+                        >
+                          {t('Previous', 'पिछला')}
+                        </VFButton>
+                      )}
+                      {isCreateDirty && (
+                        <VFButton
+                          size="sm"
+                          type="button"
+                          variant="ghost"
+                          className="h-8 rounded-[4px] text-muted-foreground hover:text-foreground"
+                          onClick={() => {
+                            setFormValues(initialFormValues);
+                            setPhotoPreview('');
+                            setCheckedDocs([]);
+                            setFormError(null);
+                            setApplyStep(0);
+                          }}
+                        >
+                          {t('Reset', 'रीसेट')}
+                        </VFButton>
+                      )}
+                    </div>
+
+                    {isLastStep ? (
+                      <VFButton
+                        size="sm"
+                        type="submit"
+                        className="h-8 rounded-[4px] font-bold"
+                        isLoading={createMutation.isPending}
+                      >
+                        {t('Submit Application', 'आवेदन जमा करें')}
+                      </VFButton>
+                    ) : (
+                      <VFButton
+                        size="sm"
+                        type="button"
+                        className="h-8 rounded-[4px] font-bold"
+                        onClick={() => {
+                          if (validateCurrentStep()) setApplyStep(safeStep + 1);
+                        }}
+                      >
+                        {t('Next Step', 'अगला चरण')}
+                      </VFButton>
+                    )}
                   </div>
                 </div>
-              )}
-            </form>
-          </div>
-        </>
-      ) : (
+              </form>
+            </div>
+          </>
+        );
+      })() : (
         <>
           {/* Unified Toolbar */}
           <VFPageToolbar>
