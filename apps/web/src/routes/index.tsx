@@ -1141,36 +1141,39 @@ function SchoolDashboard() {
                 </Link>
               }
             >
-              {/* Compact Radial Ring Gauge + Attendance Summary Metrics */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                <div className="shrink-0 rounded-[4px] border border-border bg-white px-3 py-2 flex items-center gap-2.5">
-                  <svg viewBox="0 0 44 44" className="h-11 w-11 shrink-0 -rotate-90" aria-hidden="true">
-                    <circle
-                      cx="22"
-                      cy="22"
-                      r="17"
-                      fill="none"
-                      stroke="#e2e8f0"
-                      strokeWidth="5"
-                    />
-                    <circle
-                      cx="22"
-                      cy="22"
-                      r="17"
-                      fill="none"
-                      stroke={
-                        attTone === 'emerald'
-                          ? '#059669'
-                          : attTone === 'amber'
-                            ? '#d97706'
-                            : attTone === 'rose'
-                              ? '#e11d48'
-                              : '#94a3b8'
-                      }
-                      strokeWidth="5"
-                      strokeDasharray={`${Math.min(100, Math.max(0, hasAttPct ? attPctNumeric : 0)) * 1.068} 106.8`}
-                    />
-                  </svg>
+              {/* Compact Radial Ring Gauge + Attendance Summary Metrics (locked equal height) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 items-stretch gap-2">
+                <div className="h-full min-h-[64px] rounded-[4px] border border-border bg-white px-3 py-2 flex items-center gap-2.5">
+                  <div className="h-11 w-11 shrink-0 rounded-[4px] border border-border/70 bg-slate-50/70 flex items-center justify-center p-1">
+                    <svg viewBox="0 0 44 44" className="h-full w-full -rotate-90" aria-hidden="true">
+                      <circle
+                        cx="22"
+                        cy="22"
+                        r="17"
+                        fill="none"
+                        stroke="#e2e8f0"
+                        strokeWidth="5"
+                      />
+                      <circle
+                        cx="22"
+                        cy="22"
+                        r="17"
+                        fill="none"
+                        stroke={
+                          attTone === 'emerald'
+                            ? '#059669'
+                            : attTone === 'amber'
+                              ? '#d97706'
+                              : attTone === 'rose'
+                                ? '#e11d48'
+                                : '#94a3b8'
+                        }
+                        strokeWidth="5"
+                        strokeLinecap="butt"
+                        strokeDasharray={`${Math.min(100, Math.max(0, hasAttPct ? attPctNumeric : 0)) * 1.068} 106.8`}
+                      />
+                    </svg>
+                  </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium text-muted-foreground leading-none">
                       {tr('Attendance Rate', 'उपस्थिति दर')}
@@ -1189,17 +1192,15 @@ function SchoolDashboard() {
                   </div>
                 </div>
 
-                <div className="flex-1 grid grid-cols-2 gap-2">
-                  <div className="rounded-[4px] border border-border bg-white px-3 py-2 flex flex-col justify-center">
-                    <span className="text-[11px] font-medium text-muted-foreground">{tr('Exceptions', 'अपवाद')}</span>
-                    <span className={cn('text-sm font-bold font-mono tabular-nums', attExceptions.length > 0 ? 'text-rose-700' : 'text-emerald-700')}>
-                      {attExceptions.length}
-                    </span>
-                  </div>
-                  <div className="rounded-[4px] border border-border bg-white px-3 py-2 flex flex-col justify-center">
-                    <span className="text-[11px] font-medium text-muted-foreground">{tr('Register Date', 'रजिस्टर तिथि')}</span>
-                    <span className="text-xs font-bold text-foreground truncate">{data?.attendance_date ? attendanceDescription : tr('Not marked', 'दर्ज नहीं')}</span>
-                  </div>
+                <div className="h-full min-h-[64px] rounded-[4px] border border-border bg-white px-3 py-2 flex flex-col justify-center">
+                  <span className="text-[11px] font-medium text-muted-foreground leading-none">{tr('Exceptions', 'अपवाद')}</span>
+                  <span className={cn('text-base font-bold font-mono tabular-nums leading-tight mt-0.5', attExceptions.length > 0 ? 'text-rose-700' : 'text-emerald-700')}>
+                    {attExceptions.length}
+                  </span>
+                </div>
+                <div className="h-full min-h-[64px] rounded-[4px] border border-border bg-white px-3 py-2 flex flex-col justify-center">
+                  <span className="text-[11px] font-medium text-muted-foreground leading-none">{tr('Register Date', 'रजिस्टर तिथि')}</span>
+                  <span className="text-xs font-bold text-foreground truncate mt-1">{data?.attendance_date ? attendanceDescription : tr('Not marked', 'दर्ज नहीं')}</span>
                 </div>
               </div>
 

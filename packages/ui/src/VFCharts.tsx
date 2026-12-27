@@ -191,7 +191,13 @@ export function VFPieChart({
   const chartData = nonZero.length > 0 ? nonZero : [{ name: 'No Data', value: 1, color: '#e2e8f0' }];
 
   return (
-    <div className={cn("w-full relative flex items-center justify-center", className)} style={{ height }}>
+    <div
+      className={cn(
+        "relative flex items-center justify-center aspect-square max-w-full shrink-0 rounded-[4px] border border-border/70 bg-white mx-auto p-1",
+        className,
+      )}
+      style={typeof height === 'number' ? { width: height, height } : { height }}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <RechartsPieChart>
           {nonZero.length > 0 && <Tooltip content={<CustomTooltip />} cursor={false} />}
@@ -201,7 +207,8 @@ export function VFPieChart({
             cy="50%"
             innerRadius={innerRadius}
             outerRadius={outerRadius}
-            paddingAngle={nonZero.length > 1 ? 3 : 0}
+            cornerRadius={0}
+            paddingAngle={nonZero.length > 1 ? 2 : 0}
             dataKey="value"
             stroke={nonZero.length > 1 ? "hsl(var(--card))" : "none"}
             strokeWidth={nonZero.length > 1 ? 2 : 0}
