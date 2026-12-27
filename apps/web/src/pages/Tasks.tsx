@@ -53,6 +53,9 @@ interface TaskItem {
   due_date: string;
   status?: TaskStatus;
   done: boolean;
+  labels_json?: string[];
+  checklist_json?: ChecklistItem[];
+  comments_json?: TaskComment[];
 }
 
 interface ChecklistItem {
@@ -122,26 +125,6 @@ function formatTimeAgo(iso: string): string {
   });
 }
 
-function metaStorageKey(scope: string): string {
-  return `vidyafloww-tasks-meta-${scope}`;
-}
-
-function readAllMeta(scope: string): Record<string, TaskCardMeta> {
-  try {
-    return JSON.parse(localStorage.getItem(metaStorageKey(scope)) || '{}');
-  } catch {
-    return {};
-  }
-}
-
-function writeAllMeta(scope: string, next: Record<string, TaskCardMeta>) {
-  try {
-    localStorage.setItem(metaStorageKey(scope), JSON.stringify(next));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
 function emptyMeta(): TaskCardMeta {
   return { labels: [], checklist: [], comments: [] };
 }
@@ -205,15 +188,24 @@ function TasksKanban({ scope }: { scope: string }) {
   const queryKey = ['operations-tasks', scope];
   const todayIso = getTodayIso();
 
-  // Per-card Trello metadata (labels, checklists, comments/activity)
-  const [metaMap, setMetaMap] = useState<Record<string, TaskCardMeta>>(() => readAllMeta(scope));
+  // Per-card metadata (labels, checklists, comments/activity) persisted in DB via PersonalTask JSON columns
+  const [metaMap, setMetaMap] = useState<Record<string, TaskCardMeta>>({});
 
   const updateMeta = (taskId: string, updater: (prev: TaskCardMeta) => TaskCardMeta) => {
     setMetaMap((prev) => {
       const current = prev[taskId] || emptyMeta();
-      const next = { ...prev, [taskId]: updater(current) };
-      writeAllMeta(scope, next);
-      return next;
+      const updated = updater(current);
+      // Persist to backend asynchronously
+      apiClient
+        .patch(`${TASKS_URL}${taskId}/`, {
+          labels_json: updated.labels,
+          checklist_json: updated.checklist,
+          comments_json: updated.comments,
+        })
+        .catch(() => {
+          toast.error(tr('Could not sync card details', 'कार्ड विवरण सिंक नहीं हो सका'));
+        });
+      return { ...prev, [taskId]: updated };
     });
   };
 
@@ -245,7 +237,19 @@ function TasksKanban({ scope }: { scope: string }) {
     retry: false,
     queryFn: async ({ signal }) => {
       const res = await apiClient.get<{ results: TaskItem[] }>(TASKS_URL, { signal });
-      return res.data.results ?? [];
+      const rows = res.data.results ?? [];
+      setMetaMap((prev) => {
+        const next: Record<string, TaskCardMeta> = { ...prev };
+        for (const row of rows) {
+          next[row.id] = {
+            labels: Array.isArray(row.labels_json) ? row.labels_json : [],
+            checklist: Array.isArray(row.checklist_json) ? row.checklist_json : [],
+            comments: Array.isArray(row.comments_json) ? row.comments_json : [],
+          };
+        }
+        return next;
+      });
+      return rows;
     },
   });
 
@@ -326,7 +330,6 @@ function TasksKanban({ scope }: { scope: string }) {
       setMetaMap((prev) => {
         const next = { ...prev };
         delete next[id];
-        writeAllMeta(scope, next);
         return next;
       });
       setDeleteTarget(null);

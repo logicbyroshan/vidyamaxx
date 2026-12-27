@@ -15,7 +15,17 @@ class TaskAccess(IsAuthenticatedTenantMember):
 class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = PersonalTask
-        fields = ["id", "title", "description", "due_date", "status", "done"]
+        fields = [
+            "id",
+            "title",
+            "description",
+            "due_date",
+            "status",
+            "done",
+            "labels_json",
+            "checklist_json",
+            "comments_json",
+        ]
         read_only_fields = ["id"]
 
     def validate(self, attrs):

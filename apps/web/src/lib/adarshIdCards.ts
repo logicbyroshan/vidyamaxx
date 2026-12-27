@@ -75,7 +75,9 @@ export function loadAdarshConfig(schoolId: string): AdarshPanelConfig {
   try {
     const raw = window.localStorage.getItem(configKey(schoolId));
     if (!raw) return DEFAULT_CONFIG;
-    return { ...DEFAULT_CONFIG, ...(JSON.parse(raw) as Partial<AdarshPanelConfig>) };
+    const parsed = JSON.parse(raw) as Partial<AdarshPanelConfig>;
+    // Never load plaintext API keys from localStorage; keep API tokens strictly in-memory
+    return { ...DEFAULT_CONFIG, ...parsed, apiKey: '' };
   } catch {
     return DEFAULT_CONFIG;
   }
@@ -84,7 +86,8 @@ export function loadAdarshConfig(schoolId: string): AdarshPanelConfig {
 export function saveAdarshConfig(schoolId: string, cfg: AdarshPanelConfig): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(configKey(schoolId), JSON.stringify(cfg));
+    const { apiKey: _stripped, ...safeCfg } = cfg;
+    window.localStorage.setItem(configKey(schoolId), JSON.stringify(safeCfg));
   } catch {
     // Ignore storage quota errors
   }

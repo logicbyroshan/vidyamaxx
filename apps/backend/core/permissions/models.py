@@ -144,6 +144,7 @@ class SecurityPolicy(TimestampedModel):
     two_factor_enforced = models.BooleanField(default=True)
     session_timeout_minutes = models.PositiveIntegerField(default=30)
     ip_whitelist_cidrs = models.JSONField(default=list, blank=True)
+    role_matrix_json = models.JSONField(default=dict, blank=True)
     updated_by_id = models.UUIDField(null=True, blank=True)
 
     class Meta:

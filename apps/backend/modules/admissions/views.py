@@ -26,7 +26,7 @@ from platform_services.storage.services import (
     raise_storage_validation_error,
     store_uploaded_file,
 )
-from .models import AdmissionApplication, AdmissionEnquiry, ApplicantDocument
+from .models import AdmissionApplication, AdmissionEnquiry, AdmissionFormConfig, ApplicantDocument
 from .services import (
     approve_admission_application,
     create_admission_application,
@@ -482,3 +482,43 @@ class ApplicantDocumentListCreateView(APIView):
         )
         payload = self._serialize(doc)
         return Response({"success": True, "data": payload, "document": payload}, status=status.HTTP_201_CREATED)
+
+
+class AdmissionFormConfigView(APIView):
+    """GET/PUT per-school admission form fields, required documents, and A4 print design."""
+
+    work_division = WorkDivision.ADMISSIONS
+    permission_classes = [HasWorkDivisionAccess]
+
+    def get(self, request):
+        resolve_user_tenant_context(request, require_school=True)
+        cfg = AdmissionFormConfig.objects.filter(school=request.school).first()
+        return Response(
+            {
+                "fields": cfg.fields_json if cfg else [],
+                "documents": cfg.documents_json if cfg else [],
+                "design": cfg.design_json if cfg else {},
+                "updated_at": cfg.updated_at.isoformat() if cfg else None,
+            }
+        )
+
+    def put(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        cfg, _ = AdmissionFormConfig.objects.get_or_create(school=request.school)
+        if "fields" in request.data and isinstance(request.data["fields"], list):
+            cfg.fields_json = request.data["fields"]
+        if "documents" in request.data and isinstance(request.data["documents"], list):
+            cfg.documents_json = request.data["documents"]
+        if "design" in request.data and isinstance(request.data["design"], dict):
+            cfg.design_json = request.data["design"]
+        cfg.updated_by_id = membership.user_id
+        cfg.save()
+        return Response(
+            {
+                "success": True,
+                "fields": cfg.fields_json,
+                "documents": cfg.documents_json,
+                "design": cfg.design_json,
+                "updated_at": cfg.updated_at.isoformat(),
+            }
+        )

@@ -682,7 +682,7 @@ function MarksEntryWorkspace({
         throw new Error(t('Enter marks for at least one student.', 'कम से कम एक विद्यार्थी के अंक दर्ज करें।'));
       }
 
-      for (const stu of toSave) {
+      const bulkEntries = toSave.map((stu) => {
         const d = draftMarks[stu.admission_number];
         const th = d.isAbsent ? 0 : Number(d.theory || 0);
         const pr = d.isAbsent ? 0 : Number(d.practical || 0);
@@ -696,9 +696,7 @@ function MarksEntryWorkspace({
         }
         const total = th + pr;
         const grade = computeGradeFromBands(total, maxTotalNum, d.isAbsent, gradeBands);
-        await apiClient.post(base + 'marks/', {
-          examination: currentCycle.id,
-          student: stu.id,
+        return {
           admission_number: stu.admission_number,
           student_name: stu.full_name,
           class_section_label: normalizeClassLabel(stu.class_section_label) || selectedClass,
@@ -711,9 +709,13 @@ function MarksEntryWorkspace({
           grade,
           is_absent: d.isAbsent,
           remarks: (d.remarks || '').trim(),
-        });
-      }
-      return toSave.length;
+        };
+      });
+      await apiClient.post(base + 'marks/bulk/', {
+        examination: currentCycle.id,
+        entries: bulkEntries,
+      });
+      return bulkEntries.length;
     },
     onSuccess: async (count) => {
       setConfirmSaveOpen(false);

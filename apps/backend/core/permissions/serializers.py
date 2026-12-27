@@ -62,7 +62,35 @@ class ResponsibilityHistorySerializer(serializers.ModelSerializer):
 
 
 class SecurityPolicySerializer(serializers.ModelSerializer):
+    session_timeout_minutes = serializers.IntegerField(min_value=5, max_value=1440, required=False)
+
+    def validate_ip_whitelist_cidrs(self, value):
+        import ipaddress
+
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Must be a list of CIDR strings.")
+        cleaned = []
+        for item in value:
+            if not isinstance(item, str):
+                continue
+            text = item.strip()
+            if not text:
+                continue
+            try:
+                ipaddress.ip_network(text, strict=False)
+            except ValueError as exc:
+                raise serializers.ValidationError(f"Invalid IP/CIDR entry: {text}") from exc
+            cleaned.append(text)
+        return cleaned
+
     class Meta:
         model = SecurityPolicy
-        fields = ["id", "two_factor_enforced", "session_timeout_minutes", "ip_whitelist_cidrs", "updated_at"]
+        fields = [
+            "id",
+            "two_factor_enforced",
+            "session_timeout_minutes",
+            "ip_whitelist_cidrs",
+            "role_matrix_json",
+            "updated_at",
+        ]
         read_only_fields = ["id", "updated_at"]

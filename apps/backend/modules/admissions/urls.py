@@ -6,11 +6,13 @@ from .views import (
     AdmissionEnquiryDetailView,
     AdmissionEnquiryListCreateView,
     AdmissionEnrollView,
+    AdmissionFormConfigView,
     ApplicantDocumentListCreateView,
 )
 
 urlpatterns = [
     path("enquiries/", AdmissionEnquiryListCreateView.as_view(), name="admissions-enquiries"),
+    path("form-config/", AdmissionFormConfigView.as_view(), name="admissions-form-config"),
     path("enquiries/<uuid:pk>/", AdmissionEnquiryDetailView.as_view(), name="admissions-enquiry-detail"),
     path("applications/", AdmissionApplicationListCreateView.as_view(), name="admissions-applications"),
     path("applications/<uuid:pk>/", AdmissionApplicationDetailView.as_view(), name="admissions-application-detail"),

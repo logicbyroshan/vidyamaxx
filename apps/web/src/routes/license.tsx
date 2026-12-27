@@ -144,10 +144,14 @@ function LicenseManagement() {
           setCardNumber(`•••• •••• •••• ${sub.payment_method_last4}`);
         }
       }
-    } catch {
-      // handled gracefully
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'सदस्यता विवरण लोड नहीं हुआ' : 'Could Not Load Subscription',
+        description: err instanceof Error ? err.message : undefined,
+        type: 'error',
+      });
     }
-  }, []);
+  }, [addNotification, isHindi]);
 
   const loadPlatformAccessControls = React.useCallback(async () => {
     if (!getAuthToken() || !isPlatformAdmin) return;
