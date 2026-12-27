@@ -911,7 +911,7 @@ function TransportWorkspace({
                   className="p-2.5 rounded-[4px] border border-border bg-slate-50/60 space-y-2"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="h-5 w-5 rounded-[3px] bg-secondary text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                    <span className="h-5 w-5 rounded-[3px] bg-primary text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
                     <VFInput

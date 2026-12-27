@@ -164,7 +164,7 @@ export function FeesOverviewView({
                     className={cn(
                       'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap',
                       statusFilter === tab.id
-                        ? 'bg-secondary text-white'
+                        ? 'bg-primary text-white'
                         : 'bg-white text-slate-800 hover:bg-muted'
                     )}
                   >

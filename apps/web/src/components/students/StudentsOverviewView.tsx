@@ -118,7 +118,7 @@ export function StudentsOverviewView({
                     className={cn(
                       'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap',
                       statusFilter === tab
-                        ? 'bg-secondary text-white'
+                        ? 'bg-primary text-white'
                         : 'bg-white text-slate-800 hover:bg-muted'
                     )}
                   >
@@ -210,7 +210,7 @@ export function StudentsOverviewView({
                   </div>
                   <div className="h-2.5 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
                     <div
-                      className="h-full bg-secondary"
+                      className="h-full bg-primary"
                       style={{ width: `${Math.max(8, Math.round((info.total / maxClassCount) * 100))}%` }}
                     />
                   </div>
@@ -220,7 +220,7 @@ export function StudentsOverviewView({
                         key={secName}
                         type="button"
                         onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}
-                        className="px-1.5 py-0.5 rounded-[3px] border border-border bg-white text-[10px] font-mono font-bold text-slate-800 hover:bg-secondary hover:text-white transition-colors"
+                        className="px-1.5 py-0.5 rounded-[3px] border border-border bg-white text-[10px] font-mono font-bold text-slate-800 hover:bg-primary hover:text-white transition-colors"
                       >
                         Sec {secName}: {secCount}
                       </button>

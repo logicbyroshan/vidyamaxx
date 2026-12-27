@@ -1126,7 +1126,7 @@ function TasksKanban({ scope }: { scope: string }) {
                 </h4>
 
                 <div className="flex items-start gap-2">
-                  <div className="h-8 w-8 rounded-[4px] bg-secondary text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <div className="h-8 w-8 rounded-[4px] bg-orange-100 text-orange-900 border border-orange-300 text-[11px] font-bold flex items-center justify-center shrink-0">
                     {authorName.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="flex-1 space-y-1.5">

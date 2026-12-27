@@ -529,14 +529,14 @@ export function Sidebar() {
             className={cn(
               'flex items-center w-full h-[32px] px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200 cursor-pointer',
               childActive
-                ? 'bg-secondary border-cyan-950/70 text-white font-bold shadow-sm'
-                : 'border-transparent text-slate-900 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-950 font-semibold'
+                ? 'bg-primary border-orange-800 text-white font-bold shadow-sm'
+                : 'border-transparent text-slate-900 hover:bg-orange-50/70 hover:border-orange-200 hover:text-slate-950 font-semibold'
             )}
           >
             <Icon
               className={cn(
                 'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
-                childActive ? 'text-orange-300' : 'text-slate-800'
+                childActive ? 'text-white' : 'text-slate-700'
               )}
             />
             <span
@@ -606,15 +606,15 @@ export function Sidebar() {
         className={cn(
           'flex items-center w-full h-[32px] px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
           isActive
-            ? 'bg-secondary border-cyan-950/70 text-white font-bold shadow-sm'
-            : 'border-transparent text-slate-900 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-950 font-semibold'
+            ? 'bg-primary border-orange-800 text-white font-bold shadow-sm'
+            : 'border-transparent text-slate-900 hover:bg-orange-50/70 hover:border-orange-200 hover:text-slate-950 font-semibold'
         )}
       >
         {/* Icon: always visible, fixed 18px, dead-centered inside 56px collapsed interior */}
         <Icon
           className={cn(
             'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
-            isActive ? 'text-orange-300' : 'text-slate-800'
+            isActive ? 'text-white' : 'text-slate-700'
           )}
         />
 
@@ -734,14 +734,14 @@ export function Sidebar() {
           className={cn(
             'flex items-center h-[32px] w-full justify-start overflow-hidden rounded-[4px] cursor-pointer transition-colors duration-200 border',
             location.pathname === '/profile'
-              ? 'bg-secondary border-cyan-950/70 shadow-sm'
-              : 'border-transparent hover:bg-slate-200/70'
+              ? 'bg-primary border-orange-800 shadow-sm'
+              : 'border-transparent hover:bg-orange-50/70'
           )}
           title={`${displayName} (${roleLabel})`}
         >
           {/* Avatar: fills 30px inner height cleanly inside h-[32px] bordered link */}
           <div className="h-[30px] w-[30px] min-w-[30px] max-w-[30px] shrink-0 flex items-center justify-center">
-            <VFAvatar fallback={displayName} size="sm" className={cn('h-[30px] w-[30px] text-[11px] font-bold rounded-[4px] border', location.pathname === '/profile' ? 'bg-orange-600 text-white border-orange-400' : 'bg-secondary text-white border-cyan-950/70')} />
+            <VFAvatar fallback={displayName} size="sm" className={cn('h-[30px] w-[30px] text-[11px] font-bold rounded-[4px] border', location.pathname === '/profile' ? 'bg-white text-primary border-white' : 'bg-orange-100 text-orange-900 border-orange-300')} />
           </div>
 
           {/* User info: fades and collapses smoothly */}
@@ -756,7 +756,7 @@ export function Sidebar() {
             )}
           >
             <p className={cn('text-xs font-bold truncate leading-none', location.pathname === '/profile' ? 'text-white' : 'text-slate-950')}>{displayName}</p>
-            <p className={cn('text-[10.5px] font-semibold truncate mt-0.5', location.pathname === '/profile' ? 'text-orange-300' : 'text-slate-700')}>{roleLabel}</p>
+            <p className={cn('text-[10.5px] font-semibold truncate mt-0.5', location.pathname === '/profile' ? 'text-orange-100' : 'text-slate-700')}>{roleLabel}</p>
           </div>
         </Link>
       </div>

@@ -152,7 +152,7 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
             <button
               type="button"
               onClick={onViewAll}
-              className="h-7 px-2.5 rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 text-[11px] font-bold text-white flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+              className="h-7 px-2.5 rounded-[4px] bg-primary hover:bg-orange-800 border border-orange-800/70 text-[11px] font-bold text-white flex items-center justify-center transition-colors cursor-pointer shadow-xs"
             >
               {isHindi ? 'सभी देखें' : 'View All'}
             </button>

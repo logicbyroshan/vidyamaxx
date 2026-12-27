@@ -779,7 +779,7 @@ export function ParentNotificationsView({
                 className={cn(
                   'h-8 px-2 rounded-[4px] border text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors',
                   channel === id
-                    ? 'bg-secondary border-cyan-950/70 text-white'
+                    ? 'bg-primary border-orange-800/70 text-white'
                     : 'bg-slate-100 border-slate-400 text-slate-900 hover:bg-slate-200'
                 )}
               >
@@ -797,7 +797,7 @@ export function ParentNotificationsView({
           onChange={(e) => setMessage(e.target.value)}
         />
 
-        <div className="p-2.5 rounded-[4px] border border-cyan-300 bg-cyan-50/70 text-[11px] text-cyan-950 leading-relaxed">
+        <div className="p-2.5 rounded-[4px] border border-orange-300 bg-orange-50/70 text-[11px] text-orange-950 leading-relaxed">
           {hi
             ? 'सहमति-आधारित डिलीवरी: सूचना केवल उन्हीं लिंक अभिभावकों को भेजी जाती है जिन्होंने चुने गए चैनल के लिए सहमति (opt-in) दी है।'
             : 'Consent-gated dispatch: Alerts are delivered only to linked guardians who have opted in for the selected channel. Blocked counts are shown in the summary.'}

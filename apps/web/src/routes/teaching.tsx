@@ -935,7 +935,7 @@ function TeachingPage() {
             );
             return (
               <div className="flex-1 min-h-0 flex flex-col bg-white border border-border rounded-[4px] overflow-hidden">
-                <div className="px-3.5 py-2.5 bg-secondary text-white flex items-center justify-between gap-2 flex-wrap shrink-0">
+                <div className="px-3.5 py-2.5 bg-primary text-white flex items-center justify-between gap-2 flex-wrap shrink-0">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-rose-600 text-[11px] font-bold tracking-wide uppercase shrink-0">
                       <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
@@ -943,7 +943,7 @@ function TeachingPage() {
                     </span>
                     <div className="min-w-0">
                       <p className="text-xs sm:text-sm font-bold truncate">{activeMeetingSession.title}</p>
-                      <p className="text-[11px] text-slate-300 truncate">
+                      <p className="text-[11px] text-orange-100 truncate">
                         {activeMeetingSession.classLabel} · {activeMeetingSession.subject}
                       </p>
                     </div>

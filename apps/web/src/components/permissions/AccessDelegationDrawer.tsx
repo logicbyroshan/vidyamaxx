@@ -451,7 +451,7 @@ export function AccessDelegationDrawer({
                           onClick={() => setAllClassesMode(true)}
                           className={cn(
                             'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                            allClassesMode ? 'bg-secondary text-white' : 'text-muted-foreground'
+                            allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground'
                           )}
                         >
                           {tr('All Students (Default)', 'सभी छात्र (डिफ़ॉल्ट)')}
@@ -461,7 +461,7 @@ export function AccessDelegationDrawer({
                           onClick={() => setAllClassesMode(false)}
                           className={cn(
                             'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                            !allClassesMode ? 'bg-secondary text-white' : 'text-muted-foreground'
+                            !allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground'
                           )}
                         >
                           {tr('Selected Classes', 'चयनित कक्षाएँ')}
@@ -558,7 +558,7 @@ export function AccessDelegationDrawer({
                           }}
                           className={cn(
                             'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                            !customModulesMode ? 'bg-secondary text-white' : 'text-muted-foreground'
+                            !customModulesMode ? 'bg-primary text-white' : 'text-muted-foreground'
                           )}
                         >
                           {tr('Default All', 'डिफ़ॉल्ट सभी')}
@@ -568,7 +568,7 @@ export function AccessDelegationDrawer({
                           onClick={() => setCustomModulesMode(true)}
                           className={cn(
                             'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                            customModulesMode ? 'bg-secondary text-white' : 'text-muted-foreground'
+                            customModulesMode ? 'bg-primary text-white' : 'text-muted-foreground'
                           )}
                         >
                           {tr('Custom', 'कस्टम')}
@@ -901,7 +901,7 @@ export function TeacherAccessPanel({
                 onClick={() => setAllClassesMode(true)}
                 className={cn(
                   'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                  allClassesMode ? 'bg-secondary text-white' : 'text-muted-foreground',
+                  allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground',
                 )}
               >
                 {tr('All Students', 'सभी छात्र')}
@@ -911,7 +911,7 @@ export function TeacherAccessPanel({
                 onClick={() => setAllClassesMode(false)}
                 className={cn(
                   'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                  !allClassesMode ? 'bg-secondary text-white' : 'text-muted-foreground',
+                  !allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground',
                 )}
               >
                 {tr('Selected Classes', 'चयनित कक्षाएँ')}
@@ -1006,7 +1006,7 @@ export function TeacherAccessPanel({
                 }}
                 className={cn(
                   'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                  !customModulesMode ? 'bg-secondary text-white' : 'text-muted-foreground',
+                  !customModulesMode ? 'bg-primary text-white' : 'text-muted-foreground',
                 )}
               >
                 {tr('Default All', 'डिफ़ॉल्ट सभी')}
@@ -1016,7 +1016,7 @@ export function TeacherAccessPanel({
                 onClick={() => setCustomModulesMode(true)}
                 className={cn(
                   'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                  customModulesMode ? 'bg-secondary text-white' : 'text-muted-foreground',
+                  customModulesMode ? 'bg-primary text-white' : 'text-muted-foreground',
                 )}
               >
                 {tr('Custom', 'कस्टम')}

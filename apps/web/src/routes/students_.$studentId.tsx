@@ -813,7 +813,7 @@ function StudentProfilePage() {
                 <button
                   type="button"
                   onClick={() => avatarFileInputRef.current?.click()}
-                  className="mt-1.5 w-full h-6 rounded-[4px] border border-cyan-950/70 bg-secondary text-[10px] font-bold text-white hover:bg-cyan-900 flex items-center justify-center gap-1 cursor-pointer"
+                  className="mt-1.5 w-full h-6 rounded-[4px] border border-orange-800/70 bg-primary text-[10px] font-bold text-white hover:bg-orange-800 flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Camera className="h-3 w-3" />
                   {isHindi ? 'फ़ोटो बदलें' : 'Change Photo'}
