@@ -487,7 +487,7 @@ export function Sidebar() {
           </button>
 
           {sidebarExpanded && isOpen && (
-            <div className="mt-1 mb-1.5 ml-1 p-1 rounded-[4px] border border-border bg-muted/50 flex flex-col gap-0.5">
+            <div className="mt-0.5 mb-1 pl-2 flex flex-col gap-0.5">
               {item.children.map((sub) => {
                 const SubIcon = sub.icon;
                 const active = isSubItemActive(sub);
@@ -497,15 +497,14 @@ export function Sidebar() {
                     to={sub.route as never}
                     search={(sub.search ?? {}) as never}
                     className={cn(
-                      'flex items-center gap-2 h-[32px] px-[6px] rounded-[3px] border text-[13.5px] whitespace-nowrap truncate transition-colors',
+                      'flex items-center gap-2 h-[32px] px-[6px] rounded-[4px] text-[13.5px] whitespace-nowrap truncate transition-colors',
                       active
-                        ? 'bg-white border-orange-500 text-orange-950 font-bold shadow-2xs'
-                        : 'border-transparent text-slate-800 hover:bg-white/80 hover:border-slate-300 hover:text-slate-950 font-semibold'
+                        ? 'bg-orange-50 text-orange-800 font-bold'
+                        : 'text-slate-700 hover:bg-orange-50/60 hover:text-slate-950 font-semibold'
                     )}
                   >
                     <SubIcon className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-orange-700' : 'text-slate-600')} />
                     <span className="truncate">{isHindi ? sub.labelHi : sub.labelEn}</span>
-                    {active && <span className="ml-auto h-1.5 w-1.5 rounded-[1px] bg-orange-600 shrink-0" />}
                   </Link>
                 );
               })}
