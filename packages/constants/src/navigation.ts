@@ -236,15 +236,15 @@ export const MODULE_REGISTRY: ModuleConfig[] = [
   {
     id: 'reports',
     code: '11',
-    label: 'Reports & Analytics',
+    label: 'Statutory Reports',
     route: '/reports',
     iconName: 'FileSpreadsheet',
-    description: 'Executive reporting, compliance exports, student demographics, and analytics',
+    description: 'Government & board statutory compliance reports (UDISE+, CBSE / SARAS, RTE 25%, TC)',
     submodules: [
-      { id: 'dashboard', label: 'Reports Dashboard' },
-      { id: 'compliance', label: 'Compliance Reports' },
-      { id: 'academics', label: 'Academic Reports' },
-      { id: 'export-hub', label: 'Export Hub' },
+      { id: 'udise', label: 'UDISE+ Returns' },
+      { id: 'cbse', label: 'CBSE / Board' },
+      { id: 'rte', label: 'RTE & TC Audit' },
+      { id: 'filings', label: 'Filing Log' },
     ],
   },
   {
