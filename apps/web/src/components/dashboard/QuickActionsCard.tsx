@@ -345,7 +345,7 @@ export function QuickActionsCard({
   return (
     <VFCard
       title={title}
-      headerClassName="px-2.5 py-2 shrink-0"
+      headerClassName="px-2.5 py-1.5 shrink-0"
       className={cn('border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0', className)}
       bodyClassName="p-2 flex-1 min-h-0 overflow-y-auto"
       actions={

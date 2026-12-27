@@ -135,7 +135,7 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
             )}
           </div>
         }
-        headerClassName="py-2 px-2.5 shrink-0"
+        headerClassName="px-2.5 py-1.5 shrink-0"
         className="rounded-[4px] border-border/80 bg-card shadow-xs flex flex-col flex-1 h-full min-h-0"
         bodyClassName="p-2 flex flex-col flex-1 min-h-0 overflow-hidden"
         actions={
@@ -942,7 +942,7 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
                         <span className="truncate">{section.title}</span>
                       </div>
                     }
-                    headerClassName="py-2 px-3 shrink-0"
+                    headerClassName="px-2.5 py-1.5 shrink-0"
                     className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col"
                     bodyClassName="p-3 flex flex-col justify-between"
                     actions={
@@ -1128,7 +1128,7 @@ function SchoolDashboard() {
                   )}
                 </div>
               }
-              headerClassName="px-2.5 py-2 shrink-0"
+              headerClassName="px-2.5 py-1.5 shrink-0"
               bodyClassName="p-2 space-y-2"
               className="rounded-[4px] border-border/80 bg-card shadow-xs"
               actions={
@@ -1246,7 +1246,7 @@ function SchoolDashboard() {
                         <span className="truncate">{section.title}</span>
                       </div>
                     }
-                    headerClassName="px-2.5 py-2 shrink-0"
+                    headerClassName="px-2.5 py-1.5 shrink-0"
                     bodyClassName="p-2 flex flex-col justify-between gap-2"
                     className="rounded-[4px] border-border/80 bg-card shadow-xs"
                   >
@@ -1264,11 +1264,11 @@ function SchoolDashboard() {
             </div>
           )}
           {summary.isPending && !data ? (
-            <VFCard title={tr('School Overview', 'विद्यालय सारांश')} headerClassName="px-2.5 py-2" bodyClassName="p-2" className="rounded-[4px] border-border/80 bg-card shadow-xs">
+            <VFCard title={tr('School Overview', 'विद्यालय सारांश')} headerClassName="px-2.5 py-1.5" bodyClassName="p-2" className="rounded-[4px] border-border/80 bg-card shadow-xs">
               <VFLoadingList rows={5} showIcon showBadge />
             </VFCard>
           ) : rows.length > 0 && (
-            <VFCard title={tr('School Overview', 'विद्यालय सारांश')} headerClassName="px-2.5 py-2" bodyClassName="p-2" className="rounded-[4px] border-border/80 bg-card shadow-xs">
+            <VFCard title={tr('School Overview', 'विद्यालय सारांश')} headerClassName="px-2.5 py-1.5" bodyClassName="p-2" className="rounded-[4px] border-border/80 bg-card shadow-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {rows.map(({ route, label, icon: Icon, value, detail }) => (
                   <Link
