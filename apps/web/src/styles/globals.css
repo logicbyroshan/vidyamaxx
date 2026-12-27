@@ -108,25 +108,25 @@
     --ui-letter-spacing: 0.005em;
   }
 
-  /* Responsive root type scale (+1px base bump, scaled consistently across 1000px – 2560px+) */
+  /* Balanced responsive root type scale (1000px – 2560px+) */
   html {
-    font-size: clamp(17px, 15.5px + 0.16vw, 20.5px);
+    font-size: clamp(15px, 13.8px + 0.14vw, 17.5px);
   }
 
   @media (min-width: 1280px) {
-    html { font-size: 17.5px; }
+    html { font-size: 15.5px; }
   }
   @media (min-width: 1440px) {
-    html { font-size: 18px; }
+    html { font-size: 16px; }
   }
   @media (min-width: 1680px) {
-    html { font-size: 18.5px; }
+    html { font-size: 16.5px; }
   }
   @media (min-width: 1920px) {
-    html { font-size: 19.5px; }
+    html { font-size: 17px; }
   }
   @media (min-width: 2560px) {
-    html { font-size: 20.5px; }
+    html { font-size: 17.5px; }
   }
 
   * {
@@ -194,6 +194,15 @@
   a {
     font-family: inherit;
     font-stretch: inherit;
+  }
+
+  /* Unify font-mono globally with Anek Devanagari + crisp tabular digits */
+  .font-mono,
+  kbd,
+  samp {
+    font-family: var(--ui-font) !important;
+    font-stretch: var(--ui-font-stretch);
+    font-variant-numeric: tabular-nums;
   }
 
   td, th {
@@ -338,18 +347,18 @@
   animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Minimum readable font-size floor (+1px bump across all micro/caption sizes) */
+/* Balanced minimum readable font-size floor across all screen widths */
 [class~="text-[8px]"],
 [class~="text-[9px]"] {
-  font-size: clamp(12.5px, 0.74rem + 0.04vw, 13.5px);
+  font-size: clamp(11px, 0.7rem, 12px);
 }
 [class~="text-[10px]"],
 [class~="text-[10.5px]"] {
-  font-size: clamp(13px, 0.765rem + 0.04vw, 14px);
+  font-size: clamp(11.5px, 0.73rem, 12.5px);
 }
 [class~="text-[11px]"],
 [class~="text-[11.5px]"] {
-  font-size: clamp(13.5px, 0.795rem + 0.04vw, 14.5px);
+  font-size: clamp(12px, 0.76rem, 13px);
 }
 
 /* Enterprise Accessibility: respect user reduced-motion preferences */

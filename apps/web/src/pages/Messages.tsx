@@ -21,6 +21,7 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { NotificationConsentPanel } from './communication/NotificationConsentPanel';
 import { formatCommunicationApiError } from './communication/types';
+import { showToast } from '../layouts/ToastContainer';
 
 type Thread = { id: string; subject: string; family_name: string; updated_at: string };
 type Message = { id: string; from_family: boolean; body: string; created_at: string };
@@ -160,7 +161,6 @@ function Inbox({
   const [newBody, setNewBody] = useState('');
   const [replyBody, setReplyBody] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [sentNotice, setSentNotice] = useState<string | null>(null);
 
   const threadsKey = ['family-message-inbox', scope];
 
@@ -193,10 +193,16 @@ function Inbox({
         setNewSubject('');
         setNewBody('');
         onComposeOpenChange(false);
-        setSentNotice(t('New conversation started.', 'नई बातचीत शुरू हो गई है।'));
+        showToast({
+          type: 'success',
+          title: t('New conversation started.', 'नई बातचीत शुरू हो गई है।'),
+        });
       } else {
         setReplyBody('');
-        setSentNotice(t('Reply sent.', 'जवाब भेज दिया गया है।'));
+        showToast({
+          type: 'success',
+          title: t('Reply sent.', 'जवाब भेज दिया गया है।'),
+        });
       }
       setSelected(result.id);
       await cache.invalidateQueries({ queryKey: threadsKey });
@@ -206,7 +212,6 @@ function Inbox({
 
   function handleStartThread(event: FormEvent) {
     event.preventDefault();
-    setSentNotice(null);
     const cleanSubject = newSubject.trim();
     const cleanBody = newBody.trim();
     if (!cleanSubject) {
@@ -233,7 +238,6 @@ function Inbox({
 
   function handleSendReply(event: FormEvent) {
     event.preventDefault();
-    setSentNotice(null);
     const cleanReply = replyBody.trim();
     if (!cleanReply) {
       setValidationError(
@@ -284,15 +288,6 @@ function Inbox({
             </VFButton>
           )}
         </div>
-      )}
-
-      {sentNotice && (
-        <p
-          role="status"
-          className="rounded-[4px] border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-800"
-        >
-          {sentNotice}
-        </p>
       )}
 
       <div className="flex-1 min-h-0 grid grid-cols-1 gap-3 overflow-hidden md:grid-cols-[290px_minmax(0,1fr)]">
@@ -349,7 +344,6 @@ function Inbox({
                   onClick={() => {
                     setSelected(thread.id);
                     setValidationError(null);
-                    setSentNotice(null);
                     send.reset();
                   }}
                   className={`block w-full border-l-2 p-3 text-left transition-colors cursor-pointer hover:bg-muted/60 ${

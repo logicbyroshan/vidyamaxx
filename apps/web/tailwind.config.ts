@@ -64,6 +64,7 @@ const config: Config = {
       fontFamily: {
         sans: ['"Anek Devanagari"', 'system-ui', '-apple-system', 'sans-serif'],
         heading: ['"Anek Devanagari"', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"Anek Devanagari"', 'system-ui', '-apple-system', 'sans-serif'],
       },
       spacing: {
         '8.5': '2.125rem',

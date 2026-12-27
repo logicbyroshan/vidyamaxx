@@ -15,6 +15,7 @@ import {
   showErrorModal,
   showRejectionModal,
 } from '../lib/actionModal';
+import { showToast } from '../layouts/ToastContainer';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -50,7 +51,6 @@ import {
   Check,
   X,
   Eye,
-  AlertCircle,
   ChevronLeft,
   ChevronRight,
   Printer,
@@ -374,7 +374,6 @@ function AttendancePage() {
   const [isSavingBulk, setIsSavingBulk] = React.useState(false);
   const [isSubmitDialogOpen, setIsSubmitDialogOpen] = React.useState(false);
   const [submitCorrectionReason, setSubmitCorrectionReason] = React.useState('');
-  const [statusBanner, setStatusBanner] = React.useState<{ type: 'saved' | 'error'; message: string } | null>(null);
   const [confirmAction, setConfirmAction] = React.useState<
     { type: 'markAll' } | { type: 'leave'; id: string; name: string; decision: 'Approved' | 'Rejected' } | null
   >(null);
@@ -615,7 +614,6 @@ function AttendancePage() {
 
     if (isSavingBulk || entries.length === 0 || !selectedClass) return false;
     setIsSavingBulk(true);
-    setStatusBanner(null);
     try {
       const reason = (correctionReasonOverride ?? submitCorrectionReason).trim();
       const res = await apiClient.post<SubmitAttendanceResponse>(API_ENDPOINTS.ATTENDANCE.SUBMIT, {
@@ -636,22 +634,22 @@ function AttendancePage() {
       setSubmitCorrectionReason('');
       setIsSubmitDialogOpen(false);
       await client.invalidateQueries({ queryKey: key });
-      setStatusBanner({
-        type: 'saved',
-        message: isHindi
-          ? `${selectedClass} (${selectedDate}) की उपस्थिति सबमिट हो गई। अभिभावक अलर्ट — In-App: ${ns.in_app_sent} · WhatsApp: ${ns.whatsapp_sent} · अवरुद्ध: ${ns.blocked}`
-          : `Attendance submitted for ${selectedClass} (${selectedDate}). Parent alerts — In-App: ${ns.in_app_sent} · WhatsApp: ${ns.whatsapp_sent} · Blocked: ${ns.blocked}`,
+      showToast({
+        type: 'success',
+        duration: 5000,
+        title: isHindi
+          ? `${selectedClass} (${selectedDate}) की उपस्थिति सबमिट हो गई`
+          : `Attendance submitted — ${selectedClass} (${selectedDate})`,
+        description: isHindi
+          ? `अभिभावक अलर्ट · In-App: ${ns.in_app_sent} · WhatsApp: ${ns.whatsapp_sent} · अवरुद्ध: ${ns.blocked}`
+          : `Parent alerts · In-App: ${ns.in_app_sent} · WhatsApp: ${ns.whatsapp_sent} · Blocked: ${ns.blocked}`,
       });
       return true;
     } catch (err) {
-      setStatusBanner({
+      showToast({
         type: 'error',
-        message:
-          err instanceof Error
-            ? err.message
-            : isHindi
-            ? 'उपस्थिति सबमिट नहीं की जा सकी।'
-            : 'Could not submit attendance.',
+        title: isHindi ? 'उपस्थिति सबमिट नहीं हो सकी' : 'Could not submit attendance',
+        description: err instanceof Error ? err.message : undefined,
       });
       return false;
     } finally {
@@ -689,7 +687,6 @@ function AttendancePage() {
   const handleStatusToggle = (id: string, state: SavedStatus) => {
     const target = baseRoster.find((student) => student.id === id && student.canMark);
     if (!target) return;
-    setStatusBanner(null);
     setDraftMarks((prev) => {
       const next = { ...prev };
       if (state === target.rawStatus) {
@@ -702,7 +699,6 @@ function AttendancePage() {
   };
 
   const handleMarkAllPresent = () => {
-    setStatusBanner(null);
     setDraftMarks((prev) => {
       const next = { ...prev };
       for (const student of baseRoster) {
@@ -724,15 +720,15 @@ function AttendancePage() {
     try {
       await apiClient.post(API_ENDPOINTS.ATTENDANCE.LEAVE_DECIDE(id), { status: decision });
       await client.invalidateQueries({ queryKey: key });
-      setStatusBanner({
-        type: 'saved',
-        message: isHindi ? 'अवकाश का निर्णय सहेजा गया।' : 'Leave decision saved.',
+      showToast({
+        type: 'success',
+        title: isHindi ? 'अवकाश का निर्णय सहेजा गया' : 'Leave decision saved',
       });
       setConfirmAction(null);
     } catch {
-      setStatusBanner({
+      showToast({
         type: 'error',
-        message: isHindi ? 'अवकाश का निर्णय सहेजा नहीं जा सका।' : 'Could not save the leave decision.',
+        title: isHindi ? 'अवकाश का निर्णय सहेजा नहीं जा सका' : 'Could not save the leave decision',
       });
       setConfirmAction(null);
     } finally {
@@ -763,9 +759,9 @@ function AttendancePage() {
       anchor.remove();
       URL.revokeObjectURL(downloadUrl);
     } catch {
-      setStatusBanner({
+      showToast({
         type: 'error',
-        message: isHindi ? 'CSV निर्यात विफल रहा।' : 'Could not export staff absence CSV.',
+        title: isHindi ? 'CSV निर्यात विफल रहा' : 'Could not export staff absence CSV',
       });
     } finally {
       setIsExportingCsv(false);
@@ -1529,7 +1525,6 @@ function AttendancePage() {
                     unsavedGuard.confirmAction(() => {
                       setSelectedDate(nextDate);
                       setDraftMarks({});
-                      setStatusBanner(null);
                       setIsDrawerOpen(false);
                       setSelectedStudentIndex(null);
                     });
@@ -1553,7 +1548,6 @@ function AttendancePage() {
                     unsavedGuard.confirmAction(() => {
                       setClassFilter(nextClass);
                       setDraftMarks({});
-                      setStatusBanner(null);
                       setIsDrawerOpen(false);
                       setSelectedStudentIndex(null);
                     });
@@ -1623,11 +1617,28 @@ function AttendancePage() {
               >
                 {isHindi ? 'उपस्थिति सबमिट करें' : 'Submit Attendance'}
                 {dirtyCount > 0 && (
-                  <span className="ml-1 inline-flex items-center justify-center rounded-[3px] bg-white/20 px-1.5 py-0.5 text-[10px] font-mono font-bold leading-none">
+                  <span className="ml-1 inline-flex items-center justify-center rounded-[3px] bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-[1.2]">
                     {dirtyCount}
                   </span>
                 )}
               </VFButton>
+              {submission?.is_submitted && dirtyCount === 0 && (
+                <VFBadge
+                  variant="success"
+                  className="shrink-0"
+                  title={`${submission.submitted_by_name ? `${submission.submitted_by_name} · ` : ''}${
+                    submission.submitted_at
+                      ? new Date(submission.submitted_at).toLocaleString(isHindi ? 'hi-IN' : 'en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })
+                      : ''
+                  } · In-App: ${submission.in_app_sent_count ?? 0} · WhatsApp: ${submission.whatsapp_sent_count ?? 0} · ${isHindi ? 'अवरुद्ध' : 'Blocked'}: ${submission.blocked_count ?? 0}`}
+                >
+                  <CheckCircle2 className="h-3 w-3 mr-1 shrink-0" />
+                  {isHindi ? 'सबमिट' : 'Submitted'}
+                </VFBadge>
+              )}
             </div>
           </VFPageToolbar>
 
@@ -1649,76 +1660,12 @@ function AttendancePage() {
             </div>
           )}
 
-          {/* Persistent Submitted Status Strip */}
-          {submission?.is_submitted && dirtyCount === 0 && !statusBanner && (
-            <div
-              role="status"
-              className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-[4px] border border-emerald-300 bg-emerald-50/90 text-xs text-emerald-900 flex-wrap"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                <span className="font-bold">
-                  {isHindi ? 'रजिस्टर सबमिट हो चुका है' : 'Register Submitted'}
-                </span>
-                <span className="text-emerald-800/90 truncate">
-                  {submission.submitted_by_name ? `${submission.submitted_by_name} · ` : ''}
-                  {submission.submitted_at
-                    ? new Date(submission.submitted_at).toLocaleString(isHindi ? 'hi-IN' : 'en-IN', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })
-                    : ''}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-emerald-800 shrink-0">
-                <span>In-App: {submission.in_app_sent_count ?? 0}</span>
-                <span aria-hidden="true">·</span>
-                <span>WhatsApp: {submission.whatsapp_sent_count ?? 0}</span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {isHindi ? 'अवरुद्ध' : 'Blocked'}: {submission.blocked_count ?? 0}
-                </span>
-              </div>
-            </div>
-          )}
-
           {roster.isError && (
             <div role="alert" className="flex shrink-0 items-center justify-between gap-2 rounded-[4px] border border-border bg-card p-3 text-sm">
               {isHindi ? 'उपस्थिति रजिस्टर लोड नहीं हो सका।' : 'Could not load the attendance register.'}
               <VFButton variant="outline" size="sm" onClick={() => void roster.refetch()}>
                 {isHindi ? 'फिर कोशिश करें' : 'Retry'}
               </VFButton>
-            </div>
-          )}
-
-          {/* Inline Error / Save Status Banner */}
-          {statusBanner && (
-            <div
-              role={statusBanner.type === 'error' ? 'alert' : 'status'}
-              aria-live={statusBanner.type === 'error' ? 'assertive' : 'polite'}
-              className={cn(
-                'shrink-0 flex items-center justify-between gap-3 px-3 py-2 rounded-[4px] border text-xs font-semibold',
-                statusBanner.type === 'error'
-                  ? 'border-destructive/40 bg-rose-50 text-rose-800'
-                  : 'border-emerald-300 bg-emerald-50 text-emerald-800'
-              )}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                {statusBanner.type === 'error' ? (
-                  <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
-                )}
-                <span className="truncate">{statusBanner.message}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setStatusBanner(null)}
-                aria-label={isHindi ? 'संदेश बंद करें' : 'Dismiss status message'}
-                className="h-6 w-6 rounded-[4px] flex items-center justify-center hover:bg-black/5 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
             </div>
           )}
 
