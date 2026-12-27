@@ -93,8 +93,8 @@ export function AttendanceOverviewView({
   const pct = (val: number) => (totalMarked > 0 ? Math.round((val / totalMarked) * 100) : 0);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard
           title={hi ? 'छात्र उपस्थिति दर' : 'Attendance Rate'}
           value={attendanceRate}
@@ -121,7 +121,7 @@ export function AttendanceOverviewView({
         />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
         {/* Left: Live Today's Register Table */}
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
@@ -184,7 +184,7 @@ export function AttendanceOverviewView({
         </VFCard>
 
         {/* Right: Daily Breakdown + Staff/Leave Summary + Quick Actions */}
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
           <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-2 flex-1 min-h-0 flex items-center overflow-y-auto no-scrollbar">
             <div className="flex items-center gap-3 w-full">
               <div className="w-[116px] shrink-0">
@@ -221,7 +221,7 @@ export function AttendanceOverviewView({
             </div>
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'स्टाफ एवं अवकाश स्थिति' : 'Leave & Staff Pulse'} bodyClassName="p-3 divide-y divide-slate-200 text-xs">
+          <VFCard className="shrink-0" title={hi ? 'स्टाफ एवं अवकाश स्थिति' : 'Leave & Staff Pulse'} bodyClassName="p-2 divide-y divide-slate-200 text-xs">
             <div className="py-1.5 flex items-center justify-between">
               <span className="font-semibold text-slate-700">{hi ? 'कुल स्टाफ' : 'Total Staff'}</span>
               <span className="font-mono font-black text-slate-950">{staffTotal}</span>

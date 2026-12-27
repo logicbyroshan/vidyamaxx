@@ -202,7 +202,7 @@ function StatisticsPage() {
   };
 
   return (
-    <VFPageContainer className="overflow-hidden gap-3 space-y-0">
+    <VFPageContainer className="overflow-hidden gap-2 space-y-0">
       {/* Unified Header Toolbar (matches Students & workspace conventions) */}
       <VFPageToolbar className="shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -249,7 +249,7 @@ function StatisticsPage() {
                 <VFStatCard key={idx} value="—" isLoading />
               ))}
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
               <div className="lg:col-span-7 h-64 rounded-[4px] border border-border bg-white animate-pulse" />
               <div className="lg:col-span-5 h-64 rounded-[4px] border border-border bg-white animate-pulse" />
             </div>
@@ -353,7 +353,7 @@ function StatisticsPage() {
 
             {/* 2. Primary Analytical Visuals: Trajectory Chart + Wing Breakdown */}
             {hasVisuals && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
                 {/* Trajectory Visual (requires attendance + admissions modules) */}
                 {monthlyTrends !== undefined && (
                   <div className={visualsColClass(true)}>
@@ -391,7 +391,7 @@ function StatisticsPage() {
                         </div>
                       }
                       className="bg-slate-50 border-border/90 h-full flex flex-col"
-                      bodyClassName="p-3.5 flex-1 flex flex-col justify-between space-y-3"
+                      bodyClassName="p-2.5 flex-1 flex flex-col justify-between space-y-2"
                     >
                       {monthlyTrends.length === 0 ? (
                         <VFEmptyState
@@ -531,7 +531,7 @@ function StatisticsPage() {
                         </Link>
                       }
                       className="bg-slate-50 border-border/90 h-full flex flex-col"
-                      bodyClassName="p-3.5 flex-1 flex flex-col justify-between space-y-3"
+                      bodyClassName="p-2.5 flex-1 flex flex-col justify-between space-y-2"
                     >
                       {/* Segmented Stack */}
                       <div className="space-y-1.5">
@@ -545,7 +545,7 @@ function StatisticsPage() {
                               : '—'}
                           </span>
                         </div>
-                        <div className="h-3 w-full bg-slate-100 rounded-[4px] overflow-hidden flex gap-0.5 p-0.5 border border-slate-200">
+                        <div className="h-3 w-full bg-slate-100 rounded-[3px] overflow-hidden flex border border-slate-200">
                           {wingBreakdown.map((w, idx) => (
                             <div
                               key={idx}
@@ -623,7 +623,7 @@ function StatisticsPage() {
 
             {/* 3. Dedicated Domain Operational Sections (only for licensed modules) */}
             {hasDomainCards && (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
                 {/* 1. ATTENDANCE REGISTER */}
                 {attendanceSummary !== undefined && (
                   <VFCard
@@ -648,7 +648,7 @@ function StatisticsPage() {
                       </Link>
                     }
                     className="bg-slate-50 border-border/90 hover:border-emerald-500/40 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
+                    bodyClassName="p-2.5 space-y-2"
                   >
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="p-2 rounded-[4px] bg-white border border-border/60">
@@ -731,7 +731,7 @@ function StatisticsPage() {
                       </Link>
                     }
                     className="bg-slate-50 border-border/90 hover:border-slate-300 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
+                    bodyClassName="p-2.5 space-y-2"
                   >
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="p-2 rounded-[4px] bg-white border border-border/60">
@@ -804,7 +804,7 @@ function StatisticsPage() {
                       </Link>
                     }
                     className="bg-slate-50 border-border/90 hover:border-blue-500/40 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
+                    bodyClassName="p-2.5 space-y-2"
                   >
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="p-2 rounded-[4px] bg-white border border-border/60">
@@ -877,7 +877,7 @@ function StatisticsPage() {
                       </Link>
                     }
                     className="bg-slate-50 border-border/90 hover:border-emerald-500/40 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
+                    bodyClassName="p-2.5 space-y-2"
                   >
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="p-2 rounded-[4px] bg-white border border-border/60">
@@ -952,7 +952,7 @@ function StatisticsPage() {
                       </Link>
                     }
                     className="bg-slate-50 border-border/90 hover:border-amber-500/40 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
+                    bodyClassName="p-2.5 space-y-2"
                   >
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="p-2 rounded-[4px] bg-white border border-border/60">
@@ -1008,7 +1008,7 @@ function StatisticsPage() {
                   <VFCard
                     title={
                       <div className="flex items-center gap-2">
-                        <School className="h-4 w-4 text-cyan-700" />
+                        <School className="h-4 w-4 text-primary" />
                         <span className="font-bold text-foreground">
                           {isHindi ? 'एकेडमिक ऑपरेशन्स' : 'Academics & Operations'}
                         </span>
@@ -1026,8 +1026,8 @@ function StatisticsPage() {
                         </VFButton>
                       </Link>
                     }
-                    className="bg-slate-50 border-border/90 hover:border-cyan-500/40 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
+                    className="bg-slate-50 border-border/90 hover:border-primary/40 transition-colors"
+                    bodyClassName="p-2.5 space-y-2"
                   >
                     <div
                       className={`grid ${stats?.total_staff !== undefined ? 'grid-cols-3' : 'grid-cols-2'} gap-2 text-center`}
@@ -1036,7 +1036,7 @@ function StatisticsPage() {
                         <span className="text-[10px] text-muted-foreground uppercase font-bold block">
                           {isHindi ? 'सेक्शन्स' : 'Classes'}
                         </span>
-                        <span className="font-mono font-extrabold text-cyan-700 text-sm">
+                        <span className="font-mono font-extrabold text-primary text-sm">
                           {academicsSummary.classes_count}
                         </span>
                         <span className="text-[10px] text-muted-foreground block font-mono">
@@ -1073,7 +1073,7 @@ function StatisticsPage() {
                         {isHindi ? 'पाठ्यक्रम स्थिति: ' : 'Curriculum Status: '}
                         <strong className="text-foreground font-mono">Active Session</strong>
                       </span>
-                      <span className="text-cyan-700 font-semibold font-mono">Live ORM Sync</span>
+                      <span className="text-primary font-semibold font-mono">Live ORM Sync</span>
                     </div>
                   </VFCard>
                 )}

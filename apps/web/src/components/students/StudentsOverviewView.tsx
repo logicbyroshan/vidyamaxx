@@ -89,8 +89,8 @@ export function StudentsOverviewView({
   const pct = (val: number) => (total > 0 ? Math.round((val / total) * 100) : 0);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard title={hi ? 'कुल छात्र' : 'Total Students'} value={String(total)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'सक्रिय छात्र' : 'Active Enrolled'} value={String(activeCount)} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'उत्तीर्ण' : 'Graduated'} value={String(graduatedCount)} accentColor="indigo" icon={<GraduationCap className="h-[18px] w-[18px]" />} />
@@ -102,7 +102,7 @@ export function StudentsOverviewView({
         />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
         {/* Left: Live Student Snapshot with Quick Status Tabs */}
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
@@ -187,7 +187,7 @@ export function StudentsOverviewView({
         </VFCard>
 
         {/* Right: Class & Section Breakdown + Enrollment Mix + 2x2 Quick Actions */}
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
           <VFCard
             className="flex-1 min-h-0 flex flex-col"
             title={hi ? 'कक्षा एवं अनुभाग वितरण' : 'Class & Section Split'}

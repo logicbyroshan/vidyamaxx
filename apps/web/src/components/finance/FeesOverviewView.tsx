@@ -101,8 +101,8 @@ export function FeesOverviewView({
   }, [invoices, statusFilter]);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard
           title={hi ? 'कुल देय शुल्क' : 'Total Assessed'}
           value={`₹${totalAssessed.toLocaleString('en-IN')}`}
@@ -141,7 +141,7 @@ export function FeesOverviewView({
         />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
         {/* Left: Live Invoices & Collection Snapshot */}
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
@@ -252,7 +252,7 @@ export function FeesOverviewView({
         </VFCard>
 
         {/* Right: Class Dues + Collection Mix + 2x2 Quick Actions */}
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
           <VFCard
             className="flex-1 min-h-0 flex flex-col"
             title={hi ? 'कक्षा-वार शुल्क स्थिति' : 'Class-wise Collection'}

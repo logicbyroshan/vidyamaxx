@@ -178,8 +178,8 @@ export function AdmissionsOverviewView({
   }, [applications, enquiries, filter, hi]);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard
           title={hi ? 'कुल पूछताछ' : 'Total Enquiries'}
           value={String(enquiries.length)}
@@ -206,7 +206,7 @@ export function AdmissionsOverviewView({
         />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
         {/* Left: Combined Pipeline Snapshot */}
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
@@ -293,7 +293,7 @@ export function AdmissionsOverviewView({
         </VFCard>
 
         {/* Right: Class Demand + Conversion Mix + Quick Actions */}
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
           <VFCard
             className="flex-1 min-h-0 flex flex-col"
             title={hi ? 'कक्षा-वार मांग' : 'Class-wise Demand'}
@@ -513,8 +513,8 @@ export function AdmissionsReportsView({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard
           title={hi ? 'कुल रिकॉर्ड' : 'Total Pipeline'}
           value={String(applications.length + enquiries.length)}

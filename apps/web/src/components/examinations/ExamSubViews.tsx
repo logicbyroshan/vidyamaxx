@@ -144,15 +144,15 @@ export function ExamsOverviewView({
   const pct = (val: number) => (total > 0 ? Math.round((val / total) * 100) : 0);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard title={hi ? 'कुल परीक्षा चक्र' : 'Exam Cycles'} value={String(total)} accentColor="blue" icon={<Calendar className="h-[18px] w-[18px]" />} isLoading={isLoading} />
         <VFStatCard title={hi ? 'अंक प्रविष्टि खुली' : 'Open for Marks'} value={String(openCount)} accentColor="emerald" icon={<Unlock className="h-[18px] w-[18px]" />} isLoading={isLoading} />
         <VFStatCard title={hi ? 'लॉक चक्र' : 'Locked Cycles'} value={String(lockedCount)} accentColor="rose" icon={<Lock className="h-[18px] w-[18px]" />} isLoading={isLoading} />
         <VFStatCard title={hi ? 'प्रकाशित परिणाम' : 'Published'} value={String(publishedCount)} accentColor="indigo" icon={<CheckCircle2 className="h-[18px] w-[18px]" />} isLoading={isLoading} />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
           title={hi ? 'परीक्षा चक्र झलक' : 'Examination Cycles Snapshot'}
@@ -228,8 +228,8 @@ export function ExamsOverviewView({
           )}
         </VFCard>
 
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
-          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'परीक्षा कार्यप्रवाह' : 'Evaluation Workflow'} bodyClassName="p-3 space-y-2.5 overflow-y-auto no-scrollbar">
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
+          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'परीक्षा कार्यप्रवाह' : 'Evaluation Workflow'} bodyClassName="p-2 space-y-2 overflow-y-auto no-scrollbar">
             {[
               { step: '1', label: hi ? 'परीक्षा चक्र बनाएँ' : 'Exam Configuration', view: 'config' as ExamView, badge: `${total}` },
               { step: '2', label: hi ? 'परीक्षा समय-सारणी' : 'Exam Timetable', view: 'timetable' as ExamView, badge: hi ? 'शेड्यूल' : 'Schedule' },
@@ -425,7 +425,7 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       <VFPageToolbar>
         <div className="flex items-center gap-2 flex-wrap">
           <div className="w-64">
@@ -451,7 +451,7 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
         </VFButton>
       </VFPageToolbar>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
         <VFCard className="lg:col-span-8 min-h-0 flex flex-col" title={hi ? 'परीक्षा डेट-शीट' : 'Exam Date-sheet Schedule'} bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden">
           <div className="p-2.5 border-b border-border bg-muted/20 grid grid-cols-2 md:grid-cols-6 gap-2 items-end shrink-0">
             <VFInput label={hi ? 'कक्षा' : 'Class'} value={draftClass} onChange={(e) => setDraftClass(e.target.value)} placeholder="Class 10" />
@@ -655,7 +655,7 @@ export function ExamGradingConfigView({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
         <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
           <div className="flex items-center gap-2">
@@ -877,7 +877,7 @@ export function ExamResultAnalyticsView({
   const maxGradeCount = Math.max(1, ...gradeDist.map(([, c]) => c));
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       <VFPageToolbar>
         <div className="w-64">
           <VFSelect
@@ -896,7 +896,7 @@ export function ExamResultAnalyticsView({
         </VFBadge>
       </VFPageToolbar>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard title={hi ? 'मूल्यांकित छात्र' : 'Students Evaluated'} value={String(uniqueStudents)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'उत्तीर्ण दर' : 'Pass Rate'} value={`${passRate}%`} accentColor="emerald" icon={<CheckCircle2 className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'औसत प्रतिशत' : 'Average Score'} value={`${avgPct}%`} accentColor="indigo" icon={<BarChart3 className="h-[18px] w-[18px]" />} />
@@ -915,7 +915,7 @@ export function ExamResultAnalyticsView({
           />
         </VFCard>
       ) : (
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
           <VFCard className="lg:col-span-7 min-h-0 flex flex-col" title={hi ? 'शीर्ष प्रदर्शन करने वाले छात्र' : 'Top Performers'} bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
             <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
               <VFTableHead>
@@ -948,8 +948,8 @@ export function ExamResultAnalyticsView({
             </VFTable>
           </VFCard>
 
-          <div className="lg:col-span-5 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-            <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'विषय-वार औसत स्कोर' : 'Subject Averages'} bodyClassName="p-3 space-y-2.5 overflow-y-auto no-scrollbar">
+          <div className="lg:col-span-5 min-h-0 flex flex-col gap-2 overflow-hidden">
+            <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'विषय-वार औसत स्कोर' : 'Subject Averages'} bodyClassName="p-2 space-y-2 overflow-y-auto no-scrollbar">
               {subjectStats.map((s) => (
                 <div key={s.subject} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
@@ -965,7 +965,7 @@ export function ExamResultAnalyticsView({
               ))}
             </VFCard>
 
-            <VFCard className="shrink-0" title={hi ? 'ग्रेड वितरण' : 'Grade Distribution'} bodyClassName="p-3 space-y-2">
+            <VFCard className="shrink-0" title={hi ? 'ग्रेड वितरण' : 'Grade Distribution'} bodyClassName="p-2 space-y-1.5">
               {gradeDist.map(([grade, count]) => (
                 <div key={grade} className="flex items-center gap-2 text-xs">
                   <span className="w-8 font-mono font-bold text-slate-900">{grade}</span>
@@ -1068,7 +1068,7 @@ export function ExamReportsView({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
         <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
           <div className="flex items-center gap-2 flex-wrap">

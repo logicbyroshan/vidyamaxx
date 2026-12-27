@@ -51,12 +51,12 @@ export function VFAreaChart({
   height = 240,
   className,
 }: VFAreaChartProps) {
-  const defaultColors = ['#06b6d4', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
+  const defaultColors = ['#c2410c', '#059669', '#2563eb', '#d97706', '#475569'];
 
   return (
     <div className={cn("w-full relative", className)} style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <RechartsAreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+        <RechartsAreaChart data={data} margin={{ top: 6, right: 6, left: -14, bottom: 0 }}>
           <defs>
             {dataKeys.map((item, idx) => {
               const color = item.color || defaultColors[idx % defaultColors.length];
@@ -123,12 +123,12 @@ export function VFBarChart({
   height = 240,
   className,
 }: VFBarChartProps) {
-  const defaultColors = ['#06b6d4', '#10b981', '#f59e0b', '#3b82f6', '#8b5cf6'];
+  const defaultColors = ['#c2410c', '#059669', '#2563eb', '#d97706', '#e11d48'];
 
   return (
     <div className={cn("w-full min-h-[140px] relative", className)} style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <RechartsBarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+        <RechartsBarChart data={data} margin={{ top: 6, right: 6, left: -14, bottom: 0 }} barCategoryGap="22%">
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border) / 0.4)" vertical={false} />
           <XAxis
             dataKey={xKey}
@@ -155,6 +155,7 @@ export function VFBarChart({
                 dataKey={item.key}
                 name={item.name}
                 fill={color}
+                maxBarSize={38}
                 radius={[2, 2, 0, 0]}
               />
             );
@@ -185,7 +186,7 @@ export function VFPieChart({
   centerValue,
   centerLabel,
 }: VFPieChartProps) {
-  const defaultColors = ['#ea580c', '#059669', '#2563eb', '#d97706', '#e11d48', '#4f46e5'];
+  const defaultColors = ['#c2410c', '#059669', '#2563eb', '#d97706', '#e11d48', '#475569'];
   const nonZero = data.filter((d) => d.value > 0);
   const chartData = nonZero.length > 0 ? nonZero : [{ name: 'No Data', value: 1, color: '#e2e8f0' }];
 
