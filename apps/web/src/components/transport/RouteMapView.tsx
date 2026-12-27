@@ -295,7 +295,7 @@ export function RouteMapView({
             className={cn(
               'h-6 px-2 rounded-[3px] border text-[10px] font-bold cursor-pointer',
               selectedRouteId === 'ALL'
-                ? 'bg-secondary text-white border-cyan-950/70'
+                ? 'bg-primary text-white border-orange-800/70'
                 : 'bg-white border-border text-muted-foreground hover:text-foreground',
             )}
           >

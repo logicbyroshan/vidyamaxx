@@ -415,7 +415,7 @@ export function TimetableOverviewView({
                 className="w-full px-2.5 py-2 rounded-[4px] border border-border bg-white hover:bg-muted/40 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <span className="h-5 w-5 rounded-[3px] bg-secondary text-white font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0">
+                  <span className="h-5 w-5 rounded-[3px] bg-primary text-white font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0">
                     {item.step}
                   </span>
                   <span className="text-xs font-bold text-slate-950 truncate">{item.label}</span>
@@ -517,7 +517,7 @@ export function TimetableSessionView() {
                   onClick={() => setFiveDayWeek(false)}
                   className={cn(
                     'h-full px-2.5 text-[11px] font-bold border-r border-border cursor-pointer',
-                    !fiveDayWeek ? 'bg-secondary text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                    !fiveDayWeek ? 'bg-primary text-white' : 'bg-white text-slate-800 hover:bg-muted'
                   )}
                 >
                   {hi ? '6-दिन सप्ताह' : '6-Day Week'}
@@ -527,7 +527,7 @@ export function TimetableSessionView() {
                   onClick={() => setFiveDayWeek(true)}
                   className={cn(
                     'h-full px-2.5 text-[11px] font-bold cursor-pointer',
-                    fiveDayWeek ? 'bg-secondary text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                    fiveDayWeek ? 'bg-primary text-white' : 'bg-white text-slate-800 hover:bg-muted'
                   )}
                 >
                   {hi ? '5-दिन सप्ताह' : '5-Day Week'}

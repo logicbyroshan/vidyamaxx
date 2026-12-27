@@ -141,7 +141,7 @@ export function Header({ onSearchClick }: HeaderProps) {
           onClick={toggleSidebar}
           aria-expanded={sidebarExpanded}
           aria-label={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
-          className="text-white rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 transition-colors active:scale-95 outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm shrink-0"
+          className="text-slate-800 rounded-[4px] bg-white hover:bg-orange-50 hover:text-primary border border-slate-300 hover:border-orange-400 transition-colors active:scale-95 outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-2xs shrink-0"
           title={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
         >
           {sidebarExpanded
@@ -165,14 +165,14 @@ export function Header({ onSearchClick }: HeaderProps) {
         <div className="relative shrink-0" ref={sessionMenuRef}>
           <button
             onClick={() => setIsSessionMenuOpen(!isSessionMenuOpen)}
-            className="flex items-center justify-between gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 text-white shadow-sm transition-colors cursor-pointer outline-none group"
+            className="flex items-center justify-between gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-white hover:bg-orange-50 border border-slate-300 hover:border-orange-400 text-slate-900 shadow-2xs transition-colors cursor-pointer outline-none group"
             title={isHindi ? 'एकेडमिक वर्ष बदलें' : 'Switch Academic Year'}
           >
-            <Calendar className="h-3.5 w-3.5 shrink-0 text-orange-400" />
-            <span className="text-xs font-bold text-white font-mono">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="text-xs font-bold text-slate-900 font-mono">
               {activeSession}
             </span>
-            <ChevronDown className={cn("h-3.5 w-3.5 text-slate-300 transition-transform duration-200", isSessionMenuOpen && "rotate-180")} />
+            <ChevronDown className={cn("h-3.5 w-3.5 text-slate-500 transition-transform duration-200", isSessionMenuOpen && "rotate-180")} />
           </button>
 
           {/* Custom Animated Dropdown Menu */}
@@ -238,12 +238,12 @@ export function Header({ onSearchClick }: HeaderProps) {
           <div className="relative" ref={branchMenuRef}>
             <button
               onClick={() => setIsBranchMenuOpen(!isBranchMenuOpen)}
-              className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 text-white shadow-sm transition-all cursor-pointer outline-none max-w-[200px]"
+              className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-white hover:bg-orange-50 border border-slate-300 hover:border-orange-400 text-slate-900 shadow-2xs transition-all cursor-pointer outline-none max-w-[200px]"
               title="Switch Campus / Branch"
             >
-              <Building2 className="h-3.5 w-3.5 shrink-0 text-orange-400" />
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span className="text-xs font-bold truncate">{activeBranch.code} · {activeBranch.city}</span>
-              <ChevronDown className={cn("h-3.5 w-3.5 text-slate-300 transition-transform duration-200 shrink-0", isBranchMenuOpen && "rotate-180")} />
+              <ChevronDown className={cn("h-3.5 w-3.5 text-slate-500 transition-transform duration-200 shrink-0", isBranchMenuOpen && "rotate-180")} />
             </button>
             {isBranchMenuOpen && (
               <div className="absolute left-0 mt-2 w-72 rounded-[4px] border border-border bg-popover text-popover-foreground shadow-xl p-1.5 z-50 space-y-1">
@@ -291,10 +291,10 @@ export function Header({ onSearchClick }: HeaderProps) {
         {/* Square Search Button Beside Notifications */}
         <button
           onClick={onSearchClick}
-          className="relative text-white rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group"
+          className="relative text-slate-800 rounded-[4px] bg-white hover:bg-orange-50 hover:text-primary border border-slate-300 hover:border-orange-400 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-2xs group"
           title={isHindi ? "सर्च करें... (Ctrl+K)" : "Search students, faculty, records... (⌘K / Ctrl+K)"}
         >
-          <Search className="h-3.5 w-3.5 text-white transition-colors" />
+          <Search className="h-3.5 w-3.5 transition-colors" />
         </button>
 
         {/* In-App Notifications Bell Popover */}
@@ -308,8 +308,8 @@ export function Header({ onSearchClick }: HeaderProps) {
             className={cn(
               'relative rounded-[4px] border transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group',
               isNotifMenuOpen
-                ? 'bg-primary text-white border-orange-900'
-                : 'bg-secondary hover:bg-cyan-900 text-white border-cyan-950/70',
+                ? 'bg-primary text-white border-orange-800'
+                : 'bg-white hover:bg-orange-50 hover:text-primary text-slate-800 border-slate-300 hover:border-orange-400',
             )}
           >
             <Bell className="h-4 w-4 transition-colors" />
@@ -450,11 +450,11 @@ export function Header({ onSearchClick }: HeaderProps) {
               type: 'info',
             });
           }}
-          className="relative text-white rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group"
+          className="relative text-slate-800 rounded-[4px] bg-white hover:bg-orange-50 hover:text-primary border border-slate-300 hover:border-orange-400 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-2xs group"
           title={isHindi ? "Switch to English" : "Switch to हिन्दी"}
           aria-label={isHindi ? "Switch to English" : "Switch to Hindi"}
         >
-          <Languages className="h-4 w-4 text-white transition-colors" />
+          <Languages className="h-4 w-4 transition-colors" />
         </button>
       </div>
     </header>

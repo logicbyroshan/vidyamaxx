@@ -137,7 +137,7 @@ export function TransportOverviewView({
                     onClick={() => setFilter(tab)}
                     className={cn(
                       'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap',
-                      filter === tab ? 'bg-secondary text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                      filter === tab ? 'bg-primary text-white' : 'bg-white text-slate-800 hover:bg-muted'
                     )}
                   >
                     {tab === 'all'
@@ -206,7 +206,7 @@ export function TransportOverviewView({
                         <button
                           type="button"
                           onClick={() => (onOpenRiders ? onOpenRiders(r) : onNavigateView('passes'))}
-                          className="px-2 py-0.5 rounded-[4px] border border-border bg-white hover:bg-secondary hover:text-white font-mono text-[11px] font-bold transition-colors cursor-pointer"
+                          className="px-2 py-0.5 rounded-[4px] border border-border bg-white hover:bg-primary hover:text-white font-mono text-[11px] font-bold transition-colors cursor-pointer"
                         >
                           {routePasses.length} / {r.capacity}
                         </button>
@@ -261,7 +261,7 @@ export function TransportOverviewView({
                       <div
                         className={cn(
                           'h-full',
-                          meta?.status === 'Maintenance' ? 'bg-rose-600' : meta?.status === 'Delayed' ? 'bg-amber-500' : 'bg-secondary'
+                          meta?.status === 'Maintenance' ? 'bg-rose-600' : meta?.status === 'Delayed' ? 'bg-amber-500' : 'bg-primary'
                         )}
                         style={{ width: `${Math.max(used > 0 ? 8 : 0, occPct)}%` }}
                       />
@@ -385,7 +385,7 @@ export function TransportPassesView({
           className={cn(
             'h-7 px-2.5 rounded-[4px] border text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer',
             filterRouteId === 'ALL'
-              ? 'bg-secondary text-white border-cyan-950/70'
+              ? 'bg-primary text-white border-orange-800/70'
               : 'bg-white text-slate-800 border-border hover:bg-muted'
           )}
         >

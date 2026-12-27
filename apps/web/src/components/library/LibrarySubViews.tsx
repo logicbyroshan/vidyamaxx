@@ -156,7 +156,7 @@ export function LibraryOverviewView({
                     onClick={() => setFilter(tab)}
                     className={cn(
                       'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap',
-                      filter === tab ? 'bg-secondary text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                      filter === tab ? 'bg-primary text-white' : 'bg-white text-slate-800 hover:bg-muted'
                     )}
                   >
                     {tab === 'all'
@@ -260,7 +260,7 @@ export function LibraryOverviewView({
                       </span>
                     </div>
                     <div className="h-2.5 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
-                      <div className="h-full bg-secondary" style={{ width: `${Math.max(8, Math.round((info.total / maxCatCopies) * 100))}%` }} />
+                      <div className="h-full bg-primary" style={{ width: `${Math.max(8, Math.round((info.total / maxCatCopies) * 100))}%` }} />
                     </div>
                   </div>
                 );

@@ -162,7 +162,7 @@ export function VFPersonPhoto({
       )}
 
       {editable && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-secondary/85 text-white text-[10px] font-bold py-0.5 text-center tracking-wide">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-primary/85 text-white text-[10px] font-bold py-0.5 text-center tracking-wide">
           Change
         </div>
       )}

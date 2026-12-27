@@ -425,7 +425,7 @@ export function StudentClassSectionView({
                         className={cn(
                           'flex items-center gap-2 text-left rounded-[4px] px-1.5 py-0.5 transition-colors',
                           isClassSelected
-                            ? 'bg-secondary text-white font-bold'
+                            ? 'bg-primary text-white font-bold'
                             : 'text-slate-950 font-bold hover:bg-muted'
                         )}
                       >
@@ -443,7 +443,7 @@ export function StudentClassSectionView({
                         type="button"
                         title={hi ? `${cls.name} में नया अनुभाग जोड़ें` : `Add section to ${cls.name}`}
                         onClick={() => openAddSection(cls.id)}
-                        className="h-6 px-2 rounded-[4px] border border-border bg-white text-[11px] font-bold text-slate-800 hover:bg-secondary hover:text-white inline-flex items-center gap-1 transition-colors"
+                        className="h-6 px-2 rounded-[4px] border border-border bg-white text-[11px] font-bold text-slate-800 hover:bg-primary hover:text-white inline-flex items-center gap-1 transition-colors"
                       >
                         <Plus className="h-3 w-3" />
                         <span>{hi ? 'अनुभाग' : 'Sec'}</span>

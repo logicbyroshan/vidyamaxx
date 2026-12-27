@@ -275,7 +275,7 @@ export function QuickActionsCard({
       actions={
         isDashboardRouteAccessible('/shortcuts', access) ? (
           <Link to="/shortcuts" aria-label={t('action.edit')} title={t('action.edit')}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-cyan-950/70 bg-secondary text-white hover:bg-cyan-900 shadow-xs">
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-orange-800/70 bg-primary text-white hover:bg-orange-800 shadow-xs">
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </Link>
         ) : undefined

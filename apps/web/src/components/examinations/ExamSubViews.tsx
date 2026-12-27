@@ -165,7 +165,7 @@ export function ExamsOverviewView({
                     onClick={() => setFilter(tab)}
                     className={cn(
                       'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap',
-                      filter === tab ? 'bg-secondary text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                      filter === tab ? 'bg-primary text-white' : 'bg-white text-slate-800 hover:bg-muted'
                     )}
                   >
                     {tab === 'all'
@@ -243,7 +243,7 @@ export function ExamsOverviewView({
                 className="w-full px-2.5 py-2 rounded-[4px] border border-border bg-white hover:bg-muted/40 flex items-center justify-between gap-2 text-left transition-colors"
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <span className="h-5 w-5 rounded-[3px] bg-secondary text-white font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0">
+                  <span className="h-5 w-5 rounded-[3px] bg-primary text-white font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0">
                     {item.step}
                   </span>
                   <span className="text-xs font-bold text-slate-950 truncate">{item.label}</span>
@@ -895,7 +895,7 @@ export function ExamResultAnalyticsView({
                     </span>
                   </div>
                   <div className="h-2.5 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
-                    <div className="h-full bg-secondary" style={{ width: `${Math.max(8, s.avg)}%` }} />
+                    <div className="h-full bg-primary" style={{ width: `${Math.max(8, s.avg)}%` }} />
                   </div>
                 </div>
               ))}

@@ -292,7 +292,7 @@ function HostelWorkspace({
                   onClick={() => setRoomsMode('grid')}
                   className={cn(
                     'h-full px-2.5 inline-flex items-center gap-1 text-xs font-bold border-r border-border transition-colors cursor-pointer',
-                    roomsMode === 'grid' ? 'bg-secondary text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                    roomsMode === 'grid' ? 'bg-primary text-white' : 'bg-white text-slate-800 hover:bg-muted'
                   )}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" />
@@ -303,7 +303,7 @@ function HostelWorkspace({
                   onClick={() => setRoomsMode('table')}
                   className={cn(
                     'h-full px-2.5 inline-flex items-center gap-1 text-xs font-bold transition-colors cursor-pointer',
-                    roomsMode === 'table' ? 'bg-secondary text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                    roomsMode === 'table' ? 'bg-primary text-white' : 'bg-white text-slate-800 hover:bg-muted'
                   )}
                 >
                   <Table2 className="h-3.5 w-3.5" />
