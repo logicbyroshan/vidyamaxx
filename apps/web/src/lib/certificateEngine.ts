@@ -423,7 +423,7 @@ export function getFontCss(family: CertificateFontFamily): string {
     case 'mono':
       return "'Courier New', ui-monospace, monospace";
     default:
-      return "Mukta, 'Segoe UI', Arial, sans-serif";
+      return "'Anek Devanagari', 'Segoe UI', Arial, sans-serif";
   }
 }
 

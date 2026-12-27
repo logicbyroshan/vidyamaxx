@@ -140,7 +140,7 @@ function renderCr80PrintHtml(
     <style>
       @page { size: A4 portrait; margin: 10mm; }
       * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-      body { margin: 0; font-family: Mukta, Arial, sans-serif; color: #0f172a; }
+      body { margin: 0; font-family: "Anek Devanagari", Arial, sans-serif; color: #0f172a; }
       .grid { display: grid; grid-template-columns: repeat(2, 85.6mm); gap: 8mm; justify-content: center; }
       .card { width: 85.6mm; height: 54mm; border: 1px solid #cbd5e1; border-radius: 3px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; page-break-inside: avoid; }
       .hdr { padding: 5px 8px; color: #fff; display: flex; justify-content: space-between; align-items: center; }

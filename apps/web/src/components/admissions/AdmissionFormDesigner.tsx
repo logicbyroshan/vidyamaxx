@@ -74,8 +74,8 @@ export function buildAdmissionFormPrintHtml({
   const margin = MARGIN_MM[design.margin] ?? 13;
   const fontCss =
     design.fontFamily === 'serif'
-      ? "'Georgia', 'Times New Roman', Mukta, serif"
-      : "Mukta, 'Segoe UI', Arial, sans-serif";
+      ? "'Georgia', 'Times New Roman', 'Anek Devanagari', serif"
+      : "'Anek Devanagari', 'Segoe UI', Arial, sans-serif";
   const isCompact = design.templateId === 'compact' || design.pageMode === '1';
   const isBoxed = design.templateId === 'modern' || design.templateId === 'cbse';
   const accentColor =

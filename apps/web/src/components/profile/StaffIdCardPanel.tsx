@@ -137,7 +137,7 @@ export function StaffIdCardPanel({
     const html = `
       <style>
         @page { size: A4 landscape; margin: 16mm; }
-        body { font-family: Mukta, Arial, sans-serif; color: #0f172a; margin: 0; padding: 24px; background: #fff; }
+        body { font-family: "Anek Devanagari", Arial, sans-serif; color: #0f172a; margin: 0; padding: 24px; background: #fff; }
         .sheet-title { font-size: 13px; font-weight: 700; color: #475569; margin: 0 0 18px; letter-spacing: 0.04em; text-transform: uppercase; }
         .pair { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
         .card { width: 340px; min-height: 222px; border: 1.5px solid #cbd5e1; border-radius: 4px; overflow: hidden; box-sizing: border-box; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; }

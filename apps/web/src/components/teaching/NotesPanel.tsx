@@ -150,7 +150,7 @@ function printFormattedNotePdf(params: {
         <title>${escapeHtml(params.title)}</title>
         <style>
           @page { size: A4; margin: 16mm; }
-          body { font-family: "Mukta", Georgia, system-ui, sans-serif; color: #0f172a; max-width: 780px; margin: 0 auto; }
+          body { font-family: "Anek Devanagari", Georgia, system-ui, sans-serif; color: #0f172a; max-width: 780px; margin: 0 auto; }
         </style>
       </head>
       <body>

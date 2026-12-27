@@ -1,5 +1,5 @@
-/* Google Fonts — Primary UI Font: Mukta (Humanist Sans for English & Hindi) */
-@import url('https://fonts.googleapis.com/css2?family=Mukta:wght@300;400;500;600;700;800&display=swap');
+/* Google Fonts — Primary UI Font: Anek Devanagari (Variable Width/Weight for English & Hindi) */
+@import url('https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@75..125,100..800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,13 +7,16 @@
 
 @layer base {
   :root {
-    /* ─── Unified Font Token: Mukta ────────────────────────────────
-       Mukta is a contemporary, versatile humanist sans-serif family
-       providing balanced Unicode support for Latin and Devanagari.
+    /* ─── Unified Font Token: Anek Devanagari ───────────────────────
+       Variable sans-serif (wdth 75–125, wght 100–800) covering both
+       Latin and Devanagari with compact horizontal width and sturdy,
+       cleanly visible strokes at medium-light regular weight.
     ─────────────────────────────────────────────────────────────── */
-    --ui-font: 'Mukta', system-ui, -apple-system, sans-serif;
-    --ui-line-height: 1.5;
-    --ui-letter-spacing: 0.01em;
+    --ui-font: 'Anek Devanagari', system-ui, -apple-system, sans-serif;
+    --ui-font-stretch: 90%;
+    --ui-font-weight: 470;
+    --ui-line-height: 1.48;
+    --ui-letter-spacing: 0.005em;
 
     --background: 0 0% 100%;
     --foreground: 222 65% 5%;
@@ -44,23 +47,35 @@
   }
 
   /* ─── HINDI (Devanagari) Language Mode ─────────────────────────────────────
-     Mukta natively covers both Latin and Devanagari with crisp, clean humanist glyphs.
+     Anek Devanagari natively unifies Latin and Devanagari with identical compact width.
   ─────────────────────────────────────────────────────────────────────────── */
   html.lang-hi {
-    --ui-font: 'Mukta', system-ui, -apple-system, sans-serif;
-    --ui-line-height: 1.5;
-    --ui-letter-spacing: 0.01em;
+    --ui-font: 'Anek Devanagari', system-ui, -apple-system, sans-serif;
+    --ui-font-stretch: 90%;
+    --ui-font-weight: 470;
+    --ui-line-height: 1.55;
+    --ui-letter-spacing: 0.005em;
   }
 
+  /* Responsive root type scale tuned for comfortable human readability (1000px – 2560px+) */
   html {
-    font-size: clamp(16px, 0.96rem + 0.12vw, 17px);
+    font-size: clamp(15.5px, 14px + 0.16vw, 18.5px);
   }
 
+  @media (min-width: 1280px) {
+    html { font-size: 16px; }
+  }
+  @media (min-width: 1440px) {
+    html { font-size: 16.5px; }
+  }
   @media (min-width: 1680px) {
     html { font-size: 17px; }
   }
   @media (min-width: 1920px) {
     html { font-size: 17.5px; }
+  }
+  @media (min-width: 2560px) {
+    html { font-size: 18.5px; }
   }
 
   * {
@@ -102,6 +117,8 @@
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary transition-colors duration-300 text-base;
     font-family: var(--ui-font);
+    font-stretch: var(--ui-font-stretch);
+    font-weight: var(--ui-font-weight);
     font-feature-settings: "kern" 1, "liga" 1, "rlig" 1;
     letter-spacing: var(--ui-letter-spacing);
     line-height: var(--ui-line-height);
@@ -110,7 +127,7 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Ensure ALL child elements also pick up the font variable cascade */
+  /* Ensure ALL child elements also inherit font family & compact variable width */
   button,
   input,
   textarea,
@@ -125,20 +142,25 @@
   li,
   a {
     font-family: inherit;
+    font-stretch: inherit;
+  }
+
+  td, th {
+    font-variant-numeric: tabular-nums;
   }
 
   /* Button / tab line-height fix */
   button,
   [role="button"],
   [role="tab"] {
-    line-height: 1.25;
+    line-height: 1.28;
   }
 
-  /* Hindi mode — line-height tailored for Mukta Devanagari matras */
+  /* Hindi mode — line-height tailored for Anek Devanagari matras */
   html.lang-hi button,
   html.lang-hi [role="button"],
   html.lang-hi [role="tab"] {
-    line-height: 1.35;
+    line-height: 1.38;
   }
 
   /* ── Universal Scrollbar Invisibility Across the Entire Platform ── */
@@ -263,4 +285,18 @@
 }
 .animate-scale-in {
   animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Minimum readable font-size floor across all screen widths (prevents unreadable 8–11px text) */
+[class~="text-[8px]"],
+[class~="text-[9px]"] {
+  font-size: clamp(11px, 0.68rem + 0.04vw, 12px);
+}
+[class~="text-[10px]"],
+[class~="text-[10.5px]"] {
+  font-size: clamp(11.5px, 0.72rem + 0.04vw, 12.5px);
+}
+[class~="text-[11px]"],
+[class~="text-[11.5px]"] {
+  font-size: clamp(12px, 0.75rem + 0.04vw, 13px);
 }

@@ -72,7 +72,7 @@ export function MySalaryPanel({ profile, payslips, isLoading, lang }: MySalaryPa
     const html = `
       <style>
         @page { size: A4 portrait; margin: 16mm; }
-        body { font-family: Mukta, Arial, sans-serif; color: #0f172a; margin: 0; padding: 8px; }
+        body { font-family: "Anek Devanagari", Arial, sans-serif; color: #0f172a; margin: 0; padding: 8px; }
         .sheet { border: 1.5px solid #cbd5e1; border-radius: 4px; padding: 24px; }
         .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; }
         .school { font-size: 18px; font-weight: 800; }
