@@ -505,7 +505,6 @@ export function Sidebar() {
                   >
                     <SubIcon className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-orange-700' : 'text-slate-600')} />
                     <span className="truncate">{isHindi ? sub.labelHi : sub.labelEn}</span>
-                    {active && <span className="ml-auto h-1.5 w-1.5 rounded-[1px] bg-orange-600 shrink-0" />}
                   </Link>
                 );
               })}
@@ -590,7 +589,6 @@ export function Sidebar() {
               <div key={`m-${sub.id}`} className="flex items-center pl-[22px] pr-[18px] whitespace-nowrap">
                 <span className="h-[18px] w-[18px] shrink-0" />
                 <span className="ml-2 text-[13.5px] font-bold">{isHindi ? sub.labelHi : sub.labelEn}</span>
-                <span className="ml-2 h-1.5 w-1.5 shrink-0" />
               </div>
             ))}
           </React.Fragment>
