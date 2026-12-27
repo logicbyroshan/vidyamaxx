@@ -8,6 +8,7 @@ import {
   VFButton,
   VFEmptyState,
   VFBadge,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   Users,
@@ -142,7 +143,8 @@ function StatisticsPage() {
     setRefreshToken((prev) => prev + 1);
   }, []);
 
-  const wingColors = ['#3b82f6', '#06b6d4', '#10b981', '#f59e0b'];
+  const wingColors = ['#c2410c', '#059669', '#2563eb', '#d97706'];
+  const [statsTab, setStatsTab] = useState<'trends' | 'demographics' | 'performance'>('trends');
 
   const monthlyTrends = stats?.monthly_trends !== undefined ? stats.monthly_trends : undefined;
   const wingBreakdown =
@@ -194,13 +196,6 @@ function StatisticsPage() {
           ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
           : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4';
 
-  const visualsColClass = (isPrimary: boolean) => {
-    if (monthlyTrends !== undefined && wingBreakdown !== undefined) {
-      return isPrimary ? 'lg:col-span-7' : 'lg:col-span-5';
-    }
-    return 'lg:col-span-12';
-  };
-
   return (
     <VFPageContainer className="overflow-hidden gap-2 space-y-0">
       {/* Unified Header Toolbar (matches Students & workspace conventions) */}
@@ -227,6 +222,28 @@ function StatisticsPage() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <VFTabs
+            variant="pills"
+            activeTabId={statsTab}
+            onTabChange={(id) => setStatsTab(id as 'trends' | 'demographics' | 'performance')}
+            items={[
+              {
+                id: 'trends',
+                label: isHindi ? 'रुझान' : 'Trends',
+                icon: <TrendingUp className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'demographics',
+                label: isHindi ? 'जनसांख्यिकी' : 'Demographics',
+                icon: <Users className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'performance',
+                label: isHindi ? 'प्रदर्शन' : 'Performance',
+                icon: <Award className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
           <VFButton
             variant="outline"
             size="sm"
@@ -241,7 +258,7 @@ function StatisticsPage() {
       </VFPageToolbar>
 
       {/* Single Scrollable Content Owner */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3.5 pr-0.5">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2">
         {isLoading ? (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -284,8 +301,8 @@ function StatisticsPage() {
           />
         ) : (
           <>
-            {/* 1. Unique Cross-Module Institutional Ratio KPIs (deduplicated from Dashboard & Overviews) */}
-            {kpiCardsCount > 0 && (
+            {/* 1. Unique Cross-Module Institutional Ratio KPIs (shown on Trends tab) */}
+            {statsTab === 'trends' && kpiCardsCount > 0 && (
               <div className={`grid ${kpiGridColsClass} gap-2`}>
                 {studentsSummary?.avg_per_section !== undefined ? (
                   <Link to="/students" className="block group focus:outline-none">
@@ -351,12 +368,12 @@ function StatisticsPage() {
               </div>
             )}
 
-            {/* 2. Primary Analytical Visuals: Trajectory Chart + Wing Breakdown */}
-            {hasVisuals && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
-                {/* Trajectory Visual (requires attendance + admissions modules) */}
-                {monthlyTrends !== undefined && (
-                  <div className={visualsColClass(true)}>
+            {/* 2. Primary Analytical Visuals: Trajectory (Trends) + Wing Breakdown (Demographics) */}
+            {hasVisuals && (statsTab === 'trends' || statsTab === 'demographics') && (
+              <div className="grid grid-cols-1 gap-2">
+                {/* Trajectory Visual (Trends tab) */}
+                {statsTab === 'trends' && monthlyTrends !== undefined && (
+                  <div className="w-full">
                     <VFCard
                       title={
                         <div className="flex items-center gap-2">
@@ -506,9 +523,9 @@ function StatisticsPage() {
                   </div>
                 )}
 
-                {/* Wing Enrollment Distribution (requires students module) */}
-                {wingBreakdown !== undefined && (
-                  <div className={visualsColClass(false)}>
+                {/* Wing Enrollment Distribution (Demographics tab) */}
+                {statsTab === 'demographics' && wingBreakdown !== undefined && (
+                  <div className="w-full">
                     <VFCard
                       title={
                         <div className="flex items-center gap-2">
@@ -621,94 +638,11 @@ function StatisticsPage() {
               </div>
             )}
 
-            {/* 3. Dedicated Domain Operational Sections (only for licensed modules) */}
-            {hasDomainCards && (
+            {/* 3. Tabbed Unique Domain Insights (omits Attendance card already duplicated on Dashboard & Overview) */}
+            {hasDomainCards && (statsTab === 'demographics' || statsTab === 'performance') && (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
-                {/* 1. ATTENDANCE REGISTER */}
-                {attendanceSummary !== undefined && (
-                  <VFCard
-                    title={
-                      <div className="flex items-center gap-2">
-                        <UserCheck className="h-4 w-4 text-emerald-700" />
-                        <span className="font-bold text-foreground">
-                          {isHindi ? 'अटेंडेंस रजिस्टर' : 'Attendance Register'}
-                        </span>
-                      </div>
-                    }
-                    actions={
-                      <Link to="/attendance">
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          className="h-8 px-2.5 text-xs font-semibold rounded-[4px] gap-1"
-                        >
-                          <span>{isHindi ? 'अटेंडेंस' : 'Attendance'}</span>
-                          <ArrowUpRight className="h-3 w-3" />
-                        </VFButton>
-                      </Link>
-                    }
-                    className="bg-slate-50 border-border/90 hover:border-emerald-500/40 transition-colors"
-                    bodyClassName="p-2.5 space-y-2"
-                  >
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'उपस्थिति' : 'Present'}
-                        </span>
-                        <span className="font-mono font-extrabold text-emerald-700 text-sm">
-                          {attendanceSummary.present_count}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          {stats?.daily_attendance_avg !== undefined
-                            ? `${stats.daily_attendance_avg} avg`
-                            : '—'}
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'विलंबित' : 'Late'}
-                        </span>
-                        <span className="font-mono font-extrabold text-amber-700 text-sm">
-                          {attendanceSummary.late_count}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          Latest Day
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'अनुपस्थित' : 'Absent'}
-                        </span>
-                        <span className="font-mono font-extrabold text-rose-700 text-sm">
-                          {attendanceSummary.absent_count}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          Exceptions
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
-                      <span>
-                        {stats?.total_staff !== undefined ? (
-                          <>
-                            {isHindi ? 'सक्रिय स्टाफ: ' : 'Active Staff: '}
-                            <strong className="text-foreground font-mono">
-                              {stats.total_staff}
-                            </strong>
-                          </>
-                        ) : (
-                          isHindi ? 'दैनिक उपस्थिति लॉग' : 'Daily Attendance Log'
-                        )}
-                      </span>
-                      <span className="text-emerald-700 font-semibold font-mono">
-                        {attendanceSummary.latest_date ?? 'Live Sync'}
-                      </span>
-                    </div>
-                  </VFCard>
-                )}
-
-                {/* 2. ADMISSIONS & INTAKE */}
-                {admissionsSummary !== undefined && (
+                {/* 2. ADMISSIONS & INTAKE (Performance tab) */}
+                {statsTab === 'performance' && admissionsSummary !== undefined && (
                   <VFCard
                     title={
                       <div className="flex items-center gap-2">
@@ -780,8 +714,8 @@ function StatisticsPage() {
                   </VFCard>
                 )}
 
-                {/* 3. STUDENTS DIRECTORY */}
-                {studentsSummary !== undefined && (
+                {/* 3. STUDENTS DIRECTORY (Demographics tab) */}
+                {statsTab === 'demographics' && studentsSummary !== undefined && (
                   <VFCard
                     title={
                       <div className="flex items-center gap-2">
@@ -853,8 +787,8 @@ function StatisticsPage() {
                   </VFCard>
                 )}
 
-                {/* 4. FEES & FINANCE */}
-                {financeSummary !== undefined && (
+                {/* 4. FEES & FINANCE (Performance tab) */}
+                {statsTab === 'performance' && financeSummary !== undefined && (
                   <VFCard
                     title={
                       <div className="flex items-center gap-2">
@@ -928,8 +862,8 @@ function StatisticsPage() {
                   </VFCard>
                 )}
 
-                {/* 5. EXAMINATIONS & RESULTS */}
-                {examSummary !== undefined && (
+                {/* 5. EXAMINATIONS & RESULTS (Performance tab) */}
+                {statsTab === 'performance' && examSummary !== undefined && (
                   <VFCard
                     title={
                       <div className="flex items-center gap-2">
@@ -1003,8 +937,8 @@ function StatisticsPage() {
                   </VFCard>
                 )}
 
-                {/* 6. ACADEMIC OPERATIONS */}
-                {academicsSummary !== undefined && (
+                {/* 6. ACADEMIC OPERATIONS (Demographics tab) */}
+                {statsTab === 'demographics' && academicsSummary !== undefined && (
                   <VFCard
                     title={
                       <div className="flex items-center gap-2">
