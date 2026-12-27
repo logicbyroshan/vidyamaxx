@@ -16,6 +16,7 @@ import {
   VFTableCell,
   VFLoadingTableRows,
   VFModal,
+  cn,
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
@@ -379,11 +380,47 @@ function AuditLogPage() {
         )}
       </div>
 
-      {/* 3. Global VFTable Live Audit Logs */}
+      {/* 3. Global VFTable Live Audit Logs with Category Tab Strip */}
       <VFCard
         className="bg-slate-50 border-border/90 flex-1 min-h-0 flex flex-col overflow-hidden"
         bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
       >
+        <div
+          role="tablist"
+          aria-label={isHindi ? 'ऑडिट श्रेणी' : 'Audit categories'}
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-border bg-slate-50 px-2 pt-2 shrink-0"
+        >
+          {([
+            { value: 'All', label: isHindi ? 'सभी' : 'All' },
+            { value: 'Auth', label: isHindi ? 'ऑथ' : 'Auth' },
+            { value: 'Students', label: isHindi ? 'छात्र' : 'Students' },
+            { value: 'Exams', label: isHindi ? 'परीक्षा' : 'Exams' },
+            { value: 'Finance', label: isHindi ? 'वित्त' : 'Finance' },
+            { value: 'Settings', label: isHindi ? 'सेटिंग्स' : 'Settings' },
+          ] as const).map((tab) => {
+            const isSelected = selectedCategoryFilter === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => {
+                  setSelectedCategoryFilter(tab.value);
+                  setPage(1);
+                }}
+                className={cn(
+                  'shrink-0 px-3 py-1.5 text-xs font-semibold border border-b-0 rounded-t-[4px] transition-colors cursor-pointer whitespace-nowrap',
+                  isSelected
+                    ? 'bg-white border-border text-primary -mb-px pb-[7px]'
+                    : 'bg-transparent border-transparent text-muted-foreground hover:text-foreground hover:bg-white/60',
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
         <VFTable containerClassName="border-0 rounded-none flex-1 min-h-0" className="w-full">
           <VFTableHead className="bg-slate-100">
             <VFTableRow>

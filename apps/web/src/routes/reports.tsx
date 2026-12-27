@@ -654,7 +654,6 @@ function ReportsPage() {
               ) : (
                 tabPacks.map((pack) => {
                   const isSelected = activePack?.id === pack.id;
-                  const tone = getReadinessColor(pack.readiness_pct);
                   return (
                     <button
                       key={pack.id}
@@ -681,10 +680,6 @@ function ReportsPage() {
                       >
                         {pack.row_count}
                       </span>
-                      <span
-                        className={cn('h-1.5 w-1.5 rounded-[1px] shrink-0', tone.bar)}
-                        title={`Readiness: ${pack.readiness_pct}%`}
-                      />
                     </button>
                   );
                 })

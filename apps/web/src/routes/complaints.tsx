@@ -23,6 +23,7 @@ import {
   VFTableRow,
   VFTextarea,
   VFTabs,
+  cn,
 } from '@vidyafloww/ui';
 import {
   MessageSquareWarning,
@@ -388,9 +389,51 @@ function ComplaintsWorkspace() {
           ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'registry' && (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+          <div className="rounded-[4px] border border-border/90 bg-white overflow-hidden">
+            {/* Clean Status Tab Strip Above Table */}
+            <div
+              role="tablist"
+              aria-label={isHindi ? 'शिकायत स्थिति' : 'Complaint status'}
+              className="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-border bg-slate-50 px-2 pt-2"
+            >
+              {([
+                { id: 'All', label: isHindi ? 'सभी' : 'All', count: grievances.length },
+                { id: 'Open', label: isHindi ? 'खुली' : 'Open', count: grievances.filter((g) => g.status === 'Open').length },
+                { id: 'In Progress', label: isHindi ? 'प्रगति पर' : 'In Progress', count: grievances.filter((g) => g.status === 'In Progress').length },
+                { id: 'Resolved', label: isHindi ? 'निस्तारित' : 'Resolved', count: grievances.filter((g) => g.status === 'Resolved').length },
+              ] as const).map((tab) => {
+                const isSelected = statusFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setStatusFilter(tab.id)}
+                    className={cn(
+                      'shrink-0 flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-b-0 rounded-t-[4px] transition-colors cursor-pointer whitespace-nowrap',
+                      isSelected
+                        ? 'bg-white border-border text-primary -mb-px pb-[9px]'
+                        : 'bg-transparent border-transparent text-muted-foreground hover:text-foreground hover:bg-white/60',
+                    )}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={cn(
+                        'px-1.5 py-0.5 rounded-[2px] font-mono tabular-nums text-[10px] leading-none',
+                        isSelected ? 'bg-primary/10 text-primary' : 'bg-slate-200/80 text-slate-700',
+                      )}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* Table */}
-          <VFTable>
+            {/* Table */}
+            <div className="p-2 bg-slate-50/50">
+            <VFTable>
             <VFTableHead>
               <VFTableRow>
                 <VFTableHeaderCell>{isHindi ? 'टिकट आईडी' : 'Ticket ID'}</VFTableHeaderCell>
@@ -508,6 +551,8 @@ function ComplaintsWorkspace() {
               })()}
             </VFTableBody>
           </VFTable>
+            </div>
+          </div>
         </div>
       )}
 
