@@ -17,6 +17,8 @@ import { Check, Lock, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { useGlobalStore } from '../stores/globalStore';
 import { NAVIGATION_GROUPS } from '../layouts/Sidebar';
 import {
@@ -100,8 +102,8 @@ export default function ModuleControl() {
     );
   };
 
-  const handleSave = async () => {
-    if (!canManage || !settings || !isDirty) return;
+  const handleSave = async (): Promise<boolean> => {
+    if (!canManage || !settings || !isDirty) return false;
     setSaving(true);
     try {
       await apiClient.patch(`${platformModuleSchoolsPath}${moduleScopeId}/`, {
@@ -112,12 +114,20 @@ export default function ModuleControl() {
       });
       await queryClient.invalidateQueries({ queryKey: ['school-module-settings'] });
       toast.success(tr('School module access updated.', 'विद्यालय की मॉड्यूल पहुँच अपडेट हुई।'));
+      return true;
     } catch {
       toast.error(tr('Could not save module access.', 'मॉड्यूल पहुँच सहेजी नहीं जा सकी।'));
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty,
+    onSaveAndLeave: handleSave,
+    onDiscard: () => setDraftDisabled(savedDisabled ?? []),
+  });
 
   return (
     <VFPageContainer className="overflow-hidden">
@@ -138,7 +148,10 @@ export default function ModuleControl() {
           <VFSelect
             value={moduleScopeId === 'platform' ? '' : moduleScopeId}
             options={schools.map((school) => ({ value: school.id, label: school.name }))}
-            onChange={(event) => setSelectedSchool(String(event.target.value))}
+            onChange={(event) => {
+              const nextSchool = String(event.target.value);
+              unsavedGuard.confirmAction(() => setSelectedSchool(nextSchool));
+            }}
             size="sm"
             wrapperClassName="w-52"
             placeholder={tr('Select school', 'विद्यालय चुनें')}
@@ -238,6 +251,7 @@ export default function ModuleControl() {
           </div>
         ))}
       </div>
+      <UnsavedChangesDialog guard={unsavedGuard} />
     </VFPageContainer>
   );
 }

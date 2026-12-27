@@ -925,7 +925,7 @@ function TasksKanban({ scope }: { scope: string }) {
                         <VFBadge
                           key={lid}
                           variant="outline"
-                          className={cn('text-[10px] h-5 px-2 rounded-[3px] border', def.chipCls)}
+                          className={cn('text-[10px] min-h-[22px] px-2 rounded-[3px] border', def.chipCls)}
                         >
                           {lang === 'hi' ? def.hi : def.label}
                         </VFBadge>
@@ -1126,7 +1126,7 @@ function TasksKanban({ scope }: { scope: string }) {
                 </h4>
 
                 <div className="flex items-start gap-2">
-                  <div className="h-8 w-8 rounded-[4px] bg-slate-800 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <div className="h-8 w-8 rounded-[4px] bg-secondary text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                     {authorName.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="flex-1 space-y-1.5">

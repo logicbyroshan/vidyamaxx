@@ -58,6 +58,8 @@ import {
 import { toast } from 'sonner';
 import { ROLES, getEffectiveRoles, type Role } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { useGlobalStore } from '../stores/globalStore';
 
 type ExamStatus = 'draft' | 'published' | 'released';
@@ -675,7 +677,7 @@ function OnlineExamsWorkspace({
                                   <span>{formatAssessmentTitle(exam.title)}</span>
                                   <VFBadge
                                     variant={isQuizItem(exam) ? 'warning' : 'outline'}
-                                    className="text-[10px] px-1.5 py-0 rounded-[3px]"
+                                    className="text-[10px] px-1.5 py-0.5 rounded-[3px]"
                                   >
                                     {isQuizItem(exam) ? tr('Quiz', 'क्विज़') : tr('Test', 'टेस्ट')}
                                   </VFBadge>
@@ -1488,6 +1490,16 @@ function StudentExamTaker({
     setAnswers((prev) => prev.map((val, idx) => (idx === qIdx ? choiceIdx : val)));
   };
 
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: saveState === 'dirty' || saveState === 'error',
+    enabled: !attempt.submitted_at,
+    title: tr('Unsaved Exam Answers', 'असहेजे परीक्षा उत्तर'),
+    description: tr(
+      'Some of your latest answers have not been saved yet. If you leave now, those changes may be lost.',
+      'आपके कुछ नवीनतम उत्तर अभी सहेजे नहीं गए हैं। अभी बाहर जाने पर वे बदलाव खो सकते हैं।',
+    ),
+  });
+
   const answeredCount = answers.filter((a) => a >= 0).length;
   const totalCount = attempt.questions.length;
   const unansweredCount = totalCount - answeredCount;
@@ -1671,6 +1683,7 @@ function StudentExamTaker({
           })}
         </div>
       </VFCardContent>
+      <UnsavedChangesDialog guard={unsavedGuard} />
     </VFCard>
   );
 }

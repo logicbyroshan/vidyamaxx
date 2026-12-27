@@ -43,7 +43,9 @@ import {
   UserX,
 } from 'lucide-react';
 import { printHtmlViaIframe } from '../profile/types';
+import { UnsavedChangesDialog } from '../common/UnsavedChangesDialog';
 import { useTranslation } from '../../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import {
   confirmAction,
   showCompletionModal,
@@ -423,7 +425,7 @@ export function StudentClassSectionView({
                         className={cn(
                           'flex items-center gap-2 text-left rounded-[4px] px-1.5 py-0.5 transition-colors',
                           isClassSelected
-                            ? 'bg-slate-900 text-white font-bold'
+                            ? 'bg-secondary text-white font-bold'
                             : 'text-slate-950 font-bold hover:bg-muted'
                         )}
                       >
@@ -441,7 +443,7 @@ export function StudentClassSectionView({
                         type="button"
                         title={hi ? `${cls.name} में नया अनुभाग जोड़ें` : `Add section to ${cls.name}`}
                         onClick={() => openAddSection(cls.id)}
-                        className="h-6 px-2 rounded-[4px] border border-border bg-white text-[11px] font-bold text-slate-800 hover:bg-slate-900 hover:text-white inline-flex items-center gap-1 transition-colors"
+                        className="h-6 px-2 rounded-[4px] border border-border bg-white text-[11px] font-bold text-slate-800 hover:bg-secondary hover:text-white inline-flex items-center gap-1 transition-colors"
                       >
                         <Plus className="h-3 w-3" />
                         <span>{hi ? 'अनुभाग' : 'Sec'}</span>
@@ -775,6 +777,15 @@ export function StudentPromotionView({
   const toggleId = (id: string) =>
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: selectedIds.length > 0,
+    enabled: !busy,
+    description: hi
+      ? `पदोन्नति के लिए ${selectedIds.length} छात्र चयनित हैं लेकिन अभी सबमिट नहीं किए गए हैं। बाहर जाने पर यह चयन हट जाएगा।`
+      : `You have ${selectedIds.length} student(s) selected for promotion that have not been submitted yet. Leaving now will clear your selection.`,
+    onDiscard: () => setSelectedIds([]),
+  });
+
   const handlePromote = async () => {
     if (selectedIds.length === 0 || !targetSessionId || !targetClassId) {
       showErrorModal({
@@ -838,6 +849,7 @@ export function StudentPromotionView({
   };
 
   return (
+    <>
     <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
       <VFCard
         className="lg:col-span-2 min-h-0 flex flex-col"
@@ -848,8 +860,11 @@ export function StudentPromotionView({
               size="sm"
               value={sourceClass}
               onChange={(e) => {
-                setSourceClass(String(e.target.value));
-                setSelectedIds([]);
+                const nextClass = String(e.target.value);
+                unsavedGuard.confirmAction(() => {
+                  setSourceClass(nextClass);
+                  setSelectedIds([]);
+                });
               }}
               options={[
                 { value: '', label: hi ? 'सभी कक्षाएँ' : 'All Classes' },
@@ -971,6 +986,8 @@ export function StudentPromotionView({
         </VFButton>
       </VFCard>
     </div>
+    <UnsavedChangesDialog guard={unsavedGuard} />
+    </>
   );
 }
 

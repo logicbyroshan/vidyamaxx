@@ -1577,7 +1577,7 @@ function StudentsPage() {
                   variant="outline"
                   size="sm"
                   className="rounded-[4px]"
-                  leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-orange-400" />}
+                  leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-orange-700" />}
                   onClick={() => setIsDelegationOpen(true)}
                 >
                   {isHindi ? 'कक्षा एवं मॉड्यूल एक्सेस' : 'Access & Scope'}

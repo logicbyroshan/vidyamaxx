@@ -41,6 +41,8 @@ import {
 } from 'lucide-react';
 import { printHtmlViaIframe } from '../profile/types';
 import { useTranslation } from '../../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesDialog } from '../common/UnsavedChangesDialog';
 import {
   confirmAction,
   showCompletionModal,
@@ -163,7 +165,7 @@ export function ExamsOverviewView({
                     onClick={() => setFilter(tab)}
                     className={cn(
                       'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap',
-                      filter === tab ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                      filter === tab ? 'bg-secondary text-white' : 'bg-white text-slate-800 hover:bg-muted'
                     )}
                   >
                     {tab === 'all'
@@ -241,7 +243,7 @@ export function ExamsOverviewView({
                 className="w-full px-2.5 py-2 rounded-[4px] border border-border bg-white hover:bg-muted/40 flex items-center justify-between gap-2 text-left transition-colors"
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <span className="h-5 w-5 rounded-[3px] bg-slate-900 text-white font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0">
+                  <span className="h-5 w-5 rounded-[3px] bg-secondary text-white font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0">
                     {item.step}
                   </span>
                   <span className="text-xs font-bold text-slate-950 truncate">{item.label}</span>
@@ -501,7 +503,45 @@ export function ExamGradingConfigView({
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const schoolId = useGlobalStore((s) => s.activeMembership?.school_id);
-  const [bands, setBands] = React.useState<GradeBand[]>(() => loadGradeBands(schoolId));
+  const initialBands = React.useMemo(() => loadGradeBands(schoolId), [schoolId]);
+  const [savedBandsSnapshot, setSavedBandsSnapshot] = React.useState<GradeBand[]>(initialBands);
+  const [bands, setBands] = React.useState<GradeBand[]>(initialBands);
+
+  React.useEffect(() => {
+    setSavedBandsSnapshot(initialBands);
+    setBands(initialBands);
+  }, [initialBands]);
+
+  const isGradingDirty = React.useMemo(
+    () => JSON.stringify(bands) !== JSON.stringify(savedBandsSnapshot),
+    [bands, savedBandsSnapshot],
+  );
+
+  const saveBandsDirectly = React.useCallback((): boolean => {
+    const cleaned = bands.filter((b) => b.grade.trim()).sort((a, b) => b.minPct - a.minPct);
+    if (cleaned.length === 0) {
+      showErrorModal({
+        title: hi ? 'ग्रेड आवश्यक हैं' : 'At Least One Grade Required',
+        description: hi ? 'कृपया कम से कम एक ग्रेड बैंड रखें।' : 'Define at least one grade band before saving.',
+      });
+      return false;
+    }
+    saveGradeBands(schoolId, cleaned);
+    setSavedBandsSnapshot(cleaned);
+    setBands(cleaned);
+    onSaved?.(cleaned);
+    return true;
+  }, [bands, hi, schoolId, onSaved]);
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: isGradingDirty,
+    title: hi ? 'असहेजे ग्रेडिंग स्केल बदलाव' : 'Unsaved Grading Scale Changes',
+    description: hi
+      ? 'ग्रेड बैंड में किए गए बदलाव अभी सहेजे नहीं गए हैं। बाहर जाने से पहले सहेजें या छोड़ें।'
+      : 'You have unsaved changes to the grading scale. Save or discard them before leaving.',
+    onSaveAndLeave: () => saveBandsDirectly(),
+    onDiscard: () => setBands(savedBandsSnapshot),
+  });
 
   const updateBand = (index: number, patch: Partial<GradeBand>) => {
     setBands((prev) => prev.map((b, i) => (i === index ? { ...b, ...patch } : b)));
@@ -527,6 +567,7 @@ export function ExamGradingConfigView({
     });
     if (!ok) return;
     saveGradeBands(schoolId, cleaned);
+    setSavedBandsSnapshot(cleaned);
     setBands(cleaned);
     onSaved?.(cleaned);
     showCompletionModal({
@@ -544,6 +585,7 @@ export function ExamGradingConfigView({
     });
     if (!ok) return;
     const defaults = resetGradeBands(schoolId);
+    setSavedBandsSnapshot(defaults);
     setBands(defaults);
     onSaved?.(defaults);
   };
@@ -666,6 +708,10 @@ export function ExamGradingConfigView({
             : 'Note: Grading thresholds are stored per school locally and immediately drive Marks Entry, Result Analytics, and Reports.'}
         </div>
       </VFCard>
+      <UnsavedChangesDialog
+        guard={unsavedGuard}
+        saveLabel={hi ? 'सहेजें और जाएँ' : 'Save & Leave'}
+      />
     </div>
   );
 }
@@ -849,7 +895,7 @@ export function ExamResultAnalyticsView({
                     </span>
                   </div>
                   <div className="h-2.5 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
-                    <div className="h-full bg-slate-900" style={{ width: `${Math.max(8, s.avg)}%` }} />
+                    <div className="h-full bg-secondary" style={{ width: `${Math.max(8, s.avg)}%` }} />
                   </div>
                 </div>
               ))}

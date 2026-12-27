@@ -3,13 +3,13 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from './utils';
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center rounded-[4px] text-sm font-semibold tracking-normal transition-[background-color,border-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 select-none active:scale-[0.97] border border-transparent cursor-pointer",
+  "inline-flex items-center justify-center rounded-[4px] text-sm font-semibold leading-[1.2] tracking-normal transition-[background-color,border-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 select-none active:scale-[0.97] border border-transparent cursor-pointer",
   {
     variants: {
       variant: {
         primary: "bg-primary text-primary-foreground border-orange-950/30 hover:bg-orange-800 shadow-sm",
         secondary: "bg-secondary text-secondary-foreground border-cyan-950/30 hover:bg-cyan-900 shadow-sm",
-        outline: "border-slate-900 bg-slate-800 text-white hover:bg-slate-950 hover:border-slate-950 shadow-sm",
+        outline: "border-slate-400 bg-white text-slate-900 hover:bg-slate-100 hover:border-slate-700 shadow-xs",
         ghost: "bg-slate-200/80 hover:bg-slate-300 text-slate-900 hover:text-slate-950 border-slate-300",
         link: "text-primary underline-offset-4 hover:underline bg-transparent p-0 h-auto border-none",
         danger: "bg-destructive text-destructive-foreground border-red-950/30 hover:bg-red-800 shadow-sm",

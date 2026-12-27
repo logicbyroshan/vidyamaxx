@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
@@ -27,6 +27,8 @@ import {
 import { ClipboardEdit, FileText, LayoutGrid, Lock, Save, Unlock } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { PaperDesigner } from '../components/examinations/PaperDesigner';
 import { ExamSeatingWorkspace, useSeatingAccess } from '../components/examinations/ExamSeatingWorkspace';
 import {
@@ -177,6 +179,7 @@ function ExaminationsWorkspace({
 
   const [configSubTab, setConfigSubTab] = useState<'cycles' | 'paper' | 'seating'>('cycles');
   const [gradeBands, setGradeBands] = useState<GradeBand[]>(() => loadGradeBands(scope?.school_id));
+  const confirmMarksLeaveRef = useRef<((action: () => void) => void) | null>(null);
   const canViewSeating = useSeatingAccess();
 
   const cyclesQuery = useQuery({
@@ -239,7 +242,7 @@ function ExaminationsWorkspace({
     return (
       <VFPageContainer className="overflow-hidden">
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-          <MarksEntryWorkspace gradeBands={gradeBands} />
+          <MarksEntryWorkspace gradeBands={gradeBands} confirmLeaveRef={confirmMarksLeaveRef} />
         </div>
       </VFPageContainer>
     );
@@ -249,7 +252,15 @@ function ExaminationsWorkspace({
     <VFTabs
       variant="pills"
       activeTabId={configSubTab}
-      onTabChange={(id) => setConfigSubTab(id as 'cycles' | 'paper' | 'seating')}
+      onTabChange={(id) => {
+        const next = id as 'cycles' | 'paper' | 'seating';
+        if (next === configSubTab) return;
+        if (configSubTab === 'cycles' && confirmMarksLeaveRef.current) {
+          confirmMarksLeaveRef.current(() => setConfigSubTab(next));
+        } else {
+          setConfigSubTab(next);
+        }
+      }}
       items={[
         { id: 'cycles', label: t('Exam Cycles', 'परीक्षा चक्र'), icon: <ClipboardEdit className="h-3.5 w-3.5" /> },
         { id: 'paper', label: t('Paper Format & Designer', 'पेपर फ़ॉर्मेट और डिज़ाइनर'), icon: <FileText className="h-3.5 w-3.5" /> },
@@ -275,14 +286,20 @@ function ExaminationsWorkspace({
         <PaperDesigner />
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-          <MarksEntryWorkspace gradeBands={gradeBands} />
+          <MarksEntryWorkspace gradeBands={gradeBands} confirmLeaveRef={confirmMarksLeaveRef} />
         </div>
       )}
     </VFPageContainer>
   );
 }
 
-function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
+function MarksEntryWorkspace({
+  gradeBands,
+  confirmLeaveRef,
+}: {
+  gradeBands: GradeBand[];
+  confirmLeaveRef?: React.MutableRefObject<((action: () => void) => void) | null>;
+}) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const queryClient = useQueryClient();
@@ -304,6 +321,7 @@ function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
   const [maxTheory, setMaxTheory] = useState('80');
   const [maxPractical, setMaxPractical] = useState('20');
   const [draftMarks, setDraftMarks] = useState<Record<string, DraftMarkEntry>>({});
+  const [loadedMarksKey, setLoadedMarksKey] = useState('');
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [confirmLockOpen, setConfirmLockOpen] = useState(false);
 
@@ -445,15 +463,39 @@ function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
       .sort((a, b) => (a.roll_number || a.admission_number).localeCompare(b.roll_number || b.admission_number, undefined, { numeric: true }));
   }, [studentsQuery.data, selectedClass]);
 
+  const activeMarksKey = currentCycle && selectedClass && selectedSubject
+    ? `${currentCycle.id}|${normalizeClassLabel(selectedClass).toLowerCase()}|${selectedSubject.trim().toLowerCase()}`
+    : '';
+
+  const savedMarksSnapshot = useMemo(() => {
+    const snapshot: Record<string, DraftMarkEntry> = {};
+    if (!currentCycle || !selectedClass || !selectedSubject) return snapshot;
+    const targetCls = normalizeClassLabel(selectedClass).toLowerCase();
+    const targetSubj = selectedSubject.trim().toLowerCase();
+    for (const m of marksQuery.data ?? []) {
+      const mCls = normalizeClassLabel(m.class_section_label).toLowerCase();
+      const mSubj = (m.subject_name || '').trim().toLowerCase();
+      if (mCls === targetCls && mSubj === targetSubj) {
+        snapshot[m.admission_number] = {
+          theory: String(Number(m.theory_marks)),
+          practical: String(Number(m.practical_marks)),
+          isAbsent: Boolean(m.is_absent),
+          remarks: m.remarks || '',
+        };
+      }
+    }
+    return snapshot;
+  }, [currentCycle, selectedClass, selectedSubject, marksQuery.data]);
+
   // Sync existing saved marks into draft inputs whenever exam / class / subject changes
   useEffect(() => {
     if (!currentCycle || !selectedClass || !selectedSubject) {
       setDraftMarks({});
+      setLoadedMarksKey('');
       return;
     }
     const targetCls = normalizeClassLabel(selectedClass).toLowerCase();
     const targetSubj = selectedSubject.trim().toLowerCase();
-    const nextDraft: Record<string, DraftMarkEntry> = {};
     let loadedMaxTh = '';
     let loadedMaxPr = '';
 
@@ -461,20 +503,55 @@ function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
       const mCls = normalizeClassLabel(m.class_section_label).toLowerCase();
       const mSubj = (m.subject_name || '').trim().toLowerCase();
       if (mCls === targetCls && mSubj === targetSubj) {
-        nextDraft[m.admission_number] = {
-          theory: String(Number(m.theory_marks)),
-          practical: String(Number(m.practical_marks)),
-          isAbsent: Boolean(m.is_absent),
-          remarks: m.remarks || '',
-        };
         if (!loadedMaxTh && m.max_theory_marks) loadedMaxTh = String(Number(m.max_theory_marks));
         if (!loadedMaxPr && m.max_practical_marks) loadedMaxPr = String(Number(m.max_practical_marks));
       }
     }
-    setDraftMarks(nextDraft);
+    setDraftMarks(savedMarksSnapshot);
+    setLoadedMarksKey(activeMarksKey);
     if (loadedMaxTh) setMaxTheory(loadedMaxTh);
     if (loadedMaxPr) setMaxPractical(loadedMaxPr);
-  }, [currentCycle?.id, selectedClass, selectedSubject, marksQuery.data]);
+  }, [currentCycle?.id, selectedClass, selectedSubject, marksQuery.data, savedMarksSnapshot, activeMarksKey]);
+
+  const hasUnsavedMarks = useMemo(() => {
+    if (!currentCycle || currentCycle.is_marks_locked || marksQuery.isPending) return false;
+    if (!activeMarksKey || loadedMarksKey !== activeMarksKey) return false;
+    const keys = new Set<string>([
+      ...Object.keys(draftMarks),
+      ...Object.keys(savedMarksSnapshot),
+    ]);
+    for (const k of keys) {
+      const d = draftMarks[k] || { theory: '', practical: '', isAbsent: false, remarks: '' };
+      const s = savedMarksSnapshot[k] || { theory: '', practical: '', isAbsent: false, remarks: '' };
+      if (
+        String(d.theory ?? '').trim() !== String(s.theory ?? '').trim() ||
+        String(d.practical ?? '').trim() !== String(s.practical ?? '').trim() ||
+        Boolean(d.isAbsent) !== Boolean(s.isAbsent) ||
+        String(d.remarks ?? '').trim() !== String(s.remarks ?? '').trim()
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }, [currentCycle, marksQuery.isPending, activeMarksKey, loadedMarksKey, draftMarks, savedMarksSnapshot]);
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: hasUnsavedMarks,
+    title: t('Unsaved Marks Changes', 'असहेजे अंक बदलाव'),
+    description: t(
+      'You have unsaved marks in this sheet. Save or discard your edits before switching or leaving.',
+      'इस शीट में असहेजे अंक हैं। बदलने या बाहर जाने से पहले अपने बदलाव सहेजें या छोड़ें।',
+    ),
+    onDiscard: () => setDraftMarks(savedMarksSnapshot),
+  });
+
+  useEffect(() => {
+    if (!confirmLeaveRef) return;
+    confirmLeaveRef.current = unsavedGuard.confirmAction;
+    return () => {
+      confirmLeaveRef.current = null;
+    };
+  }, [confirmLeaveRef, unsavedGuard.confirmAction]);
 
   const maxThNum = Math.max(0, Number(maxTheory) || 0);
   const maxPrNum = Math.max(0, Number(maxPractical) || 0);
@@ -734,7 +811,7 @@ function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
                       {r.start_date} – {r.end_date}
                     </VFTableCell>
                     <VFTableCell>
-                      <VFBadge variant={r.is_marks_locked ? 'danger' : 'success'} className="text-[11px] h-5 px-2 rounded-[3px]">
+                      <VFBadge variant={r.is_marks_locked ? 'danger' : 'success'} className="text-[11px] min-h-[22px] px-2 rounded-[3px]">
                         {r.is_marks_locked ? t('Locked', 'लॉक') : t('Open', 'खुला')}
                       </VFBadge>
                     </VFTableCell>
@@ -743,7 +820,10 @@ function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
                         size="sm"
                         variant={active ? 'primary' : 'outline'}
                         className="h-7 px-3 text-xs rounded-[4px]"
-                        onClick={() => setSelectedCycleId(r.id)}
+                        onClick={() => {
+                          if (r.id === selectedCycleId) return;
+                          unsavedGuard.confirmAction(() => setSelectedCycleId(r.id));
+                        }}
                       >
                         {active
                           ? t('Selected', 'चयनित')
@@ -770,7 +850,7 @@ function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
                 <h2 className="font-bold text-sm text-foreground">
                   {currentCycle.name} ({currentCycle.code})
                 </h2>
-                <VFBadge variant={currentCycle.is_marks_locked ? 'danger' : 'success'} className="text-[10px] h-5 px-2 rounded-[3px]">
+                <VFBadge variant={currentCycle.is_marks_locked ? 'danger' : 'success'} className="text-[10px] min-h-[22px] px-2 rounded-[3px]">
                   {currentCycle.is_marks_locked ? t('Locked (Read-only)', 'लॉक (केवल देखें)') : t('Open for Entry', 'प्रविष्टि के लिए खुला')}
                 </VFBadge>
               </div>
@@ -797,7 +877,11 @@ function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
             <VFSelect
               label={isTeacher ? t('Your Class', 'आपकी कक्षा') : t('Class / Section', 'कक्षा / वर्ग')}
               value={selectedClass}
-              onChange={(e) => setSelectedClass(String(e.target.value))}
+              onChange={(e) => {
+                const next = String(e.target.value);
+                if (next === selectedClass) return;
+                unsavedGuard.confirmAction(() => setSelectedClass(next));
+              }}
               placeholder={t('Select class', 'कक्षा चुनें')}
               options={classOptions}
             />
@@ -805,7 +889,11 @@ function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
               <VFSelect
                 label={isTeacher ? t('Your Subject', 'आपका विषय') : t('Subject', 'विषय')}
                 value={selectedSubject}
-                onChange={(e) => setSelectedSubject(String(e.target.value))}
+                onChange={(e) => {
+                  const next = String(e.target.value);
+                  if (next === selectedSubject) return;
+                  unsavedGuard.confirmAction(() => setSelectedSubject(next));
+                }}
                 placeholder={t('Select subject', 'विषय चुनें')}
                 options={subjectOptions}
               />
@@ -942,7 +1030,7 @@ function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
                         <VFTableCell className="text-center">
                           <VFBadge
                             variant={entry.isAbsent ? 'danger' : gradeVal === 'E' ? 'warning' : hasAny ? 'success' : 'default'}
-                            className="text-[11px] h-5 px-2 rounded-[3px]"
+                            className="text-[11px] min-h-[22px] px-2 rounded-[3px]"
                           >
                             {gradeVal}
                           </VFBadge>
@@ -1046,6 +1134,8 @@ function MarksEntryWorkspace({ gradeBands }: { gradeBands: GradeBand[] }) {
         variant={currentCycle?.is_marks_locked ? 'primary' : 'danger'}
         isLoading={lockMutation.isPending}
       />
+
+      <UnsavedChangesDialog guard={unsavedGuard} />
     </div>
   );
 }

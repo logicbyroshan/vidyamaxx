@@ -49,7 +49,9 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 import { printHtmlViaIframe } from '../components/profile/types';
+import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { useTranslation } from '../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import {
   ACTIVE_STUDENT_SCHOLARSHIPS,
   downloadStoredDocument,
@@ -105,6 +107,7 @@ function StudentProfilePage() {
 
   const [isEditingStudent, setIsEditingStudent] = React.useState(false);
   const [studentFormData, setStudentFormData] = React.useState<StudentRecord | null>(null);
+  const [studentEditSnapshot, setStudentEditSnapshot] = React.useState<string | null>(null);
   const [copiedText, setCopiedText] = React.useState<string | null>(null);
   const avatarFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -191,9 +194,46 @@ function StudentProfilePage() {
   React.useEffect(() => {
     setIsEditingStudent(false);
     setStudentFormData(null);
+    setStudentEditSnapshot(null);
     setShowPromotePanel(false);
     void loadStudentData();
   }, [loadStudentData]);
+
+  const isPromoteDirty =
+    showPromotePanel &&
+    Boolean(
+      promoteForm.target_session_id ||
+        promoteForm.target_grade_class_id ||
+        promoteForm.target_section_id ||
+        promoteForm.new_roll_number.trim() ||
+        promoteForm.remarks.trim(),
+    );
+  const isStudentEditDirty =
+    isEditingStudent &&
+    Boolean(studentFormData) &&
+    studentEditSnapshot !== null &&
+    JSON.stringify(studentFormData) !== studentEditSnapshot;
+  const isStudentDirty = isStudentEditDirty || isPromoteDirty;
+
+  const resetStudentDirtyState = React.useCallback(() => {
+    setIsEditingStudent(false);
+    setStudentFormData(null);
+    setStudentEditSnapshot(null);
+    setShowPromotePanel(false);
+    setPromoteForm({
+      target_session_id: '',
+      target_grade_class_id: '',
+      target_section_id: '',
+      new_roll_number: '',
+      remarks: '',
+    });
+  }, []);
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: isStudentDirty,
+    enabled: !lifecycleBusy,
+    onDiscard: resetStudentDirtyState,
+  });
 
   const currentIndex = React.useMemo(
     () =>
@@ -337,10 +377,12 @@ function StudentProfilePage() {
 
   const handleStartEdit = () => {
     if (!activeStudent) return;
-    setStudentFormData({
+    const nextFormData: StudentRecord = {
       ...activeStudent,
       classSection: `${activeStudent.class || ''} (Sec ${activeStudent.section || 'A'})`,
-    });
+    };
+    setStudentFormData(nextFormData);
+    setStudentEditSnapshot(JSON.stringify(nextFormData));
     setActiveTab('overview');
     setIsEditingStudent(true);
   };
@@ -361,6 +403,7 @@ function StudentProfilePage() {
         await loadStudentData();
         setIsEditingStudent(false);
         setStudentFormData(null);
+        setStudentEditSnapshot(null);
         addNotification({
           title: isHindi ? 'प्रोफ़ाइल अपडेट हुई' : 'Student Profile Updated',
           description: isHindi
@@ -678,7 +721,9 @@ function StudentProfilePage() {
             variant="pills"
             items={tabItems}
             activeTabId={activeTab}
-            onTabChange={(id) => setActiveTab(id as typeof activeTab)}
+            onTabChange={(id) =>
+              unsavedGuard.confirmAction(() => setActiveTab(id as typeof activeTab))
+            }
           />
         </div>
 
@@ -694,7 +739,7 @@ function StudentProfilePage() {
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
-              <span className="text-[11px] font-mono font-bold px-1.5 text-slate-900 select-none leading-none">
+              <span className="text-[11px] font-mono font-bold px-1.5 text-slate-900 select-none">
                 {currentIndex + 1} / {students.length}
               </span>
               <button
@@ -714,10 +759,13 @@ function StudentProfilePage() {
               <VFButton
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setIsEditingStudent(false);
-                  setStudentFormData(null);
-                }}
+                onClick={() =>
+                  unsavedGuard.confirmAction(() => {
+                    setIsEditingStudent(false);
+                    setStudentFormData(null);
+                    setStudentEditSnapshot(null);
+                  })
+                }
               >
                 {t('action.cancel')}
               </VFButton>
@@ -765,7 +813,7 @@ function StudentProfilePage() {
                 <button
                   type="button"
                   onClick={() => avatarFileInputRef.current?.click()}
-                  className="mt-1.5 w-full h-6 rounded-[4px] border border-slate-900 bg-slate-800 text-[10px] font-bold text-white hover:bg-slate-950 flex items-center justify-center gap-1 cursor-pointer"
+                  className="mt-1.5 w-full h-6 rounded-[4px] border border-cyan-950/70 bg-secondary text-[10px] font-bold text-white hover:bg-cyan-900 flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Camera className="h-3 w-3" />
                   {isHindi ? 'फ़ोटो बदलें' : 'Change Photo'}
@@ -1148,7 +1196,22 @@ function StudentProfilePage() {
                             size="sm"
                             variant="outline"
                             leftIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
-                            onClick={() => setShowPromotePanel((v) => !v)}
+                            onClick={() => {
+                              if (showPromotePanel) {
+                                unsavedGuard.confirmAction(() => {
+                                  setShowPromotePanel(false);
+                                  setPromoteForm({
+                                    target_session_id: '',
+                                    target_grade_class_id: '',
+                                    target_section_id: '',
+                                    new_roll_number: '',
+                                    remarks: '',
+                                  });
+                                });
+                              } else {
+                                setShowPromotePanel(true);
+                              }
+                            }}
                           >
                             {isHindi ? 'पदोन्नत करें' : 'Promote Session'}
                           </VFButton>
@@ -1237,7 +1300,22 @@ function StudentProfilePage() {
                             className="text-xs"
                           />
                           <div className="flex justify-end gap-1.5">
-                            <VFButton size="sm" variant="outline" onClick={() => setShowPromotePanel(false)}>
+                            <VFButton
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                unsavedGuard.confirmAction(() => {
+                                  setShowPromotePanel(false);
+                                  setPromoteForm({
+                                    target_session_id: '',
+                                    target_grade_class_id: '',
+                                    target_section_id: '',
+                                    new_roll_number: '',
+                                    remarks: '',
+                                  });
+                                })
+                              }
+                            >
                               {isHindi ? 'रद्द करें' : 'Cancel'}
                             </VFButton>
                             <VFButton
@@ -1696,6 +1774,8 @@ function StudentProfilePage() {
         isLoading={lifecycleBusy}
         onConfirm={handleLifecycleConfirm}
       />
+
+      <UnsavedChangesDialog guard={unsavedGuard} />
     </VFPageContainer>
   );
 }

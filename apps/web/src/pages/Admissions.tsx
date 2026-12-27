@@ -56,6 +56,8 @@ import {
 } from '../lib/actionModal';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import {
   type AdmissionFieldConfig,
   useAdmissionsDocumentsConfig,
@@ -249,6 +251,7 @@ function AdmissionsWorkspace({
 
   // Unified dynamic form values + photo + checked documents
   const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [initialFormValues, setInitialFormValues] = useState<Record<string, string>>({});
   const [photoPreview, setPhotoPreview] = useState<string>('');
   const [checkedDocs, setCheckedDocs] = useState<string[]>([]);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -301,6 +304,35 @@ function AdmissionsWorkspace({
     setConvertingEnquiryId(null);
     setFormError(null);
     setActionError(null);
+  };
+
+  const isCreateFormModified = useMemo(() => {
+    const keys = new Set([...Object.keys(initialFormValues), ...Object.keys(formValues)]);
+    for (const k of keys) {
+      if ((formValues[k] ?? '').trim() !== (initialFormValues[k] ?? '').trim()) return true;
+    }
+    return false;
+  }, [formValues, initialFormValues]);
+
+  const isCreateDirty =
+    drawerMode === 'create' && (isCreateFormModified || Boolean(photoPreview) || checkedDocs.length > 0);
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: isCreateDirty,
+    onDiscard: () => {
+      setFormValues({});
+      setInitialFormValues({});
+      setPhotoPreview('');
+      setCheckedDocs([]);
+    },
+  });
+
+  const requestCloseDrawer = () => {
+    if (drawerMode === 'create') {
+      unsavedGuard.confirmAction(closeDrawer);
+      return;
+    }
+    closeDrawer();
   };
 
   const createMutation = useMutation({
@@ -452,7 +484,7 @@ function AdmissionsWorkspace({
       gradesQuery.data?.find((g) => g.name === seed?.applied_grade_label)?.id ||
       gradesQuery.data?.[0]?.id ||
       '';
-    setFormValues({
+    const initialValues: Record<string, string> = {
       academic_session: defaultSession,
       applied_class: matchedClassId,
       applied_grade_label: seed?.applied_grade_label || '',
@@ -468,7 +500,9 @@ function AdmissionsWorkspace({
       category_quota: 'General',
       primary_guardian_relation: 'father',
       source: 'Walk-In',
-    });
+    };
+    setFormValues(initialValues);
+    setInitialFormValues(initialValues);
     setPhotoPreview('');
     setCheckedDocs([]);
     setDrawerMode('create');
@@ -1404,7 +1438,7 @@ function AdmissionsWorkspace({
       {/* SINGLE REUSED DRAWER (Switches smoothly between Create / Configure / Detail / Share — NEVER stacked!) */}
       <VFDrawer
         isOpen={drawerMode !== null}
-        onClose={closeDrawer}
+        onClose={requestCloseDrawer}
         title={drawerTitle}
         description={drawerDescription}
         className="max-w-2xl"
@@ -1486,7 +1520,7 @@ function AdmissionsWorkspace({
             </div>
           ) : drawerMode === 'create' ? (
             <div className="flex items-center justify-end gap-2 w-full">
-              <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={closeDrawer}>
+              <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={requestCloseDrawer}>
                 {t('Cancel', 'रद्द करें')}
               </VFButton>
               <VFButton
@@ -2111,6 +2145,7 @@ function AdmissionsWorkspace({
           }
         }}
       />
+      <UnsavedChangesDialog guard={unsavedGuard} />
     </VFPageContainer>
   );
 }

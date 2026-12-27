@@ -471,22 +471,22 @@ function CircularsBoard({
               >
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <VFBadge variant="outline" className="font-mono text-[11px] px-2 py-0.5 h-5 rounded-[3px]">
+                    <VFBadge variant="outline" className="font-mono text-[11px] px-2 py-0.5 min-h-[22px] rounded-[3px]">
                       {n.circular_number}
                     </VFBadge>
                     <VFBadge
                       variant={audienceBadgeVariant(n.audience)}
-                      className="text-[11px] px-2 py-0.5 h-5 rounded-[3px]"
+                      className="text-[11px] px-2 py-0.5 min-h-[22px] rounded-[3px]"
                     >
                       {n.audience}
                     </VFBadge>
-                    <VFBadge variant="default" className="text-[11px] px-2 py-0.5 h-5 rounded-[3px]">
+                    <VFBadge variant="default" className="text-[11px] px-2 py-0.5 min-h-[22px] rounded-[3px]">
                       {n.channel}
                     </VFBadge>
                   </div>
                   <VFBadge
                     variant={statusBadgeVariant(n.status)}
-                    className="text-[11px] px-2 py-0.5 h-5 rounded-[3px]"
+                    className="text-[11px] px-2 py-0.5 min-h-[22px] rounded-[3px]"
                   >
                     {n.status}
                   </VFBadge>

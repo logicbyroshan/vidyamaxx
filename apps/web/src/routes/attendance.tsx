@@ -60,9 +60,13 @@ import {
   Download,
   Clock,
   CalendarOff,
+  RotateCcw,
+  Send,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
 
@@ -193,6 +197,35 @@ type RosterRow = {
   latest_correction_reason?: string;
 };
 
+interface AttendanceSubmissionSummary {
+  id?: string;
+  is_submitted: boolean;
+  status?: string;
+  submitted_at: string;
+  submitted_by_name: string;
+  total_students: number;
+  present_count: number;
+  absent_count: number;
+  late_count: number;
+  half_day_count: number;
+  leave_count: number;
+  in_app_sent_count: number;
+  whatsapp_sent_count: number;
+  blocked_count: number;
+  notifications_dispatched_at: string | null;
+}
+
+interface SubmitAttendanceResponse {
+  success: boolean;
+  submission: AttendanceSubmissionSummary;
+  notification_summary: {
+    in_app_sent: number;
+    whatsapp_sent: number;
+    blocked: number;
+    recipients_targeted: number;
+  };
+}
+
 type StudentAttendanceRecord = {
   id: string;
   admNo: string;
@@ -202,11 +235,13 @@ type StudentAttendanceRecord = {
   rawStatus: SavedStatus | null;
   status: AttendanceStatus;
   punchTime: string;
+  remarks: string;
   canMark: boolean;
   onLeave: boolean;
   leaveType: string | null;
   correctionCount: number;
   latestCorrectionReason: string;
+  isDraftDirty?: boolean;
 };
 
 type DayActivityBox = {
@@ -335,16 +370,14 @@ function AttendancePage() {
   const [classFilter, setClassFilter] = React.useState('');
   const [selectedDate, setSelectedDate] = React.useState(localDateString);
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [draftMarks, setDraftMarks] = React.useState<Record<string, SavedStatus>>({});
   const [isSavingBulk, setIsSavingBulk] = React.useState(false);
+  const [isSubmitDialogOpen, setIsSubmitDialogOpen] = React.useState(false);
+  const [submitCorrectionReason, setSubmitCorrectionReason] = React.useState('');
   const [statusBanner, setStatusBanner] = React.useState<{ type: 'saved' | 'error'; message: string } | null>(null);
   const [confirmAction, setConfirmAction] = React.useState<
     { type: 'markAll' } | { type: 'leave'; id: string; name: string; decision: 'Approved' | 'Rejected' } | null
   >(null);
-  const [pendingCorrection, setPendingCorrection] = React.useState<{
-    student: StudentAttendanceRecord;
-    newStatus: SavedStatus;
-    reason: string;
-  } | null>(null);
 
   // Staff Absence Report Filters
   const [absenceStart, setAbsenceStart] = React.useState('');
@@ -375,6 +408,7 @@ function AttendancePage() {
           classes: string[];
           class_section: string | null;
           active_leaves?: AttendanceLeave[];
+          submission?: AttendanceSubmissionSummary | null;
         }>('/attendance/roster/', {
           signal,
           params: { date: selectedDate, class_section: classFilter || undefined },
@@ -418,7 +452,8 @@ function AttendancePage() {
   });
 
   const selectedClass = roster.data?.class_section ?? '';
-  const studentRoster: StudentAttendanceRecord[] = React.useMemo(
+  const submission = roster.data?.submission ?? null;
+  const baseRoster: StudentAttendanceRecord[] = React.useMemo(
     () =>
       (roster.data?.results ?? []).map((row) => {
         const normalized = normalizeSavedStatus(row.status);
@@ -431,6 +466,7 @@ function AttendancePage() {
           rawStatus: normalized,
           status: normalized ? attendanceStatuses[normalized] : 'Unmarked',
           punchTime: row.check_in_time,
+          remarks: row.remarks ?? '',
           canMark: row.can_mark,
           onLeave: Boolean(row.on_leave),
           leaveType: row.leave_type ?? null,
@@ -439,6 +475,40 @@ function AttendancePage() {
         };
       }),
     [roster.data]
+  );
+
+  const dirtyEntries = React.useMemo(() => {
+    const out: Record<string, SavedStatus> = {};
+    for (const s of baseRoster) {
+      const draft = draftMarks[s.id];
+      if (draft && draft !== s.rawStatus) {
+        out[s.id] = draft;
+      }
+    }
+    return out;
+  }, [baseRoster, draftMarks]);
+
+  const dirtyCount = React.useMemo(() => Object.keys(dirtyEntries).length, [dirtyEntries]);
+  const hasExistingSavedChanges = React.useMemo(
+    () =>
+      baseRoster.some((s) => {
+        const draft = dirtyEntries[s.id];
+        return Boolean(draft && s.rawStatus !== null && draft !== s.rawStatus);
+      }),
+    [baseRoster, dirtyEntries]
+  );
+
+  const studentRoster: StudentAttendanceRecord[] = React.useMemo(
+    () =>
+      baseRoster.map((s) => {
+        const effectiveRaw = dirtyEntries[s.id] ?? s.rawStatus;
+        return {
+          ...s,
+          status: effectiveRaw ? attendanceStatuses[effectiveRaw] : 'Unmarked',
+          isDraftDirty: Boolean(dirtyEntries[s.id]),
+        };
+      }),
+    [baseRoster, dirtyEntries]
   );
   const isLoadingRoster = roster.isPending;
 
@@ -515,7 +585,7 @@ function AttendancePage() {
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isDrawerOpen || confirmAction || pendingCorrection) return;
+      if (!isDrawerOpen || confirmAction || isSubmitDialogOpen) return;
       const tag = (document.activeElement?.tagName || '').toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowLeft') handlePrevStudent();
@@ -523,64 +593,130 @@ function AttendancePage() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isDrawerOpen, confirmAction, pendingCorrection, handlePrevStudent, handleNextStudent]);
+  }, [isDrawerOpen, confirmAction, isSubmitDialogOpen, handlePrevStudent, handleNextStudent]);
 
-  const saveAttendance = async (
-    students: StudentAttendanceRecord[],
-    state: SavedStatus,
-    correctionReason?: string
-  ) => {
-    if (isSavingBulk || students.length === 0 || !selectedClass) return;
-    setIsSavingBulk(true);
-    setStatusBanner(null);
-    try {
-      await apiClient.post(API_ENDPOINTS.ATTENDANCE.MARK_BULK, {
-        attendance_date: selectedDate,
-        class_section_label: selectedClass,
-        correction_reason: correctionReason?.trim() || undefined,
-        entries: students.map((student) => ({
+  const handleSubmitAttendance = React.useCallback(async (correctionReasonOverride?: string): Promise<boolean> => {
+    const entries = baseRoster
+      .filter((student) => student.canMark && (dirtyEntries[student.id] ?? student.rawStatus) !== null)
+      .map((student) => {
+        const effectiveStatus = (dirtyEntries[student.id] ?? student.rawStatus)!;
+        return {
           admission_number: student.admNo,
           student_name: student.name,
           roll_number: student.rollNo,
-          status: state,
+          status: effectiveStatus,
           check_in_time:
-            state === 'absent' || state === 'medical_leave'
+            effectiveStatus === 'absent' || effectiveStatus === 'medical_leave'
               ? ''
               : student.punchTime || '07:50 AM',
-        })),
+          remarks: student.remarks || '',
+        };
       });
+
+    if (isSavingBulk || entries.length === 0 || !selectedClass) return false;
+    setIsSavingBulk(true);
+    setStatusBanner(null);
+    try {
+      const reason = (correctionReasonOverride ?? submitCorrectionReason).trim();
+      const res = await apiClient.post<SubmitAttendanceResponse>(API_ENDPOINTS.ATTENDANCE.SUBMIT, {
+        attendance_date: selectedDate,
+        class_section_label: selectedClass,
+        ...(reason ? { correction_reason: reason } : {}),
+        notify_channels: ['in_app', 'whatsapp'],
+        notify_statuses: ['absent'],
+        entries,
+      });
+      const ns = res.data.notification_summary ?? {
+        in_app_sent: 0,
+        whatsapp_sent: 0,
+        blocked: 0,
+        recipients_targeted: 0,
+      };
+      setDraftMarks({});
+      setSubmitCorrectionReason('');
+      setIsSubmitDialogOpen(false);
       await client.invalidateQueries({ queryKey: key });
       setStatusBanner({
         type: 'saved',
-        message: isHindi ? 'उपस्थिति सहेजी गई।' : 'Attendance saved.',
+        message: isHindi
+          ? `${selectedClass} (${selectedDate}) की उपस्थिति सबमिट हो गई। अभिभावक अलर्ट — In-App: ${ns.in_app_sent} · WhatsApp: ${ns.whatsapp_sent} · अवरुद्ध: ${ns.blocked}`
+          : `Attendance submitted for ${selectedClass} (${selectedDate}). Parent alerts — In-App: ${ns.in_app_sent} · WhatsApp: ${ns.whatsapp_sent} · Blocked: ${ns.blocked}`,
       });
-    } catch {
+      return true;
+    } catch (err) {
       setStatusBanner({
         type: 'error',
-        message: isHindi ? 'उपस्थिति सहेजी नहीं जा सकी।' : 'Could not save attendance.',
+        message:
+          err instanceof Error
+            ? err.message
+            : isHindi
+            ? 'उपस्थिति सबमिट नहीं की जा सकी।'
+            : 'Could not submit attendance.',
       });
+      return false;
     } finally {
-      setConfirmAction(null);
-      setPendingCorrection(null);
       setIsSavingBulk(false);
     }
-  };
+  }, [
+    baseRoster,
+    client,
+    dirtyEntries,
+    isHindi,
+    isSavingBulk,
+    key,
+    selectedClass,
+    selectedDate,
+    submitCorrectionReason,
+  ]);
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: dirtyCount > 0,
+    title: isHindi ? 'सबमिट किए बिना बाहर जाएँ?' : 'Leave Without Submitting Attendance?',
+    description: isHindi
+      ? `आपने ${dirtyCount} छात्र की उपस्थिति ड्राफ़्ट में चिह्नित की है। बिना सबमिट किए बाहर जाने पर यह बदलाव सहेजे या पुष्ट नहीं किए जाएँगे और अभिभावकों को अलर्ट नहीं भेजा जाएगा।`
+      : `You have ${dirtyCount} marked attendance change${dirtyCount > 1 ? 's' : ''} in draft. Leaving without submitting means these marks will NOT be saved or confirmed, and absent parent alerts will not be sent.`,
+    onDiscard: () => setDraftMarks({}),
+    onSaveAndLeave: () => handleSubmitAttendance(),
+  });
+
+  const handleSetActiveView = React.useCallback(
+    (view: AttendanceView) => {
+      unsavedGuard.confirmAction(() => setActiveView(view));
+    },
+    [unsavedGuard, setActiveView]
+  );
 
   const handleStatusToggle = (id: string, state: SavedStatus) => {
-    const target = studentRoster.find((student) => student.id === id && student.canMark);
+    const target = baseRoster.find((student) => student.id === id && student.canMark);
     if (!target) return;
-    if (target.rawStatus === state) return;
-    // Prompt optional correction reason when modifying an already-marked student
-    if (target.rawStatus !== null) {
-      setPendingCorrection({ student: target, newStatus: state, reason: '' });
-      return;
-    }
-    void saveAttendance([target], state);
+    setStatusBanner(null);
+    setDraftMarks((prev) => {
+      const next = { ...prev };
+      if (state === target.rawStatus) {
+        delete next[id];
+      } else {
+        next[id] = state;
+      }
+      return next;
+    });
   };
 
   const handleMarkAllPresent = () => {
-    const eligible = studentRoster.filter((student) => student.canMark && student.status !== 'Leave');
-    void saveAttendance(eligible, 'present');
+    setStatusBanner(null);
+    setDraftMarks((prev) => {
+      const next = { ...prev };
+      for (const student of baseRoster) {
+        const effectiveRaw = prev[student.id] ?? student.rawStatus;
+        if (!student.canMark || effectiveRaw === 'medical_leave') continue;
+        if (student.rawStatus === 'present') {
+          delete next[student.id];
+        } else {
+          next[student.id] = 'present';
+        }
+      }
+      return next;
+    });
+    setConfirmAction(null);
   };
 
   const saveLeaveDecision = async (id: string, decision: 'Approved' | 'Rejected') => {
@@ -889,7 +1025,7 @@ function AttendancePage() {
       accessorKey: 'name',
       cell: (r: StudentAttendanceRecord) => (
         <div className="min-w-0 space-y-0.5">
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               onClick={() => openStudentDrawer(r)}
@@ -898,14 +1034,6 @@ function AttendancePage() {
             >
               {r.name}
             </button>
-            {r.onLeave && (
-              <VFBadge
-                variant="outline"
-                className="rounded-[3px] px-1.5 py-0 text-[10px] font-bold border-indigo-300 bg-indigo-50 text-indigo-700 uppercase"
-              >
-                {isHindi ? 'छुट्टी पर' : 'ON LEAVE'}
-              </VFBadge>
-            )}
           </div>
           {r.correctionCount > 0 && (
             <span
@@ -1109,7 +1237,7 @@ function AttendancePage() {
             className: s.class,
             status: s.status,
           }))}
-          onNavigateView={setActiveView}
+          onNavigateView={handleSetActiveView}
           isAdminOrExec={isAdminOrExec}
         />
       ) : activeView === 'staff' && isAdminOrExec ? (
@@ -1123,10 +1251,12 @@ function AttendancePage() {
       ) : activeView === 'notifications' ? (
         <ParentNotificationsView
           selectedDate={selectedDate}
+          classSectionLabel={selectedClass}
           absentStudents={studentRoster
             .filter((s) => s.status === 'Absent')
             .map((s) => ({
               id: s.id,
+              admNo: s.admNo,
               name: s.name,
               rollNo: s.rollNo,
               className: s.class,
@@ -1394,11 +1524,15 @@ function AttendancePage() {
                   value={selectedDate}
                   disabled={isSavingBulk}
                   onChange={(e) => {
-                    if (!e.target.value) return;
-                    setSelectedDate(e.target.value);
-                    setStatusBanner(null);
-                    setIsDrawerOpen(false);
-                    setSelectedStudentIndex(null);
+                    const nextDate = e.target.value;
+                    if (!nextDate || nextDate === selectedDate) return;
+                    unsavedGuard.confirmAction(() => {
+                      setSelectedDate(nextDate);
+                      setDraftMarks({});
+                      setStatusBanner(null);
+                      setIsDrawerOpen(false);
+                      setSelectedStudentIndex(null);
+                    });
                   }}
                 />
               </div>
@@ -1414,10 +1548,15 @@ function AttendancePage() {
                   disabled={isSavingBulk || !roster.data?.classes.length}
                   options={(roster.data?.classes ?? []).map((label) => ({ value: label, label }))}
                   onChange={(event) => {
-                    setClassFilter(String(event.target.value));
-                    setStatusBanner(null);
-                    setIsDrawerOpen(false);
-                    setSelectedStudentIndex(null);
+                    const nextClass = String(event.target.value);
+                    if (nextClass === selectedClass) return;
+                    unsavedGuard.confirmAction(() => {
+                      setClassFilter(nextClass);
+                      setDraftMarks({});
+                      setStatusBanner(null);
+                      setIsDrawerOpen(false);
+                      setSelectedStudentIndex(null);
+                    });
                   }}
                 />
               </div>
@@ -1440,16 +1579,108 @@ function AttendancePage() {
               <VFButton
                 type="button"
                 size="sm"
-                variant="success"
+                variant="outline"
                 className="h-8 rounded-[4px]"
                 disabled={!studentRoster.some((student) => student.canMark && student.status !== 'Leave') || isSavingBulk}
                 onClick={() => setConfirmAction({ type: 'markAll' })}
-                leftIcon={<CheckSquare className="h-3.5 w-3.5" />}
+                leftIcon={<CheckSquare className="h-3.5 w-3.5 text-emerald-700" />}
               >
                 {t('attendance.markAll')}
               </VFButton>
+              {dirtyCount > 0 && (
+                <VFButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px]"
+                  disabled={isSavingBulk}
+                  onClick={() => setDraftMarks({})}
+                  leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                >
+                  {isHindi ? 'ड्राफ़्ट रद्द करें' : 'Discard Draft'}
+                </VFButton>
+              )}
+              <VFButton
+                type="button"
+                size="sm"
+                variant="primary"
+                className="h-8 rounded-[4px]"
+                disabled={
+                  isSavingBulk ||
+                  !selectedClass ||
+                  (dirtyCount === 0 &&
+                    !(
+                      studentRoster.some((s) => s.canMark && s.status !== 'Unmarked') &&
+                      !submission?.is_submitted
+                    ))
+                }
+                isLoading={isSavingBulk}
+                onClick={() => {
+                  setSubmitCorrectionReason('');
+                  setIsSubmitDialogOpen(true);
+                }}
+                leftIcon={<Send className="h-3.5 w-3.5" />}
+              >
+                {isHindi ? 'उपस्थिति सबमिट करें' : 'Submit Attendance'}
+                {dirtyCount > 0 && (
+                  <span className="ml-1 inline-flex items-center justify-center rounded-[3px] bg-white/20 px-1.5 py-0.5 text-[10px] font-mono font-bold leading-none">
+                    {dirtyCount}
+                  </span>
+                )}
+              </VFButton>
             </div>
           </VFPageToolbar>
+
+          {/* Draft Unsubmitted Strip */}
+          {dirtyCount > 0 && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-[4px] border border-amber-300 bg-amber-50 text-xs font-medium text-amber-900"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                <span className="truncate">
+                  {isHindi
+                    ? `${dirtyCount} असबमिट बदलाव ड्राफ़्ट में हैं — सहेजने और अनुपस्थित छात्रों के अभिभावकों को अलर्ट भेजने के लिए "उपस्थिति सबमिट करें" पर क्लिक करें।`
+                    : `${dirtyCount} unsaved change${dirtyCount > 1 ? 's' : ''} in draft — click "Submit Attendance" to confirm and alert parents of absent students.`}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Persistent Submitted Status Strip */}
+          {submission?.is_submitted && dirtyCount === 0 && !statusBanner && (
+            <div
+              role="status"
+              className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-[4px] border border-emerald-300 bg-emerald-50/90 text-xs text-emerald-900 flex-wrap"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                <span className="font-bold">
+                  {isHindi ? 'रजिस्टर सबमिट हो चुका है' : 'Register Submitted'}
+                </span>
+                <span className="text-emerald-800/90 truncate">
+                  {submission.submitted_by_name ? `${submission.submitted_by_name} · ` : ''}
+                  {submission.submitted_at
+                    ? new Date(submission.submitted_at).toLocaleString(isHindi ? 'hi-IN' : 'en-IN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })
+                    : ''}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-emerald-800 shrink-0">
+                <span>In-App: {submission.in_app_sent_count ?? 0}</span>
+                <span aria-hidden="true">·</span>
+                <span>WhatsApp: {submission.whatsapp_sent_count ?? 0}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {isHindi ? 'अवरुद्ध' : 'Blocked'}: {submission.blocked_count ?? 0}
+                </span>
+              </div>
+            </div>
+          )}
 
           {roster.isError && (
             <div role="alert" className="flex shrink-0 items-center justify-between gap-2 rounded-[4px] border border-border bg-card p-3 text-sm">
@@ -2050,62 +2281,74 @@ function AttendancePage() {
         )}
       </VFDrawer>
 
-      {/* Optional Correction Reason Dialog when changing an already-marked student */}
+      {/* Submit Attendance Confirmation Dialog */}
       <VFDialog
-        isOpen={Boolean(pendingCorrection)}
+        isOpen={isSubmitDialogOpen}
         onClose={() => {
-          if (!isSavingBulk) setPendingCorrection(null);
+          if (!isSavingBulk) setIsSubmitDialogOpen(false);
         }}
-        title={isHindi ? 'उपस्थिति सुधार दर्ज करें' : 'Update Marked Attendance'}
-        description={
-          pendingCorrection
-            ? `${pendingCorrection.student.name} (${selectedDate}): ${statusLabel(pendingCorrection.student.status)} → ${statusLabel(pendingCorrection.newStatus)}`
-            : ''
-        }
+        title={isHindi ? 'उपस्थिति सबमिट करें?' : 'Submit Class Attendance?'}
+        description={`${selectedClass} · ${selectedDate}`}
         className="max-w-md"
         footerActions={
-          <>
+          <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
               variant="outline"
               size="sm"
               className="rounded-[4px]"
               disabled={isSavingBulk}
-              onClick={() => setPendingCorrection(null)}
+              onClick={() => setIsSubmitDialogOpen(false)}
             >
               {t('action.cancel')}
             </VFButton>
             <VFButton
+              variant="primary"
               size="sm"
               className="rounded-[4px]"
               isLoading={isSavingBulk}
-              onClick={() => {
-                if (!pendingCorrection) return;
-                void saveAttendance(
-                  [pendingCorrection.student],
-                  pendingCorrection.newStatus,
-                  pendingCorrection.reason
-                );
-              }}
+              leftIcon={<Send className="h-3.5 w-3.5" />}
+              onClick={() => void handleSubmitAttendance(submitCorrectionReason)}
             >
-              {t('attendance.saveRecord')}
+              {isHindi ? 'पुष्टि व सबमिट करें' : 'Confirm & Submit'}
             </VFButton>
-          </>
+          </div>
         }
       >
-        <div className="space-y-2">
-          <VFInput
-            label={isHindi ? 'सुधार का कारण (वैकल्पिक)' : 'Correction Reason (Optional)'}
-            placeholder={
-              isHindi
-                ? 'उदा. देर से बस आने की पुष्टि हुई...'
-                : 'e.g. Late bus arrival verified...'
-            }
-            maxLength={255}
-            value={pendingCorrection?.reason ?? ''}
-            onChange={(e) =>
-              setPendingCorrection((prev) => (prev ? { ...prev, reason: e.target.value } : null))
-            }
-          />
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-[4px] border border-emerald-200 bg-emerald-50 px-2.5 py-2">
+              <div className="text-[11px] font-bold text-emerald-800">{t('attendance.present')}</div>
+              <div className="text-lg font-mono font-black text-emerald-900">{presentCount}</div>
+            </div>
+            <div className="rounded-[4px] border border-rose-200 bg-rose-50 px-2.5 py-2">
+              <div className="text-[11px] font-bold text-rose-800">{t('attendance.absent')}</div>
+              <div className="text-lg font-mono font-black text-rose-900">{absentCount}</div>
+            </div>
+            <div className="rounded-[4px] border border-indigo-200 bg-indigo-50 px-2.5 py-2">
+              <div className="text-[11px] font-bold text-indigo-800">{isHindi ? 'अवकाश' : 'On Leave'}</div>
+              <div className="text-lg font-mono font-black text-indigo-900">{onLeaveCount}</div>
+            </div>
+          </div>
+
+          <div className="rounded-[4px] border border-cyan-300 bg-cyan-50/70 px-3 py-2 text-xs text-cyan-950 leading-relaxed">
+            {isHindi
+              ? 'सबमिट करने पर अनुपस्थित छात्रों के लिंक अभिभावकों को स्वतः In-App और WhatsApp अलर्ट भेजे जाएँगे (सहमति-आधारित)।'
+              : 'Submitting will automatically trigger consent-gated In-App & WhatsApp alerts to linked parents of absent students.'}
+          </div>
+
+          {hasExistingSavedChanges && (
+            <VFInput
+              label={isHindi ? 'सुधार का कारण (वैकल्पिक)' : 'Correction Reason (Optional)'}
+              placeholder={
+                isHindi
+                  ? 'उदा. देर से बस आने की पुष्टि हुई...'
+                  : 'e.g. Late bus arrival verified...'
+              }
+              maxLength={255}
+              value={submitCorrectionReason}
+              onChange={(e) => setSubmitCorrectionReason(e.target.value)}
+            />
+          )}
         </div>
       </VFDialog>
 
@@ -2119,7 +2362,7 @@ function AttendancePage() {
         title={
           confirmAction?.type === 'markAll'
             ? isHindi
-              ? 'सभी को उपस्थित दर्ज करें?'
+              ? 'सभी को उपस्थित ड्राफ़्ट करें?'
               : 'Mark eligible students present?'
             : isHindi
             ? 'अवकाश निर्णय की पुष्टि करें?'
@@ -2128,8 +2371,8 @@ function AttendancePage() {
         description={
           confirmAction?.type === 'markAll'
             ? isHindi
-              ? `${selectedClass} (${selectedDate}) के पात्र छात्रों को उपस्थित दर्ज किया जाएगा। अवकाश दर्ज छात्र अपरिवर्तित रहेंगे।`
-              : `This will mark eligible students in ${selectedClass} as present for ${selectedDate}. Existing leave marks remain unchanged.`
+              ? `${selectedClass} (${selectedDate}) के पात्र छात्रों को ड्राफ़्ट में उपस्थित चिह्नित किया जाएगा। सहेजने के लिए "उपस्थिति सबमिट करें" पर क्लिक करें।`
+              : `Eligible students in ${selectedClass} will be marked Present in draft for ${selectedDate}. Existing leave marks stay unchanged. Click "Submit Attendance" to save.`
             : confirmAction?.type === 'leave'
             ? `${confirmAction.name} · ${
                 isHindi
@@ -2149,6 +2392,10 @@ function AttendancePage() {
       />
       </>
       )}
+      <UnsavedChangesDialog
+        guard={unsavedGuard}
+        saveLabel={isHindi ? 'सबमिट कर जाएँ' : 'Submit & Leave'}
+      />
     </VFPageContainer>
   );
 }

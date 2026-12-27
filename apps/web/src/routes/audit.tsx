@@ -240,7 +240,7 @@ function AuditLogPage() {
               size="sm"
               variant="outline"
               className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-400" />}
+              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-700" />}
             >
               {isHindi ? 'सुरक्षा व अनुमतियां ↗' : 'Security & Roles ↗'}
             </VFButton>

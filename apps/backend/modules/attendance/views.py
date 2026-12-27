@@ -25,13 +25,23 @@ from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from modules.hr.models import StaffProfile
 from modules.students.models import Student
-from .models import AttendanceCorrectionLog, LeaveApplication, StudentAttendanceRecord
+from .models import (
+    AttendanceCorrectionLog,
+    AttendanceSubmission,
+    LeaveApplication,
+    StudentAttendanceRecord,
+)
 from .selectors import (
     attendance_students,
     build_staff_absence_report,
     records_for_students,
 )
-from .services import decide_leave_application, mark_bulk_student_attendance
+from .services import (
+    decide_leave_application,
+    mark_bulk_student_attendance,
+    notify_parents_for_attendance,
+    submit_class_attendance,
+)
 
 
 class StudentAttendanceRecordSerializer(serializers.ModelSerializer):
@@ -70,6 +80,88 @@ class BulkAttendanceMarkSerializer(serializers.Serializer):
         max_length=255, required=False, allow_blank=True, default="Register update"
     )
     entries = BulkAttendanceEntrySerializer(many=True, allow_empty=False)
+
+
+class AttendanceSubmissionSerializer(serializers.ModelSerializer):
+    is_submitted = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AttendanceSubmission
+        fields = [
+            "id",
+            "is_submitted",
+            "status",
+            "academic_session",
+            "class_section_label",
+            "attendance_date",
+            "submitted_at",
+            "submitted_by_id",
+            "submitted_by_name",
+            "total_students",
+            "present_count",
+            "absent_count",
+            "late_count",
+            "half_day_count",
+            "leave_count",
+            "in_app_sent_count",
+            "whatsapp_sent_count",
+            "blocked_count",
+            "notifications_dispatched_at",
+        ]
+        read_only_fields = fields
+
+    def get_is_submitted(self, obj) -> bool:
+        return True
+
+
+class AttendanceSubmitSerializer(serializers.Serializer):
+    attendance_date = serializers.DateField(default=timezone.localdate)
+    class_section_label = serializers.CharField(max_length=40, default="10-A")
+    academic_session = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+    correction_reason = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default="Register submitted"
+    )
+    notify_channels = serializers.ListField(
+        child=serializers.ChoiceField(choices=["in_app", "whatsapp", "sms", "email", "push"]),
+        required=False,
+        allow_null=True,
+    )
+    notify_statuses = serializers.ListField(
+        child=serializers.ChoiceField(choices=StudentAttendanceRecord.Status.choices),
+        required=False,
+        allow_null=True,
+    )
+    entries = BulkAttendanceEntrySerializer(many=True, allow_empty=False)
+
+
+class AttendanceNotifyParentsSerializer(serializers.Serializer):
+    attendance_date = serializers.DateField(required=False, allow_null=True)
+    class_section_label = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+    channel = serializers.ChoiceField(choices=["in_app", "whatsapp", "sms"])
+    student_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        required=False,
+        allow_empty=True,
+    )
+    admission_numbers = serializers.ListField(
+        child=serializers.CharField(max_length=50),
+        required=False,
+        allow_empty=True,
+    )
+    title = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+    message_body = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        student_ids = attrs.get("student_ids") or []
+        admission_numbers = [
+            str(num).strip() for num in (attrs.get("admission_numbers") or []) if str(num).strip()
+        ]
+        attrs["admission_numbers"] = admission_numbers
+        if not student_ids and not admission_numbers:
+            raise serializers.ValidationError(
+                "Provide at least one student_id or admission_number."
+            )
+        return attrs
 
 
 class AttendanceCorrectionLogSerializer(serializers.ModelSerializer):
@@ -243,10 +335,22 @@ class AttendanceRosterView(APIView):
                 "correction_count": c_meta["count"] if c_meta else 0,
                 "latest_correction_reason": c_meta["latest_reason"] if c_meta else "",
             })
+        submission_obj = None
+        if selected_class:
+            submission_obj = (
+                AttendanceSubmission.objects.for_school(request.school.id)
+                .for_branch(branch_id)
+                .filter(class_section_label__iexact=selected_class, attendance_date=day)
+                .order_by("-submitted_at")
+                .first()
+            )
         return Response({
             "classes": classes,
             "class_section": selected_class,
             "active_leaves": LeaveApplicationSerializer(active_leaves_qs, many=True).data,
+            "submission": (
+                AttendanceSubmissionSerializer(submission_obj).data if submission_obj else None
+            ),
             "results": rows,
         })
 
@@ -594,6 +698,33 @@ class StaffAbsenceReportView(APIView):
         return Response({"success": True, "data": report, **report})
 
 
+def _enforce_attendance_write_scope(request, class_section_label: str, entries: list[dict]) -> None:
+    scoped = not request_has_role(
+        request,
+        UserType.SCHOOL_ADMIN,
+        UserType.PLATFORM_ADMIN,
+        UserType.PLATFORM_EXECUTIVE,
+    ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE)
+    writable = attendance_students(request, "create") if scoped else None
+    if writable is not None and not writable.exists():
+        raise PermissionDenied("Attendance can only be marked for students in your assigned scope.")
+    if writable is not None:
+        requested = {entry["admission_number"] for entry in entries}
+        candidates = writable.filter(admission_number__in=requested)
+        labels = {
+            number: (label.strip().casefold().removeprefix("class "), f"{grade}-{section}".casefold())
+            for number, label, grade, section in candidates.values_list(
+                "admission_number", "class_section_label", "current_grade_class__numeric_grade",
+                "current_section__name",
+            )
+        }
+        if set(labels) != requested:
+            raise PermissionDenied("Attendance can only be marked for students in your assigned scope.")
+        requested_class = class_section_label.strip().casefold().removeprefix("class ")
+        if any(requested_class not in options for options in labels.values()):
+            raise serializers.ValidationError({"class_section_label": "Select the students' assigned class."})
+
+
 class AttendanceBulkMarkView(APIView):
     work_division = WorkDivision.ATTENDANCE
     serializer_class = BulkAttendanceMarkSerializer
@@ -601,33 +732,10 @@ class AttendanceBulkMarkView(APIView):
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        scoped = not request_has_role(
-            request,
-            UserType.SCHOOL_ADMIN,
-            UserType.PLATFORM_ADMIN,
-            UserType.PLATFORM_EXECUTIVE,
-        ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE)
-        writable = attendance_students(request, "create") if scoped else None
-        if writable is not None and not writable.exists():
-            raise PermissionDenied("Attendance can only be marked for students in your assigned scope.")
         serializer = BulkAttendanceMarkSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
-        if writable is not None:
-            requested = {entry["admission_number"] for entry in d["entries"]}
-            candidates = writable.filter(admission_number__in=requested)
-            labels = {
-                number: (label.strip().casefold().removeprefix("class "), f"{grade}-{section}".casefold())
-                for number, label, grade, section in candidates.values_list(
-                    "admission_number", "class_section_label", "current_grade_class__numeric_grade",
-                    "current_section__name",
-                )
-            }
-            if set(labels) != requested:
-                raise PermissionDenied("Attendance can only be marked for students in your assigned scope.")
-            requested_class = d["class_section_label"].strip().casefold().removeprefix("class ")
-            if any(requested_class not in options for options in labels.values()):
-                raise serializers.ValidationError({"class_section_label": "Select the students' assigned class."})
+        _enforce_attendance_write_scope(request, d["class_section_label"], d["entries"])
         records = mark_bulk_student_attendance(
             school=request.school,
             branch=getattr(request, "branch", None),
@@ -642,6 +750,108 @@ class AttendanceBulkMarkView(APIView):
             {"success": True, "data": payload, "records": payload},
             status=status.HTTP_200_OK,
         )
+
+
+class AttendanceSubmitView(APIView):
+    work_division = WorkDivision.ATTENDANCE
+    serializer_class = AttendanceSubmitSerializer
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        serializer = AttendanceSubmitSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        _enforce_attendance_write_scope(request, d["class_section_label"], d["entries"])
+        submission, records, notification_summary = submit_class_attendance(
+            school=request.school,
+            branch=getattr(request, "branch", None),
+            actor_membership=membership,
+            attendance_date=d["attendance_date"],
+            class_section_label=d["class_section_label"],
+            academic_session=d.get("academic_session", ""),
+            entries=d["entries"],
+            correction_reason=(d.get("correction_reason") or "").strip() or "Register submitted",
+            notify_channels=d["notify_channels"] if "notify_channels" in d else None,
+            notify_statuses=d["notify_statuses"] if "notify_statuses" in d else None,
+        )
+        payload = StudentAttendanceRecordSerializer(records, many=True).data
+        return Response(
+            {
+                "success": True,
+                "submission": AttendanceSubmissionSerializer(submission).data,
+                "records": payload,
+                "data": payload,
+                "notification_summary": notification_summary,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class AttendanceNotifyParentsView(APIView):
+    work_division = WorkDivision.ATTENDANCE
+    serializer_class = AttendanceNotifyParentsSerializer
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        scoped = not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE)
+        writable = attendance_students(request, "create") if scoped else None
+        if writable is not None and not writable.exists():
+            raise PermissionDenied("Parents can only be notified for students in your assigned scope.")
+
+        serializer = AttendanceNotifyParentsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        base_qs = Student.objects.for_school(request.school.id).for_branch(branch_id)
+        requested_ids = list(dict.fromkeys(d.get("student_ids") or []))
+        requested_adms = list(dict.fromkeys(d.get("admission_numbers") or []))
+
+        filter_q = Q()
+        if requested_ids:
+            filter_q |= Q(id__in=requested_ids)
+        if requested_adms:
+            filter_q |= Q(admission_number__in=requested_adms)
+        students = list(base_qs.filter(filter_q).distinct())
+
+        if writable is not None:
+            writable_ids = set(writable.values_list("id", flat=True))
+            if not students or any(s.id not in writable_ids for s in students):
+                raise PermissionDenied(
+                    "Parents can only be notified for students in your assigned scope."
+                )
+            if requested_ids:
+                found_ids = {s.id for s in students}
+                if any(rid not in found_ids for rid in requested_ids):
+                    raise PermissionDenied(
+                        "Parents can only be notified for students in your assigned scope."
+                    )
+            if requested_adms:
+                found_adms = {s.admission_number for s in students}
+                if any(adm not in found_adms for adm in requested_adms):
+                    raise PermissionDenied(
+                        "Parents can only be notified for students in your assigned scope."
+                    )
+
+        summary = notify_parents_for_attendance(
+            school=request.school,
+            branch=getattr(request, "branch", None),
+            actor_membership=membership,
+            channel=d["channel"],
+            students=students,
+            attendance_date=d.get("attendance_date"),
+            class_section_label=d.get("class_section_label", ""),
+            title=d.get("title", ""),
+            message_body=d.get("message_body", ""),
+        )
+        return Response({"success": True, "summary": summary}, status=status.HTTP_200_OK)
 
 
 class LeaveApplicationListCreateView(APIView):

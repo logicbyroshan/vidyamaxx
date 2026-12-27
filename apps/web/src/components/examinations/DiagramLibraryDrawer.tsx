@@ -541,7 +541,7 @@ export function DiagramLibraryDrawer({
                 </div>
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-xs font-semibold text-foreground truncate">{diag.label}</span>
-                  <VFBadge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
+                  <VFBadge variant="outline" className="text-[10px] px-1.5 py-0.5 shrink-0">
                     {diag.category}
                   </VFBadge>
                 </div>

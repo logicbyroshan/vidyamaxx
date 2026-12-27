@@ -528,10 +528,10 @@ export function NotesPanel({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <VFBadge variant="outline" className="text-[11px] font-bold h-5 px-2 rounded-[3px]">
+                    <VFBadge variant="outline" className="text-[11px] font-bold min-h-[22px] px-2 rounded-[3px]">
                       {note.classLabel}
                     </VFBadge>
-                    <VFBadge variant="secondary" className="text-[10px] h-5 px-2 rounded-[3px]">
+                    <VFBadge variant="secondary" className="text-[10px] min-h-[22px] px-2 rounded-[3px]">
                       {note.resourceType}
                     </VFBadge>
                   </div>

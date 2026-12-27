@@ -26,6 +26,8 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import { showErrorModal, showRejectionModal } from '../lib/actionModal';
 
@@ -196,8 +198,8 @@ function SchoolAdministrationPage() {
     }
   };
 
-  const handleCancelBrandingEdit = () => {
-    setFormData({
+  const brandingSnapshot = React.useMemo(
+    () => ({
       name: schoolProfile.name,
       shortCode: schoolProfile.shortCode,
       tagline: schoolProfile.tagline,
@@ -207,9 +209,35 @@ function SchoolAdministrationPage() {
       establishedYear: schoolProfile.establishedYear || '1994',
       academicLevel: schoolProfile.academicLevel || 'K-12 Senior Secondary',
       principalName: schoolProfile.principalName || 'Principal',
-    });
+    }),
+    [schoolProfile],
+  );
+
+  const handleCancelBrandingEdit = React.useCallback(() => {
+    setFormData(brandingSnapshot);
     setIsEditingBranding(false);
-  };
+  }, [brandingSnapshot]);
+
+  const isBrandingDirty =
+    isEditingBranding &&
+    (formData.name !== brandingSnapshot.name ||
+      formData.shortCode !== brandingSnapshot.shortCode ||
+      formData.tagline !== brandingSnapshot.tagline ||
+      formData.affiliation !== brandingSnapshot.affiliation ||
+      formData.city !== brandingSnapshot.city ||
+      formData.customLogoUrl !== brandingSnapshot.customLogoUrl ||
+      formData.establishedYear !== brandingSnapshot.establishedYear ||
+      formData.academicLevel !== brandingSnapshot.academicLevel ||
+      formData.principalName !== brandingSnapshot.principalName);
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: isBrandingDirty,
+    title: isHindi ? 'असहेजे स्कूल प्रोफाइल बदलाव' : 'Unsaved Profile Changes',
+    description: isHindi
+      ? 'स्कूल प्रोफाइल में किए गए बदलाव अभी सहेजे नहीं गए हैं। बाहर जाने पर वे खो जाएँगे।'
+      : 'You have unsaved changes to the school profile. Discard them or stay to save.',
+    onDiscard: handleCancelBrandingEdit,
+  });
 
   const handleAddCampus = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -322,7 +350,7 @@ function SchoolAdministrationPage() {
               size="sm"
               variant="outline"
               className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-400" />}
+              leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-700" />}
             >
               {isHindi ? 'लाइव ऑडिट लॉग्स ↗' : 'Audit Logs ↗'}
             </VFButton>
@@ -332,7 +360,7 @@ function SchoolAdministrationPage() {
               size="sm"
               variant="outline"
               className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-400" />}
+              leftIcon={<Shield className="h-3.5 w-3.5 text-rose-700" />}
             >
               {isHindi ? 'सिक्योरिटी & रोल्स ↗' : 'Security & Roles ↗'}
             </VFButton>
@@ -383,7 +411,7 @@ function SchoolAdministrationPage() {
               variant="outline"
               onClick={() => setIsEditingBranding(true)}
               className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Edit2 className="h-3.5 w-3.5 text-orange-400" />}
+              leftIcon={<Edit2 className="h-3.5 w-3.5 text-orange-700" />}
             >
               {isHindi ? 'प्रोफाइल एडिट करें' : 'Edit Profile'}
             </VFButton>
@@ -741,6 +769,8 @@ function SchoolAdministrationPage() {
         cancelLabel={t('action.cancel')}
         isLoading={isDeletingCampus}
       />
+
+      <UnsavedChangesDialog guard={unsavedGuard} />
     </VFPageContainer>
   );
 }

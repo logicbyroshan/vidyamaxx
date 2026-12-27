@@ -76,7 +76,7 @@ export function VFTabs({
               disabled={item.disabled}
               onClick={() => handleTabClick(item.id, item.disabled)}
               className={cn(
-                "inline-flex h-full items-center gap-1 rounded-[2px] px-2.5 text-xs font-bold leading-none transition-[background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
+                "inline-flex h-full items-center gap-1 rounded-[2px] px-2.5 text-xs font-bold leading-[1.2] transition-[background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
                 isActive
                   ? "bg-white text-slate-950 border border-border shadow-xs"
                   : "text-slate-700 hover:text-slate-950 border border-transparent",
@@ -90,7 +90,7 @@ export function VFTabs({
               )}
               <span>{item.label}</span>
               {item.badge !== undefined && (
-                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-[3px] bg-slate-200/70 text-foreground/80 leading-none">
+                <span className="inline-flex items-center justify-center font-mono text-[10px] px-1.5 py-0.5 rounded-[3px] bg-slate-200/70 text-foreground/80 leading-[1.2]">
                   {item.badge}
                 </span>
               )}
@@ -155,7 +155,7 @@ export function VFTabs({
                     )}
                     <span>{item.label}</span>
                     {item.badge !== undefined && (
-                      <span className="ml-0.5 px-1.5 py-0.5 rounded-[3px] text-[10px] font-mono font-semibold bg-muted text-muted-foreground border border-border leading-none">
+                      <span className="ml-0.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-[3px] text-[10px] font-mono font-semibold bg-muted text-muted-foreground border border-border leading-[1.2]">
                         {item.badge}
                       </span>
                     )}

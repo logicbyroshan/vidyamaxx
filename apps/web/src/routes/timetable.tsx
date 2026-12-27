@@ -798,7 +798,7 @@ function TimetablePage() {
                 <Link
                   to="/timetable"
                   search={{ view: 'auto-build' } as never}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-slate-900 bg-slate-800 hover:bg-slate-950 text-xs font-bold text-white transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-cyan-950/70 bg-secondary hover:bg-cyan-900 text-xs font-bold text-white transition-colors shadow-sm"
                 >
                   <CalendarRange className="h-3.5 w-3.5 text-orange-400" />
                   <span>{t('nav.scheduler')}</span>
@@ -826,7 +826,7 @@ function TimetablePage() {
                   onClick={() => setIsWorkloadDrawerOpen(true)}
                 >
                   {t('nav.teachers')}
-                  <span className="ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-950 text-white border border-slate-700 rounded">
+                  <span className="ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-secondary text-white border border-cyan-950/70 rounded">
                     {substitutionsList.length}
                   </span>
                 </VFButton>

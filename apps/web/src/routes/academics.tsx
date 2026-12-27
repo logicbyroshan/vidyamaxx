@@ -1118,7 +1118,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               {isTeacher && (
                 <VFBadge
                   variant={canEdit ? 'success' : 'default'}
-                  className="text-[9px] h-5 px-1.5 rounded-[3px]"
+                  className="text-[9px] min-h-[22px] px-1.5 rounded-[3px]"
                 >
                   {canEdit ? (isHindi ? 'मेरा' : 'Mine') : (isHindi ? 'केवल देखें' : 'Read-only')}
                 </VFBadge>
@@ -1315,7 +1315,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                             </p>
                           </div>
                           {isCt && (
-                            <VFBadge variant="primary" className="text-[10px] h-5 px-2 rounded-[3px] shrink-0">
+                            <VFBadge variant="primary" className="text-[10px] min-h-[22px] px-2 rounded-[3px] shrink-0">
                               <ShieldCheck className="h-3 w-3 mr-1" />
                               {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
                             </VFBadge>
@@ -1521,7 +1521,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           {isTeacher && (
             <div className="bg-white border border-border rounded-[4px] px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-xs shrink-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <VFBadge variant="success" className="text-[10px] h-5 px-2 rounded-[3px]">
+                <VFBadge variant="success" className="text-[10px] min-h-[22px] px-2 rounded-[3px]">
                   {isHindi ? 'मेरा विषय' : 'Mine'}
                 </VFBadge>
                 <span className="text-muted-foreground">
@@ -1875,7 +1875,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold text-foreground truncate">{sub.name}</span>
-                          <VFBadge variant={mine ? 'success' : 'default'} className="text-[9px] h-4 px-1.5 rounded-[3px]">
+                          <VFBadge variant={mine ? 'success' : 'default'} className="text-[9px] min-h-[22px] px-1.5 rounded-[3px]">
                             {mine ? (isHindi ? 'मेरा विषय' : 'Mine') : (isHindi ? 'केवल देखें' : 'Read-only')}
                           </VFBadge>
                         </div>
