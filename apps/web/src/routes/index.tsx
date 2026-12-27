@@ -135,9 +135,9 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
             )}
           </div>
         }
-        headerClassName="py-2.5 px-3 shrink-0"
+        headerClassName="py-2 px-2.5 shrink-0"
         className="rounded-[4px] border-border/80 bg-card shadow-xs flex flex-col flex-1 h-full min-h-0"
-        bodyClassName="p-3 flex flex-col flex-1 min-h-0 overflow-hidden"
+        bodyClassName="p-2 flex flex-col flex-1 min-h-0 overflow-hidden"
         actions={
           <div className="flex items-center gap-1.5">
             {unreadNotifCount > 0 && (
@@ -912,23 +912,23 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
   return (
     <VFPageContainer className="overflow-hidden">
       {statsContent.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 shrink-0">{statsContent}</div>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2 shrink-0">{statsContent}</div>
       )}
 
       {/* ── MAIN CONTENT: WORKSPACE (72%) + NOTIFICATIONS (28%) ── */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 items-stretch overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2 items-stretch overflow-hidden">
         {isTeacher ? (
           <div
             className={cn(
-              'w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 grid gap-3 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar',
+              'w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 grid gap-2 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar',
               'grid-cols-1 md:grid-cols-2 md:grid-rows-2',
             )}
           >
             {teacherWorkspace.cards}
           </div>
         ) : (
-          <div className="w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 flex flex-col gap-3 overflow-y-auto no-scrollbar">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div className="w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
               {platformSections.map((section) => {
                 const Icon = section.icon;
                 return (
@@ -1101,10 +1101,10 @@ function SchoolDashboard() {
   return (
     <VFPageContainer className="overflow-hidden">
       {metrics.some(Boolean) && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 shrink-0">{metrics}</div>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2 shrink-0">{metrics}</div>
       )}
-      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
-        <div className="min-h-0 min-w-0 flex-[3] space-y-3 overflow-y-auto no-scrollbar">
+      <div className="flex min-h-0 flex-1 gap-2 overflow-hidden">
+        <div className="min-h-0 min-w-0 flex-[3] space-y-2 overflow-y-auto no-scrollbar">
           {summary.isError && (
             <div role="status" className="flex items-center justify-between gap-3 rounded-[4px] border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
               <span>{tr('Could not load the latest school summary.', 'नवीनतम विद्यालय सारांश लोड नहीं हुआ।')}</span>
@@ -1128,8 +1128,8 @@ function SchoolDashboard() {
                   )}
                 </div>
               }
-              headerClassName="px-3 py-2.5 shrink-0"
-              bodyClassName="p-3 space-y-3"
+              headerClassName="px-2.5 py-2 shrink-0"
+              bodyClassName="p-2 space-y-2"
               className="rounded-[4px] border-border/80 bg-card shadow-xs"
               actions={
                 <Link
@@ -1142,7 +1142,7 @@ function SchoolDashboard() {
               }
             >
               {/* Compact 3-Metric Strip + Attendance Progress Bar */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div
                   className={cn(
                     'rounded-[4px] border px-3 py-2 flex items-baseline justify-between gap-2',
@@ -1227,12 +1227,12 @@ function SchoolDashboard() {
             </VFCard>
           )}
           {hasTeacherScope && teacherWorkspace.cards.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {teacherWorkspace.cards}
             </div>
           )}
           {hasPlatformScope && platformSections.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2">
               {platformSections.map((section) => {
                 const Icon = section.icon;
                 return (
@@ -1246,8 +1246,8 @@ function SchoolDashboard() {
                         <span className="truncate">{section.title}</span>
                       </div>
                     }
-                    headerClassName="px-3 py-2.5 shrink-0"
-                    bodyClassName="p-3 flex flex-col justify-between gap-2"
+                    headerClassName="px-2.5 py-2 shrink-0"
+                    bodyClassName="p-2 flex flex-col justify-between gap-2"
                     className="rounded-[4px] border-border/80 bg-card shadow-xs"
                   >
                     <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">{section.desc}</p>
@@ -1264,17 +1264,17 @@ function SchoolDashboard() {
             </div>
           )}
           {summary.isPending && !data ? (
-            <VFCard title={tr('School Overview', 'विद्यालय सारांश')} headerClassName="px-3 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs">
+            <VFCard title={tr('School Overview', 'विद्यालय सारांश')} headerClassName="px-2.5 py-2" bodyClassName="p-2" className="rounded-[4px] border-border/80 bg-card shadow-xs">
               <VFLoadingList rows={5} showIcon showBadge />
             </VFCard>
           ) : rows.length > 0 && (
-            <VFCard title={tr('School Overview', 'विद्यालय सारांश')} headerClassName="px-3 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <VFCard title={tr('School Overview', 'विद्यालय सारांश')} headerClassName="px-2.5 py-2" bodyClassName="p-2" className="rounded-[4px] border-border/80 bg-card shadow-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {rows.map(({ route, label, icon: Icon, value, detail }) => (
                   <Link
                     key={route}
                     to={route}
-                    className="flex items-center gap-2.5 p-3 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
+                    className="flex items-center gap-2 p-2 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
                   >
                     <span className="h-8 w-8 rounded-[4px] border border-orange-200 bg-orange-50 text-primary flex items-center justify-center shrink-0">
                       <Icon className="h-4 w-4" />
