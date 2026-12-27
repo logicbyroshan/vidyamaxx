@@ -615,6 +615,33 @@ function MarksEntryWorkspace({
     },
   });
 
+  // Admin publish results
+  const publishMutation = useMutation({
+    mutationFn: async () => {
+      if (!currentCycle) return;
+      await apiClient.post(`${base}cycles/${currentCycle.id}/lock/`, {
+        locked: true,
+        publish: true,
+      });
+    },
+    onSuccess: async () => {
+      await cyclesQuery.refetch();
+      if (currentCycle) await marksQuery.refetch();
+      addNotification({
+        title: t('Results Published', 'परिणाम प्रकाशित किए गए'),
+        description: currentCycle?.name || '',
+        type: 'success',
+      });
+    },
+    onError: (err) => {
+      addNotification({
+        title: t('Publish Failed', 'प्रकाशन विफल'),
+        description: err instanceof Error ? err.message : t('Could not publish results.', 'परिणाम प्रकाशित नहीं हो सके।'),
+        type: 'error',
+      });
+    },
+  });
+
   // Admin lock / unlock cycle
   const lockMutation = useMutation({
     mutationFn: async () => {
@@ -860,15 +887,26 @@ function MarksEntryWorkspace({
             </div>
 
             {!isTeacher && (
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-8 rounded-[4px]"
-                leftIcon={currentCycle.is_marks_locked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-                onClick={() => setConfirmLockOpen(true)}
-              >
-                {currentCycle.is_marks_locked ? t('Unlock Marks', 'अंक अनलॉक करें') : t('Lock Marks', 'अंक लॉक करें')}
-              </VFButton>
+              <div className="flex items-center gap-2 shrink-0">
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px]"
+                  leftIcon={currentCycle.is_marks_locked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                  onClick={() => setConfirmLockOpen(true)}
+                >
+                  {currentCycle.is_marks_locked ? t('Unlock Marks', 'अंक अनलॉक करें') : t('Lock Marks', 'अंक लॉक करें')}
+                </VFButton>
+                <VFButton
+                  size="sm"
+                  variant="primary"
+                  className="h-8 rounded-[4px]"
+                  isLoading={publishMutation.isPending}
+                  onClick={() => publishMutation.mutate()}
+                >
+                  {t('Publish Results', 'परिणाम प्रकाशित करें')}
+                </VFButton>
+              </div>
             )}
           </div>
 

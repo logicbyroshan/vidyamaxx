@@ -9,7 +9,7 @@ import {
   VFPageToolbar,
   VFButton,
   VFBadge,
-  VFConfirmDialog,
+  VFDialog,
   VFDrawer,
   VFEmptyState,
   VFInput,
@@ -124,10 +124,14 @@ function ComplaintsWorkspace() {
       });
       setBackendIdByCode(idMap);
       setGrievances(mapped);
-    } catch {
-      setGrievances([]);
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'शिकायतें लोड नहीं हुईं' : 'Failed to Load Complaints',
+        description: err instanceof Error ? err.message : undefined,
+        type: 'error',
+      });
     }
-  }, []);
+  }, [addNotification, isHindi]);
 
   React.useEffect(() => {
     loadGrievances();
@@ -139,6 +143,7 @@ function ComplaintsWorkspace() {
   const [isLodgeModalOpen, setIsLodgeModalOpen] = React.useState(false);
   const [viewingTicket, setViewingTicket] = React.useState<GrievanceTicket | null>(null);
   const [resolveTargetId, setResolveTargetId] = React.useState<string | null>(null);
+  const [resolutionNotesInput, setResolutionNotesInput] = React.useState('');
   const [isResolving, setIsResolving] = React.useState(false);
 
   // New Grievance form
@@ -205,20 +210,33 @@ function ComplaintsWorkspace() {
     }
   };
 
-  const handleMarkResolved = async (id: string): Promise<boolean> => {
+  const handleUpdateStatus = async (id: string, nextStatus: 'In Progress' | 'Resolved', notes?: string): Promise<boolean> => {
     if (!canResolve) return false;
     const uuid = backendIdByCode[id] ?? id;
+    const cleanNotes = (notes ?? '').trim();
     try {
       await apiClient.patch(API_ENDPOINTS.ENGAGEMENT.COMPLAINT_DETAIL(uuid), {
-        status: 'Resolved',
-        resolution_notes: 'Resolved by administrative authority.',
+        status: nextStatus,
+        ...(cleanNotes ? { resolution_notes: cleanNotes } : {}),
       });
       setGrievances((prev) =>
-        prev.map((g) => (g.id === id ? { ...g, status: 'Resolved', resolutionNotes: 'Resolved by administrative authority.' } : g))
+        prev.map((g) =>
+          g.id === id
+            ? { ...g, status: nextStatus, ...(cleanNotes ? { resolutionNotes: cleanNotes } : {}) }
+            : g
+        )
       );
+      if (viewingTicket?.id === id) {
+        setViewingTicket((prev) =>
+          prev ? { ...prev, status: nextStatus, ...(cleanNotes ? { resolutionNotes: cleanNotes } : {}) } : null
+        );
+      }
       addNotification({
-        title: isHindi ? 'शिकायत का समाधान हुआ' : 'Grievance Marked Resolved',
-        description: `Ticket ${id} closed and persisted to database.`,
+        title:
+          nextStatus === 'Resolved'
+            ? isHindi ? 'शिकायत का समाधान हुआ' : 'Grievance Marked Resolved'
+            : isHindi ? 'स्थिति अपडेट हुई' : 'Ticket Moved to In Progress',
+        description: `Ticket ${id} updated in database.`,
         type: 'success',
       });
       return true;
@@ -231,6 +249,8 @@ function ComplaintsWorkspace() {
       return false;
     }
   };
+
+  const handleMarkResolved = (id: string, notes?: string) => handleUpdateStatus(id, 'Resolved', notes);
 
   return (
     <VFPageContainer className="overflow-hidden">
@@ -741,34 +761,91 @@ function ComplaintsWorkspace() {
         </VFDrawer>
       )}
 
-      <VFConfirmDialog
+      <VFDialog
         isOpen={Boolean(resolveTargetId)}
         onClose={() => {
-          if (!isResolving) setResolveTargetId(null);
-        }}
-        onConfirm={async () => {
-          if (!resolveTargetId) return;
-          setIsResolving(true);
-          const ok = await handleMarkResolved(resolveTargetId);
-          setIsResolving(false);
-          if (ok) {
-            if (viewingTicket?.id === resolveTargetId) setViewingTicket(null);
+          if (!isResolving) {
             setResolveTargetId(null);
+            setResolutionNotesInput('');
           }
         }}
-        variant="primary"
-        isLoading={isResolving}
-        title={isHindi ? 'शिकायत समाधान की पुष्टि करें' : 'Confirm Grievance Resolution'}
+        title={isHindi ? 'शिकायत समाधान की पुष्टि करें' : 'Resolve Grievance Ticket'}
         description={
           resolveTargetId
             ? isHindi
-              ? `क्या आप टिकट ${resolveTargetId} को निस्तारित (Resolved) चिह्नित करना चाहते हैं?`
-              : `Mark grievance ticket ${resolveTargetId} as Resolved?`
+              ? `टिकट ${resolveTargetId} के लिए समाधान टिप्पणी दर्ज करें।`
+              : `Enter resolution notes for ticket ${resolveTargetId} before closing.`
             : ''
         }
-        confirmLabel={isHindi ? 'समाधान करें' : 'Mark Resolved'}
-        cancelLabel={isHindi ? 'रद्द करें' : 'Cancel'}
-      />
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton
+              variant="outline"
+              size="sm"
+              disabled={isResolving}
+              onClick={() => {
+                setResolveTargetId(null);
+                setResolutionNotesInput('');
+              }}
+            >
+              {isHindi ? 'रद्द करें' : 'Cancel'}
+            </VFButton>
+            {canResolve && resolveTargetId && (
+              <VFButton
+                variant="outline"
+                size="sm"
+                disabled={isResolving}
+                onClick={async () => {
+                  setIsResolving(true);
+                  const ok = await handleUpdateStatus(resolveTargetId, 'In Progress', resolutionNotesInput);
+                  setIsResolving(false);
+                  if (ok) {
+                    setResolveTargetId(null);
+                    setResolutionNotesInput('');
+                  }
+                }}
+              >
+                {isHindi ? 'प्रगति पर रखें' : 'Mark In Progress'}
+              </VFButton>
+            )}
+            <VFButton
+              variant="primary"
+              size="sm"
+              isLoading={isResolving}
+              disabled={!resolutionNotesInput.trim()}
+              onClick={async () => {
+                if (!resolveTargetId) return;
+                setIsResolving(true);
+                const ok = await handleMarkResolved(resolveTargetId, resolutionNotesInput);
+                setIsResolving(false);
+                if (ok) {
+                  if (viewingTicket?.id === resolveTargetId) setViewingTicket(null);
+                  setResolveTargetId(null);
+                  setResolutionNotesInput('');
+                }
+              }}
+            >
+              {isHindi ? 'समाधान करें' : 'Mark Resolved'}
+            </VFButton>
+          </div>
+        }
+      >
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-foreground">
+            {isHindi ? 'समाधान टिप्पणी *' : 'Resolution Notes *'}
+          </label>
+          <VFTextarea
+            rows={3}
+            value={resolutionNotesInput}
+            onChange={(e) => setResolutionNotesInput(e.target.value)}
+            placeholder={
+              isHindi
+                ? 'की गई कार्रवाई और अंतिम समाधान का संक्षिप्त विवरण लिखें...'
+                : 'Describe the action taken and final resolution...'
+            }
+          />
+        </div>
+      </VFDialog>
     </VFPageContainer>
   );
 }

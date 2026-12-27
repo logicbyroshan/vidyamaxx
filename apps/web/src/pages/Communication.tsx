@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { BellRing, Megaphone, Plus, ShieldCheck } from 'lucide-react';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
@@ -109,6 +110,7 @@ function CommunicationHub({
   isTeacher: boolean;
 }) {
   const { lang } = useTranslation();
+  const router = useRouter({ warn: false });
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const [activeTab, setActiveTab] = useState<'circulars' | 'delivery-sandbox' | 'consent'>('circulars');
   const [search, setSearch] = useState('');
@@ -195,12 +197,20 @@ function CommunicationHub({
               {t('Consent Preferences', 'सहमति प्राथमिकताएँ')}
             </VFButton>
           )}
-          <a
-            href="/messages"
-            className="inline-flex items-center h-8 px-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-xs font-semibold text-foreground transition-colors"
+          <VFButton
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-[4px]"
+            onClick={() => {
+              if (router) {
+                void router.navigate({ to: '/messages' });
+              } else {
+                window.location.href = '/messages';
+              }
+            }}
           >
             {t('Family Inbox', 'परिवार इनबॉक्स')}
-          </a>
+          </VFButton>
           {activeTab === 'circulars' && (
             <VFButton
               size="sm"

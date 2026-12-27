@@ -17,7 +17,7 @@ from common.permissions import (
 from core.organizations.entitlements import enabled_school_modules, require_school_module
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
-from modules.academics.models import GradeClass, Section
+from modules.academics.models import AcademicSession, GradeClass, Section
 from modules.analytics.models import SubsystemIntegrationStatus
 from modules.admissions.models import AdmissionApplication
 from modules.attendance.models import StudentAttendanceRecord
@@ -248,8 +248,21 @@ class InstitutionalStatisticsView(APIView):
         resolve_user_tenant_context(request, require_school=True)
         school = request.school
         branch_id = getattr(request.branch, "id", None)
+        session_label = (request.query_params.get("session") or "").strip()
 
         students_qs = Student.objects.for_school(school.id).for_branch(branch_id)
+        marks_qs = StudentExamMark.objects.for_school(school.id).for_branch(branch_id)
+        att_qs = StudentAttendanceRecord.objects.for_school(school.id).for_branch(branch_id)
+        inv_qs = StudentFeeInvoice.objects.for_school(school.id).for_branch(branch_id)
+        adm_qs_base = AdmissionApplication.objects.for_school(school.id).for_branch(branch_id)
+        if session_label:
+            session_obj = AcademicSession.objects.for_school(school.id).filter(name=session_label).first()
+            if session_obj:
+                marks_qs = marks_qs.filter(cycle__academic_session=session_obj)
+                att_qs = att_qs.filter(academic_session=session_obj)
+                inv_qs = inv_qs.filter(academic_session=session_obj)
+                adm_qs_base = adm_qs_base.filter(academic_session=session_obj)
+
         total_students = students_qs.count()
         total_staff = StaffProfile.objects.for_school(school.id).for_branch(branch_id).count()
         ratio_val = round(total_students / total_staff, 1) if total_staff > 0 else 0
@@ -258,7 +271,7 @@ class InstitutionalStatisticsView(APIView):
         att_pct, _ = _compute_daily_attendance_pct(school.id, branch_id)
 
         # Single-pass computation over StudentExamMark values
-        marks_rows = list(StudentExamMark.objects.for_school(school.id).for_branch(branch_id).values_list("total_marks", "max_total_marks"))
+        marks_rows = list(marks_qs.values_list("total_marks", "max_total_marks"))
         total_marks = len(marks_rows)
         passed = 0
         distinction_cnt = 0
@@ -292,10 +305,10 @@ class InstitutionalStatisticsView(APIView):
             pct = round((cnt / total_students) * 100.0, 1) if total_students > 0 else 0.0
             wing_breakdown.append({"title": title, "grade": grade_lbl, "count": cnt, "pct": pct})
 
-        # Real monthly trends from Admissions + Attendance
+        # Real monthly trends across full 12-month academic year (Apr–Mar)
         adm_by_month = {
             row["m"].strftime("%b"): row["cnt"]
-            for row in AdmissionApplication.objects.for_school(school.id).for_branch(branch_id)
+            for row in adm_qs_base
             .annotate(m=TruncMonth("created_at"))
             .values("m")
             .annotate(cnt=Count("id"))
@@ -303,7 +316,7 @@ class InstitutionalStatisticsView(APIView):
         }
         att_by_month = {}
         for row in (
-            StudentAttendanceRecord.objects.for_school(school.id).for_branch(branch_id)
+            att_qs
             .annotate(m=TruncMonth("attendance_date"))
             .values("m")
             .annotate(
@@ -322,18 +335,18 @@ class InstitutionalStatisticsView(APIView):
             if row["m"] and row["total"]:
                 att_by_month[row["m"].strftime("%b")] = round((row["present"] / row["total"]) * 100.0, 1)
 
-        months = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"]
+        months = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"]
         monthly_trends = [
             {
                 "month": m,
                 "intake": adm_by_month.get(m, 0),
-                "attendance": att_by_month.get(m, att_pct),
+                "attendance": att_by_month.get(m, 0.0),
             }
             for m in months
         ]
 
         # Fee realization stats
-        fee_agg = StudentFeeInvoice.objects.for_school(school.id).for_branch(branch_id).aggregate(
+        fee_agg = inv_qs.aggregate(
             gross=Sum("gross_fee_inr"),
             paid=Sum("paid_amount_inr"),
             due=Sum("due_amount_inr"),
@@ -345,7 +358,6 @@ class InstitutionalStatisticsView(APIView):
         realization_pct = round(float(paid_val / gross_val) * 100.0, 1) if gross_val > 0 else 0.0
 
         # Live attendance breakdown on latest recorded date
-        att_qs = StudentAttendanceRecord.objects.for_school(school.id).for_branch(branch_id)
         latest_att_date = att_qs.order_by("-attendance_date").values_list("attendance_date", flat=True).first()
         if latest_att_date:
             day_qs = att_qs.filter(attendance_date=latest_att_date)
@@ -362,7 +374,7 @@ class InstitutionalStatisticsView(APIView):
             present_cnt = late_cnt = absent_cnt = 0
 
         # Admissions funnel counts
-        adm_qs = AdmissionApplication.objects.for_school(school.id).for_branch(branch_id)
+        adm_qs = adm_qs_base
         adm_total = adm_qs.count()
         adm_screened = adm_qs.filter(stage__in=["screened", "under_review", "interview", "interview_scheduled"]).count()
         adm_approved = adm_qs.filter(stage="approved").count()

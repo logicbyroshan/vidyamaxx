@@ -144,7 +144,7 @@ function StatisticsPage() {
 
   const wingColors = ['#3b82f6', '#06b6d4', '#10b981', '#f59e0b'];
 
-  const monthlyTrends = stats?.monthly_trends !== undefined ? stats.monthly_trends.slice(0, 6) : undefined;
+  const monthlyTrends = stats?.monthly_trends !== undefined ? stats.monthly_trends : undefined;
   const wingBreakdown =
     stats?.wing_breakdown !== undefined
       ? stats.wing_breakdown.map((w, i) => ({
