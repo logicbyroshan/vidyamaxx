@@ -983,16 +983,36 @@ function StudentProfilePage() {
             ))}
           </div>
 
-          {/* Bottom Quick KPI Strip */}
+          {/* Bottom Quick KPI Strip (live low-attendance risk flag + clickable Fees jump) */}
           <div className={cn('grid gap-1.5 pt-2 border-t border-slate-300', isTeacher ? 'grid-cols-1' : 'grid-cols-2')}>
-            <div className="p-2 rounded-[4px] border border-emerald-400 bg-emerald-50">
-              <p className="text-[10px] font-bold uppercase text-emerald-900">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
-              <p className="text-sm font-black font-mono text-emerald-800 leading-tight mt-0.5">{activeStudent.attendance || '—'}</p>
-            </div>
+            {(() => {
+              const rawPct = parseFloat(String(activeStudent.attendance || '').replace(/[^0-9.]/g, ''));
+              const isLowAttendance = Number.isFinite(rawPct) && rawPct > 0 && rawPct < 75;
+              return (
+                <div
+                  className={cn(
+                    'p-2 rounded-[4px] border',
+                    isLowAttendance
+                      ? 'border-amber-400 bg-amber-50'
+                      : 'border-emerald-400 bg-emerald-50',
+                  )}
+                >
+                  <p className={cn('text-[10px] font-bold uppercase', isLowAttendance ? 'text-amber-900' : 'text-emerald-900')}>
+                    {isHindi ? 'उपस्थिति' : isLowAttendance ? 'Attendance · Risk' : 'Attendance'}
+                  </p>
+                  <p className={cn('text-sm font-black font-mono leading-tight mt-0.5', isLowAttendance ? 'text-amber-900' : 'text-emerald-800')}>
+                    {activeStudent.attendance || '—'}
+                  </p>
+                </div>
+              );
+            })()}
             {!isTeacher && (
-              <div
+              <button
+                type="button"
+                onClick={() => setActiveTab('fees')}
+                title={isHindi ? 'शुल्क टैब खोलें' : 'Open Fees tab'}
                 className={cn(
-                  'p-2 rounded-[4px] border',
+                  'p-2 rounded-[4px] border text-left cursor-pointer transition-colors hover:brightness-95',
                   feeSummary.statusLabel === 'Cleared' || feeSummary.statusLabel === 'Paid'
                     ? 'border-emerald-400 bg-emerald-50'
                     : feeSummary.statusLabel === 'Overdue'
@@ -1024,7 +1044,7 @@ function StudentProfilePage() {
                 >
                   {feeSummary.statusLabel}
                 </p>
-              </div>
+              </button>
             )}
           </div>
         </VFCard>

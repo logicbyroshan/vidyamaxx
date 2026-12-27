@@ -1784,7 +1784,42 @@ function FinanceWorkspace({
               )}
             />
           ) : (
-            <VFTable maxHeight="calc(100vh - 340px)">
+            <div className="space-y-2.5">
+              {/* Visual Ledger Summary Rail */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                {[
+                  {
+                    label: t('Total Assessed', 'कुल देय शुल्क'),
+                    value: `₹${totalAssessed.toLocaleString('en-IN')}`,
+                    tone: 'border-border bg-white text-foreground',
+                  },
+                  {
+                    label: t('Collected', 'संग्रहित'),
+                    value: `₹${totalCollected.toLocaleString('en-IN')}`,
+                    tone: 'border-emerald-300 bg-emerald-50/70 text-emerald-900',
+                  },
+                  {
+                    label: t('Pending Due', 'बकाया राशि'),
+                    value: `₹${totalDue.toLocaleString('en-IN')}`,
+                    tone: 'border-rose-300 bg-rose-50/70 text-rose-900',
+                  },
+                  {
+                    label: t('Scholarships', 'छात्रवृत्ति'),
+                    value: String((scholarshipsQuery.data ?? []).length),
+                    tone: 'border-amber-300 bg-amber-50/70 text-amber-900',
+                  },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className={`rounded-[4px] border px-3 py-2 flex items-baseline justify-between gap-2 ${stat.tone}`}
+                  >
+                    <span className="text-[11px] font-bold uppercase tracking-wide opacity-80">{stat.label}</span>
+                    <span className="text-sm font-black font-mono tabular-nums truncate">{stat.value}</span>
+                  </div>
+                ))}
+              </div>
+
+              <VFTable maxHeight="calc(100vh - 390px)">
               <VFTableHead>
                 <VFTableRow>
                   {[
@@ -1855,6 +1890,7 @@ function FinanceWorkspace({
                 ))}
               </VFTableBody>
             </VFTable>
+            </div>
           )}
             </div>
           </div>
@@ -2027,7 +2063,26 @@ function FinanceWorkspace({
           className="grid grid-cols-1 sm:grid-cols-2 gap-3"
           onSubmit={saveForm('invoices/')}
         >
-          <VFInput label={t('Admission number', 'प्रवेश संख्या')} name="admission_number" required />
+          <VFInput
+            label={t('Admission number', 'प्रवेश संख्या')}
+            name="admission_number"
+            list="vf-finance-admission-suggestions"
+            placeholder={t('Search or type adm no.', 'प्रवेश क्र. खोजें या लिखें')}
+            required
+          />
+          <datalist id="vf-finance-admission-suggestions">
+            {Array.from(
+              new Map(
+                allInvoices
+                  .filter((inv) => inv.admission_number)
+                  .map((inv) => [inv.admission_number, inv.student_name || '']),
+              ).entries(),
+            ).map(([admNo, name]) => (
+              <option key={admNo} value={admNo}>
+                {name ? `${admNo} — ${name}` : admNo}
+              </option>
+            ))}
+          </datalist>
           <VFInput label={t('Invoice number', 'बिल संख्या')} name="invoice_number" required />
           <VFInput
             label={t('Gross fee (₹)', 'कुल शुल्क (₹)')}
@@ -2858,7 +2913,26 @@ function FinanceWorkspace({
           className="grid grid-cols-1 sm:grid-cols-2 gap-3"
           onSubmit={saveForm('scholarships/')}
         >
-          <VFInput label={t('Admission number', 'प्रवेश संख्या')} name="admission_number" required />
+          <VFInput
+            label={t('Admission number', 'प्रवेश संख्या')}
+            name="admission_number"
+            list="vf-finance-scholarship-adm-suggestions"
+            placeholder={t('Search or type adm no.', 'प्रवेश क्र. खोजें या लिखें')}
+            required
+          />
+          <datalist id="vf-finance-scholarship-adm-suggestions">
+            {Array.from(
+              new Map(
+                allInvoices
+                  .filter((inv) => inv.admission_number)
+                  .map((inv) => [inv.admission_number, inv.student_name || '']),
+              ).entries(),
+            ).map(([admNo, name]) => (
+              <option key={admNo} value={admNo}>
+                {name ? `${admNo} — ${name}` : admNo}
+              </option>
+            ))}
+          </datalist>
           <VFInput label={t('Scheme name', 'योजना का नाम')} name="scheme_name" required />
           <VFInput
             label={t('Category', 'श्रेणी')}
