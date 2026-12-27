@@ -14,6 +14,7 @@ function AdmissionsRoutePage() {
   const mode: AdmissionsViewMode =
     rawView === 'overview' ||
     rawView === 'enquiries' ||
+    rawView === 'apply' ||
     rawView === 'configure' ||
     rawView === 'designer' ||
     rawView === 'reports' ||

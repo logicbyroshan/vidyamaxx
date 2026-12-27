@@ -197,7 +197,7 @@ function toPipelineColumn(stage?: string): PipelineColumn | 'rejected' {
   return 'pending';
 }
 
-export type AdmissionsViewMode = 'overview' | 'applications' | 'enquiries' | 'configure' | 'designer' | 'reports';
+export type AdmissionsViewMode = 'overview' | 'applications' | 'enquiries' | 'apply' | 'configure' | 'designer' | 'reports';
 
 export default function Admissions({ mode = 'applications' }: { mode?: AdmissionsViewMode } = {}) {
   const membership = useGlobalStore((s) => s.activeMembership);
@@ -237,11 +237,11 @@ function AdmissionsWorkspace({
   const [formDesign, setFormDesign, resetFormDesign] = useAdmissionsFormDesign(schoolId);
 
   const tab: 'applications' | 'enquiries' = mode === 'enquiries' ? 'enquiries' : 'applications';
-  const [viewMode, setViewMode] = useState<'pipeline' | 'designer'>(
-    mode === 'designer' ? 'designer' : 'pipeline'
+  const [viewMode, setViewMode] = useState<'pipeline' | 'designer' | 'apply'>(
+    mode === 'designer' ? 'designer' : mode === 'apply' ? 'apply' : 'pipeline'
   );
   useEffect(() => {
-    setViewMode(mode === 'designer' ? 'designer' : 'pipeline');
+    setViewMode(mode === 'designer' ? 'designer' : mode === 'apply' ? 'apply' : 'pipeline');
   }, [mode]);
   const [appStageFilter, setAppStageFilter] = useState<'all' | PipelineColumn>('all');
   const [draggedEnquiryId, setDraggedEnquiryId] = useState<string | null>(null);
@@ -330,7 +330,8 @@ function AdmissionsWorkspace({
   }, [formValues, initialFormValues]);
 
   const isCreateDirty =
-    drawerMode === 'create' && (isCreateFormModified || Boolean(photoPreview) || checkedDocs.length > 0);
+    (drawerMode === 'create' || viewMode === 'apply') &&
+    (isCreateFormModified || Boolean(photoPreview) || checkedDocs.length > 0);
 
   const unsavedGuard = useUnsavedChangesGuard({
     isDirty: isCreateDirty,
@@ -390,6 +391,10 @@ function AdmissionsWorkspace({
       const candidateName = String(formValues.candidate_name || formValues.first_name || '').trim() || '—';
       const gradeLabel = String(formValues.applied_grade_label || formValues.grade || '').trim();
       closeDrawer();
+      if (isApp && viewMode === 'apply') {
+        setViewMode('pipeline');
+        navigate({ to: '/admissions', search: { view: 'applications' } as never });
+      }
       if (result?.photoWarning) {
         toast.warning(
           t(
@@ -558,6 +563,11 @@ function AdmissionsWorkspace({
     setInitialFormValues(initialValues);
     setPhotoPreview('');
     setCheckedDocs([]);
+    if (mode === 'application') {
+      setDrawerMode(null);
+      setViewMode('apply');
+      return;
+    }
     setDrawerMode('create');
   };
 
@@ -1128,9 +1138,166 @@ function AdmissionsWorkspace({
             resetFormConfig();
             resetDocConfig();
           }}
-          onBack={() => setViewMode('pipeline')}
+          onConfigureFields={() =>
+            navigate({ to: '/admissions', search: { view: 'configure' } as never })
+          }
+          onBack={() =>
+            navigate({ to: '/admissions', search: { view: 'applications' } as never })
+          }
           onShare={() => setDrawerMode('share')}
         />
+      ) : viewMode === 'apply' ? (
+        <>
+          <VFPageToolbar>
+            <div className="flex items-center gap-2 min-w-0">
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-[4px]"
+                leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                onClick={() =>
+                  unsavedGuard.confirmAction(() => {
+                    setViewMode('pipeline');
+                    navigate({ to: '/admissions', search: { view: 'applications' } as never });
+                  })
+                }
+              >
+                {t('Applications', 'आवेदन सूची')}
+              </VFButton>
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-foreground truncate">
+                  {t('New Admission Application', 'नया प्रवेश आवेदन')}
+                </h2>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  {convertingEnquiryId
+                    ? t('Converting enquiry into formal admission application', 'पूछताछ को प्रवेश आवेदन में बदला जा रहा है')
+                    : t('Complete the configured fields and submit the admission form', 'निर्धारित फ़ील्ड भरकर प्रवेश आवेदन जमा करें')}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-[4px]"
+                leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+                onClick={() =>
+                  navigate({ to: '/admissions', search: { view: 'configure' } as never })
+                }
+              >
+                {t('Configure Fields', 'फ़ील्ड सेट करें')}
+              </VFButton>
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-[4px]"
+                onClick={() => {
+                  setFormValues(initialFormValues);
+                  setPhotoPreview('');
+                  setCheckedDocs([]);
+                  setFormError(null);
+                }}
+              >
+                {t('Reset', 'रीसेट')}
+              </VFButton>
+              <VFButton
+                size="sm"
+                type="submit"
+                form="admissions-fullpage-form"
+                className="h-8 rounded-[4px] font-bold"
+                isLoading={createMutation.isPending}
+              >
+                {t('Submit Application', 'आवेदन जमा करें')}
+              </VFButton>
+            </div>
+          </VFPageToolbar>
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+            <form
+              id="admissions-fullpage-form"
+              onSubmit={handleCreateSubmit}
+              className="space-y-2 pb-4"
+            >
+              {formError && (
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-[4px] border border-destructive/30 bg-destructive/10 text-xs font-medium text-destructive"
+                >
+                  {formError}
+                </div>
+              )}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 items-start">
+                {formSections.map((sec) => {
+                  const secFields = formConfig.filter(
+                    (f) => f.target === 'application' && f.enabled && f.section === sec.key,
+                  );
+                  if (secFields.length === 0) return null;
+                  return (
+                    <div
+                      key={sec.key}
+                      className="rounded-[4px] border border-border bg-white overflow-hidden"
+                    >
+                      <div className="px-3 py-1.5 bg-slate-100 border-b border-border text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                        {sec.title}
+                      </div>
+                      <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {secFields.map(renderFieldInput)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {enabledDocuments.length > 0 && (
+                <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                  <div className="px-3 py-1.5 bg-slate-100 border-b border-border flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                    <span>
+                      {t('Documents Checklist', 'दस्तावेज़ सूची')} ({checkedDocs.length}/{enabledDocuments.length})
+                    </span>
+                    <div className="flex items-center gap-2 normal-case">
+                      <button
+                        type="button"
+                        className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                        onClick={() => setCheckedDocs(enabledDocuments.map((d) => d.key))}
+                      >
+                        {t('Select All', 'सभी चुनें')}
+                      </button>
+                      <button
+                        type="button"
+                        className="text-[11px] font-bold text-muted-foreground hover:text-foreground cursor-pointer"
+                        onClick={() => setCheckedDocs([])}
+                      >
+                        {t('Clear', 'हटाएँ')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {enabledDocuments.map((d) => {
+                      const checked = checkedDocs.includes(d.key);
+                      return (
+                        <div
+                          key={d.key}
+                          className={cn(
+                            'px-2.5 py-2 rounded-[4px] border flex items-center gap-2',
+                            checked ? 'border-emerald-300 bg-emerald-50/50' : 'border-border bg-slate-50/40',
+                          )}
+                        >
+                          <VFCheckbox
+                            label={`${hi ? d.labelHi : d.label}${d.required ? ' *' : ''}`}
+                            checked={checked}
+                            onChange={() =>
+                              setCheckedDocs((prev) =>
+                                prev.includes(d.key) ? prev.filter((x) => x !== d.key) : [...prev, d.key],
+                              )
+                            }
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </form>
+          </div>
+        </>
       ) : (
         <>
           {/* Unified Toolbar */}
