@@ -771,7 +771,7 @@ function LicenseManagement() {
                       size="sm"
                       variant="outline"
                       onClick={() => handleDownloadInvoice(inv.invoiceNo)}
-                      leftIcon={<Download className="h-3.5 w-3.5 text-orange-400" />}
+                      leftIcon={<Download className="h-3.5 w-3.5 text-orange-700" />}
                     >
                       Invoice
                     </VFButton>

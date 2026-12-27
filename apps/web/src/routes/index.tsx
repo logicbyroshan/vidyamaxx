@@ -129,7 +129,7 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="truncate">{isHindi ? 'नोटिफिकेशन्स' : 'Notifications'}</span>
             {unreadNotifCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-[3px] bg-orange-100 border border-orange-500 text-orange-950 text-[10px] font-bold font-mono leading-none shrink-0">
+              <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-[3px] bg-orange-100 border border-orange-500 text-orange-950 text-[10px] font-bold font-mono leading-[1.2] shrink-0">
                 {unreadNotifCount}
               </span>
             )}
@@ -152,7 +152,7 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
             <button
               type="button"
               onClick={onViewAll}
-              className="h-7 px-2.5 rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 text-[11px] font-bold text-white flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+              className="h-7 px-2.5 rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 text-[11px] font-bold text-white flex items-center justify-center transition-colors cursor-pointer shadow-xs"
             >
               {isHindi ? 'सभी देखें' : 'View All'}
             </button>
@@ -770,7 +770,7 @@ function useTeacherClassroomWorkspace(
                     <div className="flex items-center gap-1.5 min-w-0">
                       <p className="text-xs font-bold text-foreground truncate">{task.title}</p>
                       {task.status === 'in_progress' && (
-                        <VFBadge variant="primary" className="h-5 px-1.5 text-[10px] rounded-[3px] shrink-0">
+                        <VFBadge variant="primary" className="min-h-[22px] px-1.5 text-[10px] rounded-[3px] shrink-0">
                           {isHindi ? 'प्रगति पर' : 'In Progress'}
                         </VFBadge>
                       )}

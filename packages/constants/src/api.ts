@@ -118,7 +118,10 @@ export const API_ENDPOINTS = {
 
   ATTENDANCE: {
     RECORDS: `${V1}/attendance/records/`,
+    ROSTER: `${V1}/attendance/roster/`,
     MARK_BULK: `${V1}/attendance/mark-bulk/`,
+    SUBMIT: `${V1}/attendance/submit/`,
+    NOTIFY_PARENTS: `${V1}/attendance/notify-parents/`,
     LEAVES: `${V1}/attendance/leaves/`,
     LEAVE_DECIDE: (id: string) => `${V1}/attendance/leaves/${id}/decide/`,
   },

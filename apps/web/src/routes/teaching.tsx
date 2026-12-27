@@ -935,7 +935,7 @@ function TeachingPage() {
             );
             return (
               <div className="flex-1 min-h-0 flex flex-col bg-white border border-border rounded-[4px] overflow-hidden">
-                <div className="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 flex-wrap shrink-0">
+                <div className="px-3.5 py-2.5 bg-secondary text-white flex items-center justify-between gap-2 flex-wrap shrink-0">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-rose-600 text-[11px] font-bold tracking-wide uppercase shrink-0">
                       <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
@@ -1052,13 +1052,13 @@ function TeachingPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <VFBadge variant="outline" className="text-[11px] font-bold px-2 py-0.5 h-5 rounded-[3px]">
+                        <VFBadge variant="outline" className="text-[11px] font-bold px-2 py-0.5 min-h-[22px] rounded-[3px]">
                           {session.classLabel}
                         </VFBadge>
                         <span className="text-xs font-semibold text-foreground">{session.subject}</span>
                         <span className="font-mono text-[11px] text-muted-foreground">{session.sessionCode}</span>
                       </div>
-                      <VFBadge variant={liveBadgeVariant} className="text-[11px] px-2 py-0.5 h-5 rounded-[3px] shrink-0">
+                      <VFBadge variant={liveBadgeVariant} className="text-[11px] px-2 py-0.5 min-h-[22px] rounded-[3px] shrink-0">
                         {session.status}
                       </VFBadge>
                     </div>
@@ -1075,7 +1075,7 @@ function TeachingPage() {
                         {session.durationMinutes} {isHindi ? 'मिनट' : 'mins'}
                       </span>
                       {isJitsi && (
-                        <VFBadge variant="secondary" className="text-[10px] h-5 px-1.5 rounded-[3px]">
+                        <VFBadge variant="secondary" className="text-[10px] min-h-[22px] px-1.5 rounded-[3px]">
                           {isHindi ? 'इन-ऐप वीडियो' : 'In-App Meet'}
                         </VFBadge>
                       )}
@@ -1229,7 +1229,7 @@ function TeachingPage() {
                 size="sm"
                 variant="outline"
                 className="h-7 px-2.5 text-[11px] rounded-[4px]"
-                leftIcon={<Video className="h-3 w-3 text-orange-400" />}
+                leftIcon={<Video className="h-3 w-3 text-orange-700" />}
                 onClick={() => {
                   setLiveUrl(generateJitsiUrl(liveTitle || liveSubject, liveClass));
                   setLiveError(null);

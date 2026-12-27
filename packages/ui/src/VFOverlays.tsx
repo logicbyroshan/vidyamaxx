@@ -350,7 +350,7 @@ export function VFStatusModal({
             <DialogPrimitive.Title className="text-sm font-black text-slate-950 leading-tight tracking-tight">
               {title}
             </DialogPrimitive.Title>
-            <span className={cn("inline-flex items-center h-4 px-1.5 rounded-[3px] border text-[10px] font-bold uppercase tracking-wider", meta.badgeClass)}>
+            <span className={cn("inline-flex items-center justify-center min-h-[20px] py-0.5 leading-[1.2] px-1.5 rounded-[3px] border text-[10px] font-bold uppercase tracking-wider", meta.badgeClass)}>
               {meta.badge}
             </span>
           </div>

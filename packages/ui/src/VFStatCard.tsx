@@ -54,7 +54,7 @@ export function VFStatCard({
 
   const iconAccent = accentColor !== 'none' && accentColor
     ? (ACCENT_ICON_STYLES[accentColor] || ACCENT_ICON_STYLES.primary)
-    : "bg-slate-900 text-white border border-slate-950 shadow-xs";
+    : "bg-secondary text-white border border-cyan-950/70 shadow-xs";
 
   return (
     <div

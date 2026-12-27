@@ -46,6 +46,8 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { sanitizeHtml } from '@vidyafloww/utils';
@@ -308,6 +310,37 @@ function HomeworkPage() {
     setPreviewHtml(editorRef.current?.innerHTML || '');
   }, []);
 
+  const clearComposer = React.useCallback(() => {
+    setHwTitle('');
+    setHwTopic('');
+    if (editorRef.current) editorRef.current.innerHTML = '';
+    setPreviewHtml('');
+  }, []);
+
+  const hasEditorContent = React.useMemo(() => {
+    if (/<img\b/i.test(previewHtml)) return true;
+    const stripped = previewHtml
+      .replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .trim();
+    return stripped.length > 0;
+  }, [previewHtml]);
+
+  const hasUnsavedHomework =
+    !isFamilyRole &&
+    activeTab === 'give' &&
+    Boolean(hwTitle.trim() || hwTopic.trim() || hasEditorContent);
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: hasUnsavedHomework,
+    enabled: !isSubmittingHW,
+    title: isHindi ? 'असहेजा होमवर्क ड्राफ्ट' : 'Unsaved Homework Draft',
+    description: isHindi
+      ? 'आपने होमवर्क लिखना शुरू किया है लेकिन अभी भेजा या सहेजा नहीं है। बाहर जाने पर यह हट जाएगा।'
+      : 'You have an unsubmitted homework draft. If you leave now, your content will not be saved.',
+    onDiscard: clearComposer,
+  });
+
   const handleConfirmDeleteHW = async () => {
     if (!deleteTargetHW || isDeletingHW) return;
     setIsDeletingHW(true);
@@ -488,8 +521,17 @@ function HomeworkPage() {
             variant="pills"
             activeTabId={activeTab}
             onTabChange={(id) => {
-              setActiveTab(id as 'give' | 'review');
-              setDetailHW(null);
+              const next = id as 'give' | 'review';
+              if (next === activeTab) return;
+              if (activeTab === 'give') {
+                unsavedGuard.confirmAction(() => {
+                  setActiveTab(next);
+                  setDetailHW(null);
+                });
+              } else {
+                setActiveTab(next);
+                setDetailHW(null);
+              }
             }}
             items={[
               ...(!isFamilyRole
@@ -841,7 +883,7 @@ function HomeworkPage() {
                 <BookOpen className="h-3.5 w-3.5 text-primary" />
                 {isHindi ? 'विद्यार्थी व्यू (लाइव प्रीव्यू)' : 'Student View (Live Preview)'}
               </span>
-              <VFBadge variant={assignStatus === 'Published' ? 'success' : 'warning'} className="text-[10px] h-5 px-2 rounded-[3px]">
+              <VFBadge variant={assignStatus === 'Published' ? 'success' : 'warning'} className="text-[10px] min-h-[22px] px-2 rounded-[3px]">
                 {assignStatus === 'Published' ? (isHindi ? 'प्रकाशित' : 'Published') : (isHindi ? 'ड्राफ्ट' : 'Draft')}
               </VFBadge>
             </div>
@@ -850,10 +892,10 @@ function HomeworkPage() {
               <div className="bg-white border border-border rounded-[4px] p-5 space-y-3.5 shadow-xs">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <VFBadge variant="primary" className="text-[10px] h-5 px-2 rounded-[3px]">
+                    <VFBadge variant="primary" className="text-[10px] min-h-[22px] px-2 rounded-[3px]">
                       {assignSubject}
                     </VFBadge>
-                    <VFBadge variant="outline" className="text-[10px] h-5 px-2 rounded-[3px] font-mono">
+                    <VFBadge variant="outline" className="text-[10px] min-h-[22px] px-2 rounded-[3px] font-mono">
                       {assignClass}
                     </VFBadge>
                   </div>
@@ -971,7 +1013,7 @@ function HomeworkPage() {
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
                         <VFBadge
                           variant={hw.status === 'Published' ? 'success' : hw.status === 'Draft' ? 'warning' : 'outline'}
-                          className="text-[10px] font-bold h-5 px-2 rounded-[3px]"
+                          className="text-[10px] font-bold min-h-[22px] px-2 rounded-[3px]"
                         >
                           {hw.status}
                         </VFBadge>
@@ -1083,7 +1125,7 @@ function HomeworkPage() {
                       <VFTableCell className="py-2.5 px-4 text-center" align="center">
                         <VFBadge
                           variant={s.status === 'Submitted' ? 'success' : s.status === 'Late' ? 'warning' : 'danger'}
-                          className="text-[10px] font-bold h-5 px-2 rounded-[3px]"
+                          className="text-[10px] font-bold min-h-[22px] px-2 rounded-[3px]"
                         >
                           {s.status}
                         </VFBadge>
@@ -1116,6 +1158,8 @@ function HomeworkPage() {
         confirmLabel={isHindi ? 'हटाएं' : 'Remove'}
         cancelLabel={isHindi ? 'रद्द करें' : 'Cancel'}
       />
+
+      <UnsavedChangesDialog guard={unsavedGuard} />
     </VFPageContainer>
   );
 }

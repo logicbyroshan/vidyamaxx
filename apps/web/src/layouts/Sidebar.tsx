@@ -529,14 +529,14 @@ export function Sidebar() {
             className={cn(
               'flex items-center w-full h-[32px] px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200 cursor-pointer',
               childActive
-                ? 'bg-slate-900 border-slate-950 text-white font-bold shadow-sm'
+                ? 'bg-secondary border-cyan-950/70 text-white font-bold shadow-sm'
                 : 'border-transparent text-slate-900 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-950 font-semibold'
             )}
           >
             <Icon
               className={cn(
                 'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
-                childActive ? 'text-orange-400' : 'text-slate-800'
+                childActive ? 'text-orange-300' : 'text-slate-800'
               )}
             />
             <span
@@ -573,13 +573,13 @@ export function Sidebar() {
                     to={sub.route as never}
                     search={(sub.search ?? {}) as never}
                     className={cn(
-                      'flex items-center gap-2 h-[28px] px-2 rounded-[3px] border text-[12.5px] whitespace-nowrap truncate transition-colors',
+                      'flex items-center gap-2 h-[32px] px-[6px] rounded-[3px] border text-[13.5px] whitespace-nowrap truncate transition-colors',
                       active
                         ? 'bg-white border-orange-500 text-orange-950 font-bold shadow-2xs'
                         : 'border-transparent text-slate-800 hover:bg-white/80 hover:border-slate-300 hover:text-slate-950 font-semibold'
                     )}
                   >
-                    <SubIcon className={cn('h-3.5 w-3.5 shrink-0', active ? 'text-orange-700' : 'text-slate-600')} />
+                    <SubIcon className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-orange-700' : 'text-slate-600')} />
                     <span className="truncate">{isHindi ? sub.labelHi : sub.labelEn}</span>
                     {active && <span className="ml-auto h-1.5 w-1.5 rounded-[1px] bg-orange-600 shrink-0" />}
                   </Link>
@@ -606,7 +606,7 @@ export function Sidebar() {
         className={cn(
           'flex items-center w-full h-[32px] px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
           isActive
-            ? 'bg-slate-900 border-slate-950 text-white font-bold shadow-sm'
+            ? 'bg-secondary border-cyan-950/70 text-white font-bold shadow-sm'
             : 'border-transparent text-slate-900 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-950 font-semibold'
         )}
       >
@@ -614,7 +614,7 @@ export function Sidebar() {
         <Icon
           className={cn(
             'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
-            isActive ? 'text-orange-400' : 'text-slate-800'
+            isActive ? 'text-orange-300' : 'text-slate-800'
           )}
         />
 
@@ -663,9 +663,9 @@ export function Sidebar() {
               )}
             </div>
             {item.children?.map((sub) => (
-              <div key={`m-${sub.id}`} className="flex items-center pl-[32px] pr-[26px] whitespace-nowrap">
-                <span className="h-3.5 w-3.5 shrink-0" />
-                <span className="ml-2 text-[12.5px] font-bold">{isHindi ? sub.labelHi : sub.labelEn}</span>
+              <div key={`m-${sub.id}`} className="flex items-center pl-[28px] pr-[24px] whitespace-nowrap">
+                <span className="h-[18px] w-[18px] shrink-0" />
+                <span className="ml-2 text-[13.5px] font-bold">{isHindi ? sub.labelHi : sub.labelEn}</span>
                 <span className="ml-2 h-1.5 w-1.5 shrink-0" />
               </div>
             ))}
@@ -734,14 +734,14 @@ export function Sidebar() {
           className={cn(
             'flex items-center h-[32px] w-full justify-start overflow-hidden rounded-[4px] cursor-pointer transition-colors duration-200 border',
             location.pathname === '/profile'
-              ? 'bg-slate-900 border-slate-950 shadow-sm'
+              ? 'bg-secondary border-cyan-950/70 shadow-sm'
               : 'border-transparent hover:bg-slate-200/70'
           )}
           title={`${displayName} (${roleLabel})`}
         >
           {/* Avatar: fills 30px inner height cleanly inside h-[32px] bordered link */}
           <div className="h-[30px] w-[30px] min-w-[30px] max-w-[30px] shrink-0 flex items-center justify-center">
-            <VFAvatar fallback={displayName} size="sm" className={cn('h-[30px] w-[30px] text-[11px] font-bold rounded-[4px] border', location.pathname === '/profile' ? 'bg-orange-600 text-white border-orange-400' : 'bg-slate-800 text-white border-slate-950')} />
+            <VFAvatar fallback={displayName} size="sm" className={cn('h-[30px] w-[30px] text-[11px] font-bold rounded-[4px] border', location.pathname === '/profile' ? 'bg-orange-600 text-white border-orange-400' : 'bg-secondary text-white border-cyan-950/70')} />
           </div>
 
           {/* User info: fades and collapses smoothly */}

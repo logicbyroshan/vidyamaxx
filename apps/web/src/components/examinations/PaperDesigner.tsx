@@ -35,6 +35,8 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../../stores/globalStore';
 import { useTranslation } from '../../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesDialog } from '../common/UnsavedChangesDialog';
 import { DiagramLibraryDrawer, type EditableDiagramMeta } from './DiagramLibraryDrawer';
 
 type DesignerStep = 1 | 2 | 3;
@@ -325,10 +327,10 @@ export function PaperDesigner() {
     setStep(target);
   };
 
-  const saveCurrentPaper = (asCopy = false) => {
+  const saveCurrentPaper = (asCopy = false): boolean => {
     if (!validateDetails()) {
       setStep(1);
-      return;
+      return false;
     }
     const stamp = new Date().toISOString();
     const record: SavedPaperDraft = {
@@ -353,50 +355,67 @@ export function PaperDesigner() {
         description: `${record.title} · ${formatTotalMarks(totalMarks)} ${t('marks', 'अंक')}`,
         type: 'success',
       });
+      return true;
     } catch {
       addNotification({
         title: t('Save Failed', 'सहेजने में विफल'),
         description: t('Browser storage is full or unavailable.', 'ब्राउज़र स्टोरेज उपलब्ध नहीं है।'),
         type: 'error',
       });
+      return false;
     }
   };
 
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty,
+    title: t('Unsaved Exam Paper Changes', 'असहेजे परीक्षा पेपर बदलाव'),
+    description: t(
+      'You have unsaved changes in this exam paper. Save or discard them before leaving.',
+      'इस परीक्षा पेपर में असहेजे बदलाव हैं। बाहर जाने से पहले सहेजें या छोड़ें।',
+    ),
+    onSaveAndLeave: async () => saveCurrentPaper(false),
+    onDiscard: () => setIsDirty(false),
+  });
+
   const startNewPaper = () => {
-    const fresh: SavedPaperDraft = {
-      id: `paper-${Date.now()}`,
-      updatedAt: new Date().toISOString(),
-      title: '',
-      classNameLabel: draft.classNameLabel || 'Class 10 - A',
-      subject: draft.subject || 'Mathematics',
-      timeAllowed: '3 Hours',
-      examDate: new Date().toISOString().slice(0, 10),
-      instructions: DEFAULT_INSTRUCTIONS,
-      format: { ...DEFAULT_FORMAT },
-      questions: [
-        {
-          id: `q-${Date.now()}-1`,
-          section: 'Section A',
-          prompt: '',
-          marks: 5,
-        },
-      ],
-    };
-    setDraft(fresh);
-    setStep(1);
-    setStep1Error(null);
-    setIsDirty(true);
+    unsavedGuard.confirmAction(() => {
+      const fresh: SavedPaperDraft = {
+        id: `paper-${Date.now()}`,
+        updatedAt: new Date().toISOString(),
+        title: '',
+        classNameLabel: draft.classNameLabel || 'Class 10 - A',
+        subject: draft.subject || 'Mathematics',
+        timeAllowed: '3 Hours',
+        examDate: new Date().toISOString().slice(0, 10),
+        instructions: DEFAULT_INSTRUCTIONS,
+        format: { ...DEFAULT_FORMAT },
+        questions: [
+          {
+            id: `q-${Date.now()}-1`,
+            section: 'Section A',
+            prompt: '',
+            marks: 5,
+          },
+        ],
+      };
+      setDraft(fresh);
+      setStep(1);
+      setStep1Error(null);
+      setIsDirty(true);
+    });
   };
 
   const handleLoadSaved = (paper: SavedPaperDraft) => {
-    setDraft(normalizePaper(paper));
-    setIsDirty(false);
-    setStep1Error(null);
-    setIsLibraryOpen(false);
-    addNotification({
-      title: t('Paper Loaded', 'पेपर लोड हुआ'),
-      description: paper.title,
-      type: 'info',
+    unsavedGuard.confirmAction(() => {
+      setDraft(normalizePaper(paper));
+      setIsDirty(false);
+      setStep1Error(null);
+      setIsLibraryOpen(false);
+      addNotification({
+        title: t('Paper Loaded', 'पेपर लोड हुआ'),
+        description: paper.title,
+        type: 'info',
+      });
     });
   };
 
@@ -829,7 +848,7 @@ export function PaperDesigner() {
               {sectionSummary.length > 0 && (
                 <div className="flex items-center gap-1.5 flex-wrap px-0.5">
                   {sectionSummary.map(([sec, info]) => (
-                    <VFBadge key={sec} variant="default" className="font-mono text-[11px] h-5 px-2 rounded-[3px]">
+                    <VFBadge key={sec} variant="default" className="font-mono text-[11px] min-h-[22px] px-2 rounded-[3px]">
                       {sec}: {info.count} Q ({formatTotalMarks(info.marks)}m)
                     </VFBadge>
                   ))}
@@ -949,7 +968,7 @@ export function PaperDesigner() {
                                       size="sm"
                                       variant="outline"
                                       className="h-7 px-2 text-[11px] rounded-[4px]"
-                                      leftIcon={<Pencil className="h-3 w-3 text-orange-400" />}
+                                      leftIcon={<Pencil className="h-3 w-3 text-orange-700" />}
                                       onClick={() => openDiagramPicker(q, true)}
                                     >
                                       {t('Edit Values', 'वैल्यू बदलें')}
@@ -1063,7 +1082,7 @@ export function PaperDesigner() {
                             size="sm"
                             variant="outline"
                             className="h-7 px-2.5 text-xs rounded-[4px]"
-                            leftIcon={<ImagePlus className="h-3.5 w-3.5 text-orange-400" />}
+                            leftIcon={<ImagePlus className="h-3.5 w-3.5 text-orange-700" />}
                             onClick={() => openDiagramPicker(q, false)}
                           >
                             {q.imageUrl
@@ -1533,7 +1552,7 @@ export function PaperDesigner() {
                       </p>
                     </div>
                     {isCurrent && (
-                      <VFBadge variant="primary" className="text-[10px] h-5 px-1.5 rounded-[3px] shrink-0">
+                      <VFBadge variant="primary" className="text-[10px] min-h-[22px] px-1.5 rounded-[3px] shrink-0">
                         {t('Open', 'खुला')}
                       </VFBadge>
                     )}
@@ -1602,6 +1621,10 @@ export function PaperDesigner() {
         }
         confirmLabel={t('Delete', 'हटाएं')}
         variant="danger"
+      />
+      <UnsavedChangesDialog
+        guard={unsavedGuard}
+        saveLabel={t('Save & Leave', 'सहेजें और जाएँ')}
       />
     </div>
   );

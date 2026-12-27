@@ -47,7 +47,9 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { showErrorModal, showRejectionModal } from '../lib/actionModal';
+import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { useTranslation } from '../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { TeacherAccessPanel } from '../components/permissions/AccessDelegationDrawer';
 import {
   downloadStoredDocument,
@@ -78,6 +80,7 @@ function StaffProfilePage() {
 
   const [isEditingStaff, setIsEditingStaff] = React.useState(false);
   const [staffFormData, setStaffFormData] = React.useState<StaffRecord | null>(null);
+  const [staffEditSnapshot, setStaffEditSnapshot] = React.useState<string | null>(null);
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
   const avatarFileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -100,15 +103,19 @@ function StaffProfilePage() {
   const [showExitPanel, setShowExitPanel] = React.useState(false);
   const [confirmExitOpen, setConfirmExitOpen] = React.useState(false);
   const [exitSubmitting, setExitSubmitting] = React.useState(false);
-  const [exitForm, setExitForm] = React.useState({
+  const [exitInitialDates] = React.useState(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return { resignation_date: today, last_working_day: today };
+  });
+  const [exitForm, setExitForm] = React.useState(() => ({
     exit_type: 'Resignation',
-    resignation_date: new Date().toISOString().slice(0, 10),
-    last_working_day: new Date().toISOString().slice(0, 10),
+    resignation_date: exitInitialDates.resignation_date,
+    last_working_day: exitInitialDates.last_working_day,
     clearance_status: 'Pending',
     exit_reason: '',
     exit_remarks: '',
     deactivate_access: true,
-  });
+  }));
 
   const loadStaffData = React.useCallback(async () => {
     setLoading(true);
@@ -148,9 +155,49 @@ function StaffProfilePage() {
   React.useEffect(() => {
     setIsEditingStaff(false);
     setStaffFormData(null);
+    setStaffEditSnapshot(null);
     setShowExitPanel(false);
     void loadStaffData();
   }, [loadStaffData]);
+
+  const isExitDirty =
+    showExitPanel &&
+    Boolean(
+      exitForm.exit_reason.trim() ||
+        exitForm.exit_remarks.trim() ||
+        (exitForm.resignation_date &&
+          exitForm.resignation_date !== exitInitialDates.resignation_date) ||
+        (exitForm.last_working_day &&
+          exitForm.last_working_day !== exitInitialDates.last_working_day),
+    );
+  const isStaffEditDirty =
+    isEditingStaff &&
+    Boolean(staffFormData) &&
+    staffEditSnapshot !== null &&
+    JSON.stringify(staffFormData) !== staffEditSnapshot;
+  const isStaffDirty = isStaffEditDirty || isExitDirty;
+
+  const resetStaffDirtyState = React.useCallback(() => {
+    setIsEditingStaff(false);
+    setStaffFormData(null);
+    setStaffEditSnapshot(null);
+    setShowExitPanel(false);
+    setExitForm({
+      exit_type: 'Resignation',
+      resignation_date: exitInitialDates.resignation_date,
+      last_working_day: exitInitialDates.last_working_day,
+      clearance_status: 'Pending',
+      exit_reason: '',
+      exit_remarks: '',
+      deactivate_access: true,
+    });
+  }, [exitInitialDates]);
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: isStaffDirty,
+    enabled: !exitSubmitting,
+    onDiscard: resetStaffDirtyState,
+  });
 
   const currentIndex = React.useMemo(
     () =>
@@ -256,7 +303,9 @@ function StaffProfilePage() {
 
   const handleStartEdit = () => {
     if (!activeStaff) return;
-    setStaffFormData({ ...activeStaff });
+    const nextFormData: StaffRecord = { ...activeStaff };
+    setStaffFormData(nextFormData);
+    setStaffEditSnapshot(JSON.stringify(nextFormData));
     setActiveTab('overview');
     setIsEditingStaff(true);
   };
@@ -275,6 +324,7 @@ function StaffProfilePage() {
       await loadStaffData();
       setIsEditingStaff(false);
       setStaffFormData(null);
+      setStaffEditSnapshot(null);
       addNotification({
         title: isHindi ? 'स्टाफ़ प्रोफ़ाइल अपडेट हुई' : 'Faculty Record Updated',
         description: `Changes to ${staffFormData.name}'s profile persisted to database.`,
@@ -376,6 +426,15 @@ function StaffProfilePage() {
       });
       setConfirmExitOpen(false);
       setShowExitPanel(false);
+      setExitForm({
+        exit_type: 'Resignation',
+        resignation_date: exitInitialDates.resignation_date,
+        last_working_day: exitInitialDates.last_working_day,
+        clearance_status: 'Pending',
+        exit_reason: '',
+        exit_remarks: '',
+        deactivate_access: true,
+      });
       await Promise.all([loadStaffData(), loadStaffHistory(activeStaffUuid)]);
       showRejectionModal({
         title: isHindi ? 'स्टाफ़ निकास दर्ज हुआ' : 'Staff Exit Recorded',
@@ -501,7 +560,9 @@ function StaffProfilePage() {
             variant="pills"
             items={tabItems}
             activeTabId={activeTab}
-            onTabChange={(id) => setActiveTab(id as typeof activeTab)}
+            onTabChange={(id) =>
+              unsavedGuard.confirmAction(() => setActiveTab(id as typeof activeTab))
+            }
           />
         </div>
 
@@ -517,7 +578,7 @@ function StaffProfilePage() {
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
-              <span className="text-[11px] font-mono font-bold px-1.5 text-slate-900 select-none leading-none">
+              <span className="text-[11px] font-mono font-bold px-1.5 text-slate-900 select-none">
                 {currentIndex + 1} / {staffList.length}
               </span>
               <button
@@ -537,10 +598,13 @@ function StaffProfilePage() {
               <VFButton
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setIsEditingStaff(false);
-                  setStaffFormData(null);
-                }}
+                onClick={() =>
+                  unsavedGuard.confirmAction(() => {
+                    setIsEditingStaff(false);
+                    setStaffFormData(null);
+                    setStaffEditSnapshot(null);
+                  })
+                }
               >
                 {isHindi ? 'रद्द करें' : 'Cancel'}
               </VFButton>
@@ -604,7 +668,7 @@ function StaffProfilePage() {
                 <button
                   type="button"
                   onClick={() => avatarFileInputRef.current?.click()}
-                  className="mt-1.5 w-full h-6 rounded-[4px] border border-slate-900 bg-slate-800 text-[10px] font-bold text-white hover:bg-slate-950 flex items-center justify-center gap-1 cursor-pointer"
+                  className="mt-1.5 w-full h-6 rounded-[4px] border border-cyan-950/70 bg-secondary text-[10px] font-bold text-white hover:bg-cyan-900 flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Camera className="h-3 w-3" />
                   {isHindi ? 'फ़ोटो बदलें' : 'Change Photo'}
@@ -902,7 +966,20 @@ function StaffProfilePage() {
                         <button
                           type="button"
                           className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-                          onClick={() => setShowExitPanel(false)}
+                          onClick={() =>
+                            unsavedGuard.confirmAction(() => {
+                              setShowExitPanel(false);
+                              setExitForm({
+                                exit_type: 'Resignation',
+                                resignation_date: exitInitialDates.resignation_date,
+                                last_working_day: exitInitialDates.last_working_day,
+                                clearance_status: 'Pending',
+                                exit_reason: '',
+                                exit_remarks: '',
+                                deactivate_access: true,
+                              });
+                            })
+                          }
                         >
                           {isHindi ? 'रद्द करें' : 'Cancel'}
                         </button>
@@ -1201,6 +1278,8 @@ function StaffProfilePage() {
         isLoading={exitSubmitting}
         onConfirm={handleConfirmStaffExit}
       />
+
+      <UnsavedChangesDialog guard={unsavedGuard} />
     </VFPageContainer>
   );
 }

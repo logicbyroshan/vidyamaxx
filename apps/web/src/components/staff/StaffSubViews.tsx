@@ -265,7 +265,7 @@ export function StaffRoleAccessView({ staff }: { staff: StaffRecord[] }) {
                   <VFButton
                     size="sm"
                     variant="outline"
-                    leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-orange-400" />}
+                    leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-orange-700" />}
                     onClick={() => setDelegationOpen(true)}
                   >
                     {hi ? 'प्रबंधित करें' : 'Manage'}

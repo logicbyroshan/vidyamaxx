@@ -129,7 +129,7 @@ export function HostelOverviewView({
                     onClick={() => setFilter(tab)}
                     className={cn(
                       'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap',
-                      filter === tab ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                      filter === tab ? 'bg-secondary text-white' : 'bg-white text-slate-800 hover:bg-muted'
                     )}
                   >
                     {tab === 'all'
@@ -215,7 +215,7 @@ export function HostelOverviewView({
                       <div
                         className={cn(
                           'h-full',
-                          occPct >= 90 ? 'bg-rose-600' : occPct >= 50 ? 'bg-emerald-600' : 'bg-slate-900'
+                          occPct >= 90 ? 'bg-rose-600' : occPct >= 50 ? 'bg-emerald-600' : 'bg-secondary'
                         )}
                         style={{ width: `${Math.max(info.occupied > 0 ? 8 : 0, occPct)}%` }}
                       />
@@ -373,7 +373,7 @@ export function HostelRoomsGridView({
               {hi ? 'उपलब्ध बिस्तर' : 'Available'}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded-[3px] border border-slate-900 bg-slate-800 inline-block" />
+              <span className="h-3.5 w-3.5 rounded-[3px] border border-cyan-950/70 bg-secondary inline-block" />
               {hi ? 'भरा हुआ' : 'Occupied'}
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -400,9 +400,9 @@ export function HostelRoomsGridView({
             return (
               <div key={block} className="space-y-2.5">
                 {/* Corridor / Wing Header */}
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b-2 border-slate-900">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b-2 border-cyan-950/70">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-[3px] bg-slate-900 text-white text-[11px] font-extrabold uppercase tracking-wider">
+                    <span className="px-2 py-0.5 rounded-[3px] bg-secondary text-white text-[11px] font-extrabold uppercase tracking-wider">
                       {block}
                     </span>
                     <span className="text-xs font-bold text-slate-700 font-mono">
@@ -485,7 +485,7 @@ export function HostelRoomsGridView({
                                     : occupied
                                     ? isSearchHit
                                       ? 'bg-amber-400 text-slate-950 border-2 border-slate-950 ring-2 ring-amber-300'
-                                      : 'bg-slate-800 text-white border border-slate-950 hover:bg-slate-900'
+                                      : 'bg-secondary text-white border border-cyan-950/70 hover:bg-cyan-900'
                                     : 'bg-emerald-50/70 text-emerald-950 border-2 border-dashed border-emerald-600 hover:bg-emerald-100 hover:border-emerald-800'
                                 )}
                               >
@@ -563,7 +563,7 @@ export function HostelRoomsGridView({
         ) : (
           <>
             {/* Selected Bed Ticket Header */}
-            <div className="rounded-[4px] border-2 border-slate-900 bg-slate-900 text-white p-3 flex items-center justify-between gap-2">
+            <div className="rounded-[4px] border-2 border-cyan-950/70 bg-secondary text-white p-3 flex items-center justify-between gap-2">
               <div>
                 <p className="text-[10px] uppercase tracking-wider font-bold text-orange-400">
                   {selectedBed.occupant ? (hi ? 'चयनित आवंटित बिस्तर' : 'Occupied Bed') : hi ? 'बुकिंग हेतु चयनित' : 'Selected Open Bed'}

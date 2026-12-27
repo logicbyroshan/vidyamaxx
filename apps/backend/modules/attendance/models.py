@@ -92,3 +92,52 @@ class LeaveApplication(TenantScopedModel):
     class Meta:
         db_table = "attendance_leave_application"
         ordering = ["-created_at"]
+
+
+class AttendanceSubmission(TenantScopedModel):
+    """Formal submission record for a daily class-section attendance register and parent alert totals."""
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+
+    academic_session = models.CharField(max_length=40, blank=True, default="")
+    class_section_label = models.CharField(max_length=40, db_index=True)
+    attendance_date = models.DateField(default=timezone.localdate, db_index=True)
+    submitted_at = models.DateTimeField(default=timezone.now)
+    submitted_by_id = models.UUIDField(null=True, blank=True)
+    submitted_by_name = models.CharField(max_length=150, blank=True, default="")
+
+    total_students = models.PositiveIntegerField(default=0)
+    present_count = models.PositiveIntegerField(default=0)
+    absent_count = models.PositiveIntegerField(default=0)
+    late_count = models.PositiveIntegerField(default=0)
+    half_day_count = models.PositiveIntegerField(default=0)
+    leave_count = models.PositiveIntegerField(default=0)
+
+    notifications_dispatched_at = models.DateTimeField(null=True, blank=True)
+    in_app_sent_count = models.PositiveIntegerField(default=0)
+    whatsapp_sent_count = models.PositiveIntegerField(default=0)
+    blocked_count = models.PositiveIntegerField(default=0)
+
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.SUBMITTED,
+        db_index=True,
+    )
+
+    class Meta:
+        db_table = "attendance_submission"
+        ordering = ["-attendance_date", "class_section_label"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "branch", "class_section_label", "attendance_date"],
+                condition=models.Q(branch__isnull=False),
+                name="uq_att_sub_school_branch_cls_date",
+            ),
+            models.UniqueConstraint(
+                fields=["school", "class_section_label", "attendance_date"],
+                condition=models.Q(branch__isnull=True),
+                name="uq_att_sub_school_cls_date_nobranch",
+            ),
+        ]

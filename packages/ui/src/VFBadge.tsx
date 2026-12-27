@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from './utils';
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center min-h-[22px] py-0.5 px-2 text-[11px] font-bold tracking-normal transition-colors select-none rounded-[4px] leading-none whitespace-nowrap",
+  "inline-flex items-center justify-center min-h-[22px] py-0.5 px-2 text-[11px] font-bold tracking-normal transition-colors select-none rounded-[4px] leading-[1.2] whitespace-nowrap",
   {
     variants: {
       variant: {
@@ -61,7 +61,7 @@ export function VFStatusChip({ status, label, className, ...props }: VFStatusChi
   return (
     <span
       className={cn(
-        "inline-flex items-center justify-center gap-1 min-h-[22px] py-0.5 px-2 rounded-[4px] text-[11px] font-semibold leading-none whitespace-nowrap select-none",
+        "inline-flex items-center justify-center gap-1 min-h-[22px] py-0.5 px-2 rounded-[4px] text-[11px] font-semibold leading-[1.2] whitespace-nowrap select-none",
         statusStyles,
         className
       )}

@@ -6,6 +6,7 @@ All channel deliveries and retries in this module are 100% deterministic local
 simulations. No external SMS, email, or WhatsApp provider API is ever called.
 """
 
+import hashlib
 import os
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
@@ -1139,6 +1140,22 @@ def resolve_student_guardian_recipients(
     return resolved
 
 
+def _build_recipient_idempotency_key(
+    base_key: Optional[str],
+    recipient_id,
+    channel: str,
+) -> str:
+    cleaned = (base_key or "").strip()
+    if not cleaned:
+        return ""
+    candidate = f"{cleaned}:{channel}:{recipient_id}"
+    if len(candidate) <= 120:
+        return candidate
+    digest = hashlib.sha256(candidate.encode("utf-8")).hexdigest()[:24]
+    prefix = cleaned[: max(0, 120 - len(digest) - 1)]
+    return f"{prefix}:{digest}"[:120]
+
+
 @transaction.atomic
 def dispatch_student_alert_to_guardians(
     *,
@@ -1151,12 +1168,15 @@ def dispatch_student_alert_to_guardians(
     message_body: str,
     actor_user_id=None,
     include_student_user: bool = False,
+    idempotency_key: Optional[str] = None,
     now_time=None,
 ) -> List[NotificationDeliveryAttempt]:
     """
     Resolves linked parents/guardians for `student_id`, evaluates each recipient's consent
     (channel opt-in, reminders opt-in, and quiet hours), and records `NotificationDeliveryAttempt`
     (plus `InAppNotification` when `channel == 'in_app'` and consented).
+    When `idempotency_key` is provided, re-dispatching for the same `(school, base_key, channel, recipient)`
+    is skipped so duplicate alerts are never created.
     """
     recipients = resolve_student_guardian_recipients(
         school,
@@ -1168,6 +1188,13 @@ def dispatch_student_alert_to_guardians(
     attempts: List[NotificationDeliveryAttempt] = []
 
     for recipient in recipients:
+        recipient_key = _build_recipient_idempotency_key(idempotency_key, recipient.id, channel)
+        if recipient_key and NotificationDeliveryAttempt.objects.filter(
+            school=school,
+            idempotency_key=recipient_key,
+        ).exists():
+            continue
+
         consented, block_reason = evaluate_recipient_consent(
             school,
             branch,
@@ -1191,6 +1218,7 @@ def dispatch_student_alert_to_guardians(
                 is_simulated=True,
                 simulated_provider_ref="",
                 last_error=block_reason,
+                idempotency_key=recipient_key,
                 created_by_id=actor_user_id,
                 updated_by_id=actor_user_id,
             )
@@ -1218,6 +1246,7 @@ def dispatch_student_alert_to_guardians(
                 is_simulated=delivery["is_simulated"],
                 simulated_provider_ref="",
                 last_error=delivery["error"][:255],
+                idempotency_key=recipient_key,
                 delivered_at=None,
                 created_by_id=actor_user_id,
                 updated_by_id=actor_user_id,
@@ -1241,6 +1270,7 @@ def dispatch_student_alert_to_guardians(
             is_simulated=is_sim,
             simulated_provider_ref=provider_ref,
             last_error="",
+            idempotency_key=recipient_key,
             delivered_at=now,
             created_by_id=actor_user_id,
             updated_by_id=actor_user_id,

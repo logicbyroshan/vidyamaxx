@@ -31,6 +31,8 @@ import {
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeHtml, printHtmlViaIframe } from '../components/profile/types';
@@ -521,6 +523,24 @@ function StaffPage() {
     status: 'Active' as const,
   });
   const [newStaffForm, setNewStaffForm] = React.useState(() => buildDefaultNewStaffForm(INITIAL_STAFF.length));
+  const [initialNewStaffForm, setInitialNewStaffForm] = React.useState(() => buildDefaultNewStaffForm(INITIAL_STAFF.length));
+
+  const isAddStaffDirty = React.useMemo(() => {
+    if (!isAddStaffDrawerOpen) return false;
+    return JSON.stringify(newStaffForm) !== JSON.stringify(initialNewStaffForm);
+  }, [isAddStaffDrawerOpen, newStaffForm, initialNewStaffForm]);
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty: isAddStaffDirty,
+    onDiscard: () => {
+      setNewStaffForm(initialNewStaffForm);
+      setAddStaffStep('personal');
+    },
+  });
+
+  const handleCloseAddStaffDrawer = React.useCallback(() => {
+    unsavedGuard.confirmAction(() => setIsAddStaffDrawerOpen(false));
+  }, [unsavedGuard]);
 
   // Export Modal State
   const [isExportModalOpen, setIsExportModalOpen] = React.useState<boolean>(false);
@@ -555,7 +575,9 @@ function StaffPage() {
       await loadStaff();
       const createdName = newStaffForm.name.trim();
       const createdCode = newStaffForm.code;
-      setNewStaffForm(buildDefaultNewStaffForm(staffList.length + 1));
+      const nextDefault = buildDefaultNewStaffForm(staffList.length + 1);
+      setNewStaffForm(nextDefault);
+      setInitialNewStaffForm(nextDefault);
       setAddStaffStep('personal');
       setIsAddStaffDrawerOpen(false);
       addNotification({
@@ -909,7 +931,7 @@ function StaffPage() {
           ═══════════════════════════════════════════════════════════════════════ */}
       <VFDrawer
         isOpen={isAddStaffDrawerOpen}
-        onClose={() => setIsAddStaffDrawerOpen(false)}
+        onClose={handleCloseAddStaffDrawer}
         hideHeader={true}
         title={isHindi ? 'नए संकाय सदस्य को जोड़ें' : 'Onboard New Faculty Member'}
         className="max-w-2xl"
@@ -923,7 +945,7 @@ function StaffPage() {
               <VFButton
                 variant="outline"
                 size="sm"
-                onClick={() => setIsAddStaffDrawerOpen(false)}
+                onClick={handleCloseAddStaffDrawer}
               >
                 {isHindi ? 'रद्द करें' : 'Cancel'}
               </VFButton>
@@ -1309,6 +1331,7 @@ function StaffPage() {
       </VFDrawer>
         </>
       )}
+      <UnsavedChangesDialog guard={unsavedGuard} />
     </VFPageContainer>
   );
 }

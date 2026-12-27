@@ -141,7 +141,7 @@ export function Header({ onSearchClick }: HeaderProps) {
           onClick={toggleSidebar}
           aria-expanded={sidebarExpanded}
           aria-label={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
-          className="text-white rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 transition-colors active:scale-95 outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm shrink-0"
+          className="text-white rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 transition-colors active:scale-95 outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm shrink-0"
           title={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
         >
           {sidebarExpanded
@@ -165,7 +165,7 @@ export function Header({ onSearchClick }: HeaderProps) {
         <div className="relative shrink-0" ref={sessionMenuRef}>
           <button
             onClick={() => setIsSessionMenuOpen(!isSessionMenuOpen)}
-            className="flex items-center justify-between gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 text-white shadow-sm transition-colors cursor-pointer outline-none group"
+            className="flex items-center justify-between gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 text-white shadow-sm transition-colors cursor-pointer outline-none group"
             title={isHindi ? 'एकेडमिक वर्ष बदलें' : 'Switch Academic Year'}
           >
             <Calendar className="h-3.5 w-3.5 shrink-0 text-orange-400" />
@@ -212,7 +212,7 @@ export function Header({ onSearchClick }: HeaderProps) {
                       <span className="font-mono text-xs">{session}</span>
                     </div>
                     {!isCurrentAY && (
-                      <VFBadge variant="default" className="h-5 px-1.5 text-[11px] rounded-[4px]">
+                      <VFBadge variant="default" className="min-h-[22px] px-1.5 text-[11px] rounded-[4px]">
                         {isHindi ? 'आर्काइव्ड' : 'Archived'}
                       </VFBadge>
                     )}
@@ -238,7 +238,7 @@ export function Header({ onSearchClick }: HeaderProps) {
           <div className="relative" ref={branchMenuRef}>
             <button
               onClick={() => setIsBranchMenuOpen(!isBranchMenuOpen)}
-              className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 text-white shadow-sm transition-all cursor-pointer outline-none max-w-[200px]"
+              className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 text-white shadow-sm transition-all cursor-pointer outline-none max-w-[200px]"
               title="Switch Campus / Branch"
             >
               <Building2 className="h-3.5 w-3.5 shrink-0 text-orange-400" />
@@ -291,7 +291,7 @@ export function Header({ onSearchClick }: HeaderProps) {
         {/* Square Search Button Beside Notifications */}
         <button
           onClick={onSearchClick}
-          className="relative text-white rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group"
+          className="relative text-white rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group"
           title={isHindi ? "सर्च करें... (Ctrl+K)" : "Search students, faculty, records... (⌘K / Ctrl+K)"}
         >
           <Search className="h-3.5 w-3.5 text-white transition-colors" />
@@ -309,14 +309,14 @@ export function Header({ onSearchClick }: HeaderProps) {
               'relative rounded-[4px] border transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group',
               isNotifMenuOpen
                 ? 'bg-primary text-white border-orange-900'
-                : 'bg-slate-800 hover:bg-slate-950 text-white border-slate-900',
+                : 'bg-secondary hover:bg-cyan-900 text-white border-cyan-950/70',
             )}
           >
             <Bell className="h-4 w-4 transition-colors" />
             {unreadNotifCount > 0 && (
               <span
                 aria-label={`${unreadNotifCount} unread`}
-                className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-[3px] bg-primary text-white text-[10px] font-bold font-mono leading-none flex items-center justify-center border border-white"
+                className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-[3px] bg-primary text-white text-[10px] font-bold font-mono leading-[1.2] flex items-center justify-center border border-white"
               >
                 {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
               </span>
@@ -331,7 +331,7 @@ export function Header({ onSearchClick }: HeaderProps) {
                     {isHindi ? 'सूचनाएँ' : 'Notifications'}
                   </span>
                   {unreadNotifCount > 0 && (
-                    <VFBadge variant="primary" className="h-5 px-1.5 text-[10px] rounded-[3px] font-mono">
+                    <VFBadge variant="primary" className="min-h-[22px] px-1.5 text-[10px] rounded-[3px] font-mono">
                       {unreadNotifCount} {isHindi ? 'अपठित' : 'unread'}
                     </VFBadge>
                   )}
@@ -450,7 +450,7 @@ export function Header({ onSearchClick }: HeaderProps) {
               type: 'info',
             });
           }}
-          className="relative text-white rounded-[4px] bg-slate-800 hover:bg-slate-950 border border-slate-900 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group"
+          className="relative text-white rounded-[4px] bg-secondary hover:bg-cyan-900 border border-cyan-950/70 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-sm group"
           title={isHindi ? "Switch to English" : "Switch to हिन्दी"}
           aria-label={isHindi ? "Switch to English" : "Switch to Hindi"}
         >

@@ -523,6 +523,7 @@ export function StudentLeaveView({
 
 export interface AbsentStudentItem {
   id: string;
+  admNo?: string;
   name: string;
   rollNo: string;
   className: string;
@@ -531,12 +532,27 @@ export interface AbsentStudentItem {
   status: string;
 }
 
+interface NotifyParentsSummary {
+  channel: string;
+  students_targeted: number;
+  recipients_targeted: number;
+  delivered: number;
+  sent: number;
+  in_app_sent: number;
+  whatsapp_sent: number;
+  sms_sent: number;
+  blocked: number;
+  failed: number;
+}
+
 export function ParentNotificationsView({
   absentStudents,
   selectedDate,
+  classSectionLabel,
 }: {
   absentStudents: AbsentStudentItem[];
   selectedDate: string;
+  classSectionLabel?: string;
 }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
@@ -571,7 +587,7 @@ export function ParentNotificationsView({
       description: hi
         ? `${selectedIds.length} अभिभावकों को ${channel.toUpperCase()} द्वारा अनुपस्थिति सूचना भेजी जाएगी।`
         : `Dispatch absence notifications to ${selectedIds.length} linked guardian(s) via ${channel.toUpperCase()}.`,
-      confirmLabel: hi ? 'सूचना भेजें' : 'Queue Alerts',
+      confirmLabel: hi ? 'सूचना भेजें' : 'Send Alerts',
       cancelLabel: hi ? 'रद्द करें' : 'Cancel',
       variant: 'primary',
       details: [
@@ -584,26 +600,93 @@ export function ParentNotificationsView({
 
     setSending(true);
     try {
-      await apiClient.post(API_ENDPOINTS.NOTIFICATIONS.LIST, {
+      const selectedStudents = absentStudents.filter((s) => selectedIds.includes(s.id));
+      const admissionNumbers = selectedStudents
+        .map((s) => s.admNo?.trim())
+        .filter((v): v is string => Boolean(v));
+      const payload: {
+        attendance_date: string;
+        class_section_label?: string;
+        channel: 'in_app' | 'sms' | 'whatsapp';
+        admission_numbers?: string[];
+        student_ids?: string[];
+        title: string;
+        message_body: string;
+      } = {
+        attendance_date: selectedDate,
+        class_section_label: classSectionLabel || selectedStudents[0]?.className || '',
+        channel,
         title: hi ? `अनुपस्थिति सूचना (${selectedDate})` : `Absence Alert (${selectedDate})`,
-        description: message,
-        notification_type: 'warning',
-      }).catch(() => null);
+        message_body: message,
+      };
+      if (admissionNumbers.length === selectedStudents.length && admissionNumbers.length > 0) {
+        payload.admission_numbers = admissionNumbers;
+      } else {
+        payload.student_ids = selectedIds;
+      }
+
+      const res = await apiClient.post<{ success: boolean; summary: NotifyParentsSummary }>(
+        API_ENDPOINTS.ATTENDANCE.NOTIFY_PARENTS,
+        payload
+      );
+      const summary = res.data.summary;
+      const sentCount = summary?.sent ?? summary?.delivered ?? 0;
+      const blockedCount = summary?.blocked ?? 0;
+      const failedCount = summary?.failed ?? 0;
+      const targetedCount = summary?.recipients_targeted ?? 0;
+
+      const modalTitle =
+        sentCount > 0 && blockedCount === 0
+          ? hi
+            ? 'अभिभावक सूचना भेजी गई'
+            : 'Parent Alerts Dispatched'
+          : sentCount > 0 && blockedCount > 0
+          ? hi
+            ? 'सूचना आंशिक रूप से भेजी गई'
+            : 'Alerts Partially Dispatched'
+          : sentCount === 0 && blockedCount > 0
+          ? hi
+            ? 'सूचना सहमति न होने से अवरुद्ध'
+            : 'Alerts Blocked (No Opt-In)'
+          : targetedCount === 0
+          ? hi
+            ? 'कोई लिंक अभिभावक नहीं मिला'
+            : 'No Linked Guardians Found'
+          : hi
+          ? 'सूचना संसाधित'
+          : 'Alert Dispatch Complete';
+
+      const modalDescription =
+        blockedCount > 0
+          ? hi
+            ? `${sentCount} अभिभावक को सूचना भेजी गई। ${blockedCount} अभिभावक की चैनल सहमति (opt-in) सक्रिय न होने के कारण सूचना रोकी गई।`
+            : `Sent to ${sentCount} guardian(s). ${blockedCount} attempt(s) were blocked because the guardian has not opted in for ${channel.toUpperCase()}.`
+          : targetedCount === 0
+          ? hi
+            ? 'चयनित छात्रों से कोई लिंक अभिभावक खाता नहीं मिला।'
+            : 'No linked guardian accounts were found for the selected student(s).'
+          : hi
+          ? `चयनित अभिभावकों को ${channel.toUpperCase()} द्वारा अनुपस्थिति सूचना सफलतापूर्वक भेज दी गई।`
+          : `Absence alerts were dispatched to ${sentCount} linked guardian(s) via ${channel.toUpperCase()}.`;
+
+      const details = [
+        { label: hi ? 'माध्यम' : 'Channel', value: (summary?.channel || channel).toUpperCase(), mono: true },
+        { label: hi ? 'चयनित छात्र' : 'Students', value: String(summary?.students_targeted ?? selectedIds.length), mono: true },
+        { label: hi ? 'लक्षित अभिभावक' : 'Recipients', value: String(targetedCount), mono: true },
+        { label: hi ? 'भेजी गई' : 'Sent', value: String(sentCount), mono: true },
+        { label: hi ? 'अवरुद्ध (सहमति नहीं)' : 'Blocked (No Opt-In)', value: String(blockedCount), mono: true },
+        ...(failedCount > 0 ? [{ label: hi ? 'विफल' : 'Failed', value: String(failedCount), mono: true }] : []),
+      ];
 
       showCompletionModal({
-        title: hi ? 'सूचना कतारबद्ध' : 'Alerts Queued (Sandbox)',
-        description: hi
-          ? 'चयनित अभिभावकों के लिए सूचनाएँ तैयार कर दी गई हैं। बाहरी SMS/WhatsApp डिलीवरी हेतु प्रोवाइडर कॉन्फ़िगरेशन आवश्यक है।'
-          : 'Notifications have been queued locally. External SMS/WhatsApp dispatch requires configured provider credentials.',
-        details: [
-          { label: hi ? 'चयनित छात्र' : 'Recipients', value: String(selectedIds.length), mono: true },
-          { label: hi ? 'माध्यम' : 'Channel', value: channel.toUpperCase(), mono: true },
-        ],
+        title: modalTitle,
+        description: modalDescription,
+        details,
       });
     } catch (err) {
       showErrorModal({
         title: hi ? 'सूचना भेजना विफल' : 'Dispatch Failed',
-        description: err instanceof Error ? err.message : 'Could not queue notifications.',
+        description: err instanceof Error ? err.message : hi ? 'अभिभावकों को सूचना नहीं भेजी जा सकी।' : 'Could not dispatch parent notifications.',
       });
     } finally {
       setSending(false);
@@ -696,7 +779,7 @@ export function ParentNotificationsView({
                 className={cn(
                   'h-8 px-2 rounded-[4px] border text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors',
                   channel === id
-                    ? 'bg-slate-900 border-slate-950 text-white'
+                    ? 'bg-secondary border-cyan-950/70 text-white'
                     : 'bg-slate-100 border-slate-400 text-slate-900 hover:bg-slate-200'
                 )}
               >
@@ -714,10 +797,10 @@ export function ParentNotificationsView({
           onChange={(e) => setMessage(e.target.value)}
         />
 
-        <div className="p-2.5 rounded-[4px] border border-amber-400 bg-amber-50 text-[11px] text-amber-950 leading-relaxed">
+        <div className="p-2.5 rounded-[4px] border border-cyan-300 bg-cyan-50/70 text-[11px] text-cyan-950 leading-relaxed">
           {hi
-            ? 'सैंडबॉक्स सूचना: बाहरी SMS/WhatsApp गेटवे कॉन्फ़िगर न होने पर अलर्ट केवल स्थानीय कतार में दर्ज होंगे।'
-            : 'Sandbox Notice: Without external SMS/WhatsApp credentials, alerts are queued safely in-app without sending live messages.'}
+            ? 'सहमति-आधारित डिलीवरी: सूचना केवल उन्हीं लिंक अभिभावकों को भेजी जाती है जिन्होंने चुने गए चैनल के लिए सहमति (opt-in) दी है।'
+            : 'Consent-gated dispatch: Alerts are delivered only to linked guardians who have opted in for the selected channel. Blocked counts are shown in the summary.'}
         </div>
 
         <VFButton
