@@ -89,10 +89,23 @@ function normalizeUrl(baseURL: string | undefined, url: string | undefined): str
 
 const refreshRequests = new WeakMap<AxiosInstance, Promise<string | null>>();
 
+function isPublicAuthEndpoint(url: string | undefined): boolean {
+  if (!url) return false;
+  return (
+    url.includes('/auth/token/refresh/') ||
+    url.includes('/auth/login/') ||
+    url.includes('/auth/register/')
+  );
+}
+
 export function refreshAccessToken(client: AxiosInstance): Promise<string | null> {
   const pending = refreshRequests.get(client);
   if (pending) return pending;
-  const request = client.post<{ access_token: string }>('/auth/token/refresh/')
+  const request = client.post<{ access_token: string }>(
+    '/auth/token/refresh/',
+    undefined,
+    { headers: { Authorization: undefined } }
+  )
     .then(({ data }) => {
       inMemoryAccessToken = data.access_token || null;
       return inMemoryAccessToken;
@@ -120,6 +133,13 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
 
   instance.interceptors.request.use((req: InternalAxiosRequestConfig) => {
     req.url = normalizeUrl(req.baseURL ?? config.baseURL, req.url);
+    if (isPublicAuthEndpoint(req.url)) {
+      if (req.headers) {
+        delete req.headers.Authorization;
+        delete (req.headers as Record<string, unknown>).authorization;
+      }
+      return req;
+    }
     if (inMemoryAccessToken && !req.headers.Authorization) {
       req.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
     }
@@ -139,13 +159,17 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
       const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
       const status = error.response?.status ?? 0;
 
-      const isAuthEndpoint =
-        original?.url?.includes('/auth/token/refresh/') ||
-        original?.url?.includes('/auth/login/') ||
-        original?.url?.includes('/auth/register/');
-
-      if (status === 401 && original && !original._retry && !isAuthEndpoint) {
+      if (status === 401 && original && !original._retry && !isPublicAuthEndpoint(original.url)) {
         original._retry = true;
+        const sentAuth = String(original.headers?.Authorization ?? '');
+        const sentToken = sentAuth.startsWith('Bearer ') ? sentAuth.slice(7) : null;
+
+        // If another concurrent request already rotated to a fresh token, retry immediately.
+        if (inMemoryAccessToken && sentToken && inMemoryAccessToken !== sentToken) {
+          original.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
+          return instance(original);
+        }
+
         try {
           const refreshedToken = await refreshAccessToken(instance);
           if (refreshedToken) {
@@ -155,6 +179,7 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
           authFailureHandler?.();
         } catch {
           inMemoryAccessToken = null;
+          authFailureHandler?.();
         }
       }
 
@@ -178,8 +203,10 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
 
 /// <reference types="vite/client" />
 
+const metaEnv = (import.meta as unknown as { env?: Record<string, string | boolean> }).env;
+
 export const apiClient = createApiClient({
   baseURL:
-    (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL ??
-    (import.meta.env?.DEV ? '/api/v1' : 'http://localhost:8000/api/v1'),
+    (typeof metaEnv?.VITE_API_URL === 'string' ? metaEnv.VITE_API_URL : undefined) ??
+    (metaEnv?.DEV ? '/api/v1' : 'http://localhost:8000/api/v1'),
 });

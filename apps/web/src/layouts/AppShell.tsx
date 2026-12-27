@@ -337,42 +337,72 @@ export function AppShell() {
     navigate,
   ]);
 
-  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = React.useState<number>(30);
+  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = React.useState<number>(5);
 
-  // Enforce school SecurityPolicy.session_timeout_minutes idle logout across all authenticated roles
+  // Enforce 5-minute default idle auto-logout (respects school SecurityPolicy.session_timeout_minutes)
   React.useEffect(() => {
     if (isFullScreenPage || authStatus !== 'authenticated') return;
-    const timeoutMs = Math.max(5, sessionTimeoutMinutes) * 60 * 1000;
+    const effectiveMinutes = Math.max(5, sessionTimeoutMinutes);
+    const timeoutMs = effectiveMinutes * 60 * 1000;
     const warnMs = Math.max(60_000, timeoutMs - 60_000);
     let warnTimer: number | null = null;
     let logoutTimer: number | null = null;
+    let lastResetAt = 0;
 
-    const resetTimers = () => {
+    const scheduleTimers = () => {
       if (warnTimer) window.clearTimeout(warnTimer);
       if (logoutTimer) window.clearTimeout(logoutTimer);
       warnTimer = window.setTimeout(() => {
         showToast({
           type: 'warning',
-          title: 'Session expiring soon',
-          description: 'You have been idle. Move your mouse or press a key to stay signed in.',
+          title: language === 'hi' ? 'सत्र जल्द समाप्त होगा' : 'Session expiring in 1 minute',
+          description:
+            language === 'hi'
+              ? 'लॉग इन रहने के लिए माउस हिलाएं या कोई कुंजी दबाएं।'
+              : 'You have been inactive. Move your mouse or press a key to stay signed in.',
           duration: 8000,
         });
       }, warnMs);
       logoutTimer = window.setTimeout(() => {
+        void apiClient.post(API_ENDPOINTS.AUTH.LOGOUT).catch(() => {});
         clearAuthSession();
+        showToast({
+          type: 'info',
+          title: language === 'hi' ? 'स्वतः लॉग आउट' : 'Signed out due to inactivity',
+          description:
+            language === 'hi'
+              ? `${effectiveMinutes} मिनट निष्क्रिय रहने के कारण सुरक्षा हेतु लॉग आउट किया गया।`
+              : `Logged out automatically after ${effectiveMinutes} minutes of inactivity.`,
+          duration: 6000,
+        });
         navigate({ to: '/login' });
       }, timeoutMs);
     };
 
-    const events: Array<keyof WindowEventMap> = ['mousemove', 'keydown', 'click', 'scroll'];
-    events.forEach((ev) => window.addEventListener(ev, resetTimers, { passive: true }));
-    resetTimers();
+    const handleActivity = () => {
+      const now = Date.now();
+      if (now - lastResetAt < 1000) return;
+      lastResetAt = now;
+      scheduleTimers();
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      'mousemove',
+      'mousedown',
+      'keydown',
+      'click',
+      'scroll',
+      'touchstart',
+    ];
+    events.forEach((ev) => window.addEventListener(ev, handleActivity, { passive: true }));
+    lastResetAt = Date.now();
+    scheduleTimers();
     return () => {
       if (warnTimer) window.clearTimeout(warnTimer);
       if (logoutTimer) window.clearTimeout(logoutTimer);
-      events.forEach((ev) => window.removeEventListener(ev, resetTimers));
+      events.forEach((ev) => window.removeEventListener(ev, handleActivity));
     };
-  }, [isFullScreenPage, authStatus, sessionTimeoutMinutes, clearAuthSession, navigate]);
+  }, [isFullScreenPage, authStatus, sessionTimeoutMinutes, clearAuthSession, navigate, language]);
 
   // Dynamic Browser Tab Title
   React.useEffect(() => {

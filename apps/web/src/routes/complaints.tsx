@@ -61,7 +61,7 @@ function ComplaintsManagementPage() {
 
 function ComplaintsWorkspace() {
   const { t, lang } = useTranslation();
-  const { activeMembership, memberships, addNotification, hasDivisionAccess } = useGlobalStore();
+  const { authStatus, activeMembership, memberships, addNotification, hasDivisionAccess } = useGlobalStore();
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const hasAdminOrExec =
     effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
@@ -83,9 +83,15 @@ function ComplaintsWorkspace() {
   const [activeTab, setActiveTab] = React.useState<'registry' | 'queue'>('registry');
   const [grievances, setGrievances] = React.useState<GrievanceTicket[]>([]);
   const [backendIdByCode, setBackendIdByCode] = React.useState<Record<string, string>>({});
+  const [isLoadingGrievances, setIsLoadingGrievances] = React.useState<boolean>(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const addNotificationRef = React.useRef(addNotification);
+  addNotificationRef.current = addNotification;
 
   // Sync grievances from Django backend (/api/v1/engagement/complaints/)
   const loadGrievances = React.useCallback(async () => {
+    setIsLoadingGrievances(true);
+    setLoadError(null);
     try {
       const res = await apiClient.get(API_ENDPOINTS.ENGAGEMENT.COMPLAINTS);
       const rows = extractApiList<{
@@ -125,17 +131,25 @@ function ComplaintsWorkspace() {
       setBackendIdByCode(idMap);
       setGrievances(mapped);
     } catch (err) {
-      addNotification({
+      const status = (err as { status?: number } | null)?.status;
+      // Avoid flashing a spurious error toast while the global auth handler redirects on 401.
+      if (status === 401) return;
+      const message = err instanceof Error ? err.message : (isHindi ? 'शिकायतें लोड नहीं हो सकीं।' : 'Unable to load complaints.');
+      setLoadError(message);
+      addNotificationRef.current({
         title: isHindi ? 'शिकायतें लोड नहीं हुईं' : 'Failed to Load Complaints',
-        description: err instanceof Error ? err.message : undefined,
+        description: message,
         type: 'error',
       });
+    } finally {
+      setIsLoadingGrievances(false);
     }
-  }, [addNotification, isHindi]);
+  }, [isHindi]);
 
   React.useEffect(() => {
-    loadGrievances();
-  }, [loadGrievances]);
+    if (authStatus !== 'authenticated') return;
+    void loadGrievances();
+  }, [authStatus, loadGrievances]);
   const [statusFilter, setStatusFilter] = React.useState<'All' | 'Open' | 'In Progress' | 'Resolved'>('All');
   const [categoryFilter, setCategoryFilter] = React.useState<string>('All');
   const [searchGrievance, setSearchGrievance] = React.useState('');
@@ -391,6 +405,33 @@ function ComplaintsWorkspace() {
             </VFTableHead>
             <VFTableBody>
               {(() => {
+                if (isLoadingGrievances && grievances.length === 0) {
+                  return Array.from({ length: 4 }).map((_, idx) => (
+                    <VFTableRow key={`sk-${idx}`}>
+                      <VFTableCell colSpan={8} className="p-2">
+                        <div className="h-8 w-full rounded-[4px] bg-slate-100 animate-pulse" />
+                      </VFTableCell>
+                    </VFTableRow>
+                  ));
+                }
+                if (loadError && grievances.length === 0) {
+                  return (
+                    <VFTableRow>
+                      <VFTableCell colSpan={8} className="p-6">
+                        <VFEmptyState
+                          compact
+                          icon={<MessageSquareWarning className="h-5 w-5 text-rose-600" />}
+                          title={isHindi ? 'शिकायतें लोड नहीं हो सकीं' : 'Failed to Load Complaints'}
+                          description={loadError}
+                          primaryAction={{
+                            label: isHindi ? 'पुनः प्रयास करें' : 'Retry',
+                            onClick: () => void loadGrievances(),
+                          }}
+                        />
+                      </VFTableCell>
+                    </VFTableRow>
+                  );
+                }
                 const q = searchGrievance.trim().toLowerCase();
                 const filtered = grievances
                   .filter((g) => (statusFilter === 'All' ? true : g.status === statusFilter))

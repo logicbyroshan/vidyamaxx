@@ -83,6 +83,7 @@ def _serialize_membership(m: Membership) -> dict:
 
 
 class LoginView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [AuthAnonThrottle]
     serializer_class = LoginSerializer
@@ -245,6 +246,7 @@ class UsernameLookupView(APIView):
 
 
 class RefreshTokenView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [AuthAnonThrottle]
     serializer_class = RefreshTokenSerializer
@@ -366,7 +368,7 @@ class MeView(APIView):
                     }
                 )
 
-        sec_policy_summary = {"session_timeout_minutes": 30, "two_factor_enforced": False}
+        sec_policy_summary = {"session_timeout_minutes": 5, "two_factor_enforced": False}
         if membership and membership.school_id:
             from core.permissions.models import SecurityPolicy
 
