@@ -284,45 +284,57 @@ function StatisticsPage() {
           />
         ) : (
           <>
-            {/* 1. Top Executive KPI Metric Cards (only for licensed domains returned by API) */}
+            {/* 1. Unique Cross-Module Institutional Ratio KPIs (deduplicated from Dashboard & Overviews) */}
             {kpiCardsCount > 0 && (
-              <div className={`grid ${kpiGridColsClass} gap-3`}>
-                {stats?.total_students !== undefined && (
+              <div className={`grid ${kpiGridColsClass} gap-2`}>
+                {studentsSummary?.avg_per_section !== undefined ? (
+                  <Link to="/students" className="block group focus:outline-none">
+                    <VFStatCard
+                      title={isHindi ? 'औसत छात्र / अनुभाग' : 'Avg Pupils / Section'}
+                      value={studentsSummary.avg_per_section}
+                      icon={<Users className="h-[18px] w-[18px]" />}
+                      accentColor="blue"
+                    />
+                  </Link>
+                ) : stats?.total_students !== undefined ? (
                   <Link to="/students" className="block group focus:outline-none">
                     <VFStatCard
                       title={t('students.totalStudents')}
                       value={stats.total_students.toLocaleString('en-IN')}
                       icon={<Users className="h-[18px] w-[18px]" />}
-                      trend="up"
-                      trendLabel={`Session ${activeSession}`}
                       accentColor="blue"
                     />
                   </Link>
-                )}
+                ) : null}
                 {stats?.teacher_student_ratio !== undefined && (
                   <Link to="/teachers" className="block group focus:outline-none">
                     <VFStatCard
                       title={isHindi ? 'टीचर-स्टूडेंट रेश्यो' : 'Teacher-Student Ratio'}
                       value={stats.teacher_student_ratio}
                       icon={<School className="h-[18px] w-[18px]" />}
-                      trend="neutral"
-                      trendLabel="Live Staff Ratio"
                       accentColor="cyan"
                     />
                   </Link>
                 )}
-                {stats?.daily_attendance_avg !== undefined && (
-                  <Link to="/attendance" className="block group focus:outline-none">
+                {financeSummary?.realization_pct !== undefined ? (
+                  <Link to="/finance" className="block group focus:outline-none">
                     <VFStatCard
-                      title={isHindi ? 'डेली एवरेज अटेंडेंस' : 'Daily Attendance Avg'}
-                      value={stats.daily_attendance_avg}
+                      title={isHindi ? 'शुल्क वसूली दर' : 'Fee Realization %'}
+                      value={`${financeSummary.realization_pct}%`}
                       icon={<UserCheck className="h-[18px] w-[18px]" />}
-                      trend="up"
-                      trendLabel="Live Attendance Feed"
                       accentColor="emerald"
                     />
                   </Link>
-                )}
+                ) : admissionsSummary?.conversion_rate_pct !== undefined ? (
+                  <Link to="/admissions" className="block group focus:outline-none">
+                    <VFStatCard
+                      title={isHindi ? 'प्रवेश रूपांतरण दर' : 'Intake Conversion %'}
+                      value={`${admissionsSummary.conversion_rate_pct}%`}
+                      icon={<UserCheck className="h-[18px] w-[18px]" />}
+                      accentColor="emerald"
+                    />
+                  </Link>
+                ) : null}
                 {stats?.board_pass_rate !== undefined && (
                   <Link
                     to="/examinations"
@@ -332,8 +344,6 @@ function StatisticsPage() {
                       title={isHindi ? 'एनुअल बोर्ड पास रेट' : 'Board Exam Pass Rate'}
                       value={stats.board_pass_rate}
                       icon={<Award className="h-[18px] w-[18px]" />}
-                      trend="up"
-                      trendLabel="From Exam Marks Ledger"
                       accentColor="primary"
                     />
                   </Link>

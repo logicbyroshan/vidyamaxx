@@ -166,47 +166,59 @@ export function StaffOverviewView({
           <VFCard
             className="flex-1 min-h-0 flex flex-col"
             title={hi ? 'विभाग-वार वितरण' : 'Department Strength'}
-            bodyClassName="p-2 overflow-y-auto no-scrollbar"
+            bodyClassName="p-2 flex-1 min-h-0 flex flex-col overflow-hidden"
           >
             {deptMap.length === 0 ? (
               <p className="text-xs text-muted-foreground p-1">
                 {hi ? 'विभाग डेटा उपलब्ध नहीं है।' : 'No department data yet.'}
               </p>
             ) : (
-              <VFBarChart
-                data={deptMap.map(([dept, count]) => ({
-                  dept: dept.length > 10 ? `${dept.slice(0, 9)}…` : dept,
-                  count,
-                }))}
-                xKey="dept"
-                dataKeys={[
-                  { key: 'count', name: hi ? 'स्टाफ' : 'Staff', color: '#c2410c' },
-                ]}
-                height={180}
-              />
+              <div className="flex-1 min-h-[160px] w-full">
+                <VFBarChart
+                  data={deptMap.map(([dept, count]) => ({
+                    dept: dept.length > 10 ? `${dept.slice(0, 9)}…` : dept,
+                    count,
+                  }))}
+                  xKey="dept"
+                  dataKeys={[
+                    { key: 'count', name: hi ? 'स्टाफ' : 'Staff', color: '#c2410c' },
+                  ]}
+                  height="100%"
+                />
+              </div>
             )}
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'स्टाफ स्थिति अनुपात' : 'Staff Status Mix'} bodyClassName="p-2 flex flex-col gap-2">
-            <VFPieChart
-              data={[
-                { name: hi ? 'सक्रिय' : 'Active', value: activeCount, color: '#059669' },
-                { name: hi ? 'निष्क्रिय' : 'Exited', value: inactiveCount, color: '#e11d48' },
-              ]}
-              height={128}
-              innerRadius={32}
-              outerRadius={52}
-              centerValue={total}
-              centerLabel={hi ? 'स्टाफ' : 'Staff'}
-            />
-            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-emerald-800">{hi ? 'सक्रिय' : 'Active'}</span>
-                <span className="font-mono font-bold">{pct(activeCount)}%</span>
+          <VFCard className="shrink-0" title={hi ? 'स्टाफ स्थिति अनुपात' : 'Staff Status Mix'} bodyClassName="p-2">
+            <div className="flex items-center gap-3">
+              <div className="w-[100px] shrink-0">
+                <VFPieChart
+                  data={[
+                    { name: hi ? 'सक्रिय' : 'Active', value: activeCount, color: '#059669' },
+                    { name: hi ? 'निष्क्रिय' : 'Exited', value: inactiveCount, color: '#e11d48' },
+                  ]}
+                  height={100}
+                  innerRadius={28}
+                  outerRadius={44}
+                  centerValue={total}
+                  centerLabel={hi ? 'स्टाफ' : 'Staff'}
+                />
               </div>
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-rose-800">{hi ? 'निष्क्रिय' : 'Exited'}</span>
-                <span className="font-mono font-bold">{pct(inactiveCount)}%</span>
+              <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
+                <div className="py-1.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-emerald-600" />
+                    {hi ? 'सक्रिय' : 'Active'}
+                  </span>
+                  <span className="font-mono font-bold">{activeCount} ({pct(activeCount)}%)</span>
+                </div>
+                <div className="py-1.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-rose-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-rose-600" />
+                    {hi ? 'निष्क्रिय' : 'Exited'}
+                  </span>
+                  <span className="font-mono font-bold">{inactiveCount} ({pct(inactiveCount)}%)</span>
+                </div>
               </div>
             </div>
           </VFCard>

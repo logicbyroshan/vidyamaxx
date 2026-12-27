@@ -196,22 +196,24 @@ export function StudentsOverviewView({
                 {hi ? 'प्रबंधन' : 'Manage'}
               </VFButton>
             }
-            bodyClassName="p-2 space-y-2 overflow-y-auto no-scrollbar"
+            bodyClassName="p-2 flex-1 min-h-0 flex flex-col gap-2 overflow-hidden"
           >
             {classBreakdown.length > 0 && (
-              <VFBarChart
-                data={classBreakdown.map(([cls, info]) => ({
-                  cls: cls.replace(/^Class\s+/i, 'C'),
-                  students: info.total,
-                }))}
-                xKey="cls"
-                dataKeys={[
-                  { key: 'students', name: hi ? 'छात्र' : 'Students', color: '#2563eb' },
-                ]}
-                height={150}
-              />
+              <div className="flex-1 min-h-[140px] w-full">
+                <VFBarChart
+                  data={classBreakdown.map(([cls, info]) => ({
+                    cls: cls.replace(/^Class\s+/i, 'C'),
+                    students: info.total,
+                  }))}
+                  xKey="cls"
+                  dataKeys={[
+                    { key: 'students', name: hi ? 'छात्र' : 'Students', color: '#2563eb' },
+                  ]}
+                  height="100%"
+                />
+              </div>
             )}
-            <div className="space-y-1.5">
+            <div className="space-y-1 max-h-[110px] overflow-y-auto no-scrollbar shrink-0">
               {classBreakdown.map(([cls, info]) => {
                 const secEntries = Array.from(info.sections.entries()).sort((a, b) => a[0].localeCompare(b[0]));
                 return (
@@ -235,31 +237,44 @@ export function StudentsOverviewView({
             </div>
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'नामांकन अनुपात' : 'Enrollment Mix'} bodyClassName="p-2 flex flex-col gap-2">
-            <VFPieChart
-              data={[
-                { name: hi ? 'सक्रिय' : 'Active', value: activeCount, color: '#059669' },
-                { name: hi ? 'उत्तीर्ण' : 'Grad.', value: graduatedCount, color: '#4f46e5' },
-                { name: hi ? 'अन्य' : 'Other', value: otherCount, color: '#d97706' },
-              ]}
-              height={128}
-              innerRadius={32}
-              outerRadius={52}
-              centerValue={total}
-              centerLabel={hi ? 'छात्र' : 'Students'}
-            />
-            <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-emerald-800">{hi ? 'सक्रिय' : 'Active'}</span>
-                <span className="font-mono font-bold">{pct(activeCount)}%</span>
+          <VFCard className="shrink-0" title={hi ? 'नामांकन अनुपात' : 'Enrollment Mix'} bodyClassName="p-2">
+            <div className="flex items-center gap-3">
+              <div className="w-[104px] shrink-0">
+                <VFPieChart
+                  data={[
+                    { name: hi ? 'सक्रिय' : 'Active', value: activeCount, color: '#059669' },
+                    { name: hi ? 'उत्तीर्ण' : 'Grad.', value: graduatedCount, color: '#4f46e5' },
+                    { name: hi ? 'अन्य' : 'Other', value: otherCount, color: '#d97706' },
+                  ]}
+                  height={104}
+                  innerRadius={30}
+                  outerRadius={46}
+                  centerValue={total}
+                  centerLabel={hi ? 'छात्र' : 'Students'}
+                />
               </div>
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-indigo-800">{hi ? 'उत्तीर्ण' : 'Grad.'}</span>
-                <span className="font-mono font-bold">{pct(graduatedCount)}%</span>
-              </div>
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-amber-800">{hi ? 'अन्य' : 'Other'}</span>
-                <span className="font-mono font-bold">{pct(otherCount)}%</span>
+              <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
+                <div className="py-1 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-emerald-600" />
+                    {hi ? 'सक्रिय' : 'Active'}
+                  </span>
+                  <span className="font-mono font-bold">{activeCount} ({pct(activeCount)}%)</span>
+                </div>
+                <div className="py-1 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-indigo-600" />
+                    {hi ? 'उत्तीर्ण' : 'Grad.'}
+                  </span>
+                  <span className="font-mono font-bold">{graduatedCount} ({pct(graduatedCount)}%)</span>
+                </div>
+                <div className="py-1 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-amber-500" />
+                    {hi ? 'अन्य' : 'Other'}
+                  </span>
+                  <span className="font-mono font-bold">{otherCount} ({pct(otherCount)}%)</span>
+                </div>
               </div>
             </div>
           </VFCard>

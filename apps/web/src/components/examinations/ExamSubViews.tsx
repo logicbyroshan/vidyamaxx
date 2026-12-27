@@ -254,26 +254,36 @@ export function ExamsOverviewView({
             ))}
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'स्थिति अनुपात' : 'Cycle Status Mix'} bodyClassName="p-2 flex flex-col gap-2">
-            <VFPieChart
-              data={[
-                { name: hi ? 'खुली' : 'Open', value: openCount, color: '#059669' },
-                { name: hi ? 'लॉक' : 'Locked', value: lockedCount, color: '#e11d48' },
-              ]}
-              height={128}
-              innerRadius={32}
-              outerRadius={52}
-              centerValue={total}
-              centerLabel={hi ? 'चक्र' : 'Cycles'}
-            />
-            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-emerald-800">{hi ? 'खुली' : 'Open'}</span>
-                <span className="font-mono font-bold">{pct(openCount)}%</span>
+          <VFCard className="shrink-0" title={hi ? 'स्थिति अनुपात' : 'Cycle Status Mix'} bodyClassName="p-2">
+            <div className="flex items-center gap-3">
+              <div className="w-[100px] shrink-0">
+                <VFPieChart
+                  data={[
+                    { name: hi ? 'खुली' : 'Open', value: openCount, color: '#059669' },
+                    { name: hi ? 'लॉक' : 'Locked', value: lockedCount, color: '#e11d48' },
+                  ]}
+                  height={100}
+                  innerRadius={28}
+                  outerRadius={44}
+                  centerValue={total}
+                  centerLabel={hi ? 'चक्र' : 'Cycles'}
+                />
               </div>
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-rose-800">{hi ? 'लॉक' : 'Locked'}</span>
-                <span className="font-mono font-bold">{pct(lockedCount)}%</span>
+              <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
+                <div className="py-1.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-emerald-600" />
+                    {hi ? 'खुली' : 'Open'}
+                  </span>
+                  <span className="font-mono font-bold text-slate-900">{openCount} ({pct(openCount)}%)</span>
+                </div>
+                <div className="py-1.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-rose-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-rose-600" />
+                    {hi ? 'लॉक' : 'Locked'}
+                  </span>
+                  <span className="font-mono font-bold text-slate-900">{lockedCount} ({pct(lockedCount)}%)</span>
+                </div>
               </div>
             </div>
           </VFCard>

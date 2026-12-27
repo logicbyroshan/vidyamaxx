@@ -261,53 +261,68 @@ export function FeesOverviewView({
                 {structuresCount} {hi ? 'संरचना' : 'structures'}
               </VFBadge>
             }
-            bodyClassName="p-2 overflow-y-auto no-scrollbar"
+            bodyClassName="p-2 flex-1 min-h-0 flex flex-col overflow-hidden"
           >
             {classDues.length === 0 ? (
               <p className="text-xs text-slate-500 p-1">
                 {hi ? 'अभी कोई कक्षा शुल्क डेटा नहीं है।' : 'No class billing data available yet.'}
               </p>
             ) : (
-              <VFBarChart
-                data={classDues.map(([cls, info]) => ({
-                  cls: cls.replace(/^Class\s+/i, 'C'),
-                  collected: info.collected,
-                  due: info.due,
-                }))}
-                xKey="cls"
-                dataKeys={[
-                  { key: 'collected', name: hi ? 'एकत्रित (₹)' : 'Collected (₹)', color: '#059669' },
-                  { key: 'due', name: hi ? 'बकाया (₹)' : 'Due (₹)', color: '#d97706' },
-                ]}
-                height={180}
-              />
+              <div className="flex-1 min-h-[160px] w-full">
+                <VFBarChart
+                  data={classDues.map(([cls, info]) => ({
+                    cls: cls.replace(/^Class\s+/i, 'C'),
+                    collected: info.collected,
+                    due: info.due,
+                  }))}
+                  xKey="cls"
+                  dataKeys={[
+                    { key: 'collected', name: hi ? 'एकत्रित (₹)' : 'Collected (₹)', color: '#059669' },
+                    { key: 'due', name: hi ? 'बकाया (₹)' : 'Due (₹)', color: '#d97706' },
+                  ]}
+                  height="100%"
+                />
+              </div>
             )}
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'संग्रह अनुपात' : 'Collection Mix'} bodyClassName="p-2 flex flex-col gap-2">
-            <VFPieChart
-              data={[
-                { name: hi ? 'एकत्रित' : 'Paid', value: totalCollected, color: '#059669' },
-                { name: hi ? 'बकाया' : 'Due', value: totalDue, color: '#d97706' },
-              ]}
-              height={128}
-              innerRadius={32}
-              outerRadius={52}
-              centerValue={`${pctAmount(totalCollected)}%`}
-              centerLabel={hi ? 'एकत्रित' : 'Paid'}
-            />
-            <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-emerald-800">{hi ? 'एकत्रित' : 'Paid'}</span>
-                <span className="font-mono font-bold">{pctAmount(totalCollected)}%</span>
+          <VFCard className="shrink-0" title={hi ? 'संग्रह अनुपात' : 'Collection Mix'} bodyClassName="p-2 space-y-1.5">
+            <div className="flex items-center gap-3">
+              <div className="w-[104px] shrink-0">
+                <VFPieChart
+                  data={[
+                    { name: hi ? 'एकत्रित' : 'Paid', value: totalCollected, color: '#059669' },
+                    { name: hi ? 'बकाया' : 'Due', value: totalDue, color: '#d97706' },
+                  ]}
+                  height={104}
+                  innerRadius={30}
+                  outerRadius={46}
+                  centerValue={`${pctAmount(totalCollected)}%`}
+                  centerLabel={hi ? 'एकत्रित' : 'Paid'}
+                />
               </div>
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-amber-800">{hi ? 'बकाया' : 'Due'}</span>
-                <span className="font-mono font-bold">{pctAmount(totalDue)}%</span>
-              </div>
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-indigo-800">{hi ? 'छूट' : 'Waivers'}</span>
-                <span className="font-mono font-bold">{discountsCount}</span>
+              <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
+                <div className="py-1 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-emerald-600" />
+                    {hi ? 'एकत्रित' : 'Paid'}
+                  </span>
+                  <span className="font-mono font-bold">{pctAmount(totalCollected)}%</span>
+                </div>
+                <div className="py-1 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-amber-500" />
+                    {hi ? 'बकाया' : 'Due'}
+                  </span>
+                  <span className="font-mono font-bold">{pctAmount(totalDue)}%</span>
+                </div>
+                <div className="py-1 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-indigo-600" />
+                    {hi ? 'छूट' : 'Waivers'}
+                  </span>
+                  <span className="font-mono font-bold">{discountsCount}</span>
+                </div>
               </div>
             </div>
             <p className="text-[10px] font-mono text-slate-600">

@@ -112,7 +112,7 @@ export interface VFBarChartProps {
   data: any[];
   xKey: string;
   dataKeys: { key: string; name: string; color?: string }[];
-  height?: number;
+  height?: number | string;
   className?: string;
 }
 
@@ -126,7 +126,7 @@ export function VFBarChart({
   const defaultColors = ['#06b6d4', '#10b981', '#f59e0b', '#3b82f6', '#8b5cf6'];
 
   return (
-    <div className={cn("w-full relative", className)} style={{ height }}>
+    <div className={cn("w-full min-h-[140px] relative", className)} style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <RechartsBarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border) / 0.4)" vertical={false} />
@@ -168,7 +168,7 @@ export function VFBarChart({
 // VFPieChart Component (Donut with optional centered KPI value/label)
 export interface VFPieChartProps {
   data: { name: string; value: number; color?: string }[];
-  height?: number;
+  height?: number | string;
   className?: string;
   innerRadius?: number;
   outerRadius?: number;

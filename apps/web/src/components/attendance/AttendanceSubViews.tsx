@@ -185,20 +185,23 @@ export function AttendanceOverviewView({
 
         {/* Right: Daily Breakdown + Staff/Leave Summary + Quick Actions */}
         <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
-          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-2 flex flex-col gap-2 overflow-y-auto no-scrollbar">
-            <VFPieChart
-              data={[
-                { name: hi ? 'उपस्थित' : 'Present', value: presentCount, color: '#059669' },
-                { name: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: '#e11d48' },
-                { name: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: '#4f46e5' },
-              ]}
-              height={145}
-              innerRadius={38}
-              outerRadius={60}
-              centerValue={totalMarked}
-              centerLabel={hi ? 'दर्ज' : 'Marked'}
-            />
-            <div className="divide-y divide-slate-200 text-xs">
+          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-2 flex-1 min-h-0 flex items-center overflow-y-auto no-scrollbar">
+            <div className="flex items-center gap-3 w-full">
+              <div className="w-[116px] shrink-0">
+                <VFPieChart
+                  data={[
+                    { name: hi ? 'उपस्थित' : 'Present', value: presentCount, color: '#059669' },
+                    { name: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: '#e11d48' },
+                    { name: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: '#4f46e5' },
+                  ]}
+                  height={116}
+                  innerRadius={32}
+                  outerRadius={52}
+                  centerValue={totalMarked}
+                  centerLabel={hi ? 'दर्ज' : 'Marked'}
+                />
+              </div>
+              <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
               {[
                 { label: hi ? 'उपस्थित' : 'Present', value: presentCount, color: 'bg-emerald-600', pct: pct(presentCount) },
                 { label: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: 'bg-rose-600', pct: pct(absentCount) },
@@ -214,6 +217,7 @@ export function AttendanceOverviewView({
                   </span>
                 </div>
               ))}
+            </div>
             </div>
           </VFCard>
 

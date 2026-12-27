@@ -297,60 +297,69 @@ export function AdmissionsOverviewView({
           <VFCard
             className="flex-1 min-h-0 flex flex-col"
             title={hi ? 'कक्षा-वार मांग' : 'Class-wise Demand'}
-            bodyClassName="p-2 overflow-y-auto no-scrollbar"
+            bodyClassName="p-2 flex-1 min-h-0 flex flex-col overflow-hidden"
           >
             {classMap.length === 0 ? (
               <p className="text-xs text-muted-foreground p-1">
                 {hi ? 'कक्षा-वार डेटा उपलब्ध नहीं है।' : 'No class-wise requests yet.'}
               </p>
             ) : (
-              <VFBarChart
-                data={classMap.map(([cls, count]) => ({
-                  cls: cls.replace(/^Class\s+/i, 'C'),
-                  count,
-                }))}
-                xKey="cls"
-                dataKeys={[
-                  {
-                    key: 'count',
-                    name: hi ? 'आवेदन' : 'Requests',
-                    color: '#c2410c',
-                  },
-                ]}
-                height={180}
-              />
+              <div className="flex-1 min-h-[160px] w-full">
+                <VFBarChart
+                  data={classMap.map(([cls, count]) => ({
+                    cls: cls.replace(/^Class\s+/i, 'C'),
+                    count,
+                  }))}
+                  xKey="cls"
+                  dataKeys={[
+                    {
+                      key: 'count',
+                      name: hi ? 'आवेदन' : 'Requests',
+                      color: '#c2410c',
+                    },
+                  ]}
+                  height="100%"
+                />
+              </div>
             )}
           </VFCard>
 
           <VFCard
             className="shrink-0"
             title={hi ? 'आवेदन रूपांतरण अनुपात' : 'Pipeline Conversion Mix'}
-            bodyClassName="p-2 flex flex-col gap-2"
+            bodyClassName="p-2"
           >
-            <VFPieChart
-              data={[
-                { name: hi ? 'लंबित' : 'Pending', value: pendingApps, color: '#d97706' },
-                { name: hi ? 'स्वीकृत' : 'Approved', value: approvedApps, color: '#2563eb' },
-                { name: hi ? 'नामांकित' : 'Enrolled', value: enrolledApps, color: '#059669' },
-              ]}
-              height={132}
-              innerRadius={34}
-              outerRadius={54}
-              centerValue={applications.length}
-              centerLabel={hi ? 'कुल' : 'Total'}
-            />
-            <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between gap-1">
-                <span className="font-semibold text-amber-800 truncate">{hi ? 'लंबित' : 'Pending'}</span>
-                <span className="font-mono font-bold">{pct(pendingApps, applications.length)}%</span>
+            <div className="flex items-center gap-3">
+              <div className="w-[108px] shrink-0">
+                <VFPieChart
+                  data={[
+                    { name: hi ? 'लंबित' : 'Pending', value: pendingApps, color: '#d97706' },
+                    { name: hi ? 'स्वीकृत' : 'Approved', value: approvedApps, color: '#2563eb' },
+                    { name: hi ? 'नामांकित' : 'Enrolled', value: enrolledApps, color: '#059669' },
+                  ]}
+                  height={108}
+                  innerRadius={30}
+                  outerRadius={48}
+                  centerValue={applications.length}
+                  centerLabel={hi ? 'कुल' : 'Total'}
+                />
               </div>
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between gap-1">
-                <span className="font-semibold text-blue-800 truncate">{hi ? 'स्वीकृत' : 'Approved'}</span>
-                <span className="font-mono font-bold">{pct(approvedApps, applications.length)}%</span>
-              </div>
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between gap-1">
-                <span className="font-semibold text-emerald-800 truncate">{hi ? 'नामांकित' : 'Enrolled'}</span>
-                <span className="font-mono font-bold">{pct(enrolledApps, applications.length)}%</span>
+              <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
+                {[
+                  { label: hi ? 'लंबित' : 'Pending', value: pendingApps, p: pct(pendingApps, applications.length), dot: 'bg-amber-500', text: 'text-amber-800' },
+                  { label: hi ? 'स्वीकृत' : 'Approved', value: approvedApps, p: pct(approvedApps, applications.length), dot: 'bg-blue-600', text: 'text-blue-800' },
+                  { label: hi ? 'नामांकित' : 'Enrolled', value: enrolledApps, p: pct(enrolledApps, applications.length), dot: 'bg-emerald-600', text: 'text-emerald-800' },
+                ].map((item) => (
+                  <div key={item.label} className="py-1.5 flex items-center justify-between gap-2">
+                    <span className={cn('inline-flex items-center gap-1.5 font-semibold truncate', item.text)}>
+                      <span className={cn('h-2 w-2 rounded-[2px] shrink-0', item.dot)} />
+                      {item.label}
+                    </span>
+                    <span className="font-mono font-bold text-slate-900 shrink-0">
+                      {item.value} <span className="text-slate-500 font-medium">({item.p}%)</span>
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           </VFCard>
