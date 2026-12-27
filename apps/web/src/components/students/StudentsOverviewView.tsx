@@ -2,9 +2,11 @@ import * as React from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
   VFBadge,
+  VFBarChart,
   VFButton,
   VFCard,
   VFPersonPhoto,
+  VFPieChart,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -74,8 +76,6 @@ export function StudentsOverviewView({
     }
     return Array.from(map.entries()).sort((a, b) => b[1].total - a[1].total);
   }, [students, hi]);
-
-  const maxClassCount = Math.max(1, ...classBreakdown.map(([, v]) => v.total));
 
   const visibleStudents = React.useMemo(() => {
     return students.filter((s) => {
@@ -196,51 +196,58 @@ export function StudentsOverviewView({
                 {hi ? 'प्रबंधन' : 'Manage'}
               </VFButton>
             }
-            bodyClassName="p-3 space-y-3 overflow-y-auto no-scrollbar"
+            bodyClassName="p-2 space-y-2 overflow-y-auto no-scrollbar"
           >
-            {classBreakdown.map(([cls, info]) => {
-              const secEntries = Array.from(info.sections.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-              return (
-                <div key={cls} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-950">{cls}</span>
-                    <span className="font-mono font-bold text-slate-800">
-                      {info.total} <span className="text-slate-500 font-medium">({pct(info.total)}%)</span>
-                    </span>
+            {classBreakdown.length > 0 && (
+              <VFBarChart
+                data={classBreakdown.map(([cls, info]) => ({
+                  cls: cls.replace(/^Class\s+/i, 'C'),
+                  students: info.total,
+                }))}
+                xKey="cls"
+                dataKeys={[
+                  { key: 'students', name: hi ? 'छात्र' : 'Students', color: '#2563eb' },
+                ]}
+                height={150}
+              />
+            )}
+            <div className="space-y-1.5">
+              {classBreakdown.map(([cls, info]) => {
+                const secEntries = Array.from(info.sections.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+                return (
+                  <div key={cls} className="flex flex-wrap items-center justify-between gap-1 text-xs border-t border-slate-100 pt-1">
+                    <span className="font-bold text-slate-900">{cls}</span>
+                    <div className="flex flex-wrap gap-1">
+                      {secEntries.map(([secName, secCount]) => (
+                        <button
+                          key={secName}
+                          type="button"
+                          onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}
+                          className="px-1.5 py-0.5 rounded-[3px] border border-border bg-white text-[10px] font-mono font-bold text-slate-800 hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                        >
+                          {secName}: {secCount}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="h-2.5 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
-                    <div
-                      className="h-full bg-primary"
-                      style={{ width: `${Math.max(8, Math.round((info.total / maxClassCount) * 100))}%` }}
-                    />
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {secEntries.map(([secName, secCount]) => (
-                      <button
-                        key={secName}
-                        type="button"
-                        onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}
-                        className="px-1.5 py-0.5 rounded-[3px] border border-border bg-white text-[10px] font-mono font-bold text-slate-800 hover:bg-primary hover:text-white transition-colors"
-                      >
-                        Sec {secName}: {secCount}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'नामांकन अनुपात' : 'Enrollment Mix'} bodyClassName="p-3 space-y-2">
-            <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-100 border border-border flex">
-              {total > 0 && (
-                <>
-                  <div className="h-full bg-emerald-600" style={{ width: `${pct(activeCount)}%` }} />
-                  <div className="h-full bg-indigo-600" style={{ width: `${pct(graduatedCount)}%` }} />
-                  <div className="h-full bg-amber-500" style={{ width: `${pct(otherCount)}%` }} />
-                </>
-              )}
-            </div>
+          <VFCard className="shrink-0" title={hi ? 'नामांकन अनुपात' : 'Enrollment Mix'} bodyClassName="p-2 flex flex-col gap-2">
+            <VFPieChart
+              data={[
+                { name: hi ? 'सक्रिय' : 'Active', value: activeCount, color: '#059669' },
+                { name: hi ? 'उत्तीर्ण' : 'Grad.', value: graduatedCount, color: '#4f46e5' },
+                { name: hi ? 'अन्य' : 'Other', value: otherCount, color: '#d97706' },
+              ]}
+              height={128}
+              innerRadius={32}
+              outerRadius={52}
+              centerValue={total}
+              centerLabel={hi ? 'छात्र' : 'Students'}
+            />
             <div className="grid grid-cols-3 gap-1.5 text-[11px]">
               <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
                 <span className="font-semibold text-emerald-800">{hi ? 'सक्रिय' : 'Active'}</span>

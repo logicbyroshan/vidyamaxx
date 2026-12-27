@@ -1141,47 +1141,67 @@ function SchoolDashboard() {
                 </Link>
               }
             >
-              {/* Compact 3-Metric Strip + Attendance Progress Bar */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <div
-                  className={cn(
-                    'rounded-[4px] border px-3 py-2 flex items-baseline justify-between gap-2',
-                    attTone === 'emerald' && 'border-emerald-300 bg-emerald-50/70 text-emerald-900',
-                    attTone === 'amber' && 'border-amber-300 bg-amber-50/70 text-amber-900',
-                    attTone === 'rose' && 'border-rose-300 bg-rose-50/70 text-rose-900',
-                    attTone === 'slate' && 'border-border bg-slate-50 text-foreground',
-                  )}
-                >
-                  <span className="text-[11px] font-bold uppercase opacity-80">{tr('Attendance Rate', 'उपस्थिति दर')}</span>
-                  <span className="text-sm font-black font-mono tabular-nums">{attendance ?? '—'}</span>
-                </div>
-                <div className="rounded-[4px] border border-border bg-white px-3 py-2 flex items-baseline justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase text-muted-foreground">{tr('Exceptions', 'अपवाद')}</span>
-                  <span className={cn('text-sm font-black font-mono tabular-nums', attExceptions.length > 0 ? 'text-rose-700' : 'text-emerald-700')}>
-                    {attExceptions.length}
-                  </span>
-                </div>
-                <div className="rounded-[4px] border border-border bg-white px-3 py-2 flex items-baseline justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase text-muted-foreground">{tr('Register Date', 'रजिस्टर तिथि')}</span>
-                  <span className="text-xs font-bold text-foreground truncate">{data?.attendance_date ? attendanceDescription : tr('Not marked', 'दर्ज नहीं')}</span>
-                </div>
-              </div>
-
-              {hasAttPct && (
-                <div className="space-y-1">
-                  <div className="h-2 w-full rounded-[2px] bg-slate-100 border border-slate-200 overflow-hidden">
-                    <div
-                      className={cn(
-                        'h-full transition-all duration-300',
-                        attTone === 'emerald' && 'bg-emerald-600',
-                        attTone === 'amber' && 'bg-amber-500',
-                        attTone === 'rose' && 'bg-rose-600',
-                      )}
-                      style={{ width: `${Math.min(100, Math.max(0, attPctNumeric))}%` }}
+              {/* Compact Radial Ring Gauge + Attendance Summary Metrics */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="shrink-0 rounded-[4px] border border-border bg-white px-3 py-2 flex items-center gap-2.5">
+                  <svg viewBox="0 0 44 44" className="h-11 w-11 shrink-0 -rotate-90" aria-hidden="true">
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r="17"
+                      fill="none"
+                      stroke="#e2e8f0"
+                      strokeWidth="5"
                     />
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r="17"
+                      fill="none"
+                      stroke={
+                        attTone === 'emerald'
+                          ? '#059669'
+                          : attTone === 'amber'
+                            ? '#d97706'
+                            : attTone === 'rose'
+                              ? '#e11d48'
+                              : '#94a3b8'
+                      }
+                      strokeWidth="5"
+                      strokeDasharray={`${Math.min(100, Math.max(0, hasAttPct ? attPctNumeric : 0)) * 1.068} 106.8`}
+                    />
+                  </svg>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-muted-foreground leading-none">
+                      {tr('Attendance Rate', 'उपस्थिति दर')}
+                    </p>
+                    <p
+                      className={cn(
+                        'text-base font-bold font-mono tabular-nums leading-tight mt-0.5',
+                        attTone === 'emerald' && 'text-emerald-800',
+                        attTone === 'amber' && 'text-amber-800',
+                        attTone === 'rose' && 'text-rose-800',
+                        attTone === 'slate' && 'text-foreground',
+                      )}
+                    >
+                      {attendance ?? '—'}
+                    </p>
                   </div>
                 </div>
-              )}
+
+                <div className="flex-1 grid grid-cols-2 gap-2">
+                  <div className="rounded-[4px] border border-border bg-white px-3 py-2 flex flex-col justify-center">
+                    <span className="text-[11px] font-medium text-muted-foreground">{tr('Exceptions', 'अपवाद')}</span>
+                    <span className={cn('text-sm font-bold font-mono tabular-nums', attExceptions.length > 0 ? 'text-rose-700' : 'text-emerald-700')}>
+                      {attExceptions.length}
+                    </span>
+                  </div>
+                  <div className="rounded-[4px] border border-border bg-white px-3 py-2 flex flex-col justify-center">
+                    <span className="text-[11px] font-medium text-muted-foreground">{tr('Register Date', 'रजिस्टर तिथि')}</span>
+                    <span className="text-xs font-bold text-foreground truncate">{data?.attendance_date ? attendanceDescription : tr('Not marked', 'दर्ज नहीं')}</span>
+                  </div>
+                </div>
+              </div>
 
               {attExceptions.length > 0 ? (
                 <ul className="divide-y divide-border rounded-[4px] border border-border overflow-hidden">

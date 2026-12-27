@@ -10,6 +10,7 @@ import {
   VFEmptyState,
   VFLoadingTable,
   VFPersonPhoto,
+  VFPieChart,
   VFSearchBar,
   VFSelect,
   VFStatCard,
@@ -184,16 +185,19 @@ export function AttendanceOverviewView({
 
         {/* Right: Daily Breakdown + Staff/Leave Summary + Quick Actions */}
         <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
-          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-3 space-y-3 overflow-y-auto no-scrollbar">
-            <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-200 border border-slate-400 flex">
-              {totalMarked > 0 && (
-                <>
-                  <div className="h-full bg-emerald-600" style={{ width: `${pct(presentCount)}%` }} />
-                  <div className="h-full bg-rose-600" style={{ width: `${pct(absentCount)}%` }} />
-                  <div className="h-full bg-indigo-600" style={{ width: `${pct(leaveCount)}%` }} />
-                </>
-              )}
-            </div>
+          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-2 flex flex-col gap-2 overflow-y-auto no-scrollbar">
+            <VFPieChart
+              data={[
+                { name: hi ? 'उपस्थित' : 'Present', value: presentCount, color: '#059669' },
+                { name: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: '#e11d48' },
+                { name: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: '#4f46e5' },
+              ]}
+              height={145}
+              innerRadius={38}
+              outerRadius={60}
+              centerValue={totalMarked}
+              centerLabel={hi ? 'दर्ज' : 'Marked'}
+            />
             <div className="divide-y divide-slate-200 text-xs">
               {[
                 { label: hi ? 'उपस्थित' : 'Present', value: presentCount, color: 'bg-emerald-600', pct: pct(presentCount) },

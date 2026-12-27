@@ -1,9 +1,11 @@
 import * as React from 'react';
 import {
   VFBadge,
+  VFBarChart,
   VFButton,
   VFCard,
   VFEmptyState,
+  VFPieChart,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -92,8 +94,6 @@ export function FeesOverviewView({
     }
     return Array.from(map.entries()).sort((a, b) => b[1].assessed - a[1].assessed);
   }, [invoices, hi]);
-
-  const maxClassAssessed = Math.max(1, ...classDues.map(([, v]) => v.assessed));
 
   const visibleInvoices = React.useMemo(() => {
     if (statusFilter === 'ALL') return invoices;
@@ -261,63 +261,41 @@ export function FeesOverviewView({
                 {structuresCount} {hi ? 'संरचना' : 'structures'}
               </VFBadge>
             }
-            bodyClassName="p-3 space-y-2.5 overflow-y-auto no-scrollbar"
+            bodyClassName="p-2 overflow-y-auto no-scrollbar"
           >
             {classDues.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 p-1">
                 {hi ? 'अभी कोई कक्षा शुल्क डेटा नहीं है।' : 'No class billing data available yet.'}
               </p>
             ) : (
-              classDues.map(([cls, info]) => {
-                const collectedPct = info.assessed > 0 ? Math.round((info.collected / info.assessed) * 100) : 0;
-                return (
-                  <div key={cls} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-950">{cls}</span>
-                      <span className="font-mono font-bold text-slate-800">
-                        ₹{info.collected.toLocaleString('en-IN')}
-                        <span className="text-slate-500 font-medium"> / ₹{info.assessed.toLocaleString('en-IN')}</span>
-                      </span>
-                    </div>
-                    <div className="h-2.5 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden flex">
-                      <div
-                        className="h-full bg-emerald-600"
-                        style={{
-                          width: `${Math.max(
-                            info.collected > 0 ? 6 : 0,
-                            Math.round((info.collected / maxClassAssessed) * 100)
-                          )}%`,
-                        }}
-                      />
-                      <div
-                        className="h-full bg-amber-400"
-                        style={{
-                          width: `${Math.max(
-                            info.due > 0 ? 4 : 0,
-                            Math.round((info.due / maxClassAssessed) * 100)
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] font-mono text-slate-600">
-                      <span>{collectedPct}% {hi ? 'एकत्रित' : 'collected'}</span>
-                      <span>{hi ? 'बकाया' : 'Due'}: ₹{info.due.toLocaleString('en-IN')}</span>
-                    </div>
-                  </div>
-                );
-              })
+              <VFBarChart
+                data={classDues.map(([cls, info]) => ({
+                  cls: cls.replace(/^Class\s+/i, 'C'),
+                  collected: info.collected,
+                  due: info.due,
+                }))}
+                xKey="cls"
+                dataKeys={[
+                  { key: 'collected', name: hi ? 'एकत्रित (₹)' : 'Collected (₹)', color: '#059669' },
+                  { key: 'due', name: hi ? 'बकाया (₹)' : 'Due (₹)', color: '#d97706' },
+                ]}
+                height={180}
+              />
             )}
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'संग्रह अनुपात' : 'Collection Mix'} bodyClassName="p-3 space-y-2">
-            <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-100 border border-border flex">
-              {totalAssessed > 0 && (
-                <>
-                  <div className="h-full bg-emerald-600" style={{ width: `${pctAmount(totalCollected)}%` }} />
-                  <div className="h-full bg-amber-500" style={{ width: `${pctAmount(totalDue)}%` }} />
-                </>
-              )}
-            </div>
+          <VFCard className="shrink-0" title={hi ? 'संग्रह अनुपात' : 'Collection Mix'} bodyClassName="p-2 flex flex-col gap-2">
+            <VFPieChart
+              data={[
+                { name: hi ? 'एकत्रित' : 'Paid', value: totalCollected, color: '#059669' },
+                { name: hi ? 'बकाया' : 'Due', value: totalDue, color: '#d97706' },
+              ]}
+              height={128}
+              innerRadius={32}
+              outerRadius={52}
+              centerValue={`${pctAmount(totalCollected)}%`}
+              centerLabel={hi ? 'एकत्रित' : 'Paid'}
+            />
             <div className="grid grid-cols-3 gap-1.5 text-[11px]">
               <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
                 <span className="font-semibold text-emerald-800">{hi ? 'एकत्रित' : 'Paid'}</span>

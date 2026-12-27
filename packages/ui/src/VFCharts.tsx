@@ -18,7 +18,7 @@ import { cn } from './utils';
 function CustomTooltip({ active, payload, label }: any) {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-card/95 border border-border/80 p-3 rounded-md shadow-2xl backdrop-blur-md text-xs space-y-1.5 min-w-[140px]">
+      <div className="bg-card/95 border border-border p-2 rounded-[4px] shadow-md text-xs space-y-1 min-w-[120px]">
         {label && <p className="font-bold text-foreground pb-1 border-b border-border/60 mb-1">{label}</p>}
         {payload.map((entry: any, index: number) => (
           <div key={`item-${index}`} className="flex items-center justify-between gap-3">
@@ -155,7 +155,7 @@ export function VFBarChart({
                 dataKey={item.key}
                 name={item.name}
                 fill={color}
-                radius={[6, 6, 0, 0]}
+                radius={[2, 2, 0, 0]}
               />
             );
           })}
@@ -165,45 +165,69 @@ export function VFBarChart({
   );
 }
 
-// VFPieChart Component
+// VFPieChart Component (Donut with optional centered KPI value/label)
 export interface VFPieChartProps {
   data: { name: string; value: number; color?: string }[];
   height?: number;
   className?: string;
+  innerRadius?: number;
+  outerRadius?: number;
+  centerValue?: string | number;
+  centerLabel?: string;
 }
 
 export function VFPieChart({
   data,
-  height = 220,
+  height = 180,
   className,
+  innerRadius = 40,
+  outerRadius = 64,
+  centerValue,
+  centerLabel,
 }: VFPieChartProps) {
-  const defaultColors = ['#06b6d4', '#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'];
+  const defaultColors = ['#ea580c', '#059669', '#2563eb', '#d97706', '#e11d48', '#4f46e5'];
+  const nonZero = data.filter((d) => d.value > 0);
+  const chartData = nonZero.length > 0 ? nonZero : [{ name: 'No Data', value: 1, color: '#e2e8f0' }];
 
   return (
     <div className={cn("w-full relative flex items-center justify-center", className)} style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <RechartsPieChart>
-          <Tooltip content={<CustomTooltip />} cursor={false} />
+          {nonZero.length > 0 && <Tooltip content={<CustomTooltip />} cursor={false} />}
           <Pie
-            data={data}
+            data={chartData}
             cx="50%"
             cy="50%"
-            innerRadius={45}
-            outerRadius={75}
-            paddingAngle={4}
+            innerRadius={innerRadius}
+            outerRadius={outerRadius}
+            paddingAngle={nonZero.length > 1 ? 3 : 0}
             dataKey="value"
+            stroke="hsl(var(--card))"
+            strokeWidth={2}
           >
-            {data.map((entry, index) => (
+            {chartData.map((entry, index) => (
               <Cell
                 key={`cell-${index}`}
                 fill={entry.color || defaultColors[index % defaultColors.length]}
-                stroke="hsl(var(--card))"
-                strokeWidth={2}
               />
             ))}
           </Pie>
         </RechartsPieChart>
       </ResponsiveContainer>
+      {(centerValue !== undefined || centerLabel) && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          {centerValue !== undefined && (
+            <span className="text-sm font-bold font-mono tabular-nums text-foreground leading-none">
+              {centerValue}
+            </span>
+          )}
+          {centerLabel && (
+            <span className="text-[10px] font-medium text-muted-foreground mt-0.5 leading-none">
+              {centerLabel}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

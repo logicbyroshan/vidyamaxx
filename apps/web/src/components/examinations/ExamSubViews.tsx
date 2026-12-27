@@ -10,6 +10,7 @@ import {
   VFInput,
   VFLoadingTable,
   VFPageToolbar,
+  VFPieChart,
   VFSelect,
   VFStatCard,
   VFTable,
@@ -253,15 +254,18 @@ export function ExamsOverviewView({
             ))}
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'स्थिति अनुपात' : 'Cycle Status Mix'} bodyClassName="p-3 space-y-2">
-            <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-100 border border-border flex">
-              {total > 0 && (
-                <>
-                  <div className="h-full bg-emerald-600" style={{ width: `${pct(openCount)}%` }} />
-                  <div className="h-full bg-rose-600" style={{ width: `${pct(lockedCount)}%` }} />
-                </>
-              )}
-            </div>
+          <VFCard className="shrink-0" title={hi ? 'स्थिति अनुपात' : 'Cycle Status Mix'} bodyClassName="p-2 flex flex-col gap-2">
+            <VFPieChart
+              data={[
+                { name: hi ? 'खुली' : 'Open', value: openCount, color: '#059669' },
+                { name: hi ? 'लॉक' : 'Locked', value: lockedCount, color: '#e11d48' },
+              ]}
+              height={128}
+              innerRadius={32}
+              outerRadius={52}
+              centerValue={total}
+              centerLabel={hi ? 'चक्र' : 'Cycles'}
+            />
             <div className="grid grid-cols-2 gap-1.5 text-[11px]">
               <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
                 <span className="font-semibold text-emerald-800">{hi ? 'खुली' : 'Open'}</span>

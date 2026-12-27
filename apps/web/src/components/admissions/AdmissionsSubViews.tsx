@@ -2,10 +2,12 @@ import * as React from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
   VFBadge,
+  VFBarChart,
   VFButton,
   VFCard,
   VFEmptyState,
   VFPageToolbar,
+  VFPieChart,
   VFSearchBar,
   VFSelect,
   VFStatCard,
@@ -106,7 +108,6 @@ export function AdmissionsOverviewView({
     }
     return Array.from(map.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
   }, [applications, enquiries, hi]);
-  const maxClassCount = Math.max(1, ...classMap.map(([, c]) => c));
 
   const pct = (val: number, denom = totalLeads) =>
     denom > 0 ? Math.round((val / denom) * 100) : 0;
@@ -296,46 +297,48 @@ export function AdmissionsOverviewView({
           <VFCard
             className="flex-1 min-h-0 flex flex-col"
             title={hi ? 'कक्षा-वार मांग' : 'Class-wise Demand'}
-            bodyClassName="p-3 space-y-2.5 overflow-y-auto no-scrollbar"
+            bodyClassName="p-2 overflow-y-auto no-scrollbar"
           >
             {classMap.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground p-1">
                 {hi ? 'कक्षा-वार डेटा उपलब्ध नहीं है।' : 'No class-wise requests yet.'}
               </p>
             ) : (
-              classMap.map(([cls, count]) => (
-                <div key={cls} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-950 truncate">{cls}</span>
-                    <span className="font-mono font-bold text-slate-800">
-                      {count} <span className="text-slate-500 font-medium">({pct(count)}%)</span>
-                    </span>
-                  </div>
-                  <div className="h-2.5 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
-                    <div
-                      className="h-full bg-primary"
-                      style={{ width: `${Math.max(10, Math.round((count / maxClassCount) * 100))}%` }}
-                    />
-                  </div>
-                </div>
-              ))
+              <VFBarChart
+                data={classMap.map(([cls, count]) => ({
+                  cls: cls.replace(/^Class\s+/i, 'C'),
+                  count,
+                }))}
+                xKey="cls"
+                dataKeys={[
+                  {
+                    key: 'count',
+                    name: hi ? 'आवेदन' : 'Requests',
+                    color: '#c2410c',
+                  },
+                ]}
+                height={180}
+              />
             )}
           </VFCard>
 
           <VFCard
             className="shrink-0"
             title={hi ? 'आवेदन रूपांतरण अनुपात' : 'Pipeline Conversion Mix'}
-            bodyClassName="p-3 space-y-2"
+            bodyClassName="p-2 flex flex-col gap-2"
           >
-            <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-100 border border-border flex">
-              {applications.length > 0 && (
-                <>
-                  <div className="h-full bg-amber-500" style={{ width: `${pct(pendingApps, applications.length)}%` }} />
-                  <div className="h-full bg-blue-600" style={{ width: `${pct(approvedApps, applications.length)}%` }} />
-                  <div className="h-full bg-emerald-600" style={{ width: `${pct(enrolledApps, applications.length)}%` }} />
-                </>
-              )}
-            </div>
+            <VFPieChart
+              data={[
+                { name: hi ? 'लंबित' : 'Pending', value: pendingApps, color: '#d97706' },
+                { name: hi ? 'स्वीकृत' : 'Approved', value: approvedApps, color: '#2563eb' },
+                { name: hi ? 'नामांकित' : 'Enrolled', value: enrolledApps, color: '#059669' },
+              ]}
+              height={132}
+              innerRadius={34}
+              outerRadius={54}
+              centerValue={applications.length}
+              centerLabel={hi ? 'कुल' : 'Total'}
+            />
             <div className="grid grid-cols-3 gap-1.5 text-[11px]">
               <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between gap-1">
                 <span className="font-semibold text-amber-800 truncate">{hi ? 'लंबित' : 'Pending'}</span>
