@@ -70,6 +70,15 @@ class PlatformInvoiceSerializer(serializers.ModelSerializer):
 class SubscriptionSerializer(serializers.ModelSerializer):
     plan_name = serializers.CharField(source="plan.name", read_only=True)
     plan_code = serializers.CharField(source="plan.code", read_only=True)
+    price_monthly_inr = serializers.DecimalField(source="plan.price_monthly_inr", max_digits=12, decimal_places=2, read_only=True)
+    price_annual_inr = serializers.DecimalField(source="plan.price_annual_inr", max_digits=12, decimal_places=2, read_only=True)
+    max_schools = serializers.IntegerField(source="plan.max_schools", read_only=True)
+    max_students = serializers.IntegerField(source="plan.max_students", read_only=True)
+    tenant_name = serializers.CharField(source="tenant.name", read_only=True)
+    tenant_gstin = serializers.CharField(source="tenant.gstin", read_only=True)
+    tenant_contact_email = serializers.CharField(source="tenant.contact_email", read_only=True)
+    active_schools_count = serializers.SerializerMethodField()
+    active_students_count = serializers.SerializerMethodField()
     invoices = PlatformInvoiceSerializer(many=True, read_only=True)
     requires_activation = serializers.SerializerMethodField()
 
@@ -77,13 +86,32 @@ class SubscriptionSerializer(serializers.ModelSerializer):
         features = subscription.plan.features_json
         return isinstance(features, dict) and "modules" in features
 
+    def get_active_schools_count(self, subscription) -> int:
+        return School.objects.filter(tenant_id=subscription.tenant_id, is_active=True).count()
+
+    def get_active_students_count(self, subscription) -> int:
+        try:
+            from modules.students.models import Student
+            return Student.objects.filter(school__tenant_id=subscription.tenant_id).count()
+        except Exception:
+            return 0
+
     class Meta:
         model = CustomerSubscription
         fields = [
             "id",
             "tenant_id",
+            "tenant_name",
+            "tenant_gstin",
+            "tenant_contact_email",
             "plan_code",
             "plan_name",
+            "price_monthly_inr",
+            "price_annual_inr",
+            "max_schools",
+            "max_students",
+            "active_schools_count",
+            "active_students_count",
             "license_key_prefix",
             "license_activated_at",
             "requires_activation",
