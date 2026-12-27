@@ -21,6 +21,7 @@ import {
   VFTableHeaderCell,
   VFTableRow,
   VFTabs,
+  VFLoadingTableRows,
 } from '@vidyafloww/ui';
 import { escapeHtml } from '@vidyafloww/utils';
 import {
@@ -1326,11 +1327,7 @@ function StudentProfilePage() {
                       </VFTableHead>
                       <VFTableBody>
                         {historyLoading ? (
-                          <VFTableRow>
-                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
-                              {isHindi ? 'लोड हो रहा है...' : 'Loading timeline...'}
-                            </VFTableCell>
-                          </VFTableRow>
+                          <VFLoadingTableRows rows={4} cols={3} />
                         ) : historyEvents.length === 0 ? (
                           <VFTableRow>
                             <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
@@ -1440,11 +1437,7 @@ function StudentProfilePage() {
                       </VFTableHead>
                       <VFTableBody>
                         {docsLoading ? (
-                          <VFTableRow>
-                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
-                              {isHindi ? 'लोड हो रहा है...' : 'Loading documents...'}
-                            </VFTableCell>
-                          </VFTableRow>
+                          <VFLoadingTableRows rows={4} cols={3} />
                         ) : studentDocs.length === 0 ? (
                           <VFTableRow>
                             <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
@@ -1506,11 +1499,7 @@ function StudentProfilePage() {
                       </VFTableHead>
                       <VFTableBody>
                         {guardiansLoading ? (
-                          <VFTableRow>
-                            <VFTableCell colSpan={4} className="py-6 text-center text-xs text-muted-foreground">
-                              {isHindi ? 'लोड हो रहा है...' : 'Loading guardians...'}
-                            </VFTableCell>
-                          </VFTableRow>
+                          <VFLoadingTableRows rows={3} cols={4} />
                         ) : studentGuardians.length === 0 ? (
                           <VFTableRow>
                             <VFTableCell colSpan={4} className="py-6 text-center text-xs text-muted-foreground">

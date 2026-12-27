@@ -60,7 +60,8 @@ $$R_{\text{inner}} = \max(0,\; R_{\text{outer}} - \text{padding})$$
 
 - **Always set `min-w-0`** on flex/grid children that contain text, inputs, or tables — prevents horizontal overflow bugs.
 - **Fluid grid tracks:** Use `grid-cols-[repeat(auto-fit,minmax(220px,1fr))]` or Tailwind responsive columns (`sm:grid-cols-2 lg:grid-cols-4`) so the same component adapts smoothly from `1000px` laptops to `2560px` ultrawides.
-- **Typography:** Unified variable **`Anek Devanagari`** (`font-stretch: 90%`, `font-weight: 470` base) covering both English & Hindi with compact horizontal footprint and readable minimums (`>= 11px` floor across badges/captions, `clamp(15.5px, 14px + 0.16vw, 18.5px)` root scale).
+- **Typography:** Unified variable **`Anek Devanagari`** (`font-stretch: 90%`, `font-weight: 480` base) covering both English & Hindi with compact horizontal footprint and readable minimums (`>= 11.5px` floor across badges/captions, `clamp(16px, 14.5px + 0.16vw, 19.5px)` root scale stepping from `16.5px` at `1280px` up to `19.5px` at `2560px`).
+- **Dynamic Fit-Content Sidebar:** Expanded width is measured live from the widest visible brand/nav/child/profile label in the active language (`en`/`hi`) and role tier (`document.fonts.ready` + resize aware), clamped to `156px–248px` so unused rail width is returned to the main workspace. Collapsed width stays symmetric (`58px` = `12px + 32px + 12px` interior + `2px` border).
 - **Tabular numbers:** `font-variant-numeric: tabular-nums` on all table cells (`td`, `th`), KPI values, fees, and dates.
 - **Sticky headers & single-row toolbars:** Keep table toolbars on 1 crisp row (`flex-wrap` fallback), keep primary actions right-aligned, and let tables scroll internally inside `overflow-auto min-h-0`.
 - **Single-height controls:** Standard toolbar buttons & inputs share exact `h-8` (`32px`); compact `sm` buttons share `h-7` (`28px`); Header utility buttons share `h-9 w-9` (`36px`).
@@ -83,7 +84,24 @@ Every animation must provide immediate functional feedback and stay compositor-o
 
 ---
 
-## 6. Feature Layout Archetypes (Use These Blueprints)
+## 6. Layout-Matched Skeleton Loading
+
+**Never show bare `Loading...` text or centered spinners when the incoming layout shape is known.**
+
+- Match the skeleton's exact outer bounds, row height, padding, and sharp corner radius (`rounded-[4px]` / `rounded-[2px]`) to the real content so zero layout shift (CLS) occurs on resolve.
+- Reuse `@vidyafloww/ui` primitives from `packages/ui/src/VFLoading.tsx`:
+  - `VFLoadingAppShell`: Session-verification shell matching Sidebar + `56px` Header + Dashboard.
+  - `VFLoadingDashboard`: KPI row + `72%` / `28%` split workspace.
+  - `VFLoadingStatRow`: Matches `VFStatCard` (`min-h-[66px]`, title + value + `h-8 w-8` icon box).
+  - `VFLoadingList`: Compact list rows matching timetable, homework, tasks, leave, and notification panels.
+  - `VFLoadingTable` / `VFLoadingTableRows`: Matches `VFTable` header/row padding; use `VFLoadingTableRows` inside an existing `<tbody>` to keep sticky headers visible.
+  - `VFLoadingDetail`: Matches Detail Profile archetype (back toolbar + identity strip + tabs + 2-column divided card).
+  - `VFLoadingPage`: Generic route `Suspense` fallback matching toolbar + stat row + table.
+- Include `role="status"` and a concise `aria-label` on skeleton wrappers for screen readers.
+
+---
+
+## 7. Feature Layout Archetypes (Use These Blueprints)
 
 | Feature Type | Required Layout Structure |
 | :--- | :--- |
@@ -96,10 +114,11 @@ Every animation must provide immediate functional feedback and stay compositor-o
 
 ---
 
-## 7. Checklist Before Merging Any UI PR
+## 8. Checklist Before Merging Any UI PR
 - [ ] All spacing values sit on the `4px`/`8px` scale and satisfy `gap_inner <= padding_container <= gap_outer`.
 - [ ] Zero 3-level nested bordered boxes (`Page → Surface → Divided Rows`).
 - [ ] Nested border radii obey `R_inner = max(0, R_outer - padding)` with max `4px`–`6px`.
 - [ ] Every flex/grid child holding text or tables has `min-w-0`.
-- [ ] Skeletons match final layout dimensions (zero layout shift on load).
+- [ ] Expanded sidebar uses dynamic fit-content width (`156px–248px`) without clipping in EN or HI.
+- [ ] Skeletons match final layout dimensions (zero layout shift, no bare `Loading...` text or spinners).
 - [ ] Works cleanly at both `1000px` and `1920px+` without horizontal overflow or unreadable text.
