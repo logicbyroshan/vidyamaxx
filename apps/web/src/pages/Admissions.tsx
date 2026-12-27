@@ -65,6 +65,11 @@ import {
   useAdmissionsFormDesign,
 } from '../lib/admissionsFormConfig';
 import { AdmissionsFieldConfigBody } from '../components/admissions/AdmissionsFieldConfigDrawer';
+import { useNavigate } from '@tanstack/react-router';
+import {
+  AdmissionsOverviewView,
+  AdmissionsReportsView,
+} from '../components/admissions/AdmissionsSubViews';
 import {
   AdmissionFormDesigner,
   buildAdmissionFormPrintHtml,
@@ -192,7 +197,9 @@ function toPipelineColumn(stage?: string): PipelineColumn | 'rejected' {
   return 'pending';
 }
 
-export default function Admissions({ mode = 'applications' }: { mode?: 'applications' | 'enquiries' } = {}) {
+export type AdmissionsViewMode = 'overview' | 'applications' | 'enquiries' | 'designer' | 'reports';
+
+export default function Admissions({ mode = 'applications' }: { mode?: AdmissionsViewMode } = {}) {
   const membership = useGlobalStore((s) => s.activeMembership);
   const branch = useGlobalStore((s) => s.activeBranchId);
   return membership?.school_id ? (
@@ -212,8 +219,9 @@ function AdmissionsWorkspace({
 }: {
   schoolId: string;
   scope: (string | null)[];
-  mode: 'applications' | 'enquiries';
+  mode: AdmissionsViewMode;
 }) {
+  const navigate = useNavigate();
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const t = (en: string, h: string) => (hi ? h : en);
@@ -228,8 +236,10 @@ function AdmissionsWorkspace({
   const [docConfig, setDocConfig, resetDocConfig] = useAdmissionsDocumentsConfig(schoolId);
   const [formDesign, setFormDesign, resetFormDesign] = useAdmissionsFormDesign(schoolId);
 
-  const tab = mode;
-  const [viewMode, setViewMode] = useState<'pipeline' | 'designer'>('pipeline');
+  const tab: 'applications' | 'enquiries' = mode === 'enquiries' ? 'enquiries' : 'applications';
+  const [viewMode, setViewMode] = useState<'pipeline' | 'designer'>(
+    mode === 'designer' ? 'designer' : 'pipeline'
+  );
   const [appStageFilter, setAppStageFilter] = useState<'all' | PipelineColumn>('all');
   const [enquiryViewMode, setEnquiryViewMode] = useState<'funnel' | 'list'>('funnel');
   const [enquiryStatusFilter, setEnquiryStatusFilter] = useState<'all' | EnquiryStage>('all');
@@ -973,7 +983,32 @@ function AdmissionsWorkspace({
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {viewMode === 'designer' ? (
+      {mode === 'overview' && viewMode !== 'designer' ? (
+        <AdmissionsOverviewView
+          applications={apps}
+          enquiries={enquiries}
+          onNewAdmission={() => {
+            navigate({ to: '/admissions', search: { view: 'applications' } as never });
+          }}
+          onNewEnquiry={() => {
+            navigate({ to: '/admissions', search: { view: 'enquiries' } as never });
+          }}
+          onOpenApplications={() =>
+            navigate({ to: '/admissions', search: { view: 'applications' } as never })
+          }
+          onOpenEnquiries={() =>
+            navigate({ to: '/admissions', search: { view: 'enquiries' } as never })
+          }
+          onOpenDesigner={() =>
+            navigate({ to: '/admissions', search: { view: 'designer' } as never })
+          }
+          onOpenReports={() =>
+            navigate({ to: '/admissions', search: { view: 'reports' } as never })
+          }
+        />
+      ) : mode === 'reports' && viewMode !== 'designer' ? (
+        <AdmissionsReportsView applications={apps} enquiries={enquiries} />
+      ) : viewMode === 'designer' ? (
         <AdmissionFormDesigner
           schoolName={schoolName}
           sessionLabel={activeSession}

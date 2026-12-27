@@ -4,7 +4,6 @@ import { cn, VFAvatar } from '@vidyafloww/ui';
 import {
   ArrowUpRight,
   BarChart3,
-  BedDouble,
   Bell,
   UserPlus,
   PhoneCall,
@@ -12,41 +11,29 @@ import {
   ClipboardCheck,
   Megaphone,
   MessageSquare,
-  Bus,
-  Building2,
   Award,
   Plug,
   Banknote,
-  MonitorCheck,
   ListPlus,
-  ShoppingCart,
   BookOpen,
   CalendarRange,
   CalendarOff,
   ChevronDown,
   Clock,
   ListChecks,
-  Contact,
   IdCard,
   Layers,
   ClipboardList,
-  BookMarked,
-  BookOpenCheck,
-  BookmarkCheck,
   Calendar,
   CalendarCheck,
   CalendarDays,
   FileSpreadsheet,
   GraduationCap,
-  History,
   Key,
   LayoutDashboard,
   LayoutGrid,
-  Library,
   LucideIcon,
-  MapPin,
   MessageSquareWarning,
-  Package,
   Receipt,
   RotateCcw,
   School,
@@ -54,11 +41,9 @@ import {
   Settings,
   Shield,
   SlidersHorizontal,
-  Ticket,
   UserCheck,
   Users,
   UserX,
-  Vote,
 } from 'lucide-react';
 import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -173,14 +158,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'academics',
-    labelKey: 'navGroup.academics',
-    items: [
-      { id: 'teaching', labelKey: 'nav.teaching', route: '/teaching', icon: BookOpenCheck },
-      { id: 'homework', labelKey: 'nav.homework', route: '/homework', icon: BookMarked },
-    ],
-  },
-  {
     id: 'assessments',
     labelKey: 'navGroup.assessments',
     items: [
@@ -201,24 +178,19 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'exm-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/examinations', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'examinations' },
         ],
       },
-      { id: 'online-exams', labelKey: 'nav.online-exams', route: '/online-exams', icon: MonitorCheck },
-    ],
-  },
-  {
-    id: 'admissions',
-    labelKey: 'navGroup.admissions',
-    items: [
-      { id: 'admissions', labelKey: 'nav.admissions', route: '/admissions', icon: UserPlus },
-      { id: 'enquiries', labelKey: 'nav.enquiries', route: '/enquiries', icon: PhoneCall },
-      { id: 'alumni', labelKey: 'nav.alumni', route: '/alumni', icon: Contact },
-    ],
-  },
-  {
-    id: 'documents',
-    labelKey: 'navGroup.documents',
-    items: [
-      { id: 'certificates', labelKey: 'nav.certificates', route: '/certificates', icon: Award },
-      { id: 'forms', labelKey: 'nav.forms', route: '/forms', icon: ListPlus },
+      {
+        id: 'admissions',
+        labelKey: 'nav.admissions',
+        route: '/admissions',
+        icon: UserPlus,
+        children: [
+          { id: 'adm-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/admissions', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'admissions' },
+          { id: 'adm-enroll', labelEn: 'Enroll Student', labelHi: 'छात्र नामांकन', route: '/admissions', search: { view: 'applications' }, icon: UserPlus, moduleId: 'admissions' },
+          { id: 'adm-enquiries', labelEn: 'Enquiries', labelHi: 'पूछताछ', route: '/admissions', search: { view: 'enquiries' }, icon: PhoneCall, moduleId: 'enquiries' },
+          { id: 'adm-designer', labelEn: 'Form Designer', labelHi: 'फ़ॉर्म डिज़ाइन', route: '/admissions', search: { view: 'designer' }, icon: ListPlus, moduleId: 'admissions' },
+          { id: 'adm-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/admissions', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'admissions' },
+        ],
+      },
     ],
   },
   {
@@ -239,56 +211,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'fee-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/finance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'finance' },
         ],
       },
-      { id: 'accounting', labelKey: 'nav.accounting', route: '/accounting', icon: BookOpen },
-      { id: 'purchasing', labelKey: 'nav.purchasing', route: '/purchasing', icon: ShoppingCart },
-    ],
-  },
-  {
-    id: 'campus',
-    labelKey: 'navGroup.campus',
-    items: [
-      {
-        id: 'transport',
-        labelKey: 'nav.transport',
-        route: '/transport',
-        icon: Bus,
-        children: [
-          { id: 'trn-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/transport', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'transport' },
-          { id: 'trn-routes', labelEn: 'Routes', labelHi: 'मार्ग', route: '/transport', search: { view: 'routes' }, icon: Bus, moduleId: 'transport' },
-          { id: 'trn-passes', labelEn: 'Bus Passes', labelHi: 'बस पास', route: '/transport', search: { view: 'passes' }, icon: Ticket, moduleId: 'transport' },
-          { id: 'trn-map', labelEn: 'Live Map', labelHi: 'लाइव मैप', route: '/transport', search: { view: 'map' }, icon: MapPin, moduleId: 'transport' },
-          { id: 'trn-trips', labelEn: 'Trip History', labelHi: 'यात्रा इतिहास', route: '/transport', search: { view: 'trips' }, icon: History, moduleId: 'transport' },
-          { id: 'trn-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/transport', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'transport' },
-        ],
-      },
-      {
-        id: 'library',
-        labelKey: 'nav.library',
-        route: '/library',
-        icon: Library,
-        children: [
-          { id: 'lib-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/library', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'library' },
-          { id: 'lib-catalog', labelEn: 'Catalog', labelHi: 'पुस्तक सूची', route: '/library', search: { view: 'catalog' }, icon: BookOpen, moduleId: 'library' },
-          { id: 'lib-loans', labelEn: 'Loans', labelHi: 'उधार', route: '/library', search: { view: 'loans' }, icon: BookMarked, moduleId: 'library' },
-          { id: 'lib-holds', labelEn: 'Reservations', labelHi: 'आरक्षण', route: '/library', search: { view: 'holds' }, icon: BookmarkCheck, moduleId: 'library' },
-          { id: 'lib-fines', labelEn: 'Fines', labelHi: 'जुर्माने', route: '/library', search: { view: 'fines' }, icon: Wallet, moduleId: 'library' },
-          { id: 'lib-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/library', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'library' },
-        ],
-      },
-      {
-        id: 'hostel',
-        labelKey: 'nav.hostel',
-        route: '/hostel',
-        icon: Building2,
-        children: [
-          { id: 'hst-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/hostel', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'hostel' },
-          { id: 'hst-rooms', labelEn: 'Rooms & Beds', labelHi: 'कक्ष व बिस्तर', route: '/hostel', search: { view: 'rooms' }, icon: BedDouble, moduleId: 'hostel' },
-          { id: 'hst-allocations', labelEn: 'Allocations', labelHi: 'आवंटन', route: '/hostel', search: { view: 'allocations' }, icon: Users, moduleId: 'hostel' },
-          { id: 'hst-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/hostel', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'hostel' },
-        ],
-      },
-      { id: 'operations', labelKey: 'nav.operations', route: '/operations', icon: Package },
-      { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
     ],
   },
   {
@@ -298,6 +220,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
       { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone },
       { id: 'messages', labelKey: 'nav.messages', route: '/messages', icon: MessageSquare },
       { id: 'tasks', labelKey: 'nav.tasks', route: '/tasks', icon: ListChecks },
+      { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
     ],
   },
   {
@@ -306,7 +229,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     items: [
       { id: 'statistics', labelKey: 'nav.statistics', route: '/statistics', icon: BarChart3 },
       { id: 'complaints', labelKey: 'nav.complaints', route: '/complaints', icon: MessageSquareWarning },
-      { id: 'surveys', labelKey: 'nav.surveys', route: '/surveys', icon: Vote },
       { id: 'reports', labelKey: 'nav.reports', route: '/reports', icon: FileSpreadsheet },
     ],
   },
@@ -398,6 +320,7 @@ export function Sidebar() {
         (sub.route === '/attendance' ||
           sub.route === '/finance' ||
           sub.route === '/examinations' ||
+          sub.route === '/admissions' ||
           sub.route === '/hostel' ||
           sub.route === '/transport' ||
           sub.route === '/library' ||
