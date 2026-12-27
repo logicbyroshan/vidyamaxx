@@ -109,33 +109,36 @@ function ProgressRing({
   label?: string;
 }) {
   const clamped = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (clamped / 100) * circumference;
+  const half = strokeWidth / 2;
+  const side = size - strokeWidth;
 
   return (
     <div
-      className="relative inline-flex items-center justify-center shrink-0 aspect-square rounded-[4px] border border-border/70 bg-white p-1"
-      style={{ width: size + 8, height: size + 8 }}
+      className="relative inline-flex items-center justify-center shrink-0 aspect-square"
+      style={{ width: size, height: size }}
     >
-      <svg width={size} height={size} className="-rotate-90">
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <rect
+          x={half}
+          y={half}
+          width={side}
+          height={side}
+          rx={3}
+          fill="hsl(var(--card))"
           stroke="hsl(var(--border))"
           strokeWidth={strokeWidth}
         />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
+        <rect
+          x={half}
+          y={half}
+          width={side}
+          height={side}
+          rx={3}
           fill="none"
+          pathLength={100}
           stroke={color}
           strokeWidth={strokeWidth}
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
+          strokeDasharray={`${clamped} 100`}
           strokeLinecap="butt"
           className="transition-all duration-500"
         />

@@ -1144,21 +1144,26 @@ function SchoolDashboard() {
               {/* Compact Radial Ring Gauge + Attendance Summary Metrics (locked equal height) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 items-stretch gap-2">
                 <div className="h-full min-h-[64px] rounded-[4px] border border-border bg-white px-3 py-2 flex items-center gap-2.5">
-                  <div className="h-11 w-11 shrink-0 rounded-[4px] border border-border/70 bg-slate-50/70 flex items-center justify-center p-1">
-                    <svg viewBox="0 0 44 44" className="h-full w-full -rotate-90" aria-hidden="true">
-                      <circle
-                        cx="22"
-                        cy="22"
-                        r="17"
+                  <div className="h-11 w-11 shrink-0 flex items-center justify-center">
+                    <svg viewBox="0 0 44 44" className="h-full w-full" aria-hidden="true">
+                      <rect
+                        x="3"
+                        y="3"
+                        width="38"
+                        height="38"
+                        rx="3"
                         fill="none"
                         stroke="#e2e8f0"
                         strokeWidth="5"
                       />
-                      <circle
-                        cx="22"
-                        cy="22"
-                        r="17"
+                      <rect
+                        x="3"
+                        y="3"
+                        width="38"
+                        height="38"
+                        rx="3"
                         fill="none"
+                        pathLength={100}
                         stroke={
                           attTone === 'emerald'
                             ? '#059669'
@@ -1170,7 +1175,7 @@ function SchoolDashboard() {
                         }
                         strokeWidth="5"
                         strokeLinecap="butt"
-                        strokeDasharray={`${Math.min(100, Math.max(0, hasAttPct ? attPctNumeric : 0)) * 1.068} 106.8`}
+                        strokeDasharray={`${Math.min(100, Math.max(0, hasAttPct ? attPctNumeric : 0))} 100`}
                       />
                     </svg>
                   </div>

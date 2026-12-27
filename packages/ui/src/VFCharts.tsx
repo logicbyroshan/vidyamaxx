@@ -4,9 +4,6 @@ import {
   Area,
   BarChart as RechartsBarChart,
   Bar,
-  PieChart as RechartsPieChart,
-  Pie,
-  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -166,7 +163,7 @@ export function VFBarChart({
   );
 }
 
-// VFPieChart Component (Donut with optional centered KPI value/label)
+// VFPieChart Component (Sharp Geometric 10x10 Square Waffle Box Chart — zero circles)
 export interface VFPieChartProps {
   data: { name: string; value: number; color?: string }[];
   height?: number | string;
@@ -181,59 +178,69 @@ export function VFPieChart({
   data,
   height = 180,
   className,
-  innerRadius = 40,
-  outerRadius = 64,
   centerValue,
   centerLabel,
 }: VFPieChartProps) {
   const defaultColors = ['#c2410c', '#059669', '#2563eb', '#d97706', '#e11d48', '#475569'];
   const nonZero = data.filter((d) => d.value > 0);
-  const chartData = nonZero.length > 0 ? nonZero : [{ name: 'No Data', value: 1, color: '#e2e8f0' }];
+  const total = nonZero.reduce((sum, d) => sum + d.value, 0);
+
+  // Build 100-tile sharp square matrix proportionally mapped to data segments
+  const tiles: { color: string; title: string }[] = [];
+  if (total > 0) {
+    let allocated = 0;
+    const segments = nonZero.map((entry, idx) => {
+      const exact = (entry.value / total) * 100;
+      const count = idx === nonZero.length - 1 ? Math.max(0, 100 - allocated) : Math.floor(exact);
+      allocated += count;
+      return {
+        count,
+        color: entry.color || defaultColors[idx % defaultColors.length],
+        title: `${entry.name}: ${entry.value} (${Math.round(exact)}%)`,
+      };
+    });
+    for (const seg of segments) {
+      for (let i = 0; i < seg.count && tiles.length < 100; i += 1) {
+        tiles.push({ color: seg.color, title: seg.title });
+      }
+    }
+  }
+  while (tiles.length < 100) {
+    tiles.push({ color: '#e2e8f0', title: 'No Data' });
+  }
 
   return (
     <div
       className={cn(
-        "relative flex items-center justify-center aspect-square max-w-full shrink-0 rounded-[4px] border border-border/70 bg-white mx-auto p-1",
+        "relative flex items-center justify-center aspect-square max-w-full shrink-0 rounded-[4px] border border-border/80 bg-white mx-auto p-1.5",
         className,
       )}
       style={typeof height === 'number' ? { width: height, height } : { height }}
     >
-      <ResponsiveContainer width="100%" height="100%">
-        <RechartsPieChart>
-          {nonZero.length > 0 && <Tooltip content={<CustomTooltip />} cursor={false} />}
-          <Pie
-            data={chartData}
-            cx="50%"
-            cy="50%"
-            innerRadius={innerRadius}
-            outerRadius={outerRadius}
-            cornerRadius={0}
-            paddingAngle={nonZero.length > 1 ? 2 : 0}
-            dataKey="value"
-            stroke={nonZero.length > 1 ? "hsl(var(--card))" : "none"}
-            strokeWidth={nonZero.length > 1 ? 2 : 0}
-          >
-            {chartData.map((entry, index) => (
-              <Cell
-                key={`cell-${index}`}
-                fill={entry.color || defaultColors[index % defaultColors.length]}
-              />
-            ))}
-          </Pie>
-        </RechartsPieChart>
-      </ResponsiveContainer>
+      <div className="grid grid-cols-10 grid-rows-10 gap-[2px] w-full h-full">
+        {tiles.slice(0, 100).map((tile, idx) => (
+          <div
+            key={idx}
+            title={tile.title}
+            className="rounded-[1px] transition-opacity hover:opacity-80"
+            style={{ backgroundColor: tile.color }}
+          />
+        ))}
+      </div>
       {(centerValue !== undefined || centerLabel) && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          {centerValue !== undefined && (
-            <span className="text-sm font-bold font-mono tabular-nums text-foreground leading-none">
-              {centerValue}
-            </span>
-          )}
-          {centerLabel && (
-            <span className="text-[10px] font-medium text-muted-foreground mt-0.5 leading-none">
-              {centerLabel}
-            </span>
-          )}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="bg-white/95 border border-border rounded-[3px] px-2 py-1 flex flex-col items-center justify-center text-center shadow-xs">
+            {centerValue !== undefined && (
+              <span className="text-xs font-bold font-mono tabular-nums text-foreground leading-none">
+                {centerValue}
+              </span>
+            )}
+            {centerLabel && (
+              <span className="text-[9px] font-semibold text-muted-foreground mt-0.5 leading-none">
+                {centerLabel}
+              </span>
+            )}
+          </div>
         </div>
       )}
     </div>
