@@ -309,33 +309,40 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
     if (!selectedCycleId && cycles[0]?.id) setSelectedCycleId(cycles[0].id);
   }, [selectedCycleId, cycles]);
 
-  const storageKey = `vf-exam-datesheet:${scope?.school_id || 'default'}:${selectedCycleId || 'none'}`;
-  const [rows, setRows] = React.useState<TimetableDraftRow[]>([]);
   const [draftClass, setDraftClass] = React.useState('Class 10');
   const [draftSubject, setDraftSubject] = React.useState('');
   const [draftDate, setDraftDate] = React.useState('');
   const [draftTime, setDraftTime] = React.useState('09:00 AM – 12:00 PM');
   const [draftRoom, setDraftRoom] = React.useState('');
+  const [savingSlot, setSavingSlot] = React.useState(false);
 
-  React.useEffect(() => {
-    if (!selectedCycleId || typeof window === 'undefined') {
-      setRows([]);
-      return;
-    }
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      setRows(saved ? (JSON.parse(saved) as TimetableDraftRow[]) : []);
-    } catch {
-      setRows([]);
-    }
-  }, [selectedCycleId, storageKey]);
+  const dateSheetQuery = useQuery({
+    queryKey: ['exam-date-sheet', scope?.school_id, selectedCycleId],
+    enabled: Boolean(scope?.school_id && selectedCycleId),
+    queryFn: async () => {
+      const res = await apiClient.get<{
+        results?: Array<{
+          id: string;
+          class_section_label: string;
+          subject_name: string;
+          exam_date: string;
+          start_time: string;
+          end_time: string;
+          room: string;
+        }>;
+      }>(`${BASE}cycles/${selectedCycleId}/date-sheet/`);
+      return (res.data.results ?? []).map((item) => ({
+        id: item.id,
+        className: item.class_section_label,
+        subject: item.subject_name,
+        examDate: item.exam_date,
+        timeSlot: [item.start_time, item.end_time].filter(Boolean).join(' – ') || '09:00 AM – 12:00 PM',
+        room: item.room || 'TBA',
+      }));
+    },
+  });
 
-  const persistRows = (next: TimetableDraftRow[]) => {
-    setRows(next);
-    if (typeof window !== 'undefined' && selectedCycleId) {
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-    }
-  };
+  const rows: TimetableDraftRow[] = dateSheetQuery.data ?? [];
 
   const seatingQuery = useQuery({
     queryKey: ['exam-timetable-seating', scope?.school_id, selectedCycleId],
@@ -346,28 +353,48 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
   const cycleSeating = (seatingQuery.data ?? []).filter((p) => !selectedCycleId || p.examination === selectedCycleId);
   const activeCycle = cycles.find((c) => c.id === selectedCycleId);
 
-  const handleAddSlot = () => {
-    if (!draftSubject.trim() || !draftDate) {
+  const handleAddSlot = async () => {
+    if (!selectedCycleId || !draftSubject.trim() || !draftDate) {
       showErrorModal({
         title: hi ? 'जानकारी अधूरी है' : 'Missing Details',
         description: hi ? 'कृपया विषय और परीक्षा तिथि दर्ज करें।' : 'Enter both subject name and exam date.',
       });
       return;
     }
-    const next: TimetableDraftRow[] = [
-      ...rows,
-      {
-        id: `${Date.now()}`,
-        className: draftClass.trim() || 'All',
-        subject: draftSubject.trim(),
-        examDate: draftDate,
-        timeSlot: draftTime.trim() || '09:00 AM – 12:00 PM',
+    const [startTime, endTime] = draftTime.split(/[–-]/).map((s) => s.trim());
+    setSavingSlot(true);
+    try {
+      await apiClient.post(`${BASE}cycles/${selectedCycleId}/date-sheet/`, {
+        class_section_label: draftClass.trim() || 'All',
+        subject_name: draftSubject.trim(),
+        exam_date: draftDate,
+        start_time: startTime || '09:00 AM',
+        end_time: endTime || '12:00 PM',
         room: draftRoom.trim() || 'TBA',
-      },
-    ].sort((a, b) => a.examDate.localeCompare(b.examDate));
-    persistRows(next);
-    setDraftSubject('');
-    setDraftRoom('');
+      });
+      setDraftSubject('');
+      setDraftRoom('');
+      await dateSheetQuery.refetch();
+    } catch (err) {
+      showErrorModal({
+        title: hi ? 'सहेजने में विफल' : 'Could Not Save Slot',
+        description: err instanceof Error ? err.message : (hi ? 'कृपया पुनः प्रयास करें।' : 'Please try again.'),
+      });
+    } finally {
+      setSavingSlot(false);
+    }
+  };
+
+  const handleDeleteSlot = async (entryId: string) => {
+    try {
+      await apiClient.delete(`${BASE}date-sheet/${entryId}/`);
+      await dateSheetQuery.refetch();
+    } catch (err) {
+      showErrorModal({
+        title: hi ? 'हटाने में विफल' : 'Could Not Remove Slot',
+        description: err instanceof Error ? err.message : (hi ? 'कृपया पुनः प्रयास करें।' : 'Please try again.'),
+      });
+    }
   };
 
   const handlePrint = () => {
@@ -418,7 +445,7 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
             <VFDatePicker label={hi ? 'तिथि' : 'Date'} value={draftDate} onChange={(e) => setDraftDate(e.target.value)} />
             <VFInput label={hi ? 'समय' : 'Time'} value={draftTime} onChange={(e) => setDraftTime(e.target.value)} placeholder="09:00 - 12:00" />
             <VFInput label={hi ? 'कक्ष' : 'Room'} value={draftRoom} onChange={(e) => setDraftRoom(e.target.value)} placeholder="Hall A" />
-            <VFButton size="sm" className="h-8" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={handleAddSlot}>
+            <VFButton size="sm" className="h-8" isLoading={savingSlot} leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => void handleAddSlot()}>
               {hi ? 'जोड़ें' : 'Add'}
             </VFButton>
           </div>
@@ -452,7 +479,7 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
                     <VFTableCell className="text-xs">{r.timeSlot}</VFTableCell>
                     <VFTableCell className="text-xs font-mono">{r.room}</VFTableCell>
                     <VFTableCell align="right">
-                      <VFButton size="sm" variant="outline" onClick={() => persistRows(rows.filter((x) => x.id !== r.id))}>
+                      <VFButton size="sm" variant="outline" onClick={() => void handleDeleteSlot(r.id)}>
                         <Trash2 className="h-3.5 w-3.5 text-rose-700" />
                       </VFButton>
                     </VFTableCell>
@@ -463,8 +490,8 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
           )}
           <div className="px-3 py-1.5 border-t border-border bg-slate-50 text-[11px] text-slate-600 shrink-0">
             {hi
-              ? 'नोट: डेट-शीट इस ब्राउज़र में स्कूल व परीक्षा चक्र के अनुसार सहेजी व प्रिंट की जाती है।'
-              : 'Note: Date-sheet draft is saved locally per school and cycle for quick printing.'}
+              ? 'नोट: डेट-शीट सर्वर डेटाबेस में सुरक्षित रूप से सहेजी जाती है।'
+              : 'Synced: Date-sheet slots persist to the school database for this exam cycle.'}
           </div>
         </VFCard>
 
@@ -510,7 +537,24 @@ export function ExamGradingConfigView({
   React.useEffect(() => {
     setSavedBandsSnapshot(initialBands);
     setBands(initialBands);
-  }, [initialBands]);
+    if (!schoolId) return;
+    let cancelled = false;
+    apiClient
+      .get<{ bands?: GradeBand[] }>(`${BASE}grading-scale/`)
+      .then((res) => {
+        if (!cancelled && Array.isArray(res.data?.bands) && res.data.bands.length > 0) {
+          setSavedBandsSnapshot(res.data.bands);
+          setBands(res.data.bands);
+          saveGradeBands(schoolId, res.data.bands);
+          onSaved?.(res.data.bands);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schoolId, initialBands]);
 
   const isGradingDirty = React.useMemo(
     () => JSON.stringify(bands) !== JSON.stringify(savedBandsSnapshot),
@@ -530,6 +574,9 @@ export function ExamGradingConfigView({
     setSavedBandsSnapshot(cleaned);
     setBands(cleaned);
     onSaved?.(cleaned);
+    if (schoolId) {
+      apiClient.put(`${BASE}grading-scale/`, { bands: cleaned }).catch(() => {});
+    }
     return true;
   }, [bands, hi, schoolId, onSaved]);
 
@@ -570,6 +617,9 @@ export function ExamGradingConfigView({
     setSavedBandsSnapshot(cleaned);
     setBands(cleaned);
     onSaved?.(cleaned);
+    if (schoolId) {
+      apiClient.put(`${BASE}grading-scale/`, { bands: cleaned }).catch(() => {});
+    }
     showCompletionModal({
       title: hi ? 'ग्रेडिंग स्केल सहेजा गया' : 'Grading Scale Saved',
       description: hi ? `${cleaned.length} ग्रेड बैंड सक्रिय किए गए।` : `${cleaned.length} grade bands are now active for this school.`,

@@ -226,13 +226,26 @@ function SecurityManagementPage() {
         }
       }
     }
+    if (polRes.status === 'rejected') {
+      addNotification({
+        title: isHindi ? 'सुरक्षा नीति लोड नहीं हुई' : 'Failed to Load Security Policy',
+        description: polRes.reason instanceof Error ? polRes.reason.message : undefined,
+        type: 'error',
+      });
+    }
     if (respRes.status === 'fulfilled') {
       const rows = respRes.value.data?.results ?? [];
       if (Array.isArray(rows)) {
         setLiveResponsibilities(rows.filter((r: { is_active?: boolean }) => r.is_active !== false));
       }
+    } else if (respRes.status === 'rejected') {
+      addNotification({
+        title: isHindi ? 'ज़िम्मेदारियाँ लोड नहीं हुईं' : 'Failed to Load Responsibilities',
+        description: respRes.reason instanceof Error ? respRes.reason.message : undefined,
+        type: 'error',
+      });
     }
-  }, []);
+  }, [addNotification, isHindi]);
 
   React.useEffect(() => {
     loadSecurityData();

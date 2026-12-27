@@ -351,7 +351,7 @@ function LicenseManagement() {
     }
     setIsCreatingSub(true);
     try {
-      await apiClient.post('/platform/subscriptions/create/', {
+      const createRes = await apiClient.post<{ license_key?: string }>('/platform/subscriptions/create/', {
         plan_code: subForm.plan_code,
         school_name: subForm.school_name.trim(),
         school_short_code: subForm.school_short_code.trim().toUpperCase(),
@@ -361,12 +361,15 @@ function LicenseManagement() {
         billing_cycle: subForm.billing_cycle,
         mark_platform_admin_as_school_admin: subForm.mark_platform_admin_as_school_admin,
       });
+      const issuedKey = createRes.data?.license_key;
       setIsCreateSubOpen(false);
       setSubForm((prev) => ({ ...prev, school_name: '', school_short_code: '', city: '' }));
       await Promise.all([loadSubscription(), loadPlatformAccessControls()]);
       addNotification({
         title: isHindi ? 'सदस्यता तैयार हुई' : 'Subscription Created',
-        description: subForm.mark_platform_admin_as_school_admin
+        description: issuedKey
+          ? `${isHindi ? 'लाइसेंस कुंजी (एक बार दिखती है):' : 'One-time License Key (save now):'} ${issuedKey}`
+          : subForm.mark_platform_admin_as_school_admin
           ? (isHindi
               ? 'प्लेटफॉर्म एडमिन ईमेल को स्कूल एडमिन के रूप में भी सक्रिय किया गया है।'
               : 'Platform Admin email is also marked as School Admin for all modules of both roles.')

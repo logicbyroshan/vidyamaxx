@@ -299,6 +299,7 @@ class PlatformSubscriptionCreateView(APIView):
                 "school": SchoolSerializer(result["school"]).data,
                 "platform_admin_email": result["user"].email,
                 "is_school_admin": result["is_school_admin"],
+                "license_key": result.get("license_key"),
             },
             status=status.HTTP_201_CREATED,
         )

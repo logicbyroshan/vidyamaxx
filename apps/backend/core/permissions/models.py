@@ -1,4 +1,4 @@
-﻿"""
+"""
 VidyaFloww Scoped Work Responsibility & Security Policy Models
 
 Implements the 30 finalized School Workspace Work Divisions and granular

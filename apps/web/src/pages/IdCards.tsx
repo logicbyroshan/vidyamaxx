@@ -26,6 +26,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiClient } from '@vidyafloww/api';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import {
@@ -207,6 +208,56 @@ export default function IdCards() {
     setSelectedIds([]);
   }, [stage]);
 
+  // Hydrate live active students + server-persisted ID card stages on mount
+  React.useEffect(() => {
+    if (!member?.school_id) return;
+    let cancelled = false;
+    apiClient
+      .get<{
+        results?: Array<{
+          id: string;
+          full_name: string;
+          admission_number: string;
+          current_roll_number?: string;
+          class_section_label?: string;
+          avatar_url?: string;
+          stage?: IdCardStage;
+          source?: string;
+          updated_at?: string;
+        }>;
+      }>('/students/id-cards/')
+      .then((res) => {
+        if (cancelled) return;
+        const rows = res.data?.results ?? [];
+        if (rows.length > 0) {
+          const mapped: AdarshIdCardRecord[] = rows.map((r) => {
+            const label = String(r.class_section_label || '');
+            const [cls, sec] = label.includes('-') ? label.split('-') : [label, ''];
+            return {
+              id: r.id,
+              full_name: r.full_name,
+              admission_number: r.admission_number,
+              class_label: cls || '',
+              section_label: sec || '',
+              roll_number: r.current_roll_number || '',
+              avatar_url: r.avatar_url || '',
+              stage: r.stage || 'pending',
+              source: r.source === 'adarsh_csv' ? 'adarsh_csv' : 'adarsh_api',
+              updated_at: r.updated_at || new Date().toISOString(),
+            };
+          });
+          setCards(mapped);
+        }
+      })
+      .catch(() => {
+        // Keep existing cached view if backend is unreachable or role-restricted
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [member?.school_id]);
+
   const stageCounts = React.useMemo(() => {
     const map: Record<IdCardStage, number> = { pending: 0, verified: 0, approved: 0, printed: 0 };
     cards.forEach((c) => {
@@ -229,6 +280,15 @@ export default function IdCards() {
     );
     setSelectedIds([]);
     setConfirmState(null);
+    // Persist workflow stage changes for backend UUID student records
+    const uuidIds = ids.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id));
+    if (uuidIds.length > 0) {
+      Promise.allSettled(
+        uuidIds.map((studentId) =>
+          apiClient.patch(`/students/id-cards/${studentId}/`, { stage: nextStage }),
+        ),
+      ).catch(() => {});
+    }
     toast.success(
       `${ids.length} ${tr('card(s) moved to', 'कार्ड स्थानांतरित:')} ${hi ? STAGE_META[nextStage].hi : STAGE_META[nextStage].en}`,
     );

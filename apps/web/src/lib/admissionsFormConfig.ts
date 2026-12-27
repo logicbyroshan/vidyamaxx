@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiClient } from '@vidyafloww/api';
 
 export type AdmissionFieldTarget = 'application' | 'enquiry';
 export type AdmissionFieldType = 'text' | 'email' | 'tel' | 'number' | 'date' | 'textarea' | 'select' | 'photo';
@@ -160,6 +161,17 @@ export function useAdmissionsFormConfig(schoolId: string): [
 
   useEffect(() => {
     setConfig(loadAdmissionsFormConfig(schoolId));
+    if (schoolId && schoolId !== 'default') {
+      apiClient
+        .get<{ fields?: AdmissionFieldConfig[] }>('/admissions/form-config/')
+        .then((res) => {
+          if (Array.isArray(res.data?.fields) && res.data.fields.length > 0) {
+            setConfig(res.data.fields);
+            saveAdmissionsFormConfig(schoolId, res.data.fields);
+          }
+        })
+        .catch(() => {});
+    }
     const onChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ schoolId: string }>).detail;
       if (!detail || detail.schoolId === schoolId) {
@@ -175,10 +187,16 @@ export function useAdmissionsFormConfig(schoolId: string): [
     (next) => {
       setConfig(next);
       saveAdmissionsFormConfig(schoolId, next);
+      if (schoolId && schoolId !== 'default') {
+        apiClient.put('/admissions/form-config/', { fields: next }).catch(() => {});
+      }
     },
     () => {
       setConfig(DEFAULT_ADMISSION_FIELDS);
       saveAdmissionsFormConfig(schoolId, DEFAULT_ADMISSION_FIELDS);
+      if (schoolId && schoolId !== 'default') {
+        apiClient.put('/admissions/form-config/', { fields: DEFAULT_ADMISSION_FIELDS }).catch(() => {});
+      }
     },
   ];
 }
@@ -192,6 +210,17 @@ export function useAdmissionsDocumentsConfig(schoolId: string): [
 
   useEffect(() => {
     setDocs(loadAdmissionsDocumentsConfig(schoolId));
+    if (schoolId && schoolId !== 'default') {
+      apiClient
+        .get<{ documents?: AdmissionDocumentConfig[] }>('/admissions/form-config/')
+        .then((res) => {
+          if (Array.isArray(res.data?.documents) && res.data.documents.length > 0) {
+            setDocs(res.data.documents);
+            saveAdmissionsDocumentsConfig(schoolId, res.data.documents);
+          }
+        })
+        .catch(() => {});
+    }
     const onChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ schoolId: string }>).detail;
       if (!detail || detail.schoolId === schoolId) {
@@ -207,10 +236,16 @@ export function useAdmissionsDocumentsConfig(schoolId: string): [
     (next) => {
       setDocs(next);
       saveAdmissionsDocumentsConfig(schoolId, next);
+      if (schoolId && schoolId !== 'default') {
+        apiClient.put('/admissions/form-config/', { documents: next }).catch(() => {});
+      }
     },
     () => {
       setDocs(DEFAULT_ADMISSION_DOCUMENTS);
       saveAdmissionsDocumentsConfig(schoolId, DEFAULT_ADMISSION_DOCUMENTS);
+      if (schoolId && schoolId !== 'default') {
+        apiClient.put('/admissions/form-config/', { documents: DEFAULT_ADMISSION_DOCUMENTS }).catch(() => {});
+      }
     },
   ];
 }
@@ -356,6 +391,18 @@ export function useAdmissionsFormDesign(schoolId: string): [
 
   useEffect(() => {
     setDesign(loadAdmissionsFormDesign(schoolId));
+    if (schoolId && schoolId !== 'default') {
+      apiClient
+        .get<{ design?: Partial<AdmissionFormDesign> }>('/admissions/form-config/')
+        .then((res) => {
+          if (res.data?.design && Object.keys(res.data.design).length > 0) {
+            const merged = { ...DEFAULT_ADMISSION_FORM_DESIGN, ...res.data.design };
+            setDesign(merged);
+            saveAdmissionsFormDesign(schoolId, merged);
+          }
+        })
+        .catch(() => {});
+    }
     const onChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ schoolId: string }>).detail;
       if (!detail || detail.schoolId === schoolId) {
@@ -371,10 +418,16 @@ export function useAdmissionsFormDesign(schoolId: string): [
     (next) => {
       setDesign(next);
       saveAdmissionsFormDesign(schoolId, next);
+      if (schoolId && schoolId !== 'default') {
+        apiClient.put('/admissions/form-config/', { design: next }).catch(() => {});
+      }
     },
     () => {
       setDesign(DEFAULT_ADMISSION_FORM_DESIGN);
       saveAdmissionsFormDesign(schoolId, DEFAULT_ADMISSION_FORM_DESIGN);
+      if (schoolId && schoolId !== 'default') {
+        apiClient.put('/admissions/form-config/', { design: DEFAULT_ADMISSION_FORM_DESIGN }).catch(() => {});
+      }
     },
   ];
 }
