@@ -10,14 +10,16 @@ import {
 } from '@vidyafloww/ui';
 import {
   Users,
+  UserPlus,
+  Wallet,
+  PhoneCall,
+  ClipboardCheck,
+  Megaphone,
+  ListChecks,
   GraduationCap,
   CalendarCheck,
   FileSpreadsheet,
-  Settings,
   Calendar,
-  School,
-  BookMarked,
-  BookOpenCheck,
   Search,
   ArrowLeft,
   ArrowUp,
@@ -26,9 +28,7 @@ import {
   Check,
   Plus,
   Trash2,
-  BarChart3,
   MessageSquareWarning,
-  Vote,
 } from 'lucide-react';
 import { useGlobalStore, DEFAULT_DASHBOARD_SHORTCUTS } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -51,18 +51,18 @@ export interface ShortcutAction {
 }
 
 export const ALL_SHORTCUT_ACTIONS: ShortcutAction[] = [
-  { id: 'attendance', label: 'Attendance', labelHi: 'अटेंडेंस', desc: 'Daily roll call & biometric logs', descHi: 'डेली अटेंडेंस & बायोमेट्रिक लॉग्स', route: '/attendance', icon: CalendarCheck, category: 'Core' },
-  { id: 'students', label: 'Students', labelHi: 'स्टूडेंट्स', desc: '360° student directory & dossiers', descHi: 'स्टूडेंट डायरेक्टरी & रिकॉर्ड्स', route: '/students', icon: GraduationCap, category: 'Core' },
-  { id: 'teachers', label: 'Teachers', labelHi: 'टीचर्स', desc: 'Faculty profiles & workload matrix', descHi: 'टीचर प्रोफाइल्स & वर्कलोड', route: '/teachers', icon: Users, category: 'Academic' },
-  { id: 'timetable', label: 'Timetable', labelHi: 'टाइमटेबल', desc: 'Class schedules & proxy assignment', descHi: 'कक्षा शेड्यूल व टाइमटेबल', route: '/timetable', icon: Calendar, category: 'Academic' },
-  { id: 'teaching', label: 'Teaching', labelHi: 'शिक्षण', desc: 'Lesson planner & faculty pacing', descHi: 'पाठ योजना व शिक्षण ट्रैकिंग', route: '/teaching', icon: BookOpenCheck, category: 'Academic' },
-  { id: 'homework', label: 'Homework', labelHi: 'होमवर्क', desc: 'Daily assignments & submissions', descHi: 'दैनिक असाइनमेंट व सबमिशन', route: '/homework', icon: BookMarked, category: 'Academic' },
-  { id: 'academics', label: 'Academics', labelHi: 'एकेडमिक्स', desc: 'Grade hierarchy & wing structure', descHi: 'कक्षा संरचना व विंग', route: '/academics', icon: School, category: 'Academic' },
-  { id: 'complaints', label: 'Complaints', labelHi: 'शिकायतें', desc: 'Grievance redressal & ticket tracking', descHi: 'शिकायत निवारण व टिकट ट्रैकिंग', route: '/complaints', icon: MessageSquareWarning, category: 'Operations' },
-  { id: 'surveys', label: 'Surveys', labelHi: 'सर्वेक्षण', desc: 'Institutional feedback & community polls', descHi: 'संस्थागत फीडबैक व कम्युनिटी पोल', route: '/surveys', icon: Vote, category: 'Operations' },
-  { id: 'statistics', label: 'Statistics', labelHi: 'आंकड़े व स्टेट्स', desc: 'Institutional telemetry & analytics', descHi: 'संस्थान के आंकड़े व विश्लेषण', route: '/statistics', icon: BarChart3, category: 'Operations' },
-  { id: 'reports', label: 'Reports', labelHi: 'रिपोर्ट्स', desc: 'CBSE, RTE compliance & export audit', descHi: 'CBSE, RTE कंप्लायंस व ऑडिट', route: '/reports', icon: FileSpreadsheet, category: 'Operations' },
-  { id: 'settings', label: 'Settings', labelHi: 'सेटिंग्स', desc: 'School branding, logos & AY session', descHi: 'स्कूल ब्रांडिंग, लोगो & सेशन', route: '/settings', icon: Settings, category: 'System' },
+  { id: 'enroll-student', label: 'Enroll Student', labelHi: 'छात्र नामांकन', desc: 'Open new admission application form', descHi: 'नया प्रवेश आवेदन फ़ॉर्म खोलें', route: '/admissions?view=applications&action=apply', icon: UserPlus, category: 'Core' },
+  { id: 'collect-fee', label: 'Collect Fee', labelHi: 'शुल्क जमा करें', desc: 'Create invoice or collect student fee', descHi: 'बिल बनाएँ या छात्र शुल्क जमा करें', route: '/finance?action=collect', icon: Wallet, category: 'Finance' },
+  { id: 'mark-attendance', label: 'Mark Attendance', labelHi: 'उपस्थिति दर्ज करें', desc: 'Take today’s class attendance roll call', descHi: 'आज की कक्षा उपस्थिति दर्ज करें', route: '/attendance?view=students', icon: CalendarCheck, category: 'Core' },
+  { id: 'log-enquiry', label: 'Log Enquiry', labelHi: 'पूछताछ दर्ज करें', desc: 'Add a new parent admission enquiry', descHi: 'नई प्रवेश पूछताछ दर्ज करें', route: '/admissions?view=enquiries&action=new-enquiry', icon: PhoneCall, category: 'Core' },
+  { id: 'add-staff', label: 'Add Staff', labelHi: 'स्टाफ जोड़ें', desc: 'Onboard a new teacher or staff member', descHi: 'नए शिक्षक या स्टाफ सदस्य को जोड़ें', route: '/teachers?action=add', icon: Users, category: 'Academic' },
+  { id: 'enter-marks', label: 'Enter Marks', labelHi: 'अंक दर्ज करें', desc: 'Record subject marks for an exam cycle', descHi: 'परीक्षा चक्र के लिए विषय अंक दर्ज करें', route: '/examinations?view=marks', icon: ClipboardCheck, category: 'Academic' },
+  { id: 'assign-proxy', label: 'Assign Proxy', labelHi: 'प्रॉक्सी लगाएँ', desc: 'Allocate substitute teacher for absent faculty', descHi: 'अनुपस्थित शिक्षक के स्थान पर प्रॉक्सी लगाएँ', route: '/timetable?view=proxy', icon: Calendar, category: 'Academic' },
+  { id: 'send-notice', label: 'Send Notice', labelHi: 'सूचना भेजें', desc: 'Broadcast circular to parents or staff', descHi: 'अभिभावकों या स्टाफ को सूचना भेजें', route: '/communication?action=compose', icon: Megaphone, category: 'Communication' },
+  { id: 'issue-id-card', label: 'Issue ID Card', labelHi: 'पहचान पत्र बनाएँ', desc: 'Generate and print student ID cards', descHi: 'छात्र पहचान पत्र बनाएँ व प्रिंट करें', route: '/students?view=id-cards', icon: GraduationCap, category: 'Core' },
+  { id: 'create-task', label: 'New Task', labelHi: 'नया कार्य', desc: 'Create and assign a follow-up task', descHi: 'नया कार्य जोड़ें और सौंपें', route: '/tasks?action=new', icon: ListChecks, category: 'Operations' },
+  { id: 'lodge-complaint', label: 'Log Complaint', labelHi: 'शिकायत दर्ज करें', desc: 'Record a grievance ticket for tracking', descHi: 'ट्रैकिंग हेतु नई शिकायत दर्ज करें', route: '/complaints?action=new', icon: MessageSquareWarning, category: 'Operations' },
+  { id: 'export-report', label: 'Export Report', labelHi: 'रिपोर्ट डाउनलोड', desc: 'Open custom CSV/HTML report builder', descHi: 'कस्टम रिपोर्ट बिल्डर खोलें', route: '/reports?action=new', icon: FileSpreadsheet, category: 'Operations' },
 ];
 
 const MAX_SHORTCUTS = 12;

@@ -487,6 +487,14 @@ function ReportsPage() {
 
   // Side Drawer State
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
+
+  // Support direct task shortcut `/reports?action=new`
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('action') === 'new') {
+      setIsDrawerOpen(true);
+    }
+  }, []);
   const [selectedDomain, setSelectedDomain] = React.useState<DomainType>('students');
   const [selectedSession, setSelectedSession] = React.useState(activeSession || '2026-2027');
   const [selectedGrade, setSelectedGrade] = React.useState('All');

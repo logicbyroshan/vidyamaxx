@@ -95,6 +95,15 @@ function StaffPage() {
 
   // Add Staff Member Side Drawer State
   const [isAddStaffDrawerOpen, setIsAddStaffDrawerOpen] = React.useState<boolean>(false);
+
+  // Support direct task shortcut `/teachers?action=add`
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const action = new URLSearchParams(window.location.search).get('action');
+    if (action === 'add') {
+      setIsAddStaffDrawerOpen(true);
+    }
+  }, []);
   const [addStaffStep, setAddStaffStep] = React.useState<'personal' | 'academic' | 'payroll'>('personal');
   const buildDefaultNewStaffForm = (count: number) => ({
     name: '',

@@ -405,6 +405,14 @@ function CircularsBoard({
     }
   });
 
+  // Support direct task shortcut `/communication?action=compose`
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('action') === 'compose') {
+      openCompose();
+    }
+  }, []);
+
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (list.data ?? []).filter((n) => {

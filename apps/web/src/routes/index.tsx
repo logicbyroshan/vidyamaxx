@@ -928,7 +928,7 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
           </div>
         ) : (
           <div className="w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 flex flex-col gap-3 overflow-y-auto no-scrollbar">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
               {platformSections.map((section) => {
                 const Icon = section.icon;
                 return (
@@ -1075,23 +1075,18 @@ function SchoolDashboard() {
       detail: data?.fee_collection_status === null ? tr('No fees assessed', 'कोई शुल्क निर्धारित नहीं है') : tr('Collection status', 'संग्रह स्थिति') },
   ].filter((row) => canOpen(row.route) && (row.value !== undefined || (row.route === '/finance' && data?.fee_collection_status === null)));
   const visibleAttendance = canOpen('/attendance') && data?.attendance_exceptions !== undefined;
-  const shortcutIds = React.useMemo(() => {
+  const shortcutItems = React.useMemo(() => {
     const ids = [...(dashboardShortcuts ?? [])];
-    if (hasPlatformScope) {
-      for (const id of ['modules', 'license', 'security', 'audit', 'settings']) {
-        if (!ids.includes(id)) ids.push(id);
-      }
-    }
     if (hasDualTeacherExecutive) {
-      for (const id of ['admissions', 'finance', 'teachers', 'timetable', 'homework', 'tasks', 'leave']) {
+      for (const id of ['enroll-student', 'collect-fee', 'add-staff', 'assign-proxy', 'create-task']) {
         if (!ids.includes(id)) ids.push(id);
       }
     }
-    return ids;
-  }, [dashboardShortcuts, hasPlatformScope, hasDualTeacherExecutive]);
-  const shortcutItems = shortcutIds
-    .map((id) => ARCHIVED_SHORTCUTS.find((shortcut) => shortcut.id === id))
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+    const mapped = ids
+      .map((id) => ARCHIVED_SHORTCUTS.find((shortcut) => shortcut.id === id))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+    return mapped.length > 0 ? mapped : ARCHIVED_SHORTCUTS;
+  }, [dashboardShortcuts, hasDualTeacherExecutive]);
 
   return (
     <VFPageContainer className="overflow-hidden">
@@ -1131,33 +1126,36 @@ function SchoolDashboard() {
             </div>
           )}
           {hasPlatformScope && platformSections.length > 0 && (
-            <VFCard
-              title={tr('Platform Governance', 'प्लेटफ़ॉर्म प्रशासन')}
-              headerClassName="px-3 py-2"
-              bodyClassName="p-2.5"
-              className="rounded-[4px] border-border/80 bg-card shadow-xs"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {platformSections.map((section) => {
-                  const Icon = section.icon;
-                  return (
-                    <Link
-                      key={section.id}
-                      to={section.route}
-                      className="flex items-start gap-2 p-2 rounded-[4px] border border-border bg-slate-100/90 hover:bg-slate-200/80 transition-colors shadow-2xs"
-                    >
-                      <span className={cn('h-7 w-7 rounded-[4px] border flex items-center justify-center shrink-0', section.accent)}>
-                        <Icon className="h-3.5 w-3.5" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-foreground truncate">{section.title}</p>
-                        <p className="text-[11px] text-muted-foreground line-clamp-2">{section.desc}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
+              {platformSections.map((section) => {
+                const Icon = section.icon;
+                return (
+                  <VFCard
+                    key={section.id}
+                    title={
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={cn('h-7 w-7 rounded-[4px] border flex items-center justify-center shrink-0', section.accent)}>
+                          <Icon className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="truncate">{section.title}</span>
                       </div>
+                    }
+                    headerClassName="px-3 py-2 shrink-0"
+                    bodyClassName="p-2.5 flex flex-col justify-between gap-2"
+                    className="rounded-[4px] border-border/80 bg-card shadow-xs"
+                  >
+                    <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">{section.desc}</p>
+                    <Link
+                      to={section.route}
+                      className="inline-flex items-center justify-between h-7 px-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-[11px] font-bold text-foreground transition-colors"
+                    >
+                      <span>{tr('Open', 'खोलें')}</span>
+                      <ArrowRight className="h-3 w-3 text-primary" />
                     </Link>
-                  );
-                })}
-              </div>
-            </VFCard>
+                  </VFCard>
+                );
+              })}
+            </div>
           )}
           {summary.isPending && rows.length === 0 ? (
             <VFCard title={tr('School overview', 'विद्यालय का सारांश')} headerClassName="px-3 py-2" bodyClassName="p-2.5">

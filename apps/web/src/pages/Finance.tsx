@@ -293,6 +293,16 @@ function FinanceWorkspace({
   // Drawers & selected items
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [isCreateInvoiceOpen, setIsCreateInvoiceOpen] = useState(false);
+
+  // Support direct task shortcut `/finance?action=collect`
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('action') === 'collect') {
+      navigateFeeView('collection');
+      setIsCreateInvoiceOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [reversingId, setReversingId] = useState<string | null>(null);
   const [fineTargetInvoice, setFineTargetInvoice] = useState<InvoiceRow | null>(null);
   const [fineAmountInput, setFineAmountInput] = useState('');

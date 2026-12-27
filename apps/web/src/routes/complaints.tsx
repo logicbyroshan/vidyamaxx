@@ -141,6 +141,14 @@ function ComplaintsWorkspace() {
   const [searchGrievance, setSearchGrievance] = React.useState('');
 
   const [isLodgeModalOpen, setIsLodgeModalOpen] = React.useState(false);
+
+  // Support direct task shortcut `/complaints?action=new`
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('action') === 'new') {
+      setIsLodgeModalOpen(true);
+    }
+  }, []);
   const [viewingTicket, setViewingTicket] = React.useState<GrievanceTicket | null>(null);
   const [resolveTargetId, setResolveTargetId] = React.useState<string | null>(null);
   const [resolutionNotesInput, setResolutionNotesInput] = React.useState('');

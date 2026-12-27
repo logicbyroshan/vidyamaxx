@@ -108,18 +108,18 @@ export interface SchoolProfile {
 }
 
 export const DEFAULT_DASHBOARD_SHORTCUTS = [
-  'attendance',
-  'students',
-  'teachers',
-  'timetable',
-  'academics',
-  'teaching',
-  'homework',
-  'statistics',
-  'complaints',
-  'surveys',
-  'reports',
-  'settings',
+  'enroll-student',
+  'collect-fee',
+  'mark-attendance',
+  'log-enquiry',
+  'add-staff',
+  'enter-marks',
+  'assign-proxy',
+  'send-notice',
+  'issue-id-card',
+  'create-task',
+  'lodge-complaint',
+  'export-report',
 ];
 
 export const DEFAULT_DASHBOARD_SECTIONS = [
