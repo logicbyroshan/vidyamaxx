@@ -76,7 +76,7 @@ export function VFTabs({
               disabled={item.disabled}
               onClick={() => handleTabClick(item.id, item.disabled)}
               className={cn(
-                "inline-flex h-full items-center gap-1 rounded-[3px] px-2.5 text-xs font-bold leading-none transition-colors outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
+                "inline-flex h-full items-center gap-1 rounded-[2px] px-2.5 text-xs font-bold leading-none transition-[background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
                 isActive
                   ? "bg-white text-slate-950 border border-border shadow-xs"
                   : "text-slate-700 hover:text-slate-950 border border-transparent",

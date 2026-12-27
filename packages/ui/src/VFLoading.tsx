@@ -36,9 +36,9 @@ export function VFLoadingTable({ rows = 5, cols = 4, className }: { rows?: numbe
 // Card loading skeleton
 export function VFLoadingCard({ className }: { className?: string }) {
   return (
-    <div className={cn("p-6 border border-border rounded-[4px] bg-card space-y-4", className)}>
-      <div className="flex gap-4 items-center">
-        <VFLoadingSkeleton className="h-10 w-10 rounded-full" />
+    <div className={cn("p-3 border border-border rounded-[4px] bg-card space-y-3", className)}>
+      <div className="flex gap-3 items-center">
+        <VFLoadingSkeleton className="h-9 w-9 rounded-[4px]" />
         <div className="space-y-2 flex-1">
           <VFLoadingSkeleton className="h-4 w-1/3" />
           <VFLoadingSkeleton className="h-3 w-1/2" />
@@ -56,16 +56,16 @@ export function VFLoadingCard({ className }: { className?: string }) {
 // Full page skeleton loader
 export function VFLoadingPage({ className }: { className?: string }) {
   return (
-    <div className={cn("space-y-6 p-6 max-w-7xl mx-auto w-full", className)}>
-      <div className="flex justify-between items-center border-b border-border/60 pb-5">
-        <div className="space-y-2 w-1/3">
+    <div className={cn("space-y-3 p-3 max-w-[2000px] mx-auto w-full", className)}>
+      <div className="flex justify-between items-center border-b border-border/60 pb-3">
+        <div className="space-y-2 w-1/3 min-w-0">
           <VFLoadingSkeleton className="h-4 w-24" />
-          <VFLoadingSkeleton className="h-8 w-full" />
+          <VFLoadingSkeleton className="h-7 w-full" />
           <VFLoadingSkeleton className="h-4 w-3/4" />
         </div>
-        <VFLoadingSkeleton className="h-10 w-28" />
+        <VFLoadingSkeleton className="h-8 w-28" />
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <VFLoadingCard />
         <VFLoadingCard />
         <VFLoadingCard />
