@@ -108,25 +108,42 @@
     --ui-letter-spacing: 0.005em;
   }
 
-  /* Balanced responsive root type scale (1000px – 2560px+) */
-  html {
-    font-size: clamp(15px, 13.8px + 0.14vw, 17.5px);
-  }
+  /* Responsive root type scale stepping +0.5px every 100px of viewport width (1000px – 2600px+) */
+  html { font-size: 14.5px; }
+  @media (min-width: 1100px) { html { font-size: 15px; } }
+  @media (min-width: 1200px) { html { font-size: 15.5px; } }
+  @media (min-width: 1300px) { html { font-size: 16px; } }
+  @media (min-width: 1400px) { html { font-size: 16.5px; } }
+  @media (min-width: 1500px) { html { font-size: 17px; } }
+  @media (min-width: 1600px) { html { font-size: 17.5px; } }
+  @media (min-width: 1700px) { html { font-size: 18px; } }
+  @media (min-width: 1800px) { html { font-size: 18.5px; } }
+  @media (min-width: 1900px) { html { font-size: 19px; } }
+  @media (min-width: 2000px) { html { font-size: 19.5px; } }
+  @media (min-width: 2100px) { html { font-size: 20px; } }
+  @media (min-width: 2200px) { html { font-size: 20.5px; } }
+  @media (min-width: 2300px) { html { font-size: 21px; } }
+  @media (min-width: 2400px) { html { font-size: 21.5px; } }
+  @media (min-width: 2500px) { html { font-size: 22px; } }
+  @media (min-width: 2600px) { html { font-size: 22.5px; } }
 
-  @media (min-width: 1280px) {
-    html { font-size: 15.5px; }
+  /* Ensure fixed-pixel Tailwind text utilities also scale proportionally with root rem on large screens */
+  [class*="text-[10px]"],
+  [class*="text-[10.5px]"] {
+    font-size: 0.6875rem !important;
   }
-  @media (min-width: 1440px) {
-    html { font-size: 16px; }
+  [class*="text-[11px]"] {
+    font-size: 0.75rem !important;
   }
-  @media (min-width: 1680px) {
-    html { font-size: 16.5px; }
+  [class*="text-[12px]"] {
+    font-size: 0.8125rem !important;
   }
-  @media (min-width: 1920px) {
-    html { font-size: 17px; }
+  [class*="text-[13px]"],
+  [class*="text-[13.5px]"] {
+    font-size: 0.875rem !important;
   }
-  @media (min-width: 2560px) {
-    html { font-size: 17.5px; }
+  [class*="text-[14px]"] {
+    font-size: 0.9375rem !important;
   }
 
   * {

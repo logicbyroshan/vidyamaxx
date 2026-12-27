@@ -358,7 +358,7 @@ export function Sidebar() {
   // Dynamic fit-content width measured from the widest visible label/control in the active
   // language & role tier, clamped cleanly so it frees maximum workspace without clipping.
   const MIN_EXPANDED_WIDTH = 148;
-  const MAX_EXPANDED_WIDTH = 256;
+  const MAX_EXPANDED_WIDTH = 300;
   const collapsedWidth = 50; // 8px + 32px + 8px interior + 2px border-r = exact symmetry
   const measureRef = React.useRef<HTMLDivElement | null>(null);
   const [expandedWidth, setExpandedWidth] = React.useState<number>(196);
