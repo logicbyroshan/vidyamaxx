@@ -14,6 +14,7 @@ import {
   VFTableBody,
   VFTableRow,
   VFTableCell,
+  VFLoadingTableRows,
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
@@ -336,11 +337,7 @@ function AuditLogPage() {
           </VFTableHead>
           <VFTableBody>
             {isLoadingLogs ? (
-              <VFTableRow>
-                <VFTableCell colSpan={9} className="text-center py-12 text-muted-foreground font-semibold">
-                  {isHindi ? 'ऑडिट इवेंट्स लोड हो रहे हैं...' : 'Loading live audit events...'}
-                </VFTableCell>
-              </VFTableRow>
+              <VFLoadingTableRows rows={8} cols={9} />
             ) : loadError ? (
               <VFTableRow>
                 <VFTableCell colSpan={9} className="text-center py-12 text-rose-700 font-semibold">

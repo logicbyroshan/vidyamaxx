@@ -23,6 +23,7 @@ import {
   VFTableCell,
   VFTabs,
   VFTextarea,
+  VFLoadingTableRows,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -1021,11 +1022,7 @@ function StaffProfilePage() {
                       </VFTableHead>
                       <VFTableBody>
                         {staffHistoryLoading ? (
-                          <VFTableRow>
-                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
-                              {isHindi ? 'लोड हो रहा है...' : 'Loading history...'}
-                            </VFTableCell>
-                          </VFTableRow>
+                          <VFLoadingTableRows rows={4} cols={3} />
                         ) : staffHistory.length === 0 ? (
                           <VFTableRow>
                             <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
@@ -1127,11 +1124,7 @@ function StaffProfilePage() {
                       </VFTableHead>
                       <VFTableBody>
                         {staffDocsLoading ? (
-                          <VFTableRow>
-                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
-                              {isHindi ? 'लोड हो रहा है...' : 'Loading documents...'}
-                            </VFTableCell>
-                          </VFTableRow>
+                          <VFLoadingTableRows rows={4} cols={3} />
                         ) : staffDocs.length === 0 ? (
                           <VFTableRow>
                             <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">

@@ -40,8 +40,8 @@ import {
   formatEffectiveRoleLabels,
   getUserTierLabel,
 } from '@vidyafloww/constants';
-import { VFPage } from '@vidyafloww/ui';
-import { Monitor, Smartphone, Laptop, ArrowRight, RefreshCw, ShieldAlert } from 'lucide-react';
+import { VFPage, VFLoadingAppShell, VFLoadingPage } from '@vidyafloww/ui';
+import { Monitor, Smartphone, Laptop, ArrowRight, ShieldAlert } from 'lucide-react';
 
 function SmallScreenBlocker() {
   return (
@@ -429,12 +429,7 @@ export function AppShell() {
   }
 
   if (authStatus !== 'authenticated') {
-    return (
-      <div className="min-h-screen w-full bg-background flex flex-col items-center justify-center gap-3 text-muted-foreground">
-        <RefreshCw className="h-6 w-6 animate-spin text-primary" />
-        <p className="text-xs font-mono uppercase tracking-widest">Verifying VidyaFloww Session...</p>
-      </div>
-    );
+    return <VFLoadingAppShell />;
   }
 
   const permissionPath = selectedModule ?? location.pathname;
@@ -497,7 +492,7 @@ export function AppShell() {
                     {legacyRoute ? (
                       <Navigate to={legacyRoute.route} search={{ view: legacyRoute.view } as never} replace />
                     ) : MergedView ? (
-                      <React.Suspense fallback={<RefreshCw className="m-auto h-5 w-5 animate-spin" />}>
+                      <React.Suspense fallback={<VFLoadingPage />}>
                         <MergedView />
                       </React.Suspense>
                     ) : <Outlet />}

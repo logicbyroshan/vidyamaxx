@@ -432,13 +432,16 @@ export function Sidebar() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, currentView]);
 
-  // Compact sidebar widths; 57px collapsed = 56px interior (12px + 32px + 12px) + 1px border-r
-  const expandedWidth = 212;
-  const collapsedWidth = 57;
+  // Dynamic fit-content width measured from the widest visible label/control in the active
+  // language & role tier, clamped cleanly so it frees maximum workspace without clipping.
+  const MIN_EXPANDED_WIDTH = 156;
+  const MAX_EXPANDED_WIDTH = 248;
+  const collapsedWidth = 58; // 12px + 32px + 12px interior + 2px border-r = exact symmetry
+  const measureRef = React.useRef<HTMLDivElement | null>(null);
+  const [expandedWidth, setExpandedWidth] = React.useState<number>(196);
 
-  const renderNavItem = (item: NavItem) => {
-    const Icon = item.icon;
-    const label =
+  const getNavLabel = React.useCallback(
+    (item: NavItem) =>
       item.id === 'teachers'
         ? isHindi
           ? 'स्टाफ'
@@ -447,7 +450,61 @@ export function Sidebar() {
         ? isHindi
           ? 'शुल्क'
           : 'Fees'
-        : t(item.labelKey);
+        : t(item.labelKey),
+    [isHindi, t]
+  );
+
+  const navSignature = React.useMemo(
+    () =>
+      [
+        lang,
+        displayName,
+        roleLabel,
+        visibleGroups
+          .map((g) =>
+            g.items
+              .map(
+                (item) =>
+                  `${item.id}:${getNavLabel(item)}:${(item.children ?? [])
+                    .map((c) => (isHindi ? c.labelHi : c.labelEn))
+                    .join(',')}`
+              )
+              .join('|')
+          )
+          .join(';'),
+      ].join('#'),
+    [lang, isHindi, displayName, roleLabel, visibleGroups, getNavLabel]
+  );
+
+  React.useLayoutEffect(() => {
+    const computeWidth = () => {
+      const node = measureRef.current;
+      if (!node) return;
+      const measured = Math.ceil(node.getBoundingClientRect().width);
+      // Add 2px right border + 2px subpixel buffer to prevent ellipsis on the widest label
+      const next = Math.min(MAX_EXPANDED_WIDTH, Math.max(MIN_EXPANDED_WIDTH, measured + 4));
+      setExpandedWidth((prev) => (prev === next ? prev : next));
+    };
+
+    computeWidth();
+    window.addEventListener('resize', computeWidth);
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) computeWidth();
+      });
+    }
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', computeWidth);
+    };
+  }, [navSignature]);
+
+  const expandedLabelMaxWidth = Math.max(88, expandedWidth - 44);
+
+  const renderNavItem = (item: NavItem) => {
+    const Icon = item.icon;
+    const label = getNavLabel(item);
 
     if (item.children && item.children.length > 0) {
       const childActive = item.children.some(isSubItemActive);
@@ -484,10 +541,11 @@ export function Sidebar() {
             />
             <span
               aria-hidden={!sidebarExpanded}
+              style={sidebarExpanded ? { maxWidth: `${expandedLabelMaxWidth}px` } : undefined}
               className={cn(
                 'text-[13.5px] leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] text-left flex-1',
                 sidebarExpanded
-                  ? 'ml-2 opacity-100 max-w-[130px] translate-x-0'
+                  ? 'ml-2 opacity-100 translate-x-0'
                   : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
               )}
             >
@@ -552,7 +610,7 @@ export function Sidebar() {
             : 'border-transparent text-slate-900 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-950 font-semibold'
         )}
       >
-        {/* Icon: always visible, fixed 18px, dead-centered inside 56px collapsed width */}
+        {/* Icon: always visible, fixed 18px, dead-centered inside 56px collapsed interior */}
         <Icon
           className={cn(
             'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
@@ -563,10 +621,11 @@ export function Sidebar() {
         {/* Label: smoothly fades and collapses width in sync with sidebar */}
         <span
           aria-hidden={!sidebarExpanded}
+          style={sidebarExpanded ? { maxWidth: `${expandedLabelMaxWidth}px` } : undefined}
           className={cn(
             'text-[13.5px] leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
             sidebarExpanded
-              ? 'ml-2 opacity-100 max-w-[144px] translate-x-0'
+              ? 'ml-2 opacity-100 translate-x-0'
               : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
           )}
         >
@@ -578,11 +637,49 @@ export function Sidebar() {
 
   return (
     <aside
+      data-sidebar-width={sidebarExpanded ? expandedWidth : collapsedWidth}
       className="flex flex-col h-full bg-card border-r-2 border-border transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] relative z-40 shrink-0 select-none overflow-hidden shadow-sm"
       style={{
         width: sidebarExpanded ? `${expandedWidth}px` : `${collapsedWidth}px`,
       }}
     >
+      {/* Off-screen fit-content measurer mirroring active language, font, and visible nav items */}
+      <div
+        ref={measureRef}
+        aria-hidden="true"
+        className="fixed -top-[9999px] -left-[9999px] w-max pointer-events-none invisible flex flex-col"
+      >
+        <div className="flex items-center p-[12px]">
+          <span className="h-[32px] w-[32px] shrink-0" />
+          <span className="ml-2 text-[17px] font-black tracking-tight whitespace-nowrap">VidyaFlow</span>
+        </div>
+        {visibleGroups.flatMap((g) => g.items).map((item) => (
+          <React.Fragment key={`m-${item.id}`}>
+            <div className="flex items-center px-[18px] whitespace-nowrap">
+              <span className="h-[18px] w-[18px] shrink-0" />
+              <span className="ml-2 text-[13.5px] font-bold">{getNavLabel(item)}</span>
+              {item.children && item.children.length > 0 && (
+                <span className="ml-1.5 h-3.5 w-3.5 shrink-0" />
+              )}
+            </div>
+            {item.children?.map((sub) => (
+              <div key={`m-${sub.id}`} className="flex items-center pl-[32px] pr-[26px] whitespace-nowrap">
+                <span className="h-3.5 w-3.5 shrink-0" />
+                <span className="ml-2 text-[12.5px] font-bold">{isHindi ? sub.labelHi : sub.labelEn}</span>
+                <span className="ml-2 h-1.5 w-1.5 shrink-0" />
+              </div>
+            ))}
+          </React.Fragment>
+        ))}
+        <div className="flex items-center p-[12px] whitespace-nowrap">
+          <span className="h-[30px] w-[30px] shrink-0" />
+          <div className="ml-2 flex flex-col">
+            <span className="text-xs font-bold leading-none">{displayName}</span>
+            <span className="text-[10.5px] font-semibold mt-0.5">{roleLabel}</span>
+          </div>
+        </div>
+      </div>
+
       {/* Keep the logo aligned with the main header in both sidebar states (56px height, 12px all-4-side padding). */}
       <div className="flex h-[56px] items-center justify-start p-[12px] border-b-2 border-border bg-card relative shrink-0 overflow-hidden">
         {/* Logo: strictly centered horizontally & vertically with uniform 12px padding */}
@@ -593,10 +690,11 @@ export function Sidebar() {
         {/* Brand text: fades and collapses smoothly without unmounting mid-transition */}
         <div
           aria-hidden={!sidebarExpanded}
+          style={sidebarExpanded ? { maxWidth: `${expandedLabelMaxWidth}px` } : undefined}
           className={cn(
             'flex flex-col min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
             sidebarExpanded
-              ? 'ml-2 opacity-100 max-w-[130px] translate-x-0'
+              ? 'ml-2 opacity-100 translate-x-0'
               : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
           )}
         >
@@ -649,10 +747,11 @@ export function Sidebar() {
           {/* User info: fades and collapses smoothly */}
           <div
             aria-hidden={!sidebarExpanded}
+            style={sidebarExpanded ? { maxWidth: `${expandedLabelMaxWidth}px` } : undefined}
             className={cn(
               'flex flex-col min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
               sidebarExpanded
-                ? 'ml-2 opacity-100 flex-1 max-w-[132px] translate-x-0'
+                ? 'ml-2 opacity-100 flex-1 translate-x-0'
                 : 'ml-0 opacity-0 flex-none max-w-0 -translate-x-1 pointer-events-none'
             )}
           >

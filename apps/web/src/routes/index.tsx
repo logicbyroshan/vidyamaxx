@@ -9,6 +9,7 @@ import {
   VFBadge,
   VFDrawer,
   VFEmptyState,
+  VFLoadingList,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -613,7 +614,7 @@ function useTeacherClassroomWorkspace(
           }
         >
           {loading ? (
-            <p className="text-xs text-muted-foreground p-2">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
+            <VFLoadingList rows={4} showIcon showBadge />
           ) : unavailable.includes('timetable') ? loadFailed : schedulePreview.rows.length === 0 ? (
             <VFEmptyState
               compact
@@ -681,7 +682,7 @@ function useTeacherClassroomWorkspace(
           }
         >
           {loading ? (
-            <p className="text-xs text-muted-foreground p-2">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
+            <VFLoadingList rows={4} showIcon={false} showBadge />
           ) : unavailable.includes('homework') ? loadFailed : hwDisplay.length === 0 ? (
             <VFEmptyState
               compact
@@ -749,7 +750,7 @@ function useTeacherClassroomWorkspace(
           }
         >
           {loading ? (
-            <p className="text-xs text-muted-foreground p-2">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
+            <VFLoadingList rows={4} showIcon={false} showBadge />
           ) : unavailable.includes('tasks') ? loadFailed : pendingTasks.length === 0 ? (
             <VFEmptyState
               compact
@@ -820,7 +821,7 @@ function useTeacherClassroomWorkspace(
           }
         >
           {loading ? (
-            <p className="text-xs text-muted-foreground p-2">{isHindi ? 'लोड हो रहा है...' : 'Loading...'}</p>
+            <VFLoadingList rows={3} showIcon={false} showBadge />
           ) : unavailable.includes('leave') ? loadFailed : leaveDisplay.length === 0 ? (
             <VFEmptyState
               compact
@@ -1158,7 +1159,11 @@ function SchoolDashboard() {
               </div>
             </VFCard>
           )}
-          {rows.length > 0 && (
+          {summary.isPending && rows.length === 0 ? (
+            <VFCard title={tr('School overview', 'विद्यालय का सारांश')} headerClassName="px-3 py-2" bodyClassName="p-2.5">
+              <VFLoadingList rows={5} showIcon showBadge />
+            </VFCard>
+          ) : rows.length > 0 && (
             <VFCard title={tr('School overview', 'विद्यालय का सारांश')} headerClassName="px-3 py-2" bodyClassName="p-2.5">
               <ul className="divide-y rounded-[4px] border border-border">
                 {rows.map(({ route, label, icon: Icon, value, detail }) => (

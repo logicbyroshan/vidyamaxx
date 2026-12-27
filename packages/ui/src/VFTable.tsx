@@ -384,9 +384,7 @@ export function VFDataTable<T extends Record<string, any>>({
       {/* Main Scrollable Table Area */}
       <div className="flex-1 overflow-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full relative min-h-0 bg-card">
         {isLoading ? (
-          <div className="p-6">
-            <VFLoadingTable rows={6} cols={activeColumns.length} />
-          </div>
+          <VFLoadingTable rows={6} cols={activeColumns.length} className="border-0 rounded-none" />
         ) : processedData.length === 0 ? (
           <div className="h-full min-h-[300px] flex items-center justify-center p-8">
             <VFEmptyState
