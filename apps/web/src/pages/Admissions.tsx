@@ -241,6 +241,11 @@ function AdmissionsWorkspace({
     mode === 'designer' ? 'designer' : 'pipeline'
   );
   const [appStageFilter, setAppStageFilter] = useState<'all' | PipelineColumn>('all');
+  const [appViewMode, setAppViewMode] = useState<'table' | 'kanban'>('kanban');
+  const [draggedAppId, setDraggedAppId] = useState<string | null>(null);
+  const [dragOverAppStage, setDragOverAppStage] = useState<string | null>(null);
+  const [draggedEnquiryId, setDraggedEnquiryId] = useState<string | null>(null);
+  const [dragOverEnquiryStage, setDragOverEnquiryStage] = useState<EnquiryStage | null>(null);
   const [enquiryViewMode, setEnquiryViewMode] = useState<'funnel' | 'list'>('funnel');
   const [enquiryStatusFilter, setEnquiryStatusFilter] = useState<'all' | EnquiryStage>('all');
   const [search, setSearch] = useState('');
@@ -517,6 +522,43 @@ function AdmissionsWorkspace({
       });
     },
   });
+
+  const appStageMutation = useMutation({
+    mutationFn: async ({ id, stage }: { id: string; stage: string }) => {
+      const res = await apiClient.patch<{ application?: Candidate; data?: Candidate }>(
+        `/admissions/applications/${id}/`,
+        { stage },
+      );
+      return res.data?.application ?? res.data?.data;
+    },
+    onSuccess: async (_data, vars) => {
+      const meta = STAGE_BADGE_MAP[vars.stage];
+      toast.success(
+        t(
+          `Moved to ${meta ? meta.labelEn : vars.stage}`,
+          `${meta ? meta.labelHi : vars.stage} चरण में स्थानांतरित`,
+        ),
+      );
+      await refreshAll();
+    },
+    onError: (err) => {
+      toast.error(formatApiError(err, t, t('Could not move application stage.', 'आवेदन चरण नहीं बदला जा सका।')));
+    },
+  });
+
+  const APP_KANBAN_COLUMNS: Array<{
+    key: string;
+    labelEn: string;
+    labelHi: string;
+    variant: 'warning' | 'info' | 'default' | 'success' | 'danger';
+    droppable: boolean;
+  }> = [
+    { key: 'pending', labelEn: 'Pending', labelHi: 'लंबित', variant: 'warning', droppable: true },
+    { key: 'under_review', labelEn: 'Under Review', labelHi: 'समीक्षाधीन', variant: 'info', droppable: true },
+    { key: 'interview_scheduled', labelEn: 'Interview', labelHi: 'साक्षात्कार', variant: 'default', droppable: true },
+    { key: 'approved', labelEn: 'Approved', labelHi: 'स्वीकृत', variant: 'success', droppable: true },
+    { key: 'enrolled', labelEn: 'Enrolled', labelHi: 'नामांकित', variant: 'success', droppable: false },
+  ];
 
   const setVal = (key: string, val: string) =>
     setFormValues((prev) => ({ ...prev, [key]: val }));
@@ -1093,17 +1135,30 @@ function AdmissionsWorkspace({
                 className="w-56 sm:w-64"
               />
               {tab === 'applications' ? (
-                <VFTabs
-                  variant="pills"
-                  activeTabId={appStageFilter}
-                  onTabChange={(id) => setAppStageFilter(id as 'all' | PipelineColumn)}
-                  items={[
-                    { id: 'all', label: t('All', 'सभी'), badge: appStageCounts.all },
-                    { id: 'pending', label: t('Pending', 'लंबित'), badge: appStageCounts.pending },
-                    { id: 'approved', label: t('Approved', 'स्वीकृत'), badge: appStageCounts.approved },
-                    { id: 'enrolled', label: t('Enrolled', 'नामांकित'), badge: appStageCounts.enrolled },
-                  ]}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <VFTabs
+                    variant="pills"
+                    activeTabId={appViewMode}
+                    onTabChange={(id) => setAppViewMode(id as 'table' | 'kanban')}
+                    items={[
+                      { id: 'kanban', label: t('Kanban', 'कैनबन'), icon: <LayoutGrid /> },
+                      { id: 'table', label: t('Table', 'तालिका'), icon: <List />, badge: apps.length },
+                    ]}
+                  />
+                  {appViewMode === 'table' && (
+                    <VFTabs
+                      variant="pills"
+                      activeTabId={appStageFilter}
+                      onTabChange={(id) => setAppStageFilter(id as 'all' | PipelineColumn)}
+                      items={[
+                        { id: 'all', label: t('All', 'सभी'), badge: appStageCounts.all },
+                        { id: 'pending', label: t('Pending', 'लंबित'), badge: appStageCounts.pending },
+                        { id: 'approved', label: t('Approved', 'स्वीकृत'), badge: appStageCounts.approved },
+                        { id: 'enrolled', label: t('Enrolled', 'नामांकित'), badge: appStageCounts.enrolled },
+                      ]}
+                    />
+                  )}
+                </div>
               ) : (
                 <VFTabs
                   variant="pills"
@@ -1185,6 +1240,170 @@ function AdmissionsWorkspace({
                 <VFLoadingTable rows={5} cols={4} />
               </div>
             ) : tab === 'applications' ? (
+              appViewMode === 'kanban' ? (
+                <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-2.5 overflow-x-auto overflow-y-hidden">
+                  {APP_KANBAN_COLUMNS.map((col) => {
+                    const colApps = filteredApps.filter((row) => {
+                      const st = String(row.stage || 'pending').toLowerCase();
+                      if (col.key === 'pending') return st === 'pending' || st === 'waitlisted' || st === 'rejected';
+                      return st === col.key;
+                    });
+                    const isOver = dragOverAppStage === col.key;
+                    return (
+                      <div
+                        key={col.key}
+                        data-testid={`kanban-col-${col.key}`}
+                        onDragOver={(e) => {
+                          if (!col.droppable || !draggedAppId) return;
+                          e.preventDefault();
+                          setDragOverAppStage(col.key);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverAppStage === col.key) setDragOverAppStage(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          setDragOverAppStage(null);
+                          const droppedId = e.dataTransfer.getData('text/vf-app-id') || draggedAppId;
+                          setDraggedAppId(null);
+                          if (!droppedId) return;
+                          if (!col.droppable) {
+                            const row = apps.find((a) => a.id === droppedId);
+                            if (row) openDetailDrawer(row);
+                            toast.info(t('Confirm enrollment details inside the drawer to create the student record.', 'छात्र रिकॉर्ड बनाने के लिए ड्रॉअर में नामांकन पुष्टि करें।'));
+                            return;
+                          }
+                          const moving = apps.find((a) => a.id === droppedId);
+                          if (!moving) return;
+                          if (String(moving.stage || '').toLowerCase() === 'enrolled') {
+                            toast.error(t('Enrolled applications cannot change stage.', 'नामांकित आवेदन का चरण बदला नहीं जा सकता।'));
+                            return;
+                          }
+                          if (String(moving.stage || 'pending').toLowerCase() === col.key) return;
+                          if (col.key === 'approved') {
+                            triggerApprove(moving);
+                            return;
+                          }
+                          appStageMutation.mutate({ id: moving.id, stage: col.key });
+                        }}
+                        className={`rounded-[4px] border flex flex-col min-h-0 overflow-hidden transition-colors ${
+                          isOver
+                            ? 'border-primary bg-primary/5'
+                            : 'border-border bg-slate-50/70'
+                        }`}
+                      >
+                        <div className="px-2.5 py-2 bg-white border-b border-border flex items-center justify-between shrink-0">
+                          <VFBadge variant={col.variant} className="rounded-[3px] text-[10px] font-bold">
+                            {hi ? col.labelHi : col.labelEn}
+                          </VFBadge>
+                          <span className="text-xs font-mono font-bold text-muted-foreground">
+                            {colApps.length}
+                          </span>
+                        </div>
+                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2 space-y-2">
+                          {colApps.length === 0 ? (
+                            <div className="p-3 text-center text-[11px] text-muted-foreground rounded-[4px] border border-dashed border-border bg-white/60">
+                              {col.droppable
+                                ? t('Drop application here', 'यहाँ आवेदन छोड़ें')
+                                : t('Enroll approved applicants', 'स्वीकृत आवेदकों का नामांकन')}
+                            </div>
+                          ) : (
+                            colApps.map((row) => {
+                              const st = String(row.stage || 'pending').toLowerCase();
+                              const isDraggable = st !== 'enrolled';
+                              const phoneVal = row.guardian_phone || row.phone || '';
+                              return (
+                                <div
+                                  key={row.id}
+                                  draggable={isDraggable}
+                                  onDragStart={(e) => {
+                                    if (!isDraggable) return;
+                                    e.dataTransfer.setData('text/vf-app-id', row.id);
+                                    e.dataTransfer.effectAllowed = 'move';
+                                    setDraggedAppId(row.id);
+                                  }}
+                                  onDragEnd={() => {
+                                    setDraggedAppId(null);
+                                    setDragOverAppStage(null);
+                                  }}
+                                  onClick={() => openDetailDrawer(row)}
+                                  className={`p-2.5 rounded-[4px] border bg-white hover:border-primary/60 transition-colors cursor-pointer space-y-1.5 shadow-xs ${
+                                    draggedAppId === row.id ? 'opacity-50 border-primary' : 'border-border'
+                                  }`}
+                                >
+                                  <div className="flex items-start justify-between gap-1.5">
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-black text-foreground truncate">
+                                        {row.candidate_name}
+                                      </p>
+                                      <p className="text-[11px] font-mono text-muted-foreground">
+                                        {row.application_number || '—'}
+                                      </p>
+                                    </div>
+                                    <VFBadge variant="outline" className="rounded-[3px] text-[10px] shrink-0">
+                                      {row.applied_grade_label || '—'}
+                                    </VFBadge>
+                                  </div>
+                                  <div className="flex items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
+                                    <span className="truncate">{row.primary_guardian_name || row.guardian_name || '—'}</span>
+                                    {phoneVal && (
+                                      <span className="font-mono text-primary shrink-0">{phoneVal}</span>
+                                    )}
+                                  </div>
+                                  {isDraggable && (
+                                    <div className="pt-1.5 border-t border-border/60 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                      {st === 'pending' && (
+                                        <VFButton
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-6 flex-1 rounded-[3px] text-[10px] px-1.5"
+                                          onClick={() => appStageMutation.mutate({ id: row.id, stage: 'under_review' })}
+                                        >
+                                          {t('Review', 'समीक्षा')}
+                                        </VFButton>
+                                      )}
+                                      {st === 'under_review' && (
+                                        <VFButton
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-6 flex-1 rounded-[3px] text-[10px] px-1.5"
+                                          onClick={() => appStageMutation.mutate({ id: row.id, stage: 'interview_scheduled' })}
+                                        >
+                                          {t('Interview', 'साक्षात्कार')}
+                                        </VFButton>
+                                      )}
+                                      {(st === 'pending' || st === 'under_review' || st === 'interview_scheduled') && (
+                                        <VFButton
+                                          size="sm"
+                                          variant="primary"
+                                          className="h-6 flex-1 rounded-[3px] text-[10px] px-1.5 font-bold"
+                                          onClick={() => triggerApprove(row)}
+                                        >
+                                          {t('Approve', 'स्वीकृत')}
+                                        </VFButton>
+                                      )}
+                                      {st === 'approved' && (
+                                        <VFButton
+                                          size="sm"
+                                          variant="primary"
+                                          className="h-6 flex-1 rounded-[3px] text-[10px] px-1.5 font-bold"
+                                          onClick={() => openDetailDrawer(row)}
+                                        >
+                                          {t('Enroll', 'नामांकन')}
+                                        </VFButton>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
               <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
                 {filteredApps.length === 0 ? (
                   <div className="rounded-[4px] border border-border bg-white p-8">
@@ -1294,6 +1513,7 @@ function AdmissionsWorkspace({
                   </VFTable>
                 )}
               </div>
+              )
             ) : (
               <>
                 {enquiryViewMode === 'funnel' ? (
@@ -1304,10 +1524,35 @@ function AdmissionsWorkspace({
                       );
                       const nextStep =
                         stepIdx < 2 ? ENQUIRY_FUNNEL_STEPS[stepIdx + 1] : null;
+                      const isOverEnq = dragOverEnquiryStage === stepMeta.key;
                       return (
                         <div
                           key={stepMeta.key}
-                          className="rounded-[4px] border border-border bg-slate-50/70 flex flex-col min-h-0 overflow-hidden"
+                          onDragOver={(e) => {
+                            if (!draggedEnquiryId) return;
+                            e.preventDefault();
+                            setDragOverEnquiryStage(stepMeta.key);
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverEnquiryStage === stepMeta.key) setDragOverEnquiryStage(null);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            setDragOverEnquiryStage(null);
+                            const droppedId = e.dataTransfer.getData('text/vf-enq-id') || draggedEnquiryId;
+                            setDraggedEnquiryId(null);
+                            if (!droppedId) return;
+                            const moving = enquiries.find((r) => r.id === droppedId);
+                            if (!moving || normalizeEnquiryStatus(moving.status) === stepMeta.key) return;
+                            if (stepMeta.key === 'CONVERTED') {
+                              openCreateDrawer('application', moving);
+                              return;
+                            }
+                            enquiryStepMutation.mutate({ id: moving.id, payload: { status: stepMeta.key } });
+                          }}
+                          className={`rounded-[4px] border flex flex-col min-h-0 overflow-hidden transition-colors ${
+                            isOverEnq ? 'border-primary bg-primary/5' : 'border-border bg-slate-50/70'
+                          }`}
                         >
                           <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between shrink-0">
                             <VFBadge variant={stepMeta.variant} className="rounded-[3px] text-[10px] font-bold">
@@ -1327,8 +1572,20 @@ function AdmissionsWorkspace({
                               colItems.map((row) => (
                                 <div
                                   key={row.id}
+                                  draggable={stepMeta.key !== 'CONVERTED'}
+                                  onDragStart={(e) => {
+                                    e.dataTransfer.setData('text/vf-enq-id', row.id);
+                                    e.dataTransfer.effectAllowed = 'move';
+                                    setDraggedEnquiryId(row.id);
+                                  }}
+                                  onDragEnd={() => {
+                                    setDraggedEnquiryId(null);
+                                    setDragOverEnquiryStage(null);
+                                  }}
                                   onClick={() => openEnquiryDetailDrawer(row)}
-                                  className="p-3 rounded-[4px] border border-border bg-white hover:border-slate-400 transition-colors cursor-pointer space-y-2 shadow-xs"
+                                  className={`p-3 rounded-[4px] border bg-white hover:border-primary/60 transition-colors cursor-pointer space-y-2 shadow-xs ${
+                                    draggedEnquiryId === row.id ? 'opacity-50 border-primary' : 'border-border'
+                                  }`}
                                 >
                                   <div className="flex items-start justify-between gap-2">
                                     <div className="min-w-0">

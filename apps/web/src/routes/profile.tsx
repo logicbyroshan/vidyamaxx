@@ -6,7 +6,9 @@ import {
   VFButton,
   VFCard,
   VFDialog,
+  VFDrawer,
   VFEmptyState,
+  VFInput,
   VFPageContainer,
   VFPageToolbar,
   VFTabs,
@@ -17,8 +19,10 @@ import {
   Building2,
   CalendarDays,
   Check,
+  Edit3,
   GraduationCap,
   IdCard,
+  KeyRound,
   Languages,
   LogOut,
   Mail,
@@ -75,6 +79,17 @@ function ProfilePage() {
   const [activeTab, setActiveTab] = React.useState<ProfileTab>('profile');
   const [isLogoutModalOpen, setIsLogoutModalOpen] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
+  const [isEditOpen, setIsEditOpen] = React.useState(false);
+  const [isPasswordOpen, setIsPasswordOpen] = React.useState(false);
+  const [editName, setEditName] = React.useState('');
+  const [editPhone, setEditPhone] = React.useState('');
+  const [isSavingProfile, setIsSavingProfile] = React.useState(false);
+  const [currentPassword, setCurrentPassword] = React.useState('');
+  const [newPassword, setNewPassword] = React.useState('');
+  const [confirmPassword, setConfirmPassword] = React.useState('');
+  const [isSavingPassword, setIsSavingPassword] = React.useState(false);
+  const [profileFormError, setProfileFormError] = React.useState<string | null>(null);
+  const [passwordFormError, setPasswordFormError] = React.useState<string | null>(null);
   const [assignedPeriods, setAssignedPeriods] = React.useState<
     Array<{ id: string; class_section_label?: string; subject_name?: string }>
   >([]);
@@ -272,18 +287,49 @@ function ProfilePage() {
           onTabChange={(id) => setActiveTab(id as ProfileTab)}
           items={tabs}
         />
-        {isStaffMember && (
+        <div className="flex items-center gap-2 shrink-0">
           <VFButton
             variant="outline"
             size="sm"
             className="h-8 rounded-[4px]"
-            disabled={isLoadingStaffData}
-            leftIcon={<RefreshCw className={cn('h-3.5 w-3.5', isLoadingStaffData && 'animate-spin')} />}
-            onClick={() => void loadMyStaffData()}
+            leftIcon={<Edit3 className="h-3.5 w-3.5" />}
+            onClick={() => {
+              setEditName(currentUser?.full_name || '');
+              setEditPhone(currentUser?.phone || '');
+              setProfileFormError(null);
+              setIsEditOpen(true);
+            }}
           >
-            {tr('Refresh', 'रिफ़्रेश')}
+            {tr('Edit Profile', 'प्रोफ़ाइल संपादित करें')}
           </VFButton>
-        )}
+          <VFButton
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[4px]"
+            leftIcon={<KeyRound className="h-3.5 w-3.5" />}
+            onClick={() => {
+              setCurrentPassword('');
+              setNewPassword('');
+              setConfirmPassword('');
+              setPasswordFormError(null);
+              setIsPasswordOpen(true);
+            }}
+          >
+            {tr('Change Password', 'पासवर्ड बदलें')}
+          </VFButton>
+          {isStaffMember && (
+            <VFButton
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-[4px]"
+              disabled={isLoadingStaffData}
+              leftIcon={<RefreshCw className={cn('h-3.5 w-3.5', isLoadingStaffData && 'animate-spin')} />}
+              onClick={() => void loadMyStaffData()}
+            >
+              {tr('Refresh', 'रिफ़्रेश')}
+            </VFButton>
+          )}
+        </div>
       </VFPageToolbar>
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
@@ -717,6 +763,163 @@ function ProfilePage() {
           </p>
         </div>
       </VFDialog>
+
+      <VFDrawer
+        isOpen={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        title={tr('Edit Profile', 'प्रोफ़ाइल संपादित करें')}
+        description={tr('Update your display name and contact phone number.', 'अपना नाम और संपर्क फ़ोन नंबर अपडेट करें।')}
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px]" onClick={() => setIsEditOpen(false)}>
+              {t('action.cancel')}
+            </VFButton>
+            <VFButton
+              size="sm"
+              className="h-8 rounded-[4px] font-bold"
+              isLoading={isSavingProfile}
+              onClick={async () => {
+                if (!editName.trim()) {
+                  setProfileFormError(tr('Full name is required.', 'पूरा नाम आवश्यक है।'));
+                  return;
+                }
+                setProfileFormError(null);
+                setIsSavingProfile(true);
+                try {
+                  const res = await apiClient.patch<{ user?: { full_name?: string; phone?: string } }>(
+                    API_ENDPOINTS.AUTH.ME,
+                    { full_name: editName.trim(), phone: editPhone.trim() },
+                  );
+                  const state = useGlobalStore.getState();
+                  if (state.currentUser) {
+                    state.setAuthSession({
+                      user: {
+                        ...state.currentUser,
+                        full_name: res.data?.user?.full_name || editName.trim(),
+                        phone: res.data?.user?.phone ?? editPhone.trim(),
+                      },
+                      activeMembership: state.activeMembership,
+                      memberships: state.memberships,
+                      responsibilities: state.responsibilities,
+                    });
+                  }
+                  setIsEditOpen(false);
+                  addNotification({
+                    title: tr('Profile Updated', 'प्रोफ़ाइल अपडेट हो गई'),
+                    description: tr('Your account details have been saved.', 'आपका विवरण सहेजा गया।'),
+                    type: 'success',
+                  });
+                } catch {
+                  setProfileFormError(tr('Could not update profile. Please try again.', 'प्रोफ़ाइल अपडेट नहीं हो सकी।'));
+                } finally {
+                  setIsSavingProfile(false);
+                }
+              }}
+            >
+              {tr('Save Changes', 'बदलाव सहेजें')}
+            </VFButton>
+          </div>
+        }
+      >
+        <div className="space-y-3 p-1">
+          {profileFormError && (
+            <div className="p-2.5 rounded-[4px] border border-rose-300 bg-rose-50 text-xs font-medium text-rose-800">
+              {profileFormError}
+            </div>
+          )}
+          <VFInput
+            label={tr('Full Name *', 'पूरा नाम *')}
+            value={editName}
+            onChange={(e) => setEditName(e.target.value)}
+            placeholder={tr('Enter full name', 'पूरा नाम दर्ज करें')}
+          />
+          <VFInput
+            label={tr('Phone Number', 'फ़ोन नंबर')}
+            value={editPhone}
+            onChange={(e) => setEditPhone(e.target.value)}
+            placeholder="+91 98765 43210"
+          />
+        </div>
+      </VFDrawer>
+
+      <VFDrawer
+        isOpen={isPasswordOpen}
+        onClose={() => setIsPasswordOpen(false)}
+        title={tr('Change Password', 'पासवर्ड बदलें')}
+        description={tr('Choose a strong password of at least 8 characters.', 'कम से कम 8 अक्षरों का मजबूत पासवर्ड चुनें।')}
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px]" onClick={() => setIsPasswordOpen(false)}>
+              {t('action.cancel')}
+            </VFButton>
+            <VFButton
+              size="sm"
+              className="h-8 rounded-[4px] font-bold"
+              isLoading={isSavingPassword}
+              onClick={async () => {
+                if (!currentPassword || !newPassword) {
+                  setPasswordFormError(tr('All password fields are required.', 'सभी पासवर्ड फ़ील्ड आवश्यक हैं।'));
+                  return;
+                }
+                if (newPassword !== confirmPassword) {
+                  setPasswordFormError(tr('New passwords do not match.', 'नए पासवर्ड मेल नहीं खाते।'));
+                  return;
+                }
+                setPasswordFormError(null);
+                setIsSavingPassword(true);
+                try {
+                  await apiClient.post('/auth/password/change/', {
+                    current_password: currentPassword,
+                    new_password: newPassword,
+                  });
+                  setIsPasswordOpen(false);
+                  addNotification({
+                    title: tr('Password Changed', 'पासवर्ड बदल गया'),
+                    description: tr('Your account password has been updated.', 'आपका पासवर्ड सफलतापूर्वक बदल गया।'),
+                    type: 'success',
+                  });
+                } catch (err: unknown) {
+                  const message = err instanceof Error ? err.message : tr('Password change failed.', 'पासवर्ड बदला नहीं जा सका।');
+                  setPasswordFormError(message);
+                } finally {
+                  setIsSavingPassword(false);
+                }
+              }}
+            >
+              {tr('Update Password', 'पासवर्ड अपडेट करें')}
+            </VFButton>
+          </div>
+        }
+      >
+        <div className="space-y-3 p-1">
+          {passwordFormError && (
+            <div className="p-2.5 rounded-[4px] border border-rose-300 bg-rose-50 text-xs font-medium text-rose-800">
+              {passwordFormError}
+            </div>
+          )}
+          <VFInput
+            type="password"
+            label={tr('Current Password *', 'वर्तमान पासवर्ड *')}
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            autoComplete="current-password"
+          />
+          <VFInput
+            type="password"
+            label={tr('New Password *', 'नया पासवर्ड *')}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            autoComplete="new-password"
+          />
+          <VFInput
+            type="password"
+            label={tr('Confirm New Password *', 'नए पासवर्ड की पुष्टि करें *')}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            autoComplete="new-password"
+          />
+        </div>
+      </VFDrawer>
     </VFPageContainer>
   );
 }

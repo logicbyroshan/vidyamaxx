@@ -562,10 +562,27 @@ function ReportsPage() {
         String(r.class_section_label || '').toLowerCase().includes(needle)
       );
     }
-    const headers = parsed.headers.map((h) => ({ key: h, label: h }));
+    const filteredKeys =
+      selectedColumnKeys.length > 0 && selectedColumnKeys.length < domainDef.columns.length
+        ? new Set(selectedColumnKeys.map((k) => k.toLowerCase()))
+        : null;
+    const matchedHeaders = filteredKeys
+      ? parsed.headers.filter((h) => {
+          const norm = h.toLowerCase().replace(/[^a-z0-9]/g, '');
+          return Array.from(filteredKeys).some((ck) => {
+            const cNorm = ck.replace(/[^a-z0-9]/g, '');
+            return norm === cNorm || norm.includes(cNorm) || cNorm.includes(norm);
+          });
+        })
+      : parsed.headers;
+    const effectiveHeaders = matchedHeaders.length > 0 ? matchedHeaders : parsed.headers;
+    const headers = effectiveHeaders.map((h) => ({ key: h, label: h }));
     const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
     if (format === 'json') {
+      const projectedRows = liveRows.map((row) =>
+        Object.fromEntries(effectiveHeaders.map((h) => [h, row[h] ?? ''])),
+      );
       const jsonData = JSON.stringify(
         {
           institution: schoolProfile.name || 'VidyaFloww Academy',
@@ -573,9 +590,9 @@ function ReportsPage() {
           exportedAt: new Date().toISOString(),
           session: selectedSession,
           domain: domainDef.labelEn,
-          totalRecords: liveRows.length,
-          columns: parsed.headers,
-          records: liveRows,
+          totalRecords: projectedRows.length,
+          columns: effectiveHeaders,
+          records: projectedRows,
         },
         null,
         2,
@@ -597,7 +614,7 @@ function ReportsPage() {
       downloadBlob(htmlData, `${filenameBase}.html`, 'text/html');
     } else {
       const csvOut =
-        gradeFilter === 'All' || liveRows.length === parsed.records.length
+        !filteredKeys && (gradeFilter === 'All' || liveRows.length === parsed.records.length)
           ? csvText
           : generateCSV(headers, liveRows);
       downloadBlob(csvOut, `${filenameBase}.csv`, 'text/csv');

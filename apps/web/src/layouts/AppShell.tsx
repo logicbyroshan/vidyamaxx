@@ -8,7 +8,7 @@ import { isMergedModulePath, mergedModuleForView, MERGED_MODULE_VIEWS } from '..
 import { Header } from './Header';
 import { CommandPalette } from './CommandPalette';
 import { GlobalActionModalHost } from './GlobalActionModalHost';
-import { ToastContainer } from './ToastContainer';
+import { ToastContainer, showToast } from './ToastContainer';
 
 const mergedViews = {
   '/id-cards': React.lazy(() => import('../pages/IdCards')),
@@ -239,6 +239,9 @@ export function AppShell() {
 
         const me = meRes.data;
         const activeMem = me.active_membership ?? me.memberships?.[0] ?? null;
+        if (typeof me.security_policy?.session_timeout_minutes === 'number') {
+          setSessionTimeoutMinutes(me.security_policy.session_timeout_minutes);
+        }
         setAuthSession({
           user: me.user,
           activeMembership: activeMem,
@@ -333,6 +336,43 @@ export function AppShell() {
     updateSchoolProfile,
     navigate,
   ]);
+
+  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = React.useState<number>(30);
+
+  // Enforce school SecurityPolicy.session_timeout_minutes idle logout across all authenticated roles
+  React.useEffect(() => {
+    if (isFullScreenPage || authStatus !== 'authenticated') return;
+    const timeoutMs = Math.max(5, sessionTimeoutMinutes) * 60 * 1000;
+    const warnMs = Math.max(60_000, timeoutMs - 60_000);
+    let warnTimer: number | null = null;
+    let logoutTimer: number | null = null;
+
+    const resetTimers = () => {
+      if (warnTimer) window.clearTimeout(warnTimer);
+      if (logoutTimer) window.clearTimeout(logoutTimer);
+      warnTimer = window.setTimeout(() => {
+        showToast({
+          type: 'warning',
+          title: 'Session expiring soon',
+          description: 'You have been idle. Move your mouse or press a key to stay signed in.',
+          duration: 8000,
+        });
+      }, warnMs);
+      logoutTimer = window.setTimeout(() => {
+        clearAuthSession();
+        navigate({ to: '/login' });
+      }, timeoutMs);
+    };
+
+    const events: Array<keyof WindowEventMap> = ['mousemove', 'keydown', 'click', 'scroll'];
+    events.forEach((ev) => window.addEventListener(ev, resetTimers, { passive: true }));
+    resetTimers();
+    return () => {
+      if (warnTimer) window.clearTimeout(warnTimer);
+      if (logoutTimer) window.clearTimeout(logoutTimer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimers));
+    };
+  }, [isFullScreenPage, authStatus, sessionTimeoutMinutes, clearAuthSession, navigate]);
 
   // Dynamic Browser Tab Title
   React.useEffect(() => {

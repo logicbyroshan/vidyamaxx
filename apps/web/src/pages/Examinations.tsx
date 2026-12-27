@@ -1003,7 +1003,7 @@ function MarksEntryWorkspace({
                   </VFTableRow>
                 </VFTableHead>
                 <VFTableBody>
-                  {classStudents.map((stu) => {
+                  {classStudents.map((stu, rowIdx) => {
                     const entry = draftMarks[stu.admission_number] || {
                       theory: '',
                       practical: '',
@@ -1014,14 +1014,44 @@ function MarksEntryWorkspace({
                     const prVal = entry.isAbsent ? 0 : Number(entry.practical || 0);
                     const hasAny = entry.isAbsent || entry.theory !== '' || entry.practical !== '';
                     const totalVal = thVal + prVal;
+                    const failThreshold = maxTotalNum * 0.33;
+                    const isFailing = !entry.isAbsent && hasAny && totalVal < failThreshold;
                     const gradeVal = hasAny ? computeGradeFromBands(totalVal, maxTotalNum, entry.isAbsent, gradeBands) : '—';
                     const isInvalid =
                       !entry.isAbsent &&
                       ((entry.theory !== '' && (thVal < 0 || thVal > maxThNum)) ||
                         (entry.practical !== '' && (prVal < 0 || prVal > maxPrNum)));
 
+                    const handleMarkKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, col: 'th' | 'pr') => {
+                      if (e.key === 'ArrowDown' || e.key === 'Enter') {
+                        e.preventDefault();
+                        const next = document.querySelector<HTMLInputElement>(`input[data-mark-cell="${col}-${rowIdx + 1}"]`);
+                        next?.focus();
+                        next?.select();
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        const prev = document.querySelector<HTMLInputElement>(`input[data-mark-cell="${col}-${rowIdx - 1}"]`);
+                        prev?.focus();
+                        prev?.select();
+                      } else if (e.key === 'ArrowRight' && col === 'th') {
+                        const pr = document.querySelector<HTMLInputElement>(`input[data-mark-cell="pr-${rowIdx}"]`);
+                        if (pr) {
+                          e.preventDefault();
+                          pr.focus();
+                          pr.select();
+                        }
+                      } else if (e.key === 'ArrowLeft' && col === 'pr') {
+                        const th = document.querySelector<HTMLInputElement>(`input[data-mark-cell="th-${rowIdx}"]`);
+                        if (th) {
+                          e.preventDefault();
+                          th.focus();
+                          th.select();
+                        }
+                      }
+                    };
+
                     return (
-                      <VFTableRow key={stu.id} className={isInvalid ? 'bg-rose-50/60' : undefined}>
+                      <VFTableRow key={stu.id} className={isInvalid ? 'bg-rose-50/70' : isFailing ? 'bg-rose-50/35' : undefined}>
                         <VFTableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
                           {stu.roll_number || stu.admission_number}
                         </VFTableCell>
@@ -1030,6 +1060,7 @@ function MarksEntryWorkspace({
                         </VFTableCell>
                         <VFTableCell className="text-center">
                           <input
+                            data-mark-cell={`th-${rowIdx}`}
                             type="number"
                             min={0}
                             max={maxThNum}
@@ -1037,17 +1068,21 @@ function MarksEntryWorkspace({
                             disabled={currentCycle.is_marks_locked || entry.isAbsent}
                             value={entry.isAbsent ? '0' : entry.theory}
                             onChange={(e) => updateStudentMark(stu.admission_number, { theory: e.target.value })}
+                            onKeyDown={(e) => handleMarkKeyDown(e, 'th')}
                             placeholder="—"
                             className={cn(
                               'h-8 w-20 rounded-[4px] border bg-white text-center font-mono text-xs font-bold focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50',
                               !entry.isAbsent && entry.theory !== '' && (thVal < 0 || thVal > maxThNum)
                                 ? 'border-rose-500 text-rose-700'
-                                : 'border-border',
+                                : isFailing
+                                  ? 'border-rose-300 text-rose-700'
+                                  : 'border-border',
                             )}
                           />
                         </VFTableCell>
                         <VFTableCell className="text-center">
                           <input
+                            data-mark-cell={`pr-${rowIdx}`}
                             type="number"
                             min={0}
                             max={maxPrNum}
@@ -1055,16 +1090,19 @@ function MarksEntryWorkspace({
                             disabled={currentCycle.is_marks_locked || entry.isAbsent}
                             value={entry.isAbsent ? '0' : entry.practical}
                             onChange={(e) => updateStudentMark(stu.admission_number, { practical: e.target.value })}
+                            onKeyDown={(e) => handleMarkKeyDown(e, 'pr')}
                             placeholder="—"
                             className={cn(
                               'h-8 w-20 rounded-[4px] border bg-white text-center font-mono text-xs font-bold focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50',
                               !entry.isAbsent && entry.practical !== '' && (prVal < 0 || prVal > maxPrNum)
                                 ? 'border-rose-500 text-rose-700'
-                                : 'border-border',
+                                : isFailing
+                                  ? 'border-rose-300 text-rose-700'
+                                  : 'border-border',
                             )}
                           />
                         </VFTableCell>
-                        <VFTableCell className="text-center font-mono text-xs font-bold">
+                        <VFTableCell className={cn('text-center font-mono text-xs font-bold', isFailing && 'text-rose-700')}>
                           {entry.isAbsent ? 'AB' : hasAny ? `${totalVal}/${maxTotalNum}` : '—'}
                         </VFTableCell>
                         <VFTableCell className="text-center">
