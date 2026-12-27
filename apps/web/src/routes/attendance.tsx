@@ -1020,29 +1020,14 @@ function AttendancePage() {
       header: isHindi ? 'स्टूडेंट का नाम' : 'Student Name',
       accessorKey: 'name',
       cell: (r: StudentAttendanceRecord) => (
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => openStudentDrawer(r)}
-              className="text-left text-xs font-semibold text-slate-900 hover:underline cursor-pointer max-w-[200px] truncate block rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
-              title={r.name}
-            >
-              {r.name}
-            </button>
-          </div>
-          {r.correctionCount > 0 && (
-            <span
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700"
-              title={r.latestCorrectionReason}
-            >
-              <History className="h-2.5 w-2.5" />
-              {isHindi
-                ? `${r.correctionCount} सुधार`
-                : `${r.correctionCount} correction${r.correctionCount > 1 ? 's' : ''}`}
-            </span>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => openStudentDrawer(r)}
+          className="text-left text-xs font-semibold text-slate-900 hover:underline cursor-pointer max-w-[220px] truncate block rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+          title={r.name}
+        >
+          {r.name}
+        </button>
       ),
     },
     {
@@ -1625,7 +1610,7 @@ function AttendancePage() {
               {submission?.is_submitted && dirtyCount === 0 && (
                 <VFBadge
                   variant="success"
-                  className="shrink-0"
+                  className="shrink-0 h-8 px-2.5 text-xs font-bold rounded-[4px] gap-1.5"
                   title={`${submission.submitted_by_name ? `${submission.submitted_by_name} · ` : ''}${
                     submission.submitted_at
                       ? new Date(submission.submitted_at).toLocaleString(isHindi ? 'hi-IN' : 'en-IN', {
@@ -1635,7 +1620,7 @@ function AttendancePage() {
                       : ''
                   } · In-App: ${submission.in_app_sent_count ?? 0} · WhatsApp: ${submission.whatsapp_sent_count ?? 0} · ${isHindi ? 'अवरुद्ध' : 'Blocked'}: ${submission.blocked_count ?? 0}`}
                 >
-                  <CheckCircle2 className="h-3 w-3 mr-1 shrink-0" />
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                   {isHindi ? 'सबमिट' : 'Submitted'}
                 </VFBadge>
               )}
