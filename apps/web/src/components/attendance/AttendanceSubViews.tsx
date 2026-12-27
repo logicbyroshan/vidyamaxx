@@ -185,28 +185,28 @@ export function AttendanceOverviewView({
 
         {/* Right: Daily Breakdown + Staff/Leave Summary + Quick Actions */}
         <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
-          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-2 flex-1 min-h-0 flex items-center overflow-y-auto no-scrollbar">
+          <VFCard className="shrink-0" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-2">
             <div className="flex items-center gap-3 w-full">
-              <div className="w-[116px] shrink-0">
+              <div className="w-[104px] shrink-0">
                 <VFPieChart
                   data={[
                     { name: hi ? 'उपस्थित' : 'Present', value: presentCount, color: '#059669' },
                     { name: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: '#e11d48' },
-                    { name: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: '#4f46e5' },
+                    { name: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: '#2563eb' },
                   ]}
-                  height={116}
-                  innerRadius={32}
-                  outerRadius={52}
+                  height={104}
+                  innerRadius={30}
+                  outerRadius={46}
                   centerValue={totalMarked}
                   centerLabel={hi ? 'दर्ज' : 'Marked'}
                 />
               </div>
               <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
-              {[
-                { label: hi ? 'उपस्थित' : 'Present', value: presentCount, color: 'bg-emerald-600', pct: pct(presentCount) },
-                { label: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: 'bg-rose-600', pct: pct(absentCount) },
-                { label: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: 'bg-indigo-600', pct: pct(leaveCount) },
-              ].map((row) => (
+                {[
+                  { label: hi ? 'उपस्थित' : 'Present', value: presentCount, color: 'bg-emerald-600', pct: pct(presentCount) },
+                  { label: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: 'bg-rose-600', pct: pct(absentCount) },
+                  { label: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: 'bg-blue-600', pct: pct(leaveCount) },
+                ].map((row) => (
                 <div key={row.label} className="py-1.5 flex items-center justify-between">
                   <span className="flex items-center gap-2 font-semibold text-slate-800">
                     <span className={cn('h-2.5 w-2.5 rounded-[2px]', row.color)} />

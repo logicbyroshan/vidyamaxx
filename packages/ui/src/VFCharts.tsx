@@ -203,8 +203,8 @@ export function VFPieChart({
             outerRadius={outerRadius}
             paddingAngle={nonZero.length > 1 ? 3 : 0}
             dataKey="value"
-            stroke="hsl(var(--card))"
-            strokeWidth={2}
+            stroke={nonZero.length > 1 ? "hsl(var(--card))" : "none"}
+            strokeWidth={nonZero.length > 1 ? 2 : 0}
           >
             {chartData.map((entry, index) => (
               <Cell
