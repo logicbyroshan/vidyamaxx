@@ -3,6 +3,23 @@ from .models import CustomerSubscription, PlatformInvoice, School
 
 
 class SchoolSerializer(serializers.ModelSerializer):
+    def validate_affiliation_number(self, value):
+        cleaned = (value or "").strip()
+        return cleaned or None
+
+    def validate_custom_logo_url(self, value):
+        cleaned = (value or "").strip()
+        if not cleaned:
+            return ""
+        allowed = (
+            cleaned.startswith("https://")
+            or cleaned.startswith("http://")
+            or cleaned.startswith("data:image/")
+        )
+        if not allowed:
+            raise serializers.ValidationError("Logo must be an http(s) URL or an uploaded image.")
+        return cleaned
+
     class Meta:
         model = School
         fields = [
@@ -16,6 +33,9 @@ class SchoolSerializer(serializers.ModelSerializer):
             "pincode",
             "board_affiliation",
             "affiliation_number",
+            "udise_code",
+            "board_school_code",
+            "medium_of_instruction",
             "established_year",
             "academic_level",
             "principal_name",

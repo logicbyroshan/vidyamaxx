@@ -15,6 +15,7 @@ import {
   Banknote,
   ListPlus,
   BookOpen,
+  Building2,
   CalendarRange,
   CalendarOff,
   ChevronDown,
@@ -226,6 +227,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'insights',
     labelKey: 'navGroup.insights',
     items: [
+      { id: 'school-profile', labelKey: 'nav.schoolProfile', route: '/school-profile', icon: Building2 },
       { id: 'statistics', labelKey: 'nav.statistics', route: '/statistics', icon: BarChart3 },
       { id: 'complaints', labelKey: 'nav.complaints', route: '/complaints', icon: MessageSquareWarning },
       { id: 'reports', labelKey: 'nav.reports', route: '/reports', icon: FileSpreadsheet },

@@ -20,6 +20,7 @@ import { Route as StatisticsRouteImport } from './routes/statistics'
 import { Route as ShortcutsRouteImport } from './routes/shortcuts'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SecurityRouteImport } from './routes/security'
+import { Route as SchoolProfileRouteImport } from './routes/school-profile'
 import { Route as SchedulerRouteImport } from './routes/scheduler'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReportCardsRouteImport } from './routes/report-cards'
@@ -110,6 +111,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const SecurityRoute = SecurityRouteImport.update({
   id: '/security',
   path: '/security',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchoolProfileRoute = SchoolProfileRouteImport.update({
+  id: '/school-profile',
+  path: '/school-profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SchedulerRoute = SchedulerRouteImport.update({
@@ -328,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/report-cards': typeof ReportCardsRoute
   '/reports': typeof ReportsRoute
   '/scheduler': typeof SchedulerRoute
+  '/school-profile': typeof SchoolProfileRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/shortcuts': typeof ShortcutsRoute
@@ -377,6 +384,7 @@ export interface FileRoutesByTo {
   '/report-cards': typeof ReportCardsRoute
   '/reports': typeof ReportsRoute
   '/scheduler': typeof SchedulerRoute
+  '/school-profile': typeof SchoolProfileRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/shortcuts': typeof ShortcutsRoute
@@ -427,6 +435,7 @@ export interface FileRoutesById {
   '/report-cards': typeof ReportCardsRoute
   '/reports': typeof ReportsRoute
   '/scheduler': typeof SchedulerRoute
+  '/school-profile': typeof SchoolProfileRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/shortcuts': typeof ShortcutsRoute
@@ -478,6 +487,7 @@ export interface FileRouteTypes {
     | '/report-cards'
     | '/reports'
     | '/scheduler'
+    | '/school-profile'
     | '/security'
     | '/settings'
     | '/shortcuts'
@@ -527,6 +537,7 @@ export interface FileRouteTypes {
     | '/report-cards'
     | '/reports'
     | '/scheduler'
+    | '/school-profile'
     | '/security'
     | '/settings'
     | '/shortcuts'
@@ -576,6 +587,7 @@ export interface FileRouteTypes {
     | '/report-cards'
     | '/reports'
     | '/scheduler'
+    | '/school-profile'
     | '/security'
     | '/settings'
     | '/shortcuts'
@@ -626,6 +638,7 @@ export interface RootRouteChildren {
   ReportCardsRoute: typeof ReportCardsRoute
   ReportsRoute: typeof ReportsRoute
   SchedulerRoute: typeof SchedulerRoute
+  SchoolProfileRoute: typeof SchoolProfileRoute
   SecurityRoute: typeof SecurityRoute
   SettingsRoute: typeof SettingsRoute
   ShortcutsRoute: typeof ShortcutsRoute
@@ -718,6 +731,13 @@ declare module '@tanstack/react-router' {
       path: '/security'
       fullPath: '/security'
       preLoaderRoute: typeof SecurityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school-profile': {
+      id: '/school-profile'
+      path: '/school-profile'
+      fullPath: '/school-profile'
+      preLoaderRoute: typeof SchoolProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scheduler': {
@@ -1010,6 +1030,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportCardsRoute: ReportCardsRoute,
   ReportsRoute: ReportsRoute,
   SchedulerRoute: SchedulerRoute,
+  SchoolProfileRoute: SchoolProfileRoute,
   SecurityRoute: SecurityRoute,
   SettingsRoute: SettingsRoute,
   ShortcutsRoute: ShortcutsRoute,

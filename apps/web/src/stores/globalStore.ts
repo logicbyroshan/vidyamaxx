@@ -97,11 +97,17 @@ export interface SchoolProfile {
   name: string;
   shortCode: string;
   tagline: string;
+  boardAffiliation?: string;
   affiliation: string;
+  udiseCode?: string;
+  boardSchoolCode?: string;
+  mediumOfInstruction?: string;
   logoType: 'icon' | 'custom_image' | 'preset';
   logoPreset: 'building' | 'shield' | 'graduation' | 'award' | 'book';
   customLogoUrl?: string;
   city: string;
+  state?: string;
+  pincode?: string;
   establishedYear?: string;
   academicLevel?: string;
   principalName?: string;
@@ -389,7 +395,11 @@ export const useGlobalStore = create<GlobalState>()(
         name: 'VidyaFloww International Academy',
         shortCode: 'VF-DELHI',
         tagline: 'Excellence in Education & Character',
-        affiliation: 'CBSE Affiliation #1630982',
+        boardAffiliation: 'CBSE',
+        affiliation: '1630982',
+        udiseCode: '',
+        boardSchoolCode: '',
+        mediumOfInstruction: 'English',
         logoType: 'preset',
         logoPreset: 'building',
         customLogoUrl: '',

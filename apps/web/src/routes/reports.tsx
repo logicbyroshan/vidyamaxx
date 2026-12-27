@@ -45,7 +45,7 @@ export const Route = createFileRoute('/reports')({
   component: ReportsPage,
 });
 
-type ReportTab = 'udise' | 'cbse' | 'rte' | 'filings';
+type ReportTab = 'udise' | 'cbse' | 'mpbse' | 'rte' | 'filings';
 
 interface StatutoryColumn {
   key: string;
@@ -55,7 +55,7 @@ interface StatutoryColumn {
 interface StatutoryPack {
   id: string;
   code: string;
-  group: 'udise' | 'cbse' | 'rte';
+  group: 'udise' | 'cbse' | 'mpbse' | 'rte';
   authority: string;
   title: string;
   description: string;
@@ -71,8 +71,12 @@ interface StatutorySummary {
   school_code: string;
   school_board: string;
   affiliation_number: string;
+  udise_code: string;
+  board_school_code: string;
+  medium_of_instruction: string;
   city: string;
   state: string;
+  pincode: string;
   principal_name: string;
   total_active_students: number;
   total_staff: number;
@@ -135,8 +139,14 @@ function generatePrintableSheet(
     .join('');
 
   const schoolName = summary?.school_name || 'VidyaFloww Institution';
-  const boardLine = `${summary?.school_board || 'CBSE'}${summary?.affiliation_number ? ` · Affiliation / UDISE: ${summary.affiliation_number}` : ''}`;
-  const locationLine = [summary?.city, summary?.state].filter(Boolean).join(', ');
+  const codes = [
+    summary?.school_board || 'CBSE',
+    summary?.udise_code ? `UDISE+: ${summary.udise_code}` : null,
+    summary?.affiliation_number ? `Aff/Rec No: ${summary.affiliation_number}` : null,
+    summary?.board_school_code ? `School Code: ${summary.board_school_code}` : null,
+  ].filter(Boolean).join(' · ');
+  const boardLine = codes;
+  const locationLine = [summary?.city, summary?.state, summary?.pincode].filter(Boolean).join(', ');
   const generatedAt = new Date().toLocaleString('en-IN');
 
   return `<!DOCTYPE html>
@@ -210,7 +220,7 @@ function ReportsPage() {
   const [activeTab, setActiveTab] = React.useState<ReportTab>(() => {
     if (typeof window === 'undefined') return 'udise';
     const v = new URLSearchParams(window.location.search).get('view');
-    if (v === 'cbse' || v === 'rte' || v === 'filings' || v === 'udise') return v;
+    if (v === 'cbse' || v === 'mpbse' || v === 'rte' || v === 'filings' || v === 'udise') return v;
     return 'udise';
   });
 
@@ -441,6 +451,11 @@ function ReportsPage() {
             <VFBadge variant="outline" className="rounded-[4px] font-mono text-[10px]">
               {summary?.school_board || 'CBSE'} · {activeSession}
             </VFBadge>
+            {summary?.udise_code && (
+              <VFBadge variant="success" className="rounded-[4px] font-mono text-[10px]">
+                UDISE: {summary.udise_code}
+              </VFBadge>
+            )}
           </div>
         </div>
 
@@ -454,7 +469,8 @@ function ReportsPage() {
             }}
             items={[
               { id: 'udise', label: 'UDISE+', icon: <Building2 className="h-3.5 w-3.5" /> },
-              { id: 'cbse', label: isHindi ? 'CBSE / बोर्ड' : 'CBSE / Board', icon: <ShieldCheck className="h-3.5 w-3.5" /> },
+              { id: 'cbse', label: 'CBSE', icon: <ShieldCheck className="h-3.5 w-3.5" /> },
+              { id: 'mpbse', label: isHindi ? 'MP बोर्ड' : 'MP Board', icon: <Landmark className="h-3.5 w-3.5" /> },
               { id: 'rte', label: isHindi ? 'RTE व TC' : 'RTE & TC', icon: <Scale className="h-3.5 w-3.5" /> },
               { id: 'filings', label: isHindi ? 'फाइलिंग लॉग' : 'Filing Log', icon: <ClipboardList className="h-3.5 w-3.5" /> },
             ]}

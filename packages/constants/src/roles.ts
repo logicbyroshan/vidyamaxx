@@ -152,6 +152,7 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/alumni': { roles: [ROLES.SCHOOL_ADMIN] },
   '/id-cards': { roles: SCHOOL_ONLY },
   '/statistics': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
+  '/school-profile': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
   // Platform Tier governance
   '/modules': { roles: PLATFORM_ONLY },
   '/license': { roles: PLATFORM_ONLY },

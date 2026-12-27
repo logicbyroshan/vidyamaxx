@@ -242,7 +242,8 @@ export const MODULE_REGISTRY: ModuleConfig[] = [
     description: 'Government & board statutory compliance reports (UDISE+, CBSE / SARAS, RTE 25%, TC)',
     submodules: [
       { id: 'udise', label: 'UDISE+ Returns' },
-      { id: 'cbse', label: 'CBSE / Board' },
+      { id: 'cbse', label: 'CBSE (Appendix-IX)' },
+      { id: 'mpbse', label: 'MP Board (MPBSE)' },
       { id: 'rte', label: 'RTE & TC Audit' },
       { id: 'filings', label: 'Filing Log' },
     ],

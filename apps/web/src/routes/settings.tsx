@@ -15,19 +15,14 @@ import {
   Plus,
   Building2,
   Trash2,
-  Check,
   Edit2,
-  X,
   MapPin,
-  Upload,
   Shield,
   Terminal,
   Lock,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
-import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import { showErrorModal, showRejectionModal } from '../lib/actionModal';
 import { showToast } from '../layouts/ToastContainer';
@@ -55,7 +50,6 @@ const INITIAL_CAMPUSES: CampusRecord[] = [];
 function SchoolAdministrationPage() {
   const {
     schoolProfile,
-    updateSchoolProfile,
     addNotification,
     language,
   } = useGlobalStore();
@@ -65,24 +59,6 @@ function SchoolAdministrationPage() {
   React.useEffect(() => {
     document.title = t('nav.settings') + ' – VidyaFloww';
   }, [t]);
-
-  // Branding Edit Mode state
-  const [isEditingBranding, setIsEditingBranding] = React.useState(false);
-
-  // Local form state for school branding
-  const [formData, setFormData] = React.useState({
-    name: schoolProfile.name,
-    shortCode: schoolProfile.shortCode,
-    tagline: schoolProfile.tagline,
-    affiliation: schoolProfile.affiliation,
-    city: schoolProfile.city,
-    customLogoUrl: schoolProfile.customLogoUrl || '',
-    establishedYear: schoolProfile.establishedYear || '1994',
-    academicLevel: schoolProfile.academicLevel || 'K-12 Senior Secondary',
-    principalName: schoolProfile.principalName || 'Principal',
-  });
-
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   // Campus master data state
   const [campuses, setCampuses] = React.useState<CampusRecord[]>(INITIAL_CAMPUSES);
@@ -103,55 +79,7 @@ function SchoolAdministrationPage() {
     coverUrl: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?w=800&auto=format&fit=crop&q=80',
   });
 
-  // Sync state if store updates
-  React.useEffect(() => {
-    setFormData((prev) => ({
-      ...prev,
-      name: schoolProfile.name,
-      shortCode: schoolProfile.shortCode,
-      tagline: schoolProfile.tagline,
-      affiliation: schoolProfile.affiliation,
-      city: schoolProfile.city,
-      customLogoUrl: schoolProfile.customLogoUrl || '',
-      establishedYear: schoolProfile.establishedYear || prev.establishedYear,
-      academicLevel: schoolProfile.academicLevel || prev.academicLevel,
-      principalName: schoolProfile.principalName || prev.principalName,
-    }));
-  }, [schoolProfile]);
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      showToast({
-        type: 'error',
-        title: isHindi ? 'अमान्य फ़ाइल प्रकार' : 'Invalid File Type',
-        description: isHindi ? 'कृपया PNG, JPG, SVG या WebP इमेज चुनें।' : 'Please select an image file (PNG, JPG, SVG, or WebP).',
-      });
-      e.target.value = '';
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      showToast({
-        type: 'error',
-        title: isHindi ? 'फ़ाइल बहुत बड़ी है' : 'Image Too Large',
-        description: isHindi ? 'लोगो इमेज 2 MB से छोटी होनी चाहिए।' : 'Logo image must be 2 MB or smaller.',
-      });
-      e.target.value = '';
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      const result = uploadEvent.target?.result as string;
-      setFormData((prev) => ({
-        ...prev,
-        customLogoUrl: result,
-      }));
-    };
-    reader.readAsDataURL(file);
-  };
-
-  // Load live school profile and campus branches from Django backend
+  // Load live campus branches from Django backend
   const loadBranches = React.useCallback(async () => {
     if (!getAuthToken()) return;
     try {
@@ -183,88 +111,6 @@ function SchoolAdministrationPage() {
   React.useEffect(() => {
     loadBranches();
   }, [loadBranches]);
-
-  const handleSaveBranding = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const cleanedAffiliation = formData.affiliation
-      .trim()
-      .replace(/^(?:(?:CBSE|ICSE|IB|STATE)\s+Affiliation\s*#\s*)+/i, '');
-    const cleanedName = formData.name.trim() || 'VidyaFloww International Academy';
-    try {
-      await apiClient.patch('/schools/current/', {
-        name: cleanedName,
-        short_code: formData.shortCode.trim(),
-        tagline: formData.tagline.trim(),
-        affiliation_number: cleanedAffiliation,
-        city: formData.city.trim(),
-        principal_name: formData.principalName.trim(),
-        ...(formData.customLogoUrl ? { custom_logo_url: formData.customLogoUrl } : { custom_logo_url: '' }),
-      });
-      updateSchoolProfile({
-        name: cleanedName,
-        shortCode: formData.shortCode.trim(),
-        tagline: formData.tagline.trim(),
-        affiliation: cleanedAffiliation,
-        city: formData.city.trim(),
-        principalName: formData.principalName.trim(),
-        customLogoUrl: formData.customLogoUrl,
-        logoType: formData.customLogoUrl ? 'custom_image' : 'preset',
-      });
-      setIsEditingBranding(false);
-      addNotification({
-        title: isHindi ? 'स्कूल प्रोफाइल अपडेटेड' : 'School Profile Updated',
-        description: `Saved profile details for "${cleanedName}" to database.`,
-        type: 'success',
-      });
-    } catch (err) {
-      addNotification({
-        title: 'Failed to Update School Profile',
-        description: err instanceof Error ? err.message : 'Unable to save school settings.',
-        type: 'error',
-      });
-    }
-  };
-
-  const brandingSnapshot = React.useMemo(
-    () => ({
-      name: schoolProfile.name,
-      shortCode: schoolProfile.shortCode,
-      tagline: schoolProfile.tagline,
-      affiliation: schoolProfile.affiliation,
-      city: schoolProfile.city,
-      customLogoUrl: schoolProfile.customLogoUrl || '',
-      establishedYear: schoolProfile.establishedYear || '1994',
-      academicLevel: schoolProfile.academicLevel || 'K-12 Senior Secondary',
-      principalName: schoolProfile.principalName || 'Principal',
-    }),
-    [schoolProfile],
-  );
-
-  const handleCancelBrandingEdit = React.useCallback(() => {
-    setFormData(brandingSnapshot);
-    setIsEditingBranding(false);
-  }, [brandingSnapshot]);
-
-  const isBrandingDirty =
-    isEditingBranding &&
-    (formData.name !== brandingSnapshot.name ||
-      formData.shortCode !== brandingSnapshot.shortCode ||
-      formData.tagline !== brandingSnapshot.tagline ||
-      formData.affiliation !== brandingSnapshot.affiliation ||
-      formData.city !== brandingSnapshot.city ||
-      formData.customLogoUrl !== brandingSnapshot.customLogoUrl ||
-      formData.establishedYear !== brandingSnapshot.establishedYear ||
-      formData.academicLevel !== brandingSnapshot.academicLevel ||
-      formData.principalName !== brandingSnapshot.principalName);
-
-  const unsavedGuard = useUnsavedChangesGuard({
-    isDirty: isBrandingDirty,
-    title: isHindi ? 'असहेजे स्कूल प्रोफाइल बदलाव' : 'Unsaved Profile Changes',
-    description: isHindi
-      ? 'स्कूल प्रोफाइल में किए गए बदलाव अभी सहेजे नहीं गए हैं। बाहर जाने पर वे खो जाएँगे।'
-      : 'You have unsaved changes to the school profile. Discard them or stay to save.',
-    onDiscard: handleCancelBrandingEdit,
-  });
 
   const handleAddCampus = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -395,156 +241,67 @@ function SchoolAdministrationPage() {
         </div>
       </VFPageToolbar>
 
-      {/* 1. School Profile & Identity Card */}
+      {/* 1. School Profile moved to dedicated /school-profile page */}
       <VFCard
         title={
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-primary" />
-            <span>{isHindi ? 'स्कूल प्रोफाइल' : 'School Profile'}</span>
+            <span>{isHindi ? 'स्कूल प्रोफाइल एवं बोर्ड कोड' : 'School Profile & Board Codes'}</span>
+            {schoolProfile.boardAffiliation && (
+              <VFBadge variant="outline" className="rounded-[3px] font-mono text-[10px]">
+                {schoolProfile.boardAffiliation}
+              </VFBadge>
+            )}
           </div>
         }
-        description={
-          isHindi
-            ? 'स्कूल नेम, एफिलिएशन, सिटी और ऑफिशियल आइडेंटिटी'
-            : 'Institution legal name, board affiliation, city, and identity details'
-        }
         actions={
-          isEditingBranding ? (
-            <div className="flex items-center gap-2">
-              <VFButton
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleCancelBrandingEdit}
-                className="h-8 px-3 text-xs rounded-[4px]"
-                leftIcon={<X className="h-3.5 w-3.5" />}
-              >
-                {t('action.cancel')}
-              </VFButton>
-              <VFButton
-                type="button"
-                size="sm"
-                onClick={() => handleSaveBranding()}
-                className="h-8 px-3.5 text-xs font-bold rounded-[4px]"
-                leftIcon={<Check className="h-3.5 w-3.5" />}
-              >
-                {t('action.saveChanges')}
-              </VFButton>
-            </div>
-          ) : (
+          <Link to="/school-profile">
             <VFButton
               type="button"
               size="sm"
-              variant="outline"
-              onClick={() => setIsEditingBranding(true)}
               className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Edit2 className="h-3.5 w-3.5 text-orange-700" />}
+              leftIcon={<Edit2 className="h-3.5 w-3.5" />}
             >
-              {isHindi ? 'प्रोफाइल एडिट करें' : 'Edit Profile'}
+              {isHindi ? 'प्रोफाइल खोलें ↗' : 'Manage Profile ↗'}
             </VFButton>
-          )
+          </Link>
         }
         className="bg-slate-50 border-border/90"
-        bodyClassName="p-4"
+        bodyClassName="p-2"
       >
-        <form onSubmit={handleSaveBranding} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {/* School Name */}
-            <VFInput
-              label={isHindi ? 'स्कूल नेम' : 'School Name'}
-              required
-              disabled={!isEditingBranding}
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-
-            {/* Board Affiliation */}
-            <VFInput
-              label={isHindi ? 'एफिलिएशन कोड' : 'Affiliation Code'}
-              disabled={!isEditingBranding}
-              value={formData.affiliation}
-              onChange={(e) => setFormData({ ...formData, affiliation: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-
-            {/* City */}
-            <VFInput
-              label={isHindi ? 'सिटी / स्टेट' : 'City / Region'}
-              disabled={!isEditingBranding}
-              value={formData.city}
-              onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-
-            {/* Principal Name */}
-            <VFInput
-              label={isHindi ? 'प्रिंसिपल इन-चार्ज' : 'Principal In-Charge'}
-              disabled={!isEditingBranding}
-              value={formData.principalName}
-              onChange={(e) => setFormData({ ...formData, principalName: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-
-            {/* Tagline */}
-            <VFInput
-              label={isHindi ? 'स्कूल मोटो / टैगलाइन' : 'School Motto / Tagline'}
-              disabled={!isEditingBranding}
-              value={formData.tagline}
-              onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-
-            {/* Short Code */}
-            <VFInput
-              label={isHindi ? 'शॉर्ट कोड' : 'Short Identifier'}
-              disabled={!isEditingBranding}
-              value={formData.shortCode}
-              onChange={(e) => setFormData({ ...formData, shortCode: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-          </div>
-
-          {/* School Logo Section */}
-          {isEditingBranding && (
-            <div className="pt-2 border-t border-slate-200 flex items-center gap-3">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleFileUpload}
-                className="hidden"
-              />
-              <VFButton
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-8 px-3 text-xs rounded-[4px]"
-                leftIcon={<Upload className="h-3.5 w-3.5" />}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Upload Logo Image
-              </VFButton>
-              {formData.customLogoUrl && (
-                <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1">
-                  <Check className="h-3 w-3" /> Logo uploaded
-                </span>
+        <div className="bg-white rounded-[4px] border border-border/70 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 rounded-[4px] border border-border bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+              {schoolProfile.customLogoUrl ? (
+                <img
+                  src={schoolProfile.customLogoUrl}
+                  alt={schoolProfile.name}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <Building2 className="h-4 w-4 text-primary/70" />
               )}
             </div>
-          )}
-        </form>
+            <div className="min-w-0">
+              <div className="font-bold text-foreground truncate">{schoolProfile.name}</div>
+              <div className="text-[11px] text-muted-foreground font-mono">
+                {[
+                  schoolProfile.boardAffiliation || 'CBSE',
+                  schoolProfile.udiseCode ? `UDISE: ${schoolProfile.udiseCode}` : null,
+                  schoolProfile.affiliation ? `Aff: ${schoolProfile.affiliation}` : null,
+                  schoolProfile.boardSchoolCode ? `Code: ${schoolProfile.boardSchoolCode}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            </div>
+          </div>
+          <span className="text-[11px] text-muted-foreground">
+            {isHindi
+              ? 'लोगो, बोर्ड (CBSE / MP बोर्ड), UDISE+ और स्कूल कोड के लिए समर्पित पृष्ठ।'
+              : 'Dedicated page for school logo, CBSE / MP Board selection, UDISE+ & school codes.'}
+          </span>
+        </div>
       </VFCard>
 
       {/* 2. Campus Branch Master Directory Card */}
@@ -796,8 +553,6 @@ function SchoolAdministrationPage() {
         cancelLabel={t('action.cancel')}
         isLoading={isDeletingCampus}
       />
-
-      <UnsavedChangesDialog guard={unsavedGuard} />
     </VFPageContainer>
   );
 }

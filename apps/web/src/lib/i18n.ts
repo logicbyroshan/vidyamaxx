@@ -33,6 +33,7 @@ export const translations = {
   'nav.notices':          { en: 'Notices',           hi: 'नोटिस व सर्कुलर' },
   'nav.scholarships':     { en: 'Scholarships',      hi: 'स्कॉलरशिप' },
   'nav.reports':          { en: 'Reports',           hi: 'रिपोर्ट्स' },
+  'nav.schoolProfile':    { en: 'Profile',           hi: 'प्रोफाइल' },
   'nav.statistics':       { en: 'Statistics',        hi: 'स्टैटिस्टिक्स' },
   'nav.resources':        { en: 'Library',           hi: 'लाइब्रेरी' },
   'nav.lms':              { en: 'E-Learning',        hi: 'ई-लर्निंग' },
