@@ -357,9 +357,9 @@ export function Sidebar() {
 
   // Dynamic fit-content width measured from the widest visible label/control in the active
   // language & role tier, clamped cleanly so it frees maximum workspace without clipping.
-  const MIN_EXPANDED_WIDTH = 156;
-  const MAX_EXPANDED_WIDTH = 264;
-  const collapsedWidth = 58; // 12px + 32px + 12px interior + 2px border-r = exact symmetry
+  const MIN_EXPANDED_WIDTH = 148;
+  const MAX_EXPANDED_WIDTH = 256;
+  const collapsedWidth = 50; // 8px + 32px + 8px interior + 2px border-r = exact symmetry
   const measureRef = React.useRef<HTMLDivElement | null>(null);
   const [expandedWidth, setExpandedWidth] = React.useState<number>(196);
 
@@ -572,13 +572,13 @@ export function Sidebar() {
         aria-hidden="true"
         className="fixed -top-[9999px] -left-[9999px] w-max pointer-events-none invisible flex flex-col"
       >
-        <div className="flex items-center p-[12px]">
+        <div className="flex items-center p-[8px]">
           <span className="h-[32px] w-[32px] shrink-0" />
           <span className="ml-2 text-[17px] font-black tracking-tight whitespace-nowrap">VidyaFlow</span>
         </div>
         {visibleGroups.flatMap((g) => g.items).map((item) => (
           <React.Fragment key={`m-${item.id}`}>
-            <div className="flex items-center px-[18px] whitespace-nowrap">
+            <div className="flex items-center px-[14px] whitespace-nowrap">
               <span className="h-[18px] w-[18px] shrink-0" />
               <span className="ml-2 text-[13.5px] font-bold">{getNavLabel(item)}</span>
               {item.children && item.children.length > 0 && (
@@ -586,7 +586,7 @@ export function Sidebar() {
               )}
             </div>
             {item.children?.map((sub) => (
-              <div key={`m-${sub.id}`} className="flex items-center pl-[28px] pr-[24px] whitespace-nowrap">
+              <div key={`m-${sub.id}`} className="flex items-center pl-[22px] pr-[18px] whitespace-nowrap">
                 <span className="h-[18px] w-[18px] shrink-0" />
                 <span className="ml-2 text-[13.5px] font-bold">{isHindi ? sub.labelHi : sub.labelEn}</span>
                 <span className="ml-2 h-1.5 w-1.5 shrink-0" />
@@ -594,7 +594,7 @@ export function Sidebar() {
             ))}
           </React.Fragment>
         ))}
-        <div className="flex items-center p-[12px] whitespace-nowrap">
+        <div className="flex items-center p-[8px] whitespace-nowrap">
           <span className="h-[30px] w-[30px] shrink-0" />
           <div className="ml-2 flex flex-col">
             <span className="text-xs font-bold leading-none">{displayName}</span>
@@ -603,8 +603,8 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* Keep the logo aligned with the main header in both sidebar states (56px height, 12px all-4-side padding). */}
-      <div className="flex h-[56px] items-center justify-start p-[12px] border-b-2 border-border bg-card relative shrink-0 overflow-hidden">
+      {/* Keep the logo aligned with the main header in both sidebar states (56px height, 8px uniform padding). */}
+      <div className="flex h-[56px] items-center justify-start p-[8px] border-b-2 border-border bg-card relative shrink-0 overflow-hidden">
         {/* Logo: strictly centered horizontally & vertically with uniform 12px padding */}
         <div className="h-[32px] w-[32px] min-w-[32px] shrink-0 flex items-center justify-center overflow-hidden">
           <img src="/logo.png" alt="VidyaFlow Logo" className="h-[32px] w-[32px] object-contain" />
@@ -629,18 +629,18 @@ export function Sidebar() {
 
       {/* ── STICKY PINNED DASHBOARD ── Always remains visible above scrollable module groups */}
       {dashboardItem && (
-        <div className="shrink-0 p-[12px] border-b border-slate-300 bg-white">
+        <div className="shrink-0 p-[8px] border-b border-slate-300 bg-white">
           {renderNavItem(dashboardItem)}
         </div>
       )}
 
-      {/* ── SCROLLABLE MODULE GROUPS ── 12px on all 4 sides + 32px item = 56px interior */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-[12px] bg-white">
+      {/* ── SCROLLABLE MODULE GROUPS ── 8px uniform padding + 32px item = 48px interior */}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-[8px] bg-white">
         {scrollableGroups.map((group, groupIdx) => (
           <div key={group.id}>
             {/* Divider between operation groups */}
             {groupIdx > 0 && (
-              <div className="h-[1px] bg-slate-300 my-1.5 -mx-[12px]" />
+              <div className="h-[1px] bg-slate-300 my-1.5 -mx-[8px]" />
             )}
 
             <div className="flex flex-col gap-0.5">
@@ -651,7 +651,7 @@ export function Sidebar() {
       </div>
 
       {/* ── BOTTOM USER PROFILE CARD ── 12px on all 4 sides keeps 32px item dead-center */}
-      <div className="border-t-2 border-border bg-card shrink-0 p-[12px]">
+      <div className="border-t-2 border-border bg-card shrink-0 p-[8px]">
         <Link
           to="/profile"
           className={cn(
