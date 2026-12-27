@@ -60,8 +60,8 @@ $$R_{\text{inner}} = \max(0,\; R_{\text{outer}} - \text{padding})$$
 
 - **Always set `min-w-0`** on flex/grid children that contain text, inputs, or tables — prevents horizontal overflow bugs.
 - **Fluid grid tracks:** Use `grid-cols-[repeat(auto-fit,minmax(220px,1fr))]` or Tailwind responsive columns (`sm:grid-cols-2 lg:grid-cols-4`) so the same component adapts smoothly from `1000px` laptops to `2560px` ultrawides.
-- **Typography:** Unified variable **`Anek Devanagari`** (`font-stretch: 90%`, `font-weight: 480` base) covering both English & Hindi with compact horizontal footprint and readable minimums (`>= 11.5px` floor across badges/captions, `clamp(16px, 14.5px + 0.16vw, 19.5px)` root scale stepping from `16.5px` at `1280px` up to `19.5px` at `2560px`).
-- **Dynamic Fit-Content Sidebar:** Expanded width is measured live from the widest visible brand/nav/child/profile label in the active language (`en`/`hi`) and role tier (`document.fonts.ready` + resize aware), clamped to `156px–248px` so unused rail width is returned to the main workspace. Collapsed width stays symmetric (`58px` = `12px + 32px + 12px` interior + `2px` border).
+- **Typography:** Unified variable **`Anek Devanagari`** (`font-stretch: 90%`, `font-weight: 480` base) loaded via explicit `@font-face` rules with optically balanced metrics (`ascent-override: 98%`, `descent-override: 38%`, `line-gap-override: 0%`) so English & Hindi text align dead-center with icons. Minimum readable floor is **`>= 12.5px`** across badges/captions, with root scale `clamp(17px, 15.5px + 0.16vw, 20.5px)` (`17.5px` at `1280px` → `20.5px` at `2560px`).
+- **Dynamic Fit-Content Sidebar:** Expanded width is measured live from the widest visible brand/nav/child/profile label in the active language (`en`/`hi`) and role tier (`document.fonts.ready` + resize aware), clamped to `156px–264px` so unused rail width is returned to the main workspace. Collapsed width stays symmetric (`58px` = `12px + 32px + 12px` interior + `2px` border).
 - **Tabular numbers:** `font-variant-numeric: tabular-nums` on all table cells (`td`, `th`), KPI values, fees, and dates.
 - **Sticky headers & single-row toolbars:** Keep table toolbars on 1 crisp row (`flex-wrap` fallback), keep primary actions right-aligned, and let tables scroll internally inside `overflow-auto min-h-0`.
 - **Single-height controls:** Standard toolbar buttons & inputs share exact `h-8` (`32px`); compact `sm` buttons share `h-7` (`28px`); Header utility buttons share `h-9 w-9` (`36px`).
@@ -75,7 +75,7 @@ Every animation must provide immediate functional feedback and stay compositor-o
 | Interaction | Duration | Curve | Effect |
 | :--- | :---: | :--- | :--- |
 | Button press (`VFButton`) | `150ms` | `cubic-bezier(0.22, 1, 0.36, 1)` | `active:scale-[0.97]` tactile click |
-| Card / Stat hover (`VFCard`, `VFStatCard`) | `150ms` | `cubic-bezier(0.22, 1, 0.36, 1)` | Border sharpen + subtle `1px` lift on stat cards |
+| Card / Stat hover (`VFCard`, `VFStatCard`) | `150ms` | `cubic-bezier(0.22, 1, 0.36, 1)` | Border sharpen + elevation shadow (no `-translate-y-*` lift inside clipped containers) |
 | Icon focus / toggle | `150ms` | `cubic-bezier(0.22, 1, 0.36, 1)` | `group-hover:scale-105` / `rotate-180` chevron |
 | Dialog / Drawer / Dropdown | `160ms` | `cubic-bezier(0.22, 1, 0.36, 1)` | Opacity + `scale(0.97 → 1)` + `y(4 → 0)` |
 | Route transition / Sidebar | `280ms` | `cubic-bezier(0.22, 1, 0.36, 1)` | Smooth slide / width interpolation |
@@ -119,6 +119,7 @@ Every animation must provide immediate functional feedback and stay compositor-o
 - [ ] Zero 3-level nested bordered boxes (`Page → Surface → Divided Rows`).
 - [ ] Nested border radii obey `R_inner = max(0, R_outer - padding)` with max `4px`–`6px`.
 - [ ] Every flex/grid child holding text or tables has `min-w-0`.
-- [ ] Expanded sidebar uses dynamic fit-content width (`156px–248px`) without clipping in EN or HI.
+- [ ] Expanded sidebar uses dynamic fit-content width (`156px–264px`) without clipping in EN or HI.
+- [ ] Hover states never use upward `-translate-y-*` lifts flush against `overflow-hidden`/scroll container edges.
 - [ ] Skeletons match final layout dimensions (zero layout shift, no bare `Loading...` text or spinners).
 - [ ] Works cleanly at both `1000px` and `1920px+` without horizontal overflow or unreadable text.
