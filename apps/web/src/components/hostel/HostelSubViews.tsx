@@ -481,7 +481,7 @@ export function HostelRoomsGridView({
                                 className={cn(
                                   'group relative p-2 rounded-[4px] flex flex-col items-center justify-center gap-1 text-center transition-all cursor-pointer min-h-[68px]',
                                   isSelected
-                                    ? 'bg-orange-600 text-white border-2 border-orange-800 ring-2 ring-orange-300 shadow-md -translate-y-0.5'
+                                    ? 'bg-orange-600 text-white border-2 border-orange-800 ring-2 ring-orange-300 shadow-md'
                                     : occupied
                                     ? isSearchHit
                                       ? 'bg-amber-400 text-slate-950 border-2 border-slate-950 ring-2 ring-amber-300'

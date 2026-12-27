@@ -302,7 +302,7 @@ export function QuickActionsCard({
               />
               <div
                 className={cn(
-                  'relative z-1 w-8 h-8 rounded-[4px] border flex items-center justify-center transition-all duration-200 group-hover/shortcut:-translate-y-0.5 shrink-0',
+                  'relative z-1 w-8 h-8 rounded-[4px] border flex items-center justify-center transition-[transform,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/shortcut:scale-[1.06] shrink-0',
                   style.plate
                 )}
               >
