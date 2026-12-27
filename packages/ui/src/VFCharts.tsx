@@ -163,7 +163,7 @@ export function VFBarChart({
   );
 }
 
-// VFPieChart Component (Sharp Geometric 10x10 Square Waffle Box Chart — zero circles)
+// VFPieChart Component (Sharp Square Perimeter Progress Box — matches Dashboard & Statistics gauges)
 export interface VFPieChartProps {
   data: { name: string; value: number; color?: string }[];
   height?: number | string;
@@ -185,62 +185,82 @@ export function VFPieChart({
   const nonZero = data.filter((d) => d.value > 0);
   const total = nonZero.reduce((sum, d) => sum + d.value, 0);
 
-  // Build 100-tile sharp square matrix proportionally mapped to data segments
-  const tiles: { color: string; title: string }[] = [];
-  if (total > 0) {
-    let allocated = 0;
-    const segments = nonZero.map((entry, idx) => {
-      const exact = (entry.value / total) * 100;
-      const count = idx === nonZero.length - 1 ? Math.max(0, 100 - allocated) : Math.floor(exact);
-      allocated += count;
-      return {
-        count,
-        color: entry.color || defaultColors[idx % defaultColors.length],
-        title: `${entry.name}: ${entry.value} (${Math.round(exact)}%)`,
-      };
-    });
-    for (const seg of segments) {
-      for (let i = 0; i < seg.count && tiles.length < 100; i += 1) {
-        tiles.push({ color: seg.color, title: seg.title });
-      }
-    }
-  }
-  while (tiles.length < 100) {
-    tiles.push({ color: '#e2e8f0', title: 'No Data' });
-  }
+  const viewSize = 100;
+  const strokeWidth = 10;
+  const half = strokeWidth / 2;
+  const side = viewSize - strokeWidth;
+  const gap = nonZero.length > 1 ? 0.8 : 0;
+
+  let cursor = 0;
+  const segments =
+    total > 0
+      ? nonZero.map((entry, idx) => {
+          const pct = (entry.value / total) * 100;
+          const visibleLen = Math.max(0.4, pct - gap);
+          const seg = {
+            key: `${entry.name}-${idx}`,
+            color: entry.color || defaultColors[idx % defaultColors.length],
+            dashArray: `${visibleLen} ${100 - visibleLen}`,
+            dashOffset: -cursor,
+            title: `${entry.name}: ${entry.value} (${Math.round(pct)}%)`,
+          };
+          cursor += pct;
+          return seg;
+        })
+      : [];
 
   return (
     <div
       className={cn(
-        "relative flex items-center justify-center aspect-square max-w-full shrink-0 rounded-[4px] border border-border/80 bg-white mx-auto p-1.5",
+        "relative flex items-center justify-center aspect-square max-w-full shrink-0 mx-auto",
         className,
       )}
       style={typeof height === 'number' ? { width: height, height } : { height }}
     >
-      <div className="grid grid-cols-10 grid-rows-10 gap-[2px] w-full h-full">
-        {tiles.slice(0, 100).map((tile, idx) => (
-          <div
-            key={idx}
-            title={tile.title}
-            className="rounded-[1px] transition-opacity hover:opacity-80"
-            style={{ backgroundColor: tile.color }}
-          />
+      <svg viewBox={`0 0 ${viewSize} ${viewSize}`} className="w-full h-full">
+        <rect
+          x={half}
+          y={half}
+          width={side}
+          height={side}
+          rx={3}
+          fill="hsl(var(--card))"
+          stroke="hsl(var(--border))"
+          strokeWidth={strokeWidth}
+        />
+        {segments.map((seg) => (
+          <rect
+            key={seg.key}
+            x={half}
+            y={half}
+            width={side}
+            height={side}
+            rx={3}
+            fill="none"
+            pathLength={100}
+            stroke={seg.color}
+            strokeWidth={strokeWidth}
+            strokeDasharray={seg.dashArray}
+            strokeDashoffset={seg.dashOffset}
+            strokeLinecap="butt"
+            className="transition-all duration-500"
+          >
+            <title>{seg.title}</title>
+          </rect>
         ))}
-      </div>
+      </svg>
       {(centerValue !== undefined || centerLabel) && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="bg-white/95 border border-border rounded-[3px] px-2 py-1 flex flex-col items-center justify-center text-center shadow-xs">
-            {centerValue !== undefined && (
-              <span className="text-xs font-bold font-mono tabular-nums text-foreground leading-none">
-                {centerValue}
-              </span>
-            )}
-            {centerLabel && (
-              <span className="text-[9px] font-semibold text-muted-foreground mt-0.5 leading-none">
-                {centerLabel}
-              </span>
-            )}
-          </div>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+          {centerValue !== undefined && (
+            <span className="text-sm font-bold font-mono tabular-nums text-foreground leading-none">
+              {centerValue}
+            </span>
+          )}
+          {centerLabel && (
+            <span className="text-[10px] font-medium text-muted-foreground mt-0.5 leading-none">
+              {centerLabel}
+            </span>
+          )}
         </div>
       )}
     </div>
