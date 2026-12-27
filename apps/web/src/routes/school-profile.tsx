@@ -198,10 +198,32 @@ function SchoolProfilePage() {
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const cleanedName = formData.name.trim();
+    const cleanedUdise = formData.udiseCode.trim();
+    const cleanedPin = formData.pincode.trim();
     if (!cleanedName) {
       addNotification({
         type: 'warning',
         title: isHindi ? 'स्कूल का नाम आवश्यक है' : 'School Name Required',
+      });
+      return;
+    }
+    if (cleanedUdise && !/^\d{11}$/.test(cleanedUdise)) {
+      addNotification({
+        type: 'warning',
+        title: isHindi ? 'अमान्य UDISE+ कोड' : 'Invalid UDISE+ Code',
+        description: isHindi
+          ? 'UDISE+ कोड ठीक 11 अंकों का होना चाहिए।'
+          : 'UDISE+ code must be exactly 11 digits.',
+      });
+      return;
+    }
+    if (cleanedPin && !/^\d{6}$/.test(cleanedPin)) {
+      addNotification({
+        type: 'warning',
+        title: isHindi ? 'अमान्य पिन कोड' : 'Invalid PIN Code',
+        description: isHindi
+          ? 'पिन कोड ठीक 6 अंकों का होना चाहिए।'
+          : 'PIN code must be exactly 6 digits.',
       });
       return;
     }
@@ -497,7 +519,16 @@ function SchoolProfilePage() {
               label={isHindi ? '11-अंकों का UDISE+ कोड' : 'UDISE+ Code (11 Digits)'}
               disabled={!isEditing}
               value={formData.udiseCode}
-              onChange={(e) => setFormData((prev) => ({ ...prev, udiseCode: e.target.value }))}
+              maxLength={11}
+              inputMode="numeric"
+              error={
+                isEditing && formData.udiseCode.trim() && !/^\d{11}$/.test(formData.udiseCode.trim())
+                  ? isHindi
+                    ? 'ठीक 11 अंक दर्ज करें'
+                    : 'Enter exactly 11 digits'
+                  : undefined
+              }
+              onChange={(e) => setFormData((prev) => ({ ...prev, udiseCode: e.target.value.replace(/\D/g, '') }))}
               placeholder="e.g. 23320104501"
               className="font-mono"
             />
@@ -570,7 +601,16 @@ function SchoolProfilePage() {
               label={isHindi ? 'पिन कोड' : 'PIN Code'}
               disabled={!isEditing}
               value={formData.pincode}
-              onChange={(e) => setFormData((prev) => ({ ...prev, pincode: e.target.value }))}
+              maxLength={6}
+              inputMode="numeric"
+              error={
+                isEditing && formData.pincode.trim() && !/^\d{6}$/.test(formData.pincode.trim())
+                  ? isHindi
+                    ? 'ठीक 6 अंक दर्ज करें'
+                    : 'Enter exactly 6 digits'
+                  : undefined
+              }
+              onChange={(e) => setFormData((prev) => ({ ...prev, pincode: e.target.value.replace(/\D/g, '') }))}
               placeholder="e.g. 462001"
               className="font-mono"
             />

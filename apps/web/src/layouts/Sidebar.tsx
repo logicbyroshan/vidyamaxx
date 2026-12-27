@@ -595,9 +595,9 @@ export function Sidebar() {
         ))}
         <div className="flex items-center p-[8px] whitespace-nowrap">
           <span className="h-[30px] w-[30px] shrink-0" />
-          <div className="ml-2 flex flex-col">
-            <span className="text-xs font-bold leading-none">{displayName}</span>
-            <span className="text-[10.5px] font-semibold mt-0.5">{roleLabel}</span>
+          <div className="ml-2 flex flex-col justify-center">
+            <span className="text-xs font-bold leading-[1.15]">{displayName}</span>
+            <span className="text-[10.5px] font-semibold leading-[1.15]">{roleLabel}</span>
           </div>
         </div>
       </div>
@@ -649,19 +649,19 @@ export function Sidebar() {
         ))}
       </div>
 
-      {/* ── BOTTOM USER PROFILE CARD ── 12px on all 4 sides keeps 32px item dead-center */}
+      {/* ── BOTTOM USER PROFILE CARD ── tight vertical centering for name + role */}
       <div className="border-t-2 border-border bg-card shrink-0 p-[8px]">
         <Link
           to="/profile"
           className={cn(
-            'flex items-center h-[32px] w-full justify-start overflow-hidden rounded-[4px] cursor-pointer transition-colors duration-200 border',
+            'flex items-center h-[36px] px-[2px] w-full justify-start overflow-hidden rounded-[4px] cursor-pointer transition-colors duration-200 border',
             location.pathname === '/profile'
               ? 'bg-primary border-orange-800 shadow-sm'
               : 'border-transparent hover:bg-orange-50/70'
           )}
           title={`${displayName} (${roleLabel})`}
         >
-          {/* Avatar: fills 30px inner height cleanly inside h-[32px] bordered link */}
+          {/* Avatar: crisp 30px square beside tightly stacked name + role */}
           <div className="h-[30px] w-[30px] min-w-[30px] max-w-[30px] shrink-0 flex items-center justify-center">
             <VFAvatar fallback={displayName} size="sm" className={cn('h-[30px] w-[30px] text-[11px] font-bold rounded-[4px] border', location.pathname === '/profile' ? 'bg-white text-primary border-white' : 'bg-orange-100 text-orange-900 border-orange-300')} />
           </div>
@@ -671,14 +671,14 @@ export function Sidebar() {
             aria-hidden={!sidebarExpanded}
             style={sidebarExpanded ? { maxWidth: `${expandedLabelMaxWidth}px` } : undefined}
             className={cn(
-              'flex flex-col min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+              'flex flex-col justify-center gap-0 min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
               sidebarExpanded
                 ? 'ml-2 opacity-100 flex-1 translate-x-0'
                 : 'ml-0 opacity-0 flex-none max-w-0 -translate-x-1 pointer-events-none'
             )}
           >
-            <p className={cn('text-xs font-bold truncate leading-none', location.pathname === '/profile' ? 'text-white' : 'text-slate-950')}>{displayName}</p>
-            <p className={cn('text-[10.5px] font-semibold truncate mt-0.5', location.pathname === '/profile' ? 'text-orange-100' : 'text-slate-700')}>{roleLabel}</p>
+            <p className={cn('text-xs font-bold truncate leading-[1.15] m-0', location.pathname === '/profile' ? 'text-white' : 'text-slate-950')}>{displayName}</p>
+            <p className={cn('text-[10.5px] font-semibold truncate leading-[1.15] m-0', location.pathname === '/profile' ? 'text-orange-100' : 'text-slate-700')}>{roleLabel}</p>
           </div>
         </Link>
       </div>
