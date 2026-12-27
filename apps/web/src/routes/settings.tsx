@@ -207,12 +207,12 @@ function SchoolAdministrationPage() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer>
       {/* Role-Based Access Control (RBAC) & Governance Toolbar */}
       <VFPageToolbar>
         <div className="flex items-center gap-2">
-          <Lock className="h-3.5 w-3.5 text-rose-700" />
-          <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-bold font-mono">
+          <Lock className="h-3.5 w-3.5 text-rose-700 shrink-0" />
+          <VFBadge size="md" variant="outline" className="rounded-[4px] font-mono">
             {isHindi ? '4 टियर · 8 भूमिकाएँ' : '4 Tiers · 8 Roles'}
           </VFBadge>
         </div>
@@ -244,12 +244,15 @@ function SchoolAdministrationPage() {
       {/* 1. School Profile moved to dedicated /school-profile page */}
       <VFCard
         title={
-          <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-primary" />
+          <div className="flex items-center gap-2 flex-wrap">
+            <Building2 className="h-4 w-4 text-primary shrink-0" />
             <span>{isHindi ? 'स्कूल प्रोफाइल एवं बोर्ड कोड' : 'School Profile & Board Codes'}</span>
-            {schoolProfile.boardAffiliation && (
-              <VFBadge variant="outline" className="rounded-[3px] font-mono text-[10px]">
-                {schoolProfile.boardAffiliation}
+            <VFBadge size="md" variant="outline" className="rounded-[4px] font-mono">
+              {schoolProfile.boardAffiliation || 'CBSE'}
+            </VFBadge>
+            {schoolProfile.udiseCode && (
+              <VFBadge size="md" variant="success" className="rounded-[4px] font-mono">
+                UDISE: {schoolProfile.udiseCode}
               </VFBadge>
             )}
           </div>
@@ -269,8 +272,8 @@ function SchoolAdministrationPage() {
         className="bg-slate-50 border-border/90"
         bodyClassName="p-2"
       >
-        <div className="bg-white rounded-[4px] border border-border/70 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="bg-white rounded-[4px] border border-border/70 p-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
             <div className="h-9 w-9 rounded-[4px] border border-border bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
               {schoolProfile.customLogoUrl ? (
                 <img
@@ -307,10 +310,10 @@ function SchoolAdministrationPage() {
       {/* 2. Campus Branch Master Directory Card */}
       <VFCard
         title={
-          <div className="flex items-center gap-2">
-            <Building className="h-4 w-4 text-blue-700" />
+          <div className="flex items-center gap-2 flex-wrap">
+            <Building className="h-4 w-4 text-blue-700 shrink-0" />
             <span>{isHindi ? 'कैंपस ब्रांचेस' : 'Campus Branches'}</span>
-            <VFBadge variant="outline" className="text-xs font-mono font-bold bg-slate-100 text-foreground">
+            <VFBadge size="md" variant="outline" className="font-mono font-bold bg-slate-100 text-foreground">
               {campuses.length} {isHindi ? 'लोकेशन्स' : 'Locations'}
             </VFBadge>
           </div>
@@ -345,21 +348,21 @@ function SchoolAdministrationPage() {
           </VFButton>
         }
         className="bg-slate-50 border-border/90"
-        bodyClassName="p-4"
+        bodyClassName="p-2"
       >
         {campuses.length === 0 ? (
-          <div className="p-8 rounded-[4px] border border-dashed border-border bg-white text-center text-xs text-muted-foreground">
+          <div className="p-6 rounded-[4px] border border-dashed border-border bg-white text-center text-xs text-muted-foreground">
             {isHindi ? 'कोई कैंपस ब्रांच कॉन्फ़िगर नहीं है।' : 'No campus branches configured yet. Click "Add Campus Branch" to register one.'}
           </div>
         ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
           {campuses.map((branch) => (
             <div
               key={branch.code}
               className="rounded-[4px] bg-white border border-border/80 overflow-hidden flex flex-col justify-between hover:border-border transition-colors group shadow-xs"
             >
               {/* Branch Cover Header with Top Actions */}
-              <div className="relative h-48 w-full bg-slate-200 overflow-hidden">
+              <div className="relative h-44 w-full bg-slate-200 overflow-hidden">
                 {branch.coverUrl && !brokenCoverIds[branch.code] ? (
                   <img
                     src={branch.coverUrl}
@@ -373,13 +376,13 @@ function SchoolAdministrationPage() {
                   </div>
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
-                <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                  <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] bg-black/70 text-white border border-white/10 backdrop-blur-xs">
+                <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-nowrap">
+                  <span className="inline-flex items-center h-7 font-mono text-[11px] font-bold px-2 rounded-[4px] bg-black/75 text-white border border-white/20 backdrop-blur-xs leading-none">
                     {branch.code}
                   </span>
                   <VFBadge
                     variant={branch.status === 'Active Primary' ? 'success' : 'outline'}
-                    className="text-[10px] font-bold backdrop-blur-xs"
+                    className="h-7 px-2 text-[11px] font-bold backdrop-blur-xs leading-none"
                   >
                     {branch.status}
                   </VFBadge>
@@ -397,7 +400,7 @@ function SchoolAdministrationPage() {
                       setIsAddCampusModalOpen(true);
                     }}
                     leftIcon={<Edit2 className="h-3 w-3 text-orange-400" />}
-                    className="px-2.5 bg-black/75 hover:bg-black/95 text-white border-white/20 backdrop-blur-xs"
+                    className="h-7 px-2 bg-black/75 hover:bg-black/95 text-white border-white/20 backdrop-blur-xs"
                     title={isHindi ? 'ब्रांच एडिट करें' : 'Edit Branch'}
                   >
                     {isHindi ? 'एडिट करें' : 'Edit'}
@@ -408,7 +411,7 @@ function SchoolAdministrationPage() {
                       size="icon"
                       variant="outline"
                       onClick={() => setPendingDeleteCampusCode(branch.code)}
-                      className="bg-black/75 hover:bg-rose-600/90 text-white/80 hover:text-white border-white/20 backdrop-blur-xs"
+                      className="h-7 w-7 bg-black/75 hover:bg-rose-600/90 text-white/80 hover:text-white border-white/20 backdrop-blur-xs"
                       title={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
                       aria-label={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
                     >
@@ -419,7 +422,7 @@ function SchoolAdministrationPage() {
               </div>
 
               {/* Branch Information */}
-              <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+              <div className="p-2 space-y-2 flex-1 flex flex-col justify-between">
                 <div>
                   <h3 className="font-bold text-foreground text-sm line-clamp-1">{branch.name}</h3>
                   <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -427,7 +430,7 @@ function SchoolAdministrationPage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-200">
+                <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-200">
                   <div className="p-2 rounded-[3px] bg-slate-100 border border-slate-200">
                     <span className="text-[10px] text-muted-foreground uppercase font-bold block">
                       {isHindi ? 'बोर्ड' : 'Board'}
@@ -457,7 +460,7 @@ function SchoolAdministrationPage() {
         title={editingCampus ? 'Edit Campus Branch' : 'Add New Campus Branch'}
         description="Configure campus details, location, and branch leadership."
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-2 space-y-2"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -478,7 +481,7 @@ function SchoolAdministrationPage() {
           </div>
         }
       >
-        <form onSubmit={handleAddCampus} className="space-y-3.5 py-2 text-xs">
+        <form onSubmit={handleAddCampus} className="space-y-2 text-xs">
           <VFInput
             label="Campus / Branch Name *"
             value={newCampus.name || ''}
@@ -487,7 +490,7 @@ function SchoolAdministrationPage() {
             className="rounded-[4px]"
             required
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2">
             <VFInput
               label="City / Location *"
               value={newCampus.city || ''}
@@ -504,7 +507,7 @@ function SchoolAdministrationPage() {
               className="rounded-[4px]"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2">
             <VFInput
               label="Principal In-Charge"
               value={newCampus.principal || ''}

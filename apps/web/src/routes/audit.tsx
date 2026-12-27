@@ -253,10 +253,10 @@ function AuditLogPage() {
   const rangeEnd = totalCount === 0 ? 0 : Math.min(totalCount, (page - 1) * AUDIT_PAGE_SIZE + liveStreamLogs.length);
 
   return (
-    <VFPageContainer className="overflow-hidden space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer className="overflow-hidden">
       {/* 1. Sleek Header Toolbar Box */}
       <VFPageToolbar>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Link to="/settings">
             <VFButton
               size="sm"
@@ -268,7 +268,7 @@ function AuditLogPage() {
             </VFButton>
           </Link>
 
-          <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-mono font-bold">
+          <VFBadge size="md" variant="outline" className="rounded-[4px] font-mono">
             {totalCount} {isHindi ? 'इवेंट्स' : 'Events'}
           </VFBadge>
         </div>
@@ -311,8 +311,8 @@ function AuditLogPage() {
       </VFPageToolbar>
 
       {/* 2. Interactive Global Search & VFSelect Dropdown Filters Bar */}
-      <div className="p-2.5 rounded-[4px] bg-white border border-border/80 flex flex-wrap items-center justify-between gap-2.5 shrink-0 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
+      <div className="p-2 rounded-[4px] bg-white border border-border/80 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
           {/* Global VFSearchBar Search */}
           <div className="flex-1 min-w-[220px]">
             <VFSearchBar

@@ -62,7 +62,7 @@ export function VFCard({
 
       {(title || description || actions) && (
         <div className={cn(
-          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-2.5 py-1.5 min-h-[2.85rem] border-b border-border shrink-0 bg-slate-100",
+          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 min-h-[2.85rem] border-b border-border shrink-0 bg-slate-100",
           headerBgClassName,
           headerClassName
         )}>
@@ -92,7 +92,7 @@ export function VFCard({
 }
 
 export function VFCardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center justify-between gap-2 px-2.5 py-1.5 min-h-[2.85rem] border-b border-border bg-slate-100", className)} {...props} />;
+  return <div className={cn("flex items-center justify-between gap-2 p-2 min-h-[2.85rem] border-b border-border bg-slate-100", className)} {...props} />;
 }
 
 export function VFCardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {

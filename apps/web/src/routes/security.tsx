@@ -362,11 +362,11 @@ function SecurityManagementPage() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer>
       {/* 1. Sleek Header Toolbar Box */}
       <VFPageToolbar>
         {/* Left: Back to Settings + Title */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Link to="/settings">
             <VFButton
               size="sm"
@@ -638,11 +638,11 @@ function SecurityManagementPage() {
           </div>
         }
         className="bg-slate-50 border-border/90"
-        bodyClassName="p-4"
+        bodyClassName="p-2"
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
           {/* 2FA Policy */}
-          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
+          <div className="p-2 rounded-[4px] bg-white border border-border/80 space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">
                 {tr('Two-Factor Authentication (2FA)', 'दो-चरणीय प्रमाणीकरण (2FA)')}
@@ -669,7 +669,7 @@ function SecurityManagementPage() {
           </div>
 
           {/* Inactivity Auto-Logout */}
-          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
+          <div className="p-2 rounded-[4px] bg-white border border-border/80 space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">
                 {tr('Inactivity Session Timeout', 'निष्क्रियता सत्र टाइमआउट')}
@@ -706,7 +706,7 @@ function SecurityManagementPage() {
           </div>
 
           {/* IP Whitelisting Subnet */}
-          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
+          <div className="p-2 rounded-[4px] bg-white border border-border/80 space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">
                 {tr('Campus IP Whitelist Subnet', 'कैंपस IP व्हाइटलिस्ट सबनेट')}
@@ -742,7 +742,7 @@ function SecurityManagementPage() {
         title={tr('Scoped Staff Responsibilities', 'स्कोप्ड स्टाफ दायित्व')}
         description={tr('Live division-level access grants persisted in backend RBAC.', 'बैकएंड RBAC में सहेजे गए लाइव डिवीजन-स्तरीय एक्सेस अनुदान।')}
         className="bg-slate-50 border-border/90"
-        bodyClassName="p-4"
+        bodyClassName="p-2"
       >
         {liveResponsibilities.length === 0 ? (
           <p className="text-xs text-muted-foreground">
@@ -751,7 +751,7 @@ function SecurityManagementPage() {
         ) : (
           <div className="divide-y divide-border/60 border border-border/70 rounded-[4px] bg-white">
             {liveResponsibilities.map((resp) => (
-              <div key={resp.id} className="p-3 flex items-center justify-between gap-3 text-xs">
+              <div key={resp.id} className="p-2 flex items-center justify-between gap-2 text-xs">
                 <div className="min-w-0">
                   <p className="font-bold text-foreground truncate">
                     {resp.staff_name || tr('Staff Member', 'स्टाफ सदस्य')} · <span className="text-primary font-mono">{resp.work_division}</span>

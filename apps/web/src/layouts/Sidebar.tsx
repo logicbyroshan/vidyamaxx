@@ -594,10 +594,10 @@ export function Sidebar() {
           </React.Fragment>
         ))}
         <div className="flex items-center p-[8px] whitespace-nowrap">
-          <span className="h-[30px] w-[30px] shrink-0" />
+          <span className="h-[28px] w-[28px] shrink-0" />
           <div className="ml-2 flex flex-col justify-center">
-            <span className="text-xs font-bold leading-[1.15]">{displayName}</span>
-            <span className="text-[10.5px] font-semibold leading-[1.15]">{roleLabel}</span>
+            <span className="text-xs font-bold leading-[1.1]">{displayName}</span>
+            <span className="text-[10.5px] font-semibold leading-[1.1]">{roleLabel}</span>
           </div>
         </div>
       </div>
@@ -649,21 +649,21 @@ export function Sidebar() {
         ))}
       </div>
 
-      {/* ── BOTTOM USER PROFILE CARD ── tight vertical centering for name + role */}
+      {/* ── BOTTOM USER PROFILE CARD ── locked 32px height matching nav & header controls */}
       <div className="border-t-2 border-border bg-card shrink-0 p-[8px]">
         <Link
           to="/profile"
           className={cn(
-            'flex items-center h-[36px] px-[2px] w-full justify-start overflow-hidden rounded-[4px] cursor-pointer transition-colors duration-200 border',
+            'flex items-center h-[32px] px-[2px] w-full justify-start overflow-hidden rounded-[4px] cursor-pointer transition-colors duration-200 border',
             location.pathname === '/profile'
               ? 'bg-primary border-orange-800 shadow-sm'
               : 'border-transparent hover:bg-orange-50/70'
           )}
           title={`${displayName} (${roleLabel})`}
         >
-          {/* Avatar: crisp 30px square beside tightly stacked name + role */}
-          <div className="h-[30px] w-[30px] min-w-[30px] max-w-[30px] shrink-0 flex items-center justify-center">
-            <VFAvatar fallback={displayName} size="sm" className={cn('h-[30px] w-[30px] text-[11px] font-bold rounded-[4px] border', location.pathname === '/profile' ? 'bg-white text-primary border-white' : 'bg-orange-100 text-orange-900 border-orange-300')} />
+          {/* Avatar: crisp 28px square centered inside 32px control box */}
+          <div className="h-[28px] w-[28px] min-w-[28px] max-w-[28px] shrink-0 flex items-center justify-center">
+            <VFAvatar fallback={displayName} size="sm" className={cn('h-[28px] w-[28px] text-[11px] font-bold rounded-[4px] border', location.pathname === '/profile' ? 'bg-white text-primary border-white' : 'bg-orange-100 text-orange-900 border-orange-300')} />
           </div>
 
           {/* User info: fades and collapses smoothly */}
@@ -677,8 +677,8 @@ export function Sidebar() {
                 : 'ml-0 opacity-0 flex-none max-w-0 -translate-x-1 pointer-events-none'
             )}
           >
-            <p className={cn('text-xs font-bold truncate leading-[1.15] m-0', location.pathname === '/profile' ? 'text-white' : 'text-slate-950')}>{displayName}</p>
-            <p className={cn('text-[10.5px] font-semibold truncate leading-[1.15] m-0', location.pathname === '/profile' ? 'text-orange-100' : 'text-slate-700')}>{roleLabel}</p>
+            <p className={cn('text-xs font-bold truncate leading-[1.1] m-0', location.pathname === '/profile' ? 'text-white' : 'text-slate-950')}>{displayName}</p>
+            <p className={cn('text-[10.5px] font-semibold truncate leading-[1.1] m-0', location.pathname === '/profile' ? 'text-orange-100' : 'text-slate-700')}>{roleLabel}</p>
           </div>
         </Link>
       </div>

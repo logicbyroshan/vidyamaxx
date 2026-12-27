@@ -436,14 +436,14 @@ function LicenseManagement() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer>
       <VFPageToolbar>
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
           <span className="text-xs font-extrabold text-foreground">
             {subscriptionData?.plan_name || (isHindi ? 'एंटरप्राइज लाइसेंस' : 'Enterprise License')}
           </span>
-          <VFBadge variant={isActive ? 'success' : 'outline'} className="rounded-[3px] text-[10px] font-mono font-bold">
+          <VFBadge size="md" variant={isActive ? 'success' : 'outline'} className="rounded-[4px] font-mono">
             {statusLabel}
           </VFBadge>
           {remainingDays !== null && (
@@ -487,9 +487,9 @@ function LicenseManagement() {
       {/* 1. Subscription Status & Early Payment Hero Banner */}
       <VFCard
         className="bg-slate-50 border-border/90"
-        bodyClassName="p-3.5 sm:p-4 space-y-3 sm:space-y-3.5"
+        bodyClassName="p-2 space-y-2"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           <div className="flex items-start sm:items-center gap-3">
             <div className="h-10 w-10 rounded-[4px] bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 flex items-center justify-center shrink-0">
               <ShieldCheck className="h-5 w-5" />
@@ -537,20 +537,20 @@ function LicenseManagement() {
         </div>
 
         {/* Quick Subscription Metrics Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 border-t border-border/70 text-xs">
-          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-border/70 text-xs">
+          <div className="p-2 rounded-[4px] bg-white border border-border/80 space-y-0.5">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               {isHindi ? 'वार्षिक प्लान दर' : 'Annual Rate'}
             </span>
             <span className="text-xs sm:text-sm font-extrabold text-foreground font-mono">₹ 2,40,000</span>
           </div>
-          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
+          <div className="p-2 rounded-[4px] bg-white border border-border/80 space-y-0.5">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               {isHindi ? 'स्टूडेंट एनरोलमेंट कैपेसिटी' : 'Student Capacity'}
             </span>
             <span className="text-xs sm:text-sm font-extrabold text-foreground font-mono">1,248 / 2,500</span>
           </div>
-          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
+          <div className="p-2 rounded-[4px] bg-white border border-border/80 space-y-0.5">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               {isHindi ? 'डिफ़ॉल्ट पेमेंट कार्ड' : 'Default Payment'}
             </span>
@@ -558,7 +558,7 @@ function LicenseManagement() {
               {paymentBrand} •••• {paymentLast4}
             </span>
           </div>
-          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
+          <div className="p-2 rounded-[4px] bg-white border border-border/80 space-y-0.5">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               {isHindi ? 'ऑटो-डेबिट स्थिति' : 'Auto-Debit'}
             </span>
@@ -570,7 +570,7 @@ function LicenseManagement() {
       </VFCard>
 
       {/* 2. License Key & Corporate Payment Method (2-Col Grid) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
         {/* License activation */}
         <VFCard
           title={
@@ -585,9 +585,9 @@ function LicenseManagement() {
               : 'Activating a license enables the modules included in its plan.'
           }
           className="bg-slate-50 border-border/90"
-          bodyClassName="p-3 sm:p-3.5 space-y-3"
+          bodyClassName="p-2 space-y-2"
         >
-          <div className="p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-2 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="min-w-0">
               <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
                 {isHindi ? 'लाइसेंस का उपसर्ग' : 'License prefix'}
@@ -619,9 +619,9 @@ function LicenseManagement() {
           }
           description={isHindi ? 'सक्रिय कॉर्पोरेट कार्ड और बिलिंग संपर्क' : 'Active corporate payment method and billing details'}
           className="bg-slate-50 border-border/90"
-          bodyClassName="p-3 sm:p-3.5 space-y-3"
+          bodyClassName="p-2 space-y-2"
         >
-          <div className="p-3 rounded-[4px] bg-white border border-border flex items-center justify-between gap-3">
+          <div className="p-2 rounded-[4px] bg-white border border-border flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <div className="h-8 w-11 rounded-[4px] bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-[10px] font-black text-slate-900 font-mono shrink-0 shadow-xs">
                 {paymentBrand.slice(0, 4)}
@@ -667,12 +667,12 @@ function LicenseManagement() {
               : 'Mark any Platform Admin email as School Admin too so they see all modules of both Platform Admin and School Admin.'
           }
           className="bg-slate-50 border-border/90"
-          bodyClassName="p-3 sm:p-3.5 space-y-2.5"
+          bodyClassName="p-2 space-y-2"
         >
           {dualAdminData.platform_admins.map((admin) => (
             <div
               key={admin.user_id}
-              className="p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="p-2 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">

@@ -541,63 +541,75 @@ export interface VFSwitchProps extends Omit<React.InputHTMLAttributes<HTMLInputE
 }
 
 export const VFSwitch = React.forwardRef<HTMLInputElement, VFSwitchProps>(
-  ({ className, label, description, error, id, checked, onChange, ...props }, ref) => {
+  ({ className, label, description, error, id, checked, onChange, disabled, ...props }, ref) => {
     const generatedId = React.useId();
     const switchId = id || generatedId;
+    const hasLabel = Boolean(label || description);
+
+    const toggle = () => {
+      if (disabled || !onChange) return;
+      const fakeEvent = {
+        target: {
+          checked: !checked,
+        },
+      } as React.ChangeEvent<HTMLInputElement>;
+      onChange(fakeEvent);
+    };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        const fakeEvent = {
-          target: {
-            checked: !checked
-          }
-        } as React.ChangeEvent<HTMLInputElement>;
-        if (onChange) onChange(fakeEvent);
+        toggle();
       }
     };
 
     return (
       <div className={cn("flex flex-col", className)}>
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-xs flex flex-col">
-            <label htmlFor={switchId} className="font-medium text-foreground cursor-pointer select-none">
-              {label}
-            </label>
-            {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
-          </div>
-          <div className="relative inline-flex items-center">
+        <div className={cn("flex items-center justify-between", hasLabel && "gap-2")}>
+          {hasLabel && (
+            <div className="text-xs flex flex-col">
+              {label && (
+                <label
+                  htmlFor={switchId}
+                  className={cn(
+                    "font-medium text-foreground select-none",
+                    disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                  )}
+                >
+                  {label}
+                </label>
+              )}
+              {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
+            </div>
+          )}
+          <div className="relative inline-flex items-center shrink-0">
             <input
               id={switchId}
               type="checkbox"
               ref={ref}
               checked={checked}
+              disabled={disabled}
               onChange={onChange}
               className="sr-only"
               {...props}
             />
             <div
-              onClick={() => {
-                const fakeEvent = {
-                  target: {
-                    checked: !checked
-                  }
-                } as React.ChangeEvent<HTMLInputElement>;
-                if (onChange) onChange(fakeEvent);
-              }}
+              onClick={toggle}
               onKeyDown={handleKeyDown}
-              tabIndex={0}
+              tabIndex={disabled ? -1 : 0}
               role="switch"
               aria-checked={checked}
+              aria-disabled={disabled}
               className={cn(
-                "w-8 h-[18px] bg-muted rounded-full transition-colors cursor-pointer relative border border-border/70 outline-none",
-                checked && "bg-primary border-primary",
+                "w-8 h-[18px] bg-slate-200 rounded-[4px] transition-colors relative border border-slate-400 outline-none",
+                disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer",
+                checked && "bg-primary border-orange-800",
                 error && "border-destructive"
               )}
             >
               <div
                 className={cn(
-                  "w-3 h-3 bg-white rounded-full absolute top-[2px] left-[2px] shadow-xs transition-transform duration-150",
+                  "w-3 h-3 bg-white rounded-[2px] absolute top-[2px] left-[2px] shadow-xs transition-transform duration-150",
                   checked && "translate-x-3.5 bg-primary-foreground"
                 )}
               />
