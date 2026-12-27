@@ -270,7 +270,7 @@ function StatisticsPage() {
             <h1 className="text-sm font-bold text-foreground tracking-tight truncate">
               {t('page.statistics')}
             </h1>
-            <VFBadge variant="outline" className="rounded-[4px] font-mono text-[10px]">
+            <VFBadge size="md" variant="outline" className="rounded-[4px] font-mono">
               {isHindi ? `सत्र ${activeSession}` : `Session ${activeSession}`}
             </VFBadge>
           </div>

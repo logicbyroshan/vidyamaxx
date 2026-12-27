@@ -256,9 +256,13 @@ class InstitutionalStatisticsView(APIView):
         inv_qs = StudentFeeInvoice.objects.for_school(school.id).for_branch(branch_id)
         adm_qs_base = AdmissionApplication.objects.for_school(school.id).for_branch(branch_id)
         if session_label:
-            session_obj = AcademicSession.objects.for_school(school.id).filter(name=session_label).first()
+            session_obj = (
+                AcademicSession.objects.for_school(school.id)
+                .filter(Q(code__iexact=session_label) | Q(name__iexact=session_label))
+                .first()
+            )
             if session_obj:
-                marks_qs = marks_qs.filter(cycle__academic_session=session_obj)
+                marks_qs = marks_qs.filter(examination__academic_session=session_obj)
                 att_qs = att_qs.filter(academic_session=session_obj)
                 inv_qs = inv_qs.filter(academic_session=session_obj)
                 adm_qs_base = adm_qs_base.filter(academic_session=session_obj)
