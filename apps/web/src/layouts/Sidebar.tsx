@@ -187,6 +187,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'adm-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/admissions', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'admissions' },
           { id: 'adm-enroll', labelEn: 'Enroll Student', labelHi: 'छात्र नामांकन', route: '/admissions', search: { view: 'applications' }, icon: UserPlus, moduleId: 'admissions' },
           { id: 'adm-enquiries', labelEn: 'Enquiries', labelHi: 'पूछताछ', route: '/admissions', search: { view: 'enquiries' }, icon: PhoneCall, moduleId: 'enquiries' },
+          { id: 'adm-configure', labelEn: 'Configure Form', labelHi: 'फ़ॉर्म फ़ील्ड्स', route: '/admissions', search: { view: 'configure' }, icon: SlidersHorizontal, moduleId: 'admissions' },
           { id: 'adm-designer', labelEn: 'Form Designer', labelHi: 'फ़ॉर्म डिज़ाइन', route: '/admissions', search: { view: 'designer' }, icon: ListPlus, moduleId: 'admissions' },
           { id: 'adm-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/admissions', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'admissions' },
         ],

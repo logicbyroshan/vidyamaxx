@@ -197,7 +197,7 @@ function toPipelineColumn(stage?: string): PipelineColumn | 'rejected' {
   return 'pending';
 }
 
-export type AdmissionsViewMode = 'overview' | 'applications' | 'enquiries' | 'designer' | 'reports';
+export type AdmissionsViewMode = 'overview' | 'applications' | 'enquiries' | 'configure' | 'designer' | 'reports';
 
 export default function Admissions({ mode = 'applications' }: { mode?: AdmissionsViewMode } = {}) {
   const membership = useGlobalStore((s) => s.activeMembership);
@@ -240,6 +240,9 @@ function AdmissionsWorkspace({
   const [viewMode, setViewMode] = useState<'pipeline' | 'designer'>(
     mode === 'designer' ? 'designer' : 'pipeline'
   );
+  useEffect(() => {
+    setViewMode(mode === 'designer' ? 'designer' : 'pipeline');
+  }, [mode]);
   const [appStageFilter, setAppStageFilter] = useState<'all' | PipelineColumn>('all');
   const [draggedEnquiryId, setDraggedEnquiryId] = useState<string | null>(null);
   const [dragOverEnquiryStage, setDragOverEnquiryStage] = useState<EnquiryStage | null>(null);
@@ -1060,6 +1063,56 @@ function AdmissionsWorkspace({
         />
       ) : mode === 'reports' && viewMode !== 'designer' ? (
         <AdmissionsReportsView applications={apps} enquiries={enquiries} />
+      ) : mode === 'configure' && viewMode !== 'designer' ? (
+        <>
+          <VFPageToolbar>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-foreground truncate">
+                {t('Configure Admission Form Fields', 'प्रवेश फ़ॉर्म फ़ील्ड्स सेट करें')}
+              </h2>
+              <p className="text-[11px] text-muted-foreground truncate">
+                {t(
+                  'Every enabled field, custom field, and required document here is automatically reused inside Form Designer and the Admission Form.',
+                  'यहाँ सक्रिय हर फ़ील्ड, कस्टम फ़ील्ड और दस्तावेज़ स्वतः फ़ॉर्म डिज़ाइनर और प्रवेश फ़ॉर्म में उपलब्ध रहेंगे।',
+                )}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-[4px]"
+                onClick={() => {
+                  resetFormConfig();
+                  resetDocConfig();
+                }}
+              >
+                {t('Reset Defaults', 'डिफ़ॉल्ट रीसेट')}
+              </VFButton>
+              <VFButton
+                size="sm"
+                className="h-8 rounded-[4px] font-bold"
+                leftIcon={<LayoutTemplate className="h-3.5 w-3.5" />}
+                onClick={() =>
+                  navigate({ to: '/admissions', search: { view: 'designer' } as never })
+                }
+              >
+                {t('Open Form Designer', 'फ़ॉर्म डिज़ाइनर खोलें')}
+              </VFButton>
+            </div>
+          </VFPageToolbar>
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+            <div className="rounded-[4px] border border-border bg-white p-3">
+              <AdmissionsFieldConfigBody
+                config={formConfig}
+                onSave={setFormConfig}
+                documents={docConfig}
+                onSaveDocuments={setDocConfig}
+                initialTarget="application"
+              />
+            </div>
+          </div>
+        </>
       ) : viewMode === 'designer' ? (
         <AdmissionFormDesigner
           schoolName={schoolName}
