@@ -18,6 +18,18 @@
     --ui-line-height: 1.48;
     --ui-letter-spacing: 0.005em;
 
+    /* ─── 4px/8px SaaS Spacing, Radius & Motion Tokens ───────────── */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --radius-outer: 4px;
+    --radius-inner: 2px;
+    --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+    --duration-fast: 150ms;
+    --duration-normal: 220ms;
+
     --background: 0 0% 100%;
     --foreground: 222 65% 5%;
     --card: 0 0% 100%;
@@ -299,4 +311,14 @@
 [class~="text-[11px]"],
 [class~="text-[11.5px]"] {
   font-size: clamp(12px, 0.75rem + 0.04vw, 13px);
+}
+
+/* Enterprise Accessibility: respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

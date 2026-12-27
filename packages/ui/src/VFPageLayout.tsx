@@ -14,7 +14,7 @@ export function VFPage({ className, ...props }: React.HTMLAttributes<HTMLDivElem
 export function VFPageContainer({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("w-full max-w-[2000px] min-w-0 h-full min-h-0 mx-auto flex-1 flex flex-col overflow-y-auto no-scrollbar p-2.5 bg-background animate-fade-in space-y-2", className)}
+      className={cn("w-full max-w-[2000px] min-w-0 h-full min-h-0 mx-auto flex-1 flex flex-col overflow-y-auto no-scrollbar p-2 sm:p-3 bg-background animate-fade-in space-y-2 sm:space-y-3", className)}
       {...props}
     />
   );
@@ -25,7 +25,7 @@ export function VFPageToolbar({ className, ...props }: React.HTMLAttributes<HTML
   return (
     <div
       className={cn(
-        "p-2.5 rounded-[4px] bg-card border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0 shadow-[0_2px_6px_rgba(15,23,42,0.08)]",
+        "p-2 sm:p-3 rounded-[4px] bg-card border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0 shadow-[0_2px_6px_rgba(15,23,42,0.08)]",
         className
       )}
       {...props}
@@ -103,7 +103,7 @@ export function VFSection({
           {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
         </div>
       )}
-      <div className="space-y-4">{children}</div>
+      <div className="space-y-2">{children}</div>
     </section>
   );
 }

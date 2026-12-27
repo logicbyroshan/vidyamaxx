@@ -348,7 +348,7 @@ export function VFDataTable<T extends Record<string, any>>({
                     Columns ({activeColumns.length}/{columns.length})
                   </VFButton>
                   {showColumnDropdown && (
-                    <div className="absolute right-0 mt-1.5 w-56 max-h-72 overflow-y-auto no-scrollbar bg-popover text-popover-foreground border border-border rounded-[4px] shadow-xl z-30 p-1.5 space-y-0.5 animate-scale-in">
+                    <div className="absolute right-0 mt-1.5 w-56 max-h-72 overflow-y-auto no-scrollbar bg-popover text-popover-foreground border border-border rounded-[4px] shadow-xl z-30 p-1 space-y-0.5 animate-scale-in">
                       <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider px-2 py-1 select-none">
                         Visible Columns
                       </span>
@@ -358,7 +358,7 @@ export function VFDataTable<T extends Record<string, any>>({
                         return (
                           <label
                             key={key}
-                            className="flex items-center gap-2 px-2 py-1.5 hover:bg-muted rounded-[3px] text-xs text-popover-foreground cursor-pointer select-none font-medium transition-colors"
+                            className="flex items-center gap-2 px-2 py-1.5 hover:bg-muted rounded-[2px] text-xs text-popover-foreground cursor-pointer select-none font-medium transition-colors duration-150"
                           >
                             <input
                               type="checkbox"

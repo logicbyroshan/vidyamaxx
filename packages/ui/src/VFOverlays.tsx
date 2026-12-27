@@ -47,10 +47,10 @@ export function VFDialog({
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 pointer-events-none">
               <DialogPrimitive.Content asChild>
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.95, y: 4 }}
+                  initial={{ opacity: 0, scale: 0.97, y: 4 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: 4 }}
-                  transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                  exit={{ opacity: 0, scale: 0.97, y: 4 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                   className={cn(
                     "pointer-events-auto w-full max-w-lg bg-card border border-border rounded-[4px] shadow-2xl overflow-hidden flex flex-col max-h-[88vh] outline-none",
                     className
@@ -58,7 +58,7 @@ export function VFDialog({
                 >
                   {/* Header */}
                   {!hideHeader && (title || description) && (
-                    <div className="flex items-start justify-between p-4 border-b border-border bg-slate-100">
+                    <div className="flex items-start justify-between p-3 sm:p-4 border-b border-border bg-slate-100">
                       <div className="space-y-0.5">
                         {title && (
                           <DialogPrimitive.Title className="text-sm font-black text-foreground leading-tight tracking-tight">
@@ -86,13 +86,13 @@ export function VFDialog({
                   )}
 
                   {/* Content */}
-                  <div className="flex-1 overflow-y-auto p-5 text-sm text-foreground leading-relaxed space-y-3">
+                  <div className="flex-1 overflow-y-auto p-3 sm:p-4 text-sm text-foreground leading-relaxed space-y-3 min-w-0">
                     {children}
                   </div>
 
                   {/* Footer */}
                   {footerActions && (
-                    <div className="flex items-center justify-end gap-2 p-4 border-t border-border bg-slate-100">
+                    <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-border bg-slate-100">
                       {footerActions}
                     </div>
                   )}

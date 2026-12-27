@@ -59,7 +59,7 @@ export function VFStatCard({
   return (
     <div
       className={cn(
-        "rounded-[4px] border px-3 py-2 min-h-[66px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-colors duration-150 group min-w-0 shadow-[0_2px_6px_rgba(15,23,42,0.14)]",
+        "rounded-[4px] border px-3 py-2 min-h-[66px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-[border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group min-w-0 shadow-[0_2px_6px_rgba(15,23,42,0.14)] hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(15,23,42,0.14)]",
         cardSurface,
         className
       )}
@@ -85,7 +85,7 @@ export function VFStatCard({
         {icon && (
           <div
             className={cn(
-              "h-8 w-8 rounded-[4px] flex items-center justify-center shrink-0 [&>svg]:h-4 [&>svg]:w-4",
+              "h-8 w-8 rounded-[4px] flex items-center justify-center shrink-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 [&>svg]:h-4 [&>svg]:w-4",
               iconAccent
             )}
           >
