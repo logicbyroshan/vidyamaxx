@@ -10,7 +10,6 @@ import {
   Wallet,
   ClipboardCheck,
   Megaphone,
-  MessageSquare,
   Award,
   Plug,
   Banknote,
@@ -219,7 +218,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     labelKey: 'navGroup.communication',
     items: [
       { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone },
-      { id: 'messages', labelKey: 'nav.messages', route: '/messages', icon: MessageSquare },
       { id: 'tasks', labelKey: 'nav.tasks', route: '/tasks', icon: ListChecks },
       { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
     ],
