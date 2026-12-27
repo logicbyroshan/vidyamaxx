@@ -5,7 +5,6 @@ import {
   StaffReportsView,
   StaffRoleAccessView,
 } from '../components/staff/StaffSubViews';
-import JSZip from 'jszip';
 import {
   VFPageContainer,
   VFDataTable,
@@ -35,6 +34,7 @@ import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { escapeCsvCell } from '@vidyafloww/utils';
 import { escapeHtml, printHtmlViaIframe } from '../components/profile/types';
 import { mapApiStaffToRecord, type ApiStaffRow, type StaffRecord } from '../lib/personProfiles';
 import { showToast } from '../layouts/ToastContainer';
@@ -249,23 +249,25 @@ function StaffPage() {
         setExportProgressText('Generating CSV Spreadsheet...');
         const headers = ['Staff ID', 'Name', 'Designation', 'Department', 'Primary Subject', 'Weekly Load', 'Attendance', 'Status', 'Phone', 'Email', 'Joining Date', 'Salary Grade', 'Monthly Gross'];
         const csvRows = [
-          headers.join(','),
+          headers.map(escapeCsvCell).join(','),
           ...staffList.map((s) =>
             [
-              `"${s.code}"`,
-              `"${s.name}"`,
-              `"${s.designation}"`,
-              `"${s.department}"`,
-              `"${s.subject}"`,
-              `"${s.weeklyPeriods} Periods/Wk"`,
-              `"${s.attendance}"`,
-              `"${s.status}"`,
-              `"${s.phone}"`,
-              `"${s.email}"`,
-              `"${s.joinDate}"`,
-              `"${s.salaryGrade}"`,
-              `"${s.grossPay}"`,
-            ].join(',')
+              s.code,
+              s.name,
+              s.designation,
+              s.department,
+              s.subject,
+              `${s.weeklyPeriods} Periods/Wk`,
+              s.attendance,
+              s.status,
+              s.phone,
+              s.email,
+              s.joinDate,
+              s.salaryGrade,
+              s.grossPay,
+            ]
+              .map(escapeCsvCell)
+              .join(',')
           ),
         ];
 
@@ -278,10 +280,12 @@ function StaffPage() {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+        URL.revokeObjectURL(url);
       }
 
       if (exportFormat === 'bundle') {
         setExportProgressText('Building Faculty ZIP Archive Package...');
+        const { default: JSZip } = await import('jszip');
         const zip = new JSZip();
         const info = `VidyaFloww Institutional Management System\nFaculty & Staff Master Roster - Session ${activeSession}\nTotal Faculty Count: ${staffList.length}\nGenerated: ${new Date().toLocaleString()}\n`;
         zip.file('README_FACULTY_ROSTER.txt', info);
@@ -295,6 +299,7 @@ function StaffPage() {
         document.body.appendChild(zipLink);
         zipLink.click();
         document.body.removeChild(zipLink);
+        URL.revokeObjectURL(zipUrl);
       }
 
       if (exportFormat === 'pdf') {

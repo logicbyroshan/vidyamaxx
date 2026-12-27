@@ -213,6 +213,8 @@ class StudentExamMarkBulkUpsertView(APIView):
 
     @transaction.atomic
     def post(self, request):
+        from decimal import InvalidOperation
+
         membership = resolve_user_tenant_context(request, require_school=True)
         branch = getattr(request, "branch", None)
         branch_id = getattr(branch, "id", None)
@@ -220,6 +222,8 @@ class StudentExamMarkBulkUpsertView(APIView):
         entries = request.data.get("entries")
         if not cycle_id or not isinstance(entries, list) or len(entries) == 0:
             raise serializers.ValidationError("Provide `examination` and non-empty `entries` list.")
+        if len(entries) > 500:
+            raise serializers.ValidationError("A maximum of 500 mark entries can be submitted per batch.")
         cycle = get_object_or_404(
             ExaminationCycle.objects.for_school(request.school.id).for_branch(branch_id),
             id=cycle_id,
@@ -227,19 +231,41 @@ class StudentExamMarkBulkUpsertView(APIView):
         if cycle.is_marks_locked:
             raise serializers.ValidationError("Marks entry is locked for this examination cycle.")
 
+        adm_numbers = {
+            str(item.get("admission_number") or "").strip()
+            for item in entries
+            if isinstance(item, dict) and str(item.get("admission_number") or "").strip()
+        }
+        students_by_adm = {
+            s.admission_number: s
+            for s in Student.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_related("branch")
+            .filter(admission_number__in=adm_numbers)
+        }
+
         saved_count = 0
         for item in entries:
+            if not isinstance(item, dict):
+                continue
             adm_no = str(item.get("admission_number") or "").strip()
             subj_code = str(item.get("subject_code") or "").strip()
             if not adm_no or not subj_code:
                 continue
-            theory = Decimal(str(item.get("theory_marks") or "0"))
-            practical = Decimal(str(item.get("practical_marks") or "0"))
-            max_theory = Decimal(str(item.get("max_theory_marks") or "80"))
-            max_practical = Decimal(str(item.get("max_practical_marks") or "20"))
+            try:
+                theory = Decimal(str(item.get("theory_marks") if item.get("theory_marks") not in (None, "") else "0"))
+                practical = Decimal(str(item.get("practical_marks") if item.get("practical_marks") not in (None, "") else "0"))
+                max_theory = Decimal(str(item.get("max_theory_marks") if item.get("max_theory_marks") not in (None, "") else "80"))
+                max_practical = Decimal(str(item.get("max_practical_marks") if item.get("max_practical_marks") not in (None, "") else "20"))
+            except InvalidOperation:
+                raise serializers.ValidationError(f"Invalid numeric marks for {adm_no} / {subj_code}.")
+            if theory < 0 or practical < 0 or max_theory < 0 or max_practical < 0:
+                raise serializers.ValidationError(f"Marks cannot be negative for {adm_no} / {subj_code}.")
+            if theory > max_theory or practical > max_practical:
+                raise serializers.ValidationError(f"Obtained marks exceed maximum marks for {adm_no} / {subj_code}.")
             total = theory + practical
             max_total = max_theory + max_practical
-            student = Student.objects.for_school(request.school.id).filter(admission_number=adm_no).first()
+            student = students_by_adm.get(adm_no)
             StudentExamMark.objects.update_or_create(
                 examination=cycle,
                 admission_number=adm_no,

@@ -1402,7 +1402,9 @@ function StudentExamTaker({
   const editVersionRef = useRef(0);
   const autoSubmittedRef = useRef(false);
   const answersRef = useRef(answers);
-  answersRef.current = answers;
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
 
   const deadlineMs = useMemo(() => new Date(attempt.deadline).getTime(), [attempt.deadline]);
   const hasValidDeadline = !Number.isNaN(deadlineMs);

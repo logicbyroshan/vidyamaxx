@@ -207,6 +207,7 @@ const metaEnv = (import.meta as unknown as { env?: Record<string, string | boole
 
 export const apiClient = createApiClient({
   baseURL:
-    (typeof metaEnv?.VITE_API_URL === 'string' ? metaEnv.VITE_API_URL : undefined) ??
-    (metaEnv?.DEV ? '/api/v1' : 'http://localhost:8000/api/v1'),
+    (typeof metaEnv?.VITE_API_URL === 'string' && metaEnv.VITE_API_URL.trim()
+      ? metaEnv.VITE_API_URL.trim()
+      : '/api/v1'),
 });

@@ -188,6 +188,7 @@ export function AppShell() {
   } = useGlobalStore();
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = React.useState(false);
+  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = React.useState<number>(5);
   const mainRef = React.useRef<HTMLElement | null>(null);
   const hasHydratedTenantRef = React.useRef(false);
   const [viewportWidth, setViewportWidth] = React.useState(() =>
@@ -343,8 +344,6 @@ export function AppShell() {
     updateSchoolProfile,
     navigate,
   ]);
-
-  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = React.useState<number>(5);
 
   // Enforce 5-minute default idle auto-logout (respects school SecurityPolicy.session_timeout_minutes)
   React.useEffect(() => {

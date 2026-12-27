@@ -506,12 +506,14 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
       'Aarav Sharma,ADM-2026-101,10,A,01,Term 1 Examination,Science,71,80,18,20,94.5,Very good progress\n' +
       'Ananya Verma,ADM-2026-102,10,A,02,Term 1 Examination,Mathematics,68,80,17,20,92.0,Consistent work\n';
     const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = 'report_cards_sample.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const updateSubject = (id: string, patch: Partial<SubjectMarkRow>) =>

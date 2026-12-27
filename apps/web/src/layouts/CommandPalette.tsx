@@ -98,7 +98,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
               id: `stu-${s.id}`,
               label: `${s.full_name} (${s.admission_number})`,
               sublabel: `Class ${s.class_section_label || '—'} · Guardian: ${s.primary_guardian_name || '—'}`,
-              route: '/students',
+              route: `/students/${encodeURIComponent(String(s.id))}`,
               type: 'Student',
             });
           }
@@ -110,7 +110,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
               id: `staff-${st.id}`,
               label: `${st.full_name} (${st.employee_code})`,
               sublabel: `${st.designation_title || 'Staff'} · ${st.department_name || 'General'}`,
-              route: '/teachers',
+              route: `/teachers/${encodeURIComponent(String(st.id))}`,
               type: 'Faculty',
             });
           }

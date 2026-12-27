@@ -46,6 +46,8 @@ class ScopedTasks(generics.GenericAPIView):
     serializer_class = TaskSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False) or not hasattr(self.request, "school"):
+            return PersonalTask.objects.none()
         return PersonalTask.objects.filter(
             school=self.request.school, branch=self.request.branch, owner=self.request.membership,
         )

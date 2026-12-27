@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
-import JSZip from 'jszip';
 import {
   VFBadge,
   VFButton,
@@ -416,6 +415,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     if (rows.length === 0) return;
     setZipBusy(true);
     try {
+      const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
       for (const cert of rows.slice(0, 60)) {
         const dataUrl = await renderCertificateToPngDataUrl(
@@ -463,12 +463,14 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const downloadSampleCsv = () => {
     const csv = 'name,code,class\nAarav Sharma,ADM-2026-101,Class 10-A\nPriya Verma,ADM-2026-102,Class 10-A\n';
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const dl = document.createElement('a');
-    dl.href = URL.createObjectURL(blob);
+    dl.href = url;
     dl.download = 'certificate_recipients_sample.csv';
     document.body.appendChild(dl);
     dl.click();
     document.body.removeChild(dl);
+    URL.revokeObjectURL(url);
   };
 
   const filteredIssued = React.useMemo(() => {

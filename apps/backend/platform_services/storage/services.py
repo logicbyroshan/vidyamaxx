@@ -401,13 +401,11 @@ def release_quarantined_file(*, stored_file: StoredFile, actor_user_id: Optional
         )
 
     if scan_result.scan_status != StoredFile.ScanStatus.CLEAN:
-        stored_file.scan_status = StoredFile.ScanStatus.PENDING
-        stored_file.scanned_at = None
         stored_file.scan_engine = scan_result.scan_engine[:60]
         stored_file.quarantine_reason = scan_result.reason[:255]
-        stored_file.save(update_fields=["scan_status", "scanned_at", "scan_engine", "quarantine_reason", "updated_at"])
+        stored_file.save(update_fields=["scan_engine", "quarantine_reason", "updated_at"])
         raise VidyaFlowError(
-            message="Security scanner unavailable; quarantined file cannot be released.",
+            message="Security scanner unavailable; quarantined file remains quarantined and cannot be released.",
             code="FILE_NOT_SCANNED",
             status_code=status.HTTP_409_CONFLICT,
         )

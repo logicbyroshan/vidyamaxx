@@ -158,7 +158,7 @@ function ProgressRing({
 }
 
 function StatisticsPage() {
-  const { activeSession } = useGlobalStore();
+  const { authStatus, activeSession } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const [stats, setStats] = useState<StatisticsPayload | null>(null);
@@ -171,7 +171,8 @@ function StatisticsPage() {
   }, [t]);
 
   useEffect(() => {
-    let cancelled = false;
+    if (authStatus !== 'authenticated') return;
+    const ctrl = new AbortController();
     setIsLoading(true);
     setLoadError(null);
     setStats(null);
@@ -179,30 +180,31 @@ function StatisticsPage() {
     apiClient
       .get(API_ENDPOINTS.ANALYTICS.STATISTICS, {
         params: { session: activeSession },
+        signal: ctrl.signal,
       })
       .then((res) => {
-        if (cancelled) return;
+        if (ctrl.signal.aborted) return;
         const d = res.data?.data ?? res.data;
         setStats(d && typeof d === 'object' ? (d as StatisticsPayload) : {});
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (ctrl.signal.aborted) return;
+        const status = (err as { status?: number } | null)?.status;
+        if (status === 401) return;
         const msg =
           err instanceof Error && err.message
             ? err.message
-            : isHindi
-              ? 'संस्थान के आँकड़े लोड करने में समस्या आई।'
-              : 'Unable to load institutional statistics.';
+            : 'Unable to load institutional statistics.';
         setLoadError(msg);
       })
       .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        if (!ctrl.signal.aborted) setIsLoading(false);
       });
 
     return () => {
-      cancelled = true;
+      ctrl.abort();
     };
-  }, [activeSession, refreshToken, isHindi]);
+  }, [authStatus, activeSession, refreshToken]);
 
   const handleRefresh = useCallback(() => {
     setRefreshToken((prev) => prev + 1);

@@ -272,6 +272,9 @@ function FinanceWorkspace({
 
   const [localView, setLocalView] = useState<FeeView>('overview');
   const activeView: FeeView = controlledView ?? localView;
+  const [search, setSearch] = useState('');
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const navigateFeeView = (view: FeeView) => {
     setSearch('');
@@ -283,8 +286,6 @@ function FinanceWorkspace({
       setLocalView(view);
     }
   };
-
-  const [search, setSearch] = useState('');
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<string>('ALL');
   const [refundStatusFilter, setRefundStatusFilter] = useState<'ALL' | 'ISSUED' | 'REVERSED'>('ALL');
   const [includeArchivedStructures, setIncludeArchivedStructures] = useState(false);
@@ -346,8 +347,6 @@ function FinanceWorkspace({
   // Confirmation & feedback
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
 
   useEffect(() => {

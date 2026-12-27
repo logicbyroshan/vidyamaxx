@@ -14,10 +14,11 @@ interface SchoolModuleSettings {
 }
 
 export function useSchoolModuleSettings(scopeId: string, platformControl = false) {
+  const authStatus = useGlobalStore((state) => state.authStatus);
   const active = useGlobalStore((state) => state.activeMembership);
   return useQuery({
     queryKey: ['school-module-settings', active?.id, scopeId, platformControl],
-    enabled: Boolean(active && scopeId !== 'platform'),
+    enabled: authStatus === 'authenticated' && Boolean(active && scopeId !== 'platform'),
     queryFn: async ({ signal }) => (
       await apiClient.get<SchoolModuleSettings>(platformControl ? `${platformModuleSchoolsPath}${scopeId}/` : schoolModuleSettingsPath, {
         signal,

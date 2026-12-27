@@ -97,14 +97,14 @@ export function StaffIdCardPanel({
   const matrixCells = React.useMemo(() => buildMatrixCells(`${empCode}|${school}`), [empCode, school]);
 
   const barcodeLayout = React.useMemo(() => {
-    let x = 0;
-    const rects = barcodeBars.map((w, idx) => {
-      const width = w * 2.2;
-      const item = { x, width, draw: idx % 2 === 0, key: `${idx}-${x}` };
-      x += width + 1.5;
-      return item;
-    });
-    return { rects, totalWidth: Math.max(x, 1) };
+    let cursor = 0;
+    const rects: Array<{ x: number; width: number; draw: boolean; key: string }> = [];
+    for (let idx = 0; idx < barcodeBars.length; idx += 1) {
+      const width = barcodeBars[idx] * 2.2;
+      rects.push({ x: cursor, width, draw: idx % 2 === 0, key: `${idx}-${cursor}` });
+      cursor += width + 1.5;
+    }
+    return { rects, totalWidth: Math.max(cursor, 1) };
   }, [barcodeBars]);
 
   const handlePrint = () => {

@@ -11,7 +11,6 @@ import { AccessDelegationDrawer } from '../components/permissions/AccessDelegati
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeHtml } from '@vidyafloww/utils';
-import JSZip from 'jszip';
 import {
   VFPageContainer,
   VFBadge,
@@ -167,10 +166,6 @@ function StudentsPage() {
       details: [{ label: isHindi ? 'फ़ील्ड' : 'Field', value: field?.label || key }],
     });
   };
-
-  // ID Card Preview Modal State
-  const [isIdCardModalOpen, setIsIdCardModalOpen] = React.useState<boolean>(false);
-  const [idCardStudent] = React.useState<any>(null);
 
   // Export Modal State
   const [isExportModalOpen, setIsExportModalOpen] = React.useState<boolean>(false);
@@ -431,6 +426,7 @@ function StudentsPage() {
         URL.revokeObjectURL(url);
       } else if (exportFormat === 'zip') {
         setExportProgressText(`Packaging ${targetList.length} student photos in 19.5:25 ratio...`);
+        const { default: JSZip } = await import('jszip');
         const zip = new JSZip();
         const photosFolder = zip.folder(`student_photos_${activeSession.replace(/[^a-zA-Z0-9]/g, '_')}`);
 
@@ -454,6 +450,7 @@ function StudentsPage() {
         URL.revokeObjectURL(url);
       } else if (exportFormat === 'bundle') {
         setExportProgressText(`Building complete package (Excel Roster + ${targetList.length} Photos in 19.5:25 ratio)...`);
+        const { default: JSZip } = await import('jszip');
         const zip = new JSZip();
 
         const xlsxBlob = generateXlsxSpreadsheet(targetList);
@@ -840,113 +837,6 @@ function StudentsPage() {
               <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[10px] text-muted-foreground">
                 <span>Verified by Institutional Registrar</span>
                 <span className="font-serif italic font-bold text-foreground">Principal Seal & Signature</span>
-              </div>
-            </div>
-          </div>
-        )}
-      </VFDrawer>
-
-      <VFDrawer
-        isOpen={isIdCardModalOpen}
-        onClose={() => setIsIdCardModalOpen(false)}
-        title={isHindi ? 'छात्र पहचान पत्र (CR-80 मानक)' : 'Student Identity Card (CR-80 Standard)'}
-        description={
-          isHindi
-            ? '85.6mm × 54mm पहचान पत्र कार्ड 19.5:25 पोर्ट्रेट के साथ'
-            : 'Standard 85.6mm × 54mm physical card badge with 19.5:25 biometric portrait'
-        }
-        className="max-w-lg"
-        bodyClassName="p-4 sm:p-5 space-y-3"
-        footerActions={
-          <>
-            <VFButton
-              variant="outline"
-              size="sm"
-              onClick={() => setIsIdCardModalOpen(false)}
-            >
-              {isHindi ? 'बंद करें' : 'Close'}
-            </VFButton>
-            <VFButton
-              size="sm"
-              leftIcon={<Printer className="h-4 w-4" />}
-              onClick={() => {
-                if (idCardStudent) {
-                  printHtmlViaIframe(
-                    `<div style="font-family:sans-serif;width:320px;border:1px solid #333;padding:16px"><h3>${escapeHtml(idCardStudent.name)}</h3><p>${escapeHtml(idCardStudent.admNo)} · ${escapeHtml(idCardStudent.class)} (${escapeHtml(idCardStudent.section)})</p><p>Session: ${escapeHtml(activeSession)}</p></div>`,
-                    `ID Card - ${idCardStudent.name}`,
-                  );
-                }
-                addNotification({
-                  title: isHindi ? 'आईडी कार्ड प्रिंट कतार में' : 'ID Card Print Queued',
-                  description: isHindi
-                    ? `${idCardStudent?.name} के CR-80 कार्ड के लिए प्रिंट संवाद खोला गया।`
-                    : `Opened print dialog for ${idCardStudent?.name}'s CR-80 badge.`,
-                  type: 'success',
-                });
-                setIsIdCardModalOpen(false);
-              }}
-            >
-              {isHindi ? 'कार्ड प्रिंट करें (85×54mm)' : 'Print Card (85×54mm)'}
-            </VFButton>
-          </>
-        }
-      >
-        {idCardStudent && (
-          <div className="p-2 flex flex-col items-center justify-center space-y-3">
-            <div
-              className="w-full max-w-[425px] rounded-md border border-border/80 bg-gradient-to-br from-card via-card to-muted/40 shadow-xl p-4 flex flex-col justify-between relative overflow-hidden"
-              style={{ aspectRatio: '85 / 54' }}
-            >
-              <div className="flex items-center justify-between border-b border-border/60 pb-1.5">
-                <div>
-                  <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
-                    VIDYAFLOWW INTERNATIONAL ACADEMY
-                  </h4>
-                  <p className="text-[9px] text-muted-foreground">CBSE Affiliated · AY {activeSession}</p>
-                </div>
-                <span className="text-[9px] font-mono font-bold text-muted-foreground border border-border px-1 rounded">
-                  85 × 54 mm
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3.5 py-1.5">
-                <VFPersonPhoto
-                  src={idCardStudent.avatarUrl}
-                  name={idCardStudent.name}
-                  size="md"
-                  className="w-[72px] h-[92px]"
-                />
-
-                <div className="flex-1 min-w-0 space-y-0.5 text-xs">
-                  <h4 className="font-bold text-foreground text-sm truncate">{idCardStudent.name}</h4>
-                  <p className="font-mono text-[11px] text-muted-foreground font-semibold">{idCardStudent.admNo}</p>
-                  <p className="text-muted-foreground text-[11px]">
-                    {idCardStudent.class} (Sec {idCardStudent.section}) · Roll #{idCardStudent.roll}
-                  </p>
-                  <div className="flex items-center gap-2 pt-0.5 text-[10px] text-muted-foreground">
-                    <span>Blood: <strong>{idCardStudent.bloodGroup || 'B+'}</strong></span>
-                    <span>•</span>
-                    <span>{idCardStudent.house}</span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground font-mono truncate">
-                    Emergency: {idCardStudent.phone}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between border-t border-border/60 pt-1 text-[9px] font-mono text-muted-foreground">
-                <div className="flex items-center gap-0.5 h-3.5 opacity-70">
-                  <div className="h-full w-0.5 bg-foreground" />
-                  <div className="h-full w-1 bg-foreground" />
-                  <div className="h-full w-0.5 bg-foreground" />
-                  <div className="h-full w-1.5 bg-foreground" />
-                  <div className="h-full w-0.5 bg-foreground" />
-                  <div className="h-full w-2 bg-foreground" />
-                  <div className="h-full w-0.5 bg-foreground" />
-                  <div className="h-full w-1 bg-foreground" />
-                </div>
-                <span>*{idCardStudent.admNo}*</span>
-                <span className="text-emerald-700 font-bold">{idCardStudent.idCardStatus || 'Active'}</span>
               </div>
             </div>
           </div>

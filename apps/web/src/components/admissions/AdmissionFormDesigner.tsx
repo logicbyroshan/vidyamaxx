@@ -217,7 +217,7 @@ export function buildAdmissionFormPrintHtml({
       </div>`
     : '';
 
-  let pagesHtml = '';
+  let pagesHtml: string;
   if (design.pageMode === '1') {
     const sections = PRINT_SECTION_DEFS.map((s, idx) => renderSection(s, idx + 1)).join('');
     pagesHtml = `

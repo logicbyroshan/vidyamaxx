@@ -79,6 +79,24 @@ interface StudentFeeInvoiceRow {
   status?: string;
 }
 
+interface ProfileInfoTileProps {
+  label: string;
+  value?: string | number | null;
+  mono?: boolean;
+  className?: string;
+}
+
+function InfoTile({ label, value, mono = false, className = '' }: ProfileInfoTileProps) {
+  return (
+    <div className={cn('px-3 py-2 rounded-[4px] border border-slate-300 bg-slate-50/90 space-y-0.5 min-w-0', className)}>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{label}</p>
+      <p className={cn('text-xs font-bold text-slate-950 truncate', mono && 'font-mono')}>
+        {value !== undefined && value !== null && String(value).trim() !== '' ? value : '—'}
+      </p>
+    </div>
+  );
+}
+
 export const Route = createFileRoute('/students_/$studentId')({
   component: StudentProfilePage,
 });
@@ -642,6 +660,65 @@ function StudentProfilePage() {
     }
   };
 
+  const activeAdmNo = activeStudent?.admNo?.trim() || '';
+  React.useEffect(() => {
+    if (isTeacher || !activeAdmNo) return;
+    let cancelled = false;
+    setInvoicesLoading(true);
+    setInvoicesError(null);
+    apiClient
+      .get('/finance/invoices/', { params: { admission_number: activeAdmNo } })
+      .then((res) => {
+        if (!cancelled) {
+          setStudentInvoices(extractApiList<StudentFeeInvoiceRow>(res));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setStudentInvoices([]);
+          setInvoicesError(
+            err instanceof Error
+              ? err.message
+              : isHindi
+              ? 'शुल्क चालान लोड नहीं हो सके।'
+              : 'Could not load student fee invoices.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setInvoicesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAdmNo, isTeacher, isHindi]);
+
+  const feeSummary = React.useMemo(() => {
+    let assessed = 0;
+    let paid = 0;
+    let due = 0;
+    let relief = 0;
+    let fines = 0;
+    let hasOverdue = false;
+    for (const inv of studentInvoices) {
+      assessed += Number(inv.net_assessed_fee_inr || 0);
+      paid += Number(inv.paid_amount_inr || 0);
+      due += Number(inv.due_amount_inr || 0);
+      relief += Number(inv.scholarship_relief_inr || 0);
+      fines += Number(inv.late_fine_inr || 0);
+      if (String(inv.status || '').toLowerCase() === 'overdue') hasOverdue = true;
+    }
+    const statusLabel =
+      studentInvoices.length === 0
+        ? activeStudent?.feeStatus || '—'
+        : due <= 0
+        ? 'Cleared'
+        : hasOverdue
+        ? 'Overdue'
+        : 'Pending';
+    return { assessed, paid, due, relief, fines, statusLabel };
+  }, [studentInvoices, activeStudent?.feeStatus]);
+
   if (loading && !activeStudent) {
     return (
       <VFPageContainer className="overflow-hidden">
@@ -713,64 +790,6 @@ function StudentProfilePage() {
   const totalObtained = testRows.reduce((s, r) => s + r.score, 0);
   const totalMax = testRows.reduce((s, r) => s + r.max, 0);
   const aggPct = totalMax > 0 ? `${((totalObtained / totalMax) * 100).toFixed(1)}%` : '—';
-  const activeAdmNo = activeStudent?.admNo?.trim() || '';
-  React.useEffect(() => {
-    if (isTeacher || !activeAdmNo) return;
-    let cancelled = false;
-    setInvoicesLoading(true);
-    setInvoicesError(null);
-    apiClient
-      .get('/finance/invoices/', { params: { admission_number: activeAdmNo } })
-      .then((res) => {
-        if (!cancelled) {
-          setStudentInvoices(extractApiList<StudentFeeInvoiceRow>(res));
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setStudentInvoices([]);
-          setInvoicesError(
-            err instanceof Error
-              ? err.message
-              : isHindi
-              ? 'शुल्क चालान लोड नहीं हो सके।'
-              : 'Could not load student fee invoices.',
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setInvoicesLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeAdmNo, isTeacher, isHindi]);
-
-  const feeSummary = React.useMemo(() => {
-    let assessed = 0;
-    let paid = 0;
-    let due = 0;
-    let relief = 0;
-    let fines = 0;
-    let hasOverdue = false;
-    for (const inv of studentInvoices) {
-      assessed += Number(inv.net_assessed_fee_inr || 0);
-      paid += Number(inv.paid_amount_inr || 0);
-      due += Number(inv.due_amount_inr || 0);
-      relief += Number(inv.scholarship_relief_inr || 0);
-      fines += Number(inv.late_fine_inr || 0);
-      if (String(inv.status || '').toLowerCase() === 'overdue') hasOverdue = true;
-    }
-    const statusLabel =
-      studentInvoices.length === 0
-        ? activeStudent?.feeStatus || '—'
-        : due <= 0
-        ? 'Cleared'
-        : hasOverdue
-        ? 'Overdue'
-        : 'Pending';
-    return { assessed, paid, due, relief, fines, statusLabel };
-  }, [studentInvoices, activeStudent?.feeStatus]);
 
   const tabItems = [
     { id: 'overview', label: isHindi ? 'प्रोफ़ाइल' : 'Profile', icon: <UserCheck className="h-3.5 w-3.5" /> },
@@ -780,15 +799,6 @@ function StudentProfilePage() {
     { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText className="h-3.5 w-3.5" /> },
     { id: 'guardians', label: isHindi ? 'अभिभावक' : 'Guardians', icon: <Users className="h-3.5 w-3.5" /> },
   ];
-
-  const InfoTile = ({ label, value, mono = false, className = '' }: { label: string; value?: string | number | null; mono?: boolean; className?: string }) => (
-    <div className={cn('px-3 py-2 rounded-[4px] border border-slate-300 bg-slate-50/90 space-y-0.5 min-w-0', className)}>
-      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{label}</p>
-      <p className={cn('text-xs font-bold text-slate-950 truncate', mono && 'font-mono')}>
-        {value !== undefined && value !== null && String(value).trim() !== '' ? value : '—'}
-      </p>
-    </div>
-  );
 
   return (
     <VFPageContainer className="overflow-hidden">

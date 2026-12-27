@@ -139,7 +139,7 @@ export function StudentClassSectionView({
   const matchesClassSection = (student: BasicStudentRow, cls: AcademicClassRow, sec?: AcademicSection | null) => {
     const sCls = normClass(student.class);
     const cName = normClass(cls.name);
-    const cNum = cls.numeric_grade != null ? String(cls.numeric_grade) : '';
+    const cNum = cls.numeric_grade !== null && cls.numeric_grade !== undefined ? String(cls.numeric_grade) : '';
     const classMatches = sCls === cName || (Boolean(cNum) && (sCls === cNum || sCls.startsWith(`${cNum} `)));
     if (!classMatches) return false;
     if (sec) {

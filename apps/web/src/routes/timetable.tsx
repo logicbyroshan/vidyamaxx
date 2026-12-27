@@ -8,7 +8,6 @@ import {
   TimetableTeacherLoadView,
   type TimetableView,
 } from '../components/timetable/TimetableSubViews';
-import JSZip from 'jszip';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -45,7 +44,7 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { escapeCsvCell, escapeHtml } from '@vidyafloww/utils';
+import { escapeCsvCell, escapeHtml, printHtmlViaIframe } from '@vidyafloww/utils';
 import { showToast } from '../layouts/ToastContainer';
 
 export const Route = createFileRoute('/timetable')({
@@ -182,7 +181,7 @@ const DAY_THEMES: Record<string, { label: string; text: string; bg: string; bord
 };
 
 function TimetablePage() {
-  const { addNotification, activeSession, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
+  const { addNotification, activeSession, schoolProfile, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
   const location = useLocation();
   const navigate = useNavigate();
   const activeTimetableView: TimetableView = React.useMemo(() => {
@@ -698,9 +697,7 @@ function TimetablePage() {
         });
       } else if (exportFormat === 'pdf') {
         setExportProgressText('Compiling printable schedule view...');
-        const printWindow = window.open('', '_blank', 'noopener,noreferrer');
-        if (printWindow) {
-          printWindow.document.write(`
+        const html = `
             <!DOCTYPE html>
             <html>
               <head>
@@ -723,7 +720,7 @@ function TimetablePage() {
               </head>
               <body>
                 <div class="header">
-                  <div class="school-name">VidyaFloww Academic Timetable</div>
+                  <div class="school-name">${escapeHtml(schoolProfile.name || 'VidyaFloww')} — Academic Timetable</div>
                   <div class="sub">Official Weekly Class Timetable · Session ${escapeHtml(activeSession)}</div>
                 </div>
                 <div class="meta-row">
@@ -758,16 +755,10 @@ function TimetablePage() {
                   <div>Principal Signature: __________________</div>
                   <div>School Seal</div>
                 </div>
-                <script>
-                  window.onload = function() {
-                    window.print();
-                  };
-                </script>
               </body>
             </html>
-          `);
-          printWindow.document.close();
-        }
+          `;
+        printHtmlViaIframe(html, `Timetable - ${selectedClass}`);
         addNotification({
           title: 'Timetable Print View Ready',
           description: `Formatted printable sheet compiled for ${selectedClass}.`,
@@ -775,6 +766,7 @@ function TimetablePage() {
         });
       } else if (exportFormat === 'bundle') {
         setExportProgressText('Building ZIP archive package with JSZip...');
+        const { default: JSZip } = await import('jszip');
         const zip = new JSZip();
 
         // 1. CSV
@@ -802,7 +794,7 @@ function TimetablePage() {
 
         // 2. Schedule JSON
         zip.file(`Class_Schedule_${selectedClass.replace(/\s+/g, '_')}.json`, JSON.stringify({
-          institution: 'VidyaFloww International Academy',
+          institution: schoolProfile.name || 'VidyaFloww',
           academicSession: activeSession,
           classSection: selectedClass,
           classTeacher,

@@ -33,6 +33,7 @@ import {
   Users,
 } from 'lucide-react';
 import { getEffectiveRoles, ROLES } from '@vidyafloww/constants';
+import { escapeCsvCell, escapeHtml } from '@vidyafloww/utils';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
@@ -268,28 +269,29 @@ function LicenseManagement() {
 
   const handleDownloadInvoice = (invoiceNo: string) => {
     const target = invoicesList.find((i) => i.invoiceNo === invoiceNo);
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${invoiceNo}</title><style>body{font-family:'Anek Devanagari',system-ui,-apple-system,sans-serif;padding:32px;color:#0f172a;max-width:680px;margin:auto}h1{font-size:20px;margin:0 0 8px}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #cbd5e1;padding:10px;text-align:left;font-size:13px}th{background:#f8fafc}</style></head><body><h1>VidyaFloww Tax Invoice — ${invoiceNo}</h1><p>${schoolProfile.name}</p><table><tr><th>Billing Date</th><td>${target?.date ?? '—'}</td></tr><tr><th>Description</th><td>${target?.description ?? '—'}</td></tr><tr><th>Amount</th><td><strong>${target?.amount ?? '—'}</strong></td></tr><tr><th>Payment Method</th><td>${target?.method ?? '—'}</td></tr><tr><th>Status</th><td>${target?.status ?? '—'}</td></tr></table></body></html>`;
+    const safeInvoiceNo = escapeHtml(invoiceNo);
+    const safeFilePrefix = invoiceNo.replace(/[^A-Za-z0-9_-]/g, '_') || 'invoice';
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${safeInvoiceNo}</title><style>body{font-family:'Anek Devanagari',system-ui,-apple-system,sans-serif;padding:32px;color:#0f172a;max-width:680px;margin:auto}h1{font-size:20px;margin:0 0 8px}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #cbd5e1;padding:10px;text-align:left;font-size:13px}th{background:#f8fafc}</style></head><body><h1>VidyaFloww Tax Invoice — ${safeInvoiceNo}</h1><p>${escapeHtml(schoolProfile.name)}</p><table><tr><th>Billing Date</th><td>${escapeHtml(target?.date ?? '—')}</td></tr><tr><th>Description</th><td>${escapeHtml(target?.description ?? '—')}</td></tr><tr><th>Amount</th><td><strong>${escapeHtml(target?.amount ?? '—')}</strong></td></tr><tr><th>Payment Method</th><td>${escapeHtml(target?.method ?? '—')}</td></tr><tr><th>Status</th><td>${escapeHtml(target?.status ?? '—')}</td></tr></table></body></html>`;
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${invoiceNo}.html`;
+    a.download = `${safeFilePrefix}.html`;
     a.click();
     URL.revokeObjectURL(url);
     addNotification({
       title: 'Invoice Downloaded',
-      description: `Printable invoice ${invoiceNo}.html exported successfully.`,
+      description: `Printable invoice ${safeFilePrefix}.html exported successfully.`,
       type: 'success',
     });
   };
 
   const handleDownloadAllInvoices = () => {
     if (invoicesList.length === 0) return;
-    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csv = [
-      ['Invoice #', 'Date', 'Description', 'Amount', 'Method', 'Status'].map(esc).join(','),
+      ['Invoice #', 'Date', 'Description', 'Amount', 'Method', 'Status'].map(escapeCsvCell).join(','),
       ...invoicesList.map((inv) =>
-        [inv.invoiceNo, inv.date, inv.description, inv.amount, inv.method, inv.status].map(esc).join(',')
+        [inv.invoiceNo, inv.date, inv.description, inv.amount, inv.method, inv.status].map(escapeCsvCell).join(',')
       ),
     ].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

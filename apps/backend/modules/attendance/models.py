@@ -36,6 +36,10 @@ class StudentAttendanceRecord(TenantScopedModel):
     class Meta:
         db_table = "attendance_student_record"
         ordering = ["-attendance_date", "roll_number"]
+        indexes = [
+            models.Index(fields=["school", "attendance_date", "class_section_label"], name="idx_att_school_date_cls"),
+            models.Index(fields=["school", "student", "attendance_date"], name="idx_att_school_stu_date"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["school", "admission_number", "attendance_date"],

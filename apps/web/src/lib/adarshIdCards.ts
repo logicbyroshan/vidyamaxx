@@ -86,7 +86,8 @@ export function loadAdarshConfig(schoolId: string): AdarshPanelConfig {
 export function saveAdarshConfig(schoolId: string, cfg: AdarshPanelConfig): void {
   if (typeof window === 'undefined') return;
   try {
-    const { apiKey: _stripped, ...safeCfg } = cfg;
+    const safeCfg: Partial<AdarshPanelConfig> = { ...cfg };
+    delete safeCfg.apiKey;
     window.localStorage.setItem(configKey(schoolId), JSON.stringify(safeCfg));
   } catch {
     // Ignore storage quota errors

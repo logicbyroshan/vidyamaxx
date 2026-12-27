@@ -61,15 +61,9 @@ interface HistoricalSurvey {
   reportUrl: string;
 }
 
-const ARCHIVED_SURVEYS: HistoricalSurvey[] = [
-  { id: 'SURV-098', title: 'Term 1 Exam Readiness & Revision Feedback', audience: 'Students (Gr 9-12)', completedDate: '15 Jul 2026', totalResponses: 412, finalRating: '4.6 / 5.0', reportUrl: '#' },
-  { id: 'SURV-095', title: 'New Academic Year Bus Route Satisfaction Survey', audience: 'Parents', completedDate: '28 Apr 2026', totalResponses: 520, finalRating: '4.4 / 5.0', reportUrl: '#' },
-  { id: 'SURV-092', title: 'Curriculum NEP 2020 Skill Subjects Preference Poll', audience: 'Parents & Students', completedDate: '10 Mar 2026', totalResponses: 680, finalRating: '4.8 / 5.0', reportUrl: '#' },
-];
-
 function SurveysManagementPage() {
   const { t, lang } = useTranslation();
-  const { addNotification, hasDivisionAccess, currentUser, activeMembership } = useGlobalStore();
+  const { authStatus, addNotification, hasDivisionAccess, currentUser, activeMembership } = useGlobalStore();
   const canCreateSurvey = hasDivisionAccess('surveys_forms', 'create');
   const isHindi = lang === 'hi';
   const votedKey = `vidyafloww-survey-votes-${activeMembership?.school_id || 'default'}-${currentUser?.id || 'anon'}`;
@@ -95,9 +89,9 @@ function SurveysManagementPage() {
   const [surveys, setSurveys] = React.useState<InstitutionalSurvey[]>([]);
 
   // Sync surveys from Django backend (/api/v1/engagement/surveys/)
-  const loadSurveys = React.useCallback(async () => {
+  const loadSurveys = React.useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await apiClient.get(API_ENDPOINTS.ENGAGEMENT.SURVEYS);
+      const res = await apiClient.get(API_ENDPOINTS.ENGAGEMENT.SURVEYS, { signal });
       const rows = extractApiList<{
         id: string;
         survey_code: string;
@@ -126,15 +120,36 @@ function SurveysManagementPage() {
           keyFinding: r.key_finding || 'Active survey collecting responses.',
         }))
       );
-    } catch {
+    } catch (err) {
+      if (signal?.aborted) return;
+      const status = (err as { status?: number } | null)?.status;
+      if (status === 401) return;
       setSurveys([]);
     }
   }, []);
 
   React.useEffect(() => {
-    loadSurveys();
-  }, [loadSurveys]);
-  const [archives] = React.useState<HistoricalSurvey[]>(ARCHIVED_SURVEYS);
+    if (authStatus !== 'authenticated') return;
+    const ctrl = new AbortController();
+    void loadSurveys(ctrl.signal);
+    return () => ctrl.abort();
+  }, [authStatus, loadSurveys]);
+
+  const archives = React.useMemo<HistoricalSurvey[]>(
+    () =>
+      surveys
+        .filter((s) => s.status === 'Completed')
+        .map((s) => ({
+          id: s.id,
+          title: s.title,
+          audience: s.targetAudience,
+          completedDate: s.endDate,
+          totalResponses: s.responsesCount,
+          finalRating: s.satisfactionScore,
+          reportUrl: '#',
+        })),
+    [surveys],
+  );
   const [selectedSurvey, setSelectedSurvey] = React.useState<InstitutionalSurvey | null>(null);
   const [isNewSurveyModalOpen, setIsNewSurveyModalOpen] = React.useState(false);
 

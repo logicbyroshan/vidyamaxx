@@ -39,7 +39,7 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { escapeCsvCell, escapeHtml } from '@vidyafloww/utils';
+import { escapeCsvCell, escapeHtml, printHtmlViaIframe } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/reports')({
   component: ReportsPage,
@@ -244,7 +244,9 @@ function ReportsPage() {
   const [isSavingFiling, setIsSavingFiling] = React.useState<boolean>(false);
 
   const notifyRef = React.useRef(addNotification);
-  notifyRef.current = addNotification;
+  React.useEffect(() => {
+    notifyRef.current = addNotification;
+  }, [addNotification]);
 
   React.useEffect(() => {
     document.title = (isHindi ? 'शासकीय व वैधानिक रिपोर्ट्स' : 'Statutory & Govt. Reports') + ' – VidyaFloww';
@@ -361,16 +363,7 @@ function ReportsPage() {
 
   const handlePrintHtml = (pack: StatutoryPack) => {
     const html = generatePrintableSheet(pack, summary, activeSession);
-    const win = window.open('', '_blank', 'width=1024,height=768');
-    if (win) {
-      win.document.open();
-      win.document.write(html);
-      win.document.close();
-      win.focus();
-      setTimeout(() => win.print(), 250);
-    } else {
-      downloadBlob(html, `${pack.code.toLowerCase()}-${activeSession}.html`, 'text/html');
-    }
+    printHtmlViaIframe(html, `${pack.code} — ${pack.title}`);
   };
 
   const handleSaveFiling = async (e: React.FormEvent) => {

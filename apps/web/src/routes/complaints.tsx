@@ -87,7 +87,9 @@ function ComplaintsWorkspace() {
   const [isLoadingGrievances, setIsLoadingGrievances] = React.useState<boolean>(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const addNotificationRef = React.useRef(addNotification);
-  addNotificationRef.current = addNotification;
+  React.useEffect(() => {
+    addNotificationRef.current = addNotification;
+  }, [addNotification]);
 
   // Sync grievances from Django backend (/api/v1/engagement/complaints/)
   const loadGrievances = React.useCallback(async () => {

@@ -59,6 +59,24 @@ import {
   type StaffRecord,
 } from '../lib/personProfiles';
 
+interface StaffInfoTileProps {
+  label: string;
+  value?: string | number | null;
+  mono?: boolean;
+  className?: string;
+}
+
+function InfoTile({ label, value, mono = false, className = '' }: StaffInfoTileProps) {
+  return (
+    <div className={cn('px-3 py-2 rounded-[4px] border border-slate-300 bg-slate-50/90 space-y-0.5 min-w-0', className)}>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{label}</p>
+      <p className={cn('text-xs font-bold text-slate-950 truncate', mono && 'font-mono')}>
+        {value !== undefined && value !== null && String(value).trim() !== '' ? value : '—'}
+      </p>
+    </div>
+  );
+}
+
 export const Route = createFileRoute('/teachers_/$staffId')({
   component: StaffProfilePage,
 });
@@ -533,15 +551,6 @@ function StaffProfilePage() {
     { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText className="h-3.5 w-3.5" /> },
     { id: 'access', label: isHindi ? 'एक्सेस' : 'Access', icon: <ShieldCheck className="h-3.5 w-3.5" /> },
   ];
-
-  const InfoTile = ({ label, value, mono = false, className = '' }: { label: string; value?: string | number | null; mono?: boolean; className?: string }) => (
-    <div className={cn('px-3 py-2 rounded-[4px] border border-slate-300 bg-slate-50/90 space-y-0.5 min-w-0', className)}>
-      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{label}</p>
-      <p className={cn('text-xs font-bold text-slate-950 truncate', mono && 'font-mono')}>
-        {value !== undefined && value !== null && String(value).trim() !== '' ? value : '—'}
-      </p>
-    </div>
-  );
 
   const totalLeaveBalance = activeStaff.leaveBalance.casual + activeStaff.leaveBalance.medical + activeStaff.leaveBalance.earned;
 

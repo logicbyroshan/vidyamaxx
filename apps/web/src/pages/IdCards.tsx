@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@vidyafloww/api';
+import { isHttpsUrl } from '@vidyafloww/utils';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import {
@@ -166,10 +167,8 @@ function renderCr80PrintHtml(
 
 export default function IdCards() {
   const member = useGlobalStore((s) => s.activeMembership);
-  const schoolName =
-    member?.school_name ||
-    useGlobalStore((s) => s.schoolProfile?.name) ||
-    'VidyaFloww School';
+  const profileSchoolName = useGlobalStore((s) => s.schoolProfile?.name);
+  const schoolName = member?.school_name || profileSchoolName || 'VidyaFloww School';
   const activeSession = useGlobalStore((s) => s.activeSession) || '2026-27';
   const schoolId = member?.school_id || 'default';
 
@@ -348,19 +347,21 @@ export default function IdCards() {
       'Rohan Patel,ADP-2026-003,10,B,03,approved,\n' +
       'Meera Joshi,ADP-2026-004,10,B,04,printed,\n';
     const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+    const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = blobUrl;
     a.download = 'adarsh_pro_panel_sample.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    URL.revokeObjectURL(blobUrl);
   };
 
   const handleApiSync = async (e: React.FormEvent) => {
     e.preventDefault();
     const url = apiUrlDraft.trim();
-    if (!url) {
-      toast.error(tr('Enter your Adarsh Pro Panel API URL.', 'Adarsh Pro Panel API URL दर्ज करें।'));
+    if (!url || !isHttpsUrl(url)) {
+      toast.error(tr('Enter a valid HTTPS Adarsh Pro Panel API URL.', 'मान्य HTTPS Adarsh Pro Panel API URL दर्ज करें।'));
       return;
     }
     setSyncing(true);

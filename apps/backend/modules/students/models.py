@@ -88,6 +88,10 @@ class Student(TenantScopedModel, SoftDeleteMixin):
     class Meta:
         db_table = "students_student"
         ordering = ["admission_number"]
+        indexes = [
+            models.Index(fields=["school", "status", "current_grade_class", "current_section"], name="idx_stu_school_stat_cls"),
+            models.Index(fields=["school", "class_section_label"], name="idx_stu_school_cls_lbl"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["school", "admission_number"], name="uq_student_school_admno"

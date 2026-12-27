@@ -196,8 +196,9 @@ function printFormattedNotePdf(params: {
       }
     }, 250);
   } catch {
-    const win = window.open('', '_blank', 'noopener,noreferrer');
+    const win = window.open('', '_blank');
     if (win) {
+      win.opener = null;
       win.document.write(html);
       win.document.close();
       win.focus();
