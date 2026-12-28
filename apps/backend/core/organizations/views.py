@@ -21,7 +21,12 @@ from core.permissions.models import WorkDivision
 from core.users.models import Membership, UserType
 from platform_services.audit.services import record_audit_event
 from .models import CustomerSubscription, School, SubscriptionPlan
-from .entitlements import SERVER_CONTROLLED_MODULES, current_subscription, plan_modules
+from .entitlements import (
+    MODULE_ADDON_CATALOG,
+    SERVER_CONTROLLED_MODULES,
+    current_subscription,
+    plan_modules,
+)
 from .serializers import SchoolSerializer, SubscriptionSerializer
 from .services import (
     cancel_customer_subscription,
@@ -37,12 +42,16 @@ class SchoolModuleSettingsView(APIView):
         return [IsPlatformAdminOnly() if self.request.method == "PATCH" else IsAuthenticatedTenantMember()]
 
     def response(self, school):
-        included = plan_modules(current_subscription(school.tenant_id))
+        sub = current_subscription(school.tenant_id)
+        included = plan_modules(sub)
         return Response({
             "controlled": sorted(SERVER_CONTROLLED_MODULES),
             "included": sorted(included),
             "configured_disabled": school.disabled_modules,
             "disabled": sorted(set(school.disabled_modules) | (SERVER_CONTROLLED_MODULES - included)),
+            "plan_name": sub.plan.name if sub and sub.plan else None,
+            "plan_code": sub.plan.code if sub and sub.plan else None,
+            "addon_catalog": MODULE_ADDON_CATALOG,
         })
 
     def get(self, request):
@@ -65,6 +74,7 @@ class SchoolModuleSettingsView(APIView):
             school_id=school.id,
             tenant_id=school.tenant_id,
             actor_user_id=request.user.id,
+            actor_name=getattr(request.user, "full_name", "") or getattr(request.user, "email", ""),
             actor_role_label=request.membership.user_type,
             target_type="School",
             target_id=str(school.id),
@@ -95,6 +105,60 @@ class PlatformSchoolModuleSettingsView(SchoolModuleSettingsView):
 
     def patch(self, request, school_id):
         return self.update(request, self.school(request, school_id))
+
+
+class ModuleAddonRequestInputSerializer(drf_serializers.Serializer):
+    module_ids = drf_serializers.ListField(
+        child=drf_serializers.ChoiceField(choices=sorted(SERVER_CONTROLLED_MODULES)),
+        allow_empty=False,
+    )
+    billing_cycle = drf_serializers.ChoiceField(choices=["monthly", "annual"], default="annual")
+    note = drf_serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+
+
+class PlatformModuleAddonRequestView(APIView):
+    """Logs a real add-on upgrade quote request in the audit trail without bypassing license checks."""
+
+    permission_classes = [IsAuthenticatedPlatformUser]
+
+    def post(self, request, school_id):
+        school = get_object_or_404(School, id=school_id, tenant_id=request.membership.tenant_id, is_active=True)
+        payload = ModuleAddonRequestInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        module_ids = sorted(set(payload.validated_data["module_ids"]))
+        billing_cycle = payload.validated_data["billing_cycle"]
+        catalog_by_id = {item["id"]: item for item in MODULE_ADDON_CATALOG}
+        price_key = "price_annual_inr" if billing_cycle == "annual" else "price_monthly_inr"
+        estimated_total_inr = sum(int(catalog_by_id[mid][price_key]) for mid in module_ids if mid in catalog_by_id)
+        reference = f"ADDON-{timezone.now().strftime('%Y%m%d%H%M%S')}"
+        record_audit_event(
+            action="MODULE_ADDON_REQUESTED",
+            school_id=school.id,
+            tenant_id=school.tenant_id,
+            actor_user_id=request.user.id,
+            actor_name=getattr(request.user, "full_name", "") or getattr(request.user, "email", ""),
+            actor_role_label=request.membership.user_type,
+            category="Settings",
+            target_type="School",
+            target_id=str(school.id),
+            metadata={
+                "reference": reference,
+                "module_ids": module_ids,
+                "billing_cycle": billing_cycle,
+                "estimated_total_inr": estimated_total_inr,
+                "note": payload.validated_data.get("note", ""),
+            },
+        )
+        return Response(
+            {
+                "success": True,
+                "reference": reference,
+                "module_ids": module_ids,
+                "billing_cycle": billing_cycle,
+                "estimated_total_inr": estimated_total_inr,
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class LicenseActivationInput(drf_serializers.Serializer):
@@ -131,6 +195,7 @@ class LicenseActivationView(APIView):
                     action="LICENSE_ACTIVATED",
                     tenant_id=subscription.tenant_id,
                     actor_user_id=request.user.id,
+                    actor_name=getattr(request.user, "full_name", "") or getattr(request.user, "email", ""),
                     actor_role_label=request.membership.user_type,
                     target_type="CustomerSubscription",
                     target_id=str(subscription.id),
@@ -297,6 +362,7 @@ class PlatformSubscriptionCreateView(APIView):
                 "school": SchoolSerializer(result["school"]).data,
                 "platform_admin_email": result["user"].email,
                 "is_school_admin": result["is_school_admin"],
+                "license_key": result.get("license_key"),
             },
             status=status.HTTP_201_CREATED,
         )
