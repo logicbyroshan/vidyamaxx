@@ -54,7 +54,7 @@ const TRUSTED_INSTITUTIONS = [
 
 function ProfessionalAuthPage() {
   const navigate = useNavigate();
-  const { language, setLanguage, setAuthSession } = useGlobalStore();
+  const { language, setLanguage, setAuthStatus } = useGlobalStore();
   const { lang } = useTranslation();
   const isHindi = lang === 'hi' || language === 'hi';
   const [authMode, setAuthMode] = React.useState<AuthMode>('login');
@@ -161,7 +161,7 @@ function ProfessionalAuthPage() {
     if (!loginIdentifier || !loginPassword) {
       showToast(
         'error',
-        isHindi ? 'कृपया अपना स्कूल ईमेल / यूज़र आईडी और पासवर्ड दर्ज करें।' : 'Please enter your institutional email / user ID and password.'
+        isHindi ? 'कृपया अपना ईमेल, ईआरपी आईडी या यूज़रनेम और पासवर्ड दर्ज करें।' : 'Enter your email, ERP ID or username, and password.'
       );
       setIsLoading(false);
       return;
@@ -184,13 +184,12 @@ function ProfessionalAuthPage() {
         memberships.find((m: { school_id?: string | null }) => Boolean(m.school_id)) ??
         memberships[0] ??
         null;
-      setTenantHeaders(primaryMembership?.school_id ?? res.data.user?.active_school_id ?? null, primaryMembership?.default_branch_id ?? null);
-      setAuthSession({
-        user: res.data.user,
-        activeMembership: primaryMembership,
-        memberships,
-        responsibilities: [],
-      });
+      setTenantHeaders(
+        primaryMembership?.school_id ?? res.data.user?.active_school_id ?? null,
+        primaryMembership?.default_branch_id ?? null,
+        primaryMembership?.id ?? null,
+      );
+      setAuthStatus('checking');
       setIsLoading(false);
       sessionStorage.setItem('vidyafloww_just_logged_in', 'true');
       navigate({ to: '/' });
@@ -309,7 +308,7 @@ function ProfessionalAuthPage() {
                     {/* Identifier */}
                     <div className="space-y-1.5">
                       <label className="block text-xs font-bold text-slate-800" htmlFor="identifier">
-                        {isHindi ? 'ईमेल या यूज़र आईडी' : 'Institutional Email or User ID'}
+                        {isHindi ? 'ईमेल, ईआरपी आईडी या यूज़रनेम' : 'Email, ERP ID or username'}
                       </label>
                       <div className="relative">
                         <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 h-4 w-4 text-slate-700 pointer-events-none" />
@@ -318,7 +317,7 @@ function ProfessionalAuthPage() {
                           type="text"
                           required
                           autoComplete="username"
-                          placeholder={isHindi ? 'principal@vidyafloww.edu.in या ADM-2026' : 'principal@vidyafloww.edu.in or ADM-2026'}
+                          placeholder={isHindi ? 'अपना लॉगिन पहचानकर्ता दर्ज करें' : 'Enter your sign-in identifier'}
                           value={loginIdentifier}
                           onChange={(e) => setLoginIdentifier(e.target.value)}
                           className="glass-input w-full h-11 pl-10 pr-3.5 rounded-[4px] bg-white/85 hover:bg-white/95 focus:bg-white backdrop-blur-md border border-slate-300/90 text-sm font-semibold text-slate-900 placeholder:text-slate-500 focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] outline-none transition-all select-text"

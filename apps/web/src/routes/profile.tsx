@@ -385,6 +385,22 @@ function ProfilePage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-3 border-t border-border">
+                {currentUser?.erp_id && (
+                  <div className="p-3 rounded-[4px] border border-border bg-slate-50/70 space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      {tr('ERP ID', 'ईआरपी आईडी')}
+                    </p>
+                    <p className="text-xs font-semibold text-foreground font-mono">{currentUser.erp_id}</p>
+                  </div>
+                )}
+                {currentUser?.username && (
+                  <div className="p-3 rounded-[4px] border border-border bg-slate-50/70 space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      {tr('Username', 'यूज़रनेम')}
+                    </p>
+                    <p className="text-xs font-semibold text-foreground font-mono">{currentUser.username}</p>
+                  </div>
+                )}
                 <div className="p-3 rounded-[4px] border border-border bg-slate-50/70 space-y-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                     <Mail className="h-3.5 w-3.5" />

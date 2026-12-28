@@ -30,6 +30,7 @@ import {
   type Notification,
 } from '../stores/globalStore';
 import {
+  ApiError,
   apiClient,
   getAuthToken,
   registerAuthFailureHandler,
@@ -40,7 +41,7 @@ import {
   formatEffectiveRoleLabels,
   getUserTierLabel,
 } from '@vidyafloww/constants';
-import { VFPage, VFLoadingAppShell, VFLoadingPage } from '@vidyafloww/ui';
+import { VFButton, VFPage, VFLoadingPage } from '@vidyafloww/ui';
 import { Monitor, Smartphone, Laptop, ArrowRight, ShieldAlert } from 'lucide-react';
 
 function SmallScreenBlocker() {
@@ -196,6 +197,8 @@ export function AppShell() {
   );
 
   const isFullScreenPage = location.pathname === '/login';
+  const [sessionCheckFailed, setSessionCheckFailed] = React.useState(false);
+  const [sessionCheckAttempt, retrySessionCheck] = React.useReducer((attempt: number) => attempt + 1, 0);
 
   // Register global 401 failure handler
   React.useEffect(() => {
@@ -214,11 +217,12 @@ export function AppShell() {
       hasHydratedTenantRef.current = false;
       return;
     }
-    const alreadyHasToken = authStatus === 'authenticated' && Boolean(getAuthToken());
+    const alreadyHasToken = useGlobalStore.getState().authStatus === 'authenticated' && Boolean(getAuthToken());
     if (alreadyHasToken && hasHydratedTenantRef.current) return;
 
     let cancelled = false;
     async function bootstrapSession() {
+      setSessionCheckFailed(false);
       if (!alreadyHasToken) {
         setAuthStatus('checking');
       }
@@ -334,10 +338,14 @@ export function AppShell() {
           }
         }
         hasHydratedTenantRef.current = true;
-      } catch {
+      } catch (error) {
         if (!cancelled) {
-          clearAuthSession();
-          navigate({ to: '/login' });
+          if (error instanceof ApiError && error.status === 401) {
+            clearAuthSession();
+            navigate({ to: '/login' });
+          } else {
+            setSessionCheckFailed(true);
+          }
         }
       }
     }
@@ -348,7 +356,7 @@ export function AppShell() {
     };
   }, [
     isFullScreenPage,
-    authStatus,
+    sessionCheckAttempt,
     setAuthStatus,
     setAuthSession,
     clearAuthSession,
@@ -518,7 +526,24 @@ export function AppShell() {
   }
 
   if (authStatus !== 'authenticated') {
-    return <VFLoadingAppShell />;
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
+        {sessionCheckFailed ? (
+          <>
+            <p role="alert" className="text-sm text-muted-foreground">
+              {language === 'hi' ? 'सत्र की पुष्टि नहीं हो सकी।' : 'Could not verify your session.'}
+            </p>
+            <VFButton size="sm" onClick={retrySessionCheck}>
+              {language === 'hi' ? 'फिर से कोशिश करें' : 'Try again'}
+            </VFButton>
+          </>
+        ) : (
+          <p role="status" className="text-sm text-muted-foreground">
+            {language === 'hi' ? 'सत्र की पुष्टि हो रही है…' : 'Checking your session…'}
+          </p>
+        )}
+      </div>
+    );
   }
 
   const hasRouteAccess = isWorkspaceTargetAllowed(
