@@ -60,7 +60,7 @@ function ProfessionalAuthPage() {
   const [authMode, setAuthMode] = React.useState<AuthMode>('login');
 
   React.useEffect(() => {
-    document.title = isHindi ? 'साइन इन – VidyaFlow' : 'Sign In – VidyaFlow';
+    document.title = isHindi ? 'साइन इन – AdarshFlow' : 'Sign In – AdarshFlow';
   }, [isHindi]);
 
   // ─── LOGIN STATE ─────────────────────────────────────────────────────────────
@@ -198,7 +198,7 @@ function ProfessionalAuthPage() {
       const msg =
         err instanceof ApiError
           ? err.status === 0
-            ? 'Cannot reach VidyaFloww backend API (http://localhost:8000). Please ensure the Django server is running.'
+            ? 'Cannot reach AdarshFlow backend API (http://localhost:8000). Please ensure the Django server is running.'
             : err.message
           : err instanceof Error
             ? err.message
@@ -237,11 +237,11 @@ function ProfessionalAuthPage() {
         <div className="flex items-center gap-2.5">
           <img
             src="/logo.png"
-            alt="VidyaFlow Logo"
+            alt="AdarshFlow Logo"
             className="h-8 w-8 object-contain shrink-0"
           />
           <span className="text-[18px] font-black tracking-tight leading-none text-slate-900">
-            Vidya<span className="text-primary">Flow</span>
+            Adarsh<span className="text-primary">Flow</span>
           </span>
         </div>
 
@@ -300,7 +300,7 @@ function ProfessionalAuthPage() {
                 >
                   <div className="text-center">
                     <h1 className="text-[22px] font-black text-slate-900 tracking-tight leading-tight">
-                      {isHindi ? 'विद्याफ़्लो में साइन इन करें' : 'Sign In to VidyaFlow'}
+                      {isHindi ? 'आदर्शफ़्लो में साइन इन करें' : 'Sign In to AdarshFlow'}
                     </h1>
                   </div>
 
@@ -940,7 +940,7 @@ function ProfessionalAuthPage() {
                               name: matched?.name || 'Verified Account',
                               username: matched?.username || fuPhone.trim(),
                               role: getUserTypeLabel(matched?.user_type),
-                              campus: matched?.institution || 'VidyaFloww Institution',
+                              campus: matched?.institution || 'AdarshFlow Institution',
                             });
                             setFuStep(3);
                           } catch (err) {

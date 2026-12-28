@@ -113,7 +113,7 @@ function ProfilePage() {
         userType === ROLES.SCHOOL_EXECUTIVE;
 
   React.useEffect(() => {
-    document.title = tr('My Profile', 'प्रोफ़ाइल') + ' – VidyaFloww';
+    document.title = tr('My Profile', 'प्रोफ़ाइल') + ' – AdarshFlow';
   }, [isHindi]);
 
   const loadMyStaffData = React.useCallback(async () => {
@@ -198,7 +198,7 @@ function ProfilePage() {
     activeMembership?.school_name ||
     activeMembership?.tenant_name ||
     schoolProfile.name ||
-    'VidyaFloww School';
+    'AdarshFlow School';
   const branchName = staffProfile?.branch_name || activeBranch?.name || '';
   const branchCode = staffProfile?.branch_code || activeBranch?.code || '';
   const branchCity = staffProfile?.branch_city || activeBranch?.city || schoolProfile.city || '';
@@ -269,8 +269,8 @@ function ProfilePage() {
       addNotification({
         title: tr('Signed Out', 'साइन आउट किया गया'),
         description: tr(
-          'Safely signed out of VidyaFlow.',
-          'VidyaFlow से सफलतापूर्वक साइन आउट हो गए।'
+          'Safely signed out of AdarshFlow.',
+          'AdarshFlow से सफलतापूर्वक साइन आउट हो गए।'
         ),
         type: 'info',
       });

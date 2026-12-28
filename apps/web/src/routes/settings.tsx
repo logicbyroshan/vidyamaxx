@@ -57,7 +57,7 @@ function SchoolAdministrationPage() {
   const isHindi = lang === 'hi' || language === 'hi';
 
   React.useEffect(() => {
-    document.title = t('nav.settings') + ' – VidyaFloww';
+    document.title = t('nav.settings') + ' – AdarshFlow';
   }, [t]);
 
   // Campus master data state
@@ -486,7 +486,7 @@ function SchoolAdministrationPage() {
             label="Campus / Branch Name *"
             value={newCampus.name || ''}
             onChange={(e) => setNewCampus({ ...newCampus, name: e.target.value })}
-            placeholder="e.g. VidyaFloww International (East Wing)"
+            placeholder="e.g. AdarshFlow International (East Wing)"
             className="rounded-[4px]"
             required
           />

@@ -76,7 +76,7 @@ function SmallScreenBlocker() {
           Desktop Required
         </h1>
         <p className="text-base text-muted-foreground mt-3 leading-relaxed">
-          VidyaFloww Command Portal is built exclusively for desktop screens. Your current viewport is too narrow to display it correctly.
+          AdarshFlow Command Portal is built exclusively for desktop screens. Your current viewport is too narrow to display it correctly.
         </p>
 
         <div className="mt-8 w-full bg-card border border-border/70 rounded-[4px] overflow-hidden">
@@ -253,6 +253,12 @@ export function AppShell() {
           classScope: me.class_scope ?? null,
         });
 
+        const hasSchoolContext = Boolean(activeMem?.school_id || me.user?.active_school_id);
+        if (!hasSchoolContext) {
+          hasHydratedTenantRef.current = true;
+          return;
+        }
+
         // Hydrate school branding, branches, academic sessions, and notifications in parallel
         const [schoolRes, branchesRes, sessionsRes, notifsRes] = await Promise.allSettled([
           apiClient.get(API_ENDPOINTS.SCHOOLS.CURRENT),
@@ -413,8 +419,8 @@ export function AppShell() {
   // Dynamic Browser Tab Title
   React.useEffect(() => {
     const pageName = ROUTE_PAGE_NAMES[location.pathname] || 'Dashboard';
-    const schoolName = schoolProfile?.name || 'VidyaFloww International Academy';
-    document.title = `VidyaFloww@${schoolName} - ${pageName}`;
+    const schoolName = schoolProfile?.name || 'AdarshFlow International Academy';
+    document.title = `AdarshFlow@${schoolName} - ${pageName}`;
   }, [location.pathname, schoolProfile?.name]);
 
   // Scroll to top on route change
@@ -449,7 +455,7 @@ export function AppShell() {
       sessionStorage.removeItem('vidyafloww_just_logged_in');
       const timer = setTimeout(() => {
         addNotification({
-          title: 'Welcome to VidyaFloww',
+          title: 'Welcome to AdarshFlow',
           description: 'Your authenticated enterprise school workspace is connected.',
           type: 'success',
         });

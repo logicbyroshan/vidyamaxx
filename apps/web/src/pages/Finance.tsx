@@ -737,7 +737,7 @@ function FinanceWorkspace({
               category: (fields.category || '').trim() || 'Academic Merit',
               waiver_pct: Math.round(waiverPct),
               waiver_amount_inr: waiverAmt.toFixed(2),
-              funding_agency: (fields.funding_agency || '').trim() || 'VidyaFloww Foundation Trust',
+              funding_agency: (fields.funding_agency || '').trim() || 'AdarshFlow Foundation Trust',
               sanction_ref: (fields.sanction_ref || '').trim(),
               status: fields.status || 'Active Disbursed',
               notes: (fields.notes || '').trim(),
@@ -2951,7 +2951,7 @@ function FinanceWorkspace({
           <VFInput
             label={t('Funding agency', 'वित्तपोषण एजेंसी')}
             name="funding_agency"
-            defaultValue="VidyaFloww Foundation Trust"
+            defaultValue="AdarshFlow Foundation Trust"
           />
           <VFInput
             label={t('Waiver (%)', 'छूट (%)')}

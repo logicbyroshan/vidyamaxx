@@ -334,7 +334,7 @@ function AttendancePage() {
   const location = useLocation();
   const navigate = useNavigate();
   React.useEffect(() => {
-    document.title = t('page.attendance') + ' – VidyaFloww';
+    document.title = t('page.attendance') + ' – AdarshFlow';
   }, [t]);
 
   const activeView = React.useMemo<AttendanceView>(() => {

@@ -82,7 +82,7 @@ function generateJitsiUrl(title: string, classLabel: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 32) || 'Session';
   const rand = Math.random().toString(36).slice(2, 7);
-  return `https://meet.jit.si/VidyaFloww-${slug}-${rand}`;
+  return `https://meet.jit.si/AdarshFlow-${slug}-${rand}`;
 }
 
 function getEmbeddableJitsiUrl(url: string, displayName: string): string | null {
@@ -136,7 +136,7 @@ function TeachingPage() {
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – VidyaFloww';
+    document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – AdarshFlow';
   }, [isHindi]);
 
   const [activeTab, setActiveTab] = React.useState<'planner' | 'diary' | 'notes' | 'live'>('planner');

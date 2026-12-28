@@ -390,7 +390,7 @@ export function ReportCardTemplateForm({
                   ))}
                 <div className="min-w-0">
                   <p className="text-base font-black leading-tight truncate" style={{ color: theme.primary }}>
-                    {draft.school_name || 'VidyaFloww School'}
+                    {draft.school_name || 'AdarshFlow School'}
                   </p>
                   {draft.affiliation_text && (
                     <p className="text-[11px] text-slate-600 truncate">{draft.affiliation_text}</p>

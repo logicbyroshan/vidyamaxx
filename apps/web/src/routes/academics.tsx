@@ -159,7 +159,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   const currentTeacherId = currentUser?.id ? String(currentUser.id) : '';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'अकादमिक्स' : 'Academics') + ' \u2013 VidyaFloww';
+    document.title = (isHindi ? 'अकादमिक्स' : 'Academics') + ' \u2013 AdarshFlow';
   }, [isHindi]);
 
   // Selected Class & Views (starts on Classes directory hub)

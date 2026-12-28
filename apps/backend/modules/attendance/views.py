@@ -69,7 +69,7 @@ class BulkAttendanceEntrySerializer(serializers.Serializer):
     student_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     roll_number = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     status = serializers.ChoiceField(choices=StudentAttendanceRecord.Status.choices)
-    check_in_time = serializers.CharField(max_length=25, required=False, default="07:50 AM")
+    check_in_time = serializers.CharField(max_length=25, required=False, allow_blank=True, default="07:50 AM")
     remarks = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
 
@@ -749,6 +749,14 @@ class AttendanceBulkMarkView(APIView):
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        scoped = not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE)
+        if scoped and not attendance_students(request, "create").exists():
+            raise PermissionDenied("Attendance can only be marked for students in your assigned scope.")
         serializer = BulkAttendanceMarkSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data

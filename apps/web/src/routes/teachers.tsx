@@ -58,7 +58,7 @@ function StaffPage() {
   const navigate = useNavigate();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
-  React.useEffect(() => { document.title = t('page.teachers') + ' \u2013 VidyaFloww'; }, [t]);
+  React.useEffect(() => { document.title = t('page.teachers') + ' \u2013 AdarshFlow'; }, [t]);
   const [staffList, setStaffList] = React.useState<StaffRecord[]>([]);
 
   // Sync unified staff roster from Django backend (/api/v1/staff/)
@@ -276,7 +276,7 @@ function StaffPage() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `VidyaFloww_Faculty_Roster_${activeSession.replace(/\s+/g, '_')}.csv`;
+        a.download = `AdarshFlow_Faculty_Roster_${activeSession.replace(/\s+/g, '_')}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -287,7 +287,7 @@ function StaffPage() {
         setExportProgressText('Building Faculty ZIP Archive Package...');
         const { default: JSZip } = await import('jszip');
         const zip = new JSZip();
-        const info = `VidyaFloww Institutional Management System\nFaculty & Staff Master Roster - Session ${activeSession}\nTotal Faculty Count: ${staffList.length}\nGenerated: ${new Date().toLocaleString()}\n`;
+        const info = `AdarshFlow Institutional Management System\nFaculty & Staff Master Roster - Session ${activeSession}\nTotal Faculty Count: ${staffList.length}\nGenerated: ${new Date().toLocaleString()}\n`;
         zip.file('README_FACULTY_ROSTER.txt', info);
         zip.file('faculty_roster_data.json', JSON.stringify(staffList, null, 2));
 
@@ -295,7 +295,7 @@ function StaffPage() {
         const zipUrl = URL.createObjectURL(content);
         const zipLink = document.createElement('a');
         zipLink.href = zipUrl;
-        zipLink.download = `VidyaFloww_Faculty_Archive_${activeSession.replace(/\s+/g, '_')}.zip`;
+        zipLink.download = `AdarshFlow_Faculty_Archive_${activeSession.replace(/\s+/g, '_')}.zip`;
         document.body.appendChild(zipLink);
         zipLink.click();
         document.body.removeChild(zipLink);

@@ -79,7 +79,7 @@ export function StaffIdCardPanel({
   const department = profile?.department_name || 'Academics';
   const email = profile?.email || fallbackEmail || '—';
   const phone = profile?.phone || fallbackPhone || '—';
-  const school = profile?.school_name || schoolName || 'VidyaFloww School';
+  const school = profile?.school_name || schoolName || 'AdarshFlow School';
   const campus = profile?.branch_name || branchName || branchCode || 'Main Campus';
   const city = profile?.branch_city || branchCity || '';
   const joining = formatDisplayDate(profile?.joining_date, lang);

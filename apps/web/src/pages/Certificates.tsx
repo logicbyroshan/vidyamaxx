@@ -147,7 +147,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const queryClient = useQueryClient();
 
   const membership = useGlobalStore((s) => s.activeMembership);
-  const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || membership?.school_name || 'VidyaFloww School';
+  const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || membership?.school_name || 'AdarshFlow School';
 
   const [tab, setTab] = React.useState<'issued' | 'studio' | 'bulk'>('issued');
   const [search, setSearch] = React.useState('');

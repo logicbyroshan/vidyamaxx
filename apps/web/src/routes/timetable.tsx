@@ -234,7 +234,7 @@ function TimetablePage() {
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const tr = React.useCallback((en: string, hi: string) => (isHindi ? hi : en), [isHindi]);
-  React.useEffect(() => { document.title = t('page.timetable') + ' \u2013 VidyaFloww'; }, [t]);
+  React.useEffect(() => { document.title = t('page.timetable') + ' \u2013 AdarshFlow'; }, [t]);
 
   const [classOptions, setClassOptions] = React.useState<
     Array<{ label: string; value: string; mentor: string; room: string }>
@@ -679,7 +679,7 @@ function TimetablePage() {
 
         const csvContent =
           `"Academic Timetable Matrix - ${selectedClass.replace(/"/g, '""')}"\n` +
-          `"Class Teacher: ${classTeacher.replace(/"/g, '""')}","Academic Year: ${activeSession}","Institution: VidyaFloww"\n\n` +
+          `"Class Teacher: ${classTeacher.replace(/"/g, '""')}","Academic Year: ${activeSession}","Institution: AdarshFlow"\n\n` +
           [headers.map((h) => escapeCsvCell(h)).join(','), ...rows.map((r) => r.map((cell) => escapeCsvCell(cell)).join(','))].join('\n');
 
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -720,7 +720,7 @@ function TimetablePage() {
               </head>
               <body>
                 <div class="header">
-                  <div class="school-name">${escapeHtml(schoolProfile.name || 'VidyaFloww')} — Academic Timetable</div>
+                  <div class="school-name">${escapeHtml(schoolProfile.name || 'AdarshFlow')} — Academic Timetable</div>
                   <div class="sub">Official Weekly Class Timetable · Session ${escapeHtml(activeSession)}</div>
                 </div>
                 <div class="meta-row">
@@ -794,7 +794,7 @@ function TimetablePage() {
 
         // 2. Schedule JSON
         zip.file(`Class_Schedule_${selectedClass.replace(/\s+/g, '_')}.json`, JSON.stringify({
-          institution: schoolProfile.name || 'VidyaFloww',
+          institution: schoolProfile.name || 'AdarshFlow',
           academicSession: activeSession,
           classSection: selectedClass,
           classTeacher,

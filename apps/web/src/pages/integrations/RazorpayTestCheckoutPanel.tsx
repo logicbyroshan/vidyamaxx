@@ -182,7 +182,7 @@ export function RazorpayTestCheckoutPanel({
   schoolId,
   membershipId,
   branchId,
-  schoolName = 'VidyaFloww',
+  schoolName = 'AdarshFlow',
   currency = 'INR',
 }: RazorpayTestCheckoutPanelProps) {
   const { lang } = useTranslation();
@@ -323,7 +323,7 @@ export function RazorpayTestCheckoutPanel({
           key: params.keyId,
           amount: params.amountPaise,
           currency: params.orderCurrency || 'INR',
-          name: schoolName || 'VidyaFloww',
+          name: schoolName || 'AdarshFlow',
           description: tr(
             `Test Fee Payment · Invoice ${params.invoiceNumber}`,
             `टेस्ट शुल्क भुगतान · इनवॉइस ${params.invoiceNumber}`

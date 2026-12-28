@@ -232,7 +232,7 @@ function StaffProfilePage() {
     activeStaff?.id && String(activeStaff.id).includes('-') ? String(activeStaff.id) : null;
 
   React.useEffect(() => {
-    document.title = `${activeStaff?.name || (isHindi ? 'स्टाफ़ प्रोफ़ाइल' : 'Staff Profile')} – VidyaFloww`;
+    document.title = `${activeStaff?.name || (isHindi ? 'स्टाफ़ प्रोफ़ाइल' : 'Staff Profile')} – AdarshFlow`;
   }, [activeStaff?.name, isHindi]);
 
   const goToIndex = React.useCallback(

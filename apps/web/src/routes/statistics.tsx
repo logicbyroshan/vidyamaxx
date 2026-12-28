@@ -167,7 +167,7 @@ function StatisticsPage() {
   const [refreshToken, setRefreshToken] = useState<number>(0);
 
   useEffect(() => {
-    document.title = t('page.statistics') + ' – VidyaFloww';
+    document.title = t('page.statistics') + ' – AdarshFlow';
   }, [t]);
 
   useEffect(() => {

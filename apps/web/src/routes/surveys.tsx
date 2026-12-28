@@ -81,7 +81,7 @@ function SurveysManagementPage() {
   const [isVoting, setIsVoting] = React.useState(false);
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'सर्वे & फीडबैक' : 'Surveys & Feedback') + ' – VidyaFloww';
+    document.title = (isHindi ? 'सर्वे & फीडबैक' : 'Surveys & Feedback') + ' – AdarshFlow';
   }, [isHindi]);
 
   const [activeTab, setActiveTab] = React.useState<'active' | 'results'>('active');
