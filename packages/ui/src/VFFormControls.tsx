@@ -6,9 +6,9 @@ import * as SelectPrimitive from '@radix-ui/react-select';
 
 // Helper component for form labels
 export const VFFormLabel = ({ children, htmlFor, className, required }: { children: React.ReactNode; htmlFor?: string; className?: string; required?: boolean }) => (
-  <label htmlFor={htmlFor} className={cn("block text-xs font-bold text-slate-800 tracking-wide mb-1 select-none", className)}>
+  <label htmlFor={htmlFor} className={cn("block text-[11px] font-semibold text-slate-700 tracking-wide leading-tight mb-1 select-none", className)}>
     {children}
-    {required && <span className="text-destructive ml-1">*</span>}
+    {required && <span className="text-destructive ml-0.5">*</span>}
   </label>
 );
 
@@ -53,10 +53,10 @@ export const VFInput = React.forwardRef<HTMLInputElement, VFInputProps>(
             type={type}
             ref={ref}
             className={cn(
-              "flex h-8 min-h-0 box-border w-full rounded-[4px] border border-input bg-white px-3 py-1 text-sm leading-none text-foreground placeholder:text-slate-500 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-[border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              "flex h-8 min-h-0 box-border w-full rounded-[4px] border border-slate-300 bg-white px-2.5 py-1 text-sm leading-none text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary/20 disabled:cursor-default disabled:bg-slate-50 disabled:text-slate-800 disabled:border-slate-200 disabled:opacity-100 transition-[border-color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
               leftIcon && "pl-9",
               rightIcon && "pr-9",
-              error && "border-destructive focus-visible:border-destructive",
+              error && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20",
               className
             )}
             {...props}
@@ -95,8 +95,8 @@ export const VFTextarea = React.forwardRef<HTMLTextAreaElement, VFTextareaProps>
           id={inputId}
           ref={ref}
           className={cn(
-            "flex min-h-[56px] w-full rounded-[4px] border border-input bg-white px-3 py-2 text-sm text-foreground placeholder:text-slate-500 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150",
-            error && "border-destructive focus-visible:border-destructive",
+            "flex min-h-[60px] w-full rounded-[4px] border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary/20 disabled:cursor-default disabled:bg-slate-50 disabled:text-slate-800 disabled:border-slate-200 disabled:opacity-100 transition-[border-color,background-color,box-shadow] duration-150",
+            error && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20",
             className
           )}
           {...props}
@@ -212,10 +212,10 @@ export const VFSelect = React.forwardRef<HTMLDivElement, VFSelectProps>(
           <SelectPrimitive.Trigger
             id={selectId}
             className={cn(
-              "flex w-full items-center justify-between rounded-[4px] border border-input bg-card text-foreground font-semibold outline-none transition-colors duration-150 cursor-pointer hover:bg-muted/50 hover:border-foreground data-[state=open]:border-primary shadow-xs box-border",
+              "flex w-full items-center justify-between rounded-[4px] border border-slate-300 bg-white text-slate-900 font-medium outline-none transition-[border-color,background-color,box-shadow] duration-150 cursor-pointer hover:border-slate-400 data-[state=open]:border-primary data-[state=open]:ring-1 data-[state=open]:ring-primary/20 box-border",
               computedSize === 'lg' ? "h-9 min-h-0 px-3 text-sm leading-none" : "h-8 min-h-0 px-2.5 text-xs leading-none",
               error && "border-destructive",
-              disabled && "opacity-50 cursor-not-allowed",
+              disabled && "cursor-default bg-slate-50 text-slate-800 border-slate-200 opacity-100 hover:border-slate-200",
               className
             )}
           >
@@ -541,63 +541,75 @@ export interface VFSwitchProps extends Omit<React.InputHTMLAttributes<HTMLInputE
 }
 
 export const VFSwitch = React.forwardRef<HTMLInputElement, VFSwitchProps>(
-  ({ className, label, description, error, id, checked, onChange, ...props }, ref) => {
+  ({ className, label, description, error, id, checked, onChange, disabled, ...props }, ref) => {
     const generatedId = React.useId();
     const switchId = id || generatedId;
+    const hasLabel = Boolean(label || description);
+
+    const toggle = () => {
+      if (disabled || !onChange) return;
+      const fakeEvent = {
+        target: {
+          checked: !checked,
+        },
+      } as React.ChangeEvent<HTMLInputElement>;
+      onChange(fakeEvent);
+    };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        const fakeEvent = {
-          target: {
-            checked: !checked
-          }
-        } as React.ChangeEvent<HTMLInputElement>;
-        if (onChange) onChange(fakeEvent);
+        toggle();
       }
     };
 
     return (
       <div className={cn("flex flex-col", className)}>
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-xs flex flex-col">
-            <label htmlFor={switchId} className="font-medium text-foreground cursor-pointer select-none">
-              {label}
-            </label>
-            {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
-          </div>
-          <div className="relative inline-flex items-center">
+        <div className={cn("flex items-center justify-between", hasLabel && "gap-2")}>
+          {hasLabel && (
+            <div className="text-xs flex flex-col">
+              {label && (
+                <label
+                  htmlFor={switchId}
+                  className={cn(
+                    "font-medium text-foreground select-none",
+                    disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                  )}
+                >
+                  {label}
+                </label>
+              )}
+              {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
+            </div>
+          )}
+          <div className="relative inline-flex items-center shrink-0">
             <input
               id={switchId}
               type="checkbox"
               ref={ref}
               checked={checked}
+              disabled={disabled}
               onChange={onChange}
               className="sr-only"
               {...props}
             />
             <div
-              onClick={() => {
-                const fakeEvent = {
-                  target: {
-                    checked: !checked
-                  }
-                } as React.ChangeEvent<HTMLInputElement>;
-                if (onChange) onChange(fakeEvent);
-              }}
+              onClick={toggle}
               onKeyDown={handleKeyDown}
-              tabIndex={0}
+              tabIndex={disabled ? -1 : 0}
               role="switch"
               aria-checked={checked}
+              aria-disabled={disabled}
               className={cn(
-                "w-8 h-[18px] bg-muted rounded-full transition-colors cursor-pointer relative border border-border/70 outline-none",
-                checked && "bg-primary border-primary",
+                "w-8 h-[18px] bg-slate-200 rounded-[4px] transition-colors relative border border-slate-400 outline-none",
+                disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer",
+                checked && "bg-primary border-orange-800",
                 error && "border-destructive"
               )}
             >
               <div
                 className={cn(
-                  "w-3 h-3 bg-white rounded-full absolute top-[2px] left-[2px] shadow-xs transition-transform duration-150",
+                  "w-3 h-3 bg-white rounded-[2px] absolute top-[2px] left-[2px] shadow-xs transition-transform duration-150",
                   checked && "translate-x-3.5 bg-primary-foreground"
                 )}
               />

@@ -25,14 +25,15 @@ declare module '@tanstack/react-router' {
 function AppInner(): React.JSX.Element {
   const { hasSeenPreloader } = useGlobalStore();
   const [preloaderDone, setPreloaderDone] = React.useState(hasSeenPreloader);
+  const handlePreloaderDone = React.useCallback(() => setPreloaderDone(true), []);
 
-  // Always force dark on mount
+  // Initialize crisp light theme on mount
   React.useEffect(() => {
     initTheme();
   }, []);
 
   if (!preloaderDone) {
-    return <Preloader onDone={() => setPreloaderDone(true)} />;
+    return <Preloader onDone={handlePreloaderDone} />;
   }
 
   return <RouterProvider router={router} />;

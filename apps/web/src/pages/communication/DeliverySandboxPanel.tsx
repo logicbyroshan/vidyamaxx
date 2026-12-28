@@ -375,8 +375,8 @@ export function DeliverySandboxPanel({
           </p>
           <p className="text-xs text-sky-900/80">
             {t(
-              'All dispatches and retries execute deterministically inside VidyaFloww to verify live opt-in consent, backoff retry recovery, exhaustion, and audit logging without contacting any external provider.',
-              'सभी डिस्पैच और पुनः प्रयास बिना किसी बाहरी प्रदाता से संपर्क किए लाइव सहमति, पुनः प्रयास रिकवरी, सीमा समाप्ति और ऑडिट लॉगिंग की जाँच के लिए विद्याफ़्लो के अंदर स्थानीय रूप से चलते हैं।',
+              'All dispatches and retries execute deterministically inside AdarshFlow to verify live opt-in consent, backoff retry recovery, exhaustion, and audit logging without contacting any external provider.',
+              'सभी डिस्पैच और पुनः प्रयास बिना किसी बाहरी प्रदाता से संपर्क किए लाइव सहमति, पुनः प्रयास रिकवरी, सीमा समाप्ति और ऑडिट लॉगिंग की जाँच के लिए आदर्शफ़्लो के अंदर स्थानीय रूप से चलते हैं।',
             )}
           </p>
         </div>

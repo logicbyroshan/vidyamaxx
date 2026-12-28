@@ -60,7 +60,7 @@ function ProfessionalAuthPage() {
   const [authMode, setAuthMode] = React.useState<AuthMode>('login');
 
   React.useEffect(() => {
-    document.title = isHindi ? 'साइन इन – VidyaFlow' : 'Sign In – VidyaFlow';
+    document.title = isHindi ? 'साइन इन – AdarshFlow' : 'Sign In – AdarshFlow';
   }, [isHindi]);
 
   // ─── LOGIN STATE ─────────────────────────────────────────────────────────────
@@ -198,7 +198,7 @@ function ProfessionalAuthPage() {
       const msg =
         err instanceof ApiError
           ? err.status === 0
-            ? 'Cannot reach VidyaFloww backend API (http://localhost:8000). Please ensure the Django server is running.'
+            ? 'Cannot reach AdarshFlow backend API (http://localhost:8000). Please ensure the Django server is running.'
             : err.message
           : err instanceof Error
             ? err.message
@@ -210,10 +210,11 @@ function ProfessionalAuthPage() {
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-[#060607] text-slate-900 flex flex-col justify-between relative font-sans select-none">
-      {/* Floating Auth Toast Notifications */}
+      {/* Floating Auth Toast Notifications — locked to bottom-right site-wide */}
       <Toaster
-        position="top-right"
-        offset={{ top: 68, right: 20 }}
+        position="bottom-right"
+        gap={6}
+        visibleToasts={4}
         toastOptions={{
           className: 'font-sans border-0 bg-transparent p-0 shadow-none',
         }}
@@ -221,7 +222,7 @@ function ProfessionalAuthPage() {
       {/* Dusk Campus Background Image + Dark Vignette Overlay */}
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-[1.02] pointer-events-none"
-        style={{ backgroundImage: "url('/login-bg.jpg')" }}
+        style={{ backgroundImage: "url('/login-bg-adarshflow.jpg')" }}
         aria-hidden="true"
       />
       <div
@@ -236,11 +237,11 @@ function ProfessionalAuthPage() {
         <div className="flex items-center gap-2.5">
           <img
             src="/logo.png"
-            alt="VidyaFlow Logo"
+            alt="AdarshFlow Logo"
             className="h-8 w-8 object-contain shrink-0"
           />
           <span className="text-[18px] font-black tracking-tight leading-none text-slate-900">
-            Vidya<span className="text-primary">Flow</span>
+            Adarsh<span className="text-primary">Flow</span>
           </span>
         </div>
 
@@ -272,11 +273,11 @@ function ProfessionalAuthPage() {
           style={{
             rotateX: tiltRotateX,
             rotateY: tiltRotateY,
-            transformStyle: 'preserve-3d',
-            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-            backdropFilter: 'blur(24px) saturate(180%)',
+            backgroundColor: 'rgba(255, 255, 255, 0.92)',
+            WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+            backdropFilter: 'blur(20px) saturate(160%)',
           }}
-          className="w-full max-w-[440px] relative rounded-[6px] bg-white/85 border border-white/90 shadow-[0_32px_80px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,1),inset_0_-1px_0_rgba(15,23,42,0.08)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
+          className="w-full max-w-[440px] relative rounded-[6px] bg-white/95 border border-white/90 shadow-[0_32px_80px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,1),inset_0_-1px_0_rgba(15,23,42,0.08)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
         >
           {/* Subtle Top Crisp White Specular Glass Rim */}
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
@@ -299,7 +300,7 @@ function ProfessionalAuthPage() {
                 >
                   <div className="text-center">
                     <h1 className="text-[22px] font-black text-slate-900 tracking-tight leading-tight">
-                      {isHindi ? 'विद्याफ़्लो में साइन इन करें' : 'Sign In to VidyaFlow'}
+                      {isHindi ? 'आदर्शफ़्लो में साइन इन करें' : 'Sign In to AdarshFlow'}
                     </h1>
                   </div>
 
@@ -939,7 +940,7 @@ function ProfessionalAuthPage() {
                               name: matched?.name || 'Verified Account',
                               username: matched?.username || fuPhone.trim(),
                               role: getUserTypeLabel(matched?.user_type),
-                              campus: matched?.institution || 'VidyaFloww Institution',
+                              campus: matched?.institution || 'AdarshFlow Institution',
                             });
                             setFuStep(3);
                           } catch (err) {

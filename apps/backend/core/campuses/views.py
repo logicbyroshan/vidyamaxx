@@ -70,6 +70,11 @@ class BranchDetailView(APIView):
     def get_permissions(self):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
+    def get(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        branch = get_object_or_404(Branch, id=pk, school=request.school)
+        return Response({"success": True, "branch": BranchSerializer(branch).data})
+
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
         branch = get_object_or_404(Branch, id=pk, school=request.school)
@@ -80,6 +85,7 @@ class BranchDetailView(APIView):
             school_id=request.school.id,
             tenant_id=request.school.tenant_id,
             actor_user_id=membership.user_id,
+            actor_name=getattr(request.user, "full_name", "") or getattr(request.user, "email", ""),
             category="Settings",
             action="BRANCH_UPDATED",
             target_type="Branch",
@@ -88,6 +94,8 @@ class BranchDetailView(APIView):
         return Response({"success": True, "branch": BranchSerializer(branch).data})
 
     def delete(self, request, pk):
+        from django.db.models.deletion import ProtectedError
+
         membership = resolve_user_tenant_context(request, require_school=True)
         branch = get_object_or_404(Branch, id=pk, school=request.school)
         if branch.is_primary:
@@ -96,7 +104,17 @@ class BranchDetailView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         branch_code = branch.code
-        branch.delete()
+        try:
+            branch.delete()
+        except ProtectedError:
+            return Response(
+                {
+                    "success": False,
+                    "code": "BRANCH_IN_USE",
+                    "message": "Cannot delete a campus branch that has linked students, staff, or operational records.",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         record_audit_event(
             school_id=request.school.id,
             tenant_id=request.school.tenant_id,

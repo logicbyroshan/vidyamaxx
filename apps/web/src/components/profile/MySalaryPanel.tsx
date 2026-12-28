@@ -139,7 +139,7 @@ export function MySalaryPanel({ profile, payslips, isLoading, lang }: MySalaryPa
         ${slip.remarks ? `<p style="font-size:10.5px;color:#475569;margin-top:12px;"><strong>Remarks:</strong> ${escapeHtml(slip.remarks)}</p>` : ''}
 
         <div class="ftr">
-          <span>System-generated salary statement from VidyaFloww HR Payroll Ledger.</span>
+          <span>System-generated salary statement from AdarshFlow HR Payroll Ledger.</span>
           <span>Confidential · For Employee Use Only</span>
         </div>
       </div>

@@ -230,7 +230,7 @@ export default function CalendarPage() {
   const [deleteTarget, setDeleteTarget] = useState<CalendarEventItem | null>(null);
 
   useEffect(() => {
-    document.title = tr('Yearly Calendar', 'वार्षिक कैलेंडर') + ' – VidyaFloww';
+    document.title = tr('Yearly Calendar', 'वार्षिक कैलेंडर') + ' – AdarshFlow';
   }, [hi]);
 
   const calendarQuery = useQuery({

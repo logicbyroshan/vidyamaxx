@@ -10,6 +10,14 @@ from .seating_views import (
     SeatingPlanUnpublishView,
     SeatingRosterView,
 )
+from .persistence_views import (
+    ExamDateSheetDeleteView,
+    ExamDateSheetListCreateView,
+    ExamGradingScaleView,
+    GeneratedReportCardListCreateView,
+    ReportCardTemplateView,
+    StudentExamMarkBulkUpsertView,
+)
 from .views import (
     ExaminationCycleListCreateView,
     ExaminationCycleLockView,
@@ -24,6 +32,12 @@ urlpatterns = [
     path("cycles/", ExaminationCycleListCreateView.as_view(), name="exam-cycles"),
     path("cycles/<uuid:pk>/lock/", ExaminationCycleLockView.as_view(), name="exam-cycle-lock"),
     path("marks/", StudentExamMarkListCreateView.as_view(), name="exam-marks"),
+    path("marks/bulk/", StudentExamMarkBulkUpsertView.as_view(), name="exam-marks-bulk"),
+    path("grading-scale/", ExamGradingScaleView.as_view(), name="exam-grading-scale"),
+    path("cycles/<uuid:pk>/date-sheet/", ExamDateSheetListCreateView.as_view(), name="exam-date-sheet"),
+    path("date-sheet/<uuid:pk>/", ExamDateSheetDeleteView.as_view(), name="exam-date-sheet-delete"),
+    path("report-card-template/", ReportCardTemplateView.as_view(), name="exam-report-card-template"),
+    path("report-cards/", GeneratedReportCardListCreateView.as_view(), name="exam-report-cards"),
     path("seating/", SeatingPlanListView.as_view(), name="exam-seating-list"),
     path("seating/cycles/", SeatingCycleOptionsView.as_view(), name="exam-seating-cycles"),
     path("seating/roster/", SeatingRosterView.as_view(), name="exam-seating-roster"),

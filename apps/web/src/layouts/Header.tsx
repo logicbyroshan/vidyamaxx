@@ -133,7 +133,7 @@ export function Header({ onSearchClick }: HeaderProps) {
   };
 
   return (
-    <header className="h-[56px] border-b-2 border-border bg-card flex items-center justify-between gap-2 p-[12px] sticky top-0 z-20 shrink-0 select-none shadow-sm">
+    <header className="h-[56px] border-b-2 border-border bg-card flex items-center justify-between gap-2 p-[8px] sticky top-0 z-20 shrink-0 select-none shadow-sm">
       {/* Left: Sidebar Toggle + Academic Session + Campus Branch */}
       <div className="flex items-center gap-1.5 min-w-0">
         {/* Sidebar Toggle */}

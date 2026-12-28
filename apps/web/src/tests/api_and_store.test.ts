@@ -255,7 +255,7 @@ describe('useGlobalStore RBAC & auth state', () => {
       '/settings',
       '/security',
       '/modules',
-      '/schools',
+      '/school-profile',
       '/operations',
       '/finance',
       '/students',

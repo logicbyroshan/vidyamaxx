@@ -1,17 +1,19 @@
-import { useSchoolDisabledModules } from '../lib/schoolModules';
+import { schoolModuleSettingsPath, useSchoolDisabledModules } from '../lib/schoolModules';
 import * as React from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { portalRedirect, preservePortalView } from './portalRouting';
 import { isMergedModulePath, mergedModuleForView, MERGED_MODULE_VIEWS } from '../lib/mergedModuleViews';
+import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
 import { Header } from './Header';
 import { CommandPalette } from './CommandPalette';
 import { GlobalActionModalHost } from './GlobalActionModalHost';
-import { ToastContainer } from './ToastContainer';
+import { ToastContainer, showToast } from './ToastContainer';
 
 const mergedViews = {
   '/id-cards': React.lazy(() => import('../pages/IdCards')),
+  '/enquiries': React.lazy(() => import('../pages/Admissions').then((m) => ({ default: () => <m.default mode="enquiries" /> }))),
   '/leave': React.lazy(() => import('../pages/Leave')),
   '/payroll': React.lazy(() => import('../pages/Payroll')),
   '/calendar': React.lazy(() => import('../pages/Calendar')),
@@ -35,8 +37,6 @@ import {
 } from '@vidyafloww/api';
 import {
   API_ENDPOINTS,
-  ROLES,
-  canAccessRouteForRoles,
   formatEffectiveRoleLabels,
   getUserTierLabel,
 } from '@vidyafloww/constants';
@@ -76,7 +76,7 @@ function SmallScreenBlocker() {
           Desktop Required
         </h1>
         <p className="text-base text-muted-foreground mt-3 leading-relaxed">
-          VidyaFloww Command Portal is built exclusively for desktop screens. Your current viewport is too narrow to display it correctly.
+          AdarshFlow Command Portal is built exclusively for desktop screens. Your current viewport is too narrow to display it correctly.
         </p>
 
         <div className="mt-8 w-full bg-card border border-border/70 rounded-[4px] overflow-hidden">
@@ -157,6 +157,7 @@ const ROUTE_PAGE_NAMES: Record<string, string> = {
   '/reports': 'Reports',
   '/modules': 'Module Control',
   '/settings': 'Settings',
+  '/school-profile': 'School Profile',
   '/security': 'Security & Permissions',
   '/audit': 'Audit Trail',
   '/shortcuts': 'Quick Shortcuts',
@@ -187,6 +188,7 @@ export function AppShell() {
   } = useGlobalStore();
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = React.useState(false);
+  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = React.useState<number>(5);
   const mainRef = React.useRef<HTMLElement | null>(null);
   const hasHydratedTenantRef = React.useRef(false);
   const [viewportWidth, setViewportWidth] = React.useState(() =>
@@ -239,6 +241,9 @@ export function AppShell() {
 
         const me = meRes.data;
         const activeMem = me.active_membership ?? me.memberships?.[0] ?? null;
+        if (typeof me.security_policy?.session_timeout_minutes === 'number') {
+          setSessionTimeoutMinutes(me.security_policy.session_timeout_minutes);
+        }
         setAuthSession({
           user: me.user,
           activeMembership: activeMem,
@@ -248,13 +253,27 @@ export function AppShell() {
           classScope: me.class_scope ?? null,
         });
 
-        // Hydrate school branding, branches, academic sessions, and notifications in parallel
-        const [schoolRes, branchesRes, sessionsRes, notifsRes] = await Promise.allSettled([
+        const hasSchoolContext = Boolean(activeMem?.school_id || me.user?.active_school_id);
+        if (!hasSchoolContext) {
+          hasHydratedTenantRef.current = true;
+          return;
+        }
+
+        // Hydrate school branding, branches, module entitlements, and notifications in parallel;
+        // fetch academic sessions only when `academics` is enabled to prevent restricted-plan 403 noise.
+        const [schoolRes, branchesRes, moduleSettingsRes, notifsRes] = await Promise.allSettled([
           apiClient.get(API_ENDPOINTS.SCHOOLS.CURRENT),
           apiClient.get(API_ENDPOINTS.SCHOOLS.BRANCHES),
-          apiClient.get(API_ENDPOINTS.ACADEMICS.SESSIONS),
+          apiClient.get<{ disabled?: string[] }>(schoolModuleSettingsPath),
           apiClient.get(API_ENDPOINTS.NOTIFICATIONS.LIST),
         ]);
+        const disabledList =
+          moduleSettingsRes.status === 'fulfilled' && Array.isArray(moduleSettingsRes.value.data?.disabled)
+            ? moduleSettingsRes.value.data.disabled
+            : [];
+        const sessionsRes = !disabledList.includes('academics')
+          ? await Promise.allSettled([apiClient.get(API_ENDPOINTS.ACADEMICS.SESSIONS)]).then((r) => r[0])
+          : ({ status: 'rejected', reason: 'academics module disabled' } as const);
 
         if (cancelled) return;
 
@@ -266,10 +285,14 @@ export function AppShell() {
               name: sc.name,
               shortCode: sc.short_code || schoolProfile.shortCode,
               tagline: sc.tagline || schoolProfile.tagline,
-              affiliation: sc.affiliation_number
-                ? `${sc.board_affiliation || 'CBSE'} Affiliation #${sc.affiliation_number}`
-                : schoolProfile.affiliation,
+              boardAffiliation: sc.board_affiliation || 'CBSE',
+              affiliation: sc.affiliation_number ? String(sc.affiliation_number) : '',
+              udiseCode: sc.udise_code ? String(sc.udise_code) : '',
+              boardSchoolCode: sc.board_school_code ? String(sc.board_school_code) : '',
+              mediumOfInstruction: sc.medium_of_instruction ? String(sc.medium_of_instruction) : 'English',
               city: sc.city || schoolProfile.city,
+              state: sc.state ? String(sc.state) : '',
+              pincode: sc.pincode ? String(sc.pincode) : '',
               establishedYear: sc.established_year,
               academicLevel: sc.academic_level,
               principalName: sc.principal_name,
@@ -336,11 +359,76 @@ export function AppShell() {
     navigate,
   ]);
 
+  // Enforce 5-minute default idle auto-logout (respects school SecurityPolicy.session_timeout_minutes)
+  React.useEffect(() => {
+    if (isFullScreenPage || authStatus !== 'authenticated') return;
+    const effectiveMinutes = Math.max(5, sessionTimeoutMinutes);
+    const timeoutMs = effectiveMinutes * 60 * 1000;
+    const warnMs = Math.max(60_000, timeoutMs - 60_000);
+    let warnTimer: number | null = null;
+    let logoutTimer: number | null = null;
+    let lastResetAt = 0;
+
+    const scheduleTimers = () => {
+      if (warnTimer) window.clearTimeout(warnTimer);
+      if (logoutTimer) window.clearTimeout(logoutTimer);
+      warnTimer = window.setTimeout(() => {
+        showToast({
+          type: 'warning',
+          title: language === 'hi' ? 'सत्र जल्द समाप्त होगा' : 'Session expiring in 1 minute',
+          description:
+            language === 'hi'
+              ? 'लॉग इन रहने के लिए माउस हिलाएं या कोई कुंजी दबाएं।'
+              : 'You have been inactive. Move your mouse or press a key to stay signed in.',
+          duration: 8000,
+        });
+      }, warnMs);
+      logoutTimer = window.setTimeout(() => {
+        void apiClient.post(API_ENDPOINTS.AUTH.LOGOUT).catch(() => {});
+        clearAuthSession();
+        showToast({
+          type: 'info',
+          title: language === 'hi' ? 'स्वतः लॉग आउट' : 'Signed out due to inactivity',
+          description:
+            language === 'hi'
+              ? `${effectiveMinutes} मिनट निष्क्रिय रहने के कारण सुरक्षा हेतु लॉग आउट किया गया।`
+              : `Logged out automatically after ${effectiveMinutes} minutes of inactivity.`,
+          duration: 6000,
+        });
+        navigate({ to: '/login' });
+      }, timeoutMs);
+    };
+
+    const handleActivity = () => {
+      const now = Date.now();
+      if (now - lastResetAt < 1000) return;
+      lastResetAt = now;
+      scheduleTimers();
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      'mousemove',
+      'mousedown',
+      'keydown',
+      'click',
+      'scroll',
+      'touchstart',
+    ];
+    events.forEach((ev) => window.addEventListener(ev, handleActivity, { passive: true }));
+    lastResetAt = Date.now();
+    scheduleTimers();
+    return () => {
+      if (warnTimer) window.clearTimeout(warnTimer);
+      if (logoutTimer) window.clearTimeout(logoutTimer);
+      events.forEach((ev) => window.removeEventListener(ev, handleActivity));
+    };
+  }, [isFullScreenPage, authStatus, sessionTimeoutMinutes, clearAuthSession, navigate, language]);
+
   // Dynamic Browser Tab Title
   React.useEffect(() => {
     const pageName = ROUTE_PAGE_NAMES[location.pathname] || 'Dashboard';
-    const schoolName = schoolProfile?.name || 'VidyaFloww International Academy';
-    document.title = `VidyaFloww@${schoolName} - ${pageName}`;
+    const schoolName = schoolProfile?.name || 'AdarshFlow International Academy';
+    document.title = `AdarshFlow@${schoolName} - ${pageName}`;
   }, [location.pathname, schoolProfile?.name]);
 
   // Scroll to top on route change
@@ -375,7 +463,7 @@ export function AppShell() {
       sessionStorage.removeItem('vidyafloww_just_logged_in');
       const timer = setTimeout(() => {
         addNotification({
-          title: 'Welcome to VidyaFloww',
+          title: 'Welcome to AdarshFlow',
           description: 'Your authenticated enterprise school workspace is connected.',
           type: 'success',
         });
@@ -403,7 +491,8 @@ export function AppShell() {
   }, []);
 
   const legacyRoute = isMergedModulePath(location.pathname) ? MERGED_MODULE_VIEWS[location.pathname] : null;
-  const selectedModule = mergedModuleForView(location.pathname, new URLSearchParams(location.searchStr).get('view'));
+  const viewParam = new URLSearchParams(location.searchStr).get('view');
+  const selectedModule = mergedModuleForView(location.pathname, viewParam);
   const MergedView = selectedModule ? mergedViews[selectedModule] : undefined;
   const redirectOrigin = !legacyRoute && (isFullScreenPage || authStatus === 'authenticated')
     ? portalRedirect(import.meta.env.VITE_API_URL, window.location.origin, isFullScreenPage, activeUserType, location.pathname)
@@ -432,23 +521,16 @@ export function AppShell() {
     return <VFLoadingAppShell />;
   }
 
-  const permissionPath = selectedModule ?? location.pathname;
-  const routeSegment = permissionPath.split('/').filter(Boolean)[0] ?? 'dashboard';
-  const applyTeacherModuleFilter =
-    effectiveRoles.includes(ROLES.TEACHER) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
-    teacherModules !== null;
-  const teacherModuleAllowed =
-    !applyTeacherModuleFilter ||
-    location.pathname === '/' ||
-    location.pathname === '/dashboard' ||
-    location.pathname === '/profile' ||
-    teacherModules.includes(routeSegment);
-  const hasRouteAccess =
-    !disabledModules.includes(routeSegment) &&
-    teacherModuleAllowed &&
-    canAccessRouteForRoles(permissionPath, effectiveRoles, responsibilities);
+  const hasRouteAccess = isWorkspaceTargetAllowed(
+    location.pathname,
+    {
+      effectiveRoles,
+      responsibilities,
+      disabledModules,
+      teacherModules,
+    },
+    { view: viewParam }
+  );
 
   return (
     <div className="w-full bg-background min-h-screen">

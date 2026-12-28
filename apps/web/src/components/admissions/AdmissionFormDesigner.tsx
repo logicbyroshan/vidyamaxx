@@ -4,7 +4,6 @@ import {
   VFButton,
   VFCheckbox,
   VFInput,
-  VFTabs,
   VFTextarea,
   cn,
 } from '@vidyafloww/ui';
@@ -29,7 +28,6 @@ import {
   type AdmissionFormPageMode,
 } from '../../lib/admissionsFormConfig';
 import { useTranslation } from '../../hooks/useTranslation';
-import { AdmissionsFieldConfigBody } from './AdmissionsFieldConfigDrawer';
 import { escapeHtml, printHtmlViaIframe } from '../profile/types';
 
 interface BuildPrintParams {
@@ -219,7 +217,7 @@ export function buildAdmissionFormPrintHtml({
       </div>`
     : '';
 
-  let pagesHtml = '';
+  let pagesHtml: string;
   if (design.pageMode === '1') {
     const sections = PRINT_SECTION_DEFS.map((s, idx) => renderSection(s, idx + 1)).join('');
     pagesHtml = `
@@ -363,6 +361,7 @@ interface AdmissionFormDesignerProps {
   onResetFieldsAndDocs: () => void;
   onBack: () => void;
   onShare: () => void;
+  onConfigureFields?: () => void;
 }
 
 export function AdmissionFormDesigner({
@@ -372,18 +371,15 @@ export function AdmissionFormDesigner({
   onSaveDesign,
   onResetDesign,
   fields,
-  onSaveFields,
   documents,
-  onSaveDocuments,
-  onResetFieldsAndDocs,
   onBack,
   onShare,
+  onConfigureFields,
 }: AdmissionFormDesignerProps) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const t = (en: string, h: string) => (hi ? h : en);
 
-  const [panel, setPanel] = useState<'template' | 'fields'>('template');
   const [showPreview, setShowPreview] = useState(true);
 
   const updateDesign = <K extends keyof AdmissionFormDesign>(
@@ -659,23 +655,26 @@ export function AdmissionFormDesigner({
           >
             {t('Back', 'वापस')}
           </VFButton>
-          <VFTabs
-            variant="pills"
-            activeTabId={panel}
-            onTabChange={(id) => setPanel(id as 'template' | 'fields')}
-            items={[
-              {
-                id: 'template',
-                label: t('Templates & Layout', 'टेम्पलेट व लेआउट'),
-                icon: <LayoutTemplate />,
-              },
-              {
-                id: 'fields',
-                label: t('Fields & Docs', 'फ़ील्ड व दस्तावेज़'),
-                icon: <SlidersHorizontal />,
-              },
-            ]}
-          />
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
+              <LayoutTemplate className="h-4 w-4 text-primary shrink-0" />
+              {t('Form Designer', 'फ़ॉर्म डिज़ाइनर')}
+            </span>
+            <span className="text-[11px] font-mono text-muted-foreground hidden sm:inline">
+              · {appFields.length} {t('fields', 'फ़ील्ड')} · {enabledDocs.length} {t('docs', 'दस्तावेज़')}
+            </span>
+          </div>
+          {onConfigureFields && (
+            <VFButton
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-[4px]"
+              leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+              onClick={onConfigureFields}
+            >
+              {t('Configure Fields', 'फ़ील्ड सेट करें')}
+            </VFButton>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -695,7 +694,6 @@ export function AdmissionFormDesigner({
             leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
             onClick={() => {
               onResetDesign();
-              onResetFieldsAndDocs();
             }}
           >
             {t('Reset', 'रीसेट')}
@@ -729,8 +727,7 @@ export function AdmissionFormDesigner({
             showPreview ? 'xl:col-span-5' : 'xl:col-span-12',
           )}
         >
-          {panel === 'template' ? (
-            <>
+          {/* Template & Layout Controls (reuses fields & docs configured in Configure Form) */}
               {/* Selectable Templates */}
               <div className="space-y-2">
                 <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
@@ -899,16 +896,6 @@ export function AdmissionFormDesigner({
                   />
                 </div>
               </div>
-            </>
-          ) : (
-            <AdmissionsFieldConfigBody
-              config={fields}
-              onSave={onSaveFields}
-              documents={documents}
-              onSaveDocuments={onSaveDocuments}
-              initialTarget="application"
-            />
-          )}
         </div>
 
         {/* RIGHT COLUMN: Live Full-A4 Preview */}

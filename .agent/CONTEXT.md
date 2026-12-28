@@ -77,14 +77,16 @@ src/
 │   ├── audit.tsx                 # Live audit log viewer + CSV export
 │   ├── complaints.tsx            # Grievance redressal queue
 │   ├── homework.tsx              # Assignment authoring and submission review
-│   ├── license.tsx               # Subscription and billing invoices
-│   ├── login.tsx                 # Login, registration, OTP, and account recovery
+│   ├── license.tsx               # Left long-bar license summary, printable A4 certificate & tabbed invoice history
+│   ├── login.tsx                 # Login, registration, OTP, and account recovery (bottom-right toasts)
+│   ├── modules.tsx               # 3-tab Module Control: ON/OFF switches, add-on pricing store & permissions
 │   ├── operations.tsx            # 8-tab Campus Operations & Welfare Hub
-│   ├── reports.tsx               # Reports catalog & CSV/JSON/HTML export builder
+│   ├── reports.tsx               # Government & Statutory Reports Hub (10 live UDISE+, CBSE, MPBSE packs)
+│   ├── school-profile.tsx        # Standalone school branding, board (CBSE/MPBSE), UDISE+ & school codes
 │   ├── security.tsx              # Role matrix, security policies, scoped staff responsibilities
-│   ├── settings.tsx              # School identity, branding, and branches
+│   ├── settings.tsx              # School governance links and campus branch directory
 │   ├── shortcuts.tsx             # Dashboard quick action configurator
-│   ├── statistics.tsx            # Institutional BI analytics
+│   ├── statistics.tsx            # Tabbed institutional BI analytics (Trends, Demographics, Performance)
 │   ├── students.tsx              # Student 360° directory, custom fields, certificates
 │   ├── surveys.tsx               # Institutional surveys & feedback
 │   ├── teachers.tsx              # Faculty roster and profiles
@@ -106,9 +108,9 @@ src/
 ## 5. Important Conventions, Design System & UI Tokens
 
 1. **Desktop-Only Viewport Gate**: Minimum width **1000px** via `SmallScreenBlocker` in `AppShell.tsx`.
-2. **Unified Header Metric**: `Header.tsx` and `Sidebar.tsx` header use `h-[72px]`.
+2. **Unified Header Metric & Uniform Control Heights**: `Header.tsx` and `Sidebar.tsx` header use `h-[56px]`, with uniform `h-[32px]` (`h-8`) control boxes across header icons, sidebar items/profile box, buttons, inputs, selects, search bars, and `VFBadge size="md"` toolbar badges. All `<Toaster />` instances (including `/login` and `ToastContainer.tsx`) are locked to `position="bottom-right"`.
 3. **Bilingual Localization (i18n)**: `useTranslation` (`en` / `hi`) with unified **Mukta** font (`--ui-font`).
-4. **Sharp Geometric Border Radius Rule**: Never use `rounded-xl`, `rounded-2xl`, `rounded-3xl`, or bubbly capsules. Standard is `rounded-[4px]` / `rounded-sm` / `rounded-md`, with uniform `border border-border` (no extra colored top borders on cards).
+4. **Sharp Geometric Border Radius & Spacing Rule**: Never use `rounded-xl`, `rounded-2xl`, `rounded-3xl`, bubbly capsules, or top-only orange stripes on cards. Standard is `rounded-[4px]` / `rounded-[2px]`, uniform `p-2` / `gap-2` / `space-y-2` spacing, and clean `border border-border`.
 5. **Component Library First**: Use `@vidyafloww/ui` primitives rather than bespoke duplicates; use `VFDrawer` for forms/details and `VFDialog`/`VFConfirmDialog` only for confirmations/sign-out/destructive actions.
 6. **Zero Secrets & Credentials**: Never commit `.env` files, passwords, keys, or tokens.
 7. **Inner-Scroll Only Workspaces**: Pages lock `VFPageContainer` with `overflow-hidden` and scroll content internally instead of scrolling the full page.

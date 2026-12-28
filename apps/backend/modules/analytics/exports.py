@@ -8,6 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.views import APIView
 
 from common.permissions import IsAuthenticatedTenantMember, effective_roles, request_has_role
+from common.utils import sanitize_csv_cell as csv_cell
 from core.organizations.entitlements import require_school_module
 from core.permissions.services import get_active_class_scope
 from core.users.models import Membership, UserType
@@ -36,15 +37,6 @@ REPORT_SOURCE_MODULES = {
     "examinations": "examinations",
     "faculty": "teachers",
 }
-
-
-def csv_cell(value):
-    # Text from school records must not be interpreted as a spreadsheet formula.
-    if isinstance(value, str) and (
-        value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@"))
-    ):
-        return "'" + value
-    return value
 
 
 def _scope_export_queryset(qs, request, domain: str, branch_id):

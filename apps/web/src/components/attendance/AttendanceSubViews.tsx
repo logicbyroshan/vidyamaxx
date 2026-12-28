@@ -10,6 +10,7 @@ import {
   VFEmptyState,
   VFLoadingTable,
   VFPersonPhoto,
+  VFPieChart,
   VFSearchBar,
   VFSelect,
   VFStatCard,
@@ -92,8 +93,8 @@ export function AttendanceOverviewView({
   const pct = (val: number) => (totalMarked > 0 ? Math.round((val / totalMarked) * 100) : 0);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard
           title={hi ? 'छात्र उपस्थिति दर' : 'Attendance Rate'}
           value={attendanceRate}
@@ -120,7 +121,7 @@ export function AttendanceOverviewView({
         />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
         {/* Left: Live Today's Register Table */}
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
@@ -183,23 +184,29 @@ export function AttendanceOverviewView({
         </VFCard>
 
         {/* Right: Daily Breakdown + Staff/Leave Summary + Quick Actions */}
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
-          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-3 space-y-3 overflow-y-auto no-scrollbar">
-            <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-200 border border-slate-400 flex">
-              {totalMarked > 0 && (
-                <>
-                  <div className="h-full bg-emerald-600" style={{ width: `${pct(presentCount)}%` }} />
-                  <div className="h-full bg-rose-600" style={{ width: `${pct(absentCount)}%` }} />
-                  <div className="h-full bg-indigo-600" style={{ width: `${pct(leaveCount)}%` }} />
-                </>
-              )}
-            </div>
-            <div className="divide-y divide-slate-200 text-xs">
-              {[
-                { label: hi ? 'उपस्थित' : 'Present', value: presentCount, color: 'bg-emerald-600', pct: pct(presentCount) },
-                { label: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: 'bg-rose-600', pct: pct(absentCount) },
-                { label: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: 'bg-indigo-600', pct: pct(leaveCount) },
-              ].map((row) => (
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
+          <VFCard className="shrink-0" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-2">
+            <div className="flex items-center gap-3 w-full">
+              <div className="w-[104px] shrink-0">
+                <VFPieChart
+                  data={[
+                    { name: hi ? 'उपस्थित' : 'Present', value: presentCount, color: '#059669' },
+                    { name: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: '#e11d48' },
+                    { name: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: '#2563eb' },
+                  ]}
+                  height={104}
+                  innerRadius={30}
+                  outerRadius={46}
+                  centerValue={totalMarked}
+                  centerLabel={hi ? 'दर्ज' : 'Marked'}
+                />
+              </div>
+              <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
+                {[
+                  { label: hi ? 'उपस्थित' : 'Present', value: presentCount, color: 'bg-emerald-600', pct: pct(presentCount) },
+                  { label: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: 'bg-rose-600', pct: pct(absentCount) },
+                  { label: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: 'bg-blue-600', pct: pct(leaveCount) },
+                ].map((row) => (
                 <div key={row.label} className="py-1.5 flex items-center justify-between">
                   <span className="flex items-center gap-2 font-semibold text-slate-800">
                     <span className={cn('h-2.5 w-2.5 rounded-[2px]', row.color)} />
@@ -211,9 +218,10 @@ export function AttendanceOverviewView({
                 </div>
               ))}
             </div>
+            </div>
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'स्टाफ एवं अवकाश स्थिति' : 'Leave & Staff Pulse'} bodyClassName="p-3 divide-y divide-slate-200 text-xs">
+          <VFCard className="shrink-0" title={hi ? 'स्टाफ एवं अवकाश स्थिति' : 'Leave & Staff Pulse'} bodyClassName="p-2 divide-y divide-slate-200 text-xs">
             <div className="py-1.5 flex items-center justify-between">
               <span className="font-semibold text-slate-700">{hi ? 'कुल स्टाफ' : 'Total Staff'}</span>
               <span className="font-mono font-black text-slate-950">{staffTotal}</span>
@@ -229,10 +237,12 @@ export function AttendanceOverviewView({
               <span>{hi ? 'छात्र रजिस्टर' : 'Students'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('staff')}>
-              <span>{hi ? 'स्टाफ उपस्थिति' : 'Staff'}</span>
-              <Users className="h-3.5 w-3.5" />
-            </VFButton>
+            {isAdminOrExec && (
+              <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('staff')}>
+                <span>{hi ? 'स्टाफ उपस्थिति' : 'Staff'}</span>
+                <Users className="h-3.5 w-3.5" />
+              </VFButton>
+            )}
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('notifications')}>
               <span>{hi ? 'अभिभावक अलर्ट' : 'Parent Alerts'}</span>
               <Bell className="h-3.5 w-3.5" />

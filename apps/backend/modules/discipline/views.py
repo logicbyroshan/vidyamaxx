@@ -299,6 +299,11 @@ class SurveyCampaignVoteView(APIView):
     def post(self, request, pk):
         resolve_user_tenant_context(request, require_school=True)
         surv = get_object_or_404(SurveyCampaign, id=pk, school=request.school)
+        if (surv.status or "").strip().lower() != "active":
+            return Response(
+                {"success": False, "code": "SURVEY_CLOSED", "message": "This survey is no longer accepting responses."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         SurveyCampaign.objects.filter(id=surv.id).update(responses_count=F("responses_count") + 1)
         surv.refresh_from_db()
         payload = SurveyCampaignSerializer(surv).data

@@ -1,16 +1,16 @@
 import * as React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   VFPageContainer,
   VFPageToolbar,
-  VFCard,
   VFButton,
   VFBadge,
   VFCheckbox,
   VFDialog,
   VFDrawer,
   VFInput,
+  VFSearchBar,
   VFSelect,
   VFTable,
   VFTableHead,
@@ -18,21 +18,26 @@ import {
   VFTableBody,
   VFTableRow,
   VFTableCell,
+  cn,
 } from '@vidyafloww/ui';
 import {
-  ShieldCheck,
-  Key,
+  ArrowUpRight,
+  Award,
   Check,
+  Copy,
   Download,
-  CreditCard,
-  Receipt,
   Edit3,
-  Sparkles,
+  Key,
   Lock,
   Plus,
+  Printer,
+  Receipt,
+  ShieldCheck,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import { getEffectiveRoles, ROLES } from '@vidyafloww/constants';
+import { escapeCsvCell, escapeHtml, printHtmlViaIframe } from '@vidyafloww/utils';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
@@ -41,16 +46,66 @@ export const Route = createFileRoute('/license')({
   component: LicenseManagementPage,
 });
 
+type InvoiceStatus = 'Paid' | 'Processing' | 'Scheduled' | 'Failed';
+type InvoiceFilter = 'ALL' | InvoiceStatus;
+type BottomTab = 'history' | 'dual-admin';
+
 interface InvoiceRecord {
   id: string;
   invoiceNo: string;
+  rawDate: string;
   date: string;
+  amountValue: number;
   amount: string;
   description: string;
   method: string;
-  status: 'Paid' | 'Processing' | 'Scheduled';
-  receiptUrl?: string;
+  status: InvoiceStatus;
 }
+
+interface SubscriptionPayload {
+  id?: string;
+  tenant_name?: string;
+  tenant_gstin?: string;
+  tenant_contact_email?: string;
+  plan_code?: string;
+  plan_name?: string;
+  price_monthly_inr?: string | number;
+  price_annual_inr?: string | number;
+  max_schools?: number;
+  max_students?: number;
+  active_schools_count?: number;
+  active_students_count?: number;
+  license_key_prefix?: string;
+  license_activated_at?: string | null;
+  requires_activation?: boolean;
+  status?: string;
+  current_period_start?: string;
+  current_period_end?: string;
+  payment_method_brand?: string;
+  payment_method_last4?: string;
+  invoices?: Array<{
+    id: string;
+    invoice_number: string;
+    billing_date: string;
+    description: string;
+    amount_inr: string;
+    payment_method_label: string;
+    status: string;
+  }>;
+}
+
+const formatInr = (value: number) => `₹${Math.round(value).toLocaleString('en-IN')}`;
+
+const formatDisplayDate = (iso?: string | null): string => {
+  if (!iso) return '—';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
 
 function LicenseManagementPage() {
   const { activeMembership } = useGlobalStore();
@@ -62,14 +117,15 @@ function LicenseManagement() {
   const { schoolProfile, addNotification, activeMembership, memberships, currentUser } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
+  const tr = (en: string, hi: string) => (isHindi ? hi : en);
   const queryClient = useQueryClient();
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const isPlatformAdmin = effectiveRoles.includes(ROLES.PLATFORM_ADMIN);
   const canActivate = isPlatformAdmin;
-  const activateLabel = isHindi ? 'लाइसेंस सक्रिय करें' : 'Activate license';
+  const activateLabel = tr('Activate Key', 'कुंजी सक्रिय करें');
 
   React.useEffect(() => {
-    document.title = t('nav.license') + ' – VidyaFloww';
+    document.title = t('nav.license') + ' – AdarshFlow';
   }, [t]);
 
   const [isActivationOpen, setIsActivationOpen] = React.useState(false);
@@ -81,16 +137,23 @@ function LicenseManagement() {
   const [isProcessingPayment, setIsProcessingPayment] = React.useState(false);
   const [isCreateSubOpen, setIsCreateSubOpen] = React.useState(false);
   const [isCreatingSub, setIsCreatingSub] = React.useState(false);
-  const [availablePlans, setAvailablePlans] = React.useState<Array<{
-    code: string;
-    name: string;
-    price_monthly_inr?: string | number;
-    price_annual_inr?: string | number;
-    max_schools?: number;
-    max_students?: number;
-  }>>([]);
+  const [bottomTab, setBottomTab] = React.useState<BottomTab>('history');
+  const [invoiceFilter, setInvoiceFilter] = React.useState<InvoiceFilter>('ALL');
+  const [historySearch, setHistorySearch] = React.useState('');
+  const [copiedPrefix, setCopiedPrefix] = React.useState(false);
+
+  const [availablePlans, setAvailablePlans] = React.useState<
+    Array<{
+      code: string;
+      name: string;
+      price_monthly_inr?: string | number;
+      price_annual_inr?: string | number;
+      max_schools?: number;
+      max_students?: number;
+    }>
+  >([]);
   const [subForm, setSubForm] = React.useState({
-    plan_code: 'ENTERPRISE',
+    plan_code: 'ENTERPRISE_PLUS',
     school_name: '',
     school_short_code: '',
     city: '',
@@ -110,44 +173,34 @@ function LicenseManagement() {
   } | null>(null);
   const [updatingDualKey, setUpdatingDualKey] = React.useState<string | null>(null);
 
-  const [cardholderName, setCardholderName] = React.useState(schoolProfile.name || 'VidyaFloww International Academy');
+  const [cardholderName, setCardholderName] = React.useState(schoolProfile.name || 'AdarshFlow International Academy');
   const [cardNumber, setCardNumber] = React.useState('•••• •••• •••• 4242');
-  const [expiryDate, setExpiryDate] = React.useState('08/29');
-  const [subscriptionData, setSubscriptionData] = React.useState<{
-    license_key_prefix?: string;
-    license_activated_at?: string | null;
-    requires_activation?: boolean;
-    plan_name?: string;
-    status?: string;
-    current_period_end?: string;
-    payment_method_brand?: string;
-    payment_method_last4?: string;
-    invoices?: Array<{
-      id: string;
-      invoice_number: string;
-      billing_date: string;
-      description: string;
-      amount_inr: string;
-      payment_method_label: string;
-      status: string;
-    }>;
-  } | null>(null);
+  const [expiryDate, setExpiryDate] = React.useState('');
+  const [subscriptionData, setSubscriptionData] = React.useState<SubscriptionPayload | null>(null);
 
   const loadSubscription = React.useCallback(async () => {
     if (!getAuthToken()) return;
     try {
       const res = await apiClient.get('/platform/subscription/');
-      const sub = res.data?.subscription;
+      const sub: SubscriptionPayload | undefined = res.data?.subscription;
       if (sub) {
         setSubscriptionData(sub);
         if (sub.payment_method_last4) {
           setCardNumber(`•••• •••• •••• ${sub.payment_method_last4}`);
         }
+        if (sub.tenant_name) {
+          setCardholderName(sub.tenant_name);
+        }
       }
-    } catch {
-      // handled gracefully
+    } catch (err) {
+      addNotification({
+        title: tr('Could Not Load Subscription', 'सदस्यता विवरण लोड नहीं हुआ'),
+        description: err instanceof Error ? err.message : undefined,
+        type: 'error',
+      });
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addNotification, isHindi]);
 
   const loadPlatformAccessControls = React.useCallback(async () => {
     if (!getAuthToken() || !isPlatformAdmin) return;
@@ -178,15 +231,15 @@ function LicenseManagement() {
   }, [isPlatformAdmin]);
 
   React.useEffect(() => {
-    loadSubscription();
+    void loadSubscription();
     void loadPlatformAccessControls();
   }, [loadSubscription, loadPlatformAccessControls]);
 
-  const invoicesList: Array<Omit<InvoiceRecord, 'status'> & { status: 'Paid' | 'Processing' | 'Scheduled' | 'Failed' }> = React.useMemo(() => {
+  const invoicesList: InvoiceRecord[] = React.useMemo(() => {
     const rows = subscriptionData?.invoices ?? [];
     return rows.map((inv) => {
       const raw = String(inv.status || '').toUpperCase();
-      const normalizedStatus: 'Paid' | 'Processing' | 'Scheduled' | 'Failed' =
+      const normalizedStatus: InvoiceStatus =
         raw === 'FAILED'
           ? 'Failed'
           : raw === 'PROCESSING'
@@ -194,40 +247,190 @@ function LicenseManagement() {
           : raw === 'SCHEDULED' || raw === 'PENDING'
           ? 'Scheduled'
           : 'Paid';
+      const numeric = Number(inv.amount_inr || 0);
       return {
         id: inv.id,
         invoiceNo: inv.invoice_number,
-        date: inv.billing_date,
+        rawDate: inv.billing_date,
+        date: formatDisplayDate(inv.billing_date),
+        amountValue: numeric,
+        amount: formatInr(numeric),
         description: inv.description,
-        amount: `₹ ${Number(inv.amount_inr || 0).toLocaleString('en-IN')}`,
-        method: inv.payment_method_label,
+        method: inv.payment_method_label || '—',
         status: normalizedStatus,
       };
     });
   }, [subscriptionData]);
 
+  const statusCounts = React.useMemo(() => {
+    const counts: Record<InvoiceFilter, number> = {
+      ALL: invoicesList.length,
+      Paid: 0,
+      Processing: 0,
+      Scheduled: 0,
+      Failed: 0,
+    };
+    for (const inv of invoicesList) {
+      counts[inv.status] += 1;
+    }
+    return counts;
+  }, [invoicesList]);
+
+  const filteredInvoices = React.useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return invoicesList.filter((inv) => {
+      if (invoiceFilter !== 'ALL' && inv.status !== invoiceFilter) return false;
+      if (!q) return true;
+      return (
+        inv.invoiceNo.toLowerCase().includes(q) ||
+        inv.description.toLowerCase().includes(q) ||
+        inv.method.toLowerCase().includes(q) ||
+        inv.date.toLowerCase().includes(q)
+      );
+    });
+  }, [invoicesList, invoiceFilter, historySearch]);
+
+  const totalPaidAmount = React.useMemo(
+    () =>
+      invoicesList
+        .filter((inv) => inv.status === 'Paid')
+        .reduce((sum, inv) => sum + inv.amountValue, 0),
+    [invoicesList]
+  );
+
+  // Derived real license & term metrics
   const subscriptionStatus = subscriptionData?.status?.toUpperCase();
-  const today = new Intl.DateTimeFormat('sv-SE').format(new Date());
-  const isExpired = Boolean(subscriptionData?.current_period_end && subscriptionData.current_period_end < today);
+  const todayIso = new Intl.DateTimeFormat('sv-SE').format(new Date());
+  const isExpired = Boolean(subscriptionData?.current_period_end && subscriptionData.current_period_end < todayIso);
   const activationRequired = Boolean(subscriptionData?.requires_activation && !subscriptionData.license_activated_at);
   const isUsableSubscription = !isExpired && (subscriptionStatus === 'ACTIVE' || subscriptionStatus === 'TRIAL');
   const isActive = isUsableSubscription && !activationRequired;
-  const statusLabel = isExpired ? (isHindi ? 'समाप्त' : 'Expired') : activationRequired
-    ? (isHindi ? 'सक्रियण आवश्यक' : 'Activation required')
-    : subscriptionData?.status || (isHindi ? 'सदस्यता उपलब्ध नहीं' : 'Subscription unavailable');
+  const statusLabel = isExpired
+    ? tr('EXPIRED', 'समाप्त')
+    : activationRequired
+    ? tr('ACTIVATION REQUIRED', 'सक्रियण आवश्यक')
+    : subscriptionData?.status || tr('ACTIVE', 'सक्रिय');
+
   const paymentBrand = (subscriptionData?.payment_method_brand || 'VISA').toUpperCase();
   const paymentLast4 = subscriptionData?.payment_method_last4 || '4242';
-  const validUntilDate = subscriptionData?.current_period_end
-    ? new Date(subscriptionData.current_period_end)
-    : null;
-  const validUntilLabel =
-    validUntilDate && !Number.isNaN(validUntilDate.getTime())
-      ? validUntilDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-      : '—';
+  const annualPrice = Number(subscriptionData?.price_annual_inr || 0);
+  const monthlyPrice = Number(subscriptionData?.price_monthly_inr || 0);
+  const maxSchools = subscriptionData?.max_schools ?? 0;
+  const activeSchools = subscriptionData?.active_schools_count ?? 0;
+  const maxStudents = subscriptionData?.max_students ?? 0;
+  const activeStudents = subscriptionData?.active_students_count ?? 0;
+  const orgName = subscriptionData?.tenant_name || schoolProfile.name;
+
+  const schoolUsagePct = maxSchools > 0 ? Math.min(100, Math.round((activeSchools / maxSchools) * 100)) : 0;
+  const studentUsagePct = maxStudents > 0 ? Math.min(100, Math.round((activeStudents / maxStudents) * 100)) : 0;
+
+  const startDate = subscriptionData?.current_period_start ? new Date(subscriptionData.current_period_start) : null;
+  const endDate = subscriptionData?.current_period_end ? new Date(subscriptionData.current_period_end) : null;
   const remainingDays =
-    validUntilDate && !Number.isNaN(validUntilDate.getTime())
-      ? Math.max(0, Math.ceil((validUntilDate.getTime() - Date.now()) / 86400000))
+    endDate && !Number.isNaN(endDate.getTime())
+      ? Math.max(0, Math.ceil((endDate.getTime() - Date.now()) / 86400000))
       : null;
+  const termProgressPct =
+    startDate && endDate && !Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime())
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round(((Date.now() - startDate.getTime()) / Math.max(1, endDate.getTime() - startDate.getTime())) * 100)
+          )
+        )
+      : 0;
+
+  const renewalTermLabel = React.useMemo(() => {
+    if (!endDate || Number.isNaN(endDate.getTime())) return '—';
+    const nextStart = new Date(endDate.getTime() + 86400000);
+    const nextEnd = new Date(nextStart);
+    nextEnd.setFullYear(nextEnd.getFullYear() + 1);
+    nextEnd.setDate(nextEnd.getDate() - 1);
+    return `${nextStart.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} – ${nextEnd.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`;
+  }, [endDate]);
+
+  const handleCopyPrefix = async () => {
+    const val = subscriptionData?.license_key_prefix;
+    if (!val) return;
+    try {
+      await navigator.clipboard.writeText(val);
+      setCopiedPrefix(true);
+      window.setTimeout(() => setCopiedPrefix(false), 1800);
+    } catch {
+      addNotification({ title: tr('Copy Failed', 'कॉपी नहीं हुआ'), type: 'error' });
+    }
+  };
+
+  const handlePrintCertificate = () => {
+    const certId = escapeHtml(subscriptionData?.license_key_prefix || '—');
+    const safeOrg = escapeHtml(orgName);
+    const safePlan = escapeHtml(subscriptionData?.plan_name || '—');
+    const safeCode = escapeHtml(subscriptionData?.plan_code || '—');
+    const safeGstin = escapeHtml(subscriptionData?.tenant_gstin || '—');
+    const safeEmail = escapeHtml(subscriptionData?.tenant_contact_email || '—');
+    const safeStatus = escapeHtml(isActive ? 'VERIFIED & ACTIVE' : statusLabel);
+    const safeTerm = `${escapeHtml(formatDisplayDate(subscriptionData?.current_period_start))} – ${escapeHtml(formatDisplayDate(subscriptionData?.current_period_end))}`;
+    const safeIssued = escapeHtml(formatDisplayDate(subscriptionData?.current_period_start));
+    const safeCampuses = `${activeSchools} / ${maxSchools || '—'}`;
+    const safeSeats = `${activeStudents.toLocaleString('en-IN')} / ${maxStudents > 0 ? maxStudents.toLocaleString('en-IN') : '—'}`;
+    const safeFee = annualPrice > 0 ? `${formatInr(annualPrice)} / year` : '—';
+
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Software License Certificate — ${certId}</title><style>
+      @page { size: A4 landscape; margin: 16mm; }
+      body { font-family: 'Mukta', 'Segoe UI', system-ui, sans-serif; color: #0f172a; margin: 0; background: #fff; }
+      .outer { border: 3px solid #0f172a; padding: 10px; }
+      .inner { border: 1px solid #94a3b8; padding: 28px 36px; position: relative; }
+      .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #cbd5e1; padding-bottom: 18px; }
+      .overline { font-size: 11px; letter-spacing: 2.2px; text-transform: uppercase; color: #475569; font-weight: 700; margin: 0 0 4px; }
+      h1 { font-size: 28px; margin: 0; letter-spacing: -0.5px; }
+      .seal { border: 2px solid ${isActive ? '#047857' : '#b45309'}; background: ${isActive ? '#ecfdf5' : '#fffbeb'}; color: ${isActive ? '#064e3b' : '#78350f'}; padding: 10px 18px; text-align: right; font-family: ui-monospace, monospace; }
+      .seal .id { font-size: 18px; font-weight: 900; display: block; margin: 2px 0; }
+      .seal .st { font-size: 10px; font-weight: 800; letter-spacing: 1.5px; }
+      .grant { margin: 22px 0; font-size: 14px; color: #334155; }
+      .org { font-size: 24px; font-weight: 800; color: #0f172a; margin: 4px 0; }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #cbd5e1; margin-top: 20px; }
+      .cell { padding: 14px 16px; border-right: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; }
+      .cell:nth-child(3n) { border-right: 0; }
+      .cell .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: #64748b; font-weight: 700; margin-bottom: 4px; }
+      .cell .val { font-size: 14px; font-weight: 700; font-family: ui-monospace, monospace; color: #0f172a; }
+      .foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; padding-top: 14px; border-top: 1px dashed #cbd5e1; font-size: 11px; color: #475569; }
+      .sig { text-align: right; }
+      .sig .line { width: 180px; border-top: 1px solid #0f172a; margin-left: auto; margin-bottom: 4px; }
+    </style></head><body>
+      <div class="outer"><div class="inner">
+        <div class="top">
+          <div>
+            <p class="overline">AdarshFlow Institutional ERP · Official Document</p>
+            <h1>Software License Certificate</h1>
+          </div>
+          <div class="seal">
+            <span class="st">CERTIFICATE ID</span>
+            <span class="id">${certId}</span>
+            <span class="st">${safeStatus}</span>
+          </div>
+        </div>
+        <div class="grant">
+          This certifies that the institutional software license described below is validly issued to:
+          <div class="org">${safeOrg}</div>
+          <span>GSTIN: <strong>${safeGstin}</strong> &nbsp;·&nbsp; Billing Contact: <strong>${safeEmail}</strong></span>
+        </div>
+        <div class="grid">
+          <div class="cell"><div class="lbl">Licensed Plan</div><div class="val">${safePlan}</div></div>
+          <div class="cell"><div class="lbl">Tier Code</div><div class="val">${safeCode}</div></div>
+          <div class="cell"><div class="lbl">Annual License Fee</div><div class="val">${escapeHtml(safeFee)}</div></div>
+          <div class="cell"><div class="lbl">Validity Term</div><div class="val">${safeTerm}</div></div>
+          <div class="cell"><div class="lbl">Campus Allocation</div><div class="val">${escapeHtml(safeCampuses)}</div></div>
+          <div class="cell"><div class="lbl">Student Seat Allocation</div><div class="val">${escapeHtml(safeSeats)}</div></div>
+        </div>
+        <div class="foot">
+          <div>Issued: <strong>${safeIssued}</strong><br/>This certificate is electronically generated and verifiable against active AdarshFlow tenant records.</div>
+          <div class="sig"><div class="line"></div><strong>AdarshFlow Licensing Authority</strong><br/>Authorized Electronic Issuance</div>
+        </div>
+      </div></div>
+    </body></html>`;
+    printHtmlViaIframe(html, `AdarshFlow License Certificate ${subscriptionData?.license_key_prefix || ''}`);
+  };
 
   const closeActivation = () => {
     if (isActivating) return;
@@ -251,8 +454,8 @@ function LicenseManagement() {
         queryClient.invalidateQueries({ queryKey: ['school-module-settings'] }),
       ]);
       addNotification({
-        title: isHindi ? 'लाइसेंस सक्रिय हुआ' : 'License activated',
-        description: isHindi ? 'प्लान के मॉड्यूल अपडेट हो गए हैं।' : 'The plan’s module access has been refreshed.',
+        title: tr('License Activated', 'लाइसेंस सक्रिय हुआ'),
+        description: tr('Plan module access has been refreshed.', 'प्लान के मॉड्यूल अपडेट हो गए हैं।'),
         type: 'success',
       });
     } catch {
@@ -264,40 +467,47 @@ function LicenseManagement() {
 
   const handleDownloadInvoice = (invoiceNo: string) => {
     const target = invoicesList.find((i) => i.invoiceNo === invoiceNo);
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${invoiceNo}</title><style>body{font-family:'Anek Devanagari',system-ui,-apple-system,sans-serif;padding:32px;color:#0f172a;max-width:680px;margin:auto}h1{font-size:20px;margin:0 0 8px}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #cbd5e1;padding:10px;text-align:left;font-size:13px}th{background:#f8fafc}</style></head><body><h1>VidyaFloww Tax Invoice — ${invoiceNo}</h1><p>${schoolProfile.name}</p><table><tr><th>Billing Date</th><td>${target?.date ?? '—'}</td></tr><tr><th>Description</th><td>${target?.description ?? '—'}</td></tr><tr><th>Amount</th><td><strong>${target?.amount ?? '—'}</strong></td></tr><tr><th>Payment Method</th><td>${target?.method ?? '—'}</td></tr><tr><th>Status</th><td>${target?.status ?? '—'}</td></tr></table></body></html>`;
+    const safeInvoiceNo = escapeHtml(invoiceNo);
+    const safeFilePrefix = invoiceNo.replace(/[^A-Za-z0-9_-]/g, '_') || 'invoice';
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Tax Invoice ${safeInvoiceNo}</title><style>
+      body{font-family:'Mukta','Segoe UI',system-ui,sans-serif;padding:36px;color:#0f172a;max-width:720px;margin:auto}
+      .hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:14px}
+      h1{font-size:22px;margin:0}table{width:100%;border-collapse:collapse;margin-top:20px}
+      td,th{border:1px solid #cbd5e1;padding:10px 12px;text-align:left;font-size:13px}
+      th{background:#f8fafc;width:36%;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#475569}
+    </style></head><body><div class="hdr"><div><h1>Tax Invoice</h1><div style="font-family:monospace;font-size:13px;color:#475569">${safeInvoiceNo}</div></div><div style="text-align:right"><strong>${escapeHtml(orgName)}</strong><br/><span style="font-size:12px;color:#475569">GSTIN: ${escapeHtml(subscriptionData?.tenant_gstin || '—')}</span></div></div><table><tr><th>License ID</th><td>${escapeHtml(subscriptionData?.license_key_prefix ?? '—')}</td></tr><tr><th>Billing Date</th><td>${escapeHtml(target?.date ?? '—')}</td></tr><tr><th>Description</th><td>${escapeHtml(target?.description ?? '—')}</td></tr><tr><th>Payment Method</th><td>${escapeHtml(target?.method ?? '—')}</td></tr><tr><th>Status</th><td><strong>${escapeHtml(target?.status ?? '—')}</strong></td></tr><tr><th>Total Amount</th><td style="font-family:monospace;font-size:15px"><strong>${escapeHtml(target?.amount ?? '—')}</strong></td></tr></table></body></html>`;
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${invoiceNo}.html`;
+    a.download = `${safeFilePrefix}.html`;
     a.click();
     URL.revokeObjectURL(url);
     addNotification({
-      title: 'Invoice Downloaded',
-      description: `Printable invoice ${invoiceNo}.html exported successfully.`,
+      title: tr('Invoice Downloaded', 'इनवॉइस डाउनलोड हुआ'),
+      description: `${safeFilePrefix}.html`,
       type: 'success',
     });
   };
 
   const handleDownloadAllInvoices = () => {
-    if (invoicesList.length === 0) return;
-    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    if (filteredInvoices.length === 0) return;
     const csv = [
-      ['Invoice #', 'Date', 'Description', 'Amount', 'Method', 'Status'].map(esc).join(','),
-      ...invoicesList.map((inv) =>
-        [inv.invoiceNo, inv.date, inv.description, inv.amount, inv.method, inv.status].map(esc).join(',')
+      ['Invoice #', 'Date', 'Description', 'Amount (INR)', 'Method', 'Status'].map(escapeCsvCell).join(','),
+      ...filteredInvoices.map((inv) =>
+        [inv.invoiceNo, inv.rawDate, inv.description, inv.amountValue, inv.method, inv.status].map(escapeCsvCell).join(',')
       ),
     ].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `VidyaFloww_Invoices_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `AdarshFlow_Invoices_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     addNotification({
-      title: 'Invoices Exported',
-      description: `Downloaded ${invoicesList.length} invoice records as CSV.`,
+      title: tr('Invoices Exported', 'इनवॉइस एक्सपोर्ट हुए'),
+      description: `${filteredInvoices.length} ${tr('records downloaded.', 'रिकॉर्ड डाउनलोड हुए।')}`,
       type: 'success',
     });
   };
@@ -306,7 +516,11 @@ function LicenseManagement() {
     const digits = cardNumber.replace(/\D/g, '');
     const last4 = digits.slice(-4);
     if (last4.length !== 4) {
-      addNotification({ title: 'Invalid Card', description: 'Please enter a valid 4+ digit card number.', type: 'error' });
+      addNotification({
+        title: tr('Invalid Card', 'अमान्य कार्ड'),
+        description: tr('Please enter a valid 4+ digit card number.', 'कृपया मान्य कार्ड नंबर दर्ज करें।'),
+        type: 'error',
+      });
       return false;
     }
     const detectedBrand = digits.startsWith('5') ? 'MASTERCARD' : digits.startsWith('3') ? 'AMEX' : 'VISA';
@@ -319,16 +533,16 @@ function LicenseManagement() {
       setIsUpdateCardModalOpen(false);
       if (!silent) {
         addNotification({
-          title: 'Payment Method Updated',
-          description: `Corporate ${detectedBrand} card ending in ${last4} saved to subscription billing.`,
+          title: tr('Payment Method Updated', 'भुगतान विधि अपडेट हुई'),
+          description: `${detectedBrand} •••• ${last4}`,
           type: 'success',
         });
       }
       return true;
     } catch (err) {
       addNotification({
-        title: 'Update Failed',
-        description: err instanceof Error ? err.message : 'Unable to update payment method.',
+        title: tr('Update Failed', 'अपडेट विफल'),
+        description: err instanceof Error ? err.message : undefined,
         type: 'error',
       });
       return false;
@@ -339,15 +553,15 @@ function LicenseManagement() {
     e.preventDefault();
     if (!subForm.school_name.trim() || !subForm.school_short_code.trim() || !subForm.platform_admin_email.trim()) {
       addNotification({
-        title: isHindi ? 'अधूरी जानकारी' : 'Missing Required Fields',
-        description: isHindi ? 'स्कूल नाम, कोड और प्लेटफॉर्म एडमिन ईमेल आवश्यक हैं।' : 'School name, short code, and Platform Admin email are required.',
+        title: tr('Missing Required Fields', 'अधूरी जानकारी'),
+        description: tr('School name, code, and Platform Admin email are required.', 'स्कूल नाम, कोड और ईमेल आवश्यक हैं।'),
         type: 'error',
       });
       return;
     }
     setIsCreatingSub(true);
     try {
-      await apiClient.post('/platform/subscriptions/create/', {
+      const createRes = await apiClient.post<{ license_key?: string }>('/platform/subscriptions/create/', {
         plan_code: subForm.plan_code,
         school_name: subForm.school_name.trim(),
         school_short_code: subForm.school_short_code.trim().toUpperCase(),
@@ -357,22 +571,21 @@ function LicenseManagement() {
         billing_cycle: subForm.billing_cycle,
         mark_platform_admin_as_school_admin: subForm.mark_platform_admin_as_school_admin,
       });
+      const issuedKey = createRes.data?.license_key;
       setIsCreateSubOpen(false);
       setSubForm((prev) => ({ ...prev, school_name: '', school_short_code: '', city: '' }));
       await Promise.all([loadSubscription(), loadPlatformAccessControls()]);
       addNotification({
-        title: isHindi ? 'सदस्यता तैयार हुई' : 'Subscription Created',
-        description: subForm.mark_platform_admin_as_school_admin
-          ? (isHindi
-              ? 'प्लेटफॉर्म एडमिन ईमेल को स्कूल एडमिन के रूप में भी सक्रिय किया गया है।'
-              : 'Platform Admin email is also marked as School Admin for all modules of both roles.')
-          : (isHindi ? 'नई स्कूल सदस्यता सफलतापूर्वक जोड़ी गई।' : 'New school subscription provisioned successfully.'),
+        title: tr('Subscription Created', 'सदस्यता तैयार हुई'),
+        description: issuedKey
+          ? `${tr('One-time License Key (save now):', 'एक बार दिखने वाली लाइसेंस कुंजी:')} ${issuedKey}`
+          : tr('New school subscription provisioned successfully.', 'नई स्कूल सदस्यता सफलतापूर्वक जोड़ी गई।'),
         type: 'success',
       });
     } catch (err) {
       addNotification({
-        title: isHindi ? 'त्रुटि' : 'Subscription Creation Failed',
-        description: err instanceof Error ? err.message : 'Unable to provision subscription.',
+        title: tr('Subscription Creation Failed', 'सदस्यता निर्माण विफल'),
+        description: err instanceof Error ? err.message : undefined,
         type: 'error',
       });
     } finally {
@@ -391,16 +604,16 @@ function LicenseManagement() {
       });
       await loadPlatformAccessControls();
       addNotification({
-        title: isHindi ? 'एक्सेस अपडेट हुआ' : 'Combined Access Updated',
+        title: tr('Combined Access Updated', 'संयुक्त एक्सेस अपडेट हुआ'),
         description: nextValue
-          ? `${email} — ${isHindi ? 'अब स्कूल एडमिन मॉड्यूल भी सक्रिय हैं।' : 'now has both Platform Admin and School Admin modules.'}`
-          : `${email} — ${isHindi ? 'स्कूल एडमिन भूमिका हटाई गई।' : 'School Admin access removed.'}`,
+          ? `${email} — ${tr('now has School Admin access too.', 'अब स्कूल एडमिन एक्सेस भी सक्रिय है।')}`
+          : `${email} — ${tr('School Admin access removed.', 'स्कूल एडमिन भूमिका हटाई गई।')}`,
         type: 'success',
       });
     } catch (err) {
       addNotification({
-        title: isHindi ? 'अपडेट विफल' : 'Update Failed',
-        description: err instanceof Error ? err.message : 'Could not update dual-admin mapping.',
+        title: tr('Update Failed', 'अपडेट विफल'),
+        description: err instanceof Error ? err.message : undefined,
         type: 'error',
       });
     } finally {
@@ -415,10 +628,11 @@ function LicenseManagement() {
       if (!ok) return;
       setIsPayEarlyModalOpen(false);
       addNotification({
-        title: isHindi ? 'रिन्यूअल अनुरोध दर्ज' : 'Renewal Request Logged',
-        description: isHindi
-          ? 'वार्षिक एंटरप्राइज रिन्यूअल बिलिंग के लिए रिकॉर्ड किया गया है।'
-          : 'Annual Enterprise renewal confirmation recorded against your active subscription.',
+        title: tr('Renewal Request Logged', 'रिन्यूअल अनुरोध दर्ज'),
+        description: tr(
+          'Annual renewal request recorded against your active license.',
+          'वार्षिक रिन्यूअल अनुरोध आपके सक्रिय लाइसेंस पर दर्ज हुआ।'
+        ),
         type: 'success',
       });
     } finally {
@@ -426,25 +640,37 @@ function LicenseManagement() {
     }
   };
 
+  const showDualAdminTab =
+    isPlatformAdmin &&
+    Boolean(dualAdminData && dualAdminData.platform_admins.length > 0 && dualAdminData.schools.length > 0);
+
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer className="overflow-hidden">
+      {/* Top Toolbar — concise, uniform h-8 controls */}
       <VFPageToolbar>
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
-          <span className="text-xs font-extrabold text-foreground">
-            {subscriptionData?.plan_name || (isHindi ? 'एंटरप्राइज लाइसेंस' : 'Enterprise License')}
-          </span>
-          <VFBadge variant={isActive ? 'success' : 'outline'} className="rounded-[3px] text-[10px] font-mono font-bold">
+        <div className="flex items-center gap-2 min-w-0">
+          <Award className="h-4 w-4 text-primary shrink-0" />
+          <h1 className="text-xs sm:text-sm font-extrabold text-slate-950 tracking-tight truncate">
+            {tr('License', 'लाइसेंस')}
+          </h1>
+          <VFBadge
+            size="md"
+            variant={isActive ? 'success' : isExpired ? 'danger' : 'warning'}
+            className="font-mono"
+          >
             {statusLabel}
           </VFBadge>
-          {remainingDays !== null && (
-            <span className="text-[11px] font-mono text-muted-foreground">
-              {isHindi ? `${remainingDays} दिन शेष` : `${remainingDays} days remaining`}
-            </span>
-          )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <VFButton
+            size="sm"
+            variant="outline"
+            onClick={handlePrintCertificate}
+            leftIcon={<Printer className="h-3.5 w-3.5" />}
+          >
+            {tr('Print', 'प्रिंट')}
+          </VFButton>
           {isPlatformAdmin && (
             <VFButton
               size="sm"
@@ -452,7 +678,7 @@ function LicenseManagement() {
               onClick={() => setIsCreateSubOpen(true)}
               leftIcon={<Plus className="h-3.5 w-3.5" />}
             >
-              {isHindi ? 'नई सदस्यता बनाएँ' : 'Create Subscription'}
+              {tr('New Subscription', 'नई सदस्यता')}
             </VFButton>
           )}
           {canActivate && activationRequired && isUsableSubscription && (
@@ -470,466 +696,541 @@ function LicenseManagement() {
             onClick={() => setIsPayEarlyModalOpen(true)}
             leftIcon={<Sparkles className="h-3.5 w-3.5" />}
           >
-            {isHindi ? 'जल्दी भुगतान / रिन्यू करें' : 'Pay Early / Renew Plan'}
+            {tr('Renew', 'रिन्यू')}
           </VFButton>
         </div>
       </VFPageToolbar>
 
-      {/* 1. Subscription Status & Early Payment Hero Banner */}
-      <VFCard
-        className="bg-slate-50 border-border/90"
-        bodyClassName="p-3.5 sm:p-4 space-y-3 sm:space-y-3.5"
-      >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="h-10 w-10 rounded-[4px] bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 flex items-center justify-center shrink-0">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-extrabold text-foreground tracking-tight">
-                  {schoolProfile.name}
+      {/* Main Split Layout: Long Vertical License Bar (left) + Billing History & Access (right) */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)] gap-2">
+        {/* LEFT LONG BAR: Essential License Particulars Only (zero top orange stripe) */}
+        <aside className="rounded-[4px] border border-border bg-white flex flex-col min-h-0 overflow-y-auto no-scrollbar divide-y divide-border">
+          {/* Organization & Certificate ID */}
+          <div className="p-2.5 space-y-2 bg-slate-50/70">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-9 w-9 rounded-[4px] border border-slate-300 bg-white flex items-center justify-center shrink-0">
+                <ShieldCheck className={cn('h-5 w-5', isActive ? 'text-emerald-700' : 'text-amber-700')} />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-xs font-black text-slate-950 leading-tight truncate">
+                  {orgName}
                 </h2>
-                <VFBadge variant={isActive ? 'success' : 'outline'} className="text-[10px] font-bold font-mono py-0.5 rounded-[3px]">
-                  {subscriptionData?.plan_name
-                    ? `${subscriptionData.plan_name} · ${statusLabel}`
-                    : statusLabel}
-                </VFBadge>
-              </div>
-              <p className="text-xs text-muted-foreground font-medium mt-0.5">
-                {schoolProfile.affiliation} · {isHindi ? 'वार्षिक संस्थागत लाइसेंस' : 'Annual Institutional Enterprise License'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-            <div className="h-8 px-3 rounded-[4px] bg-white border border-border flex items-center gap-2 text-xs">
-              <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
-                {isHindi ? 'वैधता:' : 'Valid Until:'}
-              </span>
-              <span className="font-mono font-bold text-foreground">{validUntilLabel}</span>
-              {remainingDays !== null && (
-                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-[2px] bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
-                  {remainingDays} Days
-                </span>
-              )}
-            </div>
-
-            {/* Early Payment / Renewal Button */}
-            <VFButton
-              size="sm"
-              onClick={() => setIsPayEarlyModalOpen(true)}
-              className="h-8 px-3 text-xs font-bold rounded-[4px] bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer"
-              leftIcon={<Sparkles className="h-3.5 w-3.5" />}
-            >
-              {isHindi ? 'जल्दी भुगतान / रिन्यू करें' : 'Pay Early / Renew Plan'}
-            </VFButton>
-          </div>
-        </div>
-
-        {/* Quick Subscription Metrics Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 border-t border-border/70 text-xs">
-          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
-            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              {isHindi ? 'वार्षिक प्लान दर' : 'Annual Rate'}
-            </span>
-            <span className="text-xs sm:text-sm font-extrabold text-foreground font-mono">₹ 2,40,000</span>
-          </div>
-          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
-            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              {isHindi ? 'स्टूडेंट एनरोलमेंट कैपेसिटी' : 'Student Capacity'}
-            </span>
-            <span className="text-xs sm:text-sm font-extrabold text-foreground font-mono">1,248 / 2,500</span>
-          </div>
-          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
-            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              {isHindi ? 'डिफ़ॉल्ट पेमेंट कार्ड' : 'Default Payment'}
-            </span>
-            <span className="text-xs sm:text-sm font-extrabold text-foreground font-mono">
-              {paymentBrand} •••• {paymentLast4}
-            </span>
-          </div>
-          <div className="p-2.5 rounded-[4px] bg-white border border-border/80 space-y-0.5">
-            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              {isHindi ? 'ऑटो-डेबिट स्थिति' : 'Auto-Debit'}
-            </span>
-            <span className="text-xs sm:text-sm font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
-              <Check className="h-3 w-3" /> Enabled
-            </span>
-          </div>
-        </div>
-      </VFCard>
-
-      {/* 2. License Key & Corporate Payment Method (2-Col Grid) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
-        {/* License activation */}
-        <VFCard
-          title={
-            <div className="flex items-center gap-2">
-              <Key className="h-4 w-4 text-primary" />
-              <span>{isHindi ? 'लाइसेंस' : 'License'}</span>
-            </div>
-          }
-          description={
-            isHindi
-              ? 'लाइसेंस सक्रिय होने पर प्लान में शामिल मॉड्यूल उपलब्ध होते हैं।'
-              : 'Activating a license enables the modules included in its plan.'
-          }
-          className="bg-slate-50 border-border/90"
-          bodyClassName="p-3 sm:p-3.5 space-y-3"
-        >
-          <div className="p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-                {isHindi ? 'लाइसेंस का उपसर्ग' : 'License prefix'}
-              </span>
-              <span className="text-xs sm:text-sm font-mono font-extrabold text-foreground tracking-wider">
-                {subscriptionData?.license_key_prefix ?? '—'}
-              </span>
-            </div>
-
-            {canActivate && activationRequired && isUsableSubscription && (
-              <VFButton
-                size="sm"
-                onClick={() => setIsActivationOpen(true)}
-                leftIcon={<Key className="h-3.5 w-3.5" />}
-              >
-                {activateLabel}
-              </VFButton>
-            )}
-          </div>
-        </VFCard>
-
-        {/* Corporate Payment Method */}
-        <VFCard
-          title={
-            <div className="flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-primary" />
-              <span>{isHindi ? 'भुगतान विधि व कार्ड' : 'Payment Method & Card'}</span>
-            </div>
-          }
-          description={isHindi ? 'सक्रिय कॉर्पोरेट कार्ड और बिलिंग संपर्क' : 'Active corporate payment method and billing details'}
-          className="bg-slate-50 border-border/90"
-          bodyClassName="p-3 sm:p-3.5 space-y-3"
-        >
-          <div className="p-3 rounded-[4px] bg-white border border-border flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-8 w-11 rounded-[4px] bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-[10px] font-black text-slate-900 font-mono shrink-0 shadow-xs">
-                {paymentBrand.slice(0, 4)}
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <p className="text-xs sm:text-sm font-bold text-foreground font-mono">{cardNumber}</p>
-                  <VFBadge variant="success" className="text-[9px] font-extrabold uppercase py-0.5 rounded-[2px]">
-                    Default
-                  </VFBadge>
-                </div>
-                <p className="text-[11px] text-muted-foreground font-medium">
-                  Expires {expiryDate} · {cardholderName}
+                <p className="text-[11px] font-mono text-slate-600 truncate">
+                  {subscriptionData?.tenant_gstin ? `GSTIN: ${subscriptionData.tenant_gstin}` : (subscriptionData?.tenant_contact_email || '—')}
                 </p>
               </div>
             </div>
 
-            <VFButton
-              size="sm"
-              variant="outline"
-              onClick={() => setIsUpdateCardModalOpen(true)}
-              className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Edit3 className="h-3.5 w-3.5" />}
-            >
-              {isHindi ? 'कार्ड बदलें' : 'Manage Card'}
-            </VFButton>
-          </div>
-        </VFCard>
-      </div>
-
-      {/* 3. Platform Admin + School Admin Combined Access (per Subscription/School) */}
-      {isPlatformAdmin && dualAdminData && dualAdminData.platform_admins.length > 0 && dualAdminData.schools.length > 0 && (
-        <VFCard
-          title={
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-primary" />
-              <span>{isHindi ? 'प्लेटफॉर्म एडमिन + स्कूल एडमिन संयुक्त एक्सेस' : 'Platform Admin + School Admin Access'}</span>
-            </div>
-          }
-          description={
-            isHindi
-              ? 'चुनें कि किस प्लेटफॉर्म एडमिन ईमेल को स्कूल एडमिन के सभी मॉड्यूल भी दिखें।'
-              : 'Mark any Platform Admin email as School Admin too so they see all modules of both Platform Admin and School Admin.'
-          }
-          className="bg-slate-50 border-border/90"
-          bodyClassName="p-3 sm:p-3.5 space-y-2.5"
-        >
-          {dualAdminData.platform_admins.map((admin) => (
-            <div
-              key={admin.user_id}
-              className="p-3 rounded-[4px] bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
+            <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[4px] border border-slate-300 bg-white">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="text-xs font-extrabold text-foreground">{admin.full_name || admin.email}</p>
-                  <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
-                    {isHindi ? 'प्लेटफॉर्म एडमिन' : 'Platform Admin'}
-                  </VFBadge>
-                </div>
-                <p className="text-[11px] font-mono text-muted-foreground truncate mt-0.5">{admin.email}</p>
+                <span className="block text-[9.5px] font-bold uppercase tracking-wider text-slate-500 leading-none">
+                  {tr('License ID', 'लाइसेंस आईडी')}
+                </span>
+                <span className="font-mono text-xs font-black text-slate-950 tracking-wider">
+                  {subscriptionData?.license_key_prefix || '—'}
+                </span>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {dualAdminData.schools.map((school) => {
-                  const checked = admin.school_admin_school_ids.includes(school.id);
-                  const key = `${admin.email}:${school.id}`;
-                  return (
-                    <div key={school.id} className="px-2.5 py-1.5 rounded-[4px] border border-border bg-slate-50">
-                      <VFCheckbox
-                        label={`${school.short_code} · ${isHindi ? 'स्कूल एडमिन भी' : 'Also School Admin'}`}
-                        checked={checked}
-                        disabled={updatingDualKey === key}
-                        onChange={(e) => void handleToggleDualAdmin(admin.email, school.id, e.target.checked)}
-                      />
-                    </div>
-                  );
-                })}
+              {subscriptionData?.license_key_prefix && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyPrefix()}
+                  title={tr('Copy License ID', 'आईडी कॉपी करें')}
+                  aria-label={tr('Copy License ID', 'आईडी कॉपी करें')}
+                  className="h-7 w-7 rounded-[4px] border border-slate-300 bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-700 cursor-pointer shrink-0"
+                >
+                  {copiedPrefix ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Plan & Annual Fee */}
+          <div className="p-2.5 space-y-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+              {tr('Plan', 'प्लान')}
+            </span>
+            <p className="text-xs font-extrabold text-slate-950 leading-snug">
+              {subscriptionData?.plan_name || '—'}
+            </p>
+            <div className="flex items-baseline justify-between gap-2 pt-0.5 font-mono">
+              <span className="text-sm font-black text-slate-950 tabular-nums">
+                {annualPrice > 0 ? formatInr(annualPrice) : '—'}
+                <span className="text-[10.5px] font-semibold text-slate-500">/{tr('yr', 'वर्ष')}</span>
+              </span>
+              <span className="text-[11px] text-slate-600 tabular-nums">
+                {monthlyPrice > 0 ? `${formatInr(monthlyPrice)}/${tr('mo', 'माह')}` : ''}
+              </span>
+            </div>
+          </div>
+
+          {/* Validity Period */}
+          <div className="p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                {tr('Validity', 'वैधता')}
+              </span>
+              {remainingDays !== null && (
+                <span className={cn('text-[10.5px] font-mono font-bold tabular-nums', isExpired ? 'text-rose-700' : 'text-emerald-700')}>
+                  {isExpired ? tr('Expired', 'समाप्त') : `${remainingDays} ${tr('days left', 'दिन शेष')}`}
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-mono font-bold text-slate-950">
+              {formatDisplayDate(subscriptionData?.current_period_start)} – {formatDisplayDate(subscriptionData?.current_period_end)}
+            </p>
+            <div className="h-1.5 w-full rounded-[2px] bg-slate-200 overflow-hidden">
+              <div
+                className={cn('h-full rounded-[2px]', isExpired ? 'bg-rose-600' : 'bg-emerald-600')}
+                style={{ width: `${termProgressPct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Activation Status */}
+          <div className="p-2.5 flex items-center justify-between gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              {tr('Key Status', 'कुंजी स्थिति')}
+            </span>
+            <span className="text-xs font-bold text-slate-950">
+              {subscriptionData?.license_activated_at
+                ? formatDisplayDate(subscriptionData.license_activated_at)
+                : activationRequired
+                ? tr('Pending', 'लंबित')
+                : tr('Active', 'सक्रिय')}
+            </span>
+          </div>
+
+          {/* Usage Quotas */}
+          <div className="p-2.5 space-y-2.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+              {tr('Usage Quotas', 'उपयोग सीमा')}
+            </span>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-700">{tr('Campuses', 'कैंपस')}</span>
+                <span className="font-mono font-bold text-slate-950 tabular-nums">
+                  {activeSchools} / {maxSchools || '—'}
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-[2px] bg-slate-200 overflow-hidden">
+                <div className="h-full bg-primary rounded-[2px]" style={{ width: `${schoolUsagePct}%` }} />
               </div>
             </div>
-          ))}
-        </VFCard>
-      )}
 
-      {/* 4. Payment History & Tax Invoices Table */}
-      <VFCard
-        title={
-          <div className="flex items-center gap-2">
-            <Receipt className="h-4 w-4 text-primary" />
-            <span>{isHindi ? 'भुगतान इतिहास व टैक्स इनवॉइस' : 'Payment History & Tax Invoices'}</span>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-700">{tr('Students', 'छात्र')}</span>
+                <span className="font-mono font-bold text-slate-950 tabular-nums">
+                  {activeStudents.toLocaleString('en-IN')} / {maxStudents > 0 ? maxStudents.toLocaleString('en-IN') : '—'}
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-[2px] bg-slate-200 overflow-hidden">
+                <div className="h-full bg-emerald-600 rounded-[2px]" style={{ width: `${studentUsagePct}%` }} />
+              </div>
+            </div>
           </div>
-        }
-        description={
-          isHindi
-            ? 'जीएसटी अनुपालन रसीदें और पिछले भुगतानों का आधिकारिक रिकॉर्ड'
-            : 'Official tax invoice receipts with itemized GSTIN breakdowns'
-        }
-        actions={
-          <VFButton
-            size="sm"
-            variant="outline"
-            disabled={invoicesList.length === 0}
-            className="h-8 px-3 text-xs font-bold rounded-[4px]"
-            leftIcon={<Download className="h-3.5 w-3.5" />}
-            onClick={handleDownloadAllInvoices}
-          >
-            {isHindi ? 'सभी डाउनलोड करें' : 'Export Invoices (CSV)'}
-          </VFButton>
-        }
-        className="bg-slate-50 border-border/90"
-        bodyClassName="p-0 overflow-hidden"
-      >
-        <VFTable containerClassName="border-0 rounded-none">
-          <VFTableHead className="bg-slate-50">
-            <VFTableRow>
-              <VFTableHeaderCell sticky={false}>{isHindi ? 'इनवॉइस #' : 'Invoice #'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky={false}>{t('col.date')}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky={false}>{t('col.description')}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky={false}>{t('col.amount')}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky={false}>{isHindi ? 'पेमेंट मेथड' : 'Payment Method'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky={false} align="center">{t('col.status')}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky={false} align="center" className="w-24">{t('col.action')}</VFTableHeaderCell>
-            </VFTableRow>
-          </VFTableHead>
-          <VFTableBody>
-            {invoicesList.length === 0 ? (
-              <VFTableRow>
-                <VFTableCell colSpan={7} className="py-10 text-center text-xs text-muted-foreground">
-                  {isHindi ? 'अभी कोई टैक्स इनवॉइस उपलब्ध नहीं है।' : 'No tax invoices recorded for this subscription yet.'}
-                </VFTableCell>
-              </VFTableRow>
-            ) : (
-              invoicesList.map((inv) => (
-                <VFTableRow key={inv.id} className="hover:bg-slate-100">
-                  <VFTableCell className="font-mono font-bold text-foreground">{inv.invoiceNo}</VFTableCell>
-                  <VFTableCell className="font-mono text-muted-foreground">{inv.date}</VFTableCell>
-                  <VFTableCell className="text-foreground font-semibold max-w-[220px] sm:max-w-[280px]" truncate title={inv.description}>{inv.description}</VFTableCell>
-                  <VFTableCell className="font-mono font-extrabold text-foreground">{inv.amount}</VFTableCell>
-                  <VFTableCell className="font-mono text-muted-foreground">{inv.method}</VFTableCell>
-                  <VFTableCell align="center">
-                    <VFBadge
-                      variant={
-                        inv.status === 'Paid'
-                          ? 'success'
-                          : inv.status === 'Failed'
-                          ? 'danger'
-                          : inv.status === 'Processing'
-                          ? 'warning'
-                          : 'outline'
-                      }
-                      className="font-mono text-[10px] font-bold rounded-[3px] py-0.5 gap-1"
-                    >
-                      {inv.status === 'Paid' && <Check className="h-3 w-3" />} {inv.status}
-                    </VFBadge>
-                  </VFTableCell>
-                  <VFTableCell align="center">
+
+          {/* Billing Card */}
+          <div className="p-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                {tr('Billing Card', 'बिलिंग कार्ड')}
+              </span>
+              <span className="text-[10.5px] font-mono text-slate-600 tabular-nums">
+                {tr('Paid:', 'भुगतान:')} <strong className="text-slate-950">{formatInr(totalPaidAmount)}</strong>
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="h-8 w-11 rounded-[4px] bg-slate-900 text-white flex items-center justify-center text-[10px] font-black font-mono shrink-0">
+                  {paymentBrand.slice(0, 4)}
+                </span>
+                <span className="text-xs font-mono font-bold text-slate-950 truncate">
+                  •••• {paymentLast4}
+                </span>
+              </div>
+              <VFButton
+                size="sm"
+                variant="outline"
+                onClick={() => setIsUpdateCardModalOpen(true)}
+                leftIcon={<Edit3 className="h-3.5 w-3.5" />}
+              >
+                {tr('Update', 'बदलें')}
+              </VFButton>
+            </div>
+          </div>
+
+          {/* Quick Link to Modules */}
+          <div className="p-2.5 mt-auto bg-slate-50/60">
+            <Link
+              to="/modules"
+              className="flex items-center justify-between h-8 px-2.5 rounded-[4px] border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-900 transition-colors"
+            >
+              <span>{tr('Modules & Add-Ons', 'मॉड्यूल व ऐड-ऑन')}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-primary shrink-0" />
+            </Link>
+          </div>
+        </aside>
+
+        {/* RIGHT SECTION: Connected Folder-Tab Ledger (Invoice History | Dual Admin) */}
+        <div className="flex flex-col min-w-0 min-h-0">
+          <div className="flex flex-wrap items-end justify-between gap-2 border-b border-border shrink-0">
+            <div role="tablist" aria-label={tr('License Records Tabs', 'लाइसेंस रिकॉर्ड टैब')} className="flex items-end gap-1">
+              <button
+                role="tab"
+                type="button"
+                aria-selected={bottomTab === 'history'}
+                onClick={() => setBottomTab('history')}
+                className={cn(
+                  'relative -mb-px flex items-center gap-1.5 h-8 px-3 rounded-t-[4px] border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer',
+                  bottomTab === 'history'
+                    ? 'bg-white border-border border-b-white text-slate-950'
+                    : 'bg-slate-100/80 border-transparent text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                )}
+              >
+                <Receipt className="h-3.5 w-3.5 text-primary" />
+                <span>{tr('Invoice History', 'इनवॉइस इतिहास')}</span>
+                <span
+                  className={cn(
+                    'px-1.5 py-0.5 rounded-[3px] font-mono text-[10px] leading-none border',
+                    bottomTab === 'history'
+                      ? 'bg-orange-50 text-orange-900 border-orange-300'
+                      : 'bg-white text-slate-600 border-slate-300'
+                  )}
+                >
+                  {invoicesList.length}
+                </span>
+              </button>
+
+              {showDualAdminTab && (
+                <button
+                  role="tab"
+                  type="button"
+                  aria-selected={bottomTab === 'dual-admin'}
+                  onClick={() => setBottomTab('dual-admin')}
+                  className={cn(
+                    'relative -mb-px flex items-center gap-1.5 h-8 px-3 rounded-t-[4px] border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer',
+                    bottomTab === 'dual-admin'
+                      ? 'bg-white border-border border-b-white text-slate-950'
+                      : 'bg-slate-100/80 border-transparent text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                  )}
+                >
+                  <Users className="h-3.5 w-3.5 text-slate-700" />
+                  <span>{tr('Dual Admin', 'संयुक्त एडमिन')}</span>
+                  <span className="px-1.5 py-0.5 rounded-[3px] font-mono text-[10px] leading-none border bg-white text-slate-600 border-slate-300">
+                    {dualAdminData?.platform_admins.length ?? 0}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 bg-white border border-t-0 border-border rounded-b-[4px] overflow-hidden flex flex-col">
+            {bottomTab === 'history' ? (
+              <>
+                <div className="p-2 bg-slate-50 border-b border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {(['ALL', 'Paid', 'Processing', 'Scheduled', 'Failed'] as InvoiceFilter[]).map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() => setInvoiceFilter(status)}
+                        className={cn(
+                          'h-7 px-2.5 rounded-[4px] border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap',
+                          invoiceFilter === status
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                        )}
+                      >
+                        {status === 'ALL' ? tr('All', 'सभी') : status} ({statusCounts[status]})
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <VFSearchBar
+                      size="sm"
+                      value={historySearch}
+                      onChange={setHistorySearch}
+                      onSearch={setHistorySearch}
+                      placeholder={tr('Search invoice #...', 'इनवॉइस # खोजें...')}
+                      showShortcut={false}
+                      className="w-44 sm:w-52"
+                    />
                     <VFButton
                       size="sm"
                       variant="outline"
-                      onClick={() => handleDownloadInvoice(inv.invoiceNo)}
-                      leftIcon={<Download className="h-3.5 w-3.5 text-orange-700" />}
+                      disabled={filteredInvoices.length === 0}
+                      leftIcon={<Download className="h-3.5 w-3.5" />}
+                      onClick={handleDownloadAllInvoices}
                     >
-                      Invoice
+                      CSV
                     </VFButton>
-                  </VFTableCell>
-                </VFTableRow>
-              ))
-            )}
-          </VFTableBody>
-        </VFTable>
-      </VFCard>
+                  </div>
+                </div>
 
-      {/* 4. Pay Early / Renewal Modal */}
+                <div className="flex-1 min-h-0 overflow-auto">
+                  <VFTable containerClassName="border-0 rounded-none">
+                    <VFTableHead className="bg-slate-100">
+                      <VFTableRow>
+                        <VFTableHeaderCell sticky={false}>{tr('Invoice #', 'इनवॉइस #')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('col.date')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('col.description')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{tr('Method', 'माध्यम')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="right">{t('col.amount')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="center">{t('col.status')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="center" className="w-24">{tr('Receipt', 'रसीद')}</VFTableHeaderCell>
+                      </VFTableRow>
+                    </VFTableHead>
+                    <VFTableBody>
+                      {filteredInvoices.length === 0 ? (
+                        <VFTableRow>
+                          <VFTableCell colSpan={7} className="py-10 text-center text-xs text-muted-foreground">
+                            {invoicesList.length === 0
+                              ? tr('No invoices recorded yet.', 'अभी कोई इनवॉइस दर्ज नहीं है।')
+                              : tr('No invoices match this filter.', 'इस फ़िल्टर से कोई इनवॉइस मेल नहीं खाता।')}
+                          </VFTableCell>
+                        </VFTableRow>
+                      ) : (
+                        filteredInvoices.map((inv) => (
+                          <VFTableRow key={inv.id} className="hover:bg-slate-50">
+                            <VFTableCell className="font-mono font-bold text-slate-950 whitespace-nowrap">{inv.invoiceNo}</VFTableCell>
+                            <VFTableCell className="font-mono text-slate-700 whitespace-nowrap">{inv.date}</VFTableCell>
+                            <VFTableCell className="text-slate-900 font-medium max-w-[260px]" truncate title={inv.description}>
+                              {inv.description}
+                            </VFTableCell>
+                            <VFTableCell className="font-mono text-slate-600 whitespace-nowrap">{inv.method}</VFTableCell>
+                            <VFTableCell align="right" className="font-mono font-black text-slate-950 tabular-nums whitespace-nowrap">
+                              {inv.amount}
+                            </VFTableCell>
+                            <VFTableCell align="center">
+                              <VFBadge
+                                variant={
+                                  inv.status === 'Paid'
+                                    ? 'success'
+                                    : inv.status === 'Failed'
+                                    ? 'danger'
+                                    : inv.status === 'Processing'
+                                    ? 'warning'
+                                    : 'outline'
+                                }
+                                className="font-mono gap-1"
+                              >
+                                {inv.status === 'Paid' && <Check className="h-3 w-3" />}
+                                {inv.status}
+                              </VFBadge>
+                            </VFTableCell>
+                            <VFTableCell align="center">
+                              <VFButton
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleDownloadInvoice(inv.invoiceNo)}
+                                leftIcon={<Download className="h-3.5 w-3.5 text-primary" />}
+                              >
+                                {tr('Invoice', 'रसीद')}
+                              </VFButton>
+                            </VFTableCell>
+                          </VFTableRow>
+                        ))
+                      )}
+                    </VFTableBody>
+                  </VFTable>
+                </div>
+              </>
+            ) : (
+              <div className="p-2 space-y-2 overflow-y-auto">
+                <div className="divide-y divide-border border border-border rounded-[4px]">
+                  {dualAdminData?.platform_admins.map((admin) => (
+                    <div
+                      key={admin.user_id}
+                      className="p-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-950 truncate">{admin.full_name || admin.email}</p>
+                        <p className="text-[11px] font-mono text-slate-600 truncate">{admin.email}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {dualAdminData.schools.map((school) => {
+                          const checked = admin.school_admin_school_ids.includes(school.id);
+                          const key = `${admin.email}:${school.id}`;
+                          return (
+                            <div key={school.id} className="px-2 py-1 rounded-[4px] border border-slate-300 bg-slate-50">
+                              <VFCheckbox
+                                label={`${school.short_code} · ${tr('School Admin', 'स्कूल एडमिन')}`}
+                                checked={checked}
+                                disabled={updatingDualKey === key}
+                                onChange={(e) => void handleToggleDualAdmin(admin.email, school.id, e.target.checked)}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Renew License Dialog */}
       <VFDialog
         isOpen={isPayEarlyModalOpen}
-        onClose={() => setIsPayEarlyModalOpen(false)}
-        title={isHindi ? 'वार्षिक प्लान का जल्दी भुगतान / रिन्यू करें' : 'Early License Renewal & Payment'}
-        description={
-          isHindi
-            ? 'अपकमिंग एकेडमिक सेशन 2027–2028 के लिए पहले रिन्यू करें और अनइंटरप्टेड सर्विस सुनिश्चित करें।'
-            : 'Pre-pay your institutional license renewal for Academic Year 2027–2028 with instant tax invoice generation.'
-        }
+        onClose={() => !isProcessingPayment && setIsPayEarlyModalOpen(false)}
+        title={tr('Renew Software License', 'सॉफ्टवेयर लाइसेंस रिन्यू करें')}
+        description={tr(
+          'Extend institutional license coverage using your billing card on file.',
+          'सक्रिय बिलिंग कार्ड से अपनी संस्थागत लाइसेंस अवधि बढ़ाएँ।'
+        )}
         className="max-w-md rounded-[4px]"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
               variant="outline"
               size="sm"
-              className="rounded-[4px]"
               onClick={() => setIsPayEarlyModalOpen(false)}
               disabled={isProcessingPayment}
             >
-              Cancel
+              {tr('Cancel', 'रद्द करें')}
             </VFButton>
             <VFButton
+              variant="success"
               size="sm"
-              className="rounded-[4px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
               onClick={handleProcessEarlyPayment}
               isLoading={isProcessingPayment}
               leftIcon={<Check className="h-3.5 w-3.5" />}
             >
-              {isHindi ? 'भुगतान की पुष्टि करें (₹2,40,000)' : 'Confirm & Pay ₹2,40,000'}
+              {annualPrice > 0
+                ? tr(`Confirm (${formatInr(annualPrice)})`, `पुष्टि करें (${formatInr(annualPrice)})`)
+                : tr('Confirm Renewal', 'पुष्टि करें')}
             </VFButton>
           </div>
         }
       >
-        <div className="space-y-3.5 py-2 text-xs">
-          <div className="p-3 rounded-[4px] bg-white border border-slate-200 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground font-medium">Subscription Term:</span>
-              <span className="font-extrabold text-foreground">April 2027 – March 2028</span>
+        <div className="space-y-2 text-xs">
+          <div className="divide-y divide-slate-200 rounded-[4px] border border-slate-300 bg-white">
+            <div className="p-2 flex items-center justify-between gap-2">
+              <span className="text-slate-600">{tr('Certificate ID', 'प्रमाणपत्र आईडी')}</span>
+              <span className="font-mono font-bold text-slate-950">{subscriptionData?.license_key_prefix || '—'}</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground font-medium">Tier / License:</span>
-              <span className="font-bold text-foreground">Annual Enterprise (K-12)</span>
+            <div className="p-2 flex items-center justify-between gap-2">
+              <span className="text-slate-600">{tr('Plan Tier', 'प्लान')}</span>
+              <span className="font-bold text-slate-950 truncate">{subscriptionData?.plan_name || '—'}</span>
             </div>
-            <div className="flex items-center justify-between border-t border-slate-200 pt-2">
-              <span className="text-muted-foreground font-medium">Payment Charged To:</span>
-              <span className="font-mono font-bold text-foreground">{cardNumber}</span>
+            <div className="p-2 flex items-center justify-between gap-2">
+              <span className="text-slate-600">{tr('Renewal Term', 'नई अवधि')}</span>
+              <span className="font-mono font-bold text-slate-950">{renewalTermLabel}</span>
             </div>
-            <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-sm font-black">
-              <span className="text-foreground">Total Payable Amount:</span>
-              <span className="text-emerald-700 font-mono">₹ 2,40,000</span>
+            <div className="p-2 flex items-center justify-between gap-2">
+              <span className="text-slate-600">{tr('Billing Card', 'बिलिंग कार्ड')}</span>
+              <span className="font-mono font-bold text-slate-950">{paymentBrand} •••• {paymentLast4}</span>
             </div>
-          </div>
-
-          <div className="p-2.5 rounded-[4px] bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2 text-[11px] text-emerald-700">
-            <ShieldCheck className="h-4 w-4 shrink-0" />
-            <span>Early renewal extends license coverage uninterrupted without price fluctuations.</span>
+            <div className="p-2 flex items-center justify-between gap-2 bg-slate-50 text-sm font-black">
+              <span className="text-slate-950">{tr('Annual Fee', 'वार्षिक शुल्क')}</span>
+              <span className="text-emerald-800 font-mono tabular-nums">{annualPrice > 0 ? formatInr(annualPrice) : '—'}</span>
+            </div>
           </div>
         </div>
       </VFDialog>
 
-      {canActivate && <VFDrawer
-        isOpen={isActivationOpen}
-        onClose={closeActivation}
-        title={activateLabel}
-        className="max-w-md"
-        bodyClassName="p-4"
-        footerActions={
-          <div className="flex items-center justify-end gap-2 w-full">
-            <VFButton variant="outline" size="sm" onClick={closeActivation} disabled={isActivating}>
-              {isHindi ? 'रद्द करें' : 'Cancel'}
-            </VFButton>
-            <VFButton type="submit" form="license-activation" size="sm" isLoading={isActivating} disabled={!activationKey.trim()}>
-              {activateLabel}
-            </VFButton>
-          </div>
-        }
-      >
-        <form id="license-activation" onSubmit={handleActivate} className="space-y-3">
-          <VFInput
-            label={isHindi ? 'लाइसेंस की' : 'License key'}
-            type="password"
-            autoComplete="off"
-            required
-            maxLength={128}
-            value={activationKey}
-            disabled={isActivating}
-            onChange={(event) => setActivationKey(event.target.value)}
-          />
-          {activationError && <p role="alert" className="text-sm text-destructive">
-            {isHindi ? 'लाइसेंस सक्रिय नहीं हुआ। की और प्लान की स्थिति जाँचें।' : 'Could not activate the license. Check the key and the plan status.'}
-          </p>}
-        </form>
-      </VFDrawer>}
+      {/* 4. Activate License Key Drawer */}
+      {canActivate && (
+        <VFDrawer
+          isOpen={isActivationOpen}
+          onClose={closeActivation}
+          title={activateLabel}
+          className="max-w-md"
+          bodyClassName="p-2"
+          footerActions={
+            <div className="flex items-center justify-end gap-2 w-full">
+              <VFButton variant="outline" size="sm" onClick={closeActivation} disabled={isActivating}>
+                {tr('Cancel', 'रद्द करें')}
+              </VFButton>
+              <VFButton
+                type="submit"
+                form="license-activation"
+                size="sm"
+                isLoading={isActivating}
+                disabled={!activationKey.trim()}
+              >
+                {activateLabel}
+              </VFButton>
+            </div>
+          }
+        >
+          <form id="license-activation" onSubmit={handleActivate} className="space-y-2">
+            <VFInput
+              label={tr('License Key', 'लाइसेंस कुंजी')}
+              type="password"
+              autoComplete="off"
+              required
+              maxLength={128}
+              value={activationKey}
+              disabled={isActivating}
+              onChange={(event) => setActivationKey(event.target.value)}
+            />
+            {activationError && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {tr(
+                  'Could not activate the license. Check the key and plan status.',
+                  'लाइसेंस सक्रिय नहीं हुआ। कुंजी और प्लान की स्थिति जाँचें।'
+                )}
+              </p>
+            )}
+          </form>
+        </VFDrawer>
+      )}
 
-      {/* Create Subscription Drawer */}
+      {/* 5. Create Subscription Drawer */}
       {isPlatformAdmin && (
         <VFDrawer
           isOpen={isCreateSubOpen}
           onClose={() => !isCreatingSub && setIsCreateSubOpen(false)}
-          title={isHindi ? 'नई स्कूल सदस्यता बनाएँ' : 'Create School Subscription'}
-          description={
-            isHindi
-              ? 'नया विद्यालय व सदस्यता जोड़ें और चाहें तो प्लेटफॉर्म एडमिन ईमेल को स्कूल एडमिन भी बनाएँ।'
-              : 'Provision a subscription and optionally mark the Platform Admin email as School Admin too.'
-          }
+          title={tr('Create School Subscription', 'नई स्कूल सदस्यता बनाएँ')}
+          description={tr(
+            'Provision a subscription and optionally grant School Admin access.',
+            'नई सदस्यता जोड़ें और चाहें तो स्कूल एडमिन पहुँच भी दें।'
+          )}
           className="max-w-lg"
-          bodyClassName="p-4 sm:p-5"
+          bodyClassName="p-2"
           footerActions={
             <div className="flex items-center justify-end gap-2 w-full">
               <VFButton
                 variant="outline"
                 size="sm"
-                className="rounded-[4px]"
                 disabled={isCreatingSub}
                 onClick={() => setIsCreateSubOpen(false)}
               >
-                {isHindi ? 'रद्द करें' : 'Cancel'}
+                {tr('Cancel', 'रद्द करें')}
               </VFButton>
               <VFButton
                 type="submit"
                 form="create-subscription-form"
                 size="sm"
-                className="rounded-[4px] font-bold"
                 isLoading={isCreatingSub}
               >
-                {isHindi ? 'सदस्यता बनाएँ' : 'Create Subscription'}
+                {tr('Create Subscription', 'सदस्यता बनाएँ')}
               </VFButton>
             </div>
           }
         >
-          <form id="create-subscription-form" onSubmit={handleCreateSubscription} className="space-y-3.5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <form id="create-subscription-form" onSubmit={handleCreateSubscription} className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <VFSelect
-                label={isHindi ? 'प्लान' : 'Subscription Plan'}
+                label={tr('Subscription Plan', 'प्लान')}
                 value={subForm.plan_code}
                 onChange={(e) => setSubForm((prev) => ({ ...prev, plan_code: String(e.target.value) }))}
                 options={(availablePlans.length > 0
                   ? availablePlans
-                  : [{ code: 'ENTERPRISE', name: 'Enterprise' }]
+                  : [{ code: 'ENTERPRISE_PLUS', name: 'Enterprise' }]
                 ).map((p) => ({
                   value: p.code,
                   label: `${p.name} (${p.code})`,
                 }))}
               />
               <VFSelect
-                label={isHindi ? 'बिलिंग चक्र' : 'Billing Cycle'}
+                label={tr('Billing Cycle', 'बिलिंग चक्र')}
                 value={subForm.billing_cycle}
                 onChange={(e) =>
                   setSubForm((prev) => ({
@@ -938,64 +1239,58 @@ function LicenseManagement() {
                   }))
                 }
                 options={[
-                  { value: 'annual', label: isHindi ? 'वार्षिक' : 'Annual' },
-                  { value: 'monthly', label: isHindi ? 'मासिक' : 'Monthly' },
+                  { value: 'annual', label: tr('Annual', 'वार्षिक') },
+                  { value: 'monthly', label: tr('Monthly', 'मासिक') },
                 ]}
               />
             </div>
 
             <VFInput
-              label={isHindi ? 'विद्यालय का नाम' : 'School Name'}
+              label={tr('School Name', 'विद्यालय का नाम')}
               required
               value={subForm.school_name}
               onChange={(e) => setSubForm((prev) => ({ ...prev, school_name: e.target.value }))}
-              placeholder="e.g. VidyaFloww Academy North"
-              className="rounded-[4px]"
+              placeholder="e.g. AdarshFlow Academy North"
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <VFInput
-                label={isHindi ? 'शॉर्ट कोड' : 'School Short Code'}
+                label={tr('School Short Code', 'शॉर्ट कोड')}
                 required
                 value={subForm.school_short_code}
                 onChange={(e) => setSubForm((prev) => ({ ...prev, school_short_code: e.target.value }))}
                 placeholder="e.g. VFA-NORTH"
-                className="rounded-[4px]"
               />
               <VFInput
-                label={isHindi ? 'शहर' : 'City'}
+                label={tr('City', 'शहर')}
                 value={subForm.city}
                 onChange={(e) => setSubForm((prev) => ({ ...prev, city: e.target.value }))}
                 placeholder="e.g. New Delhi"
-                className="rounded-[4px]"
               />
             </div>
 
             <VFInput
-              label={isHindi ? 'प्लेटफॉर्म एडमिन ईमेल' : 'Platform Admin Email'}
+              label={tr('Platform Admin Email', 'प्लेटफॉर्म एडमिन ईमेल')}
               type="email"
               required
               value={subForm.platform_admin_email}
               onChange={(e) => setSubForm((prev) => ({ ...prev, platform_admin_email: e.target.value }))}
               placeholder="platform.admin@example.edu"
-              className="rounded-[4px]"
             />
 
             <VFInput
-              label={isHindi ? 'प्लेटफॉर्म एडमिन नाम' : 'Platform Admin Full Name'}
+              label={tr('Platform Admin Full Name', 'प्लेटफॉर्म एडमिन नाम')}
               value={subForm.platform_admin_name}
               onChange={(e) => setSubForm((prev) => ({ ...prev, platform_admin_name: e.target.value }))}
               placeholder="Platform Administrator"
-              className="rounded-[4px]"
             />
 
-            <div className="p-3 rounded-[4px] border border-border bg-slate-50 space-y-1.5">
+            <div className="p-2 rounded-[4px] border border-border bg-slate-50">
               <VFCheckbox
-                label={
-                  isHindi
-                    ? 'इस प्लेटफॉर्म एडमिन ईमेल को स्कूल एडमिन भी चिह्नित करें (दोनों के सभी मॉड्यूल)'
-                    : 'Also mark this Platform Admin email as School Admin (all modules of both roles)'
-                }
+                label={tr(
+                  'Also mark this Platform Admin email as School Admin',
+                  'इस प्लेटफॉर्म एडमिन ईमेल को स्कूल एडमिन भी चिह्नित करें'
+                )}
                 checked={subForm.mark_platform_admin_as_school_admin}
                 onChange={(e) =>
                   setSubForm((prev) => ({
@@ -1004,78 +1299,57 @@ function LicenseManagement() {
                   }))
                 }
               />
-              <p className="text-[11px] text-muted-foreground pl-6">
-                {isHindi
-                  ? 'सक्रिय होने पर यह ईमेल इसी सदस्यता में प्लेटफॉर्म एडमिन और स्कूल एडमिन दोनों मॉड्यूल देख सकेगा।'
-                  : 'When checked, this email sees every Platform Admin and School Admin module for this school.'}
-              </p>
             </div>
           </form>
         </VFDrawer>
       )}
 
-      {/* 5. Update Corporate Payment Method Modal */}
+      {/* 6. Update Billing Card Drawer */}
       <VFDrawer
         isOpen={isUpdateCardModalOpen}
         onClose={() => setIsUpdateCardModalOpen(false)}
-        title="Update Corporate Payment Method"
-        description="Add or update corporate credit card for automatic license billing."
+        title={tr('Update Billing Card', 'बिलिंग कार्ड अपडेट करें')}
+        description={tr('Save card summary for institutional billing.', 'संस्थागत बिलिंग के लिए कार्ड विवरण सहेजें।')}
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-2"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
-            <VFButton
-              variant="outline"
-              size="sm"
-              className="rounded-[4px]"
-              onClick={() => setIsUpdateCardModalOpen(false)}
-            >
-              Cancel
+            <VFButton variant="outline" size="sm" onClick={() => setIsUpdateCardModalOpen(false)}>
+              {tr('Cancel', 'रद्द करें')}
             </VFButton>
-            <VFButton
-              size="sm"
-              className="rounded-[4px]"
-              onClick={() => handleSavePaymentMethod(false)}
-            >
-              Save Payment Method
+            <VFButton size="sm" onClick={() => handleSavePaymentMethod(false)}>
+              {tr('Save Card', 'कार्ड सहेजें')}
             </VFButton>
           </div>
         }
       >
-        <div className="space-y-4 py-2">
+        <div className="space-y-2">
           <VFInput
-            label="Cardholder Name"
+            label={tr('Cardholder Name', 'कार्डधारक का नाम')}
             value={cardholderName}
             onChange={(e) => setCardholderName(e.target.value)}
-            placeholder="Official Institution / Trustee Name"
-            className="rounded-[4px]"
+            placeholder="Institution / Trust Name"
           />
           <VFInput
-            label="Card Number"
+            label={tr('Card Number', 'कार्ड नंबर')}
             value={cardNumber}
             onChange={(e) => setCardNumber(e.target.value)}
             placeholder="16-Digit Corporate Card Number"
-            className="rounded-[4px]"
           />
-          <div className="grid grid-cols-2 gap-3">
-            <VFInput
-              label="Expiry (MM/YY)"
-              value={expiryDate}
-              onChange={(e) => setExpiryDate(e.target.value)}
-              placeholder="MM/YY"
-              className="rounded-[4px]"
-            />
-            <VFInput
-              label="CVV / CVC"
-              type="password"
-              defaultValue="•••"
-              placeholder="3 Digits"
-              className="rounded-[4px]"
-            />
-          </div>
-          <div className="p-2.5 rounded-[4px] bg-white border border-slate-200 flex items-center gap-2 text-xs text-muted-foreground">
-            <Lock className="h-4 w-4 text-emerald-700 shrink-0" />
-            <span>PCI-DSS Level 1 Encrypted Vault. Instant card verification.</span>
+          <VFInput
+            label={tr('Expiry (MM/YY)', 'समाप्ति तिथि (MM/YY)')}
+            value={expiryDate}
+            onChange={(e) => setExpiryDate(e.target.value)}
+            placeholder="MM/YY"
+          />
+          <div className="p-2 rounded-[4px] bg-slate-50 border border-slate-300 flex items-center gap-2 text-[11px] text-muted-foreground">
+            <Lock className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+            <span>
+              {tr(
+                'Only card brand and last 4 digits are stored on the server.',
+                'सर्वर पर केवल कार्ड ब्रांड और अंतिम 4 अंक सहेजे जाते हैं।'
+              )}
+            </span>
           </div>
         </div>
       </VFDrawer>

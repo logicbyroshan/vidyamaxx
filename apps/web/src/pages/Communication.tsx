@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { BellRing, Megaphone, Plus, ShieldCheck } from 'lucide-react';
+import { BellRing, CheckCircle2, Megaphone, MessageSquare, Plus, ShieldCheck } from 'lucide-react';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import {
@@ -24,6 +24,7 @@ import { useTranslation } from '../hooks/useTranslation';
 import { DeliverySandboxPanel } from './communication/DeliverySandboxPanel';
 import { NotificationConsentPanel } from './communication/NotificationConsentPanel';
 import { formatCommunicationApiError } from './communication/types';
+import Messages from './Messages';
 
 const path = '/engagement/circulars/';
 const ADMIN_AUDIENCES = ['Parents', 'Students', 'Teachers', 'All'] as const;
@@ -110,7 +111,15 @@ function CommunicationHub({
 }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
-  const [activeTab, setActiveTab] = useState<'circulars' | 'delivery-sandbox' | 'consent'>('circulars');
+  const initialTab = (() => {
+    if (typeof window === 'undefined') return 'circulars';
+    const raw = new URLSearchParams(window.location.search).get('view');
+    if (raw === 'messages') return 'messages';
+    if (raw === 'alerts' && canAccessDeliverySandbox) return 'delivery-sandbox';
+    if (raw === 'consent') return 'consent';
+    return 'circulars';
+  })();
+  const [activeTab, setActiveTab] = useState<'circulars' | 'messages' | 'delivery-sandbox' | 'consent'>(initialTab);
   const [search, setSearch] = useState('');
   const [audienceFilter, setAudienceFilter] = useState('ALL');
   const [composeNonce, setComposeNonce] = useState(0);
@@ -121,32 +130,60 @@ function CommunicationHub({
       label: t('Circulars', 'सूचनाएँ'),
       icon: <Megaphone className="h-3.5 w-3.5" />,
     },
+    {
+      id: 'messages',
+      label: t('Messages', 'संदेश'),
+      icon: <MessageSquare className="h-3.5 w-3.5" />,
+    },
     ...(canAccessDeliverySandbox
       ? [
           {
             id: 'delivery-sandbox',
-            label: t('Alerts & Retries', 'अलर्ट व पुनः प्रयास'),
+            label: t('Auto Alerts & Retries', 'ऑटो अलर्ट'),
             icon: <BellRing className="h-3.5 w-3.5" />,
           },
         ]
       : []),
     {
       id: 'consent',
-      label: t('Consent Preferences', 'सहमति प्राथमिकताएँ'),
+      label: t('Consent', 'सहमति'),
       icon: <ShieldCheck className="h-3.5 w-3.5" />,
+    },
+  ];
+
+  const autoAlertTriggers = [
+    {
+      title: t('Attendance Absent Alerts', 'अनुपस्थिति अलर्ट'),
+      desc: t('Auto In-App & WhatsApp alert on attendance submit', 'उपस्थिति सबमिट होते ही स्वतः अभिभावक अलर्ट'),
+      channel: 'In-App · WhatsApp',
+    },
+    {
+      title: t('Fee Receipt & Due Alerts', 'शुल्क रसीद व बकाया'),
+      desc: t('Instant receipt notification & overdue reminders', 'रसीद और बकाया शुल्क पर स्वतः सूचना'),
+      channel: 'In-App · WhatsApp',
+    },
+    {
+      title: t('Exam Results Published', 'परीक्षा परिणाम सूचना'),
+      desc: t('Notifies students & guardians on result publish', 'परिणाम प्रकाशित होते ही स्वतः अलर्ट'),
+      channel: 'In-App',
+    },
+    {
+      title: t('Admission Stage Updates', 'प्रवेश स्थिति अपडेट'),
+      desc: t('Alerts on approval & final student enrollment', 'आवेदन स्वीकृति व नामांकन पर स्वतः सूचना'),
+      channel: 'In-App · SMS',
     },
   ];
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Single Unified h-8 Toolbar */}
+      {/* Unified Communication Hub Toolbar */}
       <VFPageToolbar>
-        <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
           <VFTabs
             variant="pills"
             activeTabId={activeTab}
             onTabChange={(id) =>
-              setActiveTab(id as 'circulars' | 'delivery-sandbox' | 'consent')
+              setActiveTab(id as 'circulars' | 'messages' | 'delivery-sandbox' | 'consent')
             }
             items={tabItems}
           />
@@ -184,23 +221,6 @@ function CommunicationHub({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {activeTab !== 'consent' && (
-            <VFButton
-              size="sm"
-              variant="outline"
-              className="h-8 rounded-[4px]"
-              leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}
-              onClick={() => setActiveTab('consent')}
-            >
-              {t('Consent Preferences', 'सहमति प्राथमिकताएँ')}
-            </VFButton>
-          )}
-          <a
-            href="/messages"
-            className="inline-flex items-center h-8 px-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-xs font-semibold text-foreground transition-colors"
-          >
-            {t('Family Inbox', 'परिवार इनबॉक्स')}
-          </a>
           {activeTab === 'circulars' && (
             <VFButton
               size="sm"
@@ -224,8 +244,34 @@ function CommunicationHub({
             audienceFilter={audienceFilter}
             composeNonce={composeNonce}
           />
+        ) : activeTab === 'messages' ? (
+          <Messages embedded />
         ) : activeTab === 'delivery-sandbox' && canAccessDeliverySandbox ? (
-          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2">
+            <VFCard
+              title={t('Active Automatic Notification Triggers', 'सक्रिय स्वचालित सूचना नियम')}
+              className="rounded-[4px] border-border bg-white"
+              bodyClassName="p-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"
+            >
+              {autoAlertTriggers.map((trig) => (
+                <div
+                  key={trig.title}
+                  className="rounded-[4px] border border-emerald-200 bg-emerald-50/50 p-2 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-foreground truncate">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                      {trig.title}
+                    </span>
+                    <VFBadge variant="success" className="text-[10px] rounded-[3px] shrink-0">
+                      {t('Auto', 'ऑटो')}
+                    </VFBadge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-snug">{trig.desc}</p>
+                  <p className="text-[10px] font-mono text-emerald-800">{trig.channel}</p>
+                </div>
+              ))}
+            </VFCard>
             <DeliverySandboxPanel scope={scopeKey} canEdit={canEditCommunication} />
           </div>
         ) : (
@@ -394,6 +440,14 @@ function CircularsBoard({
       openCompose();
     }
   });
+
+  // Support direct task shortcut `/communication?action=compose`
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('action') === 'compose') {
+      openCompose();
+    }
+  }, []);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();

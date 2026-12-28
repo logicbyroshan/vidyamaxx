@@ -53,9 +53,7 @@ import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog'
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import {
-  ACTIVE_STUDENT_SCHOLARSHIPS,
   downloadStoredDocument,
-  getStudentFeeDetails,
   getStudentFieldValue,
   mapApiStudentToRecord,
   type ApiStudentRow,
@@ -63,6 +61,41 @@ import {
 } from '../lib/personProfiles';
 import { useGlobalStore } from '../stores/globalStore';
 import { showCompletionModal, showErrorModal, showRejectionModal } from '../lib/actionModal';
+import { showToast } from '../layouts/ToastContainer';
+
+interface StudentFeeInvoiceRow {
+  id: string;
+  invoice_number: string;
+  fee_structure_name?: string | null;
+  academic_session?: string;
+  period_label?: string;
+  due_date?: string;
+  gross_fee_inr?: string | number;
+  scholarship_relief_inr?: string | number;
+  net_assessed_fee_inr?: string | number;
+  late_fine_inr?: string | number;
+  paid_amount_inr?: string | number;
+  due_amount_inr?: string | number;
+  status?: string;
+}
+
+interface ProfileInfoTileProps {
+  label: string;
+  value?: string | number | null;
+  mono?: boolean;
+  className?: string;
+}
+
+function InfoTile({ label, value, mono = false, className = '' }: ProfileInfoTileProps) {
+  return (
+    <div className={cn('px-3 py-2 rounded-[4px] border border-slate-300 bg-slate-50/90 space-y-0.5 min-w-0', className)}>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{label}</p>
+      <p className={cn('text-xs font-bold text-slate-950 truncate', mono && 'font-mono')}>
+        {value !== undefined && value !== null && String(value).trim() !== '' ? value : '—'}
+      </p>
+    </div>
+  );
+}
 
 export const Route = createFileRoute('/students_/$studentId')({
   component: StudentProfilePage,
@@ -153,6 +186,9 @@ function StudentProfilePage() {
   const [lifecycleConfirm, setLifecycleConfirm] = React.useState<'withdraw' | 'readmit' | null>(null);
   const [lifecycleReason, setLifecycleReason] = React.useState('');
   const [lifecycleBusy, setLifecycleBusy] = React.useState(false);
+  const [studentInvoices, setStudentInvoices] = React.useState<StudentFeeInvoiceRow[]>([]);
+  const [invoicesLoading, setInvoicesLoading] = React.useState(false);
+  const [invoicesError, setInvoicesError] = React.useState<string | null>(null);
 
   const loadStudentData = React.useCallback(async () => {
     setLoading(true);
@@ -250,7 +286,7 @@ function StudentProfilePage() {
     activeStudent?.id && String(activeStudent.id).includes('-') ? String(activeStudent.id) : null;
 
   React.useEffect(() => {
-    document.title = `${activeStudent?.name || (isHindi ? 'छात्र प्रोफ़ाइल' : 'Student Profile')} – VidyaFloww`;
+    document.title = `${activeStudent?.name || (isHindi ? 'छात्र प्रोफ़ाइल' : 'Student Profile')} – AdarshFlow`;
   }, [activeStudent?.name, isHindi]);
 
   const goToIndex = React.useCallback(
@@ -326,13 +362,23 @@ function StudentProfilePage() {
         apiClient
           .get(API_ENDPOINTS.ACADEMICS.SESSIONS)
           .then((res) => setAcademicSessionsList(extractApiList<any>(res)))
-          .catch(() => {});
+          .catch(() => {
+            showToast({
+              type: 'error',
+              title: isHindi ? 'शैक्षणिक सत्र लोड नहीं हुए' : 'Could Not Load Academic Sessions',
+            });
+          });
       }
       if (academicClassesList.length === 0) {
         apiClient
           .get(API_ENDPOINTS.ACADEMICS.CLASSES)
           .then((res) => setAcademicClassesList(extractApiList<any>(res)))
-          .catch(() => {});
+          .catch(() => {
+            showToast({
+              type: 'error',
+              title: isHindi ? 'कक्षाएँ लोड नहीं हुईं' : 'Could Not Load Classes',
+            });
+          });
       }
     } else if (activeTab === 'documents') {
       void loadStudentDocuments(activeStudentUuid);
@@ -391,6 +437,8 @@ function StudentProfilePage() {
     if (!studentFormData || !activeStudent) return;
     if (studentFormData.id && String(studentFormData.id).includes('-')) {
       try {
+        const avatarUrlCandidate = studentFormData.avatarUrl?.trim() || '';
+        const hasRemoteAvatar = /^https?:\/\//i.test(avatarUrlCandidate);
         await apiClient.patch(API_ENDPOINTS.STUDENTS.DETAIL(String(studentFormData.id)), {
           full_name: studentFormData.name,
           primary_guardian_name: studentFormData.guardian,
@@ -399,6 +447,7 @@ function StudentProfilePage() {
           guardian_email: studentFormData.email,
           address: studentFormData.address,
           house_name: studentFormData.house,
+          ...(hasRemoteAvatar ? { avatar_url: avatarUrlCandidate } : {}),
         });
         await loadStudentData();
         setIsEditingStudent(false);
@@ -611,6 +660,65 @@ function StudentProfilePage() {
     }
   };
 
+  const activeAdmNo = activeStudent?.admNo?.trim() || '';
+  React.useEffect(() => {
+    if (isTeacher || !activeAdmNo) return;
+    let cancelled = false;
+    setInvoicesLoading(true);
+    setInvoicesError(null);
+    apiClient
+      .get('/finance/invoices/', { params: { admission_number: activeAdmNo } })
+      .then((res) => {
+        if (!cancelled) {
+          setStudentInvoices(extractApiList<StudentFeeInvoiceRow>(res));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setStudentInvoices([]);
+          setInvoicesError(
+            err instanceof Error
+              ? err.message
+              : isHindi
+              ? 'शुल्क चालान लोड नहीं हो सके।'
+              : 'Could not load student fee invoices.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setInvoicesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAdmNo, isTeacher, isHindi]);
+
+  const feeSummary = React.useMemo(() => {
+    let assessed = 0;
+    let paid = 0;
+    let due = 0;
+    let relief = 0;
+    let fines = 0;
+    let hasOverdue = false;
+    for (const inv of studentInvoices) {
+      assessed += Number(inv.net_assessed_fee_inr || 0);
+      paid += Number(inv.paid_amount_inr || 0);
+      due += Number(inv.due_amount_inr || 0);
+      relief += Number(inv.scholarship_relief_inr || 0);
+      fines += Number(inv.late_fine_inr || 0);
+      if (String(inv.status || '').toLowerCase() === 'overdue') hasOverdue = true;
+    }
+    const statusLabel =
+      studentInvoices.length === 0
+        ? activeStudent?.feeStatus || '—'
+        : due <= 0
+        ? 'Cleared'
+        : hasOverdue
+        ? 'Overdue'
+        : 'Pending';
+    return { assessed, paid, due, relief, fines, statusLabel };
+  }, [studentInvoices, activeStudent?.feeStatus]);
+
   if (loading && !activeStudent) {
     return (
       <VFPageContainer className="overflow-hidden">
@@ -682,8 +790,6 @@ function StudentProfilePage() {
   const totalObtained = testRows.reduce((s, r) => s + r.score, 0);
   const totalMax = testRows.reduce((s, r) => s + r.max, 0);
   const aggPct = totalMax > 0 ? `${((totalObtained / totalMax) * 100).toFixed(1)}%` : '—';
-  const feeData = getStudentFeeDetails(activeStudent);
-  const activeScholarship = ACTIVE_STUDENT_SCHOLARSHIPS[activeStudent.admNo];
 
   const tabItems = [
     { id: 'overview', label: isHindi ? 'प्रोफ़ाइल' : 'Profile', icon: <UserCheck className="h-3.5 w-3.5" /> },
@@ -693,15 +799,6 @@ function StudentProfilePage() {
     { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText className="h-3.5 w-3.5" /> },
     { id: 'guardians', label: isHindi ? 'अभिभावक' : 'Guardians', icon: <Users className="h-3.5 w-3.5" /> },
   ];
-
-  const InfoTile = ({ label, value, mono = false, className = '' }: { label: string; value?: string | number | null; mono?: boolean; className?: string }) => (
-    <div className={cn('px-3 py-2 rounded-[4px] border border-slate-300 bg-slate-50/90 space-y-0.5 min-w-0', className)}>
-      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{label}</p>
-      <p className={cn('text-xs font-bold text-slate-950 truncate', mono && 'font-mono')}>
-        {value !== undefined && value !== null && String(value).trim() !== '' ? value : '—'}
-      </p>
-    </div>
-  );
 
   return (
     <VFPageContainer className="overflow-hidden">
@@ -896,19 +993,39 @@ function StudentProfilePage() {
             ))}
           </div>
 
-          {/* Bottom Quick KPI Strip */}
+          {/* Bottom Quick KPI Strip (live low-attendance risk flag + clickable Fees jump) */}
           <div className={cn('grid gap-1.5 pt-2 border-t border-slate-300', isTeacher ? 'grid-cols-1' : 'grid-cols-2')}>
-            <div className="p-2 rounded-[4px] border border-emerald-400 bg-emerald-50">
-              <p className="text-[10px] font-bold uppercase text-emerald-900">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
-              <p className="text-sm font-black font-mono text-emerald-800 leading-tight mt-0.5">{activeStudent.attendance || '—'}</p>
-            </div>
+            {(() => {
+              const rawPct = parseFloat(String(activeStudent.attendance || '').replace(/[^0-9.]/g, ''));
+              const isLowAttendance = Number.isFinite(rawPct) && rawPct > 0 && rawPct < 75;
+              return (
+                <div
+                  className={cn(
+                    'p-2 rounded-[4px] border',
+                    isLowAttendance
+                      ? 'border-amber-400 bg-amber-50'
+                      : 'border-emerald-400 bg-emerald-50',
+                  )}
+                >
+                  <p className={cn('text-[10px] font-bold uppercase', isLowAttendance ? 'text-amber-900' : 'text-emerald-900')}>
+                    {isHindi ? 'उपस्थिति' : isLowAttendance ? 'Attendance · Risk' : 'Attendance'}
+                  </p>
+                  <p className={cn('text-sm font-black font-mono leading-tight mt-0.5', isLowAttendance ? 'text-amber-900' : 'text-emerald-800')}>
+                    {activeStudent.attendance || '—'}
+                  </p>
+                </div>
+              );
+            })()}
             {!isTeacher && (
-              <div
+              <button
+                type="button"
+                onClick={() => setActiveTab('fees')}
+                title={isHindi ? 'शुल्क टैब खोलें' : 'Open Fees tab'}
                 className={cn(
-                  'p-2 rounded-[4px] border',
-                  feeData.status === 'Cleared'
+                  'p-2 rounded-[4px] border text-left cursor-pointer transition-colors hover:brightness-95',
+                  feeSummary.statusLabel === 'Cleared' || feeSummary.statusLabel === 'Paid'
                     ? 'border-emerald-400 bg-emerald-50'
-                    : feeData.status === 'Overdue'
+                    : feeSummary.statusLabel === 'Overdue'
                     ? 'border-red-400 bg-red-50'
                     : 'border-amber-400 bg-amber-50',
                 )}
@@ -916,9 +1033,9 @@ function StudentProfilePage() {
                 <p
                   className={cn(
                     'text-[10px] font-bold uppercase',
-                    feeData.status === 'Cleared'
+                    feeSummary.statusLabel === 'Cleared' || feeSummary.statusLabel === 'Paid'
                       ? 'text-emerald-900'
-                      : feeData.status === 'Overdue'
+                      : feeSummary.statusLabel === 'Overdue'
                       ? 'text-red-900'
                       : 'text-amber-900',
                   )}
@@ -928,16 +1045,16 @@ function StudentProfilePage() {
                 <p
                   className={cn(
                     'text-sm font-black font-mono leading-tight mt-0.5 truncate',
-                    feeData.status === 'Cleared'
+                    feeSummary.statusLabel === 'Cleared' || feeSummary.statusLabel === 'Paid'
                       ? 'text-emerald-800'
-                      : feeData.status === 'Overdue'
+                      : feeSummary.statusLabel === 'Overdue'
                       ? 'text-red-800'
                       : 'text-amber-900',
                   )}
                 >
-                  {feeData.status}
+                  {feeSummary.statusLabel}
                 </p>
-              </div>
+              </button>
             )}
           </div>
         </VFCard>
@@ -1121,25 +1238,28 @@ function StudentProfilePage() {
           {!isTeacher && activeTab === 'fees' && (
             <div className="space-y-2.5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <VFStatCard title={isHindi ? 'कुल शुल्क' : 'Total Assessed'} value={`₹${feeData.netAssessedFee.toLocaleString('en-IN')}`} accentColor="blue" icon={<CreditCard />} />
-                <VFStatCard title={isHindi ? 'जमा' : 'Collected / Paid'} value={`₹${feeData.paidAmount.toLocaleString('en-IN')}`} accentColor="emerald" icon={<Check />} />
-                <VFStatCard title={isHindi ? 'बकाया' : 'Balance Due'} value={`₹${feeData.dueAmount.toLocaleString('en-IN')}`} accentColor={feeData.dueAmount > 0 ? 'rose' : 'emerald'} icon={<CreditCard />} />
+                <VFStatCard
+                  title={isHindi ? 'कुल शुल्क' : 'Total Assessed'}
+                  value={`₹${feeSummary.assessed.toLocaleString('en-IN')}`}
+                  accentColor="blue"
+                  icon={<CreditCard />}
+                />
+                <VFStatCard
+                  title={isHindi ? 'जमा' : 'Collected / Paid'}
+                  value={`₹${feeSummary.paid.toLocaleString('en-IN')}`}
+                  accentColor="emerald"
+                  icon={<Check />}
+                />
+                <VFStatCard
+                  title={isHindi ? 'बकाया' : 'Balance Due'}
+                  value={`₹${feeSummary.due.toLocaleString('en-IN')}`}
+                  accentColor={feeSummary.due > 0 ? 'rose' : 'emerald'}
+                  icon={<CreditCard />}
+                />
               </div>
 
-              {activeScholarship && (
-                <div className="p-2.5 rounded-[4px] border border-amber-500 bg-amber-50 flex items-center justify-between gap-2 text-xs shadow-sm">
-                  <div className="min-w-0">
-                    <p className="font-bold text-amber-950 truncate">{activeScholarship.schemeName}</p>
-                    <p className="text-[11px] text-amber-900">{activeScholarship.category}</p>
-                  </div>
-                  <VFBadge variant="warning" className="shrink-0">
-                    {activeScholarship.waiverPercentage}% OFF
-                  </VFBadge>
-                </div>
-              )}
-
               <VFCard
-                title={isHindi ? 'शुल्क विवरण' : 'Fee Ledger Breakdown'}
+                title={isHindi ? 'शुल्क चालान विवरण' : 'Live Fee Invoices'}
                 bodyClassName="p-0"
                 actions={
                   <Link to="/finance">
@@ -1149,30 +1269,66 @@ function StudentProfilePage() {
                   </Link>
                 }
               >
-                <div className="divide-y divide-slate-200 text-xs">
-                  <div className="px-3 py-2 flex justify-between">
-                    <span className="text-slate-700 font-medium">{isHindi ? 'शिक्षण शुल्क' : 'Tuition Fee'}</span>
-                    <span className="font-mono font-bold text-slate-950">₹{feeData.baseTuition.toLocaleString('en-IN')}</span>
+                {invoicesError ? (
+                  <div role="alert" className="p-4 text-xs text-rose-700 font-semibold">
+                    {invoicesError}
                   </div>
-                  <div className="px-3 py-2 flex justify-between">
-                    <span className="text-slate-700 font-medium">{isHindi ? 'लैब एवं तकनीक' : 'Lab & Tech'}</span>
-                    <span className="font-mono font-bold text-slate-950">₹{feeData.labTechFee.toLocaleString('en-IN')}</span>
-                  </div>
-                  <div className="px-3 py-2 flex justify-between">
-                    <span className="text-slate-700 font-medium">{isHindi ? 'परिवहन' : 'Transport'}</span>
-                    <span className="font-mono font-bold text-slate-950">₹{feeData.transportFee.toLocaleString('en-IN')}</span>
-                  </div>
-                  {feeData.scholarshipRelief > 0 && (
-                    <div className="px-3 py-2 flex justify-between text-emerald-800 font-semibold">
-                      <span>{isHindi ? 'छात्रवृत्ति छूट' : 'Scholarship Relief'}</span>
-                      <span className="font-mono">-₹{feeData.scholarshipRelief.toLocaleString('en-IN')}</span>
-                    </div>
-                  )}
-                  <div className="px-3 py-2 flex justify-between font-black bg-slate-100">
-                    <span>{isHindi ? 'स्थिति' : 'Status'}</span>
-                    <VFBadge variant={feeData.dueAmount === 0 ? 'success' : 'warning'}>{feeData.status}</VFBadge>
-                  </div>
-                </div>
+                ) : (
+                  <VFTable containerClassName="border-0 rounded-none">
+                    <VFTableHead>
+                      <VFTableRow>
+                        <VFTableHeaderCell sticky={false}>{isHindi ? 'चालान क्र.' : 'Invoice #'}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{isHindi ? 'अवधि' : 'Period'}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{isHindi ? 'देय तिथि' : 'Due Date'}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'कुल' : 'Assessed'}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'जमा' : 'Paid'}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'बकाया' : 'Due'}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="center">{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                      </VFTableRow>
+                    </VFTableHead>
+                    <VFTableBody>
+                      {invoicesLoading ? (
+                        <VFLoadingTableRows rows={3} cols={7} />
+                      ) : studentInvoices.length === 0 ? (
+                        <VFTableRow>
+                          <VFTableCell colSpan={7} className="py-8 text-center text-xs text-muted-foreground">
+                            {isHindi
+                              ? 'इस छात्र के लिए कोई शुल्क चालान नहीं मिला।'
+                              : 'No fee invoices recorded for this student yet.'}
+                          </VFTableCell>
+                        </VFTableRow>
+                      ) : (
+                        studentInvoices.map((inv) => {
+                          const dueAmt = Number(inv.due_amount_inr || 0);
+                          const st = String(inv.status || '').toLowerCase();
+                          return (
+                            <VFTableRow key={inv.id}>
+                              <VFTableCell className="font-mono font-bold text-primary">
+                                {inv.invoice_number}
+                              </VFTableCell>
+                              <VFTableCell>{inv.period_label || inv.fee_structure_name || '—'}</VFTableCell>
+                              <VFTableCell className="font-mono">{inv.due_date || '—'}</VFTableCell>
+                              <VFTableCell align="right" className="font-mono font-semibold">
+                                ₹{Number(inv.net_assessed_fee_inr || 0).toLocaleString('en-IN')}
+                              </VFTableCell>
+                              <VFTableCell align="right" className="font-mono text-emerald-700 font-semibold">
+                                ₹{Number(inv.paid_amount_inr || 0).toLocaleString('en-IN')}
+                              </VFTableCell>
+                              <VFTableCell align="right" className={cn('font-mono font-bold', dueAmt > 0 ? 'text-rose-700' : 'text-emerald-700')}>
+                                ₹{dueAmt.toLocaleString('en-IN')}
+                              </VFTableCell>
+                              <VFTableCell align="center">
+                                <VFBadge variant={st === 'paid' ? 'success' : st === 'partial' ? 'warning' : 'danger'}>
+                                  {inv.status || 'Pending'}
+                                </VFBadge>
+                              </VFTableCell>
+                            </VFTableRow>
+                          );
+                        })
+                      )}
+                    </VFTableBody>
+                  </VFTable>
+                )}
               </VFCard>
             </div>
           )}

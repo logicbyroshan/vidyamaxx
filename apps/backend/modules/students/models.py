@@ -88,6 +88,10 @@ class Student(TenantScopedModel, SoftDeleteMixin):
     class Meta:
         db_table = "students_student"
         ordering = ["admission_number"]
+        indexes = [
+            models.Index(fields=["school", "status", "current_grade_class", "current_section"], name="idx_stu_school_stat_cls"),
+            models.Index(fields=["school", "class_section_label"], name="idx_stu_school_cls_lbl"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["school", "admission_number"], name="uq_student_school_admno"
@@ -308,3 +312,27 @@ class StudentDossierFieldConfig(TenantScopedModel):
         constraints = [
             models.UniqueConstraint(fields=["school", "field_key"], name="uq_student_dossier_school_key")
         ]
+
+
+class StudentIdCardState(TenantScopedModel):
+    """Server-persisted ID card workflow stage per student (replaces localStorage + plaintext apiKey)."""
+
+    class Stage(models.TextChoices):
+        PENDING = "pending", "Pending"
+        VERIFIED = "verified", "Verified"
+        APPROVED = "approved", "Approved"
+        PRINTED = "printed", "Printed"
+
+    class Source(models.TextChoices):
+        INTERNAL = "internal", "Internal Roster"
+        ADARSH_CSV = "adarsh_csv", "CSV Import"
+
+    student = models.OneToOneField(
+        Student, on_delete=models.CASCADE, related_name="id_card_state"
+    )
+    stage = models.CharField(max_length=20, choices=Stage.choices, default=Stage.PENDING, db_index=True)
+    source = models.CharField(max_length=20, choices=Source.choices, default=Source.INTERNAL)
+    updated_by_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        db_table = "students_id_card_state"

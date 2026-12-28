@@ -129,7 +129,7 @@ export default function Integrations() {
   const [biometricSearch, setBiometricSearch] = React.useState('');
 
   React.useEffect(() => {
-    document.title = `${t('nav.integrations')} – VidyaFloww`;
+    document.title = `${t('nav.integrations')} – AdarshFlow`;
   }, [t]);
 
   const schoolQuery = useQuery({
@@ -903,7 +903,7 @@ export default function Integrations() {
                 schoolId={schoolId}
                 membershipId={membership?.id}
                 branchId={branch}
-                schoolName={school?.name || 'VidyaFloww'}
+                schoolName={school?.name || 'AdarshFlow'}
                 currency={school?.currency || 'INR'}
               />
             ),

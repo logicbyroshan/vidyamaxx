@@ -724,8 +724,8 @@ export function PaymentSandboxPanel({
             </div>
             <p className="text-sky-800">
               {tr(
-                'All orders, checkout outcomes, reconciliations, and refunds execute deterministically inside VidyaFloww with zero outbound payment gateway network calls.',
-                'सभी ऑर्डर, चेकआउट परिणाम, मिलान और रिफंड बिना किसी बाहरी पेमेंट गेटवे नेटवर्क कॉल के VidyaFloww के भीतर स्थानीय रूप से सिम्युलेट होते हैं।'
+                'All orders, checkout outcomes, reconciliations, and refunds execute deterministically inside AdarshFlow with zero outbound payment gateway network calls.',
+                'सभी ऑर्डर, चेकआउट परिणाम, मिलान और रिफंड बिना किसी बाहरी पेमेंट गेटवे नेटवर्क कॉल के AdarshFlow के भीतर स्थानीय रूप से सिम्युलेट होते हैं।'
               )}
             </p>
             {readiness?.environment_blocker && (

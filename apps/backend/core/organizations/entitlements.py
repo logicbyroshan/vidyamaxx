@@ -18,6 +18,8 @@ MODULE_APIS = {
     "operations/": "operations",
     "examinations/online/": "online-exams",
     "examinations/question-bank/": "online-exams",
+    "examinations/report-cards/": "report-cards",
+    "examinations/report-card-template/": "report-cards",
     "examinations/": "examinations",
     "students/alumni/": "alumni",
     "students/id-cards/": "id-cards",

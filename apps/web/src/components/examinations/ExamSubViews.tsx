@@ -10,6 +10,7 @@ import {
   VFInput,
   VFLoadingTable,
   VFPageToolbar,
+  VFPieChart,
   VFSelect,
   VFStatCard,
   VFTable,
@@ -119,11 +120,13 @@ export function ExamsOverviewView({
   isLoading,
   onNavigateView,
   onOpenReportCards,
+  canConfigure = true,
 }: {
   cycles: ExamCycleSummary[];
   isLoading?: boolean;
   onNavigateView: (view: ExamView) => void;
-  onOpenReportCards: () => void;
+  onOpenReportCards?: () => void;
+  canConfigure?: boolean;
 }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
@@ -143,15 +146,15 @@ export function ExamsOverviewView({
   const pct = (val: number) => (total > 0 ? Math.round((val / total) * 100) : 0);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard title={hi ? 'कुल परीक्षा चक्र' : 'Exam Cycles'} value={String(total)} accentColor="blue" icon={<Calendar className="h-[18px] w-[18px]" />} isLoading={isLoading} />
         <VFStatCard title={hi ? 'अंक प्रविष्टि खुली' : 'Open for Marks'} value={String(openCount)} accentColor="emerald" icon={<Unlock className="h-[18px] w-[18px]" />} isLoading={isLoading} />
         <VFStatCard title={hi ? 'लॉक चक्र' : 'Locked Cycles'} value={String(lockedCount)} accentColor="rose" icon={<Lock className="h-[18px] w-[18px]" />} isLoading={isLoading} />
         <VFStatCard title={hi ? 'प्रकाशित परिणाम' : 'Published'} value={String(publishedCount)} accentColor="indigo" icon={<CheckCircle2 className="h-[18px] w-[18px]" />} isLoading={isLoading} />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
           title={hi ? 'परीक्षा चक्र झलक' : 'Examination Cycles Snapshot'}
@@ -176,9 +179,11 @@ export function ExamsOverviewView({
                   </button>
                 ))}
               </div>
-              <VFButton size="sm" onClick={() => onNavigateView('config')}>
-                {hi ? 'कॉन्फ़िग खोलें' : 'Configure'}
-              </VFButton>
+              {canConfigure && (
+                <VFButton size="sm" onClick={() => onNavigateView('config')}>
+                  {hi ? 'कॉन्फ़िग खोलें' : 'Configure'}
+                </VFButton>
+              )}
             </div>
           }
           bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
@@ -189,8 +194,20 @@ export function ExamsOverviewView({
                 compact
                 icon={<Calendar className="h-5 w-5" />}
                 title={hi ? 'कोई परीक्षा चक्र नहीं मिला' : 'No examination cycles'}
-                description={hi ? 'नई परीक्षा बनाने के लिए Exam Config खोलें।' : 'Create your first exam cycle in Exam Config to start scheduling and marks entry.'}
-                primaryAction={{ label: hi ? 'परीक्षा कॉन्फ़िग' : 'Open Exam Config', onClick: () => onNavigateView('config') }}
+                description={
+                  canConfigure
+                    ? hi
+                      ? 'नई परीक्षा बनाने के लिए Exam Config खोलें।'
+                      : 'Create your first exam cycle in Exam Config to start scheduling and marks entry.'
+                    : hi
+                      ? 'अभी कोई सक्रिय परीक्षा चक्र उपलब्ध नहीं है।'
+                      : 'No examination cycles are available yet.'
+                }
+                primaryAction={
+                  canConfigure
+                    ? { label: hi ? 'परीक्षा कॉन्फ़िग' : 'Open Exam Config', onClick: () => onNavigateView('config') }
+                    : undefined
+                }
               />
             </div>
           ) : (
@@ -227,15 +244,15 @@ export function ExamsOverviewView({
           )}
         </VFCard>
 
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
-          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'परीक्षा कार्यप्रवाह' : 'Evaluation Workflow'} bodyClassName="p-3 space-y-2.5 overflow-y-auto no-scrollbar">
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
+          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'परीक्षा कार्यप्रवाह' : 'Evaluation Workflow'} bodyClassName="p-2 space-y-2 overflow-y-auto no-scrollbar">
             {[
-              { step: '1', label: hi ? 'परीक्षा चक्र बनाएँ' : 'Exam Configuration', view: 'config' as ExamView, badge: `${total}` },
+              ...(canConfigure ? [{ step: '1', label: hi ? 'परीक्षा चक्र बनाएँ' : 'Exam Configuration', view: 'config' as ExamView, badge: `${total}` }] : []),
               { step: '2', label: hi ? 'परीक्षा समय-सारणी' : 'Exam Timetable', view: 'timetable' as ExamView, badge: hi ? 'शेड्यूल' : 'Schedule' },
               { step: '3', label: hi ? 'अंक प्रविष्टि' : 'Marks Entry', view: 'marks' as ExamView, badge: `${openCount} ${hi ? 'खुली' : 'open'}` },
-              { step: '4', label: hi ? 'ग्रेडिंग नियम' : 'Grading Scale', view: 'grading' as ExamView, badge: 'A1–E' },
+              ...(canConfigure ? [{ step: '4', label: hi ? 'ग्रेडिंग नियम' : 'Grading Scale', view: 'grading' as ExamView, badge: 'A1–E' }] : []),
               { step: '5', label: hi ? 'परिणाम विश्लेषण' : 'Result Analytics', view: 'analytics' as ExamView, badge: hi ? 'लाइव' : 'Live' },
-            ].map((item) => (
+            ].map((item, idx) => (
               <button
                 key={item.step}
                 type="button"
@@ -244,7 +261,7 @@ export function ExamsOverviewView({
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <span className="h-5 w-5 rounded-[3px] bg-primary text-white font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0">
-                    {item.step}
+                    {idx + 1}
                   </span>
                   <span className="text-xs font-bold text-slate-950 truncate">{item.label}</span>
                 </span>
@@ -253,23 +270,36 @@ export function ExamsOverviewView({
             ))}
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'स्थिति अनुपात' : 'Cycle Status Mix'} bodyClassName="p-3 space-y-2">
-            <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-100 border border-border flex">
-              {total > 0 && (
-                <>
-                  <div className="h-full bg-emerald-600" style={{ width: `${pct(openCount)}%` }} />
-                  <div className="h-full bg-rose-600" style={{ width: `${pct(lockedCount)}%` }} />
-                </>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-emerald-800">{hi ? 'खुली' : 'Open'}</span>
-                <span className="font-mono font-bold">{pct(openCount)}%</span>
+          <VFCard className="shrink-0" title={hi ? 'स्थिति अनुपात' : 'Cycle Status Mix'} bodyClassName="p-2">
+            <div className="flex items-center gap-3">
+              <div className="w-[100px] shrink-0">
+                <VFPieChart
+                  data={[
+                    { name: hi ? 'खुली' : 'Open', value: openCount, color: '#059669' },
+                    { name: hi ? 'लॉक' : 'Locked', value: lockedCount, color: '#e11d48' },
+                  ]}
+                  height={100}
+                  innerRadius={28}
+                  outerRadius={44}
+                  centerValue={total}
+                  centerLabel={hi ? 'चक्र' : 'Cycles'}
+                />
               </div>
-              <div className="px-2 py-1 rounded-[3px] border border-border bg-white flex items-center justify-between">
-                <span className="font-semibold text-rose-800">{hi ? 'लॉक' : 'Locked'}</span>
-                <span className="font-mono font-bold">{pct(lockedCount)}%</span>
+              <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
+                <div className="py-1.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-emerald-600" />
+                    {hi ? 'खुली' : 'Open'}
+                  </span>
+                  <span className="font-mono font-bold text-slate-900">{openCount} ({pct(openCount)}%)</span>
+                </div>
+                <div className="py-1.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-rose-800">
+                    <span className="h-2 w-2 rounded-[2px] bg-rose-600" />
+                    {hi ? 'लॉक' : 'Locked'}
+                  </span>
+                  <span className="font-mono font-bold text-slate-900">{lockedCount} ({pct(lockedCount)}%)</span>
+                </div>
               </div>
             </div>
           </VFCard>
@@ -283,10 +313,12 @@ export function ExamsOverviewView({
               <span>{hi ? 'समय-सारणी' : 'Timetable'}</span>
               <Calendar className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={onOpenReportCards}>
-              <span>{hi ? 'रिपोर्ट कार्ड' : 'Report Cards'}</span>
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-            </VFButton>
+            {onOpenReportCards && (
+              <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={onOpenReportCards}>
+                <span>{hi ? 'रिपोर्ट कार्ड' : 'Report Cards'}</span>
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+              </VFButton>
+            )}
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('analytics')}>
               <span>{hi ? 'विश्लेषण' : 'Analytics'}</span>
               <BarChart3 className="h-3.5 w-3.5" />
@@ -309,33 +341,40 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
     if (!selectedCycleId && cycles[0]?.id) setSelectedCycleId(cycles[0].id);
   }, [selectedCycleId, cycles]);
 
-  const storageKey = `vf-exam-datesheet:${scope?.school_id || 'default'}:${selectedCycleId || 'none'}`;
-  const [rows, setRows] = React.useState<TimetableDraftRow[]>([]);
   const [draftClass, setDraftClass] = React.useState('Class 10');
   const [draftSubject, setDraftSubject] = React.useState('');
   const [draftDate, setDraftDate] = React.useState('');
   const [draftTime, setDraftTime] = React.useState('09:00 AM – 12:00 PM');
   const [draftRoom, setDraftRoom] = React.useState('');
+  const [savingSlot, setSavingSlot] = React.useState(false);
 
-  React.useEffect(() => {
-    if (!selectedCycleId || typeof window === 'undefined') {
-      setRows([]);
-      return;
-    }
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      setRows(saved ? (JSON.parse(saved) as TimetableDraftRow[]) : []);
-    } catch {
-      setRows([]);
-    }
-  }, [selectedCycleId, storageKey]);
+  const dateSheetQuery = useQuery({
+    queryKey: ['exam-date-sheet', scope?.school_id, selectedCycleId],
+    enabled: Boolean(scope?.school_id && selectedCycleId),
+    queryFn: async () => {
+      const res = await apiClient.get<{
+        results?: Array<{
+          id: string;
+          class_section_label: string;
+          subject_name: string;
+          exam_date: string;
+          start_time: string;
+          end_time: string;
+          room: string;
+        }>;
+      }>(`${BASE}cycles/${selectedCycleId}/date-sheet/`);
+      return (res.data.results ?? []).map((item) => ({
+        id: item.id,
+        className: item.class_section_label,
+        subject: item.subject_name,
+        examDate: item.exam_date,
+        timeSlot: [item.start_time, item.end_time].filter(Boolean).join(' – ') || '09:00 AM – 12:00 PM',
+        room: item.room || 'TBA',
+      }));
+    },
+  });
 
-  const persistRows = (next: TimetableDraftRow[]) => {
-    setRows(next);
-    if (typeof window !== 'undefined' && selectedCycleId) {
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-    }
-  };
+  const rows: TimetableDraftRow[] = dateSheetQuery.data ?? [];
 
   const seatingQuery = useQuery({
     queryKey: ['exam-timetable-seating', scope?.school_id, selectedCycleId],
@@ -346,28 +385,48 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
   const cycleSeating = (seatingQuery.data ?? []).filter((p) => !selectedCycleId || p.examination === selectedCycleId);
   const activeCycle = cycles.find((c) => c.id === selectedCycleId);
 
-  const handleAddSlot = () => {
-    if (!draftSubject.trim() || !draftDate) {
+  const handleAddSlot = async () => {
+    if (!selectedCycleId || !draftSubject.trim() || !draftDate) {
       showErrorModal({
         title: hi ? 'जानकारी अधूरी है' : 'Missing Details',
         description: hi ? 'कृपया विषय और परीक्षा तिथि दर्ज करें।' : 'Enter both subject name and exam date.',
       });
       return;
     }
-    const next: TimetableDraftRow[] = [
-      ...rows,
-      {
-        id: `${Date.now()}`,
-        className: draftClass.trim() || 'All',
-        subject: draftSubject.trim(),
-        examDate: draftDate,
-        timeSlot: draftTime.trim() || '09:00 AM – 12:00 PM',
+    const [startTime, endTime] = draftTime.split(/[–-]/).map((s) => s.trim());
+    setSavingSlot(true);
+    try {
+      await apiClient.post(`${BASE}cycles/${selectedCycleId}/date-sheet/`, {
+        class_section_label: draftClass.trim() || 'All',
+        subject_name: draftSubject.trim(),
+        exam_date: draftDate,
+        start_time: startTime || '09:00 AM',
+        end_time: endTime || '12:00 PM',
         room: draftRoom.trim() || 'TBA',
-      },
-    ].sort((a, b) => a.examDate.localeCompare(b.examDate));
-    persistRows(next);
-    setDraftSubject('');
-    setDraftRoom('');
+      });
+      setDraftSubject('');
+      setDraftRoom('');
+      await dateSheetQuery.refetch();
+    } catch (err) {
+      showErrorModal({
+        title: hi ? 'सहेजने में विफल' : 'Could Not Save Slot',
+        description: err instanceof Error ? err.message : (hi ? 'कृपया पुनः प्रयास करें।' : 'Please try again.'),
+      });
+    } finally {
+      setSavingSlot(false);
+    }
+  };
+
+  const handleDeleteSlot = async (entryId: string) => {
+    try {
+      await apiClient.delete(`${BASE}date-sheet/${entryId}/`);
+      await dateSheetQuery.refetch();
+    } catch (err) {
+      showErrorModal({
+        title: hi ? 'हटाने में विफल' : 'Could Not Remove Slot',
+        description: err instanceof Error ? err.message : (hi ? 'कृपया पुनः प्रयास करें।' : 'Please try again.'),
+      });
+    }
   };
 
   const handlePrint = () => {
@@ -384,7 +443,7 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       <VFPageToolbar>
         <div className="flex items-center gap-2 flex-wrap">
           <div className="w-64">
@@ -410,7 +469,7 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
         </VFButton>
       </VFPageToolbar>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
         <VFCard className="lg:col-span-8 min-h-0 flex flex-col" title={hi ? 'परीक्षा डेट-शीट' : 'Exam Date-sheet Schedule'} bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden">
           <div className="p-2.5 border-b border-border bg-muted/20 grid grid-cols-2 md:grid-cols-6 gap-2 items-end shrink-0">
             <VFInput label={hi ? 'कक्षा' : 'Class'} value={draftClass} onChange={(e) => setDraftClass(e.target.value)} placeholder="Class 10" />
@@ -418,7 +477,7 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
             <VFDatePicker label={hi ? 'तिथि' : 'Date'} value={draftDate} onChange={(e) => setDraftDate(e.target.value)} />
             <VFInput label={hi ? 'समय' : 'Time'} value={draftTime} onChange={(e) => setDraftTime(e.target.value)} placeholder="09:00 - 12:00" />
             <VFInput label={hi ? 'कक्ष' : 'Room'} value={draftRoom} onChange={(e) => setDraftRoom(e.target.value)} placeholder="Hall A" />
-            <VFButton size="sm" className="h-8" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={handleAddSlot}>
+            <VFButton size="sm" className="h-8" isLoading={savingSlot} leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => void handleAddSlot()}>
               {hi ? 'जोड़ें' : 'Add'}
             </VFButton>
           </div>
@@ -452,7 +511,7 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
                     <VFTableCell className="text-xs">{r.timeSlot}</VFTableCell>
                     <VFTableCell className="text-xs font-mono">{r.room}</VFTableCell>
                     <VFTableCell align="right">
-                      <VFButton size="sm" variant="outline" onClick={() => persistRows(rows.filter((x) => x.id !== r.id))}>
+                      <VFButton size="sm" variant="outline" onClick={() => void handleDeleteSlot(r.id)}>
                         <Trash2 className="h-3.5 w-3.5 text-rose-700" />
                       </VFButton>
                     </VFTableCell>
@@ -463,8 +522,8 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
           )}
           <div className="px-3 py-1.5 border-t border-border bg-slate-50 text-[11px] text-slate-600 shrink-0">
             {hi
-              ? 'नोट: डेट-शीट इस ब्राउज़र में स्कूल व परीक्षा चक्र के अनुसार सहेजी व प्रिंट की जाती है।'
-              : 'Note: Date-sheet draft is saved locally per school and cycle for quick printing.'}
+              ? 'नोट: डेट-शीट सर्वर डेटाबेस में सुरक्षित रूप से सहेजी जाती है।'
+              : 'Synced: Date-sheet slots persist to the school database for this exam cycle.'}
           </div>
         </VFCard>
 
@@ -510,7 +569,24 @@ export function ExamGradingConfigView({
   React.useEffect(() => {
     setSavedBandsSnapshot(initialBands);
     setBands(initialBands);
-  }, [initialBands]);
+    if (!schoolId) return;
+    let cancelled = false;
+    apiClient
+      .get<{ bands?: GradeBand[] }>(`${BASE}grading-scale/`)
+      .then((res) => {
+        if (!cancelled && Array.isArray(res.data?.bands) && res.data.bands.length > 0) {
+          setSavedBandsSnapshot(res.data.bands);
+          setBands(res.data.bands);
+          saveGradeBands(schoolId, res.data.bands);
+          onSaved?.(res.data.bands);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schoolId, initialBands]);
 
   const isGradingDirty = React.useMemo(
     () => JSON.stringify(bands) !== JSON.stringify(savedBandsSnapshot),
@@ -530,6 +606,9 @@ export function ExamGradingConfigView({
     setSavedBandsSnapshot(cleaned);
     setBands(cleaned);
     onSaved?.(cleaned);
+    if (schoolId) {
+      apiClient.put(`${BASE}grading-scale/`, { bands: cleaned }).catch(() => {});
+    }
     return true;
   }, [bands, hi, schoolId, onSaved]);
 
@@ -570,6 +649,9 @@ export function ExamGradingConfigView({
     setSavedBandsSnapshot(cleaned);
     setBands(cleaned);
     onSaved?.(cleaned);
+    if (schoolId) {
+      apiClient.put(`${BASE}grading-scale/`, { bands: cleaned }).catch(() => {});
+    }
     showCompletionModal({
       title: hi ? 'ग्रेडिंग स्केल सहेजा गया' : 'Grading Scale Saved',
       description: hi ? `${cleaned.length} ग्रेड बैंड सक्रिय किए गए।` : `${cleaned.length} grade bands are now active for this school.`,
@@ -591,7 +673,7 @@ export function ExamGradingConfigView({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
         <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
           <div className="flex items-center gap-2">
@@ -813,7 +895,7 @@ export function ExamResultAnalyticsView({
   const maxGradeCount = Math.max(1, ...gradeDist.map(([, c]) => c));
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       <VFPageToolbar>
         <div className="w-64">
           <VFSelect
@@ -832,7 +914,7 @@ export function ExamResultAnalyticsView({
         </VFBadge>
       </VFPageToolbar>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard title={hi ? 'मूल्यांकित छात्र' : 'Students Evaluated'} value={String(uniqueStudents)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'उत्तीर्ण दर' : 'Pass Rate'} value={`${passRate}%`} accentColor="emerald" icon={<CheckCircle2 className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'औसत प्रतिशत' : 'Average Score'} value={`${avgPct}%`} accentColor="indigo" icon={<BarChart3 className="h-[18px] w-[18px]" />} />
@@ -851,7 +933,7 @@ export function ExamResultAnalyticsView({
           />
         </VFCard>
       ) : (
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
           <VFCard className="lg:col-span-7 min-h-0 flex flex-col" title={hi ? 'शीर्ष प्रदर्शन करने वाले छात्र' : 'Top Performers'} bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
             <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
               <VFTableHead>
@@ -884,8 +966,8 @@ export function ExamResultAnalyticsView({
             </VFTable>
           </VFCard>
 
-          <div className="lg:col-span-5 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-            <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'विषय-वार औसत स्कोर' : 'Subject Averages'} bodyClassName="p-3 space-y-2.5 overflow-y-auto no-scrollbar">
+          <div className="lg:col-span-5 min-h-0 flex flex-col gap-2 overflow-hidden">
+            <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'विषय-वार औसत स्कोर' : 'Subject Averages'} bodyClassName="p-2 space-y-2 overflow-y-auto no-scrollbar">
               {subjectStats.map((s) => (
                 <div key={s.subject} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
@@ -901,7 +983,7 @@ export function ExamResultAnalyticsView({
               ))}
             </VFCard>
 
-            <VFCard className="shrink-0" title={hi ? 'ग्रेड वितरण' : 'Grade Distribution'} bodyClassName="p-3 space-y-2">
+            <VFCard className="shrink-0" title={hi ? 'ग्रेड वितरण' : 'Grade Distribution'} bodyClassName="p-2 space-y-1.5">
               {gradeDist.map(([grade, count]) => (
                 <div key={grade} className="flex items-center gap-2 text-xs">
                   <span className="w-8 font-mono font-bold text-slate-900">{grade}</span>
@@ -1004,7 +1086,7 @@ export function ExamReportsView({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
         <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
           <div className="flex items-center gap-2 flex-wrap">

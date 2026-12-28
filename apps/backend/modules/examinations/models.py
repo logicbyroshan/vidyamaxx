@@ -186,3 +186,76 @@ class ExamSeat(TenantScopedModel):
             models.UniqueConstraint(fields=["plan", "number"], name="uq_exam_room_seat"),
             models.CheckConstraint(condition=models.Q(number__gte=1), name="exam_seat_number_positive"),
         ]
+
+
+class ExamGradingScale(models.Model):
+    """Per-school persisted grading scale bands (replaces vf-exam-grading-scale localStorage)."""
+
+    school = models.OneToOneField(
+        "organizations.School", on_delete=models.CASCADE, related_name="exam_grading_scale"
+    )
+    bands_json = models.JSONField(default=list, blank=True)
+    updated_by_id = models.UUIDField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "exams_grading_scale"
+
+
+class ExamDateSheetEntry(TenantScopedModel):
+    """Persisted exam timetable / date-sheet entry per examination cycle."""
+
+    examination = models.ForeignKey(
+        ExaminationCycle, on_delete=models.CASCADE, related_name="date_sheet_entries"
+    )
+    class_section_label = models.CharField(max_length=60)
+    subject_name = models.CharField(max_length=120)
+    exam_date = models.DateField()
+    start_time = models.CharField(max_length=20, blank=True, default="09:00 AM")
+    end_time = models.CharField(max_length=20, blank=True, default="12:00 PM")
+    room = models.CharField(max_length=80, blank=True, default="")
+
+    class Meta:
+        db_table = "exams_date_sheet_entry"
+        ordering = ["exam_date", "start_time", "class_section_label"]
+
+
+class ReportCardTemplate(models.Model):
+    """Per-school persisted report card layout & styling configuration."""
+
+    school = models.OneToOneField(
+        "organizations.School", on_delete=models.CASCADE, related_name="report_card_template"
+    )
+    name = models.CharField(max_length=120, default="Standard CBSE Template")
+    config_json = models.JSONField(default=dict, blank=True)
+    updated_by_id = models.UUIDField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "exams_report_card_template"
+
+
+class GeneratedReportCard(TenantScopedModel):
+    """Persisted snapshot of a generated student report card."""
+
+    examination = models.ForeignKey(
+        ExaminationCycle, on_delete=models.CASCADE, related_name="report_cards"
+    )
+    student = models.ForeignKey(
+        "students.Student", on_delete=models.CASCADE, related_name="generated_report_cards"
+    )
+    template_snapshot_json = models.JSONField(default=dict, blank=True)
+    marks_snapshot_json = models.JSONField(default=list, blank=True)
+    total_pct = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0.00"))
+    grade = models.CharField(max_length=10, blank=True, default="")
+    remarks = models.TextField(blank=True, default="")
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "exams_generated_report_card"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["examination", "student"], name="uq_exam_report_card_student"
+            )
+        ]
