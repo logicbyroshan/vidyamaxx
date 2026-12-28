@@ -211,7 +211,7 @@ export function createDefaultReportCardTemplate(
 ): ReportCardTemplateConfig {
   return {
     template_name: 'Standard A4 Progress Report',
-    school_name: schoolName || 'VidyaFloww School',
+    school_name: schoolName || 'AdarshFlow School',
     affiliation_text: 'Affiliated to CBSE · School Code: 00000',
     report_title: 'STATEMENT OF MARKS / PROGRESS REPORT',
     session_label: session || '2026-27',

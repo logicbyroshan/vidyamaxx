@@ -258,8 +258,8 @@ export function NotificationConsentPanel({ scope }: { scope: string }) {
                   }}
                   label={t('In-App Notifications', 'इन-ऐप सूचनाएँ')}
                   description={t(
-                    'Show school alerts and announcements inside the VidyaFloww portal.',
-                    'विद्याफ़्लो पोर्टल के अंदर स्कूल अलर्ट और घोषणाएँ दिखाएँ।',
+                    'Show school alerts and announcements inside the AdarshFlow portal.',
+                    'आदर्शफ़्लो पोर्टल के अंदर स्कूल अलर्ट और घोषणाएँ दिखाएँ।',
                   )}
                 />
               </div>

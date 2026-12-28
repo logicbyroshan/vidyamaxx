@@ -168,7 +168,7 @@ function renderCr80PrintHtml(
 export default function IdCards() {
   const member = useGlobalStore((s) => s.activeMembership);
   const profileSchoolName = useGlobalStore((s) => s.schoolProfile?.name);
-  const schoolName = member?.school_name || profileSchoolName || 'VidyaFloww School';
+  const schoolName = member?.school_name || profileSchoolName || 'AdarshFlow School';
   const activeSession = useGlobalStore((s) => s.activeSession) || '2026-27';
   const schoolId = member?.school_id || 'default';
 

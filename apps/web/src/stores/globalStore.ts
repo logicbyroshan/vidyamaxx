@@ -392,7 +392,7 @@ export const useGlobalStore = create<GlobalState>()(
 
       // School Profile default (hydrated from GET /api/v1/schools/current/)
       schoolProfile: {
-        name: 'VidyaFloww International Academy',
+        name: 'AdarshFlow International Academy',
         shortCode: 'VF-DELHI',
         tagline: 'Excellence in Education & Character',
         boardAffiliation: 'CBSE',

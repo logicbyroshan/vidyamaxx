@@ -574,7 +574,7 @@ export function Sidebar() {
       >
         <div className="flex items-center p-[8px]">
           <span className="h-[32px] w-[32px] shrink-0" />
-          <span className="ml-2 text-[17px] font-black tracking-tight whitespace-nowrap">VidyaFlow</span>
+          <span className="ml-2 text-[17px] font-black tracking-tight whitespace-nowrap">AdarshFlow</span>
         </div>
         {visibleGroups.flatMap((g) => g.items).map((item) => (
           <React.Fragment key={`m-${item.id}`}>
@@ -606,7 +606,7 @@ export function Sidebar() {
       <div className="flex h-[56px] items-center justify-start p-[8px] border-b-2 border-border bg-card relative shrink-0 overflow-hidden">
         {/* Logo: strictly centered horizontally & vertically with uniform 12px padding */}
         <div className="h-[32px] w-[32px] min-w-[32px] shrink-0 flex items-center justify-center overflow-hidden">
-          <img src="/logo.png" alt="VidyaFlow Logo" className="h-[32px] w-[32px] object-contain" />
+          <img src="/logo.png" alt="AdarshFlow Logo" className="h-[32px] w-[32px] object-contain" />
         </div>
 
         {/* Brand text: fades and collapses smoothly without unmounting mid-transition */}
@@ -621,7 +621,7 @@ export function Sidebar() {
           )}
         >
           <span className="text-[17px] font-black tracking-tight leading-none text-foreground">
-            Vidya<span className="text-primary">Flow</span>
+            Adarsh<span className="text-primary">Flow</span>
           </span>
         </div>
       </div>

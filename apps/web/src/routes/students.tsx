@@ -111,7 +111,7 @@ function StudentsPage() {
   const { t, lang } = useTranslation();
   const navigate = useNavigate();
   const isHindi = lang === 'hi';
-  React.useEffect(() => { document.title = t('page.students') + ' \u2013 VidyaFloww'; }, [t]);
+  React.useEffect(() => { document.title = t('page.students') + ' \u2013 AdarshFlow'; }, [t]);
 
   // Dynamic Dossier Fields Configuration State
   const [dossierFields, setDossierFields] = React.useState<DossierFieldConfig[]>(defaultDossierFields);
@@ -419,7 +419,7 @@ function StudentsPage() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `VidyaFloww_Students_${activeSession.replace(/[^a-zA-Z0-9]/g, '_')}_Roster.xlsx`;
+        a.download = `AdarshFlow_Students_${activeSession.replace(/[^a-zA-Z0-9]/g, '_')}_Roster.xlsx`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -443,7 +443,7 @@ function StudentsPage() {
         const url = URL.createObjectURL(content);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `VidyaFloww_Student_Photos_${activeSession.replace(/[^a-zA-Z0-9]/g, '_')}.zip`;
+        a.download = `AdarshFlow_Student_Photos_${activeSession.replace(/[^a-zA-Z0-9]/g, '_')}.zip`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -470,7 +470,7 @@ function StudentsPage() {
         const url = URL.createObjectURL(content);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `VidyaFloww_Complete_Student_Bundle_${activeSession.replace(/[^a-zA-Z0-9]/g, '_')}.zip`;
+        a.download = `AdarshFlow_Complete_Student_Bundle_${activeSession.replace(/[^a-zA-Z0-9]/g, '_')}.zip`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -760,7 +760,7 @@ function StudentsPage() {
             <div className="p-4 rounded-md border border-border/80 bg-card space-y-3 font-sans">
               <div className="text-center border-b border-border/60 pb-3">
                 <h3 className="font-black text-sm uppercase tracking-wider text-foreground">
-                  VidyaFloww Senior Secondary Academy
+                  AdarshFlow Senior Secondary Academy
                 </h3>
                 <p className="text-[10px] text-muted-foreground">CBSE Affiliation No: 2130889 · Sector 14, New Delhi</p>
                 <div className="inline-block mt-2 px-3 py-1 rounded bg-muted border border-border">

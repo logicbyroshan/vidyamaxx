@@ -179,7 +179,7 @@ function SecurityManagementPage() {
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const tr = React.useCallback((en: string, hi: string) => (isHindi ? hi : en), [isHindi]);
-  React.useEffect(() => { document.title = tr('Security & Roles', 'सिक्योरिटी & रोल्स') + ' – VidyaFloww'; }, [tr]);
+  React.useEffect(() => { document.title = tr('Security & Roles', 'सिक्योरिटी & रोल्स') + ' – AdarshFlow'; }, [tr]);
 
   // Permission Matrix State
   const [permissions, setPermissions] = React.useState<RolePermission[]>(DEFAULT_PERMISSIONS);

@@ -105,7 +105,7 @@ function SchoolProfilePage() {
   const [formData, setFormData] = React.useState<ProfileFormState>(buildSnapshot);
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'स्कूल प्रोफाइल' : 'School Profile') + ' – VidyaFloww';
+    document.title = (isHindi ? 'स्कूल प्रोफाइल' : 'School Profile') + ' – AdarshFlow';
   }, [isHindi]);
 
   // Sync live record from backend on mount

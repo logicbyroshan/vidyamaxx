@@ -90,7 +90,7 @@ export function ErrorMaintenance() {
     <BaseErrorPage
       icon={<Wrench className="h-8 w-8 text-primary" />}
       title="System Maintenance"
-      description="VidyaFloww is currently undergoing scheduled maintenance to improve performance and reliability. We will be back shortly."
+      description="AdarshFlow is currently undergoing scheduled maintenance to improve performance and reliability. We will be back shortly."
       actionLabel="Check Status"
       onAction={() => window.location.reload()}
     />

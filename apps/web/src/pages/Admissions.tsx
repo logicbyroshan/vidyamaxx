@@ -230,7 +230,7 @@ function AdmissionsWorkspace({
   const activeSession = useGlobalStore((s) => s.activeSession) || '2026-27';
   const activeMembership = useGlobalStore((s) => s.activeMembership);
   const profileSchoolName = useGlobalStore((s) => s.schoolProfile?.name);
-  const schoolName = activeMembership?.school_name || profileSchoolName || 'VidyaFloww School';
+  const schoolName = activeMembership?.school_name || profileSchoolName || 'AdarshFlow School';
 
   const [formConfig, setFormConfig, resetFormConfig] = useAdmissionsFormConfig(schoolId);
   const [docConfig, setDocConfig, resetDocConfig] = useAdmissionsDocumentsConfig(schoolId);

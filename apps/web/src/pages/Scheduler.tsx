@@ -141,7 +141,7 @@ export default function Scheduler() {
   const scope = [membership?.id, membership?.school_id, branch].join('/');
 
   useEffect(() => {
-    document.title = (hi ? 'स्वचालित समय सारणी' : 'Auto Timetable') + ' – VidyaFloww';
+    document.title = (hi ? 'स्वचालित समय सारणी' : 'Auto Timetable') + ' – AdarshFlow';
   }, [hi]);
 
   if (!effectiveRoles.includes(ROLES.SCHOOL_ADMIN)) {

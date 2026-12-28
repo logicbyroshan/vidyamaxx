@@ -150,7 +150,7 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
   const membership = useGlobalStore((s) => s.activeMembership);
   const schoolProfileName = useGlobalStore((s) => s.schoolProfile?.name);
   const activeSession = useGlobalStore((s) => s.activeSession) || '2026-27';
-  const schoolName = schoolProfileName || membership?.school_name || 'VidyaFloww School';
+  const schoolName = schoolProfileName || membership?.school_name || 'AdarshFlow School';
 
   const { lang } = useTranslation();
   const hi = lang === 'hi';

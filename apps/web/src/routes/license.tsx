@@ -125,7 +125,7 @@ function LicenseManagement() {
   const activateLabel = tr('Activate Key', 'कुंजी सक्रिय करें');
 
   React.useEffect(() => {
-    document.title = t('nav.license') + ' – VidyaFloww';
+    document.title = t('nav.license') + ' – AdarshFlow';
   }, [t]);
 
   const [isActivationOpen, setIsActivationOpen] = React.useState(false);
@@ -173,7 +173,7 @@ function LicenseManagement() {
   } | null>(null);
   const [updatingDualKey, setUpdatingDualKey] = React.useState<string | null>(null);
 
-  const [cardholderName, setCardholderName] = React.useState(schoolProfile.name || 'VidyaFloww International Academy');
+  const [cardholderName, setCardholderName] = React.useState(schoolProfile.name || 'AdarshFlow International Academy');
   const [cardNumber, setCardNumber] = React.useState('•••• •••• •••• 4242');
   const [expiryDate, setExpiryDate] = React.useState('');
   const [subscriptionData, setSubscriptionData] = React.useState<SubscriptionPayload | null>(null);
@@ -401,7 +401,7 @@ function LicenseManagement() {
       <div class="outer"><div class="inner">
         <div class="top">
           <div>
-            <p class="overline">VidyaFloww Institutional ERP · Official Document</p>
+            <p class="overline">AdarshFlow Institutional ERP · Official Document</p>
             <h1>Software License Certificate</h1>
           </div>
           <div class="seal">
@@ -424,12 +424,12 @@ function LicenseManagement() {
           <div class="cell"><div class="lbl">Student Seat Allocation</div><div class="val">${escapeHtml(safeSeats)}</div></div>
         </div>
         <div class="foot">
-          <div>Issued: <strong>${safeIssued}</strong><br/>This certificate is electronically generated and verifiable against active VidyaFloww tenant records.</div>
-          <div class="sig"><div class="line"></div><strong>VidyaFloww Licensing Authority</strong><br/>Authorized Electronic Issuance</div>
+          <div>Issued: <strong>${safeIssued}</strong><br/>This certificate is electronically generated and verifiable against active AdarshFlow tenant records.</div>
+          <div class="sig"><div class="line"></div><strong>AdarshFlow Licensing Authority</strong><br/>Authorized Electronic Issuance</div>
         </div>
       </div></div>
     </body></html>`;
-    printHtmlViaIframe(html, `VidyaFloww License Certificate ${subscriptionData?.license_key_prefix || ''}`);
+    printHtmlViaIframe(html, `AdarshFlow License Certificate ${subscriptionData?.license_key_prefix || ''}`);
   };
 
   const closeActivation = () => {
@@ -502,7 +502,7 @@ function LicenseManagement() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `VidyaFloww_Invoices_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `AdarshFlow_Invoices_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     addNotification({
@@ -1250,7 +1250,7 @@ function LicenseManagement() {
               required
               value={subForm.school_name}
               onChange={(e) => setSubForm((prev) => ({ ...prev, school_name: e.target.value }))}
-              placeholder="e.g. VidyaFloww Academy North"
+              placeholder="e.g. AdarshFlow Academy North"
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

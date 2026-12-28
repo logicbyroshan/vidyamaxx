@@ -73,7 +73,7 @@ function ShortcutsConfigPage() {
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'शॉर्टकट्स' : 'Quick Actions') + ' – VidyaFloww';
+    document.title = (isHindi ? 'शॉर्टकट्स' : 'Quick Actions') + ' – AdarshFlow';
   }, [isHindi]);
 
   const [selectedIds, setSelectedIds] = React.useState<string[]>(

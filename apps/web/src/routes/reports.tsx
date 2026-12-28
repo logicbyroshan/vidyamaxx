@@ -138,7 +138,7 @@ function generatePrintableSheet(
     )
     .join('');
 
-  const schoolName = summary?.school_name || 'VidyaFloww Institution';
+  const schoolName = summary?.school_name || 'AdarshFlow Institution';
   const codes = [
     summary?.school_board || 'CBSE',
     summary?.udise_code ? `UDISE+: ${summary.udise_code}` : null,
@@ -187,7 +187,7 @@ function generatePrintableSheet(
   </table>
   <div class="foot">
     <div>
-      <div>Generated from live institutional records · VidyaFloww Statutory Portal</div>
+      <div>Generated from live institutional records · AdarshFlow Statutory Portal</div>
       <div>Readiness Verified at ${escapeHtml(generatedAt)}</div>
     </div>
     <div style="display:flex;gap:32px;">
@@ -249,7 +249,7 @@ function ReportsPage() {
   }, [addNotification]);
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'शासकीय व वैधानिक रिपोर्ट्स' : 'Statutory & Govt. Reports') + ' – VidyaFloww';
+    document.title = (isHindi ? 'शासकीय व वैधानिक रिपोर्ट्स' : 'Statutory & Govt. Reports') + ' – AdarshFlow';
   }, [isHindi, t]);
 
   React.useEffect(() => {

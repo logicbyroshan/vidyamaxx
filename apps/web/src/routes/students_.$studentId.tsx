@@ -286,7 +286,7 @@ function StudentProfilePage() {
     activeStudent?.id && String(activeStudent.id).includes('-') ? String(activeStudent.id) : null;
 
   React.useEffect(() => {
-    document.title = `${activeStudent?.name || (isHindi ? 'छात्र प्रोफ़ाइल' : 'Student Profile')} – VidyaFloww`;
+    document.title = `${activeStudent?.name || (isHindi ? 'छात्र प्रोफ़ाइल' : 'Student Profile')} – AdarshFlow`;
   }, [activeStudent?.name, isHindi]);
 
   const goToIndex = React.useCallback(

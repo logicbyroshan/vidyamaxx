@@ -881,7 +881,7 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
   const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
 
   React.useEffect(() => {
-    document.title = t('page.dashboard') + ' \u2013 VidyaFloww';
+    document.title = t('page.dashboard') + ' \u2013 AdarshFlow';
   }, [t]);
 
   const teacherWorkspace = useTeacherClassroomWorkspace(isTeacher, activeSession, access);
@@ -1052,7 +1052,7 @@ function SchoolDashboard() {
   });
 
   React.useEffect(() => {
-    document.title = t('page.dashboard') + ' – VidyaFloww';
+    document.title = t('page.dashboard') + ' – AdarshFlow';
   }, [t]);
 
   const attendanceDescription = data?.attendance_date

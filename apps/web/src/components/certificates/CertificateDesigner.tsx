@@ -431,7 +431,7 @@ export function CertificateDesigner({
             label={t('School Name', 'विद्यालय का नाम')}
             value={customSchoolName}
             onChange={(e) => setCustomSchoolName(e.target.value)}
-            placeholder="VidyaFloww Academy"
+            placeholder="AdarshFlow Academy"
           />
 
           <div className="grid grid-cols-2 gap-2.5">

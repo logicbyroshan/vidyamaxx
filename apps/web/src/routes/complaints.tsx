@@ -78,7 +78,7 @@ function ComplaintsWorkspace() {
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'शिकायतें व निवारण' : 'Complaints & Grievances') + ' – VidyaFloww';
+    document.title = (isHindi ? 'शिकायतें व निवारण' : 'Complaints & Grievances') + ' – AdarshFlow';
   }, [isHindi]);
 
   const [activeTab, setActiveTab] = React.useState<'registry' | 'queue'>('registry');

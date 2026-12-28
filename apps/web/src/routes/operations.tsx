@@ -260,7 +260,7 @@ function CampusOperationsHubPage() {
   const requestSeqRef = React.useRef(0);
 
   React.useEffect(() => {
-    document.title = 'Campus Operations – VidyaFloww';
+    document.title = 'Campus Operations – AdarshFlow';
   }, []);
 
   const tabCfg = OPS_TABS.find((t) => t.id === activeTab) || OPS_TABS[0];
@@ -340,7 +340,7 @@ function CampusOperationsHubPage() {
       setIsCreateOpen(false);
       addNotification({
         title: `${tabCfg.label} Saved`,
-        description: 'Record persisted to VidyaFloww database.',
+        description: 'Record persisted to AdarshFlow database.',
         type: 'success',
       });
       await loadData();

@@ -142,7 +142,7 @@ function HomeworkPage() {
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'होमवर्क' : 'Homework') + ' – VidyaFloww';
+    document.title = (isHindi ? 'होमवर्क' : 'Homework') + ' – AdarshFlow';
   }, [isHindi]);
 
   const [activeTab, setActiveTab] = React.useState<'give' | 'review'>(isFamilyRole ? 'review' : 'give');

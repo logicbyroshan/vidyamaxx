@@ -98,7 +98,7 @@ function AuditLogPage() {
   const { addNotification } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
-  React.useEffect(() => { document.title = t('page.audit') + ' – VidyaFloww'; }, [t]);
+  React.useEffect(() => { document.title = t('page.audit') + ' – AdarshFlow'; }, [t]);
 
   // Filters State
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -215,7 +215,7 @@ function AuditLogPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `vidyafloww-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `adarshflow-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
 

@@ -515,7 +515,7 @@ export function PaperDesigner() {
         </head>
         <body>
           <div style="text-align:center;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px;">
-            <div style="font-size:20px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">${escapeHtml(schoolProfile.name || 'VidyaFloww Academy')}</div>
+            <div style="font-size:20px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">${escapeHtml(schoolProfile.name || 'AdarshFlow Academy')}</div>
             <div style="font-size:15px;font-weight:700;margin-top:4px;">${escapeHtml(draft.title || 'Examination Paper')}</div>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
@@ -770,7 +770,7 @@ export function PaperDesigner() {
                 <div className="w-full">
                   <VFFormLabel>{t('School Name (Auto)', 'विद्यालय का नाम (ऑटो)')}</VFFormLabel>
                   <div className="h-9 px-3 rounded-[4px] border border-border bg-slate-50 flex items-center text-sm font-medium text-slate-700 truncate">
-                    {schoolProfile.name || 'VidyaFloww Academy'}
+                    {schoolProfile.name || 'AdarshFlow Academy'}
                   </div>
                 </div>
               </div>
@@ -1385,7 +1385,7 @@ export function PaperDesigner() {
                 <div className="space-y-2 border-b-2 border-slate-900 pb-2.5">
                   <div className="text-center">
                     <p className="text-base sm:text-lg font-black uppercase tracking-wide">
-                      {schoolProfile.name || 'VidyaFloww Academy'}
+                      {schoolProfile.name || 'AdarshFlow Academy'}
                     </p>
                     <p className="text-sm font-bold mt-0.5">
                       {draft.title || t('Examination Paper', 'परीक्षा प्रश्न पत्र')}
