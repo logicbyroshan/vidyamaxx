@@ -108,6 +108,8 @@ class LoginView(APIView):
             "user": {
                 "id": str(user.id),
                 "full_name": user.full_name,
+                "erp_id": user.erp_id,
+                "username": user.username,
                 "email": user.email,
                 "phone": user.phone,
                 "is_verified": user.is_verified,
@@ -236,7 +238,7 @@ class UsernameLookupView(APIView):
                 "success": True,
                 "matched_user": {
                     "name": user.full_name,
-                    "username": user.email or user.phone,
+                    "username": user.username,
                     "user_type": membership.user_type if membership else None,
                     "institution": membership.school.name if membership and membership.school else None,
                 },
@@ -389,6 +391,8 @@ class MeView(APIView):
                 "user": {
                     "id": str(request.user.id),
                     "full_name": request.user.full_name,
+                    "erp_id": request.user.erp_id,
+                    "username": request.user.username,
                     "hindi_name": request.user.hindi_name,
                     "email": request.user.email,
                     "phone": request.user.phone,

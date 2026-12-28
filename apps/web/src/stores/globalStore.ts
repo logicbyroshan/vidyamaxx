@@ -19,6 +19,8 @@ export type AuthStatus = 'idle' | 'checking' | 'authenticated' | 'unauthenticate
 export interface AuthUser {
   id: string;
   full_name: string;
+  erp_id?: string;
+  username?: string;
   hindi_name?: string;
   email: string | null;
   phone: string | null;

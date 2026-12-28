@@ -59,6 +59,8 @@ def _find_user_by_identifier(identifier: str) -> Optional[User]:
     raw = identifier.strip()
     if "@" in raw:
         return User.objects.filter(email__iexact=raw).first()
+    if raw.lower().startswith(("erp2026", "erpuser")):
+        return User.objects.filter(Q(erp_id=raw.upper()) | Q(username=raw.lower())).first()
     try:
         phone = normalize_indian_phone(raw)
         return User.objects.filter(phone=phone).first()
@@ -74,12 +76,12 @@ def login_user(*, identifier: str, password: str, device_info: Optional[dict] = 
             category="Auth",
             status="Warning",
             actor_user_id=user.id if user else None,
-            actor_name=identifier[:120],
+            actor_name=user.full_name if user else "Unknown account",
             ip_address=ip_address,
             metadata={"reason": "invalid_credentials"},
         )
         raise VidyaFlowError(
-            message="The email/phone or password provided is incorrect.",
+            message="The sign-in identifier or password provided is incorrect.",
             code="AUTH_INVALID_CREDENTIALS",
             status_code=status.HTTP_401_UNAUTHORIZED,
         )

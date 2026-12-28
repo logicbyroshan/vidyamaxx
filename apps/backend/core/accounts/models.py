@@ -2,9 +2,11 @@
 VidyaFloww Canonical User Identity Model
 """
 
+import secrets
+from string import ascii_uppercase, digits
+
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
-from django.db import models
-from django.db.models import Q
+from django.db import IntegrityError, models, router, transaction
 from django.utils import timezone
 
 from common.models import TimestampedModel
@@ -21,9 +23,6 @@ class UserManager(BaseUserManager):
 
     def create_user(self, email=None, phone=None, password=None, full_name="", **extra_fields):
         clean_email, clean_phone = self._normalize_inputs(email=email, phone=phone)
-        if not clean_email and not clean_phone:
-            raise ValueError("A user must have at least an email address or a phone number.")
-
         user = self.model(
             email=clean_email,
             phone=clean_phone,
@@ -55,6 +54,8 @@ class User(AbstractBaseUser, PermissionsMixin, TimestampedModel):
 
     email = models.EmailField(unique=True, null=True, blank=True, db_index=True)
     phone = models.CharField(max_length=20, unique=True, null=True, blank=True, db_index=True)
+    erp_id = models.CharField(max_length=11, unique=True, editable=False)
+    username = models.CharField(max_length=11, unique=True, editable=False)
     full_name = models.CharField(max_length=150)
     hindi_name = models.CharField(max_length=150, blank=True, default="")
     date_of_birth = models.DateField(null=True, blank=True)
@@ -75,12 +76,23 @@ class User(AbstractBaseUser, PermissionsMixin, TimestampedModel):
         db_table = "core_accounts_user"
         verbose_name = "User"
         verbose_name_plural = "Users"
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(email__isnull=False) | Q(phone__isnull=False),
-                name="chk_user_email_or_phone_present",
-            )
-        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding or (self.erp_id and self.username):
+            return super().save(*args, **kwargs)
+
+        database = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        for _ in range(32):
+            suffix = "".join(secrets.choice(ascii_uppercase + digits) for _ in range(4))
+            self.erp_id = f"ERP2026{suffix}"
+            self.username = f"erpuser{suffix.lower()}"
+            try:
+                with transaction.atomic(using=database):
+                    return super().save(*args, **kwargs)
+            except IntegrityError:
+                if not type(self).objects.using(database).filter(erp_id=self.erp_id).exists():
+                    raise
+        raise RuntimeError("Unable to allocate a unique ERP login identifier.")
 
     def __str__(self):
-        return f"{self.full_name} ({self.email or self.phone})"
+        return f"{self.full_name} ({self.email or self.phone or self.erp_id})"
