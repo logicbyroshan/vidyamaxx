@@ -97,3 +97,52 @@ def test_selected_workspace_is_honored_and_must_belong_to_the_user(api_client, s
     response = api_client.get("/api/v1/auth/me/", HTTP_X_MEMBERSHIP_ID=foreign, **scope)
     assert response.status_code == 403
     assert response.json()["code"] == "WORKSPACE_UNAVAILABLE"
+
+
+@pytest.mark.django_db
+def test_module_addon_catalog_and_request_endpoint(api_client, saas_ecosystem):
+    fixture = saas_ecosystem
+    school_a_id = fixture["school_a"].id
+    school_b_id = fixture["school_b"].id
+    settings_url = f"/api/v1/platform/module-schools/{school_a_id}/"
+    request_url = f"/api/v1/platform/module-schools/{school_a_id}/request-addon/"
+
+    # Non-platform users cannot submit platform add-on requests
+    api_client.force_authenticate(fixture["school_admin_a"])
+    assert api_client.post(request_url, {"module_ids": ["transport"]}, format="json").status_code == 403
+
+    # Platform admin sees addon catalog with INR pricing
+    api_client.force_authenticate(fixture["super_admin"])
+    res = api_client.get(settings_url)
+    assert res.status_code == 200
+    body = res.json()
+    assert len(body["addon_catalog"]) >= 10
+    assert any(item["id"] == "transport" and item["price_annual_inr"] > 0 for item in body["addon_catalog"])
+
+    # Cannot request for another tenant's school
+    assert api_client.post(
+        f"/api/v1/platform/module-schools/{school_b_id}/request-addon/",
+        {"module_ids": ["transport"]},
+        format="json",
+    ).status_code == 404
+
+    # Platform admin & executive can submit quote requests (logged, never bypasses license)
+    req_res = api_client.post(
+        request_url,
+        {"module_ids": ["transport", "hostel"], "billing_cycle": "annual", "note": "Need for AY 2026-27"},
+        format="json",
+    )
+    assert req_res.status_code == 201
+    data = req_res.json()
+    assert data["success"] is True
+    assert data["reference"].startswith("ADDON-")
+    assert data["estimated_total_inr"] == 19990 + 17990
+
+    api_client.force_authenticate(fixture["super_exec"])
+    exec_res = api_client.post(
+        request_url,
+        {"module_ids": ["library"], "billing_cycle": "monthly"},
+        format="json",
+    )
+    assert exec_res.status_code == 201
+    assert exec_res.json()["estimated_total_inr"] == 1299

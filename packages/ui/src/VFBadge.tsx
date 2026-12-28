@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from './utils';
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center min-h-[22px] py-0.5 px-2 text-[11px] font-bold tracking-normal transition-colors select-none rounded-[4px] leading-[1.2] whitespace-nowrap",
+  "inline-flex items-center justify-center font-bold tracking-normal transition-colors select-none rounded-[4px] leading-none whitespace-nowrap box-border",
   {
     variants: {
       variant: {
@@ -16,9 +16,14 @@ const badgeVariants = cva(
         info: "bg-sky-100 text-sky-950 border border-sky-500",
         outline: "text-slate-950 border border-slate-600 bg-slate-100",
       },
+      size: {
+        sm: "min-h-[22px] py-0.5 px-2 text-[11px]",
+        md: "h-8 py-0 px-2.5 text-xs",
+      },
     },
     defaultVariants: {
       variant: "default",
+      size: "sm",
     },
   }
 );
@@ -27,9 +32,9 @@ export interface VFBadgeProps
   extends React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {}
 
-export function VFBadge({ className, variant, ...props }: VFBadgeProps) {
+export function VFBadge({ className, variant, size, ...props }: VFBadgeProps) {
   return (
-    <span className={cn(badgeVariants({ variant }), className)} {...props} />
+    <span className={cn(badgeVariants({ variant, size }), className)} {...props} />
   );
 }
 
