@@ -59,7 +59,7 @@ export function VFStatCard({
   return (
     <div
       className={cn(
-        "rounded-[4px] border px-2.5 py-2 min-h-[60px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-[border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group min-w-0 shadow-[0_2px_6px_rgba(15,23,42,0.14)] hover:shadow-[0_4px_12px_rgba(15,23,42,0.18)]",
+        "rounded-[4px] border px-2 py-1.5 min-h-[54px] h-full text-card-foreground flex flex-col justify-center relative overflow-hidden transition-[border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group min-w-0 shadow-[0_1px_4px_rgba(15,23,42,0.10)] hover:shadow-[0_2px_8px_rgba(15,23,42,0.14)]",
         cardSurface,
         className
       )}
@@ -69,14 +69,14 @@ export function VFStatCard({
       <div className="relative z-1 flex items-center justify-between gap-2 min-w-0 my-auto">
         <div className="flex flex-col gap-0.5 min-w-0 flex-1">
           {title && (
-            <span className="text-xs font-bold text-slate-800 tracking-normal truncate" title={title}>
+            <span className="text-[11px] font-bold text-slate-800 tracking-normal truncate leading-tight" title={title}>
               {title}
             </span>
           )}
           {isLoading ? (
-            <div className="h-6 w-20 bg-muted animate-pulse rounded-[4px]" />
+            <div className="h-5 w-16 bg-muted animate-pulse rounded-[4px]" />
           ) : (
-            <div className="text-lg sm:text-xl font-black tracking-tight text-foreground leading-tight tabular-nums truncate">
+            <div className="text-lg font-black tracking-tight text-foreground leading-none tabular-nums truncate">
               {value}
             </div>
           )}
@@ -85,7 +85,7 @@ export function VFStatCard({
         {icon && (
           <div
             className={cn(
-              "h-8 w-8 rounded-[4px] flex items-center justify-center shrink-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 [&>svg]:h-4 [&>svg]:w-4",
+              "h-7 w-7 rounded-[4px] flex items-center justify-center shrink-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 [&>svg]:h-3.5 [&>svg]:w-3.5",
               iconAccent
             )}
           >

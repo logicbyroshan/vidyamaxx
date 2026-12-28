@@ -168,8 +168,15 @@ class StudentListCreateView(APIView):
                 | Q(guardian_phone__icontains=search)
                 | Q(primary_guardian_name__icontains=search)
             )
-        payload = StudentSerializer(qs[:200], many=True).data
-        return Response({"success": True, "count": qs.count(), "data": payload, "results": payload})
+        from common.pagination import paginate_api_queryset
+        return paginate_api_queryset(
+            request,
+            qs,
+            StudentSerializer,
+            default_page_size=20,
+            max_page_size=100,
+            fallback_limit=200,
+        )
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)

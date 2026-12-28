@@ -14,14 +14,13 @@ import {
   VFTableBody,
   VFTableRow,
   VFTableCell,
+  VFPagination,
   VFLoadingTableRows,
   VFModal,
   cn,
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
   Download,
   RotateCcw,
   Shield,
@@ -249,8 +248,6 @@ function AuditLogPage() {
   }, [liveStreamLogs, selectedRoleFilter, selectedCategoryFilter, selectedStatusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / AUDIT_PAGE_SIZE));
-  const rangeStart = totalCount === 0 ? 0 : (page - 1) * AUDIT_PAGE_SIZE + 1;
-  const rangeEnd = totalCount === 0 ? 0 : Math.min(totalCount, (page - 1) * AUDIT_PAGE_SIZE + liveStreamLogs.length);
 
   return (
     <VFPageContainer className="overflow-hidden">
@@ -509,40 +506,18 @@ function AuditLogPage() {
         </VFTable>
 
         {/* Pagination Footer */}
-        <div className="px-3 py-2 border-t border-border bg-white flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
-          <span className="text-muted-foreground font-medium">
-            {totalCount === 0
-              ? (isHindi ? '0 इवेंट्स' : 'Showing 0 events')
-              : (isHindi
-                  ? `${totalCount} में से ${rangeStart}–${rangeEnd} दिखा रहे हैं`
-                  : `Showing ${rangeStart}–${rangeEnd} of ${totalCount} events`)}
-          </span>
-          <div className="flex items-center gap-2">
-            <VFButton
-              size="sm"
-              variant="outline"
-              disabled={isLoadingLogs || !hasPreviousPage || page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-7 px-2.5 text-xs font-bold rounded-[4px]"
-              leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
-            >
-              {isHindi ? 'पिछला' : 'Prev'}
-            </VFButton>
-            <span className="font-mono font-bold text-foreground px-1">
-              {isHindi ? `पृष्ठ ${page} / ${totalPages}` : `Page ${page} / ${totalPages}`}
-            </span>
-            <VFButton
-              size="sm"
-              variant="outline"
-              disabled={isLoadingLogs || !hasNextPage || page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              className="h-7 px-2.5 text-xs font-bold rounded-[4px]"
-              rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
-            >
-              {isHindi ? 'अगला' : 'Next'}
-            </VFButton>
-          </div>
-        </div>
+        <VFPagination
+          currentPage={page}
+          totalPages={totalPages}
+          totalItems={totalCount}
+          pageSize={AUDIT_PAGE_SIZE}
+          isLoading={isLoadingLogs}
+          onPageChange={(next) => {
+            if (next < page && !hasPreviousPage) return;
+            if (next > page && !hasNextPage) return;
+            setPage(next);
+          }}
+        />
       </VFCard>
 
       {/* 4. Audit Event Metadata Detail Modal */}

@@ -185,18 +185,30 @@ class StaffListCreateView(APIView):
                 | Q(employee_code__icontains=search)
                 | Q(primary_subject__icontains=search)
             )
-        payload = StaffProfileSerializer(qs, many=True).data
         roles = effective_roles(request)
         can_view_payroll = evaluate_staff_responsibility(
             membership, work_division=WorkDivision.STAFF_HR, action="view", effective_user_types=roles
         ) or evaluate_staff_responsibility(
             membership, work_division=WorkDivision.FEES_FINANCE, action="view", effective_user_types=roles
         )
-        if not can_view_payroll:
-            for item in payload:
-                item["base_salary_inr"] = None
-                item["bank_account_masked"] = ""
-        return Response({"success": True, "data": payload, "results": payload})
+
+        def _redact(items):
+            if not can_view_payroll:
+                for item in items:
+                    item["base_salary_inr"] = None
+                    item["bank_account_masked"] = ""
+            return items
+
+        from common.pagination import paginate_api_queryset
+        return paginate_api_queryset(
+            request,
+            qs,
+            StaffProfileSerializer,
+            default_page_size=20,
+            max_page_size=100,
+            fallback_limit=200,
+            post_process=_redact,
+        )
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
