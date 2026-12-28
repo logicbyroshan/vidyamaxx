@@ -19,6 +19,9 @@ class PersonalTask(TenantScopedModel):
     due_date = models.DateField()
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.TODO)
     done = models.BooleanField(default=False)
+    labels_json = models.JSONField(default=list, blank=True)
+    checklist_json = models.JSONField(default=list, blank=True)
+    comments_json = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["done", "due_date", "-created_at"]

@@ -3,6 +3,80 @@
  */
 
 /**
+ * Validate that a URL uses HTTPS (required for authenticated external fetches).
+ */
+export function isHttpsUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    return new URL(url.trim()).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validate that an image source URL uses http(s) or a data:image/* payload (blocks javascript:/vbscript:).
+ */
+export function isSafeImageUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (/^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,/i.test(trimmed)) {
+    return true;
+  }
+  try {
+    const proto = new URL(trimmed).protocol;
+    return proto === 'https:' || proto === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Print an HTML document cleanly via a hidden same-origin iframe (avoids `window.open(..., 'noopener')`
+ * returning null and popup-blocker failures).
+ */
+export function printHtmlViaIframe(html: string, title = 'Document'): void {
+  if (typeof document === 'undefined') return;
+  const iframe = document.createElement('iframe');
+  iframe.title = title;
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(iframe);
+
+  const win = iframe.contentWindow;
+  const doc = win?.document;
+  if (!win || !doc) {
+    document.body.removeChild(iframe);
+    return;
+  }
+
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  const cleanup = () => {
+    window.setTimeout(() => {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    }, 500);
+  };
+
+  win.onafterprint = cleanup;
+  window.setTimeout(() => {
+    try {
+      win.focus();
+      win.print();
+    } finally {
+      window.setTimeout(cleanup, 1500);
+    }
+  }, 200);
+}
+
+/**
  * Escape HTML special characters for safe interpolation inside print/HTML templates.
  */
 export function escapeHtml(value: unknown): string {

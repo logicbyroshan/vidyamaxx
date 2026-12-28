@@ -210,11 +210,12 @@ def provision_subscription_with_admin(
     today = timezone.localdate()
     period_days = 365 if billing_cycle == "annual" else 30
     amount = plan.price_annual_inr if billing_cycle == "annual" else plan.price_monthly_inr
+    raw_license_key = secrets.token_urlsafe(24)
     sub = CustomerSubscription.objects.create(
         tenant=tenant,
         plan=plan,
         license_key_prefix=f"VF-{slugify(plan.code)[:6].upper()}-{today.year}",
-        license_key_hash=make_password(secrets.token_urlsafe(24)),
+        license_key_hash=make_password(raw_license_key),
         status=CustomerSubscription.Status.ACTIVE,
         current_period_start=today,
         current_period_end=today + timedelta(days=period_days),
@@ -248,7 +249,13 @@ def provision_subscription_with_admin(
             "mark_as_school_admin": mark_as_school_admin,
         },
     )
-    return {"subscription": sub, "school": school, "user": target_user, "is_school_admin": mark_as_school_admin}
+    return {
+        "subscription": sub,
+        "school": school,
+        "user": target_user,
+        "is_school_admin": mark_as_school_admin,
+        "license_key": raw_license_key,
+    }
 
 
 @transaction.atomic

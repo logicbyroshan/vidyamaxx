@@ -127,6 +127,7 @@ class School(TimestampedModel):
 
     class BoardAffiliation(models.TextChoices):
         CBSE = "CBSE", "CBSE"
+        MPBSE = "MPBSE", "MP Board (MPBSE)"
         ICSE = "ICSE", "ICSE"
         STATE = "STATE", "State Board"
         IB = "IB", "IB / IGCSE"
@@ -143,12 +144,15 @@ class School(TimestampedModel):
         max_length=20, choices=BoardAffiliation.choices, default=BoardAffiliation.CBSE
     )
     affiliation_number = models.CharField(max_length=60, unique=True, null=True, blank=True)
+    udise_code = models.CharField(max_length=20, blank=True, default="")
+    board_school_code = models.CharField(max_length=30, blank=True, default="")
+    medium_of_instruction = models.CharField(max_length=60, blank=True, default="English")
     established_year = models.CharField(max_length=10, blank=True, default="")
     academic_level = models.CharField(max_length=100, default="K-12 Senior Secondary")
     principal_name = models.CharField(max_length=150, blank=True, default="")
     logo_preset = models.CharField(max_length=30, default="building")
     logo_file_id = models.UUIDField(null=True, blank=True)
-    custom_logo_url = models.URLField(blank=True, default="")
+    custom_logo_url = models.TextField(blank=True, default="")
     timezone = models.CharField(max_length=64, default="Asia/Kolkata")
     currency = models.CharField(max_length=10, default="INR")
     active_academic_session_label = models.CharField(max_length=30, default="2026-2027")

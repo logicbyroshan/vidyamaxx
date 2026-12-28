@@ -48,7 +48,7 @@ export function Preloader({ onDone }: { onDone: () => void }) {
         <div className="relative flex items-center justify-center">
           <img
             src="/logo.png"
-            alt="VidyaFlow Logo"
+            alt="AdarshFlow Logo"
             className="h-16 w-16 object-contain drop-shadow-[0_6px_20px_rgba(234,88,12,0.2)]"
           />
         </div>
@@ -56,7 +56,7 @@ export function Preloader({ onDone }: { onDone: () => void }) {
         {/* Brand name */}
         <div className="text-center">
           <h1 className="text-3xl font-black tracking-tight text-slate-900">
-            Vidya<span className="text-primary">Flow</span>
+            Adarsh<span className="text-primary">Flow</span>
           </h1>
         </div>
 

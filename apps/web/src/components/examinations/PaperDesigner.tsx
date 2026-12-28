@@ -12,7 +12,7 @@ import {
   VFTextarea,
   cn,
 } from '@vidyafloww/ui';
-import { escapeHtml } from '@vidyafloww/utils';
+import { escapeHtml, isSafeImageUrl } from '@vidyafloww/utils';
 import {
   ArrowDown,
   ArrowLeft,
@@ -469,12 +469,13 @@ export function PaperDesigner() {
         const effectiveWidth = q.imageWidthPct || 45;
         const placement = q.imagePlacement || 'below';
 
-        const imgBlock = q.imageUrl
-          ? `<div style="margin:${placement === 'side' ? '0' : '8px 0'};text-align:${effectiveAlign};${placement === 'side' ? `width:${Math.min(55, Math.max(22, effectiveWidth))}%;flex-shrink:0;` : ''}">
+        const imgBlock =
+          q.imageUrl && isSafeImageUrl(q.imageUrl)
+            ? `<div style="margin:${placement === 'side' ? '0' : '8px 0'};text-align:${effectiveAlign};${placement === 'side' ? `width:${Math.min(55, Math.max(22, effectiveWidth))}%;flex-shrink:0;` : ''}">
               <img src="${escapeHtml(q.imageUrl)}" alt="${escapeHtml(q.imageCaption || '')}" style="max-width:${placement === 'side' ? '100%' : `${effectiveWidth}%`};max-height:220px;object-fit:contain;display:inline-block;" />
               ${q.imageCaption ? `<div style="font-size:11px;color:#555;margin-top:2px;font-family:system-ui,sans-serif;">Fig: ${escapeHtml(q.imageCaption)}</div>` : ''}
             </div>`
-          : '';
+            : '';
 
         const promptHtml = `<div style="display:flex;justify-content:space-between;gap:12px;font-size:${fontPx}px;line-height:1.5;flex:1;">
             <div><strong>Q${idx + 1}.</strong> ${escapeHtml(q.prompt || '(Question text)')}</div>
@@ -514,7 +515,7 @@ export function PaperDesigner() {
         </head>
         <body>
           <div style="text-align:center;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px;">
-            <div style="font-size:20px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">${escapeHtml(schoolProfile.name || 'VidyaFloww Academy')}</div>
+            <div style="font-size:20px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">${escapeHtml(schoolProfile.name || 'AdarshFlow Academy')}</div>
             <div style="font-size:15px;font-weight:700;margin-top:4px;">${escapeHtml(draft.title || 'Examination Paper')}</div>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
@@ -584,7 +585,7 @@ export function PaperDesigner() {
         }
       }, 250);
     } catch {
-      const win = window.open('', '_blank', 'noopener,noreferrer');
+      const win = window.open('', '_blank');
       if (!win) {
         addNotification({
           title: t('Print Blocked', 'प्रिंट ब्लॉक हुआ'),
@@ -593,6 +594,7 @@ export function PaperDesigner() {
         });
         return;
       }
+      win.opener = null;
       win.document.write(html);
       win.document.close();
       win.focus();
@@ -768,7 +770,7 @@ export function PaperDesigner() {
                 <div className="w-full">
                   <VFFormLabel>{t('School Name (Auto)', 'विद्यालय का नाम (ऑटो)')}</VFFormLabel>
                   <div className="h-9 px-3 rounded-[4px] border border-border bg-slate-50 flex items-center text-sm font-medium text-slate-700 truncate">
-                    {schoolProfile.name || 'VidyaFloww Academy'}
+                    {schoolProfile.name || 'AdarshFlow Academy'}
                   </div>
                 </div>
               </div>
@@ -1383,7 +1385,7 @@ export function PaperDesigner() {
                 <div className="space-y-2 border-b-2 border-slate-900 pb-2.5">
                   <div className="text-center">
                     <p className="text-base sm:text-lg font-black uppercase tracking-wide">
-                      {schoolProfile.name || 'VidyaFloww Academy'}
+                      {schoolProfile.name || 'AdarshFlow Academy'}
                     </p>
                     <p className="text-sm font-bold mt-0.5">
                       {draft.title || t('Examination Paper', 'परीक्षा प्रश्न पत्र')}

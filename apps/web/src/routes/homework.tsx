@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -98,15 +98,6 @@ const DEFAULT_SUBJECTS = [
   'Social Science',
 ];
 
-const SUBMISSIONS_BY_CLASS: Record<string, StudentSubmission[]> = {
-  'Class 10-A': [
-    { roll: '101', name: 'Aditya Verma', status: 'Submitted', submittedAt: 'Yesterday, 04:20 PM', file: 'Aditya_HW.pdf' },
-    { roll: '102', name: 'Priya Sharma', status: 'Submitted', submittedAt: 'Yesterday, 07:15 PM', file: 'Priya_HW.pdf' },
-    { roll: '103', name: 'Rahul Gupta', status: 'Submitted', submittedAt: 'Today, 09:10 AM', file: 'Rahul_HW.pdf' },
-    { roll: '104', name: 'Sneha Rao', status: 'Pending', submittedAt: '—', file: '—' },
-  ],
-};
-
 const FORMATTED_RICH_CLASS = cn(
   '[&_h2]:text-base [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mt-3 [&_h2]:mb-1',
   '[&_h3]:text-sm [&_h3]:font-bold [&_h3]:text-slate-800 [&_h3]:mt-2.5 [&_h3]:mb-1',
@@ -133,6 +124,8 @@ function normalizeClassLabel(raw?: string): string {
 
 function HomeworkPage() {
   const { addNotification, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
+  const location = useLocation();
+  const navigate = useNavigate();
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const isTeacher =
     effectiveRoles.length > 0
@@ -151,14 +144,36 @@ function HomeworkPage() {
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'होमवर्क' : 'Homework') + ' – VidyaFloww';
+    document.title = (isHindi ? 'होमवर्क' : 'Homework') + ' – AdarshFlow';
   }, [isHindi]);
 
-  const [activeTab, setActiveTab] = React.useState<'give' | 'review'>(isFamilyRole ? 'review' : 'give');
+  const urlTab = React.useMemo<'give' | 'review'>(() => {
+    if (isFamilyRole) return 'review';
+    try {
+      const v = new URLSearchParams(location.searchStr || '').get('view');
+      if (v === 'review' || v === 'give') return v;
+    } catch {
+      // ignore malformed query string
+    }
+    return 'give';
+  }, [isFamilyRole, location.searchStr]);
+
+  const [activeTab, setActiveTabState] = React.useState<'give' | 'review'>(urlTab);
+  React.useEffect(() => {
+    setActiveTabState(urlTab);
+  }, [urlTab]);
+  const setActiveTab = React.useCallback(
+    (next: 'give' | 'review') => {
+      const resolved = isFamilyRole ? 'review' : next;
+      setActiveTabState(resolved);
+      navigate({ to: '/homework', search: { view: resolved } as never });
+    },
+    [isFamilyRole, navigate]
+  );
 
   React.useEffect(() => {
     if (isFamilyRole && activeTab === 'give') {
-      setActiveTab('review');
+      setActiveTabState('review');
     }
   }, [isFamilyRole, activeTab]);
 
@@ -378,9 +393,7 @@ function HomeworkPage() {
     });
   }, [homeworkList, reviewSearch, reviewStatusFilter]);
 
-  const detailSubmissions: StudentSubmission[] = detailHW
-    ? (liveSubmissions ?? (isTeacher ? [] : (SUBMISSIONS_BY_CLASS[detailHW.class] ?? [])))
-    : [];
+  const detailSubmissions: StudentSubmission[] = detailHW ? (liveSubmissions ?? []) : [];
 
   const handleEditorPaste = React.useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {

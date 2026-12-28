@@ -40,7 +40,7 @@ DATABASES = {
     "default": build_postgres_database_config(default_sslmode="require"),  # noqa: F405
 }
 
-if not USE_SQLITE and DATABASES["default"].get("PASSWORD") == "password":
+if not USE_SQLITE and "postgresql" in DATABASES["default"].get("ENGINE", "") and DATABASES["default"].get("PASSWORD") == "password":
     raise ImproperlyConfigured(
         "POSTGRES_PASSWORD cannot use the insecure default 'password' when USE_SQLITE is disabled in production."
     )

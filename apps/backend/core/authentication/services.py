@@ -183,6 +183,15 @@ def rotate_refresh_token(*, raw_refresh_token: str, ip_address: Optional[str] = 
             reuse_detected = True
         else:
             user = User.objects.get(id=user_id)
+            if not user.is_active:
+                session.revoked_at = timezone.now()
+                session.revoke_reason = "account_disabled"
+                session.save(update_fields=["revoked_at", "revoke_reason", "last_active_at"])
+                raise VidyaFlowError(
+                    message="This account has been deactivated.",
+                    code="ACCOUNT_DISABLED",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
             membership = Membership.objects.select_related("school", "tenant").filter(user=user, is_active=True).first()
             new_tokens = _build_token_pair(user, membership, session.id)
 

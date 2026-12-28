@@ -161,6 +161,10 @@ class StudentFeeInvoice(TenantScopedModel):
     class Meta:
         db_table = "finance_student_invoice"
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["school", "status", "due_date"], name="idx_fin_inv_school_stat_due"),
+            models.Index(fields=["school", "student", "status"], name="idx_fin_inv_school_stu_stat"),
+        ]
         constraints = [
             models.UniqueConstraint(fields=["school", "invoice_number"], name="uq_fin_invoice_school_no")
         ]

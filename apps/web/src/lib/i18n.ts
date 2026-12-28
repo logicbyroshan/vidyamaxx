@@ -1,5 +1,5 @@
 /**
- * VidyaFloww i18n Translation Dictionary
+ * AdarshFlow i18n Translation Dictionary
  * Supports: English (en) | Hindi / Hinglish (hi)
  * Scope: ALL UI text — navigation, page titles, section headings, table columns,
  *        form labels, status badges, common actions, domain terms, empty states,
@@ -33,6 +33,7 @@ export const translations = {
   'nav.notices':          { en: 'Notices',           hi: 'नोटिस व सर्कुलर' },
   'nav.scholarships':     { en: 'Scholarships',      hi: 'स्कॉलरशिप' },
   'nav.reports':          { en: 'Reports',           hi: 'रिपोर्ट्स' },
+  'nav.schoolProfile':    { en: 'Profile',           hi: 'प्रोफाइल' },
   'nav.statistics':       { en: 'Statistics',        hi: 'स्टैटिस्टिक्स' },
   'nav.resources':        { en: 'Library',           hi: 'लाइब्रेरी' },
   'nav.lms':              { en: 'E-Learning',        hi: 'ई-लर्निंग' },
@@ -66,14 +67,20 @@ export const translations = {
   'nav.report-cards': { en: 'Report cards', hi: 'रिपोर्ट कार्ड' },
   'nav.operations':       { en: 'Operations Hub',    hi: 'कैंपस ऑपरेशन्स' },
   'navGroup.core':            { en: 'People & Daily',     hi: 'लोग व दैनिक कार्य' },
+  'navGroup.studentsAdmissions': { en: 'Students & Admissions', hi: 'छात्र एवं प्रवेश' },
+  'navGroup.attendance':      { en: 'Attendance',         hi: 'उपस्थिति' },
+  'navGroup.timetableAcademics': { en: 'Timetable & Academics', hi: 'समय-सारणी व अकादमिक्स' },
   'navGroup.academics':       { en: 'Academics',          hi: 'एकेडमिक्स' },
   'navGroup.assessments':     { en: 'Exams & Tests',      hi: 'परीक्षा व टेस्ट' },
   'navGroup.admissions':      { en: 'Admissions',         hi: 'एडमिशन' },
+  'navGroup.staffPayroll':    { en: 'Staff & Payroll',    hi: 'स्टाफ व पेरोल' },
   'navGroup.documents':       { en: 'Documents & Cards',  hi: 'दस्तावेज़ व कार्ड' },
   'navGroup.finance':         { en: 'Fees & Accounts',    hi: 'फीस व खाते' },
+  'navGroup.feesAccounting':  { en: 'Fees & Accounting',  hi: 'फीस व लेखांकन' },
   'navGroup.campus':          { en: 'Campus Operations',  hi: 'कैंपस संचालन' },
   'navGroup.communication':   { en: 'Communication',      hi: 'संचार व कार्य' },
   'navGroup.insights':        { en: 'Feedback & Reports', hi: 'फीडबैक व रिपोर्ट्स' },
+  'navGroup.governance':      { en: 'Comms & Governance', hi: 'संचार व प्रशासन' },
   'navGroup.platform':        { en: 'Platform',           hi: 'प्लेटफ़ॉर्म' },
 
   // ─── COMMON ACTIONS ───────────────────────────────────────────────────────
@@ -317,10 +324,10 @@ export const translations = {
   'auth.verifyOtp':       { en: 'Verify OTP',        hi: 'OTP वेरीफाई करें' },
   'auth.language':        { en: 'Language',          hi: 'लैंग्वेज' },
   'auth.institutionalEmail': { en: 'Institutional Email or User ID', hi: 'इंस्टीट्यूशनल ईमेल या यूजर ID' },
-  'auth.signInTitle':     { en: 'Sign In to VidyaFloww', hi: 'VidyaFloww में साइन इन करें' },
+  'auth.signInTitle':     { en: 'Sign In to AdarshFlow', hi: 'AdarshFlow में साइन इन करें' },
   'auth.signInSubtitle':  { en: 'Access your unified institutional management portal', hi: 'अपना यूनिफाइड स्कूल मैनेजमेंट पोर्टल एक्सेस करें' },
   'auth.orWith':          { en: 'or with institutional credentials', hi: 'या इंस्टीट्यूशनल क्रेडेंशियल्स के साथ' },
-  'auth.signInBtn':       { en: 'Sign In to VidyaFloww', hi: 'VidyaFloww में साइन इन करें' },
+  'auth.signInBtn':       { en: 'Sign In to AdarshFlow', hi: 'AdarshFlow में साइन इन करें' },
   'auth.signingIn':       { en: 'Signing in...', hi: 'साइन इन हो रहा है...' },
   'auth.roleAdmin':       { en: 'School Administrator', hi: 'स्कूल एडमिनिस्ट्रेटर' },
   'auth.roleTeacher':     { en: 'Faculty / Teaching Staff', hi: 'फैकल्टी / टीचिंग स्टाफ' },

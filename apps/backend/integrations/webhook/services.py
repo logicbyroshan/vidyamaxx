@@ -4,12 +4,32 @@ VidyaFloww Outbound HMAC-SHA256 Signed Webhook Dispatcher
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
+import socket
 import time
 from typing import Any, Dict
+from urllib.parse import urlparse
 
 logger = logging.getLogger("vidyafloww.integrations.webhook")
+
+
+def _validate_webhook_target(target_url: str) -> str:
+    """Reject non-HTTPS URLs and private/loopback/link-local destinations (SSRF defense)."""
+    parsed = urlparse(target_url or "")
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
+        raise ValueError("Outbound webhook URL must use HTTPS with a valid hostname.")
+    try:
+        infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise ValueError(f"Could not resolve webhook hostname: {exc}") from exc
+    for info in infos:
+        ip_str = info[4][0]
+        addr = ipaddress.ip_address(ip_str)
+        if not addr.is_global:
+            raise ValueError(f"Blocked non-public webhook destination IP: {ip_str}")
+    return target_url
 
 
 def sign_webhook_payload(payload: Dict[str, Any], secret: str) -> str:
@@ -31,6 +51,12 @@ def dispatch_signed_webhook(
     if dry_run:
         return {"delivered": True, "mode": "dry_run", "signature": sig, "event": event_type}
 
+    try:
+        _validate_webhook_target(target_url)
+    except ValueError as exc:
+        logger.warning("Blocked unsafe outbound webhook url=%s error=%s", target_url, exc)
+        return {"delivered": False, "attempts": 0, "error": str(exc)}
+
     import requests
 
     last_err = None
@@ -45,6 +71,7 @@ def dispatch_signed_webhook(
                     "X-VidyaFloww-Signature": sig,
                 },
                 timeout=8,
+                allow_redirects=False,
             )
             if 200 <= resp.status_code < 300:
                 return {"delivered": True, "status_code": resp.status_code, "attempts": attempt}

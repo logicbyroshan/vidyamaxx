@@ -285,7 +285,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     const platformSchoolRoles = getEffectiveRoles(paMembership, [paMembership, saMembership]);
     expect(platformSchoolRoles).toEqual([ROLES.PLATFORM_ADMIN, ROLES.SCHOOL_ADMIN]);
     expect(formatEffectiveRoleLabels(platformSchoolRoles)).toBe('Platform Admin + School Admin');
-    for (const route of ['/license', '/audit', '/schools', '/operations', '/finance', '/students', '/settings']) {
+    for (const route of ['/license', '/audit', '/school-profile', '/operations', '/finance', '/students', '/settings']) {
       expect(canAccessRouteForRoles(route, platformSchoolRoles), route).toBe(true);
     }
 

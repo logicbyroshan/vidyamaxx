@@ -80,6 +80,9 @@ class Membership(TimestampedModel):
         db_table = "core_membership"
         verbose_name = "Membership"
         verbose_name_plural = "Memberships"
+        indexes = [
+            models.Index(fields=["user", "is_active", "school"], name="idx_membership_user_act_sch"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "school", "user_type"],

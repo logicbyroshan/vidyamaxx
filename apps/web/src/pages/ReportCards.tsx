@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import {
   VFBadge,
   VFButton,
@@ -58,6 +58,7 @@ import {
   useReportCardTemplate,
 } from '../lib/reportCardEngine';
 import { ReportCardTemplateForm } from '../components/report-cards/ReportCardTemplateForm';
+import { useSchoolModuleSettings } from '../lib/schoolModules';
 import { printHtmlViaIframe } from '../components/profile/types';
 
 interface ApiStudent {
@@ -148,9 +149,19 @@ export default function ReportCards() {
 
 function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: string }) {
   const membership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
+  const authStatus = useGlobalStore((s) => s.authStatus);
   const schoolProfileName = useGlobalStore((s) => s.schoolProfile?.name);
   const activeSession = useGlobalStore((s) => s.activeSession) || '2026-27';
-  const schoolName = schoolProfileName || membership?.school_name || 'VidyaFloww School';
+  const schoolName = schoolProfileName || membership?.school_name || 'AdarshFlow School';
+  const effectiveRoles = getEffectiveRoles(membership, memberships);
+  const isDemo = effectiveRoles.includes(ROLES.DEMO);
+  const moduleSettingsQuery = useSchoolModuleSettings(schoolId);
+  const disabledModules = isDemo ? [] : (moduleSettingsQuery.data?.disabled ?? []);
+  const moduleSettingsReady =
+    isDemo || authStatus !== 'authenticated' || schoolId === 'platform' || !moduleSettingsQuery.isPending;
+  const studentsEnabled = moduleSettingsReady && !disabledModules.includes('students');
+  const examinationsEnabled = moduleSettingsReady && !disabledModules.includes('examinations');
 
   const { lang } = useTranslation();
   const hi = lang === 'hi';
@@ -219,6 +230,8 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
 
   const studentsQuery = useQuery({
     queryKey: ['report-cards-students', scope],
+    enabled: studentsEnabled,
+    retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) =>
       extractApiList<ApiStudent>(await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { signal })),
@@ -226,6 +239,8 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
 
   const cyclesQuery = useQuery({
     queryKey: ['report-cards-cycles', scope],
+    enabled: examinationsEnabled,
+    retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) =>
       extractApiList<ApiExamCycle>(await apiClient.get(API_ENDPOINTS.EXAMINATIONS.CYCLES, { signal })),
@@ -233,14 +248,29 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
 
   const marksQuery = useQuery({
     queryKey: ['report-cards-marks', scope],
+    enabled: examinationsEnabled,
+    retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) =>
       extractApiList<ApiExamMark>(await apiClient.get(API_ENDPOINTS.EXAMINATIONS.MARKS, { signal })),
   });
 
-  const students = studentsQuery.data ?? [];
-  const cycles = cyclesQuery.data ?? [];
-  const allMarks = marksQuery.data ?? [];
+  const students = studentsEnabled ? (studentsQuery.data ?? []) : [];
+  const cycles = examinationsEnabled ? (cyclesQuery.data ?? []) : [];
+  const allMarks = examinationsEnabled ? (marksQuery.data ?? []) : [];
+
+  const didAutoDefaultCsvRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!moduleSettingsReady) return;
+    if (!examinationsEnabled) {
+      if (!didAutoDefaultCsvRef.current) {
+        didAutoDefaultCsvRef.current = true;
+        setBulkSource('csv');
+      }
+    } else {
+      didAutoDefaultCsvRef.current = false;
+    }
+  }, [moduleSettingsReady, examinationsEnabled]);
 
   React.useEffect(() => {
     if (!selectedCycleId && cycles.length > 0) {
@@ -506,12 +536,14 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
       'Aarav Sharma,ADM-2026-101,10,A,01,Term 1 Examination,Science,71,80,18,20,94.5,Very good progress\n' +
       'Ananya Verma,ADM-2026-102,10,A,02,Term 1 Examination,Mathematics,68,80,17,20,92.0,Consistent work\n';
     const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = 'report_cards_sample.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const updateSubject = (id: string, patch: Partial<SubjectMarkRow>) =>
@@ -964,23 +996,31 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
                 <VFSelect
                   label={tr('Examination Cycle', 'परीक्षा चक्र')}
                   value={selectedCycleId}
+                  disabled={!examinationsEnabled}
                   onChange={(e) => setSelectedCycleId(String(e.target.value))}
                   options={
-                    cycles.length > 0
-                      ? cycles.map((cy) => ({ value: cy.id, label: `${cy.name} (${cy.code})` }))
-                      : [{ value: '', label: tr('No exam cycles found', 'कोई परीक्षा चक्र नहीं मिला') }]
+                    !examinationsEnabled
+                      ? [{ value: '', label: tr('Examinations module required for sync', 'सिंक हेतु परीक्षा मॉड्यूल आवश्यक है') }]
+                      : cycles.length > 0
+                        ? cycles.map((cy) => ({ value: cy.id, label: `${cy.name} (${cy.code})` }))
+                        : [{ value: '', label: tr('No exam cycles found', 'कोई परीक्षा चक्र नहीं मिला') }]
                   }
                 />
                 <p className="text-xs text-muted-foreground">
-                  {tr(
-                    'Pulls saved subject marks directly from the Examinations module and groups them per student.',
-                    'एग्जाम्स मॉड्यूल से सहेजे गए विषय अंकों को छात्र के अनुसार एकत्र करता है।',
-                  )}
+                  {!examinationsEnabled
+                    ? tr(
+                        'Examinations module is not enabled on this plan. Use CSV Import or Create Marksheet to generate report cards.',
+                        'इस प्लान में परीक्षा मॉड्यूल सक्रिय नहीं है। रिपोर्ट कार्ड बनाने के लिए CSV इम्पोर्ट या मैनुअल मार्कशीट का उपयोग करें।',
+                      )
+                    : tr(
+                        'Pulls saved subject marks directly from the Examinations module and groups them per student.',
+                        'एग्जाम्स मॉड्यूल से सहेजे गए विषय अंकों को छात्र के अनुसार एकत्र करता है।',
+                      )}
                 </p>
                 <VFButton
                   className="w-full h-9 rounded-[4px] font-bold"
                   leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-                  disabled={syncableRecords.length === 0}
+                  disabled={!examinationsEnabled || syncableRecords.length === 0}
                   onClick={() => handleImportRecords(syncableRecords)}
                 >
                   {`${tr('Generate', 'जनरेट करें')} ${syncableRecords.length} ${tr('Report Cards', 'रिपोर्ट कार्ड')}`}
@@ -1033,12 +1073,16 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
                     icon={<FileSpreadsheet className="h-5 w-5" />}
                     title={
                       bulkSource === 'exam_sync'
-                        ? tr('No marks recorded for this exam cycle', 'इस परीक्षा चक्र के लिए कोई अंक नहीं मिले')
+                        ? !examinationsEnabled
+                          ? tr('Examinations module is not enabled', 'परीक्षा मॉड्यूल सक्रिय नहीं है')
+                          : tr('No marks recorded for this exam cycle', 'इस परीक्षा चक्र के लिए कोई अंक नहीं मिले')
                         : tr('Upload a CSV file to preview', 'प्रीव्यू के लिए CSV फ़ाइल अपलोड करें')
                     }
                     description={
                       bulkSource === 'exam_sync'
-                        ? tr('Enter marks in Examinations or switch to CSV Import.', 'एग्जाम्स में अंक दर्ज करें या CSV इम्पोर्ट चुनें।')
+                        ? !examinationsEnabled
+                          ? tr('Switch to CSV Import or create marksheets manually from the Report Cards tab.', 'CSV इम्पोर्ट पर जाएँ या रिपोर्ट कार्ड टैब से स्वयं मार्कशीट बनाएँ।')
+                          : tr('Enter marks in Examinations or switch to CSV Import.', 'एग्जाम्स में अंक दर्ज करें या CSV इम्पोर्ट चुनें।')
                         : tr('Multiple subject rows for the same admission number are grouped automatically.', 'एक ही प्रवेश क्र. के विषय स्वतः एकत्र होते हैं।')
                     }
                   />
@@ -1146,6 +1190,7 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
           <form id="report-card-edit-form" onSubmit={handleSaveCard} className="space-y-4">
             <VFSelect
               label={tr('Select Student (Optional)', 'छात्र चुनें (वैकल्पिक)')}
+              disabled={!studentsEnabled}
               value={form.student_id}
               onChange={(e) => {
                 const sid = String(e.target.value);
@@ -1163,7 +1208,12 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
                 }));
               }}
               options={[
-                { value: '', label: tr('-- Manual Entry --', '-- स्वयं भरें --') },
+                {
+                  value: '',
+                  label: studentsEnabled
+                    ? tr('-- Manual Entry --', '-- स्वयं भरें --')
+                    : tr('-- Manual Entry (Students module not active) --', '-- स्वयं भरें (छात्र मॉड्यूल सक्रिय नहीं) --'),
+                },
                 ...students.map((s) => ({
                   value: s.id,
                   label: `${s.full_name} (${s.admission_number})`,

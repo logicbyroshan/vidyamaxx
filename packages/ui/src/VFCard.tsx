@@ -62,7 +62,7 @@ export function VFCard({
 
       {(title || description || actions) && (
         <div className={cn(
-          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 border-b border-border shrink-0 bg-slate-100",
+          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 min-h-[2.85rem] border-b border-border shrink-0 bg-slate-100",
           headerBgClassName,
           headerClassName
         )}>
@@ -70,7 +70,7 @@ export function VFCard({
             {title && <h3 className="text-sm font-black text-slate-950 tracking-tight leading-snug">{title}</h3>}
             {description && <p className="text-xs text-slate-700 font-medium mt-0.5 leading-snug">{description}</p>}
           </div>
-          {actions && <div className="shrink-0">{actions}</div>}
+          {actions && <div className="shrink-0 flex items-center gap-1.5">{actions}</div>}
         </div>
       )}
       {children && (() => {
@@ -82,7 +82,7 @@ export function VFCard({
               child.type === VFCardFooter)
         );
         return (
-          <div className={cn("relative z-1 flex-1 min-h-0 min-w-0", hasCompoundChild ? "p-0" : "p-3", bodyClassName)}>
+          <div className={cn("relative z-1 flex-1 min-h-0 min-w-0", hasCompoundChild ? "p-0" : "p-2", bodyClassName)}>
             {children}
           </div>
         );
@@ -92,7 +92,7 @@ export function VFCard({
 }
 
 export function VFCardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center justify-between px-3 py-2 border-b border-border bg-slate-100", className)} {...props} />;
+  return <div className={cn("flex items-center justify-between gap-2 p-2 min-h-[2.85rem] border-b border-border bg-slate-100", className)} {...props} />;
 }
 
 export function VFCardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
@@ -108,7 +108,7 @@ export function VFCardDescription({ className, ...props }: React.HTMLAttributes<
 }
 
 export function VFCardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-3 text-sm text-foreground space-y-2 min-w-0", className)} {...props} />;
+  return <div className={cn("p-2 text-sm text-foreground space-y-2 min-w-0", className)} {...props} />;
 }
 
 export function VFCardFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

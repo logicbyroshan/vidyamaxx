@@ -334,7 +334,7 @@ function AttendancePage() {
   const location = useLocation();
   const navigate = useNavigate();
   React.useEffect(() => {
-    document.title = t('page.attendance') + ' – VidyaFloww';
+    document.title = t('page.attendance') + ' – AdarshFlow';
   }, [t]);
 
   const activeView = React.useMemo<AttendanceView>(() => {
@@ -407,6 +407,7 @@ function AttendancePage() {
           classes: string[];
           class_section: string | null;
           active_leaves?: AttendanceLeave[];
+          all_leaves?: AttendanceLeave[];
           submission?: AttendanceSubmissionSummary | null;
         }>('/attendance/roster/', {
           signal,
@@ -1154,7 +1155,7 @@ function AttendancePage() {
   ];
 
   const absenceReport = staffAbsences.data?.data ?? staffAbsences.data;
-  const studentLeavesList = (roster.data?.active_leaves ?? []).map((lv) => ({
+  const studentLeavesList = (roster.data?.all_leaves ?? roster.data?.active_leaves ?? []).map((lv) => ({
     ...lv,
     days_count: lv.days_count,
   }));
@@ -1650,6 +1651,36 @@ function AttendancePage() {
               {isHindi ? 'उपस्थिति रजिस्टर लोड नहीं हो सका।' : 'Could not load the attendance register.'}
               <VFButton variant="outline" size="sm" onClick={() => void roster.refetch()}>
                 {isHindi ? 'फिर कोशिश करें' : 'Retry'}
+              </VFButton>
+            </div>
+          )}
+
+          {/* Absentee Action Strip (visible when class has absent students) */}
+          {absentCount > 0 && dirtyCount === 0 && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-[4px] border border-rose-200 bg-rose-50/70 text-xs font-medium text-rose-900"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Send className="h-3.5 w-3.5 shrink-0 text-rose-700" />
+                <span className="truncate">
+                  {isHindi
+                    ? `${absentCount} छात्र अनुपस्थित चिह्नित हैं — अभिभावकों को सहमति-आधारित In-App व WhatsApp अलर्ट भेजने के लिए तैयार।`
+                    : `${absentCount} student${absentCount > 1 ? 's' : ''} marked absent — ready to send consent-gated In-App & WhatsApp parent alerts.`}
+                </span>
+              </div>
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-7 shrink-0 rounded-[4px] border-rose-300 bg-white text-rose-800 hover:bg-rose-100 text-[11px] font-bold"
+                onClick={() => {
+                  setSubmitCorrectionReason('');
+                  setIsSubmitDialogOpen(true);
+                }}
+                leftIcon={<Send className="h-3 w-3" />}
+              >
+                {isHindi ? 'अभिभावक अलर्ट' : 'Alert Parents'}
               </VFButton>
             </div>
           )}

@@ -159,7 +159,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   const currentTeacherId = currentUser?.id ? String(currentUser.id) : '';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'अकादमिक्स' : 'Academics') + ' \u2013 VidyaFloww';
+    document.title = (isHindi ? 'अकादमिक्स' : 'Academics') + ' \u2013 AdarshFlow';
   }, [isHindi]);
 
   // Selected Class & Views (starts on Classes directory hub)
@@ -177,6 +177,8 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   const curriculumKey = ['academics-curriculum', scope] as const;
   const curriculum = useQuery({
     queryKey: curriculumKey,
+    enabled: hasAdminOrExecRole || isTeacher,
+    retry: false,
     queryFn: async ({ signal }) => (await apiClient.get<CurriculumSnapshot>(CURRICULUM_URL, { signal })).data,
   });
   const [isCtNotesDrawerOpen, setIsCtNotesDrawerOpen] = React.useState(false);
@@ -1141,7 +1143,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         );
       },
     },
-    ...(!isTeacher
+    ...(hasAdminOrExecRole
       ? [
           {
             header: isHindi ? 'एक्शंस' : 'Actions',
@@ -1487,7 +1489,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                   >
                     {isHindi ? 'एक्सपोर्ट' : 'Export'}
                   </VFButton>
-                  {!isTeacher && (
+                  {hasAdminOrExecRole && (
                     <VFButton
                       size="sm"
                       onClick={handleOpenAddSubject}
@@ -1565,7 +1567,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             description={isHindi ? 'पीरियड्स अलॉटमेंट & मेंटर्स' : 'Period allocations & mentors'}
             className="bg-white border-border/80 md:col-span-2 rounded-[4px]"
             actions={
-              !isTeacher ? (
+              hasAdminOrExecRole ? (
                 <VFButton
                   type="button"
                   size="sm"
@@ -1648,7 +1650,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                                   </span>
                                 </div>
                               </div>
-                              {!isTeacher && (
+                              {hasAdminOrExecRole && (
                                 <VFButton
                                   type="button"
                                   size="icon"
@@ -1677,7 +1679,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             description={isHindi ? 'सेशन रोडमैप' : 'Session roadmap'}
             className="bg-white border-border/80 rounded-[4px]"
             actions={
-              !isTeacher ? (
+              hasAdminOrExecRole ? (
                 <VFButton
                   size="sm"
                   onClick={handleOpenAddMilestone}
@@ -1693,7 +1695,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               {classMilestones.length === 0 ? (
                 <div className="p-4 rounded-[4px] bg-slate-100 border border-border/60 text-center space-y-2">
                   <p className="text-muted-foreground">{isHindi ? 'कोई एकेडमिक माइलस्टोन कॉन्फ़िगर नहीं है।' : 'No academic milestones configured.'}</p>
-                  {!isTeacher && (
+                  {hasAdminOrExecRole && (
                     <VFButton size="sm" onClick={handleOpenAddMilestone} className="text-xs rounded-[3px]">
                       {isHindi ? 'पहला माइलस्टोन क्रिएट करें' : 'Create First Milestone'}
                     </VFButton>
@@ -1767,7 +1769,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                     )}
 
                     {/* Card Actions: Edit & Delete (Admin/School only) */}
-                    {!isTeacher && (
+                    {hasAdminOrExecRole && (
                       <div className="flex justify-end gap-1.5 pt-1.5 border-t border-border/50">
                         <VFButton
                           type="button"

@@ -25,7 +25,9 @@ import {
   cn,
 } from '@vidyafloww/ui';
 import { ClipboardEdit, FileText, LayoutGrid, Lock, Save, Unlock } from 'lucide-react';
-import { useGlobalStore } from '../stores/globalStore';
+import { useGlobalStore, getEffectiveUserRoles } from '../stores/globalStore';
+import { useSchoolDisabledModules } from '../lib/schoolModules';
+import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
@@ -168,7 +170,29 @@ function ExaminationsWorkspace({
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const scope = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
+  const currentUser = useGlobalStore((s) => s.currentUser);
+  const responsibilities = useGlobalStore((s) => s.responsibilities);
+  const teacherModules = useGlobalStore((s) => s.teacherModules);
   const branch = useGlobalStore((s) => s.activeBranchId);
+  const effectiveRoles = getEffectiveUserRoles(scope, memberships, currentUser?.user_type);
+  const disabledModules = useSchoolDisabledModules(scope?.school_id || currentUser?.active_school_id || 'platform');
+  const canOpenReportCards = isWorkspaceTargetAllowed('/report-cards', {
+    effectiveRoles,
+    responsibilities,
+    disabledModules,
+    teacherModules,
+  });
+  const canConfigureExams = isWorkspaceTargetAllowed(
+    '/examinations',
+    {
+      effectiveRoles,
+      responsibilities,
+      disabledModules,
+      teacherModules,
+    },
+    { view: 'config' },
+  );
 
   const [localView, setLocalView] = useState<ExamView>('overview');
   const activeView: ExamView = controlledView ?? localView;
@@ -198,9 +222,14 @@ function ExaminationsWorkspace({
           cycles={cycles}
           isLoading={cyclesQuery.isLoading}
           onNavigateView={navigateExamView}
-          onOpenReportCards={() => {
-            if (onOpenReportCards) onOpenReportCards();
-          }}
+          canConfigure={canConfigureExams}
+          onOpenReportCards={
+            canOpenReportCards && onOpenReportCards
+              ? () => {
+                  onOpenReportCards();
+                }
+              : undefined
+          }
         />
       </VFPageContainer>
     );
@@ -615,6 +644,33 @@ function MarksEntryWorkspace({
     },
   });
 
+  // Admin publish results
+  const publishMutation = useMutation({
+    mutationFn: async () => {
+      if (!currentCycle) return;
+      await apiClient.post(`${base}cycles/${currentCycle.id}/lock/`, {
+        locked: true,
+        publish: true,
+      });
+    },
+    onSuccess: async () => {
+      await cyclesQuery.refetch();
+      if (currentCycle) await marksQuery.refetch();
+      addNotification({
+        title: t('Results Published', 'परिणाम प्रकाशित किए गए'),
+        description: currentCycle?.name || '',
+        type: 'success',
+      });
+    },
+    onError: (err) => {
+      addNotification({
+        title: t('Publish Failed', 'प्रकाशन विफल'),
+        description: err instanceof Error ? err.message : t('Could not publish results.', 'परिणाम प्रकाशित नहीं हो सके।'),
+        type: 'error',
+      });
+    },
+  });
+
   // Admin lock / unlock cycle
   const lockMutation = useMutation({
     mutationFn: async () => {
@@ -655,7 +711,7 @@ function MarksEntryWorkspace({
         throw new Error(t('Enter marks for at least one student.', 'कम से कम एक विद्यार्थी के अंक दर्ज करें।'));
       }
 
-      for (const stu of toSave) {
+      const bulkEntries = toSave.map((stu) => {
         const d = draftMarks[stu.admission_number];
         const th = d.isAbsent ? 0 : Number(d.theory || 0);
         const pr = d.isAbsent ? 0 : Number(d.practical || 0);
@@ -669,9 +725,7 @@ function MarksEntryWorkspace({
         }
         const total = th + pr;
         const grade = computeGradeFromBands(total, maxTotalNum, d.isAbsent, gradeBands);
-        await apiClient.post(base + 'marks/', {
-          examination: currentCycle.id,
-          student: stu.id,
+        return {
           admission_number: stu.admission_number,
           student_name: stu.full_name,
           class_section_label: normalizeClassLabel(stu.class_section_label) || selectedClass,
@@ -684,9 +738,13 @@ function MarksEntryWorkspace({
           grade,
           is_absent: d.isAbsent,
           remarks: (d.remarks || '').trim(),
-        });
-      }
-      return toSave.length;
+        };
+      });
+      await apiClient.post(base + 'marks/bulk/', {
+        examination: currentCycle.id,
+        entries: bulkEntries,
+      });
+      return bulkEntries.length;
     },
     onSuccess: async (count) => {
       setConfirmSaveOpen(false);
@@ -860,15 +918,26 @@ function MarksEntryWorkspace({
             </div>
 
             {!isTeacher && (
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-8 rounded-[4px]"
-                leftIcon={currentCycle.is_marks_locked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-                onClick={() => setConfirmLockOpen(true)}
-              >
-                {currentCycle.is_marks_locked ? t('Unlock Marks', 'अंक अनलॉक करें') : t('Lock Marks', 'अंक लॉक करें')}
-              </VFButton>
+              <div className="flex items-center gap-2 shrink-0">
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px]"
+                  leftIcon={currentCycle.is_marks_locked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                  onClick={() => setConfirmLockOpen(true)}
+                >
+                  {currentCycle.is_marks_locked ? t('Unlock Marks', 'अंक अनलॉक करें') : t('Lock Marks', 'अंक लॉक करें')}
+                </VFButton>
+                <VFButton
+                  size="sm"
+                  variant="primary"
+                  className="h-8 rounded-[4px]"
+                  isLoading={publishMutation.isPending}
+                  onClick={() => publishMutation.mutate()}
+                >
+                  {t('Publish Results', 'परिणाम प्रकाशित करें')}
+                </VFButton>
+              </div>
             )}
           </div>
 
@@ -963,7 +1032,7 @@ function MarksEntryWorkspace({
                   </VFTableRow>
                 </VFTableHead>
                 <VFTableBody>
-                  {classStudents.map((stu) => {
+                  {classStudents.map((stu, rowIdx) => {
                     const entry = draftMarks[stu.admission_number] || {
                       theory: '',
                       practical: '',
@@ -974,14 +1043,44 @@ function MarksEntryWorkspace({
                     const prVal = entry.isAbsent ? 0 : Number(entry.practical || 0);
                     const hasAny = entry.isAbsent || entry.theory !== '' || entry.practical !== '';
                     const totalVal = thVal + prVal;
+                    const failThreshold = maxTotalNum * 0.33;
+                    const isFailing = !entry.isAbsent && hasAny && totalVal < failThreshold;
                     const gradeVal = hasAny ? computeGradeFromBands(totalVal, maxTotalNum, entry.isAbsent, gradeBands) : '—';
                     const isInvalid =
                       !entry.isAbsent &&
                       ((entry.theory !== '' && (thVal < 0 || thVal > maxThNum)) ||
                         (entry.practical !== '' && (prVal < 0 || prVal > maxPrNum)));
 
+                    const handleMarkKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, col: 'th' | 'pr') => {
+                      if (e.key === 'ArrowDown' || e.key === 'Enter') {
+                        e.preventDefault();
+                        const next = document.querySelector<HTMLInputElement>(`input[data-mark-cell="${col}-${rowIdx + 1}"]`);
+                        next?.focus();
+                        next?.select();
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        const prev = document.querySelector<HTMLInputElement>(`input[data-mark-cell="${col}-${rowIdx - 1}"]`);
+                        prev?.focus();
+                        prev?.select();
+                      } else if (e.key === 'ArrowRight' && col === 'th') {
+                        const pr = document.querySelector<HTMLInputElement>(`input[data-mark-cell="pr-${rowIdx}"]`);
+                        if (pr) {
+                          e.preventDefault();
+                          pr.focus();
+                          pr.select();
+                        }
+                      } else if (e.key === 'ArrowLeft' && col === 'pr') {
+                        const th = document.querySelector<HTMLInputElement>(`input[data-mark-cell="th-${rowIdx}"]`);
+                        if (th) {
+                          e.preventDefault();
+                          th.focus();
+                          th.select();
+                        }
+                      }
+                    };
+
                     return (
-                      <VFTableRow key={stu.id} className={isInvalid ? 'bg-rose-50/60' : undefined}>
+                      <VFTableRow key={stu.id} className={isInvalid ? 'bg-rose-50/70' : isFailing ? 'bg-rose-50/35' : undefined}>
                         <VFTableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
                           {stu.roll_number || stu.admission_number}
                         </VFTableCell>
@@ -990,6 +1089,7 @@ function MarksEntryWorkspace({
                         </VFTableCell>
                         <VFTableCell className="text-center">
                           <input
+                            data-mark-cell={`th-${rowIdx}`}
                             type="number"
                             min={0}
                             max={maxThNum}
@@ -997,17 +1097,21 @@ function MarksEntryWorkspace({
                             disabled={currentCycle.is_marks_locked || entry.isAbsent}
                             value={entry.isAbsent ? '0' : entry.theory}
                             onChange={(e) => updateStudentMark(stu.admission_number, { theory: e.target.value })}
+                            onKeyDown={(e) => handleMarkKeyDown(e, 'th')}
                             placeholder="—"
                             className={cn(
                               'h-8 w-20 rounded-[4px] border bg-white text-center font-mono text-xs font-bold focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50',
                               !entry.isAbsent && entry.theory !== '' && (thVal < 0 || thVal > maxThNum)
                                 ? 'border-rose-500 text-rose-700'
-                                : 'border-border',
+                                : isFailing
+                                  ? 'border-rose-300 text-rose-700'
+                                  : 'border-border',
                             )}
                           />
                         </VFTableCell>
                         <VFTableCell className="text-center">
                           <input
+                            data-mark-cell={`pr-${rowIdx}`}
                             type="number"
                             min={0}
                             max={maxPrNum}
@@ -1015,16 +1119,19 @@ function MarksEntryWorkspace({
                             disabled={currentCycle.is_marks_locked || entry.isAbsent}
                             value={entry.isAbsent ? '0' : entry.practical}
                             onChange={(e) => updateStudentMark(stu.admission_number, { practical: e.target.value })}
+                            onKeyDown={(e) => handleMarkKeyDown(e, 'pr')}
                             placeholder="—"
                             className={cn(
                               'h-8 w-20 rounded-[4px] border bg-white text-center font-mono text-xs font-bold focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50',
                               !entry.isAbsent && entry.practical !== '' && (prVal < 0 || prVal > maxPrNum)
                                 ? 'border-rose-500 text-rose-700'
-                                : 'border-border',
+                                : isFailing
+                                  ? 'border-rose-300 text-rose-700'
+                                  : 'border-border',
                             )}
                           />
                         </VFTableCell>
-                        <VFTableCell className="text-center font-mono text-xs font-bold">
+                        <VFTableCell className={cn('text-center font-mono text-xs font-bold', isFailing && 'text-rose-700')}>
                           {entry.isAbsent ? 'AB' : hasAny ? `${totalVal}/${maxTotalNum}` : '—'}
                         </VFTableCell>
                         <VFTableCell className="text-center">

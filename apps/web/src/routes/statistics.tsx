@@ -8,6 +8,10 @@ import {
   VFButton,
   VFEmptyState,
   VFBadge,
+  VFTabs,
+  VFAreaChart,
+  VFBarChart,
+  VFPieChart,
 } from '@vidyafloww/ui';
 import {
   Users,
@@ -91,8 +95,70 @@ function formatInrCompact(raw: string | number | null | undefined): string {
   return `₹ ${num.toLocaleString('en-IN')}`;
 }
 
+function ProgressRing({
+  value,
+  color,
+  size = 64,
+  strokeWidth = 6,
+  label,
+}: {
+  value: number;
+  color: string;
+  size?: number;
+  strokeWidth?: number;
+  label?: string;
+}) {
+  const clamped = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
+  const half = strokeWidth / 2;
+  const side = size - strokeWidth;
+
+  return (
+    <div
+      className="relative inline-flex items-center justify-center shrink-0 aspect-square"
+      style={{ width: size, height: size }}
+    >
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <rect
+          x={half}
+          y={half}
+          width={side}
+          height={side}
+          rx={3}
+          fill="hsl(var(--card))"
+          stroke="hsl(var(--border))"
+          strokeWidth={strokeWidth}
+        />
+        <rect
+          x={half}
+          y={half}
+          width={side}
+          height={side}
+          rx={3}
+          fill="none"
+          pathLength={100}
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeDasharray={`${clamped} 100`}
+          strokeLinecap="butt"
+          className="transition-all duration-500"
+        />
+      </svg>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-xs font-bold font-mono tabular-nums text-foreground leading-none">
+          {Math.round(clamped)}%
+        </span>
+        {label && (
+          <span className="text-[9px] font-medium text-muted-foreground mt-0.5 leading-none">
+            {label}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function StatisticsPage() {
-  const { activeSession } = useGlobalStore();
+  const { authStatus, activeSession } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const [stats, setStats] = useState<StatisticsPayload | null>(null);
@@ -101,11 +167,12 @@ function StatisticsPage() {
   const [refreshToken, setRefreshToken] = useState<number>(0);
 
   useEffect(() => {
-    document.title = t('page.statistics') + ' – VidyaFloww';
+    document.title = t('page.statistics') + ' – AdarshFlow';
   }, [t]);
 
   useEffect(() => {
-    let cancelled = false;
+    if (authStatus !== 'authenticated') return;
+    const ctrl = new AbortController();
     setIsLoading(true);
     setLoadError(null);
     setStats(null);
@@ -113,38 +180,40 @@ function StatisticsPage() {
     apiClient
       .get(API_ENDPOINTS.ANALYTICS.STATISTICS, {
         params: { session: activeSession },
+        signal: ctrl.signal,
       })
       .then((res) => {
-        if (cancelled) return;
+        if (ctrl.signal.aborted) return;
         const d = res.data?.data ?? res.data;
         setStats(d && typeof d === 'object' ? (d as StatisticsPayload) : {});
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (ctrl.signal.aborted) return;
+        const status = (err as { status?: number } | null)?.status;
+        if (status === 401) return;
         const msg =
           err instanceof Error && err.message
             ? err.message
-            : isHindi
-              ? 'संस्थान के आँकड़े लोड करने में समस्या आई।'
-              : 'Unable to load institutional statistics.';
+            : 'Unable to load institutional statistics.';
         setLoadError(msg);
       })
       .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        if (!ctrl.signal.aborted) setIsLoading(false);
       });
 
     return () => {
-      cancelled = true;
+      ctrl.abort();
     };
-  }, [activeSession, refreshToken, isHindi]);
+  }, [authStatus, activeSession, refreshToken]);
 
   const handleRefresh = useCallback(() => {
     setRefreshToken((prev) => prev + 1);
   }, []);
 
-  const wingColors = ['#3b82f6', '#06b6d4', '#10b981', '#f59e0b'];
+  const wingColors = ['#c2410c', '#059669', '#2563eb', '#d97706'];
+  const [statsTab, setStatsTab] = useState<'trends' | 'demographics' | 'performance'>('trends');
 
-  const monthlyTrends = stats?.monthly_trends !== undefined ? stats.monthly_trends.slice(0, 6) : undefined;
+  const monthlyTrends = stats?.monthly_trends !== undefined ? stats.monthly_trends : undefined;
   const wingBreakdown =
     stats?.wing_breakdown !== undefined
       ? stats.wing_breakdown.map((w, i) => ({
@@ -152,11 +221,6 @@ function StatisticsPage() {
           color: wingColors[i % wingColors.length],
         }))
       : undefined;
-
-  const maxIntake =
-    monthlyTrends && monthlyTrends.length > 0
-      ? Math.max(10, ...monthlyTrends.map((m) => m.intake))
-      : 10;
 
   const attendanceSummary = stats?.attendance_summary;
   const admissionsSummary = stats?.admissions_summary;
@@ -167,9 +231,9 @@ function StatisticsPage() {
 
   const kpiCardsCount = stats
     ? [
-        stats.total_students,
+        studentsSummary?.avg_per_section ?? stats.total_students,
         stats.teacher_student_ratio,
-        stats.daily_attendance_avg,
+        financeSummary?.realization_pct ?? admissionsSummary?.conversion_rate_pct,
         stats.board_pass_rate,
       ].filter((v) => v !== undefined).length
     : 0;
@@ -194,39 +258,47 @@ function StatisticsPage() {
           ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
           : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4';
 
-  const visualsColClass = (isPrimary: boolean) => {
-    if (monthlyTrends !== undefined && wingBreakdown !== undefined) {
-      return isPrimary ? 'lg:col-span-7' : 'lg:col-span-5';
-    }
-    return 'lg:col-span-12';
-  };
-
   return (
-    <VFPageContainer className="overflow-hidden gap-3 space-y-0">
+    <VFPageContainer className="overflow-hidden gap-2 space-y-0">
       {/* Unified Header Toolbar (matches Students & workspace conventions) */}
       <VFPageToolbar className="shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <div className="h-8 w-8 rounded-[4px] bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
             <BarChart3 className="h-4 w-4 text-primary" />
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-sm font-bold text-foreground tracking-tight truncate">
-                {t('page.statistics')}
-              </h1>
-              <VFBadge variant="outline" className="rounded-[4px] font-mono text-[10px]">
-                {isHindi ? `सत्र ${activeSession}` : `Session ${activeSession}`}
-              </VFBadge>
-            </div>
-            <p className="text-[11px] text-muted-foreground truncate">
-              {isHindi
-                ? 'लाइसेंस प्राप्त मॉड्यूल के लाइव संस्थान आँकड़े'
-                : 'Live institutional telemetry for licensed modules'}
-            </p>
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+            <h1 className="text-sm font-bold text-foreground tracking-tight truncate">
+              {t('page.statistics')}
+            </h1>
+            <VFBadge size="md" variant="outline" className="rounded-[4px] font-mono">
+              {isHindi ? `सत्र ${activeSession}` : `Session ${activeSession}`}
+            </VFBadge>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <VFTabs
+            variant="pills"
+            activeTabId={statsTab}
+            onTabChange={(id) => setStatsTab(id as 'trends' | 'demographics' | 'performance')}
+            items={[
+              {
+                id: 'trends',
+                label: isHindi ? 'रुझान' : 'Trends',
+                icon: <TrendingUp className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'demographics',
+                label: isHindi ? 'जनसांख्यिकी' : 'Demographics',
+                icon: <Users className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'performance',
+                label: isHindi ? 'प्रदर्शन' : 'Performance',
+                icon: <Award className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
           <VFButton
             variant="outline"
             size="sm"
@@ -241,15 +313,15 @@ function StatisticsPage() {
       </VFPageToolbar>
 
       {/* Single Scrollable Content Owner */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3.5 pr-0.5">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2">
         {isLoading ? (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
               {[0, 1, 2, 3].map((idx) => (
                 <VFStatCard key={idx} value="—" isLoading />
               ))}
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
               <div className="lg:col-span-7 h-64 rounded-[4px] border border-border bg-white animate-pulse" />
               <div className="lg:col-span-5 h-64 rounded-[4px] border border-border bg-white animate-pulse" />
             </div>
@@ -284,45 +356,57 @@ function StatisticsPage() {
           />
         ) : (
           <>
-            {/* 1. Top Executive KPI Metric Cards (only for licensed domains returned by API) */}
-            {kpiCardsCount > 0 && (
-              <div className={`grid ${kpiGridColsClass} gap-3`}>
-                {stats?.total_students !== undefined && (
+            {/* 1. Unique Cross-Module Institutional Ratio KPIs (shown on Trends tab) */}
+            {statsTab === 'trends' && kpiCardsCount > 0 && (
+              <div className={`grid ${kpiGridColsClass} gap-2`}>
+                {studentsSummary?.avg_per_section !== undefined ? (
+                  <Link to="/students" className="block group focus:outline-none">
+                    <VFStatCard
+                      title={isHindi ? 'औसत छात्र / अनुभाग' : 'Avg Pupils / Section'}
+                      value={studentsSummary.avg_per_section}
+                      icon={<Users className="h-[18px] w-[18px]" />}
+                      accentColor="blue"
+                    />
+                  </Link>
+                ) : stats?.total_students !== undefined ? (
                   <Link to="/students" className="block group focus:outline-none">
                     <VFStatCard
                       title={t('students.totalStudents')}
                       value={stats.total_students.toLocaleString('en-IN')}
                       icon={<Users className="h-[18px] w-[18px]" />}
-                      trend="up"
-                      trendLabel={`Session ${activeSession}`}
                       accentColor="blue"
                     />
                   </Link>
-                )}
+                ) : null}
                 {stats?.teacher_student_ratio !== undefined && (
                   <Link to="/teachers" className="block group focus:outline-none">
                     <VFStatCard
                       title={isHindi ? 'टीचर-स्टूडेंट रेश्यो' : 'Teacher-Student Ratio'}
                       value={stats.teacher_student_ratio}
                       icon={<School className="h-[18px] w-[18px]" />}
-                      trend="neutral"
-                      trendLabel="Live Staff Ratio"
                       accentColor="cyan"
                     />
                   </Link>
                 )}
-                {stats?.daily_attendance_avg !== undefined && (
-                  <Link to="/attendance" className="block group focus:outline-none">
+                {financeSummary?.realization_pct !== undefined ? (
+                  <Link to="/finance" className="block group focus:outline-none">
                     <VFStatCard
-                      title={isHindi ? 'डेली एवरेज अटेंडेंस' : 'Daily Attendance Avg'}
-                      value={stats.daily_attendance_avg}
+                      title={isHindi ? 'शुल्क वसूली दर' : 'Fee Realization %'}
+                      value={`${financeSummary.realization_pct}%`}
                       icon={<UserCheck className="h-[18px] w-[18px]" />}
-                      trend="up"
-                      trendLabel="Live Attendance Feed"
                       accentColor="emerald"
                     />
                   </Link>
-                )}
+                ) : admissionsSummary?.conversion_rate_pct !== undefined ? (
+                  <Link to="/admissions" className="block group focus:outline-none">
+                    <VFStatCard
+                      title={isHindi ? 'प्रवेश रूपांतरण दर' : 'Intake Conversion %'}
+                      value={`${admissionsSummary.conversion_rate_pct}%`}
+                      icon={<UserCheck className="h-[18px] w-[18px]" />}
+                      accentColor="emerald"
+                    />
+                  </Link>
+                ) : null}
                 {stats?.board_pass_rate !== undefined && (
                   <Link
                     to="/examinations"
@@ -332,8 +416,6 @@ function StatisticsPage() {
                       title={isHindi ? 'एनुअल बोर्ड पास रेट' : 'Board Exam Pass Rate'}
                       value={stats.board_pass_rate}
                       icon={<Award className="h-[18px] w-[18px]" />}
-                      trend="up"
-                      trendLabel="From Exam Marks Ledger"
                       accentColor="primary"
                     />
                   </Link>
@@ -341,23 +423,39 @@ function StatisticsPage() {
               </div>
             )}
 
-            {/* 2. Primary Analytical Visuals: Trajectory Chart + Wing Breakdown */}
-            {hasVisuals && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-                {/* Trajectory Visual (requires attendance + admissions modules) */}
-                {monthlyTrends !== undefined && (
-                  <div className={visualsColClass(true)}>
-                    <VFCard
+            {/* 2. Trends Tab: Split Area (Attendance %) + Bar (Intake Pupils) Recharts */}
+            {statsTab === 'trends' && monthlyTrends !== undefined && (
+              <div className="space-y-2">
+                {monthlyTrends.length === 0 ? (
+                  <VFCard className="bg-slate-50 border-border/90" bodyClassName="p-2">
+                    <VFEmptyState
+                      compact
+                      icon={<TrendingUp className="h-4 w-4" />}
                       title={
-                        <div className="flex items-center gap-2">
-                          <TrendingUp className="h-4 w-4 text-emerald-700" />
-                          <span className="font-bold text-foreground">
-                            {isHindi ? 'अटेंडेंस & एडमिशन ट्रेंड्स' : 'Attendance & Intake Trajectory'}
-                          </span>
-                        </div>
+                        isHindi
+                          ? 'मासिक ट्रेंड डेटा उपलब्ध नहीं है'
+                          : 'No Monthly Trend Records'
                       }
-                      actions={
-                        <div className="flex items-center gap-1.5">
+                      description={
+                        isHindi
+                          ? 'इस सत्र के लिए अभी तक कोई एडमिशन या अटेंडेंस ट्रेंड डेटा दर्ज नहीं हुआ है।'
+                          : 'No attendance or admissions trend records have been logged for this session yet.'
+                      }
+                    />
+                  </VFCard>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
+                      <VFCard
+                        title={
+                          <div className="flex items-center gap-2">
+                            <TrendingUp className="h-4 w-4 text-emerald-700" />
+                            <span className="font-bold text-foreground">
+                              {isHindi ? 'दैनिक उपस्थिति रुझान (%)' : 'Daily Attendance Trend (%)'}
+                            </span>
+                          </div>
+                        }
+                        actions={
                           <Link to="/attendance">
                             <VFButton
                               size="sm"
@@ -368,6 +466,36 @@ function StatisticsPage() {
                               <ArrowUpRight className="h-3 w-3" />
                             </VFButton>
                           </Link>
+                        }
+                        className="lg:col-span-7 bg-slate-50 border-border/90 flex flex-col"
+                        bodyClassName="p-2 flex-1 flex flex-col justify-between space-y-2"
+                      >
+                        <div className="bg-white rounded-[4px] border border-border/60 p-2">
+                          <VFAreaChart
+                            data={monthlyTrends}
+                            xKey="month"
+                            height={220}
+                            dataKeys={[
+                              {
+                                key: 'attendance',
+                                name: isHindi ? 'उपस्थिति %' : 'Attendance %',
+                                color: '#059669',
+                              },
+                            ]}
+                          />
+                        </div>
+                      </VFCard>
+
+                      <VFCard
+                        title={
+                          <div className="flex items-center gap-2">
+                            <BarChart3 className="h-4 w-4 text-primary" />
+                            <span className="font-bold text-foreground">
+                              {isHindi ? 'मासिक छात्र इंटेक' : 'Monthly Intake Volume'}
+                            </span>
+                          </div>
+                        }
+                        actions={
                           <Link to="/admissions">
                             <VFButton
                               size="sm"
@@ -378,127 +506,63 @@ function StatisticsPage() {
                               <ArrowUpRight className="h-3 w-3" />
                             </VFButton>
                           </Link>
+                        }
+                        className="lg:col-span-5 bg-slate-50 border-border/90 flex flex-col"
+                        bodyClassName="p-2 flex-1 flex flex-col justify-between space-y-2"
+                      >
+                        <div className="bg-white rounded-[4px] border border-border/60 p-2">
+                          <VFBarChart
+                            data={monthlyTrends}
+                            xKey="month"
+                            height={220}
+                            dataKeys={[
+                              {
+                                key: 'intake',
+                                name: isHindi ? 'इंटेक' : 'Intake',
+                                color: '#c2410c',
+                              },
+                            ]}
+                          />
                         </div>
-                      }
-                      className="bg-slate-50 border-border/90 h-full flex flex-col"
-                      bodyClassName="p-3.5 flex-1 flex flex-col justify-between space-y-3"
-                    >
-                      {monthlyTrends.length === 0 ? (
-                        <VFEmptyState
-                          compact
-                          icon={<TrendingUp className="h-4 w-4" />}
-                          title={
-                            isHindi
-                              ? 'मासिक ट्रेंड डेटा उपलब्ध नहीं है'
-                              : 'No Monthly Trend Records'
-                          }
-                          description={
-                            isHindi
-                              ? 'इस सत्र के लिए अभी तक कोई एडमिशन या अटेंडेंस ट्रेंड डेटा दर्ज नहीं हुआ है।'
-                              : 'No attendance or admissions trend records have been logged for this session yet.'
-                          }
-                        />
-                      ) : (
-                        <>
-                          {/* Visual Track */}
-                          <div className="space-y-2 pt-1 flex-1 flex flex-col justify-between">
-                            <div className="flex items-center justify-between text-xs pb-1 border-b border-slate-200">
-                              <div className="flex items-center gap-4">
-                                <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                                  <span className="h-2.5 w-2.5 rounded-[2px] bg-primary" />
-                                  {isHindi ? 'इंटेक (छात्र)' : 'Intake (Pupils)'}
-                                </span>
-                                <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                                  <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-400" />
-                                  {isHindi ? 'दैनिक उपस्थिति (%)' : 'Daily Attendance (%)'}
-                                </span>
-                              </div>
-                              <span className="text-[11px] font-mono text-muted-foreground">
-                                Session AY {activeSession}
-                              </span>
-                            </div>
+                      </VFCard>
+                    </div>
 
-                            {/* Trajectory Bars with % INSIDE the attendance bars only */}
-                            <div className="grid grid-cols-6 gap-2 sm:gap-3 items-stretch pt-2 flex-1 min-h-[170px]">
-                              {monthlyTrends.map((m, idx) => {
-                                const intakeHeight =
-                                  m.intake > 0
-                                    ? Math.max(8, Math.round((m.intake / maxIntake) * 100))
-                                    : 2;
-                                const attHeight =
-                                  m.attendance > 0
-                                    ? Math.max(16, Math.round(Math.min(100, m.attendance)))
-                                    : 2;
-                                return (
-                                  <div
-                                    key={idx}
-                                    className="flex flex-col items-center justify-end h-full gap-1.5 group/bar"
-                                  >
-                                    <div className="w-full flex items-end justify-center gap-1.5 flex-1 min-h-[150px] bg-white rounded-[4px] p-1.5 border border-border/60">
-                                      {/* Intake Bar */}
-                                      <div
-                                        style={{ height: `${intakeHeight}%` }}
-                                        className="w-1/2 bg-gradient-to-t from-orange-600 to-primary rounded-t-[2px] transition-all duration-300 group-hover/bar:brightness-110 shadow-xs"
-                                        title={`Intake: ${m.intake} Pupils`}
-                                      />
-                                      {/* Attendance Bar with % INSIDE the bar */}
-                                      <div
-                                        style={{ height: `${attHeight}%` }}
-                                        className="w-1/2 bg-gradient-to-t from-emerald-700 to-emerald-500 rounded-t-[2px] transition-all duration-300 group-hover/bar:brightness-110 shadow-xs flex flex-col items-center justify-start pt-1 overflow-hidden"
-                                        title={`Attendance: ${m.attendance}%`}
-                                      >
-                                        {m.attendance > 0 && (
-                                          <span className="text-[9px] font-mono font-extrabold text-white leading-none select-none tracking-tight whitespace-nowrap">
-                                            {Math.round(m.attendance)}%
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-                                    <span className="text-xs font-bold font-mono text-foreground shrink-0">
-                                      {m.month}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          {/* Quick Metrics Footer */}
-                          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-xs">
-                            <div className="p-2 rounded-[4px] bg-white border border-slate-200 text-center">
-                              <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                                {isHindi ? 'पीक इंटेक' : 'Peak Intake'}
-                              </span>
-                              <span className="font-mono font-extrabold text-primary text-xs sm:text-sm">
-                                {Math.max(...monthlyTrends.map((m) => m.intake))} Pupils
-                              </span>
-                            </div>
-                            <div className="p-2 rounded-[4px] bg-white border border-slate-200 text-center">
-                              <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                                {isHindi ? 'औसत उपस्थिति' : 'Avg Attendance'}
-                              </span>
-                              <span className="font-mono font-extrabold text-emerald-700 text-xs sm:text-sm">
-                                {stats?.daily_attendance_avg ?? '—'}
-                              </span>
-                            </div>
-                            <div className="p-2 rounded-[4px] bg-white border border-slate-200 text-center">
-                              <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                                {isHindi ? 'लेटेस्ट सिंक' : 'Latest Sync'}
-                              </span>
-                              <span className="font-mono font-extrabold text-blue-700 text-xs sm:text-sm">
-                                {attendanceSummary?.latest_date ?? (isHindi ? 'सिंक नहीं' : 'Not Synced')}
-                              </span>
-                            </div>
-                          </div>
-                        </>
-                      )}
-                    </VFCard>
-                  </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                      <div className="p-2 rounded-[4px] bg-white border border-border/80 flex items-center justify-between">
+                        <span className="text-[11px] text-muted-foreground font-semibold">
+                          {isHindi ? 'पीक इंटेक' : 'Peak Intake'}
+                        </span>
+                        <span className="font-mono font-bold tabular-nums text-primary">
+                          {Math.max(...monthlyTrends.map((m) => m.intake))} Pupils
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-[4px] bg-white border border-border/80 flex items-center justify-between">
+                        <span className="text-[11px] text-muted-foreground font-semibold">
+                          {isHindi ? 'औसत उपस्थिति' : 'Avg Attendance'}
+                        </span>
+                        <span className="font-mono font-bold tabular-nums text-emerald-700">
+                          {stats?.daily_attendance_avg ?? '—'}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-[4px] bg-white border border-border/80 flex items-center justify-between">
+                        <span className="text-[11px] text-muted-foreground font-semibold">
+                          {isHindi ? 'लेटेस्ट सिंक' : 'Latest Sync'}
+                        </span>
+                        <span className="font-mono font-bold tabular-nums text-blue-700">
+                          {attendanceSummary?.latest_date ?? (isHindi ? 'सिंक नहीं' : 'Not Synced')}
+                        </span>
+                      </div>
+                    </div>
+                  </>
                 )}
+              </div>
+            )}
 
-                {/* Wing Enrollment Distribution (requires students module) */}
-                {wingBreakdown !== undefined && (
-                  <div className={visualsColClass(false)}>
+            {/* 3. Demographics Tab: Side-by-side Wing Donut + Gender Split + Academics Ring */}
+            {statsTab === 'demographics' && (hasVisuals || studentsSummary !== undefined || academicsSummary !== undefined) && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
+                  {wingBreakdown !== undefined && (
                     <VFCard
                       title={
                         <div className="flex items-center gap-2">
@@ -520,184 +584,241 @@ function StatisticsPage() {
                           </VFButton>
                         </Link>
                       }
-                      className="bg-slate-50 border-border/90 h-full flex flex-col"
-                      bodyClassName="p-3.5 flex-1 flex flex-col justify-between space-y-3"
+                      className={`${studentsSummary !== undefined ? 'lg:col-span-7' : 'lg:col-span-12'} bg-slate-50 border-border/90 flex flex-col`}
+                      bodyClassName="p-2 flex-1 flex flex-col justify-center"
                     >
-                      {/* Segmented Stack */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-foreground">
-                            {isHindi ? 'क्षमता आवंटन' : 'Capacity Allocation'}
-                          </span>
-                          <span className="font-mono font-extrabold text-primary">
-                            {stats?.total_students !== undefined
-                              ? `${stats.total_students.toLocaleString('en-IN')} Pupils`
-                              : '—'}
-                          </span>
-                        </div>
-                        <div className="h-3 w-full bg-slate-100 rounded-[4px] overflow-hidden flex gap-0.5 p-0.5 border border-slate-200">
-                          {wingBreakdown.map((w, idx) => (
-                            <div
-                              key={idx}
-                              style={{ width: `${w.pct}%`, backgroundColor: w.color }}
-                              className="h-full rounded-[1px]"
-                              title={`${w.title}: ${w.count} (${w.pct}%)`}
-                            />
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Wing Tiles List */}
-                      <div className="space-y-1.5">
-                        {wingBreakdown.length === 0 ? (
-                          <VFEmptyState
-                            compact
-                            icon={<Layers className="h-4 w-4" />}
-                            title={
-                              isHindi
-                                ? 'विंग डेटा उपलब्ध नहीं है'
-                                : 'No Academic Wing Data'
+                      {wingBreakdown.length === 0 ? (
+                        <VFEmptyState
+                          compact
+                          icon={<Layers className="h-4 w-4" />}
+                          title={isHindi ? 'विंग डेटा उपलब्ध नहीं है' : 'No Academic Wing Data'}
+                          description={
+                            isHindi
+                              ? 'विंग वितरण डेटा उपलब्ध नहीं है।'
+                              : 'No academic wing enrollment data available yet.'
+                          }
+                        />
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-[156px_1fr] gap-2 items-center bg-white rounded-[4px] border border-border/60 p-2">
+                          <VFPieChart
+                            height={156}
+                            innerRadius={44}
+                            outerRadius={66}
+                            centerValue={
+                              stats?.total_students !== undefined
+                                ? stats.total_students.toLocaleString('en-IN')
+                                : wingBreakdown.reduce((acc, w) => acc + w.count, 0)
                             }
-                            description={
-                              isHindi
-                                ? 'विंग वितरण डेटा उपलब्ध नहीं है।'
-                                : 'No academic wing enrollment data available yet.'
-                            }
+                            centerLabel={isHindi ? 'छात्र' : 'Pupils'}
+                            data={wingBreakdown.map((w) => ({
+                              name: w.title,
+                              value: w.count,
+                              color: w.color,
+                            }))}
                           />
-                        ) : (
-                          wingBreakdown.map((item, idx) => (
-                            <div
-                              key={idx}
-                              className="p-2 px-2.5 rounded-[4px] border border-border/70 bg-white flex items-center justify-between gap-2 hover:border-border transition-colors"
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span
-                                  className="h-2.5 w-2.5 rounded-[2px] shrink-0"
-                                  style={{ backgroundColor: item.color }}
-                                />
-                                <span className="text-xs font-bold text-foreground truncate">
-                                  {item.title}
-                                </span>
-                                <span className="text-[10px] text-muted-foreground font-mono">
-                                  ({item.grade})
-                                </span>
+                          <div className="space-y-1.5 min-w-0">
+                            {wingBreakdown.map((item, idx) => (
+                              <div
+                                key={idx}
+                                className="p-1.5 px-2 rounded-[4px] border border-border/60 bg-slate-50/70 flex items-center justify-between gap-2"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className="h-2.5 w-2.5 rounded-[2px] shrink-0"
+                                    style={{ backgroundColor: item.color }}
+                                  />
+                                  <span className="text-xs font-semibold text-foreground truncate">
+                                    {item.title}
+                                  </span>
+                                  <span className="text-[10px] text-muted-foreground font-mono shrink-0">
+                                    ({item.grade})
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0 font-mono tabular-nums">
+                                  <span className="text-xs font-bold text-foreground">
+                                    {item.count}
+                                  </span>
+                                  <span className="text-[10px] text-muted-foreground w-9 text-right">
+                                    {item.pct}%
+                                  </span>
+                                </div>
                               </div>
-                              <div className="flex items-center gap-2 shrink-0 font-mono">
-                                <span className="text-xs font-extrabold text-foreground">
-                                  {item.count}
-                                </span>
-                                <span className="text-[10px] text-muted-foreground">
-                                  ({item.pct}%)
-                                </span>
-                              </div>
-                            </div>
-                          ))
-                        )}
-                      </div>
-
-                      {studentsSummary !== undefined && (
-                        <div className="p-2 rounded-[4px] bg-white border border-slate-200 flex items-center justify-between text-xs">
-                          <span className="text-muted-foreground font-medium">
-                            {isHindi ? 'क्लास सेक्शन अनुपात:' : 'Class Section Ratio:'}
-                          </span>
-                          <span className="font-mono font-bold text-foreground">
-                            {studentsSummary.avg_per_section} Pupils / Section
-                          </span>
+                            ))}
+                          </div>
                         </div>
                       )}
                     </VFCard>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
 
-            {/* 3. Dedicated Domain Operational Sections (only for licensed modules) */}
-            {hasDomainCards && (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-                {/* 1. ATTENDANCE REGISTER */}
-                {attendanceSummary !== undefined && (
+                  {studentsSummary !== undefined && (
+                    <VFCard
+                      title={
+                        <div className="flex items-center gap-2">
+                          <Users className="h-4 w-4 text-primary" />
+                          <span className="font-bold text-foreground">
+                            {isHindi ? 'जेंडर अनुपात & क्षमता' : 'Gender Split & Density'}
+                          </span>
+                        </div>
+                      }
+                      actions={
+                        <Link to="/students">
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            className="h-8 px-2.5 text-xs font-semibold rounded-[4px] gap-1"
+                          >
+                            <span>{isHindi ? 'डायरेक्टरी' : 'Directory'}</span>
+                            <ArrowUpRight className="h-3 w-3" />
+                          </VFButton>
+                        </Link>
+                      }
+                      className={`${wingBreakdown !== undefined ? 'lg:col-span-5' : 'lg:col-span-12'} bg-slate-50 border-border/90 flex flex-col`}
+                      bodyClassName="p-2 flex-1 flex flex-col justify-between space-y-2"
+                    >
+                      <div className="grid grid-cols-[132px_1fr] gap-2 items-center bg-white rounded-[4px] border border-border/60 p-2">
+                        <VFPieChart
+                          height={132}
+                          innerRadius={38}
+                          outerRadius={56}
+                          centerValue={studentsSummary.active_count}
+                          centerLabel={isHindi ? 'सक्रिय' : 'Active'}
+                          data={[
+                            { name: isHindi ? 'छात्र (M)' : 'Male', value: studentsSummary.male_pct, color: '#2563eb' },
+                            { name: isHindi ? 'छात्राएँ (F)' : 'Female', value: studentsSummary.female_pct, color: '#c2410c' },
+                          ]}
+                        />
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex items-center justify-between text-xs p-1.5 rounded-[4px] border border-border/60 bg-slate-50/70">
+                            <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                              <span className="h-2.5 w-2.5 rounded-[2px] bg-blue-600 shrink-0" />
+                              {isHindi ? 'छात्र (M)' : 'Male'}
+                            </span>
+                            <span className="font-mono font-bold tabular-nums text-foreground">
+                              {studentsSummary.male_pct}%
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-xs p-1.5 rounded-[4px] border border-border/60 bg-slate-50/70">
+                            <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                              <span className="h-2.5 w-2.5 rounded-[2px] bg-primary shrink-0" />
+                              {isHindi ? 'छात्राएँ (F)' : 'Female'}
+                            </span>
+                            <span className="font-mono font-bold tabular-nums text-foreground">
+                              {studentsSummary.female_pct}%
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="p-1.5 rounded-[4px] bg-white border border-border/60">
+                          <span className="text-[10px] text-muted-foreground font-semibold block">
+                            {isHindi ? 'विंग्स' : 'Wings'}
+                          </span>
+                          <span className="font-mono font-bold tabular-nums text-sm text-foreground">
+                            {studentsSummary.wings_count}
+                          </span>
+                        </div>
+                        <div className="p-1.5 rounded-[4px] bg-white border border-border/60">
+                          <span className="text-[10px] text-muted-foreground font-semibold block">
+                            {isHindi ? 'सेक्शन्स' : 'Sections'}
+                          </span>
+                          <span className="font-mono font-bold tabular-nums text-sm text-foreground">
+                            {studentsSummary.sections_count}
+                          </span>
+                        </div>
+                        <div className="p-1.5 rounded-[4px] bg-white border border-border/60">
+                          <span className="text-[10px] text-muted-foreground font-semibold block">
+                            {isHindi ? 'औसत/सेक' : 'Avg/Sec'}
+                          </span>
+                          <span className="font-mono font-bold tabular-nums text-sm text-blue-700">
+                            {studentsSummary.avg_per_section}
+                          </span>
+                        </div>
+                      </div>
+                    </VFCard>
+                  )}
+                </div>
+
+                {academicsSummary !== undefined && (
                   <VFCard
                     title={
                       <div className="flex items-center gap-2">
-                        <UserCheck className="h-4 w-4 text-emerald-700" />
+                        <School className="h-4 w-4 text-primary" />
                         <span className="font-bold text-foreground">
-                          {isHindi ? 'अटेंडेंस रजिस्टर' : 'Attendance Register'}
+                          {isHindi ? 'एकेडमिक ऑपरेशन्स' : 'Academics & Operations'}
                         </span>
                       </div>
                     }
                     actions={
-                      <Link to="/attendance">
+                      <Link to="/academics">
                         <VFButton
                           size="sm"
                           variant="outline"
                           className="h-8 px-2.5 text-xs font-semibold rounded-[4px] gap-1"
                         >
-                          <span>{isHindi ? 'अटेंडेंस' : 'Attendance'}</span>
+                          <span>{isHindi ? 'क्लासेज' : 'Academics'}</span>
                           <ArrowUpRight className="h-3 w-3" />
                         </VFButton>
                       </Link>
                     }
-                    className="bg-slate-50 border-border/90 hover:border-emerald-500/40 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
+                    className="bg-slate-50 border-border/90"
+                    bodyClassName="p-2"
                   >
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'उपस्थिति' : 'Present'}
-                        </span>
-                        <span className="font-mono font-extrabold text-emerald-700 text-sm">
-                          {attendanceSummary.present_count}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          {stats?.daily_attendance_avg !== undefined
-                            ? `${stats.daily_attendance_avg} avg`
-                            : '—'}
-                        </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-2 items-center bg-white rounded-[4px] border border-border/60 p-2">
+                      <div className="flex items-center gap-2.5 pr-2">
+                        <ProgressRing
+                          value={academicsSummary.syllabus_avg_pct}
+                          color="#059669"
+                          size={64}
+                          strokeWidth={6}
+                          label={isHindi ? 'पेसिंग' : 'Syllabus'}
+                        />
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-foreground block">
+                            {isHindi ? 'पाठ्यक्रम प्रगति' : 'Syllabus Pacing'}
+                          </span>
+                          <span className="text-[11px] font-mono text-muted-foreground">
+                            {isHindi ? 'सक्रिय सत्र' : `AY ${activeSession}`}
+                          </span>
+                        </div>
                       </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'विलंबित' : 'Late'}
-                        </span>
-                        <span className="font-mono font-extrabold text-amber-700 text-sm">
-                          {attendanceSummary.late_count}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          Latest Day
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'अनुपस्थित' : 'Absent'}
-                        </span>
-                        <span className="font-mono font-extrabold text-rose-700 text-sm">
-                          {attendanceSummary.absent_count}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          Exceptions
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
-                      <span>
-                        {stats?.total_staff !== undefined ? (
-                          <>
-                            {isHindi ? 'सक्रिय स्टाफ: ' : 'Active Staff: '}
-                            <strong className="text-foreground font-mono">
+                      <div className={`grid ${stats?.total_staff !== undefined ? 'grid-cols-3' : 'grid-cols-2'} gap-2 text-center`}>
+                        <div className="p-2 rounded-[4px] bg-slate-50/70 border border-border/60">
+                          <span className="text-[10px] text-muted-foreground font-semibold block">
+                            {isHindi ? 'क्लासेज' : 'Classes'}
+                          </span>
+                          <span className="font-mono font-bold tabular-nums text-primary text-sm">
+                            {academicsSummary.classes_count}
+                          </span>
+                        </div>
+                        <div className="p-2 rounded-[4px] bg-slate-50/70 border border-border/60">
+                          <span className="text-[10px] text-muted-foreground font-semibold block">
+                            {isHindi ? 'सेक्शन्स' : 'Sections'}
+                          </span>
+                          <span className="font-mono font-bold tabular-nums text-foreground text-sm">
+                            {academicsSummary.sections_count}
+                          </span>
+                        </div>
+                        {stats?.total_staff !== undefined && (
+                          <div className="p-2 rounded-[4px] bg-slate-50/70 border border-border/60">
+                            <span className="text-[10px] text-muted-foreground font-semibold block">
+                              {isHindi ? 'फैकल्टी' : 'Faculty'}
+                            </span>
+                            <span className="font-mono font-bold tabular-nums text-foreground text-sm">
                               {stats.total_staff}
-                            </strong>
-                          </>
-                        ) : (
-                          isHindi ? 'दैनिक उपस्थिति लॉग' : 'Daily Attendance Log'
+                            </span>
+                          </div>
                         )}
-                      </span>
-                      <span className="text-emerald-700 font-semibold font-mono">
-                        {attendanceSummary.latest_date ?? 'Live Sync'}
-                      </span>
+                      </div>
                     </div>
                   </VFCard>
                 )}
+              </div>
+            )}
 
-                {/* 2. ADMISSIONS & INTAKE */}
+            {/* 4. Performance Tab: Funnel Bar Chart + Realization Donut + Exam Progress Rings */}
+            {hasDomainCards && statsTab === 'performance' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+                {/* Admissions & Intake Funnel */}
                 {admissionsSummary !== undefined && (
                   <VFCard
                     title={
@@ -720,130 +841,61 @@ function StatisticsPage() {
                         </VFButton>
                       </Link>
                     }
-                    className="bg-slate-50 border-border/90 hover:border-slate-300 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
+                    className="bg-slate-50 border-border/90 flex flex-col"
+                    bodyClassName="p-2 flex-1 flex flex-col justify-between space-y-2"
                   >
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'आवेदन' : 'Intake'}
-                        </span>
-                        <span className="font-mono font-extrabold text-primary text-sm">
-                          {admissionsSummary.total_applications}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          {activeSession}
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'स्क्रीनिंग' : 'Screened'}
-                        </span>
-                        <span className="font-mono font-extrabold text-amber-700 text-sm">
-                          {admissionsSummary.screened}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          In review
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'स्वीकृत' : 'Admitted'}
-                        </span>
-                        <span className="font-mono font-extrabold text-emerald-700 text-sm">
-                          {admissionsSummary.approved + admissionsSummary.enrolled}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          Approved/Enrolled
-                        </span>
-                      </div>
+                    <div className="bg-white rounded-[4px] border border-border/60 p-2">
+                      <VFBarChart
+                        height={150}
+                        xKey="stage"
+                        data={[
+                          {
+                            stage: isHindi ? 'आवेदन' : 'Intake',
+                            count: admissionsSummary.total_applications,
+                          },
+                          {
+                            stage: isHindi ? 'स्क्रीनिंग' : 'Screened',
+                            count: admissionsSummary.screened,
+                          },
+                          {
+                            stage: isHindi ? 'स्वीकृत' : 'Admitted',
+                            count: admissionsSummary.approved + admissionsSummary.enrolled,
+                          },
+                        ]}
+                        dataKeys={[
+                          {
+                            key: 'count',
+                            name: isHindi ? 'संख्या' : 'Applicants',
+                            color: '#c2410c',
+                          },
+                        ]}
+                      />
                     </div>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
-                      <span>
-                        {isHindi ? 'कन्वर्जन दर: ' : 'Conversion Rate: '}
-                        <strong className="text-foreground font-mono">
-                          {admissionsSummary.conversion_rate_pct}%
-                        </strong>
-                      </span>
-                      <span className="text-primary font-semibold font-mono">Live Pipeline</span>
-                    </div>
-                  </VFCard>
-                )}
-
-                {/* 3. STUDENTS DIRECTORY */}
-                {studentsSummary !== undefined && (
-                  <VFCard
-                    title={
+                    <div className="flex items-center justify-between gap-2 p-2 rounded-[4px] bg-white border border-border/60">
                       <div className="flex items-center gap-2">
-                        <Users className="h-4 w-4 text-blue-700" />
-                        <span className="font-bold text-foreground">
-                          {isHindi ? 'स्टूडेंट डायरेक्टरी' : 'Students Directory'}
-                        </span>
+                        <ProgressRing
+                          value={admissionsSummary.conversion_rate_pct}
+                          color="#c2410c"
+                          size={44}
+                          strokeWidth={5}
+                        />
+                        <div>
+                          <span className="text-[11px] font-bold text-foreground block">
+                            {isHindi ? 'कन्वर्जन दर' : 'Conversion Rate'}
+                          </span>
+                          <span className="text-[10px] font-mono text-muted-foreground">
+                            {admissionsSummary.approved + admissionsSummary.enrolled} / {admissionsSummary.total_applications}
+                          </span>
+                        </div>
                       </div>
-                    }
-                    actions={
-                      <Link to="/students">
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          className="h-8 px-2.5 text-xs font-semibold rounded-[4px] gap-1"
-                        >
-                          <span>{isHindi ? 'स्टूडेंट्स' : 'Students'}</span>
-                          <ArrowUpRight className="h-3 w-3" />
-                        </VFButton>
-                      </Link>
-                    }
-                    className="bg-slate-50 border-border/90 hover:border-blue-500/40 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
-                  >
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'कुल छात्र' : 'Enrolled'}
-                        </span>
-                        <span className="font-mono font-extrabold text-blue-700 text-sm">
-                          {studentsSummary.active_count}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          Active
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'विंग्स' : 'Wings'}
-                        </span>
-                        <span className="font-mono font-extrabold text-foreground text-sm">
-                          {studentsSummary.wings_count}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          Academic Wings
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'औसत अनुपात' : 'Avg Section'}
-                        </span>
-                        <span className="font-mono font-extrabold text-foreground text-sm">
-                          {studentsSummary.avg_per_section}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          Pupils/sec
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
-                      <span>
-                        {isHindi ? 'जेंडर अनुपात: ' : 'Gender Split: '}
-                        <strong className="text-foreground font-mono">
-                          {`${studentsSummary.male_pct}% M / ${studentsSummary.female_pct}% F`}
-                        </strong>
-                      </span>
-                      <span className="text-blue-700 font-semibold font-mono">Live Registry</span>
+                      <VFBadge variant="outline" className="rounded-[4px] font-mono text-[10px]">
+                        AY {activeSession}
+                      </VFBadge>
                     </div>
                   </VFCard>
                 )}
 
-                {/* 4. FEES & FINANCE */}
+                {/* Fee Ledgers & Realization Donut */}
                 {financeSummary !== undefined && (
                   <VFCard
                     title={
@@ -866,59 +918,72 @@ function StatisticsPage() {
                         </VFButton>
                       </Link>
                     }
-                    className="bg-slate-50 border-border/90 hover:border-emerald-500/40 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
+                    className="bg-slate-50 border-border/90 flex flex-col"
+                    bodyClassName="p-2 flex-1 flex flex-col justify-between space-y-2"
                   >
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'कलेक्शन' : 'Realized'}
-                        </span>
-                        <span className="font-mono font-extrabold text-emerald-700 text-sm">
-                          {formatInrCompact(financeSummary.total_paid_inr)}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          {financeSummary.realization_pct}%
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'टारगेट' : 'Assessed'}
-                        </span>
-                        <span className="font-mono font-extrabold text-foreground text-sm">
-                          {formatInrCompact(financeSummary.total_gross_inr)}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          {financeSummary.invoices_count} Invoices
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'बकाया' : 'Due'}
-                        </span>
-                        <span className="font-mono font-extrabold text-amber-700 text-sm">
-                          {formatInrCompact(financeSummary.total_due_inr)}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          Outstanding
-                        </span>
+                    <div className="grid grid-cols-[128px_1fr] gap-2 items-center bg-white rounded-[4px] border border-border/60 p-2 flex-1">
+                      <VFPieChart
+                        height={128}
+                        innerRadius={36}
+                        outerRadius={54}
+                        centerValue={`${financeSummary.realization_pct}%`}
+                        centerLabel={isHindi ? 'वसूली' : 'Realized'}
+                        data={[
+                          {
+                            name: isHindi ? 'कलेक्शन' : 'Realized',
+                            value: Math.max(0, Number(financeSummary.total_paid_inr) || 0),
+                            color: '#059669',
+                          },
+                          {
+                            name: isHindi ? 'बकाया' : 'Due',
+                            value: Math.max(0, Number(financeSummary.total_due_inr) || 0),
+                            color: '#d97706',
+                          },
+                        ]}
+                      />
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="p-1.5 rounded-[4px] border border-border/60 bg-slate-50/70">
+                          <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1.5">
+                            <span className="h-2 w-2 rounded-[2px] bg-emerald-600 shrink-0" />
+                            {isHindi ? 'कलेक्शन' : 'Realized'}
+                          </span>
+                          <span className="font-mono font-bold tabular-nums text-xs text-emerald-700 block">
+                            {formatInrCompact(financeSummary.total_paid_inr)}
+                          </span>
+                        </div>
+                        <div className="p-1.5 rounded-[4px] border border-border/60 bg-slate-50/70">
+                          <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1.5">
+                            <span className="h-2 w-2 rounded-[2px] bg-amber-600 shrink-0" />
+                            {isHindi ? 'बकाया' : 'Outstanding'}
+                          </span>
+                          <span className="font-mono font-bold tabular-nums text-xs text-amber-700 block">
+                            {formatInrCompact(financeSummary.total_due_inr)}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
-                      <span>
-                        {isHindi ? 'रियलाइजेशन दर: ' : 'Realization Rate: '}
-                        <strong className="text-foreground font-mono">
-                          {financeSummary.realization_pct}%
-                        </strong>
-                      </span>
-                      <span className="text-emerald-700 font-semibold font-mono">
-                        Immutable Ledger
-                      </span>
+                    <div className="grid grid-cols-2 gap-2 text-center">
+                      <div className="p-1.5 rounded-[4px] bg-white border border-border/60">
+                        <span className="text-[10px] text-muted-foreground font-semibold block">
+                          {isHindi ? 'टारगेट' : 'Assessed'}
+                        </span>
+                        <span className="font-mono font-bold tabular-nums text-xs text-foreground">
+                          {formatInrCompact(financeSummary.total_gross_inr)}
+                        </span>
+                      </div>
+                      <div className="p-1.5 rounded-[4px] bg-white border border-border/60">
+                        <span className="text-[10px] text-muted-foreground font-semibold block">
+                          {isHindi ? 'चालान' : 'Invoices'}
+                        </span>
+                        <span className="font-mono font-bold tabular-nums text-xs text-foreground">
+                          {financeSummary.invoices_count}
+                        </span>
+                      </div>
                     </div>
                   </VFCard>
                 )}
 
-                {/* 5. EXAMINATIONS & RESULTS */}
+                {/* Examinations & Standings Rings */}
                 {examSummary !== undefined && (
                   <VFCard
                     title={
@@ -941,129 +1006,50 @@ function StatisticsPage() {
                         </VFButton>
                       </Link>
                     }
-                    className="bg-slate-50 border-border/90 hover:border-amber-500/40 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
+                    className="bg-slate-50 border-border/90 flex flex-col"
+                    bodyClassName="p-2 flex-1 flex flex-col justify-between space-y-2"
                   >
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
+                    <div className="grid grid-cols-2 gap-2 bg-white rounded-[4px] border border-border/60 p-2 flex-1 items-center justify-items-center">
+                      <div className="flex flex-col items-center gap-1">
+                        <ProgressRing
+                          value={examSummary.pass_rate_pct}
+                          color="#059669"
+                          size={72}
+                          strokeWidth={7}
+                        />
+                        <span className="text-[11px] font-semibold text-foreground">
                           {isHindi ? 'पास दर' : 'Pass Rate'}
                         </span>
-                        <span className="font-mono font-extrabold text-amber-700 text-sm">
-                          {stats?.board_pass_rate ?? `${examSummary.pass_rate_pct.toFixed(1)}%`}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          {examSummary.total_marks_logged} entries
+                      </div>
+                      <div className="flex flex-col items-center gap-1">
+                        <ProgressRing
+                          value={examSummary.distinction_pct}
+                          color="#d97706"
+                          size={72}
+                          strokeWidth={7}
+                        />
+                        <span className="text-[11px] font-semibold text-foreground">
+                          {isHindi ? 'डिस्टिंक्शन' : 'Honors ≥75%'}
                         </span>
                       </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'डिस्टिंक्शन' : 'Honors'}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-center">
+                      <div className="p-1.5 rounded-[4px] bg-white border border-border/60">
+                        <span className="text-[10px] text-muted-foreground font-semibold block">
+                          {isHindi ? 'मूल्यांकित अंक' : 'Marks Logged'}
                         </span>
-                        <span className="font-mono font-extrabold text-foreground text-sm">
-                          {examSummary.distinction_pct}%
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          {examSummary.distinction_count} scores &ge;75%
+                        <span className="font-mono font-bold tabular-nums text-xs text-foreground">
+                          {examSummary.total_marks_logged}
                         </span>
                       </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'रैंकर्स' : 'Top 90%+'}
+                      <div className="p-1.5 rounded-[4px] bg-white border border-border/60">
+                        <span className="text-[10px] text-muted-foreground font-semibold block">
+                          {isHindi ? 'रैंकर्स (90%+)' : 'Top 90%+'}
                         </span>
-                        <span className="font-mono font-extrabold text-emerald-700 text-sm">
+                        <span className="font-mono font-bold tabular-nums text-xs text-emerald-700">
                           {examSummary.topper_count}
                         </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          A1 Distinction
-                        </span>
                       </div>
-                    </div>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
-                      <span>
-                        {isHindi ? 'मूल्यांकित अंक: ' : 'Marks Evaluated: '}
-                        <strong className="text-foreground font-mono">
-                          {examSummary.total_marks_logged}
-                        </strong>
-                      </span>
-                      <span className="text-amber-700 font-semibold font-mono">
-                        Live Exam Ledger
-                      </span>
-                    </div>
-                  </VFCard>
-                )}
-
-                {/* 6. ACADEMIC OPERATIONS */}
-                {academicsSummary !== undefined && (
-                  <VFCard
-                    title={
-                      <div className="flex items-center gap-2">
-                        <School className="h-4 w-4 text-cyan-700" />
-                        <span className="font-bold text-foreground">
-                          {isHindi ? 'एकेडमिक ऑपरेशन्स' : 'Academics & Operations'}
-                        </span>
-                      </div>
-                    }
-                    actions={
-                      <Link to="/academics">
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          className="h-8 px-2.5 text-xs font-semibold rounded-[4px] gap-1"
-                        >
-                          <span>{isHindi ? 'क्लासेज' : 'Academics'}</span>
-                          <ArrowUpRight className="h-3 w-3" />
-                        </VFButton>
-                      </Link>
-                    }
-                    className="bg-slate-50 border-border/90 hover:border-cyan-500/40 transition-colors"
-                    bodyClassName="p-3.5 space-y-3"
-                  >
-                    <div
-                      className={`grid ${stats?.total_staff !== undefined ? 'grid-cols-3' : 'grid-cols-2'} gap-2 text-center`}
-                    >
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'सेक्शन्स' : 'Classes'}
-                        </span>
-                        <span className="font-mono font-extrabold text-cyan-700 text-sm">
-                          {academicsSummary.classes_count}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          {academicsSummary.sections_count} Sections
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                          {isHindi ? 'पेसिंग' : 'Syllabus'}
-                        </span>
-                        <span className="font-mono font-extrabold text-emerald-700 text-sm">
-                          {academicsSummary.syllabus_avg_pct}%
-                        </span>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
-                          Lesson Plans
-                        </span>
-                      </div>
-                      {stats?.total_staff !== undefined && (
-                        <div className="p-2 rounded-[4px] bg-white border border-border/60">
-                          <span className="text-[10px] text-muted-foreground uppercase font-bold block">
-                            {isHindi ? 'फैकल्टी' : 'Faculty'}
-                          </span>
-                          <span className="font-mono font-extrabold text-foreground text-sm">
-                            {stats.total_staff}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground block font-mono">
-                            {stats.teacher_student_ratio ?? '—'}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50 text-muted-foreground">
-                      <span>
-                        {isHindi ? 'पाठ्यक्रम स्थिति: ' : 'Curriculum Status: '}
-                        <strong className="text-foreground font-mono">Active Session</strong>
-                      </span>
-                      <span className="text-cyan-700 font-semibold font-mono">Live ORM Sync</span>
                     </div>
                   </VFCard>
                 )}

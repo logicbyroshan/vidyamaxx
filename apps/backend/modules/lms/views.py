@@ -291,6 +291,7 @@ class LearningResourceDetailView(APIView):
             raise Http404("This note has no stored PDF.")
         response = HttpResponse(bytes(resource.pdf_bytes), content_type="application/pdf")
         response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
         response["Content-Disposition"] = "attachment"
         return response
 

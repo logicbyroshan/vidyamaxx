@@ -179,7 +179,7 @@ export function VFTabs({
 
         {/* Tab Content (only rendered when active tab actually supplies content) */}
         {activeItem && activeItem.content !== null && activeItem.content !== undefined && (
-          <div className={cn("p-3 w-full min-w-0 flex-1", panelClassName)} role="tabpanel">
+          <div className={cn("p-2 w-full min-w-0 flex-1", panelClassName)} role="tabpanel">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeId}
@@ -187,7 +187,7 @@ export function VFTabs({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -3 }}
                 transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-3 w-full"
+                className="space-y-2 w-full"
               >
                 {activeItem.content}
               </motion.div>

@@ -1,8 +1,8 @@
 import * as React from 'react';
+import { useOptionalViewParam } from '../lib/useOptionalViewParam';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
-import JSZip from 'jszip';
 import {
   VFBadge,
   VFButton,
@@ -148,9 +148,22 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const queryClient = useQueryClient();
 
   const membership = useGlobalStore((s) => s.activeMembership);
-  const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || membership?.school_name || 'VidyaFloww School';
+  const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || membership?.school_name || 'AdarshFlow School';
 
-  const [tab, setTab] = React.useState<'issued' | 'studio' | 'bulk'>('issued');
+  const { view: urlView, setView: pushUrlView } = useOptionalViewParam();
+  const urlTab: 'issued' | 'studio' | 'bulk' =
+    urlView === 'issued' || urlView === 'studio' || urlView === 'bulk' ? urlView : 'issued';
+  const [tab, setTabState] = React.useState<'issued' | 'studio' | 'bulk'>(urlTab);
+  React.useEffect(() => {
+    setTabState(urlTab);
+  }, [urlTab]);
+  const setTab = React.useCallback(
+    (next: 'issued' | 'studio' | 'bulk') => {
+      setTabState(next);
+      pushUrlView('/certificates', next);
+    },
+    [pushUrlView]
+  );
   const [search, setSearch] = React.useState('');
   const [typeFilter, setTypeFilter] = React.useState('ALL');
 
@@ -416,6 +429,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     if (rows.length === 0) return;
     setZipBusy(true);
     try {
+      const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
       for (const cert of rows.slice(0, 60)) {
         const dataUrl = await renderCertificateToPngDataUrl(
@@ -463,12 +477,14 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const downloadSampleCsv = () => {
     const csv = 'name,code,class\nAarav Sharma,ADM-2026-101,Class 10-A\nPriya Verma,ADM-2026-102,Class 10-A\n';
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const dl = document.createElement('a');
-    dl.href = URL.createObjectURL(blob);
+    dl.href = url;
     dl.download = 'certificate_recipients_sample.csv';
     document.body.appendChild(dl);
     dl.click();
     document.body.removeChild(dl);
+    URL.revokeObjectURL(url);
   };
 
   const filteredIssued = React.useMemo(() => {

@@ -29,7 +29,7 @@ type Message = { id: string; from_family: boolean; body: string; created_at: str
 const BASE_PATH = '/api/v1/messages/';
 const INBOX_ALLOWED_ROLES = new Set<string>([ROLES.PARENT, ROLES.STUDENT, ROLES.SCHOOL_ADMIN]);
 
-export default function Messages() {
+export default function Messages({ embedded = false }: { embedded?: boolean } = {}) {
   const member = useGlobalStore((s) => s.activeMembership);
   const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
@@ -44,6 +44,7 @@ export default function Messages() {
       scope={scope}
       userType={member.user_type}
       effectiveRoles={effectiveRoles}
+      embedded={embedded}
     />
   );
 }
@@ -52,10 +53,12 @@ function MessagesWorkspace({
   scope,
   userType,
   effectiveRoles,
+  embedded = false,
 }: {
   scope: string;
   userType: string;
   effectiveRoles: Role[];
+  embedded?: boolean;
 }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
@@ -70,8 +73,8 @@ function MessagesWorkspace({
 
   const resolvedTab = canUseInbox ? activeTab : 'preferences';
 
-  return (
-    <VFPageContainer className="overflow-hidden">
+  const content = (
+    <div className="flex flex-col flex-1 min-h-0 gap-2 overflow-hidden">
       <VFPageToolbar>
         <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
           {canUseInbox && (
@@ -135,8 +138,10 @@ function MessagesWorkspace({
           </div>
         )}
       </div>
-    </VFPageContainer>
+    </div>
   );
+
+  return embedded ? content : <VFPageContainer className="overflow-hidden">{content}</VFPageContainer>;
 }
 
 function Inbox({

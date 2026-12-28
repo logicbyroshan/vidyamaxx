@@ -18,6 +18,7 @@ import {
   Check,
   Settings2,
 } from 'lucide-react';
+import { isHttpsUrl } from '@vidyafloww/utils';
 import { useTranslation } from '../../hooks/useTranslation';
 
 export interface DiagramAsset {
@@ -415,6 +416,9 @@ export function DiagramLibraryDrawer({
         const endpoint = customApiUrl.includes('{q}')
           ? customApiUrl.replace('{q}', encodeURIComponent(q))
           : `${customApiUrl}${customApiUrl.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}`;
+        if (!isHttpsUrl(endpoint)) {
+          throw new Error('Custom diagram API URL must use HTTPS.');
+        }
         const res = await fetch(endpoint);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();

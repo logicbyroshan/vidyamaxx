@@ -58,6 +58,7 @@ interface AccessDelegationDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   defaultFilter?: 'all' | 'SCHOOL_EXECUTIVE' | 'TEACHER';
+  initialTargetEmail?: string;
   onSaved?: () => void;
 }
 
@@ -65,6 +66,7 @@ export function AccessDelegationDrawer({
   isOpen,
   onClose,
   defaultFilter = 'all',
+  initialTargetEmail,
   onSaved,
 }: AccessDelegationDrawerProps) {
   const { lang } = useTranslation();
@@ -106,6 +108,12 @@ export function AccessDelegationDrawer({
       setAssignableClasses(Array.isArray(data.assignable_classes) ? data.assignable_classes : []);
 
       setSelectedId((prev) => {
+        if (initialTargetEmail) {
+          const matchedByEmail = rows.find(
+            (r) => r.email && r.email.toLowerCase() === initialTargetEmail.toLowerCase()
+          );
+          if (matchedByEmail) return matchedByEmail.membership_id;
+        }
         if (prev && rows.some((r) => r.membership_id === prev)) return prev;
         const preferred =
           defaultFilter !== 'all'
@@ -121,7 +129,7 @@ export function AccessDelegationDrawer({
     } finally {
       setLoading(false);
     }
-  }, [defaultFilter, addNotification]);
+  }, [defaultFilter, initialTargetEmail, addNotification]);
 
   React.useEffect(() => {
     if (isOpen) {

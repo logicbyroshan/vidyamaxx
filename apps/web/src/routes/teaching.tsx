@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
@@ -82,7 +82,7 @@ function generateJitsiUrl(title: string, classLabel: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 32) || 'Session';
   const rand = Math.random().toString(36).slice(2, 7);
-  return `https://meet.jit.si/VidyaFloww-${slug}-${rand}`;
+  return `https://meet.jit.si/AdarshFlow-${slug}-${rand}`;
 }
 
 function getEmbeddableJitsiUrl(url: string, displayName: string): string | null {
@@ -133,13 +133,35 @@ function formatClassDisplay(raw?: string): string {
 function TeachingPage() {
   const { t, lang } = useTranslation();
   const { addNotification, currentUser } = useGlobalStore();
+  const location = useLocation();
+  const navigate = useNavigate();
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – VidyaFloww';
+    document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – AdarshFlow';
   }, [isHindi]);
 
-  const [activeTab, setActiveTab] = React.useState<'planner' | 'diary' | 'notes' | 'live'>('planner');
+  const urlTab = React.useMemo<'planner' | 'diary' | 'notes' | 'live'>(() => {
+    try {
+      const v = new URLSearchParams(location.searchStr || '').get('view');
+      if (v === 'planner' || v === 'diary' || v === 'notes' || v === 'live') return v;
+    } catch {
+      // ignore malformed query string
+    }
+    return 'planner';
+  }, [location.searchStr]);
+
+  const [activeTab, setActiveTabState] = React.useState<'planner' | 'diary' | 'notes' | 'live'>(urlTab);
+  React.useEffect(() => {
+    setActiveTabState(urlTab);
+  }, [urlTab]);
+  const setActiveTab = React.useCallback(
+    (next: 'planner' | 'diary' | 'notes' | 'live') => {
+      setActiveTabState(next);
+      navigate({ to: '/teaching', search: { view: next } as never });
+    },
+    [navigate]
+  );
   const [isNewNoteOpen, setIsNewNoteOpen] = React.useState(false);
   const [plans, setPlans] = React.useState<LessonPlanItem[]>([]);
   const [diaryEntries, setDiaryEntries] = React.useState<DiaryEntryItem[]>([]);
