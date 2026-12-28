@@ -222,7 +222,7 @@ function ProfessionalAuthPage() {
       {/* Dusk Campus Background Image + Dark Vignette Overlay */}
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-[1.02] pointer-events-none"
-        style={{ backgroundImage: "url('/login-bg.jpg')" }}
+        style={{ backgroundImage: "url('/login-bg-adarshflow.jpg')" }}
         aria-hidden="true"
       />
       <div
