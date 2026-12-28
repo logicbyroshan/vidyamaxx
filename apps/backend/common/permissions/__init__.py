@@ -189,7 +189,9 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
         branch_id=branch.id if branch else None,
     )
     if school:
-        _enforce_school_ip_whitelist(request, school, effective)
+        enforce_school_ip_whitelist(
+            school=school, roles=effective, user=user, ip_address=get_client_ip(request)
+        )
         from core.organizations.entitlements import enforce_school_module
 
         enforce_school_module(request, school)
@@ -198,7 +200,7 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
     return getattr(request, "membership", None)
 
 
-def _enforce_school_ip_whitelist(request, school, roles: set[str]) -> None:
+def enforce_school_ip_whitelist(*, school, roles: set[str], user, ip_address: Optional[str]) -> None:
     """Enforce SecurityPolicy.ip_whitelist_cidrs when configured (never locks out PLATFORM_ADMIN)."""
     import ipaddress
     from core.users.models import UserType
@@ -216,7 +218,7 @@ def _enforce_school_ip_whitelist(request, school, roles: set[str]) -> None:
     if not clean_cidrs:
         return
 
-    raw_ip = (get_client_ip(request) or "").strip()
+    raw_ip = (ip_address or "").strip()
     try:
         client_ip = ipaddress.ip_address(raw_ip)
     except ValueError:
@@ -234,8 +236,8 @@ def _enforce_school_ip_whitelist(request, school, roles: set[str]) -> None:
     if not allowed:
         record_audit_event(
             school_id=school.id,
-            actor_user_id=getattr(getattr(request, "user", None), "id", None),
-            actor_name=getattr(getattr(request, "user", None), "full_name", "") or "",
+            actor_user_id=user.id,
+            actor_name=user.full_name,
             actor_role_label=",".join(sorted(roles)) or "Unknown",
             category="Security",
             action="IP_WHITELIST_BLOCKED",

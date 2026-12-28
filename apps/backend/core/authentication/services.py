@@ -17,12 +17,13 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from common.exceptions import VidyaFlowError
+from common.permissions import enforce_school_ip_whitelist
 from common.utils import generate_numeric_otp, hash_value
 from common.validators import normalize_indian_phone
 from core.accounts.models import User
 from core.organizations.models import School
 from core.sessions.models import DeviceSession
-from core.users.models import Membership
+from core.users.models import Membership, UserType
 from platform_services.audit.services import record_audit_event
 
 
@@ -99,6 +100,20 @@ def login_user(*, identifier: str, password: str, device_info: Optional[dict] = 
         .order_by("created_at")
     )
     primary_membership = memberships[0] if memberships else None
+    if primary_membership and primary_membership.school_id:
+        roles = {primary_membership.user_type}
+        same_tenant = [m for m in memberships if m.tenant_id == primary_membership.tenant_id]
+        has_school_admin = any(
+            m.school_id == primary_membership.school_id and m.user_type == UserType.SCHOOL_ADMIN
+            for m in same_tenant
+        )
+        if has_school_admin and any(
+            m.school_id is None and m.user_type == UserType.PLATFORM_ADMIN for m in same_tenant
+        ):
+            roles.add(UserType.PLATFORM_ADMIN)
+        enforce_school_ip_whitelist(
+            school=primary_membership.school, roles=roles, user=user, ip_address=ip_address
+        )
 
     session_id = uuid.uuid4()
     tokens = _build_token_pair(user, primary_membership, session_id)

@@ -178,6 +178,32 @@ def test_generated_account_identifiers_support_sign_in_without_contact_details(a
 
 
 @pytest.mark.django_db
+def test_login_applies_school_network_policy_before_issuing_session(api_client, saas_ecosystem):
+    from secrets import token_urlsafe
+    from core.permissions.models import SecurityPolicy
+    from core.sessions.models import DeviceSession
+
+    school = saas_ecosystem["school_a"]
+    user = saas_ecosystem["school_admin_a"]
+    test_password = token_urlsafe(24)
+    user.set_password(test_password)
+    user.save(update_fields=["password"])
+    SecurityPolicy.objects.update_or_create(
+        school=school, defaults={"ip_whitelist_cidrs": ["192.0.2.0/24"]}
+    )
+    payload = {"identifier": user.erp_id, "password": test_password}
+
+    denied = api_client.post("/api/v1/auth/login/", payload, format="json", REMOTE_ADDR="198.51.100.1")
+    assert denied.status_code == 403
+    assert denied.json()["code"] == "IP_NOT_ALLOWED"
+    assert not DeviceSession.objects.filter(user=user).exists()
+
+    allowed = api_client.post("/api/v1/auth/login/", payload, format="json", REMOTE_ADDR="192.0.2.1")
+    assert allowed.status_code == 200
+    assert DeviceSession.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
 def test_cross_school_isolation_and_multi_school_membership(api_client, saas_ecosystem):
     # Admin A logs in
     tok_a = api_client.post(
