@@ -120,11 +120,13 @@ export function ExamsOverviewView({
   isLoading,
   onNavigateView,
   onOpenReportCards,
+  canConfigure = true,
 }: {
   cycles: ExamCycleSummary[];
   isLoading?: boolean;
   onNavigateView: (view: ExamView) => void;
-  onOpenReportCards: () => void;
+  onOpenReportCards?: () => void;
+  canConfigure?: boolean;
 }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
@@ -177,9 +179,11 @@ export function ExamsOverviewView({
                   </button>
                 ))}
               </div>
-              <VFButton size="sm" onClick={() => onNavigateView('config')}>
-                {hi ? 'कॉन्फ़िग खोलें' : 'Configure'}
-              </VFButton>
+              {canConfigure && (
+                <VFButton size="sm" onClick={() => onNavigateView('config')}>
+                  {hi ? 'कॉन्फ़िग खोलें' : 'Configure'}
+                </VFButton>
+              )}
             </div>
           }
           bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
@@ -190,8 +194,20 @@ export function ExamsOverviewView({
                 compact
                 icon={<Calendar className="h-5 w-5" />}
                 title={hi ? 'कोई परीक्षा चक्र नहीं मिला' : 'No examination cycles'}
-                description={hi ? 'नई परीक्षा बनाने के लिए Exam Config खोलें।' : 'Create your first exam cycle in Exam Config to start scheduling and marks entry.'}
-                primaryAction={{ label: hi ? 'परीक्षा कॉन्फ़िग' : 'Open Exam Config', onClick: () => onNavigateView('config') }}
+                description={
+                  canConfigure
+                    ? hi
+                      ? 'नई परीक्षा बनाने के लिए Exam Config खोलें।'
+                      : 'Create your first exam cycle in Exam Config to start scheduling and marks entry.'
+                    : hi
+                      ? 'अभी कोई सक्रिय परीक्षा चक्र उपलब्ध नहीं है।'
+                      : 'No examination cycles are available yet.'
+                }
+                primaryAction={
+                  canConfigure
+                    ? { label: hi ? 'परीक्षा कॉन्फ़िग' : 'Open Exam Config', onClick: () => onNavigateView('config') }
+                    : undefined
+                }
               />
             </div>
           ) : (
@@ -231,12 +247,12 @@ export function ExamsOverviewView({
         <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
           <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'परीक्षा कार्यप्रवाह' : 'Evaluation Workflow'} bodyClassName="p-2 space-y-2 overflow-y-auto no-scrollbar">
             {[
-              { step: '1', label: hi ? 'परीक्षा चक्र बनाएँ' : 'Exam Configuration', view: 'config' as ExamView, badge: `${total}` },
+              ...(canConfigure ? [{ step: '1', label: hi ? 'परीक्षा चक्र बनाएँ' : 'Exam Configuration', view: 'config' as ExamView, badge: `${total}` }] : []),
               { step: '2', label: hi ? 'परीक्षा समय-सारणी' : 'Exam Timetable', view: 'timetable' as ExamView, badge: hi ? 'शेड्यूल' : 'Schedule' },
               { step: '3', label: hi ? 'अंक प्रविष्टि' : 'Marks Entry', view: 'marks' as ExamView, badge: `${openCount} ${hi ? 'खुली' : 'open'}` },
-              { step: '4', label: hi ? 'ग्रेडिंग नियम' : 'Grading Scale', view: 'grading' as ExamView, badge: 'A1–E' },
+              ...(canConfigure ? [{ step: '4', label: hi ? 'ग्रेडिंग नियम' : 'Grading Scale', view: 'grading' as ExamView, badge: 'A1–E' }] : []),
               { step: '5', label: hi ? 'परिणाम विश्लेषण' : 'Result Analytics', view: 'analytics' as ExamView, badge: hi ? 'लाइव' : 'Live' },
-            ].map((item) => (
+            ].map((item, idx) => (
               <button
                 key={item.step}
                 type="button"
@@ -245,7 +261,7 @@ export function ExamsOverviewView({
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <span className="h-5 w-5 rounded-[3px] bg-primary text-white font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0">
-                    {item.step}
+                    {idx + 1}
                   </span>
                   <span className="text-xs font-bold text-slate-950 truncate">{item.label}</span>
                 </span>
@@ -297,10 +313,12 @@ export function ExamsOverviewView({
               <span>{hi ? 'समय-सारणी' : 'Timetable'}</span>
               <Calendar className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={onOpenReportCards}>
-              <span>{hi ? 'रिपोर्ट कार्ड' : 'Report Cards'}</span>
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-            </VFButton>
+            {onOpenReportCards && (
+              <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={onOpenReportCards}>
+                <span>{hi ? 'रिपोर्ट कार्ड' : 'Report Cards'}</span>
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+              </VFButton>
+            )}
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('analytics')}>
               <span>{hi ? 'विश्लेषण' : 'Analytics'}</span>
               <BarChart3 className="h-3.5 w-3.5" />

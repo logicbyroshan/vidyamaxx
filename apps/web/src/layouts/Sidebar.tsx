@@ -4,18 +4,21 @@ import { cn, VFAvatar } from '@vidyafloww/ui';
 import {
   ArrowUpRight,
   BarChart3,
+  BedDouble,
   Bell,
   UserPlus,
   PhoneCall,
   Wallet,
   ClipboardCheck,
   Megaphone,
+  MessageSquare,
   Award,
   Plug,
   Banknote,
   ListPlus,
   BookOpen,
   Building2,
+  Bus,
   CalendarRange,
   CalendarOff,
   ChevronDown,
@@ -36,10 +39,12 @@ import {
   MessageSquareWarning,
   Receipt,
   RotateCcw,
+  Scale,
   School,
   ScrollText,
   Settings,
   Shield,
+  ShoppingBag,
   SlidersHorizontal,
   UserCheck,
   Users,
@@ -48,16 +53,13 @@ import {
 import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { TranslationKey } from '../lib/i18n';
-import { mergedModuleForView } from '../lib/mergedModuleViews';
 import {
   ROLES,
-  canAccessRouteForRoles,
+  type Role,
   formatEffectiveRoleLabels,
 } from '@vidyafloww/constants';
-import {
-  ALWAYS_ENABLED_MODULE_IDS,
-  useSchoolDisabledModules,
-} from '../lib/schoolModules';
+import { useSchoolDisabledModules } from '../lib/schoolModules';
+import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
 
 interface NavSubItem {
   id: string;
@@ -67,6 +69,7 @@ interface NavSubItem {
   search?: Record<string, string>;
   icon: LucideIcon;
   moduleId?: string;
+  roles?: Role[];
 }
 
 interface NavItem {
@@ -83,6 +86,29 @@ interface NavGroup {
   items: NavItem[];
 }
 
+const DEFAULT_ROUTE_VIEW: Record<string, string> = {
+  '/attendance': 'overview',
+  '/finance': 'overview',
+  '/examinations': 'overview',
+  '/admissions': 'overview',
+  '/hostel': 'overview',
+  '/transport': 'overview',
+  '/library': 'overview',
+  '/timetable': 'overview',
+  '/teaching': 'planner',
+  '/homework': 'give',
+  '/accounting': 'journal',
+  '/purchasing': 'purchase-orders',
+  '/operations': 'visitors',
+  '/certificates': 'issued',
+};
+
+const FAMILY_ROLES: Role[] = [ROLES.STUDENT, ROLES.PARENT];
+const STAFF_EDIT_ROLES: Role[] = [ROLES.SCHOOL_ADMIN, ROLES.SCHOOL_EXECUTIVE, ROLES.TEACHER];
+const ADMIN_EXEC_ROLES: Role[] = [ROLES.SCHOOL_ADMIN, ROLES.SCHOOL_EXECUTIVE];
+const ADMIN_ONLY_ROLES: Role[] = [ROLES.SCHOOL_ADMIN];
+const TEACHER_FAMILY_ROLES: Role[] = [ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT];
+
 export const NAVIGATION_GROUPS: NavGroup[] = [
   {
     id: 'primary',
@@ -91,24 +117,9 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'core',
-    labelKey: 'navGroup.core',
+    id: 'studentsAdmissions',
+    labelKey: 'navGroup.studentsAdmissions',
     items: [
-      {
-        id: 'attendance',
-        labelKey: 'nav.attendance',
-        route: '/attendance',
-        icon: CalendarCheck,
-        children: [
-          { id: 'att-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/attendance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'attendance' },
-          { id: 'att-students', labelEn: 'Students', labelHi: 'छात्र', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance' },
-          { id: 'att-staff', labelEn: 'Staff', labelHi: 'स्टाफ', route: '/attendance', search: { view: 'staff' }, icon: Users, moduleId: 'attendance' },
-          { id: 'att-student-leave', labelEn: 'Student Leave', labelHi: 'छात्र अवकाश', route: '/attendance', search: { view: 'student-leave' }, icon: CalendarOff, moduleId: 'attendance' },
-          { id: 'att-staff-leave', labelEn: 'Staff Leave', labelHi: 'स्टाफ अवकाश', route: '/attendance', search: { view: 'staff-leave' }, icon: CalendarOff, moduleId: 'leave' },
-          { id: 'att-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/attendance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'attendance' },
-          { id: 'att-notifications', labelEn: 'Parent Alerts', labelHi: 'सूचनाएँ', route: '/attendance', search: { view: 'notifications' }, icon: Bell, moduleId: 'attendance' },
-        ],
-      },
       {
         id: 'students',
         labelKey: 'nav.students',
@@ -118,64 +129,10 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'stu-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/students', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'students' },
           { id: 'stu-profile', labelEn: 'Profiles', labelHi: 'प्रोफ़ाइल', route: '/students', icon: GraduationCap, moduleId: 'students' },
           { id: 'stu-id-cards', labelEn: 'ID Cards', labelHi: 'पहचान पत्र', route: '/students', search: { view: 'id-cards' }, icon: IdCard, moduleId: 'id-cards' },
-          { id: 'stu-classes', labelEn: 'Classes', labelHi: 'कक्षाएँ', route: '/students', search: { view: 'classes' }, icon: Layers, moduleId: 'students' },
-          { id: 'stu-promotion', labelEn: 'Promotion', labelHi: 'पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students' },
-          { id: 'stu-transfer', labelEn: 'Transfer', labelHi: 'स्थानांतरण', route: '/students', search: { view: 'transfer' }, icon: UserX, moduleId: 'students' },
-          { id: 'stu-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/students', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'students' },
-        ],
-      },
-      {
-        id: 'teachers',
-        labelKey: 'nav.teachers',
-        route: '/teachers',
-        icon: Users,
-        children: [
-          { id: 'stf-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/teachers', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'teachers' },
-          { id: 'stf-registration', labelEn: 'Registration', labelHi: 'पंजीकरण', route: '/teachers', icon: UserPlus, moduleId: 'teachers' },
-          { id: 'stf-salary', labelEn: 'Staff Salary', labelHi: 'वेतन', route: '/teachers', search: { view: 'payroll' }, icon: Banknote, moduleId: 'payroll' },
-          { id: 'stf-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/teachers', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'teachers' },
-          { id: 'stf-roles', labelEn: 'Role Access', labelHi: 'भूमिकाएँ', route: '/teachers', search: { view: 'roles' }, icon: Shield, moduleId: 'teachers' },
-        ],
-      },
-      {
-        id: 'timetable',
-        labelKey: 'nav.timetable',
-        route: '/timetable',
-        icon: Calendar,
-        children: [
-          { id: 'tt-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/timetable', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'timetable' },
-          { id: 'tt-session', labelEn: 'Academic Year', labelHi: 'शैक्षणिक वर्ष', route: '/timetable', search: { view: 'session' }, icon: Clock, moduleId: 'timetable' },
-          { id: 'tt-calendar', labelEn: 'Yearly Calendar', labelHi: 'वार्षिक कैलेंडर', route: '/timetable', search: { view: 'calendar' }, icon: CalendarDays, moduleId: 'calendar' },
-          { id: 'tt-academics', labelEn: 'Syllabus', labelHi: 'पाठ्यक्रम', route: '/timetable', search: { view: 'academics' }, icon: School, moduleId: 'academics' },
-          { id: 'tt-subjects', labelEn: 'Class Subjects', labelHi: 'कक्षा विषय', route: '/timetable', search: { view: 'subjects' }, icon: BookOpen, moduleId: 'timetable' },
-          { id: 'tt-teachers', labelEn: 'Teacher Map', labelHi: 'शिक्षक मैप', route: '/timetable', search: { view: 'teachers' }, icon: UserCheck, moduleId: 'timetable' },
-          { id: 'tt-load', labelEn: 'Teacher Load', labelHi: 'शिक्षक भार', route: '/timetable', search: { view: 'load' }, icon: Users, moduleId: 'timetable' },
-          { id: 'tt-grid', labelEn: 'Class Grid', labelHi: 'कक्षा ग्रिड', route: '/timetable', search: { view: 'grid' }, icon: Calendar, moduleId: 'timetable' },
-          { id: 'tt-auto', labelEn: 'Auto Build', labelHi: 'ऑटो बिल्ड', route: '/timetable', search: { view: 'auto-build' }, icon: CalendarRange, moduleId: 'scheduler' },
-          { id: 'tt-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/timetable', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'timetable' },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'assessments',
-    labelKey: 'navGroup.assessments',
-    items: [
-      {
-        id: 'examinations',
-        labelKey: 'nav.examinations',
-        route: '/examinations',
-        icon: ClipboardCheck,
-        children: [
-          { id: 'exm-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/examinations', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'examinations' },
-          { id: 'exm-config', labelEn: 'Exam Config', labelHi: 'परीक्षा कॉन्फ़िग', route: '/examinations', search: { view: 'config' }, icon: SlidersHorizontal, moduleId: 'examinations' },
-          { id: 'exm-timetable', labelEn: 'Timetable', labelHi: 'समय-सारणी', route: '/examinations', search: { view: 'timetable' }, icon: Calendar, moduleId: 'examinations' },
-          { id: 'exm-marks', labelEn: 'Marks Entry', labelHi: 'अंक प्रविष्टि', route: '/examinations', search: { view: 'marks' }, icon: ListChecks, moduleId: 'examinations' },
-          { id: 'exm-grading', labelEn: 'Grading', labelHi: 'ग्रेडिंग', route: '/examinations', search: { view: 'grading' }, icon: Award, moduleId: 'examinations' },
-          { id: 'exm-report-cards', labelEn: 'Report Cards', labelHi: 'रिपोर्ट कार्ड', route: '/examinations', search: { view: 'report-cards' }, icon: ClipboardList, moduleId: 'report-cards' },
-          { id: 'exm-analytics', labelEn: 'Analytics', labelHi: 'परिणाम विश्लेषण', route: '/examinations', search: { view: 'analytics' }, icon: BarChart3, moduleId: 'examinations' },
-          { id: 'exm-promotion', labelEn: 'Promotion', labelHi: 'पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students' },
-          { id: 'exm-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/examinations', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'examinations' },
+          { id: 'stu-classes', labelEn: 'Classes', labelHi: 'कक्षाएँ', route: '/students', search: { view: 'classes' }, icon: Layers, moduleId: 'students', roles: ADMIN_EXEC_ROLES },
+          { id: 'stu-promotion', labelEn: 'Promotion', labelHi: 'पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students', roles: ADMIN_EXEC_ROLES },
+          { id: 'stu-transfer', labelEn: 'Transfer', labelHi: 'स्थानांतरण', route: '/students', search: { view: 'transfer' }, icon: UserX, moduleId: 'students', roles: ADMIN_EXEC_ROLES },
+          { id: 'stu-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/students', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'students', roles: ADMIN_EXEC_ROLES },
         ],
       },
       {
@@ -192,11 +149,124 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'adm-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/admissions', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'admissions' },
         ],
       },
+      { id: 'alumni', labelKey: 'nav.alumni', route: '/alumni', icon: GraduationCap },
     ],
   },
   {
-    id: 'finance',
-    labelKey: 'navGroup.finance',
+    id: 'attendance',
+    labelKey: 'navGroup.attendance',
+    items: [
+      {
+        id: 'attendance',
+        labelKey: 'nav.attendance',
+        route: '/attendance',
+        icon: CalendarCheck,
+        children: [
+          { id: 'att-family', labelEn: 'My Attendance', labelHi: 'मेरी उपस्थिति', route: '/attendance', search: { view: 'family' }, icon: UserCheck, moduleId: 'attendance', roles: FAMILY_ROLES },
+          { id: 'att-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/attendance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
+          { id: 'att-students', labelEn: 'Students', labelHi: 'छात्र', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
+          { id: 'att-staff', labelEn: 'Staff', labelHi: 'स्टाफ', route: '/attendance', search: { view: 'staff' }, icon: Users, moduleId: 'attendance', roles: ADMIN_EXEC_ROLES },
+          { id: 'att-student-leave', labelEn: 'Student Leave', labelHi: 'छात्र अवकाश', route: '/attendance', search: { view: 'student-leave' }, icon: CalendarOff, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
+          { id: 'att-staff-leave', labelEn: 'Staff Leave', labelHi: 'स्टाफ अवकाश', route: '/attendance', search: { view: 'staff-leave' }, icon: CalendarOff, moduleId: 'leave', roles: STAFF_EDIT_ROLES },
+          { id: 'att-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/attendance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'attendance', roles: ADMIN_EXEC_ROLES },
+          { id: 'att-notifications', labelEn: 'Parent Alerts', labelHi: 'सूचनाएँ', route: '/attendance', search: { view: 'notifications' }, icon: Bell, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'timetableAcademics',
+    labelKey: 'navGroup.timetableAcademics',
+    items: [
+      {
+        id: 'timetable',
+        labelKey: 'nav.timetable',
+        route: '/timetable',
+        icon: Calendar,
+        children: [
+          { id: 'tt-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/timetable', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'timetable', roles: ADMIN_EXEC_ROLES },
+          { id: 'tt-session', labelEn: 'Academic Year', labelHi: 'शैक्षणिक वर्ष', route: '/timetable', search: { view: 'session' }, icon: Clock, moduleId: 'timetable', roles: ADMIN_EXEC_ROLES },
+          { id: 'tt-calendar', labelEn: 'Yearly Calendar', labelHi: 'वार्षिक कैलेंडर', route: '/timetable', search: { view: 'calendar' }, icon: CalendarDays, moduleId: 'calendar' },
+          { id: 'tt-academics', labelEn: 'Syllabus', labelHi: 'पाठ्यक्रम', route: '/timetable', search: { view: 'academics' }, icon: School, moduleId: 'academics' },
+          { id: 'tt-subjects', labelEn: 'Class Subjects', labelHi: 'कक्षा विषय', route: '/timetable', search: { view: 'subjects' }, icon: BookOpen, moduleId: 'timetable', roles: ADMIN_EXEC_ROLES },
+          { id: 'tt-teachers', labelEn: 'Teacher Map', labelHi: 'शिक्षक मैप', route: '/timetable', search: { view: 'teachers' }, icon: UserCheck, moduleId: 'timetable', roles: ADMIN_EXEC_ROLES },
+          { id: 'tt-load', labelEn: 'Teacher Load', labelHi: 'शिक्षक भार', route: '/timetable', search: { view: 'load' }, icon: Users, moduleId: 'timetable', roles: ADMIN_EXEC_ROLES },
+          { id: 'tt-grid', labelEn: 'Class Grid', labelHi: 'कक्षा ग्रिड', route: '/timetable', search: { view: 'grid' }, icon: Calendar, moduleId: 'timetable', roles: ADMIN_EXEC_ROLES },
+          { id: 'tt-my', labelEn: 'My Timetable', labelHi: 'मेरी समय-सारणी', route: '/timetable', search: { view: 'grid' }, icon: Calendar, moduleId: 'timetable', roles: TEACHER_FAMILY_ROLES },
+          { id: 'tt-auto', labelEn: 'Auto Build', labelHi: 'ऑटो बिल्ड', route: '/timetable', search: { view: 'auto-build' }, icon: CalendarRange, moduleId: 'scheduler' },
+          { id: 'tt-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/timetable', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'timetable', roles: ADMIN_EXEC_ROLES },
+        ],
+      },
+      {
+        id: 'teaching',
+        labelKey: 'nav.teaching',
+        route: '/teaching',
+        icon: BookOpen,
+        children: [
+          { id: 'tch-planner', labelEn: 'Lesson Plans', labelHi: 'पाठ योजना', route: '/teaching', search: { view: 'planner' }, icon: BookOpen, moduleId: 'teaching' },
+          { id: 'tch-diary', labelEn: 'Class Diary', labelHi: 'कक्षा डायरी', route: '/teaching', search: { view: 'diary' }, icon: ClipboardList, moduleId: 'teaching' },
+          { id: 'tch-notes', labelEn: 'Study Material', labelHi: 'अध्ययन सामग्री', route: '/teaching', search: { view: 'notes' }, icon: Layers, moduleId: 'teaching' },
+          { id: 'tch-live', labelEn: 'Live Class', labelHi: 'लाइव क्लास', route: '/teaching', search: { view: 'live' }, icon: CalendarRange, moduleId: 'teaching' },
+        ],
+      },
+      {
+        id: 'homework',
+        labelKey: 'nav.homework',
+        route: '/homework',
+        icon: ClipboardList,
+        children: [
+          { id: 'hw-give', labelEn: 'Homework', labelHi: 'होमवर्क', route: '/homework', search: { view: 'give' }, icon: ClipboardList, moduleId: 'homework' },
+          { id: 'hw-review', labelEn: 'Submissions', labelHi: 'प्रस्तुतियाँ', route: '/homework', search: { view: 'review' }, icon: ClipboardCheck, moduleId: 'homework', roles: STAFF_EDIT_ROLES },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'assessments',
+    labelKey: 'navGroup.assessments',
+    items: [
+      {
+        id: 'examinations',
+        labelKey: 'nav.examinations',
+        route: '/examinations',
+        icon: ClipboardCheck,
+        children: [
+          { id: 'exm-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/examinations', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'examinations' },
+          { id: 'exm-config', labelEn: 'Exam Config', labelHi: 'परीक्षा कॉन्फ़िग', route: '/examinations', search: { view: 'config' }, icon: SlidersHorizontal, moduleId: 'examinations', roles: ADMIN_EXEC_ROLES },
+          { id: 'exm-timetable', labelEn: 'Timetable', labelHi: 'समय-सारणी', route: '/examinations', search: { view: 'timetable' }, icon: Calendar, moduleId: 'examinations' },
+          { id: 'exm-marks', labelEn: 'Marks Entry', labelHi: 'अंक प्रविष्टि', route: '/examinations', search: { view: 'marks' }, icon: ListChecks, moduleId: 'examinations', roles: STAFF_EDIT_ROLES },
+          { id: 'exm-grading', labelEn: 'Grading', labelHi: 'ग्रेडिंग', route: '/examinations', search: { view: 'grading' }, icon: Award, moduleId: 'examinations', roles: ADMIN_EXEC_ROLES },
+          { id: 'exm-report-cards', labelEn: 'Report Cards', labelHi: 'रिपोर्ट कार्ड', route: '/examinations', search: { view: 'report-cards' }, icon: ClipboardList, moduleId: 'report-cards' },
+          { id: 'exm-analytics', labelEn: 'Analytics', labelHi: 'परिणाम विश्लेषण', route: '/examinations', search: { view: 'analytics' }, icon: BarChart3, moduleId: 'examinations', roles: STAFF_EDIT_ROLES },
+          { id: 'exm-promotion', labelEn: 'Promotion', labelHi: 'पदोन्नति', route: '/students', search: { view: 'promotion' }, icon: ArrowUpRight, moduleId: 'students', roles: ADMIN_EXEC_ROLES },
+          { id: 'exm-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/examinations', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'examinations', roles: ADMIN_EXEC_ROLES },
+        ],
+      },
+      { id: 'online-exams', labelKey: 'nav.online-exams', route: '/online-exams', icon: ClipboardCheck },
+    ],
+  },
+  {
+    id: 'staffPayroll',
+    labelKey: 'navGroup.staffPayroll',
+    items: [
+      {
+        id: 'teachers',
+        labelKey: 'nav.teachers',
+        route: '/teachers',
+        icon: Users,
+        children: [
+          { id: 'stf-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/teachers', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'teachers' },
+          { id: 'stf-registration', labelEn: 'Registration', labelHi: 'पंजीकरण', route: '/teachers', icon: UserPlus, moduleId: 'teachers' },
+          { id: 'stf-salary', labelEn: 'Staff Salary', labelHi: 'वेतन', route: '/teachers', search: { view: 'payroll' }, icon: Banknote, moduleId: 'payroll' },
+          { id: 'stf-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/teachers', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'teachers' },
+          { id: 'stf-roles', labelEn: 'Role Access', labelHi: 'भूमिकाएँ', route: '/teachers', search: { view: 'roles' }, icon: Shield, moduleId: 'teachers', roles: ADMIN_ONLY_ROLES },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'feesAccounting',
+    labelKey: 'navGroup.feesAccounting',
     items: [
       {
         id: 'finance',
@@ -205,38 +275,91 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         icon: Wallet,
         children: [
           { id: 'fee-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/finance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'finance' },
-          { id: 'fee-structure', labelEn: 'Fee Structure', labelHi: 'शुल्क संरचना', route: '/finance', search: { view: 'structure' }, icon: Layers, moduleId: 'finance' },
-          { id: 'fee-allocation', labelEn: 'Fee Allocation', labelHi: 'शुल्क आवंटन', route: '/finance', search: { view: 'allocation' }, icon: Award, moduleId: 'finance' },
-          { id: 'fee-collection', labelEn: 'Fee Collection', labelHi: 'शुल्क संग्रह', route: '/finance', search: { view: 'collection' }, icon: Receipt, moduleId: 'finance' },
-          { id: 'fee-refunds', labelEn: 'Refunds', labelHi: 'रिफ़ंड', route: '/finance', search: { view: 'refunds' }, icon: RotateCcw, moduleId: 'finance' },
-          { id: 'fee-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/finance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'finance' },
+          { id: 'fee-structure', labelEn: 'Fee Structure', labelHi: 'शुल्क संरचना', route: '/finance', search: { view: 'structure' }, icon: Layers, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
+          { id: 'fee-allocation', labelEn: 'Fee Allocation', labelHi: 'शुल्क आवंटन', route: '/finance', search: { view: 'allocation' }, icon: Award, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
+          { id: 'fee-collection', labelEn: 'Fee Collection', labelHi: 'शुल्क संग्रह', route: '/finance', search: { view: 'collection' }, icon: Receipt, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
+          { id: 'fee-refunds', labelEn: 'Refunds', labelHi: 'रिफ़ंड', route: '/finance', search: { view: 'refunds' }, icon: RotateCcw, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
+          { id: 'fee-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/finance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
+        ],
+      },
+      {
+        id: 'accounting',
+        labelKey: 'nav.accounting',
+        route: '/accounting',
+        icon: Scale,
+        children: [
+          { id: 'acc-journal', labelEn: 'Journal', labelHi: 'जर्नल', route: '/accounting', search: { view: 'journal' }, icon: ScrollText, moduleId: 'accounting' },
+          { id: 'acc-ledger', labelEn: 'Ledger', labelHi: 'खाता बही', route: '/accounting', search: { view: 'ledger' }, icon: BookOpen, moduleId: 'accounting' },
+          { id: 'acc-trial', labelEn: 'Trial Balance', labelHi: 'ट्रायल बैलेंस', route: '/accounting', search: { view: 'trial-balance' }, icon: Scale, moduleId: 'accounting' },
+          { id: 'acc-accounts', labelEn: 'Accounts', labelHi: 'खाता सूची', route: '/accounting', search: { view: 'accounts' }, icon: Layers, moduleId: 'accounting' },
+          { id: 'acc-periods', labelEn: 'Fiscal Periods', labelHi: 'वित्तीय अवधि', route: '/accounting', search: { view: 'periods' }, icon: CalendarDays, moduleId: 'accounting' },
+          { id: 'acc-statements', labelEn: 'Statements', labelHi: 'विवरण', route: '/accounting', search: { view: 'statements' }, icon: FileSpreadsheet, moduleId: 'accounting' },
         ],
       },
     ],
   },
   {
-    id: 'communication',
-    labelKey: 'navGroup.communication',
+    id: 'campus',
+    labelKey: 'navGroup.campus',
+    items: [
+      { id: 'transport', labelKey: 'nav.transport', route: '/transport', icon: Bus },
+      { id: 'library', labelKey: 'nav.library', route: '/library', icon: BookOpen },
+      { id: 'hostel', labelKey: 'nav.hostel', route: '/hostel', icon: BedDouble },
+      {
+        id: 'purchasing',
+        labelKey: 'nav.purchasing',
+        route: '/purchasing',
+        icon: ShoppingBag,
+        children: [
+          { id: 'pur-orders', labelEn: 'Purchase Orders', labelHi: 'खरीद आदेश', route: '/purchasing', search: { view: 'purchase-orders' }, icon: ShoppingBag, moduleId: 'purchasing' },
+          { id: 'pur-stock', labelEn: 'Stock Issues', labelHi: 'स्टॉक निर्गम', route: '/purchasing', search: { view: 'stock-issues' }, icon: Layers, moduleId: 'purchasing' },
+          { id: 'pur-maintenance', labelEn: 'Asset Maintenance', labelHi: 'संपत्ति रखरखाव', route: '/purchasing', search: { view: 'asset-maintenance' }, icon: SlidersHorizontal, moduleId: 'purchasing' },
+          { id: 'pur-disposals', labelEn: 'Disposals', labelHi: 'निस्तारण', route: '/purchasing', search: { view: 'disposals' }, icon: UserX, moduleId: 'purchasing' },
+        ],
+      },
+      {
+        id: 'operations',
+        labelKey: 'nav.operations',
+        route: '/operations',
+        icon: Building2,
+        children: [
+          { id: 'ops-visitors', labelEn: 'Visitors & Gate', labelHi: 'आगंतुक व गेट', route: '/operations', search: { view: 'visitors' }, icon: UserCheck, moduleId: 'operations' },
+          { id: 'ops-inventory', labelEn: 'Inventory', labelHi: 'इन्वेंटरी', route: '/operations', search: { view: 'inventory' }, icon: Layers, moduleId: 'operations' },
+          { id: 'ops-assets', labelEn: 'Fixed Assets', labelHi: 'स्थायी संपत्तियाँ', route: '/operations', search: { view: 'assets' }, icon: Building2, moduleId: 'operations' },
+          { id: 'ops-events', labelEn: 'Events', labelHi: 'कार्यक्रम', route: '/operations', search: { view: 'events' }, icon: Calendar, moduleId: 'operations' },
+          { id: 'ops-activities', labelEn: 'Activities', labelHi: 'गतिविधियाँ', route: '/operations', search: { view: 'activities' }, icon: Award, moduleId: 'operations' },
+          { id: 'ops-health', labelEn: 'Health Desk', labelHi: 'स्वास्थ्य डेस्क', route: '/operations', search: { view: 'health' }, icon: Shield, moduleId: 'operations' },
+          { id: 'ops-counselling', labelEn: 'Counselling', labelHi: 'काउंसलिंग', route: '/operations', search: { view: 'counselling' }, icon: MessageSquare, moduleId: 'operations' },
+          { id: 'ops-documents', labelEn: 'Docs & Backup', labelHi: 'दस्तावेज़ व बैकअप', route: '/operations', search: { view: 'documents' }, icon: FileSpreadsheet, moduleId: 'operations' },
+        ],
+      },
+      {
+        id: 'certificates',
+        labelKey: 'nav.certificates',
+        route: '/certificates',
+        icon: Award,
+        children: [
+          { id: 'cert-issued', labelEn: 'Certificates', labelHi: 'प्रमाणपत्र', route: '/certificates', search: { view: 'issued' }, icon: Award, moduleId: 'certificates' },
+          { id: 'cert-studio', labelEn: 'Template Studio', labelHi: 'टेम्पलेट स्टूडियो', route: '/certificates', search: { view: 'studio' }, icon: SlidersHorizontal, moduleId: 'certificates' },
+          { id: 'cert-bulk', labelEn: 'Bulk Generate', labelHi: 'थोक निर्माण', route: '/certificates', search: { view: 'bulk' }, icon: Layers, moduleId: 'certificates' },
+        ],
+      },
+      { id: 'forms', labelKey: 'nav.forms', route: '/forms', icon: ListPlus },
+    ],
+  },
+  {
+    id: 'governance',
+    labelKey: 'navGroup.governance',
     items: [
       { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone },
-      { id: 'tasks', labelKey: 'nav.tasks', route: '/tasks', icon: ListChecks },
-      { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
-    ],
-  },
-  {
-    id: 'insights',
-    labelKey: 'navGroup.insights',
-    items: [
-      { id: 'school-profile', labelKey: 'nav.schoolProfile', route: '/school-profile', icon: Building2 },
-      { id: 'statistics', labelKey: 'nav.statistics', route: '/statistics', icon: BarChart3 },
+      { id: 'messages', labelKey: 'nav.messages', route: '/messages', icon: MessageSquare },
       { id: 'complaints', labelKey: 'nav.complaints', route: '/complaints', icon: MessageSquareWarning },
+      { id: 'surveys', labelKey: 'nav.surveys', route: '/surveys', icon: ClipboardList },
+      { id: 'tasks', labelKey: 'nav.tasks', route: '/tasks', icon: ListChecks },
+      { id: 'school-profile', labelKey: 'nav.schoolProfile', route: '/school-profile', icon: School },
+      { id: 'statistics', labelKey: 'nav.statistics', route: '/statistics', icon: BarChart3 },
       { id: 'reports', labelKey: 'nav.reports', route: '/reports', icon: FileSpreadsheet },
-    ],
-  },
-  {
-    id: 'platform',
-    labelKey: 'navGroup.platform',
-    items: [
+      { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
       { id: 'modules', labelKey: 'nav.modules', route: '/modules', icon: SlidersHorizontal },
       { id: 'license', labelKey: 'nav.license', route: '/license', icon: Key },
       { id: 'security', labelKey: 'nav.security', route: '/security', icon: Shield },
@@ -270,21 +393,22 @@ export function Sidebar() {
 
   const moduleScopeId = activeMembership?.school_id || currentUser?.active_school_id || 'platform';
   const disabledModules = useSchoolDisabledModules(moduleScopeId);
-  const applyTeacherModuleFilter =
-    effectiveRoles.includes(ROLES.TEACHER) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
-    teacherModules !== null;
 
-  const isSubItemAllowed = (sub: NavSubItem) => {
-    const permissionPath = mergedModuleForView(sub.route, sub.search?.view ?? null) ?? sub.route;
-    if (!canAccessRouteForRoles(permissionPath, effectiveRoles, responsibilities)) return false;
-    const mid = sub.moduleId || sub.route.replace(/^\//, '');
-    if (ALWAYS_ENABLED_MODULE_IDS.has(mid)) return true;
-    if (disabledModules.includes(mid)) return false;
-    if (applyTeacherModuleFilter) return teacherModules.includes(mid);
-    return true;
-  };
+  const isSubItemAllowed = (sub: NavSubItem) =>
+    isWorkspaceTargetAllowed(
+      sub.route,
+      {
+        effectiveRoles,
+        responsibilities,
+        disabledModules,
+        teacherModules,
+      },
+      {
+        view: sub.search?.view ?? null,
+        moduleId: sub.moduleId,
+        allowedRoles: sub.roles,
+      }
+    );
 
   const visibleGroups = NAVIGATION_GROUPS.map((group) => ({
     ...group,
@@ -295,10 +419,15 @@ export function Sidebar() {
           if (allowedChildren.length === 0) return null;
           return { ...item, children: allowedChildren };
         }
-        if (!canAccessRouteForRoles(item.route, effectiveRoles, responsibilities)) return null;
-        if (!ALWAYS_ENABLED_MODULE_IDS.has(item.id)) {
-          if (disabledModules.includes(item.id)) return null;
-          if (applyTeacherModuleFilter && !teacherModules.includes(item.id)) return null;
+        if (
+          !isWorkspaceTargetAllowed(item.route, {
+            effectiveRoles,
+            responsibilities,
+            disabledModules,
+            teacherModules,
+          })
+        ) {
+          return null;
         }
         return item;
       })
@@ -315,19 +444,10 @@ export function Sidebar() {
   const isSubItemActive = (sub: NavSubItem) => {
     if (sub.search?.view) {
       if (location.pathname !== sub.route) return false;
-      if (
-        sub.search.view === 'overview' &&
-        !currentView &&
-        (sub.route === '/attendance' ||
-          sub.route === '/finance' ||
-          sub.route === '/examinations' ||
-          sub.route === '/admissions' ||
-          sub.route === '/hostel' ||
-          sub.route === '/transport' ||
-          sub.route === '/library' ||
-          sub.route === '/timetable')
-      ) {
-        return true;
+      if (!currentView) {
+        if (DEFAULT_ROUTE_VIEW[sub.route] === sub.search.view) return true;
+        if (sub.id === 'tt-my' && sub.search.view === 'grid') return true;
+        if (sub.id === 'att-family' && sub.search.view === 'family') return true;
       }
       return currentView === sub.search.view;
     }

@@ -55,6 +55,8 @@ import {
   showRejectionModal,
 } from '../lib/actionModal';
 import { useGlobalStore } from '../stores/globalStore';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
+import { useSchoolModuleSettings } from '../lib/schoolModules';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
@@ -229,12 +231,23 @@ function AdmissionsWorkspace({
   const sessions = useGlobalStore((s) => s.academicSessionRecords);
   const activeSession = useGlobalStore((s) => s.activeSession) || '2026-27';
   const activeMembership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
+  const authStatus = useGlobalStore((s) => s.authStatus);
   const profileSchoolName = useGlobalStore((s) => s.schoolProfile?.name);
   const schoolName = activeMembership?.school_name || profileSchoolName || 'AdarshFlow School';
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const isDemo = effectiveRoles.includes(ROLES.DEMO);
+  const moduleSettingsQuery = useSchoolModuleSettings(schoolId);
+  const disabledModules = isDemo ? [] : (moduleSettingsQuery.data?.disabled ?? []);
+  const moduleSettingsReady =
+    isDemo || authStatus !== 'authenticated' || schoolId === 'platform' || !moduleSettingsQuery.isPending;
+  const admissionsEnabled = moduleSettingsReady && !disabledModules.includes('admissions');
+  const enquiriesEnabled = moduleSettingsReady && !disabledModules.includes('enquiries');
+  const academicsEnabled = moduleSettingsReady && !disabledModules.includes('academics');
 
-  const [formConfig, setFormConfig, resetFormConfig] = useAdmissionsFormConfig(schoolId);
-  const [docConfig, setDocConfig, resetDocConfig] = useAdmissionsDocumentsConfig(schoolId);
-  const [formDesign, setFormDesign, resetFormDesign] = useAdmissionsFormDesign(schoolId);
+  const [formConfig, setFormConfig, resetFormConfig] = useAdmissionsFormConfig(schoolId, admissionsEnabled);
+  const [docConfig, setDocConfig, resetDocConfig] = useAdmissionsDocumentsConfig(schoolId, admissionsEnabled);
+  const [formDesign, setFormDesign, resetFormDesign] = useAdmissionsFormDesign(schoolId, admissionsEnabled);
 
   const tab: 'applications' | 'enquiries' = mode === 'enquiries' ? 'enquiries' : 'applications';
   const [viewMode, setViewMode] = useState<'pipeline' | 'designer' | 'apply'>(
@@ -290,6 +303,8 @@ function AdmissionsWorkspace({
 
   const appsQuery = useQuery({
     queryKey: ['/admissions/applications/', ...scope],
+    enabled: admissionsEnabled,
+    retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) =>
       extractApiList<Candidate>(await apiClient.get('/admissions/applications/', { signal })),
@@ -297,6 +312,8 @@ function AdmissionsWorkspace({
 
   const enquiriesQuery = useQuery({
     queryKey: ['/admissions/enquiries/', ...scope],
+    enabled: enquiriesEnabled,
+    retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) =>
       extractApiList<Candidate>(await apiClient.get('/admissions/enquiries/', { signal })),
@@ -304,6 +321,8 @@ function AdmissionsWorkspace({
 
   const gradesQuery = useQuery({
     queryKey: ['admission-grades', ...scope],
+    enabled: academicsEnabled && (admissionsEnabled || enquiriesEnabled),
+    retry: false,
     queryFn: async ({ signal }) =>
       extractApiList<Grade>(await apiClient.get('/academics/classes/', { signal })),
   });

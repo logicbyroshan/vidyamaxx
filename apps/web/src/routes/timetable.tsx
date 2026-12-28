@@ -258,6 +258,18 @@ function TimetablePage() {
   const [substitutionsList, setSubstitutionsList] = React.useState<ProxySubstitution[]>([]);
   const [scheduleRows, setScheduleRows] = React.useState<TimetableEntryRow[]>([]);
 
+  React.useEffect(() => {
+    try {
+      const action = new URLSearchParams(location.searchStr || '').get('action');
+      if (action === 'proxy' && !isFixedTimetableScope) {
+        setWorkloadDrawerTab('substitutions');
+        setIsWorkloadDrawerOpen(true);
+      }
+    } catch {
+      // ignore malformed query string
+    }
+  }, [location.searchStr, isFixedTimetableScope]);
+
   // Populate class selector from /api/v1/academics/classes/
   React.useEffect(() => {
     if (isFixedTimetableScope) return;

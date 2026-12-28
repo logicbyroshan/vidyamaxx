@@ -30,10 +30,12 @@ import {
   Trash2,
   MessageSquareWarning,
 } from 'lucide-react';
-import { useGlobalStore, DEFAULT_DASHBOARD_SHORTCUTS } from '../stores/globalStore';
+import { useGlobalStore, getEffectiveUserRoles, DEFAULT_DASHBOARD_SHORTCUTS } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
+import { isDashboardRouteAccessible, ARCHIVED_SHORTCUTS } from '../components/dashboard/QuickActionsCard';
+import { useSchoolModuleSettings } from '../lib/schoolModules';
 
 export const Route = createFileRoute('/shortcuts')({
   component: ShortcutsConfigPage,
@@ -57,7 +59,7 @@ export const ALL_SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: 'log-enquiry', label: 'Log Enquiry', labelHi: 'पूछताछ दर्ज करें', desc: 'Add a new parent admission enquiry', descHi: 'नई प्रवेश पूछताछ दर्ज करें', route: '/admissions?view=enquiries&action=new-enquiry', icon: PhoneCall, category: 'Core' },
   { id: 'add-staff', label: 'Add Staff', labelHi: 'स्टाफ जोड़ें', desc: 'Onboard a new teacher or staff member', descHi: 'नए शिक्षक या स्टाफ सदस्य को जोड़ें', route: '/teachers?action=add', icon: Users, category: 'Academic' },
   { id: 'enter-marks', label: 'Enter Marks', labelHi: 'अंक दर्ज करें', desc: 'Record subject marks for an exam cycle', descHi: 'परीक्षा चक्र के लिए विषय अंक दर्ज करें', route: '/examinations?view=marks', icon: ClipboardCheck, category: 'Academic' },
-  { id: 'assign-proxy', label: 'Assign Proxy', labelHi: 'प्रॉक्सी लगाएँ', desc: 'Allocate substitute teacher for absent faculty', descHi: 'अनुपस्थित शिक्षक के स्थान पर प्रॉक्सी लगाएँ', route: '/timetable?view=proxy', icon: Calendar, category: 'Academic' },
+  { id: 'assign-proxy', label: 'Assign Proxy', labelHi: 'प्रॉक्सी लगाएँ', desc: 'Allocate substitute teacher for absent faculty', descHi: 'अनुपस्थित शिक्षक के स्थान पर प्रॉक्सी लगाएँ', route: '/timetable?view=grid&action=proxy', icon: Calendar, category: 'Academic' },
   { id: 'send-notice', label: 'Send Notice', labelHi: 'सूचना भेजें', desc: 'Broadcast circular to parents or staff', descHi: 'अभिभावकों या स्टाफ को सूचना भेजें', route: '/communication?action=compose', icon: Megaphone, category: 'Communication' },
   { id: 'issue-id-card', label: 'Issue ID Card', labelHi: 'पहचान पत्र बनाएँ', desc: 'Generate and print student ID cards', descHi: 'छात्र पहचान पत्र बनाएँ व प्रिंट करें', route: '/students?view=id-cards', icon: GraduationCap, category: 'Core' },
   { id: 'create-task', label: 'New Task', labelHi: 'नया कार्य', desc: 'Create and assign a follow-up task', descHi: 'नया कार्य जोड़ें और सौंपें', route: '/tasks?action=new', icon: ListChecks, category: 'Operations' },
@@ -68,7 +70,42 @@ export const ALL_SHORTCUT_ACTIONS: ShortcutAction[] = [
 const MAX_SHORTCUTS = 12;
 
 function ShortcutsConfigPage() {
-  const { dashboardShortcuts, setDashboardShortcuts, resetDashboardShortcuts, addNotification } = useGlobalStore();
+  const {
+    dashboardShortcuts,
+    setDashboardShortcuts,
+    resetDashboardShortcuts,
+    addNotification,
+    activeMembership,
+    memberships,
+    currentUser,
+    responsibilities,
+    teacherModules,
+  } = useGlobalStore();
+  const effectiveRoles = getEffectiveUserRoles(activeMembership, memberships, currentUser?.user_type);
+  const schoolScopeId = activeMembership?.school_id || currentUser?.active_school_id || 'platform';
+  const moduleSettingsQuery = useSchoolModuleSettings(schoolScopeId);
+  const disabledModules = moduleSettingsQuery.data?.disabled ?? [];
+  const moduleAccessKnown = schoolScopeId === 'platform' || !moduleSettingsQuery.isPending;
+  const accessibleShortcuts = React.useMemo(
+    () =>
+      ALL_SHORTCUT_ACTIONS.filter((action) => {
+        const [pathname, queryStr = ''] = action.route.split('?');
+        const view = new URLSearchParams(queryStr).get('view');
+        const archived = ARCHIVED_SHORTCUTS.find((s) => s.id === action.id);
+        return isDashboardRouteAccessible(
+          pathname,
+          {
+            effectiveRoles,
+            responsibilities,
+            disabledModules,
+            teacherModules,
+            moduleAccessKnown,
+          },
+          { moduleId: archived?.moduleId, view }
+        );
+      }),
+    [effectiveRoles, responsibilities, disabledModules, teacherModules, moduleAccessKnown]
+  );
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
 
@@ -199,12 +236,12 @@ function ShortcutsConfigPage() {
 
   // 1. Active items in sequence
   const activeShortcutObjects = selectedIds
-    .map((id) => ALL_SHORTCUT_ACTIONS.find((a) => a.id === id))
+    .map((id) => accessibleShortcuts.find((a) => a.id === id))
     .filter((a): a is ShortcutAction => Boolean(a));
 
   // 2. All shortcuts sorted: active ones on top, inactive ones below
   const sortedAllShortcuts = React.useMemo(() => {
-    return [...ALL_SHORTCUT_ACTIONS].sort((a, b) => {
+    return [...accessibleShortcuts].sort((a, b) => {
       const aActive = selectedIds.includes(a.id);
       const bActive = selectedIds.includes(b.id);
       if (aActive && !bActive) return -1;
@@ -214,7 +251,7 @@ function ShortcutsConfigPage() {
       }
       return 0;
     });
-  }, [selectedIds]);
+  }, [selectedIds, accessibleShortcuts]);
 
   // Filtered list for left side
   const filteredSortedShortcuts = React.useMemo(() => {

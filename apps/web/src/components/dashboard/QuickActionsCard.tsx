@@ -23,13 +23,13 @@ import {
 } from 'lucide-react';
 import {
   ROLES,
-  canAccessRouteForRoles,
   type Role,
   type ResponsibilityLike,
 } from '@vidyafloww/constants';
 import { useTranslation } from '../../hooks/useTranslation';
 import type { TranslationKey } from '../../lib/i18n';
 import { ALWAYS_ENABLED_MODULE_IDS } from '../../lib/schoolModules';
+import { isWorkspaceTargetAllowed, resolvePermissionTarget } from '../../lib/workspaceAccess';
 
 export const PLATFORM_GOVERNANCE_ROUTES = new Set([
   '/modules',
@@ -59,31 +59,34 @@ export function isDashboardRouteAccessible(
     teacherModules = null,
     moduleAccessKnown = true,
   }: DashboardAccessOptions,
-  moduleId?: string,
+  moduleIdOrOptions?: string | { moduleId?: string; view?: string | null },
 ): boolean {
-  const cleanRoute = route === '/' ? '/' : `/${route.split('/').filter(Boolean)[0] ?? ''}`;
-  const resolvedId = moduleId ?? (cleanRoute === '/' ? 'dashboard' : cleanRoute.slice(1));
+  const opts =
+    typeof moduleIdOrOptions === 'string'
+      ? { moduleId: moduleIdOrOptions }
+      : (moduleIdOrOptions ?? {});
+  const resolved = resolvePermissionTarget(route, opts.view ?? null, opts.moduleId);
 
   const isDemo = effectiveRoles.includes(ROLES.DEMO);
-  const alwaysAvailable = isDemo || ALWAYS_ENABLED_MODULE_IDS.has(resolvedId) ||
-    resolvedId === 'profile' || resolvedId === 'shortcuts';
-  if (!alwaysAvailable && (!moduleAccessKnown || disabledModules.includes(resolvedId))) {
+  const alwaysAvailable =
+    isDemo ||
+    ALWAYS_ENABLED_MODULE_IDS.has(resolved.moduleId) ||
+    resolved.moduleId === 'profile' ||
+    resolved.moduleId === 'shortcuts';
+  if (!alwaysAvailable && !moduleAccessKnown) {
     return false;
   }
 
-  const applyTeacherModuleFilter =
-    effectiveRoles.includes(ROLES.TEACHER) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
-    teacherModules !== null;
-
-  if (applyTeacherModuleFilter) {
-    if (!['dashboard', 'profile'].includes(resolvedId) && !teacherModules.includes(resolvedId)) {
-      return false;
-    }
-  }
-
-  return canAccessRouteForRoles(cleanRoute, effectiveRoles, responsibilities);
+  return isWorkspaceTargetAllowed(
+    route,
+    {
+      effectiveRoles,
+      responsibilities,
+      disabledModules,
+      teacherModules,
+    },
+    opts
+  );
 }
 
 export type ShortcutAccent =
@@ -237,7 +240,7 @@ export const ARCHIVED_SHORTCUTS: ShortcutAction[] = [
     labelHi: 'पूछताछ दर्ज करें',
     route: '/admissions',
     search: { view: 'enquiries', action: 'new-enquiry' },
-    moduleId: 'admissions',
+    moduleId: 'enquiries',
     icon: PhoneCall,
     accent: 'pink',
   },
@@ -266,7 +269,7 @@ export const ARCHIVED_SHORTCUTS: ShortcutAction[] = [
     labelEn: 'Assign Proxy',
     labelHi: 'प्रॉक्सी लगाएँ',
     route: '/timetable',
-    search: { view: 'proxy' },
+    search: { view: 'grid', action: 'proxy' },
     moduleId: 'timetable',
     icon: Calendar,
     accent: 'sky',
@@ -338,7 +341,10 @@ export function QuickActionsCard({
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const visible = shortcuts.filter((action) =>
-    isDashboardRouteAccessible(action.route, access, action.moduleId)
+    isDashboardRouteAccessible(action.route, access, {
+      moduleId: action.moduleId,
+      view: action.search?.view ?? null,
+    })
   );
   if (visible.length === 0) return null;
 

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalViewParam } from '../lib/useOptionalViewParam';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
@@ -149,7 +150,20 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const membership = useGlobalStore((s) => s.activeMembership);
   const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || membership?.school_name || 'AdarshFlow School';
 
-  const [tab, setTab] = React.useState<'issued' | 'studio' | 'bulk'>('issued');
+  const { view: urlView, setView: pushUrlView } = useOptionalViewParam();
+  const urlTab: 'issued' | 'studio' | 'bulk' =
+    urlView === 'issued' || urlView === 'studio' || urlView === 'bulk' ? urlView : 'issued';
+  const [tab, setTabState] = React.useState<'issued' | 'studio' | 'bulk'>(urlTab);
+  React.useEffect(() => {
+    setTabState(urlTab);
+  }, [urlTab]);
+  const setTab = React.useCallback(
+    (next: 'issued' | 'studio' | 'bulk') => {
+      setTabState(next);
+      pushUrlView('/certificates', next);
+    },
+    [pushUrlView]
+  );
   const [search, setSearch] = React.useState('');
   const [typeFilter, setTypeFilter] = React.useState('ALL');
 

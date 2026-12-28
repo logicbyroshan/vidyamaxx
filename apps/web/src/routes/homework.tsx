@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -124,6 +124,8 @@ function normalizeClassLabel(raw?: string): string {
 
 function HomeworkPage() {
   const { addNotification, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
+  const location = useLocation();
+  const navigate = useNavigate();
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const isTeacher =
     effectiveRoles.length > 0
@@ -145,11 +147,33 @@ function HomeworkPage() {
     document.title = (isHindi ? 'होमवर्क' : 'Homework') + ' – AdarshFlow';
   }, [isHindi]);
 
-  const [activeTab, setActiveTab] = React.useState<'give' | 'review'>(isFamilyRole ? 'review' : 'give');
+  const urlTab = React.useMemo<'give' | 'review'>(() => {
+    if (isFamilyRole) return 'review';
+    try {
+      const v = new URLSearchParams(location.searchStr || '').get('view');
+      if (v === 'review' || v === 'give') return v;
+    } catch {
+      // ignore malformed query string
+    }
+    return 'give';
+  }, [isFamilyRole, location.searchStr]);
+
+  const [activeTab, setActiveTabState] = React.useState<'give' | 'review'>(urlTab);
+  React.useEffect(() => {
+    setActiveTabState(urlTab);
+  }, [urlTab]);
+  const setActiveTab = React.useCallback(
+    (next: 'give' | 'review') => {
+      const resolved = isFamilyRole ? 'review' : next;
+      setActiveTabState(resolved);
+      navigate({ to: '/homework', search: { view: resolved } as never });
+    },
+    [isFamilyRole, navigate]
+  );
 
   React.useEffect(() => {
     if (isFamilyRole && activeTab === 'give') {
-      setActiveTab('review');
+      setActiveTabState('review');
     }
   }, [isFamilyRole, activeTab]);
 

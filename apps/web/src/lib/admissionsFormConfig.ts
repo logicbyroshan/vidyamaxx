@@ -152,7 +152,7 @@ export function saveAdmissionsDocumentsConfig(schoolId: string, docs: AdmissionD
   window.dispatchEvent(new CustomEvent(DOC_EVENT_NAME, { detail: { schoolId } }));
 }
 
-export function useAdmissionsFormConfig(schoolId: string): [
+export function useAdmissionsFormConfig(schoolId: string, enabled = true): [
   AdmissionFieldConfig[],
   (next: AdmissionFieldConfig[]) => void,
   () => void,
@@ -161,7 +161,7 @@ export function useAdmissionsFormConfig(schoolId: string): [
 
   useEffect(() => {
     setConfig(loadAdmissionsFormConfig(schoolId));
-    if (schoolId && schoolId !== 'default') {
+    if (enabled && schoolId && schoolId !== 'default') {
       apiClient
         .get<{ fields?: AdmissionFieldConfig[] }>('/admissions/form-config/')
         .then((res) => {
@@ -180,7 +180,7 @@ export function useAdmissionsFormConfig(schoolId: string): [
     };
     window.addEventListener(EVENT_NAME, onChanged);
     return () => window.removeEventListener(EVENT_NAME, onChanged);
-  }, [schoolId]);
+  }, [schoolId, enabled]);
 
   return [
     config,
@@ -201,7 +201,7 @@ export function useAdmissionsFormConfig(schoolId: string): [
   ];
 }
 
-export function useAdmissionsDocumentsConfig(schoolId: string): [
+export function useAdmissionsDocumentsConfig(schoolId: string, enabled = true): [
   AdmissionDocumentConfig[],
   (next: AdmissionDocumentConfig[]) => void,
   () => void,
@@ -210,7 +210,7 @@ export function useAdmissionsDocumentsConfig(schoolId: string): [
 
   useEffect(() => {
     setDocs(loadAdmissionsDocumentsConfig(schoolId));
-    if (schoolId && schoolId !== 'default') {
+    if (enabled && schoolId && schoolId !== 'default') {
       apiClient
         .get<{ documents?: AdmissionDocumentConfig[] }>('/admissions/form-config/')
         .then((res) => {
@@ -229,7 +229,7 @@ export function useAdmissionsDocumentsConfig(schoolId: string): [
     };
     window.addEventListener(DOC_EVENT_NAME, onChanged);
     return () => window.removeEventListener(DOC_EVENT_NAME, onChanged);
-  }, [schoolId]);
+  }, [schoolId, enabled]);
 
   return [
     docs,
@@ -382,7 +382,7 @@ export function saveAdmissionsFormDesign(schoolId: string, design: AdmissionForm
   window.dispatchEvent(new CustomEvent(DESIGN_EVENT_NAME, { detail: { schoolId } }));
 }
 
-export function useAdmissionsFormDesign(schoolId: string): [
+export function useAdmissionsFormDesign(schoolId: string, enabled = true): [
   AdmissionFormDesign,
   (next: AdmissionFormDesign) => void,
   () => void,
@@ -391,7 +391,7 @@ export function useAdmissionsFormDesign(schoolId: string): [
 
   useEffect(() => {
     setDesign(loadAdmissionsFormDesign(schoolId));
-    if (schoolId && schoolId !== 'default') {
+    if (enabled && schoolId && schoolId !== 'default') {
       apiClient
         .get<{ design?: Partial<AdmissionFormDesign> }>('/admissions/form-config/')
         .then((res) => {
@@ -411,7 +411,7 @@ export function useAdmissionsFormDesign(schoolId: string): [
     };
     window.addEventListener(DESIGN_EVENT_NAME, onChanged);
     return () => window.removeEventListener(DESIGN_EVENT_NAME, onChanged);
-  }, [schoolId]);
+  }, [schoolId, enabled]);
 
   return [
     design,
