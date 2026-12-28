@@ -247,11 +247,11 @@ function SchoolAdministrationPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <Building2 className="h-4 w-4 text-primary shrink-0" />
             <span>{isHindi ? 'स्कूल प्रोफाइल एवं बोर्ड कोड' : 'School Profile & Board Codes'}</span>
-            <VFBadge size="md" variant="outline" className="rounded-[4px] font-mono">
+            <VFBadge size="md" variant="outline" className="rounded-[4px]">
               {schoolProfile.boardAffiliation || 'CBSE'}
             </VFBadge>
             {schoolProfile.udiseCode && (
-              <VFBadge size="md" variant="success" className="rounded-[4px] font-mono">
+              <VFBadge size="md" variant="success" className="rounded-[4px] tabular-nums">
                 UDISE: {schoolProfile.udiseCode}
               </VFBadge>
             )}
@@ -272,38 +272,31 @@ function SchoolAdministrationPage() {
         className="bg-slate-50 border-border/90"
         bodyClassName="p-2"
       >
-        <div className="bg-white rounded-[4px] border border-border/70 p-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="h-9 w-9 rounded-[4px] border border-border bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
-              {schoolProfile.customLogoUrl ? (
-                <img
-                  src={schoolProfile.customLogoUrl}
-                  alt={schoolProfile.name}
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <Building2 className="h-4 w-4 text-primary/70" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <div className="font-bold text-foreground truncate">{schoolProfile.name}</div>
-              <div className="text-[11px] text-muted-foreground font-mono">
-                {[
-                  schoolProfile.boardAffiliation || 'CBSE',
-                  schoolProfile.udiseCode ? `UDISE: ${schoolProfile.udiseCode}` : null,
-                  schoolProfile.affiliation ? `Aff: ${schoolProfile.affiliation}` : null,
-                  schoolProfile.boardSchoolCode ? `Code: ${schoolProfile.boardSchoolCode}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </div>
+        <div className="bg-white rounded-[4px] border border-border/70 p-2 flex items-center gap-2.5 text-xs">
+          <div className="h-9 w-9 rounded-[4px] border border-border bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+            {schoolProfile.customLogoUrl ? (
+              <img
+                src={schoolProfile.customLogoUrl}
+                alt={schoolProfile.name}
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <Building2 className="h-4 w-4 text-primary/70" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="font-bold text-foreground truncate">{schoolProfile.name}</div>
+            <div className="text-[11px] text-muted-foreground tabular-nums truncate">
+              {[
+                schoolProfile.boardAffiliation || 'CBSE',
+                schoolProfile.udiseCode ? `UDISE: ${schoolProfile.udiseCode}` : null,
+                schoolProfile.affiliation ? `Aff: ${schoolProfile.affiliation}` : null,
+                schoolProfile.boardSchoolCode ? `Code: ${schoolProfile.boardSchoolCode}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </div>
           </div>
-          <span className="text-[11px] text-muted-foreground">
-            {isHindi
-              ? 'लोगो, बोर्ड (CBSE / MP बोर्ड), UDISE+ और स्कूल कोड के लिए समर्पित पृष्ठ।'
-              : 'Dedicated page for school logo, CBSE / MP Board selection, UDISE+ & school codes.'}
-          </span>
         </div>
       </VFCard>
 
@@ -362,33 +355,33 @@ function SchoolAdministrationPage() {
               className="rounded-[4px] bg-white border border-border/80 overflow-hidden flex flex-col justify-between hover:border-border transition-colors group shadow-xs"
             >
               {/* Branch Cover Header with Top Actions */}
-              <div className="relative h-44 w-full bg-slate-200 overflow-hidden">
+              <div className="relative h-28 w-full bg-slate-100 overflow-hidden">
                 {branch.coverUrl && !brokenCoverIds[branch.code] ? (
                   <img
                     src={branch.coverUrl}
                     alt={branch.name}
                     onError={() => setBrokenCoverIds((prev) => ({ ...prev, [branch.code]: true }))}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-80"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-200 to-slate-300 text-slate-500">
-                    <Building2 className="h-10 w-10 opacity-50" />
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400">
+                    <Building2 className="h-8 w-8 opacity-60" />
                   </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-slate-900/10 to-transparent" />
                 <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-nowrap">
-                  <span className="inline-flex items-center h-7 font-mono text-[11px] font-bold px-2 rounded-[4px] bg-black/75 text-white border border-white/20 backdrop-blur-xs leading-none">
+                  <span className="inline-flex items-center h-7 tabular-nums text-[11px] font-bold px-2 rounded-[4px] bg-white/95 text-slate-900 border border-border shadow-xs leading-none">
                     {branch.code}
                   </span>
                   <VFBadge
                     variant={branch.status === 'Active Primary' ? 'success' : 'outline'}
-                    className="h-7 px-2 text-[11px] font-bold backdrop-blur-xs leading-none"
+                    className="h-7 px-2 text-[11px] font-bold bg-white/95 shadow-xs leading-none"
                   >
                     {branch.status}
                   </VFBadge>
                 </div>
 
-                {/* Top Action Buttons (Edit & Delete on top where image is) */}
+                {/* Top Action Buttons (light crisp bordered theme controls) */}
                 <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
                   <VFButton
                     type="button"
@@ -399,8 +392,8 @@ function SchoolAdministrationPage() {
                       setNewCampus(branch);
                       setIsAddCampusModalOpen(true);
                     }}
-                    leftIcon={<Edit2 className="h-3 w-3 text-orange-400" />}
-                    className="h-7 px-2 bg-black/75 hover:bg-black/95 text-white border-white/20 backdrop-blur-xs"
+                    leftIcon={<Edit2 className="h-3 w-3 text-primary" />}
+                    className="h-7 px-2 bg-white/95 hover:bg-white text-slate-900 border-border shadow-xs"
                     title={isHindi ? 'ब्रांच एडिट करें' : 'Edit Branch'}
                   >
                     {isHindi ? 'एडिट करें' : 'Edit'}
@@ -411,7 +404,7 @@ function SchoolAdministrationPage() {
                       size="icon"
                       variant="outline"
                       onClick={() => setPendingDeleteCampusCode(branch.code)}
-                      className="h-7 w-7 bg-black/75 hover:bg-rose-600/90 text-white/80 hover:text-white border-white/20 backdrop-blur-xs"
+                      className="h-7 w-7 bg-white/95 hover:bg-rose-50 text-slate-700 hover:text-rose-700 hover:border-rose-300 border-border shadow-xs"
                       title={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
                       aria-label={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
                     >
@@ -431,13 +424,13 @@ function SchoolAdministrationPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-200">
-                  <div className="p-2 rounded-[3px] bg-slate-100 border border-slate-200">
+                  <div className="p-2 rounded-[3px] bg-slate-50 border border-slate-200">
                     <span className="text-[10px] text-muted-foreground uppercase font-bold block">
                       {isHindi ? 'बोर्ड' : 'Board'}
                     </span>
-                    <span className="font-mono font-extrabold text-foreground truncate block">{branch.board || 'CBSE'}</span>
+                    <span className="font-bold text-foreground truncate block">{branch.board || 'CBSE'}</span>
                   </div>
-                  <div className="p-2 rounded-[3px] bg-slate-100 border border-slate-200">
+                  <div className="p-2 rounded-[3px] bg-slate-50 border border-slate-200">
                     <span className="text-[10px] text-muted-foreground uppercase font-bold block">
                       {isHindi ? 'प्रिंसिपल' : 'Principal'}
                     </span>

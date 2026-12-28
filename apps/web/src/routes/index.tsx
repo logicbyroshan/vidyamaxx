@@ -1141,8 +1141,8 @@ function SchoolDashboard() {
                 </Link>
               }
             >
-              {/* Compact Radial Ring Gauge + Attendance Summary Metrics (locked equal height) */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 items-stretch gap-2">
+              {/* Compact Square Box Gauge + Attendance Summary Metrics (balanced widths, locked equal height) */}
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,0.75fr)_minmax(0,1fr)] items-stretch gap-2">
                 <div className="h-full min-h-[64px] rounded-[4px] border border-border bg-white px-3 py-2 flex items-center gap-2.5">
                   <div className="h-11 w-11 shrink-0 flex items-center justify-center">
                     <svg viewBox="0 0 44 44" className="h-full w-full" aria-hidden="true">
@@ -1185,7 +1185,7 @@ function SchoolDashboard() {
                     </p>
                     <p
                       className={cn(
-                        'text-base font-bold font-mono tabular-nums leading-tight mt-0.5',
+                        'text-base font-bold tabular-nums leading-tight mt-0.5',
                         attTone === 'emerald' && 'text-emerald-800',
                         attTone === 'amber' && 'text-amber-800',
                         attTone === 'rose' && 'text-rose-800',
@@ -1199,7 +1199,7 @@ function SchoolDashboard() {
 
                 <div className="h-full min-h-[64px] rounded-[4px] border border-border bg-white px-3 py-2 flex flex-col justify-center">
                   <span className="text-[11px] font-medium text-muted-foreground leading-none">{tr('Exceptions', 'अपवाद')}</span>
-                  <span className={cn('text-base font-bold font-mono tabular-nums leading-tight mt-0.5', attExceptions.length > 0 ? 'text-rose-700' : 'text-emerald-700')}>
+                  <span className={cn('text-base font-bold tabular-nums leading-tight mt-0.5', attExceptions.length > 0 ? 'text-rose-700' : 'text-emerald-700')}>
                     {attExceptions.length}
                   </span>
                 </div>

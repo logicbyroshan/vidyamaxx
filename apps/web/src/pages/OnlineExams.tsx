@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
+import { splitClassSection } from '@vidyafloww/utils';
 import {
   VFBadge,
   VFButton,
@@ -646,7 +647,8 @@ function OnlineExamsWorkspace({
                   <VFTableHead>
                     <VFTableRow>
                       <VFTableHeaderCell>{tr('Title', 'शीर्षक')}</VFTableHeaderCell>
-                      <VFTableHeaderCell>{tr('Class / Section', 'कक्षा / वर्ग')}</VFTableHeaderCell>
+                      <VFTableHeaderCell align="center">{tr('Class', 'कक्षा')}</VFTableHeaderCell>
+                      <VFTableHeaderCell align="center">{tr('Section', 'सेक्शन')}</VFTableHeaderCell>
                       <VFTableHeaderCell>{tr('Duration', 'अवधि')}</VFTableHeaderCell>
                       <VFTableHeaderCell>{tr('Status', 'स्थिति')}</VFTableHeaderCell>
                       <VFTableHeaderCell>
@@ -683,7 +685,12 @@ function OnlineExamsWorkspace({
                                   </VFBadge>
                                 </div>
                               </VFTableCell>
-                              <VFTableCell>{exam.class_section}</VFTableCell>
+                              <VFTableCell align="center" className="text-xs font-medium text-foreground">
+                                {splitClassSection(exam.class_section).className}
+                              </VFTableCell>
+                              <VFTableCell align="center" className="text-xs text-muted-foreground">
+                                {splitClassSection(exam.class_section).section}
+                              </VFTableCell>
                               <VFTableCell>
                                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                                   <Clock className="h-3.5 w-3.5" />
@@ -2113,7 +2120,9 @@ export function QuestionBankPanel({
                     />
                   </VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false}>{tr('Question & Learning Outcome', 'प्रश्न एवं अधिगम प्रतिफल')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky={false}>{tr('Subject & Class', 'विषय एवं कक्षा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{tr('Subject', 'विषय')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="center">{tr('Class', 'कक्षा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="center">{tr('Section', 'सेक्शन')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false}>{tr('Difficulty & Bloom', 'कठिनाई एवं ब्लूम स्तर')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false}>{tr('Marks & Key', 'अंक एवं उत्तर')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false} align="right">{tr('Actions', 'कार्य')}</VFTableHeaderCell>
@@ -2167,11 +2176,14 @@ export function QuestionBankPanel({
                           </div>
                         </div>
                       </VFTableCell>
-                      <VFTableCell>
-                        <div className="flex flex-col gap-0.5">
-                          <span className="text-xs font-bold text-foreground">{item.subject}</span>
-                          <span className="text-xs text-muted-foreground">{item.class_section}</span>
-                        </div>
+                      <VFTableCell className="text-xs font-bold text-foreground">
+                        {item.subject}
+                      </VFTableCell>
+                      <VFTableCell align="center" className="text-xs font-medium text-foreground">
+                        {splitClassSection(item.class_section).className}
+                      </VFTableCell>
+                      <VFTableCell align="center" className="text-xs text-muted-foreground">
+                        {splitClassSection(item.class_section).section}
                       </VFTableCell>
                       <VFTableCell>
                         <div className="flex items-center gap-1.5 flex-wrap">

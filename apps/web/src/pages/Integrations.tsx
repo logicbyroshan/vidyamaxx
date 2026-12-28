@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { splitClassSection } from '@vidyafloww/utils';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import {
   VFBadge,
@@ -796,7 +797,9 @@ export default function Integrations() {
           <VFTableHead>
             <VFTableRow>
               <VFTableHeaderCell>{hi ? 'प्रवेश संख्या' : 'Admission #'}</VFTableHeaderCell>
-              <VFTableHeaderCell>{hi ? 'छात्र व कक्षा' : 'Student & Class'}</VFTableHeaderCell>
+              <VFTableHeaderCell>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+              <VFTableHeaderCell align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+              <VFTableHeaderCell align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
               <VFTableHeaderCell>{hi ? 'डिवाइस' : 'Device'}</VFTableHeaderCell>
               <VFTableHeaderCell>{hi ? 'दिनांक' : 'Date'}</VFTableHeaderCell>
               <VFTableHeaderCell>{hi ? 'पंच समय' : 'Check-In'}</VFTableHeaderCell>
@@ -806,15 +809,15 @@ export default function Integrations() {
           <VFTableBody>
             {filteredBiometricRecords.map((rec) => {
               const devId = extractBiometricDeviceId(rec.remarks) ?? 'Turnstile';
+              const parsed = splitClassSection(rec.class_section_label);
               return (
                 <VFTableRow key={rec.id}>
                   <VFTableCell className="font-mono text-xs font-semibold">
                     {rec.admission_number}
                   </VFTableCell>
-                  <VFTableCell>
-                    <div className="font-medium">{rec.student_name}</div>
-                    <div className="text-xs text-muted-foreground">{rec.class_section_label}</div>
-                  </VFTableCell>
+                  <VFTableCell className="font-medium text-slate-950 truncate">{rec.student_name}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                  <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                   <VFTableCell>
                     <VFBadge variant="outline">{devId}</VFBadge>
                   </VFTableCell>
