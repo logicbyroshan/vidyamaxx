@@ -25,7 +25,9 @@ import {
   cn,
 } from '@vidyafloww/ui';
 import { ClipboardEdit, FileText, LayoutGrid, Lock, Save, Unlock } from 'lucide-react';
-import { useGlobalStore } from '../stores/globalStore';
+import { useGlobalStore, getEffectiveUserRoles } from '../stores/globalStore';
+import { useSchoolDisabledModules } from '../lib/schoolModules';
+import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
@@ -168,7 +170,29 @@ function ExaminationsWorkspace({
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const scope = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
+  const currentUser = useGlobalStore((s) => s.currentUser);
+  const responsibilities = useGlobalStore((s) => s.responsibilities);
+  const teacherModules = useGlobalStore((s) => s.teacherModules);
   const branch = useGlobalStore((s) => s.activeBranchId);
+  const effectiveRoles = getEffectiveUserRoles(scope, memberships, currentUser?.user_type);
+  const disabledModules = useSchoolDisabledModules(scope?.school_id || currentUser?.active_school_id || 'platform');
+  const canOpenReportCards = isWorkspaceTargetAllowed('/report-cards', {
+    effectiveRoles,
+    responsibilities,
+    disabledModules,
+    teacherModules,
+  });
+  const canConfigureExams = isWorkspaceTargetAllowed(
+    '/examinations',
+    {
+      effectiveRoles,
+      responsibilities,
+      disabledModules,
+      teacherModules,
+    },
+    { view: 'config' },
+  );
 
   const [localView, setLocalView] = useState<ExamView>('overview');
   const activeView: ExamView = controlledView ?? localView;
@@ -198,9 +222,14 @@ function ExaminationsWorkspace({
           cycles={cycles}
           isLoading={cyclesQuery.isLoading}
           onNavigateView={navigateExamView}
-          onOpenReportCards={() => {
-            if (onOpenReportCards) onOpenReportCards();
-          }}
+          canConfigure={canConfigureExams}
+          onOpenReportCards={
+            canOpenReportCards && onOpenReportCards
+              ? () => {
+                  onOpenReportCards();
+                }
+              : undefined
+          }
         />
       </VFPageContainer>
     );

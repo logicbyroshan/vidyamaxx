@@ -2,8 +2,10 @@ import * as React from 'react';
 import { Command } from 'cmdk';
 import { motion, AnimatePresence } from 'framer-motion';
 import { VFBadge } from '@vidyafloww/ui';
-import { API_ENDPOINTS, MODULE_REGISTRY, ROLES, canAccessRouteForRoles } from '@vidyafloww/constants';
+import { API_ENDPOINTS, MODULE_REGISTRY, canAccessRouteForRoles } from '@vidyafloww/constants';
 import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
+import { useSchoolDisabledModules } from '../lib/schoolModules';
+import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import {
   Search,
@@ -13,6 +15,10 @@ import {
   GraduationCap,
   Calendar,
   CalendarCheck,
+  CalendarDays,
+  CalendarOff,
+  CalendarRange,
+  BookOpen,
   BookOpenCheck,
   BookMarked,
   ClipboardList,
@@ -27,10 +33,28 @@ import {
   SlidersHorizontal,
   FileSpreadsheet,
   Building,
+  Building2,
   School,
   BarChart3,
+  MessageSquare,
   MessageSquareWarning,
   Vote,
+  PhoneCall,
+  IdCard,
+  Banknote,
+  Wallet,
+  Scale,
+  Bus,
+  BedDouble,
+  ShoppingBag,
+  HeartPulse,
+  Award,
+  Megaphone,
+  ListChecks,
+  Plug,
+  Key,
+  Shield,
+  ScrollText,
 } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
@@ -42,6 +66,10 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   GraduationCap,
   Calendar,
   CalendarCheck,
+  CalendarDays,
+  CalendarOff,
+  CalendarRange,
+  BookOpen,
   BookOpenCheck,
   BookMarked,
   ClipboardList,
@@ -53,10 +81,28 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   SlidersHorizontal,
   FileSpreadsheet,
   Building,
+  Building2,
   School,
   BarChart3,
+  MessageSquare,
   MessageSquareWarning,
   Vote,
+  PhoneCall,
+  IdCard,
+  Banknote,
+  Wallet,
+  Scale,
+  Bus,
+  BedDouble,
+  ShoppingBag,
+  HeartPulse,
+  Award,
+  Megaphone,
+  ListChecks,
+  Plug,
+  Key,
+  Shield,
+  ScrollText,
 };
 
 export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
@@ -126,21 +172,39 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
     };
   }, [search, isOpen, effectiveRoles, responsibilities]);
 
+  const disabledModules = useSchoolDisabledModules(
+    activeMembership?.school_id || currentUser?.active_school_id || 'platform'
+  );
+
   const commands = React.useMemo(() => {
-    const moduleCommands = MODULE_REGISTRY.map((mod) => ({
-      id: mod.id,
-      icon: ICON_MAP[mod.iconName] || LayoutDashboard,
-      label: `Go to ${mod.code}. ${mod.label}`,
-      sublabel: `Open ${mod.label} module`,
-      route: mod.route,
-      category: 'modules' as const,
-      categoryLabel: 'Module',
-      shortcut: `⌘${mod.code}`,
-      onSelect: () => {
-        navigate({ to: mod.route });
-        onClose();
-      },
-    }));
+    const parseTarget = (targetRoute: string, explicitId?: string) => {
+      const [pathname, queryStr = ''] = targetRoute.split('?');
+      const view = new URLSearchParams(queryStr).get('view');
+      return { pathname: pathname || '/', view, moduleId: explicitId };
+    };
+
+    const moduleCommands = MODULE_REGISTRY.map((mod) => {
+      const target = parseTarget(mod.route, mod.id);
+      return {
+        id: mod.id,
+        icon: ICON_MAP[mod.iconName] || LayoutDashboard,
+        label: `Go to ${mod.code}. ${mod.label}`,
+        sublabel: `Open ${mod.label} module`,
+        route: target.pathname,
+        view: target.view,
+        moduleId: target.moduleId,
+        category: 'modules' as const,
+        categoryLabel: 'Module',
+        shortcut: `⌘${mod.code}`,
+        onSelect: () => {
+          navigate({
+            to: target.pathname as never,
+            search: (target.view ? { view: target.view } : {}) as never,
+          });
+          onClose();
+        },
+      };
+    });
 
     const actionCommands = [
       {
@@ -149,6 +213,8 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         label: 'Student Directory & Records',
         sublabel: 'View enrolled student roster & profiles',
         route: '/students',
+        view: null as string | null,
+        moduleId: 'students',
         category: 'actions' as const,
         categoryLabel: 'Action',
         shortcut: 'Shift+S',
@@ -158,16 +224,50 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         },
       },
       {
+        id: 'act-enquiries',
+        icon: PhoneCall,
+        label: 'Admission Enquiries & Leads',
+        sublabel: 'Track parent follow-ups & admissions funnel',
+        route: '/admissions',
+        view: 'enquiries' as string | null,
+        moduleId: 'enquiries',
+        category: 'actions' as const,
+        categoryLabel: 'Action',
+        shortcut: 'Shift+E',
+        onSelect: () => {
+          navigate({ to: '/admissions', search: { view: 'enquiries' } as never });
+          onClose();
+        },
+      },
+      {
+        id: 'act-report-cards',
+        icon: ClipboardList,
+        label: 'Report Cards & Templates',
+        sublabel: 'Generate, verify & print A4 marksheets',
+        route: '/examinations',
+        view: 'report-cards' as string | null,
+        moduleId: 'report-cards',
+        category: 'actions' as const,
+        categoryLabel: 'Action',
+        shortcut: 'Shift+M',
+        onSelect: () => {
+          navigate({ to: '/examinations', search: { view: 'report-cards' } as never });
+          onClose();
+        },
+      },
+      {
         id: 'act-attendance-mark',
         icon: CalendarCheck,
         label: 'Mark Daily Student Attendance',
         sublabel: 'Take roll call for classes today',
         route: '/attendance',
+        view: 'students' as string | null,
+        moduleId: 'attendance',
         category: 'actions' as const,
         categoryLabel: 'Action',
         shortcut: 'Shift+T',
         onSelect: () => {
-          navigate({ to: '/attendance' });
+          navigate({ to: '/attendance', search: { view: 'students' } as never });
           onClose();
         },
       },
@@ -177,9 +277,11 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         label: 'Configure Quick Shortcuts',
         sublabel: 'Customize institutional actions dashboard grid',
         route: '/shortcuts',
+        view: null as string | null,
+        moduleId: 'shortcuts',
         category: 'actions' as const,
         categoryLabel: 'Action',
-        shortcut: 'Shift+S',
+        shortcut: 'Shift+K',
         onSelect: () => {
           navigate({ to: '/shortcuts' });
           onClose();
@@ -191,6 +293,8 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         label: 'Generate Compliance & CBSE Reports',
         sublabel: 'Download official rosters & audit summaries',
         route: '/reports',
+        view: null as string | null,
+        moduleId: 'reports',
         category: 'actions' as const,
         categoryLabel: 'Action',
         shortcut: 'Shift+R',
@@ -205,6 +309,8 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         label: 'School Settings & Identity',
         sublabel: 'Update school name, logo preset and branding',
         route: '/settings',
+        view: null as string | null,
+        moduleId: 'settings',
         category: 'actions' as const,
         categoryLabel: 'Action',
         shortcut: 'Shift+O',
@@ -215,25 +321,22 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
       },
     ];
 
-    const applyTeacherModuleFilter =
-      effectiveRoles.includes(ROLES.TEACHER) &&
-      !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
-      !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
-      teacherModules !== null;
-
-    return [...moduleCommands, ...actionCommands].filter((cmd) => {
-      if (!canAccessRouteForRoles(cmd.route, effectiveRoles, responsibilities)) {
-        return false;
-      }
-      if (applyTeacherModuleFilter) {
-        const modId = cmd.route === '/' ? 'dashboard' : cmd.route.split('/').filter(Boolean)[0] ?? '';
-        if (!['dashboard', 'profile', 'shortcuts'].includes(modId) && !teacherModules.includes(modId)) {
-          return false;
+    return [...moduleCommands, ...actionCommands].filter((cmd) =>
+      isWorkspaceTargetAllowed(
+        cmd.route,
+        {
+          effectiveRoles,
+          responsibilities,
+          disabledModules,
+          teacherModules,
+        },
+        {
+          view: cmd.view,
+          moduleId: cmd.moduleId,
         }
-      }
-      return true;
-    });
-  }, [navigate, onClose, effectiveRoles, responsibilities, teacherModules]);
+      )
+    );
+  }, [navigate, onClose, effectiveRoles, responsibilities, disabledModules, teacherModules]);
 
   // Filter commands by active category tab
   const filteredCommands = React.useMemo(() => {

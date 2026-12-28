@@ -42,9 +42,11 @@ interface StudentSummaryItem {
 export function StudentsOverviewView({
   students,
   onOpenRoster,
+  canManageStudents = true,
 }: {
   students: StudentSummaryItem[];
   onOpenRoster: () => void;
+  canManageStudents?: boolean;
 }) {
   const navigate = useNavigate();
   const { lang } = useTranslation();
@@ -192,9 +194,11 @@ export function StudentsOverviewView({
             className="flex-1 min-h-0 flex flex-col"
             title={hi ? 'कक्षा एवं अनुभाग वितरण' : 'Class & Section Split'}
             actions={
-              <VFButton size="sm" variant="outline" onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}>
-                {hi ? 'प्रबंधन' : 'Manage'}
-              </VFButton>
+              canManageStudents ? (
+                <VFButton size="sm" variant="outline" onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}>
+                  {hi ? 'प्रबंधन' : 'Manage'}
+                </VFButton>
+              ) : undefined
             }
             bodyClassName="p-2 flex-1 min-h-0 flex flex-col gap-2 overflow-hidden"
           >
@@ -224,8 +228,12 @@ export function StudentsOverviewView({
                         <button
                           key={secName}
                           type="button"
-                          onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}
-                          className="px-1.5 py-0.5 rounded-[3px] border border-border bg-white text-[10px] font-mono font-bold text-slate-800 hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                          disabled={!canManageStudents}
+                          onClick={() => canManageStudents && navigate({ to: '/students', search: { view: 'classes' } as never })}
+                          className={cn(
+                            'px-1.5 py-0.5 rounded-[3px] border border-border bg-white text-[10px] font-mono font-bold text-slate-800 transition-colors',
+                            canManageStudents ? 'hover:bg-primary hover:text-white cursor-pointer' : 'cursor-default'
+                          )}
                         >
                           {secName}: {secCount}
                         </button>
@@ -284,18 +292,22 @@ export function StudentsOverviewView({
               <span>{hi ? 'प्रोफ़ाइल' : 'Profiles'}</span>
               <Users className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}>
-              <span>{hi ? 'कक्षाएँ' : 'Classes'}</span>
-              <Layers className="h-3.5 w-3.5" />
-            </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/students', search: { view: 'promotion' } as never })}>
-              <span>{hi ? 'पदोन्नति' : 'Promotion'}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/students', search: { view: 'reports' } as never })}>
-              <span>{hi ? 'रिपोर्ट' : 'Reports'}</span>
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-            </VFButton>
+            {canManageStudents && (
+              <>
+                <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}>
+                  <span>{hi ? 'कक्षाएँ' : 'Classes'}</span>
+                  <Layers className="h-3.5 w-3.5" />
+                </VFButton>
+                <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/students', search: { view: 'promotion' } as never })}>
+                  <span>{hi ? 'पदोन्नति' : 'Promotion'}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </VFButton>
+                <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/students', search: { view: 'reports' } as never })}>
+                  <span>{hi ? 'रिपोर्ट' : 'Reports'}</span>
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                </VFButton>
+              </>
+            )}
           </VFCard>
         </div>
       </div>

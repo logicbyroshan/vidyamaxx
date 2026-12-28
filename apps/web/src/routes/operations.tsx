@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFPageContainer,
@@ -247,7 +247,32 @@ const OPS_TABS: TabConfig[] = [
 
 function CampusOperationsHubPage() {
   const { addNotification } = useGlobalStore();
-  const [activeTab, setActiveTab] = React.useState<OpsTab>('inventory');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const validOpsTabs = React.useMemo(
+    () => new Set<OpsTab>(['inventory', 'assets', 'visitors', 'events', 'activities', 'health', 'counselling', 'documents']),
+    []
+  );
+  const urlTab = React.useMemo<OpsTab>(() => {
+    try {
+      const v = new URLSearchParams(location.searchStr || '').get('view') as OpsTab | null;
+      if (v && validOpsTabs.has(v)) return v;
+    } catch {
+      // ignore malformed query string
+    }
+    return 'inventory';
+  }, [location.searchStr, validOpsTabs]);
+  const [activeTab, setActiveTabState] = React.useState<OpsTab>(urlTab);
+  React.useEffect(() => {
+    setActiveTabState(urlTab);
+  }, [urlTab]);
+  const setActiveTab = React.useCallback(
+    (next: OpsTab) => {
+      setActiveTabState(next);
+      navigate({ to: '/operations', search: { view: next } as never });
+    },
+    [navigate]
+  );
   const [rows, setRows] = React.useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);

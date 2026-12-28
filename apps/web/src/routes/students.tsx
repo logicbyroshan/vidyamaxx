@@ -642,14 +642,15 @@ function StudentsPage() {
         <StudentsOverviewView
           students={currentEnrolledList}
           onOpenRoster={() => navigate({ to: '/students' })}
+          canManageStudents={hasAdminOrExec}
         />
-      ) : activeStudentView === 'classes' ? (
+      ) : activeStudentView === 'classes' && hasAdminOrExec ? (
         <StudentClassSectionView students={currentEnrolledList} onUpdated={() => void loadStudents()} />
-      ) : activeStudentView === 'promotion' ? (
+      ) : activeStudentView === 'promotion' && hasAdminOrExec ? (
         <StudentPromotionView students={currentEnrolledList} onPromoted={() => void loadStudents()} />
-      ) : activeStudentView === 'transfer' ? (
+      ) : activeStudentView === 'transfer' && hasAdminOrExec ? (
         <StudentTransferView students={currentEnrolledList} onUpdated={() => void loadStudents()} />
-      ) : activeStudentView === 'reports' ? (
+      ) : activeStudentView === 'reports' && hasAdminOrExec ? (
         <StudentReportsView students={currentEnrolledList} />
       ) : (
         <>

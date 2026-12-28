@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useOptionalViewParam } from '../lib/useOptionalViewParam';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
 import {
@@ -64,10 +65,25 @@ export default function Purchasing() {
   const branch = useGlobalStore((s) => s.activeBranchId);
   const responsibilities = useGlobalStore((s) => s.responsibilities);
 
+  const { view: urlView, setView: pushUrlView } = useOptionalViewParam();
   const effectiveRoles = getEffectiveRoles(member, memberships);
   const isSchoolAdmin = effectiveRoles.includes(ROLES.SCHOOL_ADMIN);
   const defaultTab = isSchoolAdmin ? 'purchase-orders' : 'stock-issues';
-  const [activeTab, setActiveTab] = useState(defaultTab);
+  const urlTab =
+    urlView === 'stock-issues' || urlView === 'asset-maintenance' || urlView === 'disposals'
+      ? urlView
+      : urlView === 'purchase-orders' && isSchoolAdmin
+        ? urlView
+        : defaultTab;
+  const [activeTab, setActiveTabState] = useState(urlTab);
+  useEffect(() => {
+    setActiveTabState(urlTab);
+  }, [urlTab]);
+  const setActiveTab = (next: string) => {
+    const resolved = next === 'purchase-orders' && !isSchoolAdmin ? 'stock-issues' : next;
+    setActiveTabState(resolved);
+    pushUrlView('/purchasing', resolved);
+  };
 
   if (!member?.school_id) return null;
 

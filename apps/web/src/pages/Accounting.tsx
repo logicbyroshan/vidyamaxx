@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useOptionalViewParam } from '../lib/useOptionalViewParam';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
 import {
@@ -258,7 +259,17 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
   const tr = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<string>('journal');
+  const { view: urlView, setView: pushUrlView } = useOptionalViewParam();
+  const validTabs = useMemo(() => new Set(['journal', 'ledger', 'trial-balance', 'accounts', 'periods', 'statements']), []);
+  const urlTab = urlView && validTabs.has(urlView) ? urlView : 'journal';
+  const [activeTab, setActiveTabState] = useState<string>(urlTab);
+  useEffect(() => {
+    setActiveTabState(urlTab);
+  }, [urlTab]);
+  const setActiveTab = (next: string) => {
+    setActiveTabState(next);
+    pushUrlView('/accounting', next);
+  };
   const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
 
   // Drawer states

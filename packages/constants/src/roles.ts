@@ -153,6 +153,7 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/id-cards': { roles: SCHOOL_ONLY },
   '/statistics': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
   '/school-profile': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
+  '/login': { roles: ALL_ROLES },
   // Platform Tier governance
   '/modules': { roles: PLATFORM_ONLY },
   '/license': { roles: PLATFORM_ONLY },
@@ -303,10 +304,10 @@ export function canAccessRouteForRoles(
   roles: Role[],
   responsibilities: ResponsibilityLike[] = []
 ): boolean {
+  if (roles.length === 0) return false;
   const cleanPath = pathname === '/' ? '/' : `/${pathname.split('/').filter(Boolean)[0] ?? ''}`;
   const rule = ROUTE_ACCESS_RULES[cleanPath];
-  if (!rule) return true;
-  if (roles.length === 0) return false;
+  if (!rule) return false;
   if (roles.some((r) => rule.roles.includes(r))) return true;
 
   if (roles.includes(ROLES.TEACHER) && rule.staffDivisions && rule.staffDivisions.length > 0) {

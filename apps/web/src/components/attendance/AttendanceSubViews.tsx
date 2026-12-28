@@ -237,10 +237,12 @@ export function AttendanceOverviewView({
               <span>{hi ? 'छात्र रजिस्टर' : 'Students'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('staff')}>
-              <span>{hi ? 'स्टाफ उपस्थिति' : 'Staff'}</span>
-              <Users className="h-3.5 w-3.5" />
-            </VFButton>
+            {isAdminOrExec && (
+              <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('staff')}>
+                <span>{hi ? 'स्टाफ उपस्थिति' : 'Staff'}</span>
+                <Users className="h-3.5 w-3.5" />
+              </VFButton>
+            )}
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('notifications')}>
               <span>{hi ? 'अभिभावक अलर्ट' : 'Parent Alerts'}</span>
               <Bell className="h-3.5 w-3.5" />

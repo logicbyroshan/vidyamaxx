@@ -1,10 +1,11 @@
-import { useSchoolDisabledModules } from '../lib/schoolModules';
+import { schoolModuleSettingsPath, useSchoolDisabledModules } from '../lib/schoolModules';
 import * as React from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { portalRedirect, preservePortalView } from './portalRouting';
 import { isMergedModulePath, mergedModuleForView, MERGED_MODULE_VIEWS } from '../lib/mergedModuleViews';
+import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
 import { Header } from './Header';
 import { CommandPalette } from './CommandPalette';
 import { GlobalActionModalHost } from './GlobalActionModalHost';
@@ -12,6 +13,7 @@ import { ToastContainer, showToast } from './ToastContainer';
 
 const mergedViews = {
   '/id-cards': React.lazy(() => import('../pages/IdCards')),
+  '/enquiries': React.lazy(() => import('../pages/Admissions').then((m) => ({ default: () => <m.default mode="enquiries" /> }))),
   '/leave': React.lazy(() => import('../pages/Leave')),
   '/payroll': React.lazy(() => import('../pages/Payroll')),
   '/calendar': React.lazy(() => import('../pages/Calendar')),
@@ -35,8 +37,6 @@ import {
 } from '@vidyafloww/api';
 import {
   API_ENDPOINTS,
-  ROLES,
-  canAccessRouteForRoles,
   formatEffectiveRoleLabels,
   getUserTierLabel,
 } from '@vidyafloww/constants';
@@ -259,13 +259,21 @@ export function AppShell() {
           return;
         }
 
-        // Hydrate school branding, branches, academic sessions, and notifications in parallel
-        const [schoolRes, branchesRes, sessionsRes, notifsRes] = await Promise.allSettled([
+        // Hydrate school branding, branches, module entitlements, and notifications in parallel;
+        // fetch academic sessions only when `academics` is enabled to prevent restricted-plan 403 noise.
+        const [schoolRes, branchesRes, moduleSettingsRes, notifsRes] = await Promise.allSettled([
           apiClient.get(API_ENDPOINTS.SCHOOLS.CURRENT),
           apiClient.get(API_ENDPOINTS.SCHOOLS.BRANCHES),
-          apiClient.get(API_ENDPOINTS.ACADEMICS.SESSIONS),
+          apiClient.get<{ disabled?: string[] }>(schoolModuleSettingsPath),
           apiClient.get(API_ENDPOINTS.NOTIFICATIONS.LIST),
         ]);
+        const disabledList =
+          moduleSettingsRes.status === 'fulfilled' && Array.isArray(moduleSettingsRes.value.data?.disabled)
+            ? moduleSettingsRes.value.data.disabled
+            : [];
+        const sessionsRes = !disabledList.includes('academics')
+          ? await Promise.allSettled([apiClient.get(API_ENDPOINTS.ACADEMICS.SESSIONS)]).then((r) => r[0])
+          : ({ status: 'rejected', reason: 'academics module disabled' } as const);
 
         if (cancelled) return;
 
@@ -483,7 +491,8 @@ export function AppShell() {
   }, []);
 
   const legacyRoute = isMergedModulePath(location.pathname) ? MERGED_MODULE_VIEWS[location.pathname] : null;
-  const selectedModule = mergedModuleForView(location.pathname, new URLSearchParams(location.searchStr).get('view'));
+  const viewParam = new URLSearchParams(location.searchStr).get('view');
+  const selectedModule = mergedModuleForView(location.pathname, viewParam);
   const MergedView = selectedModule ? mergedViews[selectedModule] : undefined;
   const redirectOrigin = !legacyRoute && (isFullScreenPage || authStatus === 'authenticated')
     ? portalRedirect(import.meta.env.VITE_API_URL, window.location.origin, isFullScreenPage, activeUserType, location.pathname)
@@ -512,23 +521,16 @@ export function AppShell() {
     return <VFLoadingAppShell />;
   }
 
-  const permissionPath = selectedModule ?? location.pathname;
-  const routeSegment = permissionPath.split('/').filter(Boolean)[0] ?? 'dashboard';
-  const applyTeacherModuleFilter =
-    effectiveRoles.includes(ROLES.TEACHER) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
-    teacherModules !== null;
-  const teacherModuleAllowed =
-    !applyTeacherModuleFilter ||
-    location.pathname === '/' ||
-    location.pathname === '/dashboard' ||
-    location.pathname === '/profile' ||
-    teacherModules.includes(routeSegment);
-  const hasRouteAccess =
-    !disabledModules.includes(routeSegment) &&
-    teacherModuleAllowed &&
-    canAccessRouteForRoles(permissionPath, effectiveRoles, responsibilities);
+  const hasRouteAccess = isWorkspaceTargetAllowed(
+    location.pathname,
+    {
+      effectiveRoles,
+      responsibilities,
+      disabledModules,
+      teacherModules,
+    },
+    { view: viewParam }
+  );
 
   return (
     <div className="w-full bg-background min-h-screen">
