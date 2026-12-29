@@ -3,24 +3,15 @@ import { normalizeUserType, ROLE_TIERS, type UserTier } from '@vidyafloww/consta
 const DEFAULT_PORTAL_DOMAIN = 'vidyafloww.com';
 const main = `https://${DEFAULT_PORTAL_DOMAIN}`;
 export const moduleHosts = new Map([
-  ['/online-exams', 'https://online-exams.vidyafloww.com'],
-  ['/forms', 'https://forms.vidyafloww.com'],
-  ['/purchasing', 'https://purchasing.vidyafloww.com'],
   ['/accounting', 'https://accounting.vidyafloww.com'],
   ['/scheduler', 'https://scheduler.vidyafloww.com'],
-  ['/alumni', 'https://alumni.vidyafloww.com'],
-  ['/id-cards', 'https://id-cards.vidyafloww.com'],
   ['/report-cards', 'https://report-cards.vidyafloww.com'],
   ['/leave', 'https://leave.vidyafloww.com'],
-  ['/tasks', 'https://tasks.vidyafloww.com'],
   ['/payroll', 'https://payroll.vidyafloww.com'],
   ['/admissions', 'https://admissions.vidyafloww.com'],
   ['/enquiries', 'https://enquiries.vidyafloww.com'],
   ['/finance', 'https://pay.vidyafloww.com'],
   ['/examinations', 'https://exams.vidyafloww.com'],
-  ['/communication', 'https://comms.vidyafloww.com'],
-  ['/certificates', 'https://certificates.vidyafloww.com'],
-  ['/integrations', 'https://integrations.vidyafloww.com'],
 ]);
 const portals: Record<UserTier, string> = {
   platform: 'https://admin.vidyafloww.com',
