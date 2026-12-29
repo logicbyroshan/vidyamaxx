@@ -1263,6 +1263,102 @@ export function FamilyDashboard() {
                 );
               })}
             </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className="lg:col-span-7 space-y-4">
+                <VFCard bodyClassName="p-0 overflow-hidden">
+                  <SectionHeader
+                    icon={<Megaphone className="h-3.5 w-3.5 text-primary" />}
+                    title={tr('Family Circulars & Notices', 'स्कूल नोटिस व परिपत्र')}
+                    right={
+                      <button
+                        type="button"
+                        onClick={() => go('/', { view: 'circulars' })}
+                        className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {tr('View all', 'सब देखें')}
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    }
+                  />
+                  {(data.circulars ?? []).length === 0 ? (
+                    <div className="p-6 text-xs text-muted-foreground">
+                      {tr('No circulars published right now.', 'अभी कोई नोटिस प्रकाशित नहीं है।')}
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {data.circulars.slice(0, 4).map((c, idx) => (
+                        <div key={c.id ?? idx} className="px-4 py-3 space-y-1 hover:bg-muted/20">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-foreground truncate">{c.title}</span>
+                            {c.created_at && (
+                              <span className="text-[10.5px] font-mono text-muted-foreground shrink-0">
+                                {formatDate(c.created_at)}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground line-clamp-2">{c.message_body}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </VFCard>
+
+                {(data.events ?? []).length > 0 && (
+                  <VFCard bodyClassName="p-0 overflow-hidden">
+                    <SectionHeader
+                      icon={<Calendar className="h-3.5 w-3.5 text-primary" />}
+                      title={tr('Upcoming School Events', 'आगामी स्कूल कार्यक्रम')}
+                      right={
+                        <button
+                          type="button"
+                          onClick={() => go('/timetable', { view: 'calendar' })}
+                          className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {tr('Calendar', 'कैलेंडर')}
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                      }
+                    />
+                    <div className="divide-y divide-border">
+                      {data.events.slice(0, 3).map((ev, idx) => (
+                        <div key={ev.id ?? idx} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-foreground truncate">{ev.title}</span>
+                          <span className="text-[11px] font-mono text-muted-foreground shrink-0">{formatDate(ev.start_date)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </VFCard>
+                )}
+              </div>
+
+              <div className="lg:col-span-5 space-y-4">
+                <VFCard bodyClassName="p-0 overflow-hidden">
+                  <SectionHeader
+                    icon={<Layers className="h-3.5 w-3.5 text-primary" />}
+                    title={tr('Quick Access', 'त्वरित पहुँच')}
+                  />
+                  <div className="p-3.5 grid grid-cols-2 gap-2.5">
+                    {quickTiles.map((tile) => {
+                      const Icon = tile.icon;
+                      return (
+                        <button
+                          key={tile.view}
+                          type="button"
+                          onClick={() => go('/', { view: tile.view })}
+                          className="flex items-center gap-2.5 p-2.5 rounded-[4px] border border-border bg-card hover:bg-muted/40 hover:border-primary/40 transition-colors text-left cursor-pointer"
+                        >
+                          <div className={cn('h-8 w-8 rounded-[4px] border flex items-center justify-center shrink-0', tile.accent)}>
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <span className="text-xs font-bold text-foreground truncate">{tile.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </VFCard>
+              </div>
+            </div>
           </>
         ) : focusedChild ? (
           /* SINGLE STUDENT / CHILD OVERVIEW — 4 STAT CARDS + SHADED HEADERS + STUDENT INFO SECTION */
