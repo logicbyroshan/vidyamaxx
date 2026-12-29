@@ -366,7 +366,7 @@ export function FamilyAttendanceCalendar({
                     <span className={cn('text-xs font-mono font-bold', isToday && 'text-primary')}>
                       {day}
                     </span>
-                    {isToday && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+                    {isToday && <span className="h-1.5 w-1.5 rounded-[1px] bg-primary" />}
                   </div>
                   <div className="truncate">
                     {style ? (

@@ -61,9 +61,9 @@ export function Preloader({ onDone }: { onDone: () => void }) {
         </div>
 
         {/* Minimal Progress Line */}
-        <div className="w-44 h-1 bg-slate-100 rounded-full overflow-hidden mt-1 border border-slate-200">
+        <div className="w-44 h-1 bg-slate-100 rounded-[2px] overflow-hidden mt-1 border border-slate-200">
           <div
-            className="h-full bg-primary rounded-full transition-all duration-[1600ms] ease-out shadow-xs"
+            className="h-full bg-primary rounded-[1px] transition-all duration-[1600ms] ease-out shadow-xs"
             style={{ width: phase === 'in' ? '0%' : phase === 'hold' ? '85%' : '100%' }}
           />
         </div>

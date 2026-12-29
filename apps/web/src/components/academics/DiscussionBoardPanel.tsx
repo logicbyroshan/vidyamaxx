@@ -23,7 +23,6 @@ import {
   Plus,
   RefreshCw,
   Send,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -374,45 +373,13 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
     discussionsQuery.error.status === 403;
 
   return (
-    <div className="space-y-4">
-      {/* Privacy Guarantee Notice */}
-      <div
-        role="note"
-        className="flex items-start gap-2.5 rounded-[4px] border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground"
-      >
-        <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-        <p>
-          {tr(
-            'Privacy Protected Board: Posts display only institutional roles (School Admin, Teacher, Parent, Student) — personal names and student identifiers are never exposed.',
-            'गोपनीयता सुरक्षित मंच: पोस्ट में केवल संस्थागत भूमिका (स्कूल एडमिन, शिक्षक, अभिभावक, विद्यार्थी) दिखती है — व्यक्तिगत नाम या विद्यार्थी पहचान कभी साझा नहीं की जाती।',
-          )}
-        </p>
-      </div>
-
+    <div className="space-y-3">
       {/* Main Board Card */}
       <VFCard className="rounded-[4px]">
-        <VFCardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div>
-            <VFCardTitle>
-              {tr('School Discussion Board', 'विद्यालय चर्चा मंच')}
-            </VFCardTitle>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {isAdmin
-                ? tr(
-                    'Publish announcements, review pending submissions, and moderate discussions.',
-                    'चर्चाएँ प्रकाशित करें, समीक्षाधीन पोस्ट अनुमोदित करें और मंच का संचालन करें।',
-                  )
-                : canCreateThread
-                  ? tr(
-                      'Start academic discussions and reply to published school topics.',
-                      'शैक्षणिक चर्चाएँ शुरू करें और प्रकाशित विषयों पर उत्तर दें।',
-                    )
-                  : tr(
-                      'Read moderated school topics and participate by posting replies.',
-                      'समीक्षित विद्यालय विषयों को पढ़ें और उत्तर देकर भाग लें।',
-                    )}
-            </p>
-          </div>
+        <VFCardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <VFCardTitle>
+            {tr('Discussions', 'चर्चा मंच')}
+          </VFCardTitle>
 
           <div className="flex items-center gap-2 flex-wrap">
             <VFButton
@@ -453,23 +420,14 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
             >
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-foreground">
-                  {tr('Start a New Discussion Thread', 'नया चर्चा विषय शुरू करें')}
+                  {tr('New Discussion', 'नया चर्चा विषय')}
                 </h3>
                 {!isAdmin && (
                   <VFBadge variant="warning">
-                    {tr('Requires School Admin Approval', 'स्कूल एडमिन अनुमोदन आवश्यक')}
+                    {tr('Pending Review', 'समीक्षाधीन')}
                   </VFBadge>
                 )}
               </div>
-
-              {!isAdmin && (
-                <p className="text-xs text-muted-foreground">
-                  {tr(
-                    'Threads created by teachers start in Pending Review until published by the School Admin.',
-                    'शिक्षकों द्वारा बनाई गई चर्चाएँ स्कूल प्रशासक द्वारा प्रकाशित किए जाने तक समीक्षाधीन रहती हैं।',
-                  )}
-                </p>
-              )}
 
               <VFInput
                 label={tr('Discussion Title', 'चर्चा शीर्षक')}
@@ -491,8 +449,8 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
                 value={newBody}
                 onChange={(e) => setNewBody(e.target.value)}
                 placeholder={tr(
-                  'Share details clearly without including personal student names or phone numbers...',
-                  'विद्यार्थियों के व्यक्तिगत नाम या फ़ोन नंबर शामिल किए बिना स्पष्ट विवरण लिखें...',
+                  'Write your message...',
+                  'अपना संदेश लिखें...',
                 )}
               />
 
@@ -600,10 +558,10 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
             <VFLoadingTable rows={4} cols={3} />
           ) : isForbidden ? (
             <VFEmptyState
-              title={tr('Discussion Board Access Restricted', 'चर्चा मंच तक पहुँच सीमित')}
+              title={tr('Access Restricted', 'पहुँच सीमित')}
               description={tr(
-                'The moderated school discussion board is available to School Admins, Teachers, Parents, and Students assigned to this campus.',
-                'समीक्षित विद्यालय चर्चा मंच इस परिसर के स्कूल एडमिन, शिक्षक, अभिभावक और विद्यार्थियों के लिए उपलब्ध है।',
+                'You do not have access to discussions for this campus.',
+                'इस परिसर के चर्चा मंच तक आपकी पहुँच नहीं है।',
               )}
             />
           ) : discussionsQuery.isError ? (
@@ -793,7 +751,7 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
                             )}
                           </p>
                         ) : (
-                          <ul className="space-y-2.5">
+                          <ul className="divide-y divide-border/70 border-t border-border/50">
                             {comments.map((comment) => {
                               const isModeratingComment =
                                 moderateMutation.isPending &&
@@ -802,7 +760,7 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
                               return (
                                 <li
                                   key={comment.id}
-                                  className="rounded-[4px] border border-border bg-card p-3 space-y-1.5"
+                                  className="py-2.5 space-y-1.5"
                                 >
                                   <div className="flex items-center justify-between gap-2 flex-wrap">
                                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -881,22 +839,12 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
                                 }))
                               }
                               placeholder={tr(
-                                'Add a respectful reply (only your role will be shown)...',
-                                'सम्मानजनक उत्तर लिखें (केवल आपकी भूमिका दिखाई देगी)...',
+                                'Write a reply...',
+                                'उत्तर लिखें...',
                               )}
                               error={replyErrors[thread.id]}
                             />
-                            <div className="flex items-center justify-between gap-2 flex-wrap">
-                              {!isAdmin ? (
-                                <span className="text-[11px] text-muted-foreground">
-                                  {tr(
-                                    'Replies appear to everyone after School Admin review.',
-                                    'उत्तर स्कूल एडमिन की समीक्षा के बाद सभी को दिखाई देंगे।',
-                                  )}
-                                </span>
-                              ) : (
-                                <span />
-                              )}
+                            <div className="flex items-center justify-end gap-2">
                               <VFButton
                                 type="submit"
                                 size="sm"
@@ -911,8 +859,8 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
                         ) : thread.state === 'pending' ? (
                           <p className="text-xs text-muted-foreground pt-1 border-t border-border/60">
                             {tr(
-                              'Replies will open once this thread is published by the School Admin.',
-                              'स्कूल प्रशासक द्वारा यह विषय प्रकाशित करने के बाद उत्तर खोले जाएँगे।',
+                              'Replies open once approved.',
+                              'अनुमोदन के बाद उत्तर खुलेंगे।',
                             )}
                           </p>
                         ) : null}

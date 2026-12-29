@@ -103,7 +103,7 @@ function ProfessionalAuthPage() {
       toast.custom(
         (toastId) => (
           <div
-            className={`w-[360px] max-w-[calc(100vw-2rem)] flex items-start gap-3 px-3.5 py-3 rounded-[6px] bg-white/95 backdrop-blur-md border shadow-xl text-xs ${
+            className={`w-[360px] max-w-[calc(100vw-2rem)] flex items-start gap-3 px-3.5 py-3 rounded-[4px] bg-white/95 backdrop-blur-md border shadow-xl text-xs ${
               type === 'error'
                 ? 'border-red-200 text-slate-900'
                 : 'border-emerald-200 text-slate-900'
@@ -276,7 +276,7 @@ function ProfessionalAuthPage() {
             WebkitBackdropFilter: 'blur(20px) saturate(160%)',
             backdropFilter: 'blur(20px) saturate(160%)',
           }}
-          className="w-full max-w-[440px] relative rounded-[6px] bg-white/95 border border-white/90 shadow-[0_32px_80px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,1),inset_0_-1px_0_rgba(15,23,42,0.08)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
+          className="w-full max-w-[440px] relative rounded-[4px] bg-white/95 border border-white/90 shadow-[0_32px_80px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,1),inset_0_-1px_0_rgba(15,23,42,0.08)] px-6 py-5 sm:px-7 sm:py-6 overflow-hidden"
         >
           {/* Subtle Top Crisp White Specular Glass Rim */}
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />

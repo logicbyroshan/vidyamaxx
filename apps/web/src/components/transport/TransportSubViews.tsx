@@ -416,7 +416,7 @@ export function TransportPassesView({
                 {count}
               </span>
               {st !== 'Active' && (
-                <span className={cn('h-2 w-2 rounded-full', st === 'Maintenance' ? 'bg-rose-500' : 'bg-amber-400')} />
+                <span className={cn('h-2 w-2 rounded-[1px]', st === 'Maintenance' ? 'bg-rose-500' : 'bg-amber-400')} />
               )}
             </button>
           );

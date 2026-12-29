@@ -694,8 +694,8 @@ function ComplaintsWorkspace() {
       <VFDrawer
         isOpen={isLodgeModalOpen}
         onClose={() => setIsLodgeModalOpen(false)}
-        title={isHindi ? 'नई शिकायत दर्ज करें' : 'Lodge New Institutional Grievance'}
-        description={isHindi ? 'डिपार्टमेंट, प्रायोरिटी और डिटेल्स एंटर करें' : 'Register an official stakeholder grievance with automatic SLA routing'}
+        title={isFamily ? (isHindi ? 'शिकायत दर्ज करें' : 'Submit a Complaint') : (isHindi ? 'नई शिकायत दर्ज करें' : 'Lodge New Institutional Grievance')}
+        description={isFamily ? (isHindi ? 'श्रेणी चुनें और अपनी समस्या लिखें' : 'Select a category and describe your issue') : (isHindi ? 'डिपार्टमेंट, प्रायोरिटी और डिटेल्स एंटर करें' : 'Register an official stakeholder grievance with automatic SLA routing')}
         className="max-w-md"
         bodyClassName="p-4 sm:p-5 space-y-3"
         footerActions={

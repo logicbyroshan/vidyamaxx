@@ -72,7 +72,7 @@ export function VFStatusChip({ status, label, className, ...props }: VFStatusChi
       )}
       {...props}
     >
-      <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", dotStyles)} />
+      <span className={cn("h-1.5 w-1.5 rounded-[1px] shrink-0", dotStyles)} />
       {label}
     </span>
   );
