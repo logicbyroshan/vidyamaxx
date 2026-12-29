@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, CheckCircle2, Edit2, Eye, FileText, Megaphone, MessageSquare, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { BellRing, CheckCircle2, Copy, Edit2, Eye, FileText, Megaphone, MessageSquare, Plus, Printer, ShieldCheck, Trash2 } from 'lucide-react';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import {
@@ -744,6 +744,8 @@ function CircularsBoard({
 
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [pendingPayload, setPendingPayload] = useState<CircularPayload | null>(null);
+  const [viewingCircular, setViewingCircular] = useState<Notice | null>(null);
+  const [deletingCircular, setDeletingCircular] = useState<Notice | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const [circularNumber, setCircularNumber] = useState('');
@@ -958,44 +960,162 @@ function CircularsBoard({
         )}
 
         {!list.isPending && !list.isError && rows.length > 0 && (
-          <div className="space-y-2.5">
-            {rows.map((n) => (
-              <article
-                key={n.id}
-                className="bg-white border border-border rounded-[4px] p-4 space-y-2 break-words"
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <VFBadge variant="outline" className="font-mono text-[11px] px-2 py-0.5 min-h-[22px] rounded-[3px]">
-                      {n.circular_number}
-                    </VFBadge>
-                    <VFBadge
-                      variant={audienceBadgeVariant(n.audience)}
-                      className="text-[11px] px-2 py-0.5 min-h-[22px] rounded-[3px]"
-                    >
-                      {n.audience}
-                    </VFBadge>
-                    <VFBadge variant="default" className="text-[11px] px-2 py-0.5 min-h-[22px] rounded-[3px]">
-                      {n.channel}
-                    </VFBadge>
-                  </div>
-                  <VFBadge
-                    variant={statusBadgeVariant(n.status)}
-                    className="text-[11px] px-2 py-0.5 min-h-[22px] rounded-[3px]"
+          <VFCard className="bg-white border-border rounded-[4px]" bodyClassName="p-0 overflow-hidden">
+            <VFTable>
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell>{t('Notice No.', 'सूचना सं.')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Title & Summary', 'शीर्षक व विवरण')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Audience', 'समूह')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Channel', 'माध्यम')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{t('Published', 'तिथि')}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="right">{t('Actions', 'कार्य')}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {rows.map((n) => (
+                  <VFTableRow
+                    key={n.id}
+                    className="cursor-pointer hover:bg-muted/30"
+                    onClick={() => setViewingCircular(n)}
                   >
-                    {n.status}
-                  </VFBadge>
-                </div>
-
-                <h2 className="text-sm font-bold text-foreground">{n.title}</h2>
-                <p className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed">
-                  {n.message_body}
-                </p>
-              </article>
-            ))}
-          </div>
+                    <VFTableCell className="font-mono text-xs whitespace-nowrap">
+                      <VFBadge variant="outline" className="font-mono text-[11px] rounded-[4px]">
+                        {n.circular_number}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell className="max-w-[360px]">
+                      <p className="text-xs font-bold text-foreground truncate">{n.title}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">{n.message_body}</p>
+                    </VFTableCell>
+                    <VFTableCell>
+                      <VFBadge variant={audienceBadgeVariant(n.audience)} className="text-[11px] rounded-[4px]">
+                        {n.audience}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell className="text-xs text-muted-foreground">{n.channel}</VFTableCell>
+                    <VFTableCell className="text-xs font-mono text-muted-foreground whitespace-nowrap">
+                      {n.created_at ? new Date(n.created_at).toLocaleDateString('en-IN') : '—'}
+                    </VFTableCell>
+                    <VFTableCell align="center">
+                      <VFBadge variant={statusBadgeVariant(n.status)} className="text-[11px] rounded-[4px]">
+                        {n.status}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell align="right" onClick={(e) => e.stopPropagation()}>
+                      <div className="inline-flex items-center gap-1">
+                        <VFButton
+                          size="icon"
+                          variant="outline"
+                          className="h-7 w-7 rounded-[4px]"
+                          title={t('View & Print', 'देखें व प्रिंट करें')}
+                          onClick={() => setViewingCircular(n)}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </VFButton>
+                        {!isTeacher && (
+                          <VFButton
+                            size="icon"
+                            variant="outline"
+                            className="h-7 w-7 rounded-[4px]"
+                            title={t('Delete Circular', 'सूचना हटाएँ')}
+                            onClick={() => setDeletingCircular(n)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                          </VFButton>
+                        )}
+                      </div>
+                    </VFTableCell>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          </VFCard>
         )}
       </div>
+
+      {viewingCircular && (
+        <VFDrawer
+          isOpen
+          onClose={() => setViewingCircular(null)}
+          title={viewingCircular.title}
+          description={`${viewingCircular.circular_number} · ${viewingCircular.audience} · ${viewingCircular.channel}`}
+          className="max-w-lg"
+          bodyClassName="p-4 space-y-3"
+          footerActions={
+            <div className="flex items-center justify-between gap-2 w-full">
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-[4px]"
+                leftIcon={<Copy className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(
+                    `${viewingCircular.circular_number}: ${viewingCircular.title}\n\n${viewingCircular.message_body}`,
+                  );
+                  showToast({ type: 'success', title: t('Circular copied to clipboard.', 'सूचना कॉपी की गई।') });
+                }}
+              >
+                {t('Copy Text', 'कॉपी करें')}
+              </VFButton>
+              <div className="flex items-center gap-2">
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px]"
+                  leftIcon={<Printer className="h-3.5 w-3.5" />}
+                  onClick={() => window.print()}
+                >
+                  {t('Print', 'प्रिंट')}
+                </VFButton>
+                <VFButton size="sm" className="h-8 rounded-[4px]" onClick={() => setViewingCircular(null)}>
+                  {t('Close', 'बंद करें')}
+                </VFButton>
+              </div>
+            </div>
+          }
+        >
+          <div className="flex items-center gap-2 flex-wrap">
+            <VFBadge variant="outline" className="font-mono text-xs rounded-[4px]">
+              {viewingCircular.circular_number}
+            </VFBadge>
+            <VFBadge variant={audienceBadgeVariant(viewingCircular.audience)} className="text-xs rounded-[4px]">
+              {viewingCircular.audience}
+            </VFBadge>
+            <VFBadge variant={statusBadgeVariant(viewingCircular.status)} className="text-xs rounded-[4px]">
+              {viewingCircular.status}
+            </VFBadge>
+          </div>
+          <div className="rounded-[4px] border border-border bg-slate-50/70 p-3 text-sm text-foreground whitespace-pre-wrap leading-relaxed">
+            {viewingCircular.message_body}
+          </div>
+        </VFDrawer>
+      )}
+
+      <VFConfirmDialog
+        variant="danger"
+        isOpen={Boolean(deletingCircular)}
+        onClose={() => setDeletingCircular(null)}
+        onConfirm={async () => {
+          if (!deletingCircular) return;
+          try {
+            await apiClient.delete(`${path}${deletingCircular.id}/`);
+            setDeletingCircular(null);
+            await list.refetch();
+            showToast({ type: 'success', title: t('Circular deleted.', 'सूचना हटाई गई।') });
+          } catch {
+            showToast({ type: 'error', title: t('Could not delete circular.', 'सूचना हटाई नहीं जा सकी।') });
+          }
+        }}
+        title={t('Delete Circular', 'सूचना हटाएँ')}
+        description={
+          deletingCircular
+            ? t(`Delete "${deletingCircular.title}" (${deletingCircular.circular_number})?`, `"${deletingCircular.title}" को हटाएँ?`)
+            : ''
+        }
+        confirmLabel={t('Delete', 'हटाएँ')}
+      />
 
       <VFDrawer
         isOpen={isComposeOpen}

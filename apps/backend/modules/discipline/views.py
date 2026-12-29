@@ -291,6 +291,35 @@ class CircularBroadcastListCreateView(APIView):
         return Response({"success": True, "data": payload}, status=status.HTTP_201_CREATED)
 
 
+class CircularBroadcastDetailView(APIView):
+    work_division = WorkDivision.COMMUNICATION
+    permission_classes = [HasWorkDivisionAccess]
+    serializer_class = CircularBroadcastSerializer
+
+    def _get_circular(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        qs = CircularBroadcast.objects.for_school(request.school.id).for_branch(
+            getattr(request.branch, "id", None)
+        )
+        return get_object_or_404(qs, pk=pk)
+
+    def get(self, request, pk):
+        circ = self._get_circular(request, pk)
+        return Response({"success": True, "data": CircularBroadcastSerializer(circ).data})
+
+    def patch(self, request, pk):
+        circ = self._get_circular(request, pk)
+        serializer = CircularBroadcastSerializer(circ, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({"success": True, "data": serializer.data})
+
+    def delete(self, request, pk):
+        circ = self._get_circular(request, pk)
+        circ.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class SurveyCampaignListCreateView(APIView):
     work_division = WorkDivision.SURVEYS_FORMS
     serializer_class = SurveyCampaignSerializer
