@@ -44,9 +44,11 @@ import {
   ApiError,
   apiClient,
   getAuthToken,
+  isSupportSessionActive,
   registerAuthFailureHandler,
   refreshAccessToken,
 } from '@vidyafloww/api';
+import { endSupportSession } from '../lib/supportSession';
 import {
   API_ENDPOINTS,
   formatEffectiveRoleLabels,
@@ -170,6 +172,7 @@ const ROUTE_PAGE_NAMES: Record<string, string> = {
   '/modules': 'Module Control',
   '/settings': 'Settings',
   '/school-profile': 'School Profile',
+  '/help': 'Help & Support',
   '/security': 'Security & Permissions',
   '/audit': 'Audit Trail',
   '/shortcuts': 'Quick Shortcuts',
@@ -187,6 +190,7 @@ export function AppShell() {
     memberships,
     responsibilities,
     teacherModules,
+    supportSession,
     setAuthStatus,
     setAuthSession,
     clearAuthSession,
@@ -211,9 +215,37 @@ export function AppShell() {
   const [sessionCheckFailed, setSessionCheckFailed] = React.useState(false);
   const [sessionCheckAttempt, retrySessionCheck] = React.useReducer((attempt: number) => attempt + 1, 0);
 
+  const [isEndingSupport, setIsEndingSupport] = React.useState(false);
+
+  const handleEndSupportSession = React.useCallback(async () => {
+    setIsEndingSupport(true);
+    try {
+      const outcome = await endSupportSession(true);
+      if (outcome === 'restored') {
+        showToast({ title: 'Support session ended. Returned to your account.', type: 'info' });
+        navigate({ to: '/help' as never, search: { view: 'access' } as never });
+      } else {
+        navigate({ to: '/login' });
+      }
+    } finally {
+      setIsEndingSupport(false);
+    }
+  }, [navigate]);
+
   // Register global 401 failure handler
   React.useEffect(() => {
     registerAuthFailureHandler(() => {
+      if (isSupportSessionActive()) {
+        void endSupportSession(false).then((outcome) => {
+          if (outcome === 'restored') {
+            showToast({ title: 'Support session ended or was revoked. Returned to your account.', type: 'warning' });
+            navigate({ to: '/help' as never, search: { view: 'access' } as never });
+          } else if (window.location.pathname !== '/login') {
+            navigate({ to: '/login' });
+          }
+        });
+        return;
+      }
       clearAuthSession();
       if (window.location.pathname !== '/login') {
         navigate({ to: '/login' });
@@ -574,6 +606,38 @@ export function AppShell() {
         <VFPage className="flex-row h-screen overflow-hidden w-full bg-background">
           <Sidebar />
           <div className="flex-1 flex flex-col h-full overflow-hidden relative transition-all duration-300 ease-in-out min-w-0 bg-background">
+            {supportSession && (
+              <div
+                role="alert"
+                className="shrink-0 flex items-center justify-between gap-3 bg-amber-950 text-amber-50 px-4 py-2 border-b border-amber-700 text-xs"
+              >
+                <div className="flex items-center gap-2 min-w-0 truncate">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
+                  <span className="font-bold">
+                    {language === 'hi' ? 'सपोर्ट सत्र सक्रिय:' : 'Support session active:'}
+                  </span>
+                  <span className="truncate">
+                    {supportSession.targetName} ({supportSession.targetErpId})
+                  </span>
+                  <span className="text-amber-300 shrink-0 font-mono">
+                    · {language === 'hi' ? 'समाप्त:' : 'Ends'}{' '}
+                    {new Date(supportSession.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                  <span className="text-amber-300 hidden md:inline shrink-0">
+                    · {language === 'hi' ? 'सभी कार्य लॉग किए जा रहे हैं' : 'All actions are logged'}
+                  </span>
+                </div>
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  isLoading={isEndingSupport}
+                  onClick={() => void handleEndSupportSession()}
+                  className="h-7 px-3 text-xs border-amber-400/60 bg-amber-900/60 text-amber-50 hover:bg-amber-800 hover:text-white shrink-0"
+                >
+                  {language === 'hi' ? 'सत्र समाप्त करें' : 'End session'}
+                </VFButton>
+              </div>
+            )}
             <Header
               onSearchClick={() => setIsCommandPaletteOpen(true)}
             />

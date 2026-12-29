@@ -26,6 +26,7 @@ import {
   ListChecks,
   IdCard,
   Layers,
+  LifeBuoy,
   ClipboardList,
   Calendar,
   CalendarCheck,
@@ -105,6 +106,7 @@ const DEFAULT_ROUTE_VIEW: Record<string, string> = {
   '/purchasing': 'purchase-orders',
   '/operations': 'visitors',
   '/certificates': 'issued',
+  '/help': 'tickets',
 };
 
 const FAMILY_ROLES: Role[] = [ROLES.STUDENT, ROLES.PARENT];
@@ -421,6 +423,22 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
       { id: 'security', labelKey: 'nav.security', route: '/security', icon: Shield },
       { id: 'audit', labelKey: 'nav.audit', route: '/audit', icon: ScrollText },
       { id: 'settings', labelKey: 'nav.settings', route: '/settings', icon: Settings },
+    ],
+  },
+  {
+    id: 'support',
+    labelKey: 'navGroup.support',
+    items: [
+      {
+        id: 'help',
+        labelKey: 'nav.help',
+        route: '/help',
+        icon: LifeBuoy,
+        children: [
+          { id: 'hlp-tickets', labelEn: 'Tickets', labelHi: 'सहायता टिकट', route: '/help', search: { view: 'tickets' }, icon: MessageSquare },
+          { id: 'hlp-access', labelEn: 'Support Access', labelHi: 'सपोर्ट एक्सेस', route: '/help', search: { view: 'access' }, icon: Shield },
+        ],
+      },
     ],
   },
 ];

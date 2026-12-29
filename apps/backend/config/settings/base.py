@@ -113,6 +113,7 @@ LOCAL_APPS = [
     "platform_services.reports",
     "platform_services.settings",
     "platform_services.forms",
+    "platform_services.support",
     # Modules
     "modules.admissions",
     "modules.students",
@@ -257,7 +258,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "platform_services.support.authentication.SupportAwareJWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",

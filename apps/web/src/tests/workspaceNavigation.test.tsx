@@ -40,6 +40,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
       'feesAccounting',
       'campus',
       'governance',
+      'support',
     ]);
 
     const allRoutes = new Set(NAVIGATION_GROUPS.flatMap((g) => g.items.map((item) => item.route)));

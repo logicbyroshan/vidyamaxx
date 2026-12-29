@@ -5,9 +5,11 @@ export {
   extractApiList,
   getAuthToken,
   getTenantHeaders,
+  isSupportSessionActive,
   registerAuthFailureHandler,
   refreshAccessToken,
   setAuthToken,
+  setSupportSessionActive,
   setTenantHeaders,
 } from './client';
 export { ApiError } from './errors';
