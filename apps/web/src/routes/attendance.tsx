@@ -60,7 +60,6 @@ import {
   Download,
   Clock,
   CalendarOff,
-  RotateCcw,
   Send,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
@@ -329,6 +328,7 @@ function AttendancePage() {
   const [selectedDate, setSelectedDate] = React.useState(localDateString);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [draftMarks, setDraftMarks] = React.useState<Record<string, SavedStatus>>({});
+  const [isDraftDrawerOpen, setIsDraftDrawerOpen] = React.useState(false);
   const [isSavingBulk, setIsSavingBulk] = React.useState(false);
   const [isSubmitDialogOpen, setIsSubmitDialogOpen] = React.useState(false);
   const [submitCorrectionReason, setSubmitCorrectionReason] = React.useState('');
@@ -1369,12 +1369,12 @@ function AttendancePage() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-8 rounded-[4px]"
+                  className="h-8 rounded-[4px] border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
                   disabled={isSavingBulk}
-                  onClick={() => setDraftMarks({})}
-                  leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                  onClick={() => setIsDraftDrawerOpen(true)}
+                  leftIcon={<Clock className="h-3.5 w-3.5 text-amber-700" />}
                 >
-                  {isHindi ? 'ड्राफ़्ट रद्द करें' : 'Discard Draft'}
+                  {isHindi ? `${dirtyCount} ड्राफ़्ट` : `${dirtyCount} Draft`}
                 </VFButton>
               )}
               <VFButton
@@ -1425,23 +1425,62 @@ function AttendancePage() {
             </div>
           </VFPageToolbar>
 
-          {/* Draft Unsubmitted Strip */}
-          {dirtyCount > 0 && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-[4px] border border-amber-300 bg-amber-50 text-xs font-medium text-amber-900"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-                <span className="truncate">
-                  {isHindi
-                    ? `${dirtyCount} असबमिट बदलाव ड्राफ़्ट में हैं — सहेजने और अनुपस्थित छात्रों के अभिभावकों को अलर्ट भेजने के लिए "उपस्थिति सबमिट करें" पर क्लिक करें।`
-                    : `${dirtyCount} unsaved change${dirtyCount > 1 ? 's' : ''} in draft — click "Submit Attendance" to confirm and alert parents of absent students.`}
-                </span>
+          <VFDrawer
+            isOpen={isDraftDrawerOpen && dirtyCount > 0}
+            onClose={() => setIsDraftDrawerOpen(false)}
+            title={isHindi ? `असबमिट उपस्थिति ड्राफ़्ट (${dirtyCount})` : `Unsaved Attendance Draft (${dirtyCount})`}
+            description={
+              isHindi
+                ? 'सबमिट करने से पहले ड्राफ़्ट बदलावों की समीक्षा करें।'
+                : 'Review draft marks before submitting attendance and alerting parents.'
+            }
+            bodyClassName="p-3 space-y-2"
+            footerActions={
+              <div className="flex items-center justify-between gap-2 w-full">
+                <VFButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px]"
+                  onClick={() => {
+                    setDraftMarks({});
+                    setIsDraftDrawerOpen(false);
+                  }}
+                >
+                  {isHindi ? 'ड्राफ़्ट रद्द करें' : 'Discard Draft'}
+                </VFButton>
+                <VFButton
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  className="h-8 rounded-[4px]"
+                  onClick={() => {
+                    setIsDraftDrawerOpen(false);
+                    setSubmitCorrectionReason('');
+                    setIsSubmitDialogOpen(true);
+                  }}
+                >
+                  {isHindi ? 'उपस्थिति सबमिट करें' : 'Submit Attendance'}
+                </VFButton>
               </div>
+            }
+          >
+            <div className="divide-y divide-border rounded-[4px] border border-border bg-white">
+              {studentRoster
+                .filter((s) => s.isDraftDirty)
+                .map((s) => (
+                  <div key={s.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-foreground truncate">{s.name}</p>
+                      <p className="text-[11px] font-mono text-muted-foreground">{s.admNo} · {s.class}</p>
+                    </div>
+                    <VFBadge variant="warning" className="shrink-0 rounded-[4px]">
+                      {statusLabel(s.status)}
+                    </VFBadge>
+                  </div>
+                ))}
             </div>
-          )}
+          </VFDrawer>
 
           {roster.isError && (
             <div role="alert" className="flex shrink-0 items-center justify-between gap-2 rounded-[4px] border border-border bg-card p-3 text-sm">

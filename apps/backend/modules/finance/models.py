@@ -22,6 +22,11 @@ class FeeStructure(TenantScopedModel):
         FLAT = "flat", "Flat"
         DAILY = "daily", "Daily"
 
+    class GstMode(models.TextChoices):
+        EXEMPT = "exempt", "GST Exempt"
+        EXCLUSIVE = "exclusive", "GST Exclusive"
+        INCLUSIVE = "inclusive", "GST Inclusive"
+
     academic_session = models.ForeignKey(
         "academics.AcademicSession", on_delete=models.SET_NULL, null=True, blank=True
     )
@@ -46,6 +51,13 @@ class FeeStructure(TenantScopedModel):
     transport_fee_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("4500.00"))
     library_fee_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("2500.00"))
     fee_heads_json = models.JSONField(default=list, blank=True)
+    charge_category = models.CharField(max_length=80, blank=True, default="Tuition & Academic")
+    gst_rate_pct = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0.00"))
+    gst_mode = models.CharField(
+        max_length=15,
+        choices=GstMode.choices,
+        default=GstMode.EXEMPT,
+    )
     annual_total_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("54000.00"))
 
     # Opt-in late fine policy
@@ -77,7 +89,11 @@ class FeeStructure(TenantScopedModel):
         for head in self.fee_heads_json or []:
             if isinstance(head, dict) and head.get("amount_inr") is not None:
                 custom += Decimal(str(head["amount_inr"]))
-        return (standard + custom).quantize(Decimal("0.01"))
+        subtotal = standard + custom
+        if self.gst_mode == self.GstMode.EXCLUSIVE and (self.gst_rate_pct or Decimal("0.00")) > Decimal("0.00"):
+            gst = (subtotal * Decimal(str(self.gst_rate_pct)) / Decimal("100")).quantize(Decimal("0.01"))
+            return (subtotal + gst).quantize(Decimal("0.01"))
+        return subtotal.quantize(Decimal("0.01"))
 
     def compute_period_gross(self) -> Decimal:
         divisors = {

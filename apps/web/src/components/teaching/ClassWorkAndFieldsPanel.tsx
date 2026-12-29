@@ -188,8 +188,8 @@ export function ClassWorkAndFieldsPanel({
 
   if (mode === 'lp-fields') {
     return (
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-        <VFCard className="p-4 space-y-3">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-1">
+        <VFCard bodyClassName="p-2 space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Settings2 className="h-4 w-4 text-primary" />
@@ -275,8 +275,8 @@ export function ClassWorkAndFieldsPanel({
   }
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-      <VFCard className="p-4 space-y-3">
+    <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-1">
+      <VFCard bodyClassName="p-2 space-y-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="h-4 w-4 text-primary" />
