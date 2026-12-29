@@ -11,9 +11,18 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import request_has_role, resolve_user_tenant_context
+from common.permissions import IsAuthenticatedTenantMember, request_has_role, resolve_user_tenant_context
 from core.users.models import UserType
-from platform_services.settings.services import get_openai_config, update_openai_config
+from platform_services.settings.services import (
+    SUPPORTED_CATALOG_INTEGRATIONS,
+    get_integration_catalog_config,
+    get_openai_config,
+    get_school_contact_profile,
+    test_integration_catalog_item,
+    update_integration_catalog_item,
+    update_openai_config,
+    update_school_contact_profile,
+)
 from .import_services import (
     execute_entity_import,
     get_template_for_entity,
@@ -89,6 +98,126 @@ class OpenAIKeySetupView(APIView):
 
     def patch(self, request):
         return self._save(request)
+
+
+class IntegrationCatalogItemSerializer(serializers.Serializer):
+    integration_id = serializers.ChoiceField(choices=sorted(SUPPORTED_CATALOG_INTEGRATIONS))
+    enabled = serializers.BooleanField(required=False)
+    api_key = serializers.CharField(write_only=True, required=False, allow_blank=True, trim_whitespace=True)
+    api_secret = serializers.CharField(write_only=True, required=False, allow_blank=True, trim_whitespace=True)
+    clear_key = serializers.BooleanField(write_only=True, required=False, default=False)
+    provider_mode = serializers.ChoiceField(choices=["sandbox", "live"], required=False)
+    endpoint_url = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    identifier = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    extra_config = serializers.DictField(required=False)
+
+
+class IntegrationCatalogSetupView(APIView):
+    """
+    School-scoped integration catalog configuration.
+    Write-only `api_key` / `api_secret` are masked immediately and NEVER returned in GET/PUT/PATCH.
+    """
+
+    permission_classes = [IsSchoolSetupAdmin]
+    serializer_class = IntegrationCatalogItemSerializer
+
+    def get(self, request):
+        resolve_user_tenant_context(request, require_school=True)
+        items = get_integration_catalog_config(request.school)
+        return Response({"success": True, "items": items, "data": items})
+
+    def _save(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        serializer = IntegrationCatalogItemSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        item = update_integration_catalog_item(
+            school=request.school,
+            actor_membership=membership,
+            integration_id=d["integration_id"],
+            enabled=d.get("enabled"),
+            api_key=d.get("api_key"),
+            api_secret=d.get("api_secret"),
+            clear_key=bool(d.get("clear_key", False)),
+            provider_mode=d.get("provider_mode"),
+            endpoint_url=d.get("endpoint_url"),
+            identifier=d.get("identifier"),
+            extra_config=d.get("extra_config"),
+        )
+        return Response({"success": True, "item": item, "data": item})
+
+    def put(self, request):
+        return self._save(request)
+
+    def patch(self, request):
+        return self._save(request)
+
+
+class IntegrationCatalogTestSerializer(serializers.Serializer):
+    integration_id = serializers.ChoiceField(choices=sorted(SUPPORTED_CATALOG_INTEGRATIONS))
+    endpoint_url = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    identifier = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    api_key = serializers.CharField(write_only=True, required=False, allow_blank=True, trim_whitespace=True)
+
+
+class IntegrationCatalogTestView(APIView):
+    """Runs a deterministic local connection readiness check for a catalog integration."""
+
+    permission_classes = [IsSchoolSetupAdmin]
+    serializer_class = IntegrationCatalogTestSerializer
+
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        serializer = IntegrationCatalogTestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        result = test_integration_catalog_item(
+            school=request.school,
+            actor_membership=membership,
+            integration_id=d["integration_id"],
+            endpoint_url=d.get("endpoint_url"),
+            identifier=d.get("identifier"),
+            api_key=d.get("api_key"),
+        )
+        return Response({"success": True, "result": result, "data": result})
+
+
+class SchoolContactProfileSerializer(serializers.Serializer):
+    email = serializers.EmailField(required=False, allow_blank=True)
+    phone = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    website = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    address = serializers.CharField(max_length=500, required=False, allow_blank=True)
+
+
+class SchoolContactProfileView(APIView):
+    """GET/PATCH school contact & digital presence metadata (email, phone, website, street address)."""
+
+    serializer_class = SchoolContactProfileSerializer
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [IsAuthenticatedTenantMember()]
+        return [IsSchoolSetupAdmin()]
+
+    def get(self, request):
+        resolve_user_tenant_context(request, require_school=True)
+        profile = get_school_contact_profile(request.school)
+        return Response({"success": True, "contact": profile, "data": profile})
+
+    def patch(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        serializer = SchoolContactProfileSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        profile = update_school_contact_profile(
+            school=request.school,
+            actor_membership=membership,
+            email=d.get("email"),
+            phone=d.get("phone"),
+            website=d.get("website"),
+            address=d.get("address"),
+        )
+        return Response({"success": True, "contact": profile, "data": profile})
 
 
 class EntityImportTemplateView(APIView):

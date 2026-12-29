@@ -8,8 +8,15 @@ from rest_framework.views import APIView
 from common.permissions import IsAuthenticatedTenantMember, request_has_role
 from core.users.models import UserType
 from . import services
-from .selectors import visible_forms
-from .serializers import Answers, FormSerializer
+from .selectors import ADMIN_ROLES, visible_forms
+from .serializers import Answers, FormSerializer, FormUpdateSerializer
+
+RESPONDENT_ROLES = (
+    UserType.TEACHER,
+    UserType.STUDENT,
+    UserType.PARENT,
+    UserType.DEMO,
+)
 
 
 class FormAccess(IsAuthenticatedTenantMember):
@@ -17,10 +24,10 @@ class FormAccess(IsAuthenticatedTenantMember):
         if not super().has_permission(request, view):
             return False
         if isinstance(view, Forms) and request.method == "GET":
-            return request_has_role(request, UserType.SCHOOL_ADMIN, UserType.STUDENT, UserType.PARENT)
+            return request_has_role(request, *ADMIN_ROLES, *RESPONDENT_ROLES)
         if isinstance(view, Respond):
-            return request_has_role(request, UserType.STUDENT, UserType.PARENT, UserType.DEMO)
-        return request_has_role(request, UserType.SCHOOL_ADMIN)
+            return request_has_role(request, *RESPONDENT_ROLES)
+        return request_has_role(request, *ADMIN_ROLES)
 
 
 class Forms(APIView):
@@ -33,8 +40,28 @@ class Forms(APIView):
     def post(self, request):
         form = FormSerializer(data=request.data)
         form.is_valid(raise_exception=True)
-        form.save(school=request.school, branch=request.branch, created_by_id=request.user.pk)
-        return Response(form.data, status=201)
+        instance = form.save(school=request.school, branch=request.branch, created_by_id=request.user.pk)
+        instance.submitted = False
+        instance.responses_count = 0
+        return Response(FormSerializer(instance).data, status=201)
+
+
+class FormDetail(APIView):
+    permission_classes = [FormAccess]
+    serializer_class = FormUpdateSerializer
+
+    def patch(self, request, pk):
+        form_obj = get_object_or_404(visible_forms(request), pk=pk)
+        serializer = FormUpdateSerializer(form_obj, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        updated = serializer.save(updated_by_id=request.user.pk)
+        updated = get_object_or_404(visible_forms(request), pk=updated.pk)
+        return Response(FormSerializer(updated).data)
+
+    def delete(self, request, pk):
+        form_obj = get_object_or_404(visible_forms(request), pk=pk)
+        form_obj.delete()
+        return Response(status=204)
 
 
 class Respond(APIView):

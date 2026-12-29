@@ -18,7 +18,9 @@ def test_family_form(phase5_env):
     path = str(created.data["id"]) + "/"
     staff = phase5_env["m_staff"]
     client.force_authenticate(user=staff.user)
-    assert client.get(url, **headers).status_code == 403
+    assert client.get(url, **headers).status_code == 200
+    assert client.get(url, **headers).data["results"] == []
+    assert post(title="Blocked").status_code == 403
     staff.user_type = UserType.STUDENT
     staff.save()
     assert client.get(url, **headers).data["results"] == []

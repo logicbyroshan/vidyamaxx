@@ -1,8 +1,14 @@
 import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
 import { StaffOverviewView } from '../components/staff/StaffOverviewView';
 import { StaffMastersView } from '../components/staff/StaffMastersView';
 import { StaffAttendancePunchView } from '../components/staff/StaffAttendancePunchView';
+import {
+  StaffDepartmentsView,
+  StaffSubjectsAndClassTeacherView,
+  type DepartmentRecord,
+} from '../components/staff/StaffDepartmentsAndSubjectsView';
 import LeavePage from '../pages/Leave';
 import {
   StaffReportsView,
@@ -71,6 +77,31 @@ function StaffPage() {
     }
   }, [location.searchStr]);
   const isStaffRosterView = activeStaffView === 'directory';
+  const hrViews = React.useMemo(() => new Set(['masters', 'attendance', 'bulk-updates', 'reports']), []);
+  const activeNavGroup: 'staff' | 'hr' = hrViews.has(activeStaffView) ? 'hr' : 'staff';
+
+  const liveDepartmentsQuery = useQuery({
+    queryKey: ['staff', 'departments'],
+    queryFn: async () =>
+      extractApiList<DepartmentRecord>(await apiClient.get('/api/v1/staff/departments/')),
+  });
+  const liveSubjectsQuery = useQuery({
+    queryKey: ['academics', 'subjects-master'],
+    queryFn: async () =>
+      extractApiList<{ id: string; code: string; name: string }>(
+        await apiClient.get('/api/v1/academics/subjects/'),
+      ),
+  });
+  const liveClassesQuery = useQuery({
+    queryKey: ['academics', 'classes'],
+    queryFn: async () =>
+      extractApiList<{
+        id: string;
+        code: string;
+        name: string;
+        sections?: Array<{ id: string; name: string; room_number?: string }>;
+      }>(await apiClient.get('/api/v1/academics/classes/')),
+  });
   const [staffList, setStaffList] = React.useState<StaffRecord[]>([]);
   const [staffPage, setStaffPage] = React.useState<number>(1);
   const [staffPageSize, setStaffPageSize] = React.useState<number>(20);
@@ -221,7 +252,7 @@ function StaffPage() {
         .filter(Boolean)
         .join('-');
 
-      await apiClient.post(API_ENDPOINTS.STAFF.LIST, {
+      const createdRes = await apiClient.post(API_ENDPOINTS.STAFF.LIST, {
         employee_code: newStaffForm.code,
         full_name: newStaffForm.name.trim(),
         designation_title: newStaffForm.designation,
@@ -252,6 +283,20 @@ function StaffPage() {
           pf_account_no: newStaffForm.pfAccountNo || '',
         },
       });
+      const createdStaffId = createdRes.data?.data?.id || createdRes.data?.staff?.id;
+      if (createdStaffId && newStaffForm.classTeacherOfGrade && newStaffForm.classTeacherOfSection) {
+        const matchedClass = (liveClassesQuery.data ?? []).find(
+          (c) => c.name === newStaffForm.classTeacherOfGrade,
+        );
+        const matchedSection = matchedClass?.sections?.find(
+          (s) => s.name === newStaffForm.classTeacherOfSection,
+        );
+        if (matchedSection?.id) {
+          await apiClient.patch(`/api/v1/academics/sections/${matchedSection.id}/`, {
+            class_teacher_id: createdStaffId,
+          });
+        }
+      }
       await loadStaff();
       const createdName = newStaffForm.name.trim();
       const createdCode = newStaffForm.code;
@@ -568,32 +613,85 @@ function StaffPage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="shrink-0 pb-2">
-        <VFTabs
-          variant="pills"
-          activeTabId={activeStaffView}
-          onTabChange={(id) =>
-            navigate({
-              to: '/teachers',
-              search: id === 'directory' ? {} : ({ view: id } as never),
-            })
-          }
-          items={[
-            { id: 'overview', label: isHindi ? 'सारांश' : 'Overview' },
-            { id: 'directory', label: isHindi ? 'स्टाफ निर्देशिका' : 'Staff Directory' },
-            { id: 'masters', label: isHindi ? 'HR मास्टर व जियोफेंस' : 'HR Masters & Geofence' },
-            { id: 'bulk-updates', label: isHindi ? 'बल्क अपडेट' : 'Bulk Updates' },
-            { id: 'attendance', label: isHindi ? 'उपस्थिति व पंच' : 'Attendance & Punch' },
-            { id: 'reports', label: isHindi ? 'रिपोर्ट' : 'Reports' },
-            { id: 'roles', label: isHindi ? 'रोल एक्सेस' : 'Role Access' },
-          ]}
-        />
+      <div className="shrink-0 pb-2 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 mb-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Segmented Mode Switcher: Staff vs HR */}
+          <div className="inline-flex items-center rounded-[4px] border border-border bg-muted/50 p-0.5">
+            <button
+              type="button"
+              onClick={() => navigate({ to: '/teachers' })}
+              className={cn(
+                'px-3 py-1 text-xs font-bold rounded-[3px] transition-colors',
+                activeNavGroup === 'staff'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {isHindi ? 'स्टाफ' : 'Staff'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate({ to: '/teachers', search: { view: 'masters' } as never })}
+              className={cn(
+                'px-3 py-1 text-xs font-bold rounded-[3px] transition-colors',
+                activeNavGroup === 'hr'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {isHindi ? 'HR व पेरोल' : 'HR'}
+            </button>
+          </div>
+
+          <div className="h-5 w-[1px] bg-border/80 hidden sm:block" />
+
+          {activeNavGroup === 'staff' ? (
+            <VFTabs
+              variant="pills"
+              activeTabId={activeStaffView}
+              onTabChange={(id) =>
+                navigate({
+                  to: '/teachers',
+                  search: id === 'directory' ? {} : ({ view: id } as never),
+                })
+              }
+              items={[
+                { id: 'overview', label: isHindi ? 'सारांश' : 'Overview' },
+                { id: 'directory', label: isHindi ? 'स्टाफ निर्देशिका' : 'Staff Directory' },
+                { id: 'departments', label: isHindi ? 'विभाग' : 'Departments' },
+                { id: 'subjects-class-teacher', label: isHindi ? 'विषय व क्लास टीचर' : 'Subjects & Class Teacher' },
+                { id: 'roles', label: isHindi ? 'रोल एक्सेस' : 'Role Access' },
+              ]}
+            />
+          ) : (
+            <VFTabs
+              variant="pills"
+              activeTabId={activeStaffView}
+              onTabChange={(id) =>
+                navigate({
+                  to: '/teachers',
+                  search: { view: id } as never,
+                })
+              }
+              items={[
+                { id: 'masters', label: isHindi ? 'HR मास्टर व जियोफेंस' : 'HR Masters & Geofence' },
+                { id: 'attendance', label: isHindi ? 'उपस्थिति व पंच' : 'Attendance & Punch' },
+                { id: 'bulk-updates', label: isHindi ? 'बल्क अपडेट' : 'Bulk Updates' },
+                { id: 'reports', label: isHindi ? 'HR रिपोर्ट' : 'HR Reports' },
+              ]}
+            />
+          )}
+        </div>
       </div>
       {activeStaffView === 'overview' ? (
         <StaffOverviewView
           staff={staffList}
           onOpenDirectory={() => navigate({ to: '/teachers' })}
         />
+      ) : activeStaffView === 'departments' ? (
+        <StaffDepartmentsView staff={staffList} onStaffUpdated={loadStaff} />
+      ) : activeStaffView === 'subjects-class-teacher' ? (
+        <StaffSubjectsAndClassTeacherView staff={staffList} onStaffUpdated={loadStaff} />
       ) : activeStaffView === 'masters' ? (
         <StaffMastersView staff={staffList} initialTab="leave-types" onStaffUpdated={loadStaff} />
       ) : activeStaffView === 'bulk-updates' ? (
@@ -748,13 +846,20 @@ function StaffPage() {
                       label="Department / Faculty"
                       value={newStaffForm.department}
                       onChange={(e) => setNewStaffForm({ ...newStaffForm, department: String(e.target.value) })}
-                      options={[
-                        { label: 'Science & Math', value: 'Science & Math' },
-                        { label: 'Humanities & Languages', value: 'Humanities & Languages' },
-                        { label: 'Computer & AI Labs', value: 'Computer & AI Labs' },
-                        { label: 'Commerce & Economics', value: 'Commerce & Economics' },
-                        { label: 'Arts & Performing Studio', value: 'Arts & Performing Studio' },
-                      ]}
+                      options={
+                        (liveDepartmentsQuery.data ?? []).length > 0
+                          ? (liveDepartmentsQuery.data ?? []).map((d) => ({
+                              label: `${d.name} (${d.code})`,
+                              value: d.name,
+                            }))
+                          : [
+                              { label: 'Academics', value: 'Academics' },
+                              { label: 'Science & Math', value: 'Science & Math' },
+                              { label: 'Humanities & Languages', value: 'Humanities & Languages' },
+                              { label: 'Computer & AI Labs', value: 'Computer & AI Labs' },
+                              { label: 'Commerce & Economics', value: 'Commerce & Economics' },
+                            ]
+                      }
                     />
                     <div className="space-y-1">
                       <span className="block text-xs font-semibold text-foreground">Date of Birth</span>
@@ -825,18 +930,49 @@ function StaffPage() {
                     Teaching Subject & Qualifications
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <VFInput
-                      label="Primary Subject Specialization *"
-                      value={newStaffForm.subject}
-                      onChange={(e) => setNewStaffForm({ ...newStaffForm, subject: e.target.value })}
-                      placeholder="e.g. Mathematics"
-                    />
-                    <VFInput
-                      label="Secondary Subject Focus"
-                      value={newStaffForm.secondarySubject}
-                      onChange={(e) => setNewStaffForm({ ...newStaffForm, secondarySubject: e.target.value })}
-                      placeholder="e.g. Statistics & Probability"
-                    />
+                    {(liveSubjectsQuery.data ?? []).length > 0 ? (
+                      <>
+                        <VFSelect
+                          label="Primary Subject Specialization *"
+                          value={newStaffForm.subject}
+                          onChange={(e) => setNewStaffForm({ ...newStaffForm, subject: String(e.target.value) })}
+                          options={[
+                            { label: 'Select subject...', value: '' },
+                            ...(liveSubjectsQuery.data ?? []).map((s) => ({
+                              label: `${s.name} (${s.code})`,
+                              value: s.name,
+                            })),
+                          ]}
+                        />
+                        <VFSelect
+                          label="Secondary Subject Focus"
+                          value={newStaffForm.secondarySubject}
+                          onChange={(e) => setNewStaffForm({ ...newStaffForm, secondarySubject: String(e.target.value) })}
+                          options={[
+                            { label: 'None', value: '' },
+                            ...(liveSubjectsQuery.data ?? []).map((s) => ({
+                              label: `${s.name} (${s.code})`,
+                              value: s.name,
+                            })),
+                          ]}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <VFInput
+                          label="Primary Subject Specialization *"
+                          value={newStaffForm.subject}
+                          onChange={(e) => setNewStaffForm({ ...newStaffForm, subject: e.target.value })}
+                          placeholder="e.g. Mathematics"
+                        />
+                        <VFInput
+                          label="Secondary Subject Focus"
+                          value={newStaffForm.secondarySubject}
+                          onChange={(e) => setNewStaffForm({ ...newStaffForm, secondarySubject: e.target.value })}
+                          placeholder="e.g. Statistics & Probability"
+                        />
+                      </>
+                    )}
                     <VFInput
                       label="Highest Academic Degree"
                       value={newStaffForm.qualification}
@@ -871,21 +1007,49 @@ function StaffPage() {
                     <VFSelect
                       label="Class Teacher Of (Grade)"
                       value={newStaffForm.classTeacherOfGrade}
-                      onChange={(e) => setNewStaffForm({ ...newStaffForm, classTeacherOfGrade: String(e.target.value) })}
+                      onChange={(e) => {
+                        const gradeName = String(e.target.value);
+                        const matchedClass = (liveClassesQuery.data ?? []).find((c) => c.name === gradeName);
+                        const firstSec = matchedClass?.sections?.[0]?.name || '';
+                        setNewStaffForm({
+                          ...newStaffForm,
+                          classTeacherOfGrade: gradeName,
+                          classTeacherOfSection: firstSec,
+                        });
+                      }}
                       options={[
                         { label: 'Unassigned (Subject Only)', value: '' },
-                        { label: 'Class 9', value: 'Class 9' },
-                        { label: 'Class 10', value: 'Class 10' },
-                        { label: 'Class 11', value: 'Class 11' },
-                        { label: 'Class 12', value: 'Class 12' },
+                        ...((liveClassesQuery.data ?? []).length > 0
+                          ? (liveClassesQuery.data ?? []).map((c) => ({ label: c.name, value: c.name }))
+                          : [
+                              { label: 'Class 9', value: 'Class 9' },
+                              { label: 'Class 10', value: 'Class 10' },
+                              { label: 'Class 11', value: 'Class 11' },
+                              { label: 'Class 12', value: 'Class 12' },
+                            ]),
                       ]}
                     />
-                    <VFInput
-                      label="Section"
-                      value={newStaffForm.classTeacherOfSection}
-                      onChange={(e) => setNewStaffForm({ ...newStaffForm, classTeacherOfSection: e.target.value })}
-                      placeholder="e.g. A"
-                    />
+                    {(liveClassesQuery.data ?? []).length > 0 ? (
+                      <VFSelect
+                        label="Section"
+                        value={newStaffForm.classTeacherOfSection}
+                        onChange={(e) => setNewStaffForm({ ...newStaffForm, classTeacherOfSection: String(e.target.value) })}
+                        options={[
+                          { label: 'Select section...', value: '' },
+                          ...((
+                            (liveClassesQuery.data ?? []).find((c) => c.name === newStaffForm.classTeacherOfGrade)
+                              ?.sections ?? []
+                          ).map((sec) => ({ label: `Section ${sec.name}`, value: sec.name }))),
+                        ]}
+                      />
+                    ) : (
+                      <VFInput
+                        label="Section"
+                        value={newStaffForm.classTeacherOfSection}
+                        onChange={(e) => setNewStaffForm({ ...newStaffForm, classTeacherOfSection: e.target.value })}
+                        placeholder="e.g. A"
+                      />
+                    )}
                     <VFInput
                       label="Homeroom Number"
                       value={newStaffForm.classTeacherRoom}

@@ -19,6 +19,7 @@ from .models import (
     PTMAppointment,
     PTMSession,
     SchoolAchievement,
+    generate_google_meet_link,
 )
 from .serializers import (
     CanteenMenuItemSerializer,
@@ -263,6 +264,55 @@ class PTMAppointmentDetailView(APIView):
         obj = get_object_or_404(PTMAppointment, pk=pk, school=school)
         obj.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PTMSessionLiveView(APIView):
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+
+    def post(self, request, pk):
+        _require_manager(request)
+        school = _require_school(request)
+        obj = get_object_or_404(PTMSession, pk=pk, school=school)
+        action = (request.data.get("action") or "start").strip().lower()
+        if action not in ("start", "end"):
+            return Response(
+                {"success": False, "detail": "Invalid action. Expected 'start' or 'end'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if action == "start":
+            obj.live_status = PTMSession.LiveStatus.LIVE
+            if obj.status == PTMSession.Status.UPCOMING:
+                obj.status = PTMSession.Status.ACTIVE
+            if not obj.meeting_link.strip():
+                obj.meeting_link = generate_google_meet_link()
+        else:
+            obj.live_status = PTMSession.LiveStatus.ENDED
+        obj.save()
+        return Response({"success": True, **PTMSessionSerializer(obj).data})
+
+
+class PTMAppointmentLiveView(APIView):
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+
+    def post(self, request, pk):
+        _require_manager(request)
+        school = _require_school(request)
+        obj = get_object_or_404(PTMAppointment.objects.select_related("session"), pk=pk, school=school)
+        action = (request.data.get("action") or "start").strip().lower()
+        if action not in ("start", "end"):
+            return Response(
+                {"success": False, "detail": "Invalid action. Expected 'start' or 'end'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if action == "start":
+            obj.live_status = PTMSession.LiveStatus.LIVE
+            if not obj.meeting_link.strip():
+                session_link = obj.session.meeting_link.strip() if obj.session_id and obj.session.meeting_link else ""
+                obj.meeting_link = session_link or generate_google_meet_link()
+        else:
+            obj.live_status = PTMSession.LiveStatus.ENDED
+        obj.save()
+        return Response({"success": True, **PTMAppointmentSerializer(obj).data})
 
 
 # ─── 3. Lost & Found Desk ────────────────────────────────────────────────────

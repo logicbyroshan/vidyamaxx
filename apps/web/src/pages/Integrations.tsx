@@ -14,10 +14,9 @@ import {
   VFPageToolbar,
   VFSearchBar,
   VFSelect,
-  VFTextarea,
 } from '@vidyafloww/ui';
 import {
-  ArrowRight,
+  Activity,
   Bell,
   Bot,
   Camera,
@@ -35,17 +34,20 @@ import {
   MessageSquare,
   Navigation,
   Phone,
+  PlaySquare,
   Printer,
   QrCode,
   Radio,
   ScanLine,
   Send,
+  Settings2,
   Share2,
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Video,
   Wallet,
-  PlaySquare,
+  XCircle,
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -65,7 +67,7 @@ type IntegrationCategory =
   | 'alerts'
   | 'cloud';
 
-type IntegrationAvailability = 'active' | 'available' | 'managed' | 'coming_soon';
+type IntegrationStatusKind = 'connected' | 'configured' | 'ready';
 
 interface IntegrationCatalogItem {
   id: string;
@@ -73,11 +75,35 @@ interface IntegrationCatalogItem {
   nameHi: string;
   category: Exclude<IntegrationCategory, 'all'>;
   icon: LucideIcon;
-  summary: string;
-  summaryHi: string;
-  highlights: string[];
-  availability: IntegrationAvailability;
+  toneClass: string;
+  identifierLabel: string;
+  identifierPlaceholder: string;
+  endpointLabel?: string;
+  endpointPlaceholder?: string;
   channelKey?: 'sms' | 'email' | 'whatsapp';
+}
+
+interface CatalogConfigEntry {
+  integration_id: string;
+  is_configured: boolean;
+  key_hint: string;
+  secret_hint?: string;
+  enabled: boolean;
+  provider_mode: 'sandbox' | 'live';
+  endpoint_url: string;
+  identifier: string;
+  last_tested_at?: string | null;
+  last_test_status?: string;
+  last_test_message?: string;
+}
+
+interface TestConnectionResult {
+  integration_id: string;
+  ok: boolean;
+  status: 'connected' | 'failed';
+  latency_ms: number;
+  message: string;
+  checked_at: string;
 }
 
 const CATALOG_CATEGORIES: Array<{
@@ -87,317 +113,306 @@ const CATALOG_CATEGORIES: Array<{
   icon: LucideIcon;
 }> = [
   { id: 'all', labelEn: 'All', labelHi: 'सभी', icon: Sparkles },
-  { id: 'ai', labelEn: 'AI & Assistants', labelHi: 'AI व सहायक', icon: Bot },
-  { id: 'payments', labelEn: 'Payments & POS', labelHi: 'भुगतान व POS मशीन', icon: CreditCard },
-  { id: 'gps', labelEn: 'GPS & Fleet', labelHi: 'GPS व बस ट्रैकिंग', icon: MapPin },
-  { id: 'social', labelEn: 'Social & Messaging', labelHi: 'सोशल मीडिया व चैट', icon: Share2 },
-  { id: 'hardware', labelEn: 'Biometrics & Hardware', labelHi: 'बायोमेट्रिक व हार्डवेयर', icon: Fingerprint },
-  { id: 'alerts', labelEn: 'SMS, Email & Push', labelHi: 'SMS, ईमेल व पुश', icon: Bell },
-  { id: 'cloud', labelEn: 'Cloud & Accounting', labelHi: 'क्लाउड व अकाउंटिंग', icon: Cloud },
+  { id: 'ai', labelEn: 'AI & Video', labelHi: 'AI व वीडियो', icon: Bot },
+  { id: 'payments', labelEn: 'Payments', labelHi: 'भुगतान', icon: CreditCard },
+  { id: 'gps', labelEn: 'GPS Fleet', labelHi: 'GPS ट्रैकिंग', icon: MapPin },
+  { id: 'social', labelEn: 'Messaging', labelHi: 'चैट व सोशल', icon: Share2 },
+  { id: 'hardware', labelEn: 'Biometric', labelHi: 'बायोमेट्रिक', icon: Fingerprint },
+  { id: 'alerts', labelEn: 'SMS & Email', labelHi: 'SMS व ईमेल', icon: Bell },
+  { id: 'cloud', labelEn: 'Tally & Cloud', labelHi: 'Tally व क्लाउड', icon: Cloud },
 ];
 
 const INTEGRATIONS_CATALOG: IntegrationCatalogItem[] = [
-  // AI & Assistants
   {
     id: 'chatgpt',
-    name: 'ChatGPT / OpenAI Assistant',
-    nameHi: 'ChatGPT / OpenAI सहायक',
+    name: 'OpenAI',
+    nameHi: 'OpenAI',
     category: 'ai',
     icon: Bot,
-    summary: 'Draft lesson plans, circular notices, question papers, and parent replies faster with AI.',
-    summaryHi: 'पाठ योजना, नोटिस, प्रश्नपत्र और अभिभावक संदेश AI की मदद से तेज़ी से तैयार करें।',
-    highlights: ['Question paper drafting', 'Notice & circular writing', 'Smart summaries'],
-    availability: 'managed',
+    toneClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    identifierLabel: 'Organization ID',
+    identifierPlaceholder: 'org-...',
   },
   {
     id: 'gemini',
-    name: 'Google Gemini AI',
-    nameHi: 'Google Gemini AI',
+    name: 'Google Gemini',
+    nameHi: 'Google Gemini',
     category: 'ai',
     icon: Sparkles,
-    summary: 'Bilingual English/Hindi assistance for teachers, exam analytics, and report-card remarks.',
-    summaryHi: 'शिक्षकों के लिए द्विभाषी AI सहायता और रिपोर्ट कार्ड टिप्पणियाँ।',
-    highlights: ['Hindi & English support', 'Report remarks', 'Performance insights'],
-    availability: 'managed',
+    toneClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    identifierLabel: 'Model / Project ID',
+    identifierPlaceholder: 'gemini-2.5-flash',
+    endpointLabel: 'API Endpoint',
+    endpointPlaceholder: 'https://generativelanguage.googleapis.com',
+  },
+  {
+    id: 'google-meet',
+    name: 'Google Meet',
+    nameHi: 'Google Meet',
+    category: 'ai',
+    icon: Video,
+    toneClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    identifierLabel: 'Workspace Domain',
+    identifierPlaceholder: 'school.edu.in',
+    endpointLabel: 'Calendar Webhook URL',
+    endpointPlaceholder: 'https://meet.google.com',
   },
   {
     id: 'ai-helpdesk',
-    name: 'AI Parent Enquiry Bot',
-    nameHi: 'AI अभिभावक पूछताछ बॉट',
+    name: 'AI Enquiry Bot',
+    nameHi: 'AI पूछताछ बॉट',
     category: 'ai',
     icon: MessageSquare,
-    summary: 'Answer common admission, fee deadline, and bus timing questions automatically 24/7.',
-    summaryHi: 'प्रवेश, फीस और बस समय से जुड़े सामान्य प्रश्नों का स्वचालित उत्तर।',
-    highlights: ['Admission FAQs', 'Fee & holiday lookup', 'Handover to office'],
-    availability: 'coming_soon',
+    toneClass: 'bg-violet-50 text-violet-700 border-violet-200',
+    identifierLabel: 'Bot Handle',
+    identifierPlaceholder: 'admissions-bot',
   },
-
-  // Payments & POS Machines
   {
     id: 'razorpay',
-    name: 'Razorpay Payment Gateway',
-    nameHi: 'Razorpay पेमेंट गेटवे',
+    name: 'Razorpay',
+    nameHi: 'Razorpay',
     category: 'payments',
     icon: CreditCard,
-    summary: 'Collect online tuition, transport, and exam fees with instant receipts and auto reconciliation.',
-    summaryHi: 'ऑनलाइन फीस संग्रह, तुरंत रसीद और स्वचालित मिलान।',
-    highlights: ['UPI, cards & netbanking', 'Instant receipts', 'Webhook reconciliation'],
-    availability: 'available',
-  },
-  {
-    id: 'pos-machine',
-    name: 'Card POS / Payment Machine',
-    nameHi: 'कार्ड POS / पेमेंट मशीन',
-    category: 'payments',
-    icon: Smartphone,
-    summary: 'Connect Pine Labs, Paytm EDC, or PhonePe SmartBox terminals directly to the fee counter.',
-    summaryHi: 'फीस काउंटर पर Pine Labs, Paytm EDC या PhonePe मशीन जोड़ें।',
-    highlights: ['Tap & swipe cards', 'Auto-post to ledger', 'Counter settlement log'],
-    availability: 'managed',
+    toneClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    identifierLabel: 'Merchant Key ID',
+    identifierPlaceholder: 'rzp_test_...',
+    endpointLabel: 'Webhook URL',
+    endpointPlaceholder: 'https://erp.school.in/webhooks/razorpay',
   },
   {
     id: 'upi-qr',
-    name: 'Dynamic UPI QR Counter',
-    nameHi: 'डायनेमिक UPI QR काउंटर',
+    name: 'UPI QR',
+    nameHi: 'UPI QR',
     category: 'payments',
     icon: QrCode,
-    summary: 'Generate student-specific QR codes for exact invoice amounts with zero manual entry.',
-    summaryHi: 'प्रत्येक छात्र की फीस राशि के लिए सटीक UPI QR कोड।',
-    highlights: ['Zero mismatch', 'Printed on fee slips', 'Instant confirmation'],
-    availability: 'available',
+    toneClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    identifierLabel: 'Merchant VPA',
+    identifierPlaceholder: 'schoolfees@icici',
+  },
+  {
+    id: 'pos-machine',
+    name: 'Card POS',
+    nameHi: 'कार्ड POS',
+    category: 'payments',
+    icon: Smartphone,
+    toneClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    identifierLabel: 'Terminal ID (TID)',
+    identifierPlaceholder: 'PL-TID-4021',
   },
   {
     id: 'cashfree-payu',
-    name: 'Cashfree / PayU Gateway',
-    nameHi: 'Cashfree / PayU गेटवे',
+    name: 'Cashfree / PayU',
+    nameHi: 'Cashfree / PayU',
     category: 'payments',
     icon: Wallet,
-    summary: 'Alternative multi-bank payment gateway for institutions preferring split settlements or EMI.',
-    summaryHi: 'वैकल्पिक ऑनलाइन पेमेंट गेटवे और स्प्लिट सेटलमेंट सपोर्ट।',
-    highlights: ['Fee EMI options', 'Automated refunds', 'Bank settlement'],
-    availability: 'managed',
+    toneClass: 'bg-orange-50 text-orange-700 border-orange-200',
+    identifierLabel: 'App / Merchant ID',
+    identifierPlaceholder: 'CF_APP_1029',
   },
   {
     id: 'campus-wallet',
-    name: 'RFID Cashless Campus Wallet',
-    nameHi: 'RFID कैशलेस कैंपस वॉलेट',
+    name: 'Campus Wallet',
+    nameHi: 'कैंपस वॉलेट',
     category: 'payments',
     icon: ScanLine,
-    summary: 'Prepaid student ID wallets for canteen, stationery store, and library fine payments.',
-    summaryHi: 'कैंटीन, स्टेशनरी और लाइब्रेरी जुर्माने के लिए प्रीपेड छात्र वॉलेट।',
-    highlights: ['Parent top-up', 'Daily spend limits', 'Zero cash handling'],
-    availability: 'coming_soon',
+    toneClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    identifierLabel: 'Counter Prefix',
+    identifierPlaceholder: 'CANTEEN-01',
   },
-
-  // GPS & Fleet Tracking
   {
     id: 'gps-ais140',
-    name: 'AIS-140 Bus GPS Hardware',
-    nameHi: 'AIS-140 बस GPS ट्रैकर',
+    name: 'GPS Fleet',
+    nameHi: 'GPS फ्लीट',
     category: 'gps',
     icon: Navigation,
-    summary: 'Stream real-time school bus location, speed, and ignition status straight from vehicle trackers.',
-    summaryHi: 'स्कूल बसों की लाइव लोकेशन, गति और इग्निशन स्थिति ट्रैक करें।',
-    highlights: ['AIS-140 & OBD-II ready', 'Overspeed alerts', 'Route replay'],
-    availability: 'managed',
+    toneClass: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+    identifierLabel: 'Fleet Account ID',
+    identifierPlaceholder: 'AIS140-MP04',
+    endpointLabel: 'Telemetry Feed URL',
+    endpointPlaceholder: 'https://gps.fleetprovider.in/feed',
   },
   {
     id: 'parent-live-map',
-    name: 'Live Parent Bus Tracking Map',
-    nameHi: 'अभिभावक लाइव बस मैप',
+    name: 'Parent Bus Map',
+    nameHi: 'बस लाइव मैप',
     category: 'gps',
     icon: MapPin,
-    summary: 'Show parents the live location and ETA of their child’s school bus during pickup and drop-off.',
-    summaryHi: 'अभिभावकों को बच्चे की बस की लाइव स्थिति और ETA दिखाएँ।',
-    highlights: ['Route-specific visibility', 'ETA notifications', 'Privacy-scoped access'],
-    availability: 'available',
+    toneClass: 'bg-teal-50 text-teal-700 border-teal-200',
+    identifierLabel: 'Map Provider Key ID',
+    identifierPlaceholder: 'maps-prod-01',
   },
   {
     id: 'geofence-alerts',
-    name: 'Geo-Fence Stop Alerts',
-    nameHi: 'जियो-फेंस स्टॉप अलर्ट',
+    name: 'Geo-Fence',
+    nameHi: 'जियो-फेंस',
     category: 'gps',
     icon: Radio,
-    summary: 'Automatically notify parents when the school bus enters the pickup zone or reaches campus.',
-    summaryHi: 'बस स्टॉप या स्कूल पहुँचने पर अभिभावकों को स्वतः सूचना भेजें।',
-    highlights: ['Custom stop radius', 'Delay broadcast', 'Trip logs'],
-    availability: 'managed',
+    toneClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    identifierLabel: 'Stop Radius (meters)',
+    identifierPlaceholder: '250',
   },
-
-  // Social Media & Messaging
   {
     id: 'whatsapp',
-    name: 'WhatsApp Business API',
-    nameHi: 'WhatsApp बिज़नेस API',
+    name: 'WhatsApp',
+    nameHi: 'WhatsApp',
     category: 'social',
     icon: MessageSquare,
-    summary: 'Send verified fee reminders, absentee alerts, circulars, and report cards on WhatsApp.',
-    summaryHi: 'शुल्क रिमाइंडर, अनुपस्थिति अलर्ट और रिपोर्ट कार्ड सीधे WhatsApp पर भेजें।',
-    highlights: ['Official templates', 'Delivery receipts', 'Opt-in consent log'],
-    availability: 'available',
+    toneClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    identifierLabel: 'Phone Number ID',
+    identifierPlaceholder: '104829103847',
+    endpointLabel: 'Meta Graph Endpoint',
+    endpointPlaceholder: 'https://graph.facebook.com/v20.0',
     channelKey: 'whatsapp',
   },
   {
     id: 'instagram',
-    name: 'Instagram Page Sync',
-    nameHi: 'Instagram पेज सिंक',
+    name: 'Instagram',
+    nameHi: 'Instagram',
     category: 'social',
     icon: Image,
-    summary: 'Showcase school events, achievements, and admission campaigns straight to your Instagram page.',
-    summaryHi: 'स्कूल कार्यक्रम, उपलब्धियाँ और प्रवेश अभियान Instagram पर साझा करें।',
-    highlights: ['Event highlights', 'Achievement posts', 'Enquiry link tracking'],
-    availability: 'managed',
+    toneClass: 'bg-pink-50 text-pink-700 border-pink-200',
+    identifierLabel: 'Page Handle',
+    identifierPlaceholder: '@adarshflowschool',
   },
   {
     id: 'facebook',
-    name: 'Facebook Page & Lead Ads',
-    nameHi: 'Facebook पेज व लीड ऐड्स',
+    name: 'Facebook Leads',
+    nameHi: 'Facebook लीड्स',
     category: 'social',
     icon: Globe,
-    summary: 'Capture admission enquiries from Facebook Lead Ads straight into the Admissions pipeline.',
-    summaryHi: 'Facebook विज्ञापनों से आई प्रवेश पूछताछ सीधे एडमिशन सूची में पाएँ।',
-    highlights: ['Auto-import leads', 'Campaign attribution', 'Follow-up reminders'],
-    availability: 'managed',
+    toneClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    identifierLabel: 'Page ID',
+    identifierPlaceholder: 'fb-page-99201',
   },
   {
     id: 'youtube-live',
-    name: 'YouTube Live & Recorded Classes',
-    nameHi: 'YouTube लाइव व रिकॉर्डेड क्लास',
+    name: 'YouTube Live',
+    nameHi: 'YouTube लाइव',
     category: 'social',
     icon: PlaySquare,
-    summary: 'Embed unlisted live classes, annual day streams, and recorded lectures inside Teaching Hub.',
-    summaryHi: 'ऑनलाइन क्लास और स्कूल कार्यक्रम के वीडियो सीधे ERP में जोड़ें।',
-    highlights: ['Unlisted streams', 'Class-wise archive', 'Zero video hosting cost'],
-    availability: 'available',
+    toneClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    identifierLabel: 'Channel ID',
+    identifierPlaceholder: 'UC_school_channel',
   },
   {
     id: 'telegram',
-    name: 'Telegram Broadcast Channel',
-    nameHi: 'Telegram ब्रॉडकास्ट चैनल',
+    name: 'Telegram',
+    nameHi: 'Telegram',
     category: 'social',
     icon: Send,
-    summary: 'Instant zero-cost circular and homework broadcasts for large parent communities.',
-    summaryHi: 'अभिभावकों के लिए तेज़ और नि:शुल्क नोटिस व होमवर्क प्रसारण।',
-    highlights: ['Unlimited members', 'File attachments', 'Instant push'],
-    availability: 'managed',
+    toneClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    identifierLabel: 'Channel Username',
+    identifierPlaceholder: '@school_notices',
   },
-
-  // Biometrics & Hardware
   {
     id: 'biometric-turnstile',
-    name: 'Biometric Fingerprint Machine',
-    nameHi: 'बायोमेट्रिक फिंगरप्रिंट मशीन',
+    name: 'Biometric',
+    nameHi: 'बायोमेट्रिक',
     category: 'hardware',
     icon: Fingerprint,
-    summary: 'Sync eSSL, ZKTeco, or Realtime attendance punches directly into student & staff registers.',
-    summaryHi: 'eSSL, ZKTeco मशीनों से छात्र व स्टाफ उपस्थिति सीधे सिंक करें।',
-    highlights: ['eSSL & ZKTeco ready', 'Auto late marking', 'Instant parent alert'],
-    availability: 'available',
+    toneClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    identifierLabel: 'Device Serial (eSSL/ZK)',
+    identifierPlaceholder: 'ESSL-X990-01',
+    endpointLabel: 'Push Listener URL',
+    endpointPlaceholder: 'http://192.168.1.50:8080/iclock',
   },
   {
     id: 'face-terminal',
-    name: 'Face Recognition Terminal',
-    nameHi: 'फेस रिकग्निशन टर्मिनल',
+    name: 'Face Terminal',
+    nameHi: 'फेस टर्मिनल',
     category: 'hardware',
     icon: Camera,
-    summary: 'Touchless entrance attendance with anti-spoofing and real-time gate entry logs.',
-    summaryHi: 'गेट पर बिना स्पर्श वाली तेज़ उपस्थिति और लाइव एंट्री लॉग।',
-    highlights: ['Touchless check-in', 'Gate photo log', 'Multi-gate support'],
-    availability: 'managed',
+    toneClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    identifierLabel: 'Gate Terminal ID',
+    identifierPlaceholder: 'GATE-FACE-01',
   },
   {
     id: 'rfid-gate',
-    name: 'RFID Smart Card Gate Reader',
-    nameHi: 'RFID स्मार्ट कार्ड गेट रीडर',
+    name: 'RFID Gate',
+    nameHi: 'RFID गेट',
     category: 'hardware',
     icon: ShieldCheck,
-    summary: 'Tap student/staff ID cards at school and hostel gates for fast daily roll call.',
-    summaryHi: 'स्कूल और हॉस्टल गेट पर ID कार्ड टैप कर तुरंत उपस्थिति दर्ज करें।',
-    highlights: ['Fast rush-hour scan', 'Hostel gate passes', 'Visitor check-in'],
-    availability: 'managed',
+    toneClass: 'bg-teal-50 text-teal-700 border-teal-200',
+    identifierLabel: 'Reader IP / ID',
+    identifierPlaceholder: 'RFID-MAIN-01',
   },
   {
     id: 'barcode-thermal',
-    name: 'Barcode & Thermal Receipt Printer',
-    nameHi: 'बारकोड व थर्मल रसीद प्रिंटर',
+    name: 'Thermal Printer',
+    nameHi: 'थर्मल प्रिंटर',
     category: 'hardware',
     icon: Printer,
-    summary: 'USB barcode scanners for library book circulation and 80mm thermal printers for fee desks.',
-    summaryHi: 'पुस्तकालय बारकोड स्कैनर और फीस काउंटर के लिए थर्मल रसीद प्रिंटर।',
-    highlights: ['Library issue/return', '80mm fee receipts', 'ID label printing'],
-    availability: 'available',
+    toneClass: 'bg-slate-100 text-slate-700 border-slate-300',
+    identifierLabel: 'Printer Queue Name',
+    identifierPlaceholder: 'EPSON-TM-80MM',
   },
-
-  // Alerts & Email
   {
     id: 'sms-dlt',
-    name: 'SMS Gateway (DLT / MSG91)',
-    nameHi: 'SMS गेटवे (DLT / MSG91)',
+    name: 'SMS Gateway',
+    nameHi: 'SMS गेटवे',
     category: 'alerts',
     icon: Phone,
-    summary: 'TRAI DLT-compliant SMS alerts for attendance, exam results, OTPs, and urgent notices.',
-    summaryHi: 'उपस्थिति, परिणाम, OTP और ज़रूरी सूचनाओं के लिए DLT SMS सेवा।',
-    highlights: ['DLT template safe', 'High-priority OTP', 'Regional Hindi SMS'],
-    availability: 'available',
+    toneClass: 'bg-orange-50 text-orange-700 border-orange-200',
+    identifierLabel: 'DLT Sender ID',
+    identifierPlaceholder: 'ADFLOW',
+    endpointLabel: 'Gateway Endpoint',
+    endpointPlaceholder: 'https://api.msg91.com/api/v5',
     channelKey: 'sms',
   },
   {
     id: 'email-smtp',
-    name: 'Transactional Email (SMTP / SES)',
-    nameHi: 'ईमेल सेवा (SMTP / SES)',
+    name: 'Email SMTP',
+    nameHi: 'ईमेल SMTP',
     category: 'alerts',
     icon: Mail,
-    summary: 'Send branded school emails for fee invoices, payslips, admission offers, and newsletters.',
-    summaryHi: 'फीस बिल, पेस्लिप और प्रवेश सूचनाओं के लिए ब्रांडेड ईमेल।',
-    highlights: ['Custom school sender', 'PDF attachments', 'Bounce tracking'],
-    availability: 'available',
+    toneClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    identifierLabel: 'Sender Email',
+    identifierPlaceholder: 'noreply@school.edu.in',
+    endpointLabel: 'SMTP Host',
+    endpointPlaceholder: 'https://smtp.school.edu.in',
     channelKey: 'email',
   },
   {
     id: 'mobile-push',
-    name: 'Mobile App Push Notifications',
-    nameHi: 'मोबाइल ऐप पुश नोटिफिकेशन',
+    name: 'Mobile Push',
+    nameHi: 'मोबाइल पुश',
     category: 'alerts',
     icon: Bell,
-    summary: 'Instant notifications on parent, teacher, and student phones for live updates.',
-    summaryHi: 'अभिभावक, शिक्षक और छात्र के फोन पर तुरंत अलर्ट।',
-    highlights: ['Free instant delivery', 'Targeted by class', 'Read tracking'],
-    availability: 'coming_soon',
+    toneClass: 'bg-violet-50 text-violet-700 border-violet-200',
+    identifierLabel: 'FCM Project ID',
+    identifierPlaceholder: 'adarshflow-push',
   },
-
-  // Cloud & Accounting
   {
     id: 'tally-sync',
-    name: 'Tally Prime Export & Sync',
-    nameHi: 'Tally Prime एक्सपोर्ट व सिंक',
+    name: 'Tally Sync',
+    nameHi: 'Tally सिंक',
     category: 'cloud',
     icon: FileSpreadsheet,
-    summary: 'Export voucher journals, fee receipts, and payroll ledgers cleanly for your CA and Tally.',
-    summaryHi: 'CA और Tally के लिए जर्नल वाउचर, फीस और वेतन लेजर एक्सपोर्ट।',
-    highlights: ['XML / Excel export', 'Chart of accounts map', 'Audit-ready vouchers'],
-    availability: 'managed',
+    toneClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    identifierLabel: 'Company Ledger Name',
+    identifierPlaceholder: 'Adarsh Vidya Mandir FY26',
+    endpointLabel: 'Tally XML Server',
+    endpointPlaceholder: 'http://localhost:9000',
   },
   {
     id: 'cloud-backup',
-    name: 'Google Drive / S3 Backup',
-    nameHi: 'Google Drive / S3 बैकअप',
+    name: 'Cloud Backup',
+    nameHi: 'क्लाउड बैकअप',
     category: 'cloud',
     icon: Cloud,
-    summary: 'Automated encrypted backups of student documents, certificates, and school databases.',
-    summaryHi: 'छात्र दस्तावेज़ों और स्कूल डेटाबेस का सुरक्षित स्वचालित बैकअप।',
-    highlights: ['Daily snapshots', 'Offsite retention', 'One-click restore'],
-    availability: 'available',
+    toneClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    identifierLabel: 'Bucket / Drive Folder',
+    identifierPlaceholder: 's3://school-backups',
   },
   {
     id: 'digilocker',
-    name: 'DigiLocker & APAAR Ready',
-    nameHi: 'DigiLocker व APAAR तैयारी',
+    name: 'DigiLocker',
+    nameHi: 'DigiLocker',
     category: 'cloud',
     icon: ShieldCheck,
-    summary: 'Prepare verified digital transfer certificates, marksheets, and APAAR student IDs.',
-    summaryHi: 'डिजिटल TC, मार्कशीट और APAAR छात्र आईडी की तैयारी।',
-    highlights: ['QR verification', 'APAAR ID fields', 'Compliance exports'],
-    availability: 'coming_soon',
+    toneClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    identifierLabel: 'NAD / Issuer ID',
+    identifierPlaceholder: 'IN.EDU.SCHOOL01',
   },
 ];
 
@@ -414,7 +429,7 @@ export default function Integrations() {
   const isPlatformAdmin = effectiveRoles.some(
     (r) => r === ROLES.PLATFORM_ADMIN || r === ROLES.PLATFORM_EXECUTIVE,
   );
-  const canManageOpenAI = effectiveRoles.some(
+  const canManageIntegrations = effectiveRoles.some(
     (r) =>
       r === ROLES.SCHOOL_ADMIN ||
       r === ROLES.PLATFORM_ADMIN ||
@@ -427,16 +442,30 @@ export default function Integrations() {
   const [search, setSearch] = React.useState('');
   const [showDiagnostics, setShowDiagnostics] = React.useState(false);
 
-  // OpenAI synthetic local config drawer state
-  const [openaiDrawerOpen, setOpenaiDrawerOpen] = React.useState(false);
-  const [openaiApiKeyInput, setOpenaiApiKeyInput] = React.useState('');
+  // Active drawer item
+  const [activeItem, setActiveItem] = React.useState<IntegrationCatalogItem | null>(null);
+  const [enabledInput, setEnabledInput] = React.useState(false);
+  const [apiKeyInput, setApiKeyInput] = React.useState('');
+  const [apiSecretInput, setApiSecretInput] = React.useState('');
+  const [providerMode, setProviderMode] = React.useState<'sandbox' | 'live'>('sandbox');
+  const [identifierInput, setIdentifierInput] = React.useState('');
+  const [endpointInput, setEndpointInput] = React.useState('');
   const [openaiModel, setOpenaiModel] = React.useState('gpt-4o-mini');
-  const [openaiEnabled, setOpenaiEnabled] = React.useState(false);
   const [openaiTokenCap, setOpenaiTokenCap] = React.useState('100000');
+  const [lastTestResult, setLastTestResult] = React.useState<TestConnectionResult | null>(null);
+
+  const catalogConfigQuery = useQuery({
+    queryKey: ['school-integrations-catalog', schoolId],
+    enabled: Boolean(schoolId) && canManageIntegrations,
+    queryFn: async ({ signal }) => {
+      const res = await apiClient.get('/api/v1/schools/integrations/catalog/', { signal });
+      return (res.data?.items ?? res.data?.data ?? {}) as Record<string, CatalogConfigEntry>;
+    },
+  });
 
   const openaiConfigQuery = useQuery({
     queryKey: ['school-openai-config', schoolId],
-    enabled: Boolean(schoolId) && canManageOpenAI,
+    enabled: Boolean(schoolId) && canManageIntegrations,
     queryFn: async ({ signal }) => {
       const res = await apiClient.get('/api/v1/schools/integrations/openai/', { signal });
       return (res.data?.config ?? res.data?.data) as {
@@ -445,58 +474,10 @@ export default function Integrations() {
         model_name: string;
         enabled: boolean;
         monthly_token_cap: number;
-        updated_by_name?: string;
-        updated_at?: string | null;
       };
     },
   });
 
-  React.useEffect(() => {
-    if (openaiConfigQuery.data) {
-      setOpenaiModel(openaiConfigQuery.data.model_name || 'gpt-4o-mini');
-      setOpenaiEnabled(Boolean(openaiConfigQuery.data.enabled));
-      setOpenaiTokenCap(String(openaiConfigQuery.data.monthly_token_cap ?? 100000));
-    }
-  }, [openaiConfigQuery.data]);
-
-  const saveOpenaiMutation = useMutation({
-    mutationFn: async (clearKey: boolean) => {
-      const payload: Record<string, unknown> = clearKey
-        ? { clear_key: true }
-        : {
-            model_name: openaiModel,
-            enabled: openaiEnabled,
-            monthly_token_cap: Math.max(0, Number(openaiTokenCap) || 0),
-          };
-      if (!clearKey && openaiApiKeyInput.trim()) {
-        payload.api_key = openaiApiKeyInput.trim();
-      }
-      const res = await apiClient.put('/api/v1/schools/integrations/openai/', payload);
-      return res.data;
-    },
-    onSuccess: (_data, clearKey) => {
-      setOpenaiApiKeyInput('');
-      queryClient.invalidateQueries({ queryKey: ['school-openai-config', schoolId] });
-      toast.success(
-        clearKey
-          ? tr('OpenAI key cleared (synthetic local config).', 'OpenAI कुंजी हटाई गई।')
-          : tr('OpenAI configuration saved (masked metadata only).', 'OpenAI कॉन्फ़िगरेशन सहेजा गया।'),
-      );
-      setOpenaiDrawerOpen(false);
-    },
-    onError: (err) => {
-      toast.error(
-        err instanceof ApiError ? err.message : tr('Failed to update OpenAI setup.', 'OpenAI सेटअप अपडेट नहीं हो सका।'),
-      );
-    },
-  });
-
-  // Request setup drawer state
-  const [requestItem, setRequestItem] = React.useState<IntegrationCatalogItem | null>(null);
-  const [contactNote, setContactNote] = React.useState('');
-  const [vendorName, setVendorName] = React.useState('');
-
-  // Read-only server channel readiness (gracefully ignored if unavailable)
   const channelStatusQuery = useQuery({
     queryKey: ['integrations-channel-status', schoolId],
     enabled: Boolean(schoolId),
@@ -504,79 +485,156 @@ export default function Integrations() {
       (await apiClient.get<ChannelStatusPayload>('/api/v1/notifications/channel-status/', { signal })).data,
   });
 
-  const requestMutation = useMutation({
-    mutationFn: async () => {
-      if (!requestItem) throw new Error('No integration selected');
-      const details = [
-        `Requested integration: ${requestItem.name}`,
-        vendorName.trim() ? `Preferred provider / hardware model: ${vendorName.trim()}` : '',
-        contactNote.trim()
-          ? `Notes: ${contactNote.trim()}`
-          : 'Please contact us to enable and configure this integration for our school.',
-      ]
-        .filter(Boolean)
-        .join('\n\n');
-      return (
-        await apiClient.post('/support/tickets/', {
-          subject: `Integration setup: ${requestItem.name}`,
-          category: 'integration',
-          priority: 'normal',
-          description: details,
-          page_url: '/integrations',
-        })
-      ).data as { ticket_number: string };
+  const openConfigureDrawer = (item: IntegrationCatalogItem) => {
+    setActiveItem(item);
+    setApiKeyInput('');
+    setApiSecretInput('');
+    setLastTestResult(null);
+    if (item.id === 'chatgpt') {
+      const cfg = openaiConfigQuery.data;
+      setEnabledInput(Boolean(cfg?.enabled));
+      setOpenaiModel(cfg?.model_name || 'gpt-4o-mini');
+      setOpenaiTokenCap(String(cfg?.monthly_token_cap ?? 100000));
+      setProviderMode('live');
+      setIdentifierInput('');
+      setEndpointInput('');
+      return;
+    }
+    const cfg = catalogConfigQuery.data?.[item.id];
+    setEnabledInput(Boolean(cfg?.enabled));
+    setProviderMode(cfg?.provider_mode === 'live' ? 'live' : 'sandbox');
+    setIdentifierInput(cfg?.identifier || '');
+    setEndpointInput(cfg?.endpoint_url || '');
+  };
+
+  const saveConfigMutation = useMutation({
+    mutationFn: async (clearKey: boolean) => {
+      if (!activeItem) throw new Error('No integration selected');
+      if (activeItem.id === 'chatgpt') {
+        const payload: Record<string, unknown> = clearKey
+          ? { clear_key: true }
+          : {
+              model_name: openaiModel,
+              enabled: enabledInput,
+              monthly_token_cap: Math.max(0, Number(openaiTokenCap) || 0),
+            };
+        if (!clearKey && apiKeyInput.trim()) {
+          payload.api_key = apiKeyInput.trim();
+        }
+        return (await apiClient.put('/api/v1/schools/integrations/openai/', payload)).data;
+      }
+
+      const payload: Record<string, unknown> = clearKey
+        ? { integration_id: activeItem.id, clear_key: true }
+        : {
+            integration_id: activeItem.id,
+            enabled: enabledInput,
+            provider_mode: providerMode,
+            identifier: identifierInput.trim(),
+            endpoint_url: endpointInput.trim(),
+          };
+      if (!clearKey && apiKeyInput.trim()) {
+        payload.api_key = apiKeyInput.trim();
+      }
+      if (!clearKey && apiSecretInput.trim()) {
+        payload.api_secret = apiSecretInput.trim();
+      }
+      return (await apiClient.put('/api/v1/schools/integrations/catalog/', payload)).data;
     },
-    onSuccess: (res) => {
+    onSuccess: (_data, clearKey) => {
+      setApiKeyInput('');
+      setApiSecretInput('');
+      if (activeItem?.id === 'chatgpt') {
+        queryClient.invalidateQueries({ queryKey: ['school-openai-config', schoolId] });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['school-integrations-catalog', schoolId] });
+      }
       toast.success(
-        tr(
-          `Setup request ${res.ticket_number} sent to our team. Track it in Help & Support.`,
-          `सेटअप अनुरोध ${res.ticket_number} हमारी टीम को भेज दिया गया है।`,
-        ),
+        clearKey
+          ? tr('Credentials cleared.', 'क्रेडेंशियल हटाए गए।')
+          : tr('Integration saved.', 'एकीकरण सहेजा गया।'),
       );
-      setRequestItem(null);
-      setContactNote('');
-      setVendorName('');
     },
     onError: (err) => {
       toast.error(
-        err instanceof ApiError ? err.message : tr('Could not send request.', 'अनुरोध भेजा नहीं जा सका।'),
+        err instanceof ApiError ? err.message : tr('Failed to save integration.', 'एकीकरण सहेजा नहीं जा सका।'),
       );
     },
   });
 
-  const resolveStatus = (item: IntegrationCatalogItem): IntegrationAvailability => {
-    if (item.id === 'chatgpt' && openaiConfigQuery.data?.is_configured && openaiConfigQuery.data?.enabled) {
-      return 'active';
+  const testConnectionMutation = useMutation({
+    mutationFn: async (target: {
+      integration_id: string;
+      endpoint_url?: string;
+      identifier?: string;
+      api_key?: string;
+    }) => {
+      const res = await apiClient.post('/api/v1/schools/integrations/catalog/test/', target);
+      return (res.data?.result ?? res.data?.data) as TestConnectionResult;
+    },
+    onSuccess: (result) => {
+      setLastTestResult(result);
+      queryClient.invalidateQueries({ queryKey: ['school-integrations-catalog', schoolId] });
+      if (result.ok) {
+        toast.success(result.message);
+      } else {
+        toast.error(result.message);
+      }
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof ApiError ? err.message : tr('Connection test failed.', 'कनेक्शन जांच विफल रही।'),
+      );
+    },
+  });
+
+  const resolveStatus = (item: IntegrationCatalogItem): IntegrationStatusKind => {
+    if (item.id === 'chatgpt') {
+      const cfg = openaiConfigQuery.data;
+      if (cfg?.is_configured && cfg?.enabled) return 'connected';
+      if (cfg?.is_configured) return 'configured';
+      return 'ready';
     }
-    if (item.channelKey) {
-      const ch = channelStatusQuery.data?.channels?.[item.channelKey];
-      if (ch?.ready) return 'active';
+    const catCfg = catalogConfigQuery.data?.[item.id];
+    if (catCfg?.enabled && catCfg?.is_configured) return 'connected';
+    if (catCfg?.is_configured) return 'configured';
+    if (item.channelKey && channelStatusQuery.data?.channels?.[item.channelKey]?.ready) {
+      return 'connected';
     }
-    return item.availability;
+    return 'ready';
   };
 
-  const statusMeta: Record<IntegrationAvailability, { label: string; variant: 'success' | 'outline' | 'warning' | 'default' }> = {
-    active: { label: tr('Active', 'सक्रिय'), variant: 'success' },
-    available: { label: tr('Ready to enable', 'चालू करने हेतु उपलब्ध'), variant: 'default' },
-    managed: { label: tr('Managed setup', 'टीम द्वारा सेटअप'), variant: 'outline' },
-    coming_soon: { label: tr('Coming soon', 'जल्द आ रहा है'), variant: 'warning' },
+  const statusMeta: Record<
+    IntegrationStatusKind,
+    { label: string; variant: 'success' | 'default' | 'outline' }
+  > = {
+    connected: { label: tr('Connected', 'कनेक्टेड'), variant: 'success' },
+    configured: { label: tr('Configured', 'कॉन्फ़िगर'), variant: 'default' },
+    ready: { label: tr('Ready', 'तैयार'), variant: 'outline' },
   };
 
   const filteredItems = INTEGRATIONS_CATALOG.filter((item) => {
     if (category !== 'all' && item.category !== category) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
-    return (
-      item.name.toLowerCase().includes(q) ||
-      item.nameHi.toLowerCase().includes(q) ||
-      item.summary.toLowerCase().includes(q) ||
-      item.highlights.some((h) => h.toLowerCase().includes(q))
-    );
+    return item.name.toLowerCase().includes(q) || item.nameHi.toLowerCase().includes(q);
   });
 
+  const activeCatalogCfg = activeItem && activeItem.id !== 'chatgpt'
+    ? catalogConfigQuery.data?.[activeItem.id]
+    : undefined;
+  const activeIsConfigured =
+    activeItem?.id === 'chatgpt'
+      ? Boolean(openaiConfigQuery.data?.is_configured)
+      : Boolean(activeCatalogCfg?.is_configured);
+  const activeKeyHint =
+    activeItem?.id === 'chatgpt'
+      ? openaiConfigQuery.data?.key_hint || ''
+      : activeCatalogCfg?.key_hint || '';
+
   return (
-    <VFPageContainer className="overflow-hidden">
-      <VFPageToolbar>
+    <VFPageContainer className="overflow-hidden gap-2 space-y-0">
+      <VFPageToolbar className="shrink-0">
         <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
           <VFSearchBar
             size="sm"
@@ -584,11 +642,11 @@ export default function Integrations() {
             value={search}
             onChange={setSearch}
             onSearch={setSearch}
-            placeholder={tr('Search AI, payment machines, GPS, social media…', 'AI, पेमेंट मशीन, GPS, सोशल मीडिया खोजें…')}
-            className="w-64 sm:w-80"
+            placeholder={tr('Search integrations…', 'एकीकरण खोजें…')}
+            className="w-60 sm:w-72"
           />
           <VFBadge variant="outline" className="h-8 inline-flex items-center px-2.5 font-mono text-[11px]">
-            {filteredItems.length} {tr('integrations', 'एकीकरण')}
+            {filteredItems.length} {tr('apps', 'ऐप्स')}
           </VFBadge>
         </div>
         {isPlatformAdmin && (
@@ -598,23 +656,14 @@ export default function Integrations() {
             leftIcon={<FlaskConical className="h-3.5 w-3.5" />}
             onClick={() => setShowDiagnostics((v) => !v)}
           >
-            {showDiagnostics ? tr('Back to Catalog', 'कैटलॉग देखें') : tr('Platform Diagnostics', 'डायग्नोस्टिक्स')}
+            {showDiagnostics ? tr('Catalog', 'कैटलॉग') : tr('Diagnostics', 'डायग्नोस्टिक्स')}
           </VFButton>
         )}
       </VFPageToolbar>
 
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-3">
         {isPlatformAdmin && showDiagnostics ? (
-          <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-[4px] border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
-              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-              <span>
-                {tr(
-                  'Platform-only diagnostics view. School users see only the Integrations Catalog cards and request setup via Help & Support.',
-                  'यह तकनीकी व्यू केवल प्लेटफ़ॉर्म एडमिन के लिए है।',
-                )}
-              </span>
-            </div>
+          <div className="space-y-3">
             <PaymentSandboxPanel
               schoolId={schoolId}
               membershipId={membership?.id}
@@ -631,24 +680,6 @@ export default function Integrations() {
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between gap-3 flex-wrap rounded-[4px] border border-border bg-muted/20 px-4 py-3">
-              <div className="space-y-0.5">
-                <h2 className="text-sm font-black text-foreground">
-                  {tr('Integrations & Add-Ons Marketplace', 'एकीकरण व ऐड-ऑन कैटलॉग')}
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  {tr(
-                    'Explore what you can connect with AdarshFlow — AI tools, payment machines, GPS trackers, social media, and biometrics. Every setup is configured safely by our team.',
-                    'देखें आप AdarshFlow से क्या-क्या जोड़ सकते हैं — AI, पेमेंट मशीन, GPS, सोशल मीडिया व बायोमेट्रिक। सभी सेटअप हमारी टीम द्वारा सुरक्षित रूप से किए जाते हैं।',
-                  )}
-                </p>
-              </div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-white border border-border px-2.5 py-1.5 rounded-[4px]">
-                <Lock className="h-3.5 w-3.5 text-primary" />
-                {tr('Managed setup by our team', 'सुरक्षित टीम-प्रबंधित सेटअप')}
-              </div>
-            </div>
-
             <div className="flex items-center gap-1.5 flex-wrap">
               {CATALOG_CATEGORIES.map((cat) => {
                 const Icon = cat.icon;
@@ -668,7 +699,7 @@ export default function Integrations() {
               })}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
               {filteredItems.map((item) => {
                 const Icon = item.icon;
                 const status = resolveStatus(item);
@@ -676,87 +707,51 @@ export default function Integrations() {
                 return (
                   <VFCard
                     key={item.id}
-                    className="h-full flex flex-col hover:border-primary/40 transition-colors"
-                    bodyClassName="p-4 flex flex-col flex-1 gap-3"
+                    className="hover:border-primary/40 transition-colors"
+                    bodyClassName="p-3 flex flex-col items-center text-center gap-2.5"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div className="h-10 w-10 shrink-0 rounded-[4px] border border-border bg-muted/40 text-primary flex items-center justify-center">
-                          <Icon className="h-5 w-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-bold text-foreground leading-snug">
-                            {hi ? item.nameHi : item.name}
-                          </h3>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                            {hi
-                              ? CATALOG_CATEGORIES.find((c) => c.id === item.category)?.labelHi
-                              : CATALOG_CATEGORIES.find((c) => c.id === item.category)?.labelEn}
-                          </span>
-                        </div>
-                      </div>
-                      <VFBadge variant={meta.variant} className="shrink-0 text-[10px]">
-                        {status === 'active' && <CheckCircle2 className="h-3 w-3 mr-1" />}
+                    <div className="w-full flex items-center justify-end">
+                      <VFBadge variant={meta.variant} className="text-[10px] px-1.5 py-0.5">
+                        {status === 'connected' && <CheckCircle2 className="h-2.5 w-2.5 mr-1" />}
                         {meta.label}
                       </VFBadge>
                     </div>
 
-                    <p className="text-xs text-muted-foreground leading-relaxed flex-1">
-                      {hi ? item.summaryHi : item.summary}
-                    </p>
-
-                    <div className="flex flex-wrap gap-1.5">
-                      {item.highlights.map((tag) => (
-                        <span
-                          key={tag}
-                          className="text-[10.5px] font-medium px-2 py-0.5 rounded-[3px] border border-border bg-muted/25 text-slate-700"
-                        >
-                          {tag}
-                        </span>
-                      ))}
+                    <div
+                      className={`h-14 w-14 rounded-[8px] border flex items-center justify-center shrink-0 ${item.toneClass}`}
+                    >
+                      <Icon className="h-7 w-7" />
                     </div>
 
-                    <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-muted-foreground">
-                        {status === 'active'
-                          ? tr('Connected by our team', 'हमारी टीम द्वारा जोड़ा गया')
-                          : status === 'coming_soon'
-                            ? tr('Register early interest', 'पूर्व रुचि दर्ज करें')
-                            : tr('Configured by our team', 'टीम द्वारा सेटअप उपलब्ध')}
-                      </span>
-                      {item.id === 'chatgpt' && canManageOpenAI ? (
-                        <VFButton
-                          size="sm"
-                          variant={openaiConfigQuery.data?.is_configured ? 'outline' : 'primary'}
-                          className="h-8 rounded-[4px]"
-                          rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-                          onClick={() => {
-                            setOpenaiApiKeyInput('');
-                            setOpenaiDrawerOpen(true);
-                          }}
-                        >
-                          {openaiConfigQuery.data?.is_configured
-                            ? tr(`Configured (${openaiConfigQuery.data.key_hint})`, `कॉन्फ़िगर (${openaiConfigQuery.data.key_hint})`)
-                            : tr('Configure Key', 'कुंजी कॉन्फ़िगर करें')}
-                        </VFButton>
-                      ) : (
-                        <VFButton
-                          size="sm"
-                          variant={status === 'active' ? 'outline' : 'primary'}
-                          rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-                          onClick={() => {
-                            setRequestItem(item);
-                            setContactNote('');
-                            setVendorName('');
-                          }}
-                        >
-                          {status === 'active'
-                            ? tr('Need help?', 'मदद चाहिए?')
-                            : status === 'coming_soon'
-                              ? tr('Notify me', 'सूचित करें')
-                              : tr('Request setup', 'सेटअप माँगें')}
-                        </VFButton>
-                      )}
+                    <h3 className="text-sm font-bold text-foreground truncate w-full">
+                      {hi ? item.nameHi : item.name}
+                    </h3>
+
+                    <div className="w-full pt-1.5 border-t border-border/60 flex items-center gap-1.5">
+                      <VFButton
+                        size="sm"
+                        variant={status === 'ready' ? 'primary' : 'outline'}
+                        className="h-7 flex-1 text-[11px] px-2 rounded-[4px]"
+                        leftIcon={<Settings2 className="h-3 w-3" />}
+                        disabled={!canManageIntegrations}
+                        onClick={() => openConfigureDrawer(item)}
+                      >
+                        {tr('Configure', 'सेटअप')}
+                      </VFButton>
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-[11px] rounded-[4px]"
+                        title={tr('Test Connection', 'कनेक्शन जांचें')}
+                        disabled={!canManageIntegrations || testConnectionMutation.isPending}
+                        onClick={() =>
+                          testConnectionMutation.mutate({
+                            integration_id: item.id,
+                          })
+                        }
+                      >
+                        <Activity className="h-3 w-3" />
+                      </VFButton>
                     </div>
                   </VFCard>
                 );
@@ -766,7 +761,7 @@ export default function Integrations() {
             {filteredItems.length === 0 && (
               <VFCard>
                 <VFCardContent className="p-8 text-center text-xs text-muted-foreground">
-                  {tr('No integrations match your search.', 'आपकी खोज से कोई एकीकरण नहीं मिला।')}
+                  {tr('No integrations found.', 'कोई एकीकरण नहीं मिला।')}
                 </VFCardContent>
               </VFCard>
             )}
@@ -774,174 +769,208 @@ export default function Integrations() {
         )}
       </div>
 
-      {/* Request Integration Setup Drawer -> sends a real Help & Support ticket */}
+      {/* Unified Integration Config & Test Drawer */}
       <VFDrawer
-        isOpen={Boolean(requestItem)}
-        onClose={() => setRequestItem(null)}
-        title={requestItem ? tr(`Request: ${requestItem.name}`, `अनुरोध: ${requestItem.nameHi}`) : ''}
+        isOpen={Boolean(activeItem)}
+        onClose={() => setActiveItem(null)}
+        title={activeItem ? (hi ? activeItem.nameHi : activeItem.name) : ''}
         description={tr(
-          'This creates a support ticket so our engineering team can configure this integration safely for your school.',
-          'यह आपकी ओर से हमारी टीम को एक सहायता टिकट भेजेगा ताकि वे सुरक्षित रूप से सेटअप कर सकें।',
-        )}
-        footerActions={
-          <>
-            <VFButton size="sm" variant="outline" onClick={() => setRequestItem(null)}>
-              {tr('Cancel', 'रद्द करें')}
-            </VFButton>
-            <VFButton
-              size="sm"
-              isLoading={requestMutation.isPending}
-              onClick={() => requestMutation.mutate()}
-            >
-              {tr('Send Request', 'अनुरोध भेजें')}
-            </VFButton>
-          </>
-        }
-      >
-        {requestItem && (
-          <div className="p-4 space-y-3.5">
-            <div className="rounded-[4px] border border-border bg-muted/20 p-3 text-xs text-muted-foreground leading-relaxed">
-              {hi ? requestItem.summaryHi : requestItem.summary}
-            </div>
-            <VFInput
-              label={tr('Preferred provider / hardware model (optional)', 'पसंदीदा प्रदाता या मशीन मॉडल (वैकल्पिक)')}
-              placeholder={tr('e.g. Pine Labs, eSSL X990, AIS-140 device', 'जैसे: Pine Labs, eSSL X990')}
-              value={vendorName}
-              onChange={(e) => setVendorName(e.target.value)}
-            />
-            <VFTextarea
-              label={tr('Anything else we should know? (optional)', 'कोई अन्य विवरण (वैकल्पिक)')}
-              rows={4}
-              placeholder={tr('Number of buses, counters, branches, or timeline…', 'बसों, काउंटरों या शाखाओं की संख्या…')}
-              value={contactNote}
-              onChange={(e) => setContactNote(e.target.value)}
-            />
-            <p className="text-[11px] text-muted-foreground">
-              {tr(
-                'Please never paste API keys or passwords here. Our team will contact you securely.',
-                'कृपया यहाँ कोई API कुंजी या पासवर्ड न लिखें। हमारी टीम आपसे सुरक्षित रूप से संपर्क करेगी।',
-              )}
-            </p>
-          </div>
-        )}
-      </VFDrawer>
-
-      {/* Synthetic Local OpenAI Key Setup Drawer */}
-      <VFDrawer
-        isOpen={openaiDrawerOpen}
-        onClose={() => setOpenaiDrawerOpen(false)}
-        title={tr('OpenAI Key Setup (Local Config)', 'OpenAI कुंजी सेटअप (स्थानीय कॉन्फ़िगरेशन)')}
-        description={tr(
-          'Write-only key input: only a masked last-4 preview and non-reversible fingerprint are stored locally. Raw secrets are never returned or logged.',
-          'केवल राइट-ओनली कुंजी इनपुट: केवल अंतिम 4 अक्षरों का मास्क प्रीव्यू सहेजा जाता है।',
+          'Secrets are write-only and masked immediately.',
+          'कुंजी राइट-ओनली है और तुरंत मास्क की जाती है।',
         )}
         footerActions={
           <div className="flex items-center justify-between gap-2 w-full">
-            {openaiConfigQuery.data?.is_configured ? (
+            <div className="flex items-center gap-1.5">
+              {activeIsConfigured && (
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px] text-rose-600"
+                  isLoading={saveConfigMutation.isPending}
+                  onClick={() => saveConfigMutation.mutate(true)}
+                >
+                  {tr('Clear Key', 'हटाएं')}
+                </VFButton>
+              )}
+              {activeItem && (
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px]"
+                  leftIcon={<Activity className="h-3.5 w-3.5" />}
+                  isLoading={testConnectionMutation.isPending}
+                  onClick={() =>
+                    testConnectionMutation.mutate({
+                      integration_id: activeItem.id,
+                      endpoint_url: endpointInput.trim() || undefined,
+                      identifier: identifierInput.trim() || undefined,
+                      api_key: apiKeyInput.trim() || undefined,
+                    })
+                  }
+                >
+                  {tr('Test Connection', 'कनेक्शन जांचें')}
+                </VFButton>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
               <VFButton
                 size="sm"
                 variant="outline"
-                className="h-8 rounded-[4px] text-rose-600"
-                isLoading={saveOpenaiMutation.isPending}
-                onClick={() => saveOpenaiMutation.mutate(true)}
+                className="h-8 rounded-[4px]"
+                onClick={() => setActiveItem(null)}
               >
-                {tr('Clear Key', 'कुंजी हटाएं')}
-              </VFButton>
-            ) : (
-              <span />
-            )}
-            <div className="flex items-center gap-2">
-              <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => setOpenaiDrawerOpen(false)}>
                 {tr('Cancel', 'रद्द करें')}
               </VFButton>
               <VFButton
                 size="sm"
                 className="h-8 rounded-[4px]"
-                isLoading={saveOpenaiMutation.isPending}
-                onClick={() => saveOpenaiMutation.mutate(false)}
+                isLoading={saveConfigMutation.isPending}
+                onClick={() => saveConfigMutation.mutate(false)}
               >
-                {tr('Save Config', 'कॉन्फ़िगरेशन सहेजें')}
+                {tr('Save', 'सहेजें')}
               </VFButton>
             </div>
           </div>
         }
       >
-        <div className="p-4 space-y-3 text-xs">
-          <div className="rounded-[4px] border border-border bg-slate-50/70 p-3 space-y-2.5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr('1. Credentials & Key Hint', '1. क्रेडेंशियल एवं कुंजी संकेत')}
-            </div>
-            <div className="rounded-[4px] border border-border bg-white p-2.5 flex items-center justify-between gap-2">
-              <div>
-                <div className="font-bold text-foreground">
-                  {openaiConfigQuery.data?.is_configured
-                    ? tr('Key Configured', 'कुंजी कॉन्फ़िगर की गई')
-                    : tr('Not Configured', 'कॉन्फ़िगर नहीं है')}
+        {activeItem && (
+          <div className="p-4 space-y-3 text-xs">
+            <div className="flex items-center gap-3 p-3 rounded-[4px] border border-border bg-slate-50/70">
+              <div
+                className={`h-11 w-11 rounded-[6px] border flex items-center justify-center shrink-0 ${activeItem.toneClass}`}
+              >
+                <activeItem.icon className="h-6 w-6" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-bold text-sm text-foreground">
+                  {hi ? activeItem.nameHi : activeItem.name}
                 </div>
-                <div className="text-[11px] text-muted-foreground font-mono">
-                  {openaiConfigQuery.data?.key_hint || tr('No masked preview yet', 'कोई प्रीव्यू नहीं')}
+                <div className="text-[11px] font-mono text-muted-foreground">
+                  {activeKeyHint || tr('No secret configured', 'कोई कुंजी सेट नहीं')}
                 </div>
               </div>
-              <VFBadge variant={openaiConfigQuery.data?.is_configured ? 'success' : 'secondary'} className="rounded-[2px]">
-                {openaiConfigQuery.data?.is_configured ? tr('Configured', 'सेट') : tr('Unset', 'खाली')}
+              <VFBadge variant={activeIsConfigured ? 'success' : 'outline'}>
+                {activeIsConfigured ? tr('Configured', 'सेट') : tr('Unset', 'खाली')}
               </VFBadge>
             </div>
 
+            {lastTestResult && (
+              <div
+                className={`p-2.5 rounded-[4px] border flex items-center gap-2 ${
+                  lastTestResult.ok
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    : 'border-rose-200 bg-rose-50 text-rose-900'
+                }`}
+              >
+                {lastTestResult.ok ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
+                ) : (
+                  <XCircle className="h-4 w-4 text-rose-700 shrink-0" />
+                )}
+                <span className="font-medium flex-1">{lastTestResult.message}</span>
+                {lastTestResult.latency_ms > 0 && (
+                  <span className="font-mono text-[10px]">{lastTestResult.latency_ms}ms</span>
+                )}
+              </div>
+            )}
+
+            <div className="p-2.5 rounded-[4px] border border-border bg-white">
+              <VFCheckbox
+                label={tr('Enable Integration', 'एकीकरण सक्षम करें')}
+                checked={enabledInput}
+                onChange={(e) => setEnabledInput(e.currentTarget.checked)}
+              />
+            </div>
+
             <VFInput
-              label={tr('OpenAI API Key (Write-Only)', 'OpenAI API कुंजी (राइट-ओनली)')}
+              label={tr('API Key / Token (Write-Only)', 'API कुंजी / टोकन (राइट-ओनली)')}
               type="password"
               autoComplete="off"
-              value={openaiApiKeyInput}
-              onChange={(e) => setOpenaiApiKeyInput(e.target.value)}
+              value={apiKeyInput}
+              onChange={(e) => setApiKeyInput(e.target.value)}
               placeholder={
-                openaiConfigQuery.data?.is_configured
-                  ? tr('Leave blank to keep existing key, or paste new sk-…', 'मौजूदा कुंजी रखने के लिए खाली छोड़ें')
-                  : 'sk-...'
+                activeIsConfigured
+                  ? tr('Leave blank to keep existing key', 'मौजूदा कुंजी रखने हेतु खाली छोड़ें')
+                  : 'sk-... / key-...'
               }
               className="h-8 rounded-[4px] font-mono bg-white"
             />
-          </div>
 
-          <div className="rounded-[4px] border border-border bg-slate-50/70 p-3 space-y-2.5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr('2. Model & Monthly Quota', '2. मॉडल एवं मासिक सीमा')}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <VFSelect
-                label={tr('Default Model', 'डिफ़ॉल्ट मॉडल')}
-                value={openaiModel}
-                onChange={(val) => setOpenaiModel(String(val))}
-                options={[
-                  { value: 'gpt-4o-mini', label: 'gpt-4o-mini' },
-                  { value: 'gpt-4o', label: 'gpt-4o' },
-                  { value: 'gpt-4.1-mini', label: 'gpt-4.1-mini' },
-                ]}
-                className="h-8 rounded-[4px] bg-white"
-              />
-              <VFInput
-                label={tr('Monthly Token Cap', 'मासिक टोकन सीमा')}
-                type="number"
-                min={0}
-                value={openaiTokenCap}
-                onChange={(e) => setOpenaiTokenCap(String(e.target.value))}
-                className="h-8 rounded-[4px] bg-white"
-              />
-            </div>
-          </div>
+            {activeItem.id === 'chatgpt' ? (
+              <div className="grid grid-cols-2 gap-2">
+                <VFSelect
+                  label={tr('Model', 'मॉडल')}
+                  value={openaiModel}
+                  onChange={(e) => setOpenaiModel(String(e.target.value))}
+                  options={[
+                    { value: 'gpt-4o-mini', label: 'gpt-4o-mini' },
+                    { value: 'gpt-4o', label: 'gpt-4o' },
+                    { value: 'gpt-4.1-mini', label: 'gpt-4.1-mini' },
+                  ]}
+                  className="h-8 rounded-[4px] bg-white"
+                />
+                <VFInput
+                  label={tr('Monthly Token Cap', 'मासिक टोकन सीमा')}
+                  type="number"
+                  min={0}
+                  value={openaiTokenCap}
+                  onChange={(e) => setOpenaiTokenCap(String(e.target.value))}
+                  className="h-8 rounded-[4px] bg-white"
+                />
+              </div>
+            ) : (
+              <>
+                <VFInput
+                  label={tr('API Secret (Optional, Write-Only)', 'API सीक्रेट (वैकल्पिक, राइट-ओनली)')}
+                  type="password"
+                  autoComplete="off"
+                  value={apiSecretInput}
+                  onChange={(e) => setApiSecretInput(e.target.value)}
+                  placeholder={activeCatalogCfg?.secret_hint || '••••••'}
+                  className="h-8 rounded-[4px] font-mono bg-white"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <VFSelect
+                    label={tr('Environment', 'मोड')}
+                    value={providerMode}
+                    onChange={(e) => setProviderMode(String(e.target.value) === 'live' ? 'live' : 'sandbox')}
+                    options={[
+                      { value: 'sandbox', label: tr('Sandbox / Test', 'सैंडबॉक्स') },
+                      { value: 'live', label: tr('Live / Production', 'लाइव') },
+                    ]}
+                    className="h-8 rounded-[4px] bg-white"
+                  />
+                  <VFInput
+                    label={activeItem.identifierLabel}
+                    value={identifierInput}
+                    onChange={(e) => setIdentifierInput(e.target.value)}
+                    placeholder={activeItem.identifierPlaceholder}
+                    className="h-8 rounded-[4px] font-mono bg-white"
+                  />
+                </div>
+                {activeItem.endpointLabel && (
+                  <VFInput
+                    label={activeItem.endpointLabel}
+                    value={endpointInput}
+                    onChange={(e) => setEndpointInput(e.target.value)}
+                    placeholder={activeItem.endpointPlaceholder}
+                    className="h-8 rounded-[4px] font-mono bg-white"
+                  />
+                )}
+              </>
+            )}
 
-          <div className="rounded-[4px] border border-border bg-slate-50/70 p-3 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr('3. Activation', '3. सक्रियण')}
-            </div>
-            <div className="p-2 rounded-[4px] border border-border bg-white">
-              <VFCheckbox
-                label={tr('Enable AI Assistant for School', 'स्कूल के लिए AI सहायक सक्षम करें')}
-                checked={openaiEnabled}
-                onChange={(e) => setOpenaiEnabled(e.currentTarget.checked)}
-              />
+            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground pt-1">
+              <Lock className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {tr(
+                  'Raw secrets are never stored or returned in API responses.',
+                  'कच्ची कुंजी कभी सहेजी या वापस नहीं भेजी जाती।',
+                )}
+              </span>
             </div>
           </div>
-        </div>
+        )}
       </VFDrawer>
     </VFPageContainer>
   );
