@@ -253,6 +253,12 @@ describe('Simption-inspired module workspaces & access alignment', () => {
     expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'config' })).toBe(false);
     expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'grading' })).toBe(false);
     expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'reports' })).toBe(false);
+    // Help & Support restricted away from students and parents
+    expect(isWorkspaceTargetAllowed('/help', { effectiveRoles: [ROLES.STUDENT] })).toBe(false);
+    expect(isWorkspaceTargetAllowed('/help', { effectiveRoles: [ROLES.PARENT] })).toBe(false);
+    expect(isWorkspaceTargetAllowed('/help', { effectiveRoles: [ROLES.SCHOOL_ADMIN] })).toBe(true);
+    expect(isWorkspaceTargetAllowed('/help', { effectiveRoles: [ROLES.SCHOOL_EXECUTIVE] })).toBe(true);
+    expect(isWorkspaceTargetAllowed('/help', { effectiveRoles: [ROLES.TEACHER] })).toBe(true);
   });
 
   it('keeps restricted plan opposite combinations independent across merged workspaces', () => {
