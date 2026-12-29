@@ -63,6 +63,13 @@ export interface StaffResponsibilityScope {
   subject_ids?: string[];
 }
 
+export interface SupportSessionInfo {
+  grantId: string;
+  targetName: string;
+  targetErpId: string;
+  endsAt: string;
+}
+
 export interface BranchSummary {
   id: string;
   code: string;
@@ -163,6 +170,8 @@ interface GlobalState {
   branches: BranchSummary[];
   activeBranchId: string | null;
   academicSessionRecords: AcademicSessionSummary[];
+  supportSession: SupportSessionInfo | null;
+  setSupportSession: (session: SupportSessionInfo | null) => void;
   setAuthStatus: (status: AuthStatus) => void;
   setAuthSession: (payload: {
     user: AuthUser;
@@ -250,7 +259,9 @@ export const useGlobalStore = create<GlobalState>()(
       branches: [],
       activeBranchId: null,
       academicSessionRecords: [],
+      supportSession: null,
 
+      setSupportSession: (supportSession) => set({ supportSession }),
       setAuthStatus: (authStatus) => set({ authStatus }),
       setAuthSession: ({
         user,
@@ -303,6 +314,7 @@ export const useGlobalStore = create<GlobalState>()(
           classScope: null,
           branches: [],
           activeBranchId: null,
+          supportSession: null,
         });
       },
       setBranches: (branches) =>

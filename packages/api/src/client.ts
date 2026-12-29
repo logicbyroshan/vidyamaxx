@@ -18,6 +18,7 @@ const BRANCH_STORAGE_KEY = 'vf_active_branch_id';
 const MEMBERSHIP_STORAGE_KEY = 'vf_active_membership_id';
 
 let inMemoryAccessToken: string | null = null;
+let supportSessionActive = false;
 let activeSchoolId: string | null =
   typeof window !== 'undefined' ? window.sessionStorage.getItem(SCHOOL_STORAGE_KEY) : null;
 let activeBranchId: string | null =
@@ -32,6 +33,14 @@ export function setAuthToken(token: string | null): void {
 
 export function getAuthToken(): string | null {
   return inMemoryAccessToken;
+}
+
+export function setSupportSessionActive(active: boolean): void {
+  supportSessionActive = active;
+}
+
+export function isSupportSessionActive(): boolean {
+  return supportSessionActive;
 }
 
 export function setTenantHeaders(schoolId: string | null, branchId: string | null = null, membershipId?: string | null): void {
@@ -54,6 +63,7 @@ export function getTenantHeaders(): { schoolId: string | null; branchId: string 
 
 export function clearSessionTokens(): void {
   inMemoryAccessToken = null;
+  supportSessionActive = false;
   setTenantHeaders(null, null, null);
 }
 
@@ -161,6 +171,15 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
 
       if (status === 401 && original && !original._retry && !isPublicAuthEndpoint(original.url)) {
         original._retry = true;
+        if (supportSessionActive) {
+          authFailureHandler?.();
+          return Promise.reject(
+            new ApiError('This support session has ended.', status, {
+              code: 'SUPPORT_SESSION_ENDED',
+              message: 'This support session has ended.',
+            })
+          );
+        }
         const sentAuth = String(original.headers?.Authorization ?? '');
         const sentToken = sentAuth.startsWith('Bearer ') ? sentAuth.slice(7) : null;
 

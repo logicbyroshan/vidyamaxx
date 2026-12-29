@@ -39,6 +39,7 @@ export const translations = {
   'nav.lms':              { en: 'E-Learning',        hi: 'ई-लर्निंग' },
   'nav.portal':           { en: 'Parent Portal',     hi: 'पैरेंट पोर्टल' },
   'nav.settings':         { en: 'Settings',          hi: 'सेटिंग्स' },
+  'nav.help':             { en: 'Help & Support',    hi: 'सहायता व सपोर्ट' },
   'nav.security':         { en: 'Security',          hi: 'सिक्योरिटी' },
   'nav.audit':            { en: 'Audit Log',         hi: 'ऑडिट लॉग' },
   'nav.salary':           { en: 'Salary',            hi: 'सैलरी' },
@@ -86,6 +87,7 @@ export const translations = {
   'navGroup.communication':   { en: 'Communication',      hi: 'संचार व कार्य' },
   'navGroup.insights':        { en: 'Feedback & Reports', hi: 'फीडबैक व रिपोर्ट्स' },
   'navGroup.governance':      { en: 'Comms & Governance', hi: 'संचार व प्रशासन' },
+  'navGroup.support':         { en: 'Help & Support',     hi: 'सहायता व सपोर्ट' },
   'navGroup.platform':        { en: 'Platform',           hi: 'प्लेटफ़ॉर्म' },
 
   // ─── COMMON ACTIONS ───────────────────────────────────────────────────────

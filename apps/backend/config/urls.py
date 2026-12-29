@@ -60,6 +60,7 @@ urlpatterns = [
     path("api/v1/audit/", include("platform_services.audit.urls")),
     path("api/v1/storage/", include("platform_services.storage.urls")),
     path("api/v1/notifications/", include("platform_services.notifications.urls")),
+    path("api/v1/support/", include("platform_services.support.urls")),
 
     # ─── API v1 Phase 2: Core Institutional Data ────────────────────────────
     path("api/v1/academics/", include("modules.academics.urls")),

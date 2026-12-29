@@ -41,6 +41,7 @@ import { Route as IntegrationsRouteImport } from './routes/integrations'
 import { Route as IdCardsRouteImport } from './routes/id-cards'
 import { Route as HostelRouteImport } from './routes/hostel'
 import { Route as HomeworkRouteImport } from './routes/homework'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as FormsRouteImport } from './routes/forms'
 import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as ExaminationsRouteImport } from './routes/examinations'
@@ -223,6 +224,11 @@ const HomeworkRoute = HomeworkRouteImport.update({
   path: '/homework',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FormsRoute = FormsRouteImport.update({
   id: '/forms',
   path: '/forms',
@@ -349,6 +355,7 @@ export interface FileRoutesByFullPath {
   '/examinations': typeof ExaminationsRoute
   '/finance': typeof FinanceRoute
   '/forms': typeof FormsRoute
+  '/help': typeof HelpRoute
   '/homework': typeof HomeworkRoute
   '/hostel': typeof HostelRoute
   '/id-cards': typeof IdCardsRoute
@@ -404,6 +411,7 @@ export interface FileRoutesByTo {
   '/examinations': typeof ExaminationsRoute
   '/finance': typeof FinanceRoute
   '/forms': typeof FormsRoute
+  '/help': typeof HelpRoute
   '/homework': typeof HomeworkRoute
   '/hostel': typeof HostelRoute
   '/id-cards': typeof IdCardsRoute
@@ -460,6 +468,7 @@ export interface FileRoutesById {
   '/examinations': typeof ExaminationsRoute
   '/finance': typeof FinanceRoute
   '/forms': typeof FormsRoute
+  '/help': typeof HelpRoute
   '/homework': typeof HomeworkRoute
   '/hostel': typeof HostelRoute
   '/id-cards': typeof IdCardsRoute
@@ -517,6 +526,7 @@ export interface FileRouteTypes {
     | '/examinations'
     | '/finance'
     | '/forms'
+    | '/help'
     | '/homework'
     | '/hostel'
     | '/id-cards'
@@ -572,6 +582,7 @@ export interface FileRouteTypes {
     | '/examinations'
     | '/finance'
     | '/forms'
+    | '/help'
     | '/homework'
     | '/hostel'
     | '/id-cards'
@@ -627,6 +638,7 @@ export interface FileRouteTypes {
     | '/examinations'
     | '/finance'
     | '/forms'
+    | '/help'
     | '/homework'
     | '/hostel'
     | '/id-cards'
@@ -683,6 +695,7 @@ export interface RootRouteChildren {
   ExaminationsRoute: typeof ExaminationsRoute
   FinanceRoute: typeof FinanceRoute
   FormsRoute: typeof FormsRoute
+  HelpRoute: typeof HelpRoute
   HomeworkRoute: typeof HomeworkRoute
   HostelRoute: typeof HostelRoute
   IdCardsRoute: typeof IdCardsRoute
@@ -945,6 +958,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HomeworkRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forms': {
       id: '/forms'
       path: '/forms'
@@ -1115,6 +1135,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExaminationsRoute: ExaminationsRoute,
   FinanceRoute: FinanceRoute,
   FormsRoute: FormsRoute,
+  HelpRoute: HelpRoute,
   HomeworkRoute: HomeworkRoute,
   HostelRoute: HostelRoute,
   IdCardsRoute: IdCardsRoute,
