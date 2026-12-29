@@ -51,6 +51,9 @@ import {
 } from '../components/academics/AcademicsConfigAndMatrixPanel';
 
 export const Route = createFileRoute('/academics')({
+  validateSearch: (search: Record<string, unknown>): { view?: string } => ({
+    ...(typeof search.view === 'string' ? { view: search.view } : {}),
+  }),
   component: AcademicsPage,
 });
 
@@ -318,9 +321,18 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   ]);
 
   // Keep selectedClassId inside classOptions
-  const [directoryTab, setDirectoryTab] = React.useState<
-    'classes' | 'class-configs' | 'subject-matrix' | 'masters' | 'optional'
-  >('classes');
+  const { view: searchView } = Route.useSearch();
+  const validDirectoryTabs = ['classes', 'class-configs', 'subject-matrix', 'masters', 'optional'] as const;
+  type DirectoryTab = (typeof validDirectoryTabs)[number];
+  const [directoryTab, setDirectoryTab] = React.useState<DirectoryTab>(() =>
+    validDirectoryTabs.includes(searchView as DirectoryTab) ? (searchView as DirectoryTab) : 'classes',
+  );
+  React.useEffect(() => {
+    if (searchView && validDirectoryTabs.includes(searchView as DirectoryTab)) {
+      setDirectoryTab(searchView as DirectoryTab);
+      setOpenedClassId(null);
+    }
+  }, [searchView]);
   const liveStaffQuery = useQuery({
     queryKey: ['staff', 'all-for-academics'],
     queryFn: async () =>

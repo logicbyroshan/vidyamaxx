@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from './utils';
 
 export interface VFTabItem {
@@ -163,11 +162,7 @@ export function VFTabs({
 
                   {/* Clean Bottom Line Indicator */}
                   {isActive && (
-                    <motion.div
-                      layoutId="activeTabUnderline"
-                      className="absolute bottom-0 left-0 right-0 h-[2px] bg-foreground z-10"
-                      transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                    />
+                    <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-foreground z-10" />
                   )}
                 </button>
               );
@@ -180,18 +175,9 @@ export function VFTabs({
         {/* Tab Content (only rendered when active tab actually supplies content) */}
         {activeItem && activeItem.content !== null && activeItem.content !== undefined && (
           <div className={cn("p-2 w-full min-w-0 flex-1", panelClassName)} role="tabpanel">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeId}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -3 }}
-                transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-2 w-full"
-              >
-                {activeItem.content}
-              </motion.div>
-            </AnimatePresence>
+            <div className="space-y-2 w-full">
+              {activeItem.content}
+            </div>
           </div>
         )}
       </div>
@@ -234,11 +220,7 @@ export function VFTabs({
               </span>
 
               {isActive && (
-                <motion.div
-                  layoutId="activeTabUnderlineGeneral"
-                  className="absolute bottom-0 left-0 right-0 h-[2px] bg-foreground z-10"
-                  transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                />
+                <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-foreground z-10" />
               )}
             </button>
           );
@@ -247,18 +229,7 @@ export function VFTabs({
 
       {hasContent && (
         <div className="w-full" role="tabpanel">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeId}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full"
-            >
-              {activeItem ? activeItem.content : null}
-            </motion.div>
-          </AnimatePresence>
+          {activeItem ? activeItem.content : null}
         </div>
       )}
     </div>
