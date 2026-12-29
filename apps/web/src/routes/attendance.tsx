@@ -7,6 +7,7 @@ import {
   StudentLeaveView,
   type AttendanceView,
 } from '../components/attendance/AttendanceSubViews';
+import { FamilyAttendanceCalendar } from '../components/attendance/FamilyAttendanceCalendar';
 import {
   confirmAction as confirmModalAction,
   showCompletionModal,
@@ -733,9 +734,6 @@ function AttendancePage() {
   const familyLeaves = familyRecords.data?.leaves ?? [];
 
   if (isStudentOrParent) {
-    const famPresent = familyAttendanceLogs.filter((r) => r.status === 'present' || r.status === 'late').length;
-    const famAbsent = familyAttendanceLogs.filter((r) => r.status === 'absent').length;
-    const famLeave = familyAttendanceLogs.filter((r) => r.status === 'medical_leave').length;
     const famRate =
       familyAttendanceLogs.length > 0
         ? computeWeightedRate(familyAttendanceLogs)
@@ -749,7 +747,7 @@ function AttendancePage() {
           <div className="flex items-center gap-2 min-w-0">
             <CalendarDays className="h-4 w-4 text-primary shrink-0" />
             <h1 className="text-sm font-black text-foreground truncate">
-              {isHindi ? 'मेरी उपस्थिति और अवकाश रिकॉर्ड' : 'Attendance & Leave Summary'}
+              {isHindi ? 'मेरी उपस्थिति कैलेंडर व लॉग' : 'Attendance Calendar & Log'}
             </h1>
             {activeFamilyChild && (
               <VFBadge variant="outline" className="rounded-[4px] text-xs font-mono">
@@ -772,105 +770,20 @@ function AttendancePage() {
           )}
         </VFPageToolbar>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-          <VFStatCard
-            title={isHindi ? 'अटेंडेंस रेट' : 'Attendance Rate'}
-            value={`${famRate}%`}
-            icon={<UserCheck className="h-[18px] w-[18px]" />}
-            accentColor="blue"
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
+          <FamilyAttendanceCalendar
+            queryScope={`${key.join(':')}:${activeFamilyChild?.admission_number ?? ''}`}
+            logs={familyAttendanceLogs}
+            isLoading={familyRecords.isPending}
+            isError={familyRecords.isError}
+            isHindi={isHindi}
+            statusLabel={(s) => statusLabel(s as Parameters<typeof statusLabel>[0])}
+            overallRate={famRate}
           />
-          <VFStatCard
-            title={isHindi ? 'उपस्थित दिन' : 'Days Present'}
-            value={String(famPresent)}
-            icon={<Check className="h-[18px] w-[18px]" />}
-            accentColor="emerald"
-          />
-          <VFStatCard
-            title={isHindi ? 'अनुपस्थित दिन' : 'Days Absent'}
-            value={String(famAbsent)}
-            icon={<UserX className="h-[18px] w-[18px]" />}
-            accentColor="rose"
-          />
-          <VFStatCard
-            title={isHindi ? 'अवकाश दिन' : 'Leave Days'}
-            value={String(famLeave)}
-            icon={<FileCheck className="h-[18px] w-[18px]" />}
-            accentColor="indigo"
-          />
-        </div>
-
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
-          <VFCard
-            className="lg:col-span-2 flex flex-col min-h-0 rounded-[4px]"
-            bodyClassName="p-3 flex-1 min-h-0 flex flex-col overflow-hidden"
-            title={isHindi ? 'दैनिक उपस्थिति लॉग' : 'Daily Attendance Log'}
-          >
-            {familyRecords.isPending ? (
-              <VFLoadingTable rows={5} cols={4} />
-            ) : familyRecords.isError ? (
-              <div role="alert" className="p-3 rounded-[4px] border border-destructive/30 bg-rose-50 text-xs text-rose-800">
-                {isHindi ? 'उपस्थिति लॉग लोड नहीं हो सका।' : 'Could not load attendance records.'}
-              </div>
-            ) : familyAttendanceLogs.length === 0 ? (
-              <VFEmptyState
-                compact
-                title={t('attendance.noRecords')}
-                description={isHindi ? 'अभी कोई उपस्थिति रिकॉर्ड दर्ज नहीं है।' : 'No attendance records recorded yet.'}
-              />
-            ) : (
-              <VFTable className="flex-1" containerClassName="border-0 rounded-none shadow-none" maxHeight="100%">
-                <VFTableHead>
-                  <VFTableRow>
-                    <VFTableHeaderCell>{isHindi ? 'तारीख' : 'Date'}</VFTableHeaderCell>
-                    <VFTableHeaderCell align="center">{isHindi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
-                    <VFTableHeaderCell align="center">{isHindi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{isHindi ? 'आगमन समय' : 'Check-in'}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{isHindi ? 'टिप्पणी' : 'Remarks'}</VFTableHeaderCell>
-                  </VFTableRow>
-                </VFTableHead>
-                <VFTableBody>
-                  {familyAttendanceLogs.map((rec, idx) => {
-                    const cs = splitClassSection(rec.class_section_label);
-                    return (
-                    <VFTableRow key={rec.id ?? `${rec.attendance_date}-${idx}`}>
-                      <VFTableCell className="font-mono text-xs">{rec.attendance_date}</VFTableCell>
-                      <VFTableCell align="center" className="text-xs font-medium">{cs.className}</VFTableCell>
-                      <VFTableCell align="center" className="text-xs text-slate-700">{cs.section}</VFTableCell>
-                      <VFTableCell>
-                        <VFBadge
-                          variant={
-                            rec.status === 'present'
-                              ? 'success'
-                              : rec.status === 'absent'
-                              ? 'danger'
-                              : rec.status === 'late' || rec.status === 'half_day'
-                              ? 'warning'
-                              : 'outline'
-                          }
-                          className={cn(
-                            'rounded-[4px] text-[11px]',
-                            rec.status === 'medical_leave' && 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                          )}
-                        >
-                          {statusLabel(rec.status)}
-                        </VFBadge>
-                      </VFTableCell>
-                      <VFTableCell className="font-mono text-xs text-muted-foreground">
-                        {rec.check_in_time || '—'}
-                      </VFTableCell>
-                      <VFTableCell className="text-xs text-muted-foreground">{rec.remarks || '—'}</VFTableCell>
-                    </VFTableRow>
-                    );
-                  })}
-                </VFTableBody>
-              </VFTable>
-            )}
-          </VFCard>
 
           <VFCard
-            className="flex flex-col min-h-0 rounded-[4px]"
-            bodyClassName="p-3 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5"
+            className="rounded-[4px]"
+            bodyClassName="p-3.5"
             title={isHindi ? 'अवकाश पर्चियाँ' : 'Leave Slips'}
           >
             {familyLeaves.length === 0 ? (
@@ -880,36 +793,38 @@ function AttendancePage() {
                 description={isHindi ? 'अभी कोई अवकाश आवेदन नहीं है।' : 'No leave applications submitted.'}
               />
             ) : (
-              familyLeaves.map((leave) => (
-                <div key={leave.id} className="rounded-[4px] border border-border bg-white p-3 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-foreground">{leave.leave_type}</span>
-                    <VFBadge
-                      variant={
-                        leave.status === 'Approved'
-                          ? 'success'
-                          : leave.status === 'Rejected'
-                          ? 'danger'
-                          : 'warning'
-                      }
-                      className="rounded-[4px] text-[11px]"
-                    >
-                      {isHindi
-                        ? { Approved: 'स्वीकृत', Rejected: 'अस्वीकृत', Pending: 'लंबित' }[leave.status]
-                        : leave.status}
-                    </VFBadge>
-                  </div>
-                  <p className="text-[11px] font-mono text-muted-foreground">
-                    {leave.from_date} – {leave.to_date}
-                  </p>
-                  <p className="text-xs text-slate-700 break-words">{leave.reason}</p>
-                  {leave.decision_remarks && (
-                    <p className="text-[11px] text-muted-foreground bg-slate-50 border border-border rounded-[4px] px-2 py-1">
-                      {leave.decision_remarks}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {familyLeaves.map((leave) => (
+                  <div key={leave.id} className="rounded-[4px] border border-border bg-white p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-foreground">{leave.leave_type}</span>
+                      <VFBadge
+                        variant={
+                          leave.status === 'Approved'
+                            ? 'success'
+                            : leave.status === 'Rejected'
+                            ? 'danger'
+                            : 'warning'
+                        }
+                        className="rounded-[4px] text-[11px]"
+                      >
+                        {isHindi
+                          ? { Approved: 'स्वीकृत', Rejected: 'अस्वीकृत', Pending: 'लंबित' }[leave.status]
+                          : leave.status}
+                      </VFBadge>
+                    </div>
+                    <p className="text-[11px] font-mono text-muted-foreground">
+                      {leave.from_date} – {leave.to_date}
                     </p>
-                  )}
-                </div>
-              ))
+                    <p className="text-xs text-slate-700 break-words">{leave.reason}</p>
+                    {leave.decision_remarks && (
+                      <p className="text-[11px] text-muted-foreground bg-slate-50 border border-border rounded-[4px] px-2 py-1">
+                        {leave.decision_remarks}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </VFCard>
         </div>
