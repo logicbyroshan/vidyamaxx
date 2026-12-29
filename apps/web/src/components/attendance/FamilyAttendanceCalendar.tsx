@@ -322,7 +322,7 @@ export function FamilyAttendanceCalendar({
           {/* Day Boxes */}
           <div className="grid grid-cols-7 gap-1.5">
             {Array.from({ length: firstWeekday }).map((_, i) => (
-              <div key={`pad-${i}`} className="h-14 rounded-[4px] bg-muted/20 border border-transparent" />
+              <div key={`pad-${i}`} className="h-[70px] rounded-[4px] bg-muted/20 border border-transparent" />
             ))}
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const day = i + 1;
@@ -352,7 +352,7 @@ export function FamilyAttendanceCalendar({
                   title={titleText}
                   onClick={() => setSelectedIso((prev) => (prev === iso ? null : iso))}
                   className={cn(
-                    'h-14 rounded-[4px] border p-1.5 flex flex-col justify-between text-left transition-colors cursor-pointer',
+                    'h-[70px] rounded-[4px] border p-2 flex flex-col justify-between text-left transition-colors cursor-pointer',
                     style
                       ? style.cell
                       : isSunday
