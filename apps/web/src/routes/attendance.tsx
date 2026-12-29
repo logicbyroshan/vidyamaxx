@@ -743,32 +743,31 @@ function AttendancePage() {
 
     return (
       <VFPageContainer className="overflow-hidden">
-        <VFPageToolbar>
-          <div className="flex items-center gap-2 min-w-0">
-            <CalendarDays className="h-4 w-4 text-primary shrink-0" />
-            <h1 className="text-sm font-black text-foreground truncate">
-              {isHindi ? 'मेरी उपस्थिति कैलेंडर व लॉग' : 'Attendance Calendar & Log'}
-            </h1>
-            {activeFamilyChild && (
-              <VFBadge variant="outline" className="rounded-[4px] text-xs font-mono">
-                {activeFamilyChild.full_name} · {activeFamilyChild.class_section_label}
-              </VFBadge>
-            )}
+        {familyStudents.length > 1 && (
+          <div className="flex items-center gap-2 flex-wrap rounded-[4px] border border-border bg-slate-100/80 p-2 shrink-0">
+            {familyStudents.map((c) => {
+              const selected = activeFamilyChild?.admission_number === c.admission_number;
+              return (
+                <button
+                  key={c.admission_number}
+                  type="button"
+                  onClick={() => setSelectedChildAdm(c.admission_number)}
+                  className={cn(
+                    'inline-flex items-center gap-2 px-3 py-1.5 rounded-[4px] border text-xs transition-colors cursor-pointer',
+                    selected
+                      ? 'bg-primary border-orange-800 text-white shadow-2xs font-bold'
+                      : 'bg-card border-border text-foreground hover:border-primary/40',
+                  )}
+                >
+                  <span>{c.full_name}</span>
+                  <span className={cn('text-[10.5px] font-mono', selected ? 'text-orange-100' : 'text-muted-foreground')}>
+                    {c.class_section_label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          {familyStudents.length > 1 && (
-            <div className="w-56 shrink-0">
-              <VFSelect
-                size="sm"
-                value={activeFamilyChild?.admission_number ?? ''}
-                options={familyStudents.map((c) => ({
-                  value: c.admission_number,
-                  label: `${c.full_name} (${c.class_section_label})`,
-                }))}
-                onChange={(e) => setSelectedChildAdm(String(e.target.value))}
-              />
-            </div>
-          )}
-        </VFPageToolbar>
+        )}
 
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
           <FamilyAttendanceCalendar
