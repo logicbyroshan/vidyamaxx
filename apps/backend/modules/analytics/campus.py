@@ -4,6 +4,7 @@ import re
 from django.db.models import Q
 from django.utils import timezone
 
+from modules.examinations.models import ExamGradingScale
 from modules.hostel.models import HostelStay
 from modules.library.models import BookLoan, LibraryBookSummary
 from modules.lms.models import LearningResource
@@ -113,7 +114,7 @@ def family_portal_extras(school, branch_id, students, modules):
             Student.objects.for_school(school.id)
             .for_branch(branch_id)
             .filter(cls_q, date_of_birth__isnull=False)
-            .only("id", "full_name", "class_section_label", "date_of_birth")[:200]
+            .only("id", "full_name", "class_section_label", "date_of_birth", "avatar_url")[:200]
         )
         items = []
         for peer in peers:
@@ -126,13 +127,18 @@ def family_portal_extras(school, branch_id, students, modules):
                         "month_day": peer.date_of_birth.strftime("%d %b"),
                         "days_away": days,
                         "is_today": days == 0,
+                        "avatar_url": peer.avatar_url or "",
                     }
                 )
         items.sort(key=lambda x: (x["days_away"], x["full_name"]))
         class_birthdays = items[:25]
 
+    grading_row = ExamGradingScale.objects.filter(school=school).first() if "examinations" in modules else None
+    grading_scale = grading_row.bands_json if (grading_row and isinstance(grading_row.bands_json, list)) else []
+
     return {
         "library_catalog": catalog,
         "e_content": e_content,
         "class_birthdays": class_birthdays,
+        "grading_scale": grading_scale,
     }

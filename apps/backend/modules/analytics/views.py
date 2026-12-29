@@ -811,6 +811,7 @@ class PortalOverviewView(APIView):
             "library_catalog": [],
             "e_content": [],
             "class_birthdays": [],
+            "grading_scale": [],
         }
         children_payload = []
         for s in students_list:
@@ -826,6 +827,7 @@ class PortalOverviewView(APIView):
                     "id": str(s.id),
                     "admission_number": s.admission_number,
                     "full_name": s.full_name,
+                    "avatar_url": s.avatar_url or "",
                     "class_section": s.class_section_label,
                     "roll_number": s.current_roll_number,
                     "house_name": s.house_name,
