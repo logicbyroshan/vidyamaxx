@@ -1063,41 +1063,16 @@ export function FamilyDashboard() {
             )}
           </div>
         ) : activeView === 'transport' ? (
-          <div className="flex-1 min-h-0 flex flex-col gap-2.5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 shrink-0">
-              {scopeChildren.map((c) => (
-                <VFCard key={c.id} bodyClassName="p-0 overflow-hidden">
-                  <SectionHeader
-                    icon={<Bus className="h-3.5 w-3.5 text-amber-700" />}
-                    title={c.full_name}
-                    right={<VFBadge variant="outline" className="text-[10.5px]">{c.class_section}</VFBadge>}
-                  />
-                  <div className="p-3 space-y-2.5">
-                    <div className="flex items-center gap-3">
-                      <div className="h-9 w-9 rounded-[4px] border border-amber-200 bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
-                        <Bus className="h-4 w-4" />
-                      </div>
-                      <div className="text-xs space-y-0.5">
-                        <div className="font-bold text-foreground">
-                          {c.transport ? c.transport.route : tr('No bus pass assigned', 'कोई बस पास आवंटित नहीं')}
-                        </div>
-                        {c.transport && (
-                          <div className="text-muted-foreground">{tr('Assigned Stop', 'आवंटित स्टॉप')}: {c.transport.stop}</div>
-                        )}
-                      </div>
-                    </div>
-                    {c.hostel && (
-                      <div className="pt-2 border-t border-border/70 flex items-center gap-2 text-xs text-muted-foreground">
-                        <Home className="h-3.5 w-3.5 text-blue-700" />
-                        <span>{c.hostel.block} · {tr('Room', 'कमरा')} {c.hostel.room}</span>
-                      </div>
-                    )}
-                  </div>
-                </VFCard>
-              ))}
-            </div>
+          <div className="flex-1 min-h-0 flex flex-col">
             <TransportFamilyLivePanel
               scope={`${membership?.id ?? ''}:${membership?.school_id ?? ''}:${activeBranchId ?? ''}:${focusedChild?.id ?? 'all'}`}
+              showStudentName={isAllMode}
+              assignedRoutes={scopeChildren.map((c) => ({
+                id: c.id,
+                label: isAllMode ? c.full_name : undefined,
+                route: c.transport?.route ?? null,
+                stop: c.transport?.stop ?? null,
+              }))}
             />
           </div>
         ) : activeView === 'library' ? (
