@@ -239,9 +239,9 @@ export function FamilyAttendanceCalendar({
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2.5">
       {/* Monthly KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 shrink-0">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
         <VFStatCard
           title={tr('Attendance Rate', 'उपस्थिति दर')}
           value={`${overallRate}%`}
@@ -271,9 +271,9 @@ export function FamilyAttendanceCalendar({
       </div>
 
       {/* Calendar Box + Attendance & Holidays List Side-by-Side */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
         {/* Left: One-Month Calendar Box */}
-        <VFCard className="lg:col-span-6 rounded-[4px]" bodyClassName="p-3.5 space-y-3">
+        <VFCard className="lg:col-span-6 rounded-[4px]" bodyClassName="p-3 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <CalendarDays className="h-4 w-4 text-primary" />

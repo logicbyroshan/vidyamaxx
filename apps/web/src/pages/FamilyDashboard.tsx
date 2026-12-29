@@ -241,7 +241,7 @@ function SectionHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="px-4 py-2.5 border-b border-border bg-slate-100/90 flex items-center justify-between gap-2">
+    <div className="px-3 py-2 border-b border-border bg-slate-100/90 flex items-center justify-between gap-2">
       <h2 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2 min-w-0 truncate">
         {icon}
         <span className="truncate">{title}</span>
@@ -435,7 +435,7 @@ export function FamilyDashboard() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pb-2">
         {/* Prominent Multi-Child Switcher (shown ONLY when Parent has 2+ children in the same school) */}
         {hasMultipleChildren && (
           <div className="flex items-center justify-between gap-2 flex-wrap rounded-[4px] border border-border bg-slate-100/80 p-2">
@@ -502,7 +502,7 @@ export function FamilyDashboard() {
         )}
 
         {isError || !membership?.school_id ? (
-          <VFCard className="border border-destructive/40" bodyClassName="p-5 space-y-3">
+          <VFCard className="border border-destructive/40" bodyClassName="p-3 space-y-3">
             <p role="alert" className="text-sm font-medium text-destructive">
               {tr('School records could not be loaded.', 'स्कूल रिकॉर्ड उपलब्ध नहीं हैं।')}
             </p>
@@ -513,13 +513,13 @@ export function FamilyDashboard() {
             )}
           </VFCard>
         ) : !data ? (
-          <VFCard bodyClassName="p-5">
+          <VFCard bodyClassName="p-3">
             <p role="status" className="text-sm text-muted-foreground">
               {tr('Loading records…', 'रिकॉर्ड लोड हो रहे हैं…')}
             </p>
           </VFCard>
         ) : allChildren.length === 0 ? (
-          <VFCard bodyClassName="p-5">
+          <VFCard bodyClassName="p-3">
             <VFEmptyState
               compact
               title={tr('No student linked', 'कोई विद्यार्थी जुड़ा नहीं है')}
@@ -533,7 +533,7 @@ export function FamilyDashboard() {
           <DiscussionBoardPanel compact />
         ) : activeView === 'exams' ? (
           /* EXAMS: Tabs for Marks, Grading System, and Printable Hall Ticket / Admit Card */
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             <VFTabs
               variant="pills"
               activeTabId={examSubTab}
@@ -660,7 +660,7 @@ export function FamilyDashboard() {
               </VFCard>
             ) : (
               /* Hall Ticket / Admit Card Printable Slip */
-              <div className="space-y-4">
+              <div className="space-y-2.5">
                 {scopeChildren.map((c) => (
                   <VFCard key={c.id} bodyClassName="p-0" className="border-2 border-slate-300">
                     <SectionHeader
@@ -677,9 +677,9 @@ export function FamilyDashboard() {
                         </VFButton>
                       }
                     />
-                    <div className="p-5 space-y-4 bg-white">
-                      <div className="flex items-start justify-between gap-4 border-b border-border pb-4 flex-wrap">
-                        <div className="flex items-center gap-3.5">
+                    <div className="p-3 space-y-2.5 bg-white">
+                      <div className="flex items-start justify-between gap-2.5 border-b border-border pb-2 flex-wrap">
+                        <div className="flex items-center gap-2.5">
                           <VFAvatar src={c.avatar_url || undefined} alt={c.full_name} fallback={c.full_name} size="lg" />
                           <div className="space-y-0.5">
                             <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
@@ -704,7 +704,7 @@ export function FamilyDashboard() {
 
                       <FamilyExamSeatsPanel studentId={c.id} />
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-border text-[11px] text-muted-foreground">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-3 border-t border-border text-[11px] text-muted-foreground">
                         <div className="space-y-1">
                           <div className="font-bold text-foreground uppercase tracking-wider text-[10.5px]">
                             {tr('Instructions for Candidates', 'परीक्षार्थियों के लिए निर्देश')}
@@ -726,19 +726,19 @@ export function FamilyDashboard() {
             )}
           </div>
         ) : activeView === 'fees' ? (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <VFStatCard title={isAllMode ? tr('Combined Assessed', 'कुल संयुक्त शुल्क') : tr('Total Assessed', 'कुल शुल्क')} value={currency.format(totalFeeAssessed)} icon={<IndianRupee className="h-4 w-4" />} accentColor="blue" />
               <VFStatCard title={tr('Total Paid', 'भुगतान राशि')} value={currency.format(totalFeePaid)} icon={<CalendarCheck className="h-4 w-4" />} accentColor="emerald" />
               <VFStatCard title={isAllMode ? tr('Total Balance Due', 'कुल बकाया राशि') : tr('Balance Due', 'बकाया राशि')} value={currency.format(totalFeeDue)} icon={<IndianRupee className="h-4 w-4" />} accentColor="amber" />
             </div>
 
             {isAllMode && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {allChildren.map((c) => {
                   const totals = childFeeTotals(c);
                   return (
-                    <VFCard key={c.id} bodyClassName="p-4 flex items-center justify-between gap-3">
+                    <VFCard key={c.id} bodyClassName="p-3 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-foreground truncate">{c.full_name}</div>
                         <div className="text-[11px] text-muted-foreground">{c.class_section}</div>
@@ -832,14 +832,14 @@ export function FamilyDashboard() {
                       </div>
                     }
                   />
-                  <p className="p-4 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">{c.message_body}</p>
+                  <p className="p-3 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">{c.message_body}</p>
                 </VFCard>
               ))
             )}
           </div>
         ) : activeView === 'transport' ? (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {scopeChildren.map((c) => (
                 <VFCard key={c.id} bodyClassName="p-0 overflow-hidden">
                   <SectionHeader
@@ -847,7 +847,7 @@ export function FamilyDashboard() {
                     title={c.full_name}
                     right={<VFBadge variant="outline" className="text-[10.5px]">{c.class_section}</VFBadge>}
                   />
-                  <div className="p-4 space-y-2.5">
+                  <div className="p-3 space-y-2.5">
                     <div className="flex items-center gap-3">
                       <div className="h-9 w-9 rounded-[4px] border border-amber-200 bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
                         <Bus className="h-4 w-4" />
@@ -876,7 +876,7 @@ export function FamilyDashboard() {
             />
           </div>
         ) : activeView === 'library' ? (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             <VFCard bodyClassName="p-0">
               <SectionHeader
                 icon={<BookOpen className="h-4 w-4 text-primary" />}
@@ -976,7 +976,7 @@ export function FamilyDashboard() {
           </div>
         ) : activeView === 'content' ? (
           /* E-CONTENT: Subjects Grid first -> inside each subject show YouTube Videos, Blogs/Articles, Uploaded Videos, PDFs */
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {!selectedSubject ? (
               subjectGroups.length === 0 ? (
                 <VFCard bodyClassName="p-8">
@@ -987,7 +987,7 @@ export function FamilyDashboard() {
                   />
                 </VFCard>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {subjectGroups.map((group) => (
                     <button
                       key={group.subject}
@@ -1005,7 +1005,7 @@ export function FamilyDashboard() {
                           title={group.subject}
                           right={<VFBadge variant="outline" className="font-mono text-[10.5px]">{group.items.length}</VFBadge>}
                         />
-                        <div className="p-4 flex flex-wrap gap-1.5">
+                        <div className="p-3 flex flex-wrap gap-1.5">
                           {group.youtube > 0 && (
                             <VFBadge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700 text-[10.5px] gap-1">
                               <PlaySquare className="h-3 w-3" /> {group.youtube} {tr('YouTube', 'YouTube')}
@@ -1083,7 +1083,7 @@ export function FamilyDashboard() {
                     <VFEmptyState compact title={tr('No items in this filter', 'कोई सामग्री नहीं मिली')} description={tr('Try another content type or search query.', 'दूसरा फ़िल्टर आज़माएँ।')} />
                   </VFCard>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
                     {activeSubjectItems.map((res) => {
                       const kind = classifyContentKind(res);
                       const meta = contentKindMeta[kind];
@@ -1094,7 +1094,7 @@ export function FamilyDashboard() {
                             title={res.title}
                             right={<VFBadge variant="outline" className={cn('shrink-0 text-[10px]', meta.badgeClass)}>{meta.label}</VFBadge>}
                           />
-                          <div className="p-4 flex flex-col flex-1 gap-2.5">
+                          <div className="p-3 flex flex-col flex-1 gap-2.5">
                             <p className="text-[11px] font-medium text-muted-foreground">{res.class_label} · {res.uploaded_by}</p>
                             {res.note_body && (
                               <p className="text-xs text-slate-700 line-clamp-3 leading-relaxed flex-1">{res.note_body}</p>
@@ -1133,7 +1133,7 @@ export function FamilyDashboard() {
               />
             </VFCard>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {scopedBirthdays.map((b, idx) => {
                 const firstName = b.full_name.split(' ')[0];
                 const wished = wishedNames.includes(b.full_name);
@@ -1152,7 +1152,7 @@ export function FamilyDashboard() {
                         </VFBadge>
                       }
                     />
-                    <div className="p-4 flex items-center gap-3.5">
+                    <div className="p-3 flex items-center gap-2.5">
                       <VFAvatar src={b.avatar_url || undefined} alt={b.full_name} fallback={b.full_name} size="lg" />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="text-sm font-black text-foreground truncate">{b.full_name}</div>
@@ -1165,7 +1165,7 @@ export function FamilyDashboard() {
                         </p>
                       </div>
                     </div>
-                    <div className="px-4 py-2.5 border-t border-border/70 bg-muted/20 flex justify-end">
+                    <div className="px-3 py-2 border-t border-border/70 bg-muted/20 flex justify-end">
                       <VFButton
                         size="sm"
                         variant={wished ? 'outline' : 'primary'}
@@ -1187,7 +1187,7 @@ export function FamilyDashboard() {
         ) : isAllMode ? (
           /* MULTI-CHILD PARENT FAMILY OVERVIEW */
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
               <button type="button" onClick={() => go('/attendance', { view: 'family' })} className="text-left cursor-pointer">
                 <VFStatCard title={tr('Avg Attendance', 'औसत उपस्थिति')} value={avgAttendance !== null ? `${avgAttendance}%` : '—'} icon={<CalendarCheck className="h-4 w-4" />} accentColor="emerald" />
               </button>
@@ -1202,7 +1202,7 @@ export function FamilyDashboard() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {allChildren.map((c) => {
                 const fee = childFeeTotals(c);
                 const hwCount = (data.homework ?? []).filter((hw) => classMatches(hw.class_section, c.class_section)).length;
@@ -1215,7 +1215,7 @@ export function FamilyDashboard() {
                       title={c.full_name}
                       right={latestAtt ? <VFBadge variant={attendanceTone(latestAtt.status)} className="text-[10px]">{latestAtt.status} · {formatDate(latestAtt.date)}</VFBadge> : undefined}
                     />
-                    <div className="p-4 space-y-3">
+                    <div className="p-3 space-y-3">
                       <div className="flex items-center gap-3">
                         <VFAvatar src={c.avatar_url || undefined} alt={c.full_name} fallback={c.full_name} size="md" />
                         <div className="text-xs text-muted-foreground">
@@ -1264,8 +1264,8 @@ export function FamilyDashboard() {
               })}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-7 space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+              <div className="lg:col-span-7 space-y-2.5">
                 <VFCard bodyClassName="p-0 overflow-hidden">
                   <SectionHeader
                     icon={<Megaphone className="h-3.5 w-3.5 text-primary" />}
@@ -1288,7 +1288,7 @@ export function FamilyDashboard() {
                   ) : (
                     <div className="divide-y divide-border">
                       {data.circulars.slice(0, 4).map((c, idx) => (
-                        <div key={c.id ?? idx} className="px-4 py-3 space-y-1 hover:bg-muted/20">
+                        <div key={c.id ?? idx} className="px-3 py-2 space-y-1 hover:bg-muted/20">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-bold text-foreground truncate">{c.title}</span>
                             {c.created_at && (
@@ -1322,7 +1322,7 @@ export function FamilyDashboard() {
                     />
                     <div className="divide-y divide-border">
                       {data.events.slice(0, 3).map((ev, idx) => (
-                        <div key={ev.id ?? idx} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                        <div key={ev.id ?? idx} className="px-3 py-2 flex items-center justify-between gap-2">
                           <span className="text-xs font-medium text-foreground truncate">{ev.title}</span>
                           <span className="text-[11px] font-mono text-muted-foreground shrink-0">{formatDate(ev.start_date)}</span>
                         </div>
@@ -1332,13 +1332,13 @@ export function FamilyDashboard() {
                 )}
               </div>
 
-              <div className="lg:col-span-5 space-y-4">
+              <div className="lg:col-span-5 space-y-2.5">
                 <VFCard bodyClassName="p-0 overflow-hidden">
                   <SectionHeader
                     icon={<Layers className="h-3.5 w-3.5 text-primary" />}
                     title={tr('Quick Access', 'त्वरित पहुँच')}
                   />
-                  <div className="p-3.5 grid grid-cols-2 gap-2.5">
+                  <div className="p-3 grid grid-cols-2 gap-2.5">
                     {quickTiles.map((tile) => {
                       const Icon = tile.icon;
                       return (
@@ -1363,7 +1363,7 @@ export function FamilyDashboard() {
         ) : focusedChild ? (
           /* SINGLE STUDENT / CHILD OVERVIEW — 4 STAT CARDS + SHADED HEADERS + STUDENT INFO SECTION */
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
               <button type="button" onClick={() => go('/attendance', { view: 'family' })} className="text-left cursor-pointer">
                 <VFStatCard
                   title={tr('Attendance', 'उपस्थिति')}
@@ -1399,7 +1399,7 @@ export function FamilyDashboard() {
             </div>
 
             {isParent && focusedChild.recent_attendance.length > 0 && (
-              <VFCard bodyClassName="px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+              <VFCard bodyClassName="px-3 py-2 flex items-center justify-between gap-3 flex-wrap">
                 <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                   <CalendarCheck className="h-4 w-4 text-emerald-700" />
                   {tr('Recent Attendance', 'हाल की उपस्थिति')}
@@ -1414,9 +1414,9 @@ export function FamilyDashboard() {
               </VFCard>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
               {/* Left Column */}
-              <div className="lg:col-span-7 space-y-4">
+              <div className="lg:col-span-7 space-y-2.5">
                 <VFCard bodyClassName="p-0 overflow-hidden">
                   <SectionHeader
                     icon={<BookOpenCheck className="h-3.5 w-3.5 text-primary" />}
@@ -1441,7 +1441,7 @@ export function FamilyDashboard() {
                       {scopeHomework.slice(0, 4).map((hw, idx) => {
                         const kidTag = isAllMode ? findChildNamesForClass(hw.class_section).join(', ') : '';
                         return (
-                          <div key={hw.id ?? idx} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-muted/20">
+                          <div key={hw.id ?? idx} className="px-3 py-2 flex items-center justify-between gap-3 hover:bg-muted/20">
                             <div className="min-w-0">
                               <div className="text-xs font-bold text-foreground truncate">{hw.title}</div>
                               <div className="text-[11px] text-muted-foreground">{hw.subject}{kidTag ? ` · ${kidTag}` : ''}</div>
@@ -1478,7 +1478,7 @@ export function FamilyDashboard() {
                   ) : (
                     <div className="divide-y divide-border">
                       {focusedChild.exam_marks.slice(0, 5).map((m, idx) => (
-                        <div key={idx} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-muted/20">
+                        <div key={idx} className="px-3 py-2 flex items-center justify-between gap-3 hover:bg-muted/20">
                           <div className="min-w-0">
                             <div className="text-xs font-bold text-foreground truncate">{m.subject_name}</div>
                             <div className="text-[11px] text-muted-foreground truncate">{m.examination_name || '—'}</div>
@@ -1515,7 +1515,7 @@ export function FamilyDashboard() {
                   ) : (
                     <div className="divide-y divide-border">
                       {data.circulars.slice(0, 3).map((c, idx) => (
-                        <div key={c.id ?? idx} className="px-4 py-3 space-y-1 hover:bg-muted/20">
+                        <div key={c.id ?? idx} className="px-3 py-2 space-y-1 hover:bg-muted/20">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-bold text-foreground truncate">{c.title}</span>
                             {c.created_at && (
@@ -1533,7 +1533,7 @@ export function FamilyDashboard() {
               </div>
 
               {/* Right Column: Student Info Card + Quick Access + Events */}
-              <div className="lg:col-span-5 space-y-4">
+              <div className="lg:col-span-5 space-y-2.5">
                 <VFCard bodyClassName="p-0 overflow-hidden">
                   <SectionHeader
                     icon={<IdCard className="h-3.5 w-3.5 text-primary" />}
@@ -1553,8 +1553,8 @@ export function FamilyDashboard() {
                       ) : undefined
                     }
                   />
-                  <div className="p-4 space-y-3">
-                    <div className="flex items-center gap-3.5">
+                  <div className="p-3 space-y-3">
+                    <div className="flex items-center gap-2.5">
                       <VFAvatar src={focusedChild.avatar_url || undefined} alt={focusedChild.full_name} fallback={focusedChild.full_name} size="lg" />
                       <div className="min-w-0">
                         <h3 className="text-sm font-black text-foreground truncate">{focusedChild.full_name}</h3>
@@ -1603,7 +1603,7 @@ export function FamilyDashboard() {
                     icon={<Layers className="h-3.5 w-3.5 text-primary" />}
                     title={tr('Quick Access', 'त्वरित पहुँच')}
                   />
-                  <div className="p-3.5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
+                  <div className="p-3 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
                     {quickTiles.map((tile) => {
                       const Icon = tile.icon;
                       return (
@@ -1641,7 +1641,7 @@ export function FamilyDashboard() {
                     />
                     <div className="divide-y divide-border">
                       {data.events.slice(0, 3).map((ev, idx) => (
-                        <div key={ev.id ?? idx} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                        <div key={ev.id ?? idx} className="px-3 py-2 flex items-center justify-between gap-2">
                           <span className="text-xs font-medium text-foreground truncate">{ev.title}</span>
                           <span className="text-[11px] font-mono text-muted-foreground shrink-0">{formatDate(ev.start_date)}</span>
                         </div>

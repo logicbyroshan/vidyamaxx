@@ -769,7 +769,7 @@ function AttendancePage() {
           </div>
         )}
 
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pb-2">
           <FamilyAttendanceCalendar
             queryScope={`${key.join(':')}:${activeFamilyChild?.admission_number ?? ''}`}
             logs={familyAttendanceLogs}
@@ -782,7 +782,7 @@ function AttendancePage() {
 
           <VFCard
             className="rounded-[4px]"
-            bodyClassName="p-3.5"
+            bodyClassName="p-3"
             title={isHindi ? 'अवकाश पर्चियाँ' : 'Leave Slips'}
           >
             {familyLeaves.length === 0 ? (
