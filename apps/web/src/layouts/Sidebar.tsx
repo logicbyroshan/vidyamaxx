@@ -80,7 +80,11 @@ interface NavSubItem {
 interface NavItem {
   id: string;
   labelKey: TranslationKey;
+  labelEn?: string;
+  labelHi?: string;
   route: string;
+  search?: Record<string, string>;
+  roles?: Role[];
   icon: LucideIcon;
   children?: NavSubItem[];
 }
@@ -224,12 +228,15 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'hw-my', labelEn: 'My Homework', labelHi: 'मेरा होमवर्क', route: '/homework', search: { view: 'review' }, icon: ClipboardCheck, moduleId: 'homework', roles: FAMILY_ROLES },
         ],
       },
+      { id: 'fam-content', labelKey: 'nav.lms', labelEn: 'E-Content', labelHi: 'ई-सामग्री', route: '/', search: { view: 'content' }, roles: FAMILY_ROLES, icon: Layers },
+      { id: 'fam-discussions', labelKey: 'nav.messages', labelEn: 'Discussions', labelHi: 'चर्चा मंच', route: '/', search: { view: 'discussions' }, roles: FAMILY_ROLES, icon: MessageSquare },
     ],
   },
   {
     id: 'assessments',
     labelKey: 'navGroup.assessments',
     items: [
+      { id: 'fam-exams', labelKey: 'nav.examinations', labelEn: 'Exams & Marks', labelHi: 'परीक्षा व अंक', route: '/', search: { view: 'exams' }, roles: FAMILY_ROLES, icon: Award },
       {
         id: 'examinations',
         labelKey: 'nav.examinations',
@@ -284,6 +291,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'feesAccounting',
     labelKey: 'navGroup.feesAccounting',
     items: [
+      { id: 'fam-fees', labelKey: 'nav.finance', labelEn: 'Fees & Payments', labelHi: 'फीस व भुगतान', route: '/', search: { view: 'fees' }, roles: FAMILY_ROLES, icon: Wallet },
       {
         id: 'finance',
         labelKey: 'nav.finance',
@@ -318,6 +326,9 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'campus',
     labelKey: 'navGroup.campus',
     items: [
+      { id: 'fam-transport', labelKey: 'nav.transport', labelEn: 'Live Bus', labelHi: 'लाइव बस', route: '/', search: { view: 'transport' }, roles: FAMILY_ROLES, icon: Bus },
+      { id: 'fam-library', labelKey: 'nav.library', labelEn: 'E-Library', labelHi: 'ई-लाइब्रेरी', route: '/', search: { view: 'library' }, roles: FAMILY_ROLES, icon: BookOpen },
+      { id: 'fam-birthdays', labelKey: 'nav.celebrations', labelEn: 'Class Birthdays', labelHi: 'कक्षा जन्मदिन', route: '/', search: { view: 'birthdays' }, roles: FAMILY_ROLES, icon: Gift },
       {
         id: 'transport',
         labelKey: 'nav.transport',
@@ -409,6 +420,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'governance',
     labelKey: 'navGroup.governance',
     items: [
+      { id: 'fam-circulars', labelKey: 'nav.notices', labelEn: 'Circulars', labelHi: 'नोटिस व परिपत्र', route: '/', search: { view: 'circulars' }, roles: FAMILY_ROLES, icon: Megaphone },
       { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone },
       { id: 'messages', labelKey: 'nav.messages', route: '/messages', icon: MessageSquare },
       { id: 'complaints', labelKey: 'nav.complaints', route: '/complaints', icon: MessageSquareWarning },
@@ -488,6 +500,9 @@ export function Sidebar() {
     ...group,
     items: group.items
       .map((item) => {
+        if (item.roles && !effectiveRoles.some((r) => item.roles!.includes(r))) {
+          return null;
+        }
         if (item.children) {
           const allowedChildren = item.children.filter(isSubItemAllowed);
           if (allowedChildren.length === 0) return null;
@@ -560,7 +575,11 @@ export function Sidebar() {
 
   const getNavLabel = React.useCallback(
     (item: NavItem) =>
-      item.id === 'teachers'
+      item.labelEn || item.labelHi
+        ? isHindi
+          ? item.labelHi || item.labelEn || t(item.labelKey)
+          : item.labelEn || t(item.labelKey)
+        : item.id === 'teachers'
         ? isHindi
           ? 'स्टाफ व HR'
           : 'Staff & HR'
@@ -624,7 +643,47 @@ export function Sidebar() {
     const Icon = item.icon;
     const label = getNavLabel(item);
 
-    if (item.children && item.children.length > 0) {
+    if (item.children && item.children.length === 1) {
+      const single = item.children[0];
+      const SingleIcon = single.icon;
+      const singleLabel = isHindi ? single.labelHi : single.labelEn;
+      const isActive = isSubItemActive(single);
+      return (
+        <Link
+          key={item.id}
+          to={single.route as never}
+          search={(single.search ?? {}) as never}
+          title={!sidebarExpanded ? singleLabel : undefined}
+          className={cn(
+            'flex items-center w-full h-[32px] px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
+            isActive
+              ? 'bg-primary border-orange-800 text-white font-bold shadow-sm'
+              : 'border-transparent text-slate-900 hover:bg-orange-50/70 hover:border-orange-200 hover:text-slate-950 font-semibold'
+          )}
+        >
+          <SingleIcon
+            className={cn(
+              'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
+              isActive ? 'text-white' : 'text-slate-700'
+            )}
+          />
+          <span
+            aria-hidden={!sidebarExpanded}
+            style={sidebarExpanded ? { maxWidth: `${expandedLabelMaxWidth}px` } : undefined}
+            className={cn(
+              'text-[13.5px] leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+              sidebarExpanded
+                ? 'ml-2 opacity-100 translate-x-0'
+                : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
+            )}
+          >
+            {singleLabel}
+          </span>
+        </Link>
+      );
+    }
+
+    if (item.children && item.children.length > 1) {
       const childActive = item.children.some(isSubItemActive);
       const isOpen = openDropdownId === item.id;
 
@@ -708,17 +767,20 @@ export function Sidebar() {
       );
     }
 
-    const isActive =
-      item.route === '/'
-        ? location.pathname === '/' ||
-          location.pathname === '/dashboard' ||
-          location.pathname.startsWith('/dashboard/')
+    const isActive = item.search?.view
+      ? location.pathname === item.route && currentView === item.search.view
+      : item.route === '/'
+        ? (location.pathname === '/' ||
+            location.pathname === '/dashboard' ||
+            location.pathname.startsWith('/dashboard/')) &&
+          !currentView
         : location.pathname === item.route || location.pathname.startsWith(`${item.route}/`);
 
     return (
       <Link
         key={item.id}
-        to={item.route === '/' ? '/dashboard' : item.route}
+        to={(item.search?.view ? item.route : item.route === '/' ? '/dashboard' : item.route) as never}
+        search={(item.search ?? {}) as never}
         title={!sidebarExpanded ? label : undefined}
         className={cn(
           'flex items-center w-full h-[32px] px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
@@ -774,12 +836,18 @@ export function Sidebar() {
           <React.Fragment key={`m-${item.id}`}>
             <div className="flex items-center px-[14px] whitespace-nowrap">
               <span className="h-[18px] w-[18px] shrink-0" />
-              <span className="ml-2 text-[13.5px] font-bold">{getNavLabel(item)}</span>
-              {item.children && item.children.length > 0 && (
+              <span className="ml-2 text-[13.5px] font-bold">
+                {item.children && item.children.length === 1
+                  ? isHindi
+                    ? item.children[0].labelHi
+                    : item.children[0].labelEn
+                  : getNavLabel(item)}
+              </span>
+              {item.children && item.children.length > 1 && (
                 <span className="ml-1.5 h-3.5 w-3.5 shrink-0" />
               )}
             </div>
-            {item.children?.map((sub) => (
+            {item.children && item.children.length > 1 && item.children.map((sub) => (
               <div key={`m-${sub.id}`} className="flex items-center pl-[22px] pr-[18px] whitespace-nowrap">
                 <span className="h-[18px] w-[18px] shrink-0" />
                 <span className="ml-2 text-[13.5px] font-bold">{isHindi ? sub.labelHi : sub.labelEn}</span>

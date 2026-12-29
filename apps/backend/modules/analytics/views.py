@@ -803,11 +803,15 @@ class PortalOverviewView(APIView):
                 if len(marks_by_adm[m.admission_number]) < 15:
                     marks_by_adm[m.admission_number].append(m)
 
-        from .campus import family_campus_records
+        from .campus import family_campus_records, family_portal_extras
 
-        campus = family_campus_records(school, students_list) if request_has_role(
-            request, UserType.PARENT, UserType.STUDENT
-        ) else {}
+        is_family = request_has_role(request, UserType.PARENT, UserType.STUDENT)
+        campus = family_campus_records(school, students_list) if is_family else {}
+        extras = family_portal_extras(school, branch_id, students_list, modules) if is_family else {
+            "library_catalog": [],
+            "e_content": [],
+            "class_birthdays": [],
+        }
         children_payload = []
         for s in students_list:
             att_qs = att_by_adm.get(s.admission_number, [])
@@ -938,5 +942,6 @@ class PortalOverviewView(APIView):
             "homework": homework_payload,
             "circulars": circulars,
             "events": events,
+            **extras,
         }
         return Response({"success": True, "data": payload, **payload})

@@ -112,7 +112,7 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/': { roles: ALL_ROLES },
   '/dashboard': { roles: ALL_ROLES },
   '/profile': { roles: ALL_ROLES },
-  '/help': { roles: ALL_ROLES },
+  '/help': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.TEACHER] },
   // Common school & teacher modules
   '/students': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
   '/communication': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
