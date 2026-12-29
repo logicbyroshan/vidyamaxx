@@ -433,26 +433,7 @@ function ReportsPage() {
   return (
     <VFPageContainer className="overflow-hidden gap-2 space-y-0">
       <VFPageToolbar className="shrink-0 flex-wrap gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="h-8 w-8 rounded-[4px] bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
-            <Landmark className="h-4 w-4 text-primary" />
-          </div>
-          <div className="flex items-center gap-2 min-w-0 flex-wrap">
-            <h1 className="text-sm font-bold text-foreground tracking-tight truncate">
-              {isHindi ? 'शासकीय रिपोर्ट्स' : 'Statutory Reports'}
-            </h1>
-            <VFBadge variant="outline" className="rounded-[4px] font-mono text-[10px]">
-              {summary?.school_board || 'CBSE'} · {activeSession}
-            </VFBadge>
-            {summary?.udise_code && (
-              <VFBadge variant="success" className="rounded-[4px] font-mono text-[10px]">
-                UDISE: {summary.udise_code}
-              </VFBadge>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap ml-auto">
+        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
           <VFTabs
             variant="pills"
             activeTabId={activeTab}
@@ -468,6 +449,17 @@ function ReportsPage() {
               { id: 'filings', label: isHindi ? 'फाइलिंग लॉग' : 'Filing Log', icon: <ClipboardList className="h-3.5 w-3.5" /> },
             ]}
           />
+          <VFBadge variant="outline" className="rounded-[4px] font-mono text-[10px]">
+            {summary?.school_board || 'CBSE'} · {activeSession}
+          </VFBadge>
+          {summary?.udise_code && (
+            <VFBadge variant="success" className="rounded-[4px] font-mono text-[10px]">
+              UDISE: {summary.udise_code}
+            </VFBadge>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap ml-auto">
           <VFButton
             variant="outline"
             size="sm"

@@ -46,6 +46,7 @@ import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeCsvCell, escapeHtml, printHtmlViaIframe } from '@vidyafloww/utils';
 import { showToast } from '../layouts/ToastContainer';
+import Scheduler from '../pages/Scheduler';
 
 export const Route = createFileRoute('/timetable')({
   component: TimetablePage,
@@ -189,6 +190,7 @@ function TimetablePage() {
       const v = new URLSearchParams(location.searchStr || '').get('view') || 'overview';
       if (
         v === 'session' ||
+        v === 'auto-build' ||
         v === 'subjects' ||
         v === 'teachers' ||
         v === 'load' ||
@@ -848,6 +850,10 @@ function TimetablePage() {
       setExportProgressText('');
     }
   };
+
+  if (activeTimetableView === 'auto-build' && !isFixedTimetableScope) {
+    return <Scheduler />;
+  }
 
   if (activeTimetableView !== 'grid' && !isFixedTimetableScope) {
     return (

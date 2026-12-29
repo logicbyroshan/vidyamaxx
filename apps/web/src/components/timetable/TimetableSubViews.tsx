@@ -54,6 +54,7 @@ import { useGlobalStore } from '../../stores/globalStore';
 export type TimetableView =
   | 'overview'
   | 'session'
+  | 'auto-build'
   | 'subjects'
   | 'teachers'
   | 'load'
