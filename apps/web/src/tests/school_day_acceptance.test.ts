@@ -17,7 +17,6 @@ const SCHOOL_DAY_ROUTES = [
   '/attendance',
   '/homework',
   '/examinations',
-  '/online-exams',
   '/dashboard',
 ] as const;
 
@@ -69,7 +68,6 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/attendance': false,
       '/homework': false,
       '/examinations': false,
-      '/online-exams': false,
       '/dashboard': true,
     },
     [ROLES.PLATFORM_EXECUTIVE]: {
@@ -78,7 +76,6 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/attendance': false,
       '/homework': false,
       '/examinations': false,
-      '/online-exams': false,
       '/dashboard': true,
     },
     [ROLES.SCHOOL_ADMIN]: {
@@ -87,7 +84,6 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/attendance': true,
       '/homework': true,
       '/examinations': true,
-      '/online-exams': true,
       '/dashboard': true,
     },
     [ROLES.SCHOOL_EXECUTIVE]: {
@@ -96,7 +92,6 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/attendance': true,
       '/homework': false,
       '/examinations': false,
-      '/online-exams': false,
       '/dashboard': true,
     },
     [ROLES.TEACHER]: {
@@ -105,7 +100,6 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/attendance': true,
       '/homework': true,
       '/examinations': true,
-      '/online-exams': true,
       '/dashboard': true,
     },
     [ROLES.STUDENT]: {
@@ -114,7 +108,6 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/attendance': true,
       '/homework': true,
       '/examinations': false,
-      '/online-exams': true,
       '/dashboard': true,
     },
     [ROLES.PARENT]: {
@@ -123,7 +116,6 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/attendance': true,
       '/homework': true,
       '/examinations': false,
-      '/online-exams': false,
       '/dashboard': true,
     },
     [ROLES.DEMO]: {
@@ -132,7 +124,6 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/attendance': true,
       '/homework': true,
       '/examinations': true,
-      '/online-exams': true,
       '/dashboard': true,
     },
   };
@@ -158,7 +149,6 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
     expect(canAccessRoute('/admissions', ROLES.TEACHER, admissionsGrant)).toBe(false);
     expect(canAccessRoute('/admissions', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/examinations', ROLES.TEACHER)).toBe(true);
-    expect(canAccessRoute('/online-exams', ROLES.TEACHER)).toBe(true);
 
     // Non-TEACHER end-user roles cannot unlock admin routes via responsibilities
     expect(canAccessRoute('/admissions', ROLES.STUDENT, admissionsGrant)).toBe(false);
@@ -264,7 +254,7 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
     const platformSchoolRoles = getEffectiveRoles(mPlatform, [mPlatform, mSchoolAdmin]);
     expect(platformSchoolRoles).toEqual([ROLES.PLATFORM_ADMIN, ROLES.SCHOOL_ADMIN]);
     expect(formatEffectiveRoleLabels(platformSchoolRoles)).toBe('Platform Admin + School Admin');
-    for (const route of ['/license', '/audit', '/school-profile', '/operations', '/finance', '/students', '/settings']) {
+    for (const route of ['/license', '/audit', '/school-profile', '/finance', '/students', '/settings']) {
       expect(canAccessRouteForRoles(route, platformSchoolRoles), route).toBe(true);
     }
 
@@ -291,7 +281,6 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
       '/students',
       '/admissions',
       '/finance',
-      '/operations',
     ]) {
       expect(canAccessRouteForRoles(route, teacherExecRoles), route).toBe(true);
     }

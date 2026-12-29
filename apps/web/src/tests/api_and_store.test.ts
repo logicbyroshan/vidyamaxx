@@ -174,16 +174,13 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(canAccessRoute('/settings', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/students', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
-    // Teacher gets teaching + common routes; finance/purchasing require SCHOOL_EXECUTIVE
+    // Teacher gets teaching + common routes; finance requires SCHOOL_EXECUTIVE
     expect(canAccessRoute('/teaching', ROLES.TEACHER)).toBe(true);
     expect(canAccessRoute('/examinations', ROLES.TEACHER)).toBe(true);
-    expect(canAccessRoute('/communication', ROLES.TEACHER)).toBe(true);
-    expect(canAccessRoute('/complaints', ROLES.TEACHER)).toBe(true);
     expect(canAccessRoute('/reports', ROLES.TEACHER)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.TEACHER)).toBe(false);
-    expect(canAccessRoute('/purchasing', ROLES.TEACHER)).toBe(false);
     expect(canAccessRoute('/reports', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     // End-User tier isolation
@@ -256,7 +253,6 @@ describe('useGlobalStore RBAC & auth state', () => {
       '/security',
       '/modules',
       '/school-profile',
-      '/operations',
       '/finance',
       '/students',
       '/accounting',
@@ -308,8 +304,8 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(effective).toEqual([ROLES.TEACHER, ROLES.SCHOOL_EXECUTIVE]);
     expect(formatEffectiveRoleLabels(effective)).toBe('School Executive + Teacher');
 
-    const teacherRoutes = ['/teaching', '/homework', '/academics', '/attendance', '/examinations', '/timetable', '/online-exams'];
-    const executiveRoutes = ['/students', '/admissions', '/finance', '/operations', '/payroll', '/purchasing'];
+    const teacherRoutes = ['/teaching', '/homework', '/academics', '/attendance', '/examinations', '/timetable'];
+    const executiveRoutes = ['/students', '/admissions', '/finance', '/payroll'];
     for (const route of [...teacherRoutes, ...executiveRoutes]) {
       expect(canAccessRouteForRoles(route, effective), route).toBe(true);
     }
