@@ -7,6 +7,12 @@ import {
   StudentReportsView,
   StudentTransferView,
 } from '../components/students/StudentSubViews';
+import {
+  StudentBulkUpdateView,
+  StudentGatePassView,
+  StudentMastersView,
+  StudentRollNumberView,
+} from '../components/students/StudentParityViews';
 import { AccessDelegationDrawer } from '../components/permissions/AccessDelegationDrawer';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
@@ -21,6 +27,7 @@ import {
   VFInput,
   VFPersonPhoto,
   VFSelect,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -659,6 +666,32 @@ function StudentsPage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
+      {hasAdminOrExec && (
+        <div className="shrink-0 mb-2 overflow-x-auto">
+          <VFTabs
+            variant="pills"
+            activeTabId={activeStudentView}
+            onTabChange={(id) =>
+              navigate({
+                to: '/students',
+                search: id === 'profile' ? {} : { view: id },
+              } as any)
+            }
+            items={[
+              { id: 'profile', label: isHindi ? 'छात्र निर्देशिका' : 'Directory' },
+              { id: 'overview', label: isHindi ? 'सारांश' : 'Overview' },
+              { id: 'classes', label: isHindi ? 'कक्षा व सेक्शन' : 'Classes' },
+              { id: 'promotion', label: isHindi ? 'पदोन्नति' : 'Promotion' },
+              { id: 'transfer', label: isHindi ? 'स्थानांतरण / TC' : 'Transfer' },
+              { id: 'bulk-update', label: isHindi ? 'बल्क अपडेट' : 'Bulk Update' },
+              { id: 'roll-numbers', label: isHindi ? 'रोल नंबर' : 'Roll Numbers' },
+              { id: 'gate-pass', label: isHindi ? 'गेट पास' : 'Gate Pass' },
+              { id: 'masters', label: isHindi ? 'मास्टर्स' : 'Masters' },
+              { id: 'reports', label: isHindi ? 'रिपोर्ट्स' : 'Reports' },
+            ]}
+          />
+        </div>
+      )}
       {activeStudentView === 'overview' ? (
         <StudentsOverviewView
           students={currentEnrolledList}
@@ -671,6 +704,14 @@ function StudentsPage() {
         <StudentPromotionView students={currentEnrolledList} onPromoted={() => void loadStudents()} />
       ) : activeStudentView === 'transfer' && hasAdminOrExec ? (
         <StudentTransferView students={currentEnrolledList} onUpdated={() => void loadStudents()} />
+      ) : activeStudentView === 'bulk-update' && hasAdminOrExec ? (
+        <StudentBulkUpdateView students={currentEnrolledList} onUpdated={() => void loadStudents()} />
+      ) : activeStudentView === 'roll-numbers' && hasAdminOrExec ? (
+        <StudentRollNumberView onUpdated={() => void loadStudents()} />
+      ) : activeStudentView === 'gate-pass' && hasAdminOrExec ? (
+        <StudentGatePassView students={currentEnrolledList} />
+      ) : activeStudentView === 'masters' && hasAdminOrExec ? (
+        <StudentMastersView onOpenDossierConfig={() => setIsFieldConfigOpen(true)} />
       ) : activeStudentView === 'reports' && hasAdminOrExec ? (
         <StudentReportsView students={currentEnrolledList} />
       ) : (

@@ -594,3 +594,32 @@ def test_library_fines_and_scan_rbac_and_isolation(library_env):
         ).status_code
         == 400
     )
+
+
+def test_catalogue_edit_preserves_reserved_stock(library_env):
+    client = APIClient()
+    client.force_authenticate(user=library_env["admin_a"])
+    headers = library_env["headers_a1"]
+    base = "/api/v1/operations/library/books/"
+    created = client.post(
+        base, {"title": "Test catalogue", "isbn_or_code": "SYN-CATALOGUE", "total_copies": 2},
+        format="json", **headers,
+    )
+    assert created.status_code == 201
+    book = LibraryBookSummary.objects.get(pk=created.data["data"]["id"])
+    assert book.available_copies == 2
+    BookHold.objects.create(
+        school=book.school, branch=book.branch, book=book,
+        student=library_env["student_a1"], status=BookHold.Status.READY,
+    )
+    url = f"{base}{book.pk}/"
+    denied = client.patch(url, {"available_copies": 0}, format="json", **headers)
+    assert denied.status_code == 400
+    book.refresh_from_db()
+    assert book.available_copies == 2
+    saved = client.patch(url, {"available_copies": 1}, format="json", **headers)
+    assert saved.status_code == 200
+    assert client.get(url, **headers).data["data"]["available_copies"] == 1
+    assert client.patch(
+        url, {"available_copies": 0}, format="json", **library_env["headers_a2"]
+    ).status_code == 404

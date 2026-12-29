@@ -33,6 +33,8 @@ import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { PaperDesigner } from '../components/examinations/PaperDesigner';
 import { ExamSeatingWorkspace, useSeatingAccess } from '../components/examinations/ExamSeatingWorkspace';
+import { ExamSetupAndMastersPanel } from '../components/examinations/ExamSetupAndMastersPanel';
+import { ExamResultsAndTemplatesPanel } from '../components/examinations/ExamResultsAndTemplatesPanel';
 import {
   ExamGradingConfigView,
   ExamReportsView,
@@ -201,7 +203,10 @@ function ExaminationsWorkspace({
     else setLocalView(view);
   };
 
-  const [configSubTab, setConfigSubTab] = useState<'cycles' | 'paper' | 'seating'>('cycles');
+  const [configSubTab, setConfigSubTab] = useState<'cycles' | 'paper' | 'seating' | 'copy-setup'>('cycles');
+  const [gradingSubTab, setGradingSubTab] = useState<'scale' | 'masters' | 'result-setup'>('scale');
+  const [marksSubTab, setMarksSubTab] = useState<'marks' | 'attendance' | 'health' | 'remarks'>('marks');
+  const [reportsSubTab, setReportsSubTab] = useState<'reports' | 'consolidated' | 'admit-cards' | 'templates'>('reports');
   const [gradeBands, setGradeBands] = useState<GradeBand[]>(() => loadGradeBands(scope?.school_id));
   const confirmMarksLeaveRef = useRef<((action: () => void) => void) | null>(null);
   const canViewSeating = useSeatingAccess();
@@ -246,7 +251,23 @@ function ExaminationsWorkspace({
   if (activeView === 'grading') {
     return (
       <VFPageContainer className="overflow-hidden">
-        <ExamGradingConfigView onSaved={setGradeBands} />
+        <VFPageToolbar>
+          <VFTabs
+            variant="pills"
+            activeTabId={gradingSubTab}
+            onTabChange={(id) => setGradingSubTab(id as 'scale' | 'masters' | 'result-setup')}
+            items={[
+              { id: 'scale', label: t('Grading Scale', 'ग्रेडिंग स्केल') },
+              { id: 'masters', label: t('Grade Remarks & Divisions', 'ग्रेड टिप्पणी व श्रेणी') },
+              { id: 'result-setup', label: t('Result Types & Formulas', 'परिणाम प्रकार व सूत्र') },
+            ]}
+          />
+        </VFPageToolbar>
+        {gradingSubTab === 'scale' ? (
+          <ExamGradingConfigView onSaved={setGradeBands} />
+        ) : (
+          <ExamSetupAndMastersPanel mode={gradingSubTab} cycles={cycles} />
+        )}
       </VFPageContainer>
     );
   }
@@ -262,7 +283,24 @@ function ExaminationsWorkspace({
   if (activeView === 'reports') {
     return (
       <VFPageContainer className="overflow-hidden">
-        <ExamReportsView cycles={cycles} gradeBands={gradeBands} />
+        <VFPageToolbar>
+          <VFTabs
+            variant="pills"
+            activeTabId={reportsSubTab}
+            onTabChange={(id) => setReportsSubTab(id as 'reports' | 'consolidated' | 'admit-cards' | 'templates')}
+            items={[
+              { id: 'reports', label: t('Exam Reports', 'परीक्षा रिपोर्ट') },
+              { id: 'consolidated', label: t('Consolidated Results', 'समेकित परिणाम') },
+              { id: 'admit-cards', label: t('Batch Admit Cards', 'बैच प्रवेश पत्र') },
+              { id: 'templates', label: t('Exam Templates', 'परीक्षा टेम्पलेट') },
+            ]}
+          />
+        </VFPageToolbar>
+        {reportsSubTab === 'reports' ? (
+          <ExamReportsView cycles={cycles} gradeBands={gradeBands} />
+        ) : (
+          <ExamResultsAndTemplatesPanel mode={reportsSubTab} cycles={cycles} />
+        )}
       </VFPageContainer>
     );
   }
@@ -270,9 +308,26 @@ function ExaminationsWorkspace({
   if (activeView === 'marks') {
     return (
       <VFPageContainer className="overflow-hidden">
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-          <MarksEntryWorkspace gradeBands={gradeBands} confirmLeaveRef={confirmMarksLeaveRef} />
-        </div>
+        <VFPageToolbar>
+          <VFTabs
+            variant="pills"
+            activeTabId={marksSubTab}
+            onTabChange={(id) => setMarksSubTab(id as 'marks' | 'attendance' | 'health' | 'remarks')}
+            items={[
+              { id: 'marks', label: t('Marks Entry', 'अंक प्रविष्टि') },
+              { id: 'attendance', label: t('Result Attendance', 'परिणाम उपस्थिति') },
+              { id: 'health', label: t('Exam Health', 'परीक्षा स्वास्थ्य') },
+              { id: 'remarks', label: t('Result Remarks', 'परिणाम टिप्पणी') },
+            ]}
+          />
+        </VFPageToolbar>
+        {marksSubTab === 'marks' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+            <MarksEntryWorkspace gradeBands={gradeBands} confirmLeaveRef={confirmMarksLeaveRef} />
+          </div>
+        ) : (
+          <ExamSetupAndMastersPanel mode={marksSubTab} cycles={cycles} />
+        )}
       </VFPageContainer>
     );
   }
@@ -282,7 +337,7 @@ function ExaminationsWorkspace({
       variant="pills"
       activeTabId={configSubTab}
       onTabChange={(id) => {
-        const next = id as 'cycles' | 'paper' | 'seating';
+        const next = id as 'cycles' | 'paper' | 'seating' | 'copy-setup';
         if (next === configSubTab) return;
         if (configSubTab === 'cycles' && confirmMarksLeaveRef.current) {
           confirmMarksLeaveRef.current(() => setConfigSubTab(next));
@@ -293,6 +348,7 @@ function ExaminationsWorkspace({
       items={[
         { id: 'cycles', label: t('Exam Cycles', 'परीक्षा चक्र'), icon: <ClipboardEdit className="h-3.5 w-3.5" /> },
         { id: 'paper', label: t('Paper Format & Designer', 'पेपर फ़ॉर्मेट और डिज़ाइनर'), icon: <FileText className="h-3.5 w-3.5" /> },
+        { id: 'copy-setup', label: t('Copy Prior Setup', 'पिछला सेटअप कॉपी'), icon: <LayoutGrid className="h-3.5 w-3.5" /> },
         ...(canViewSeating
           ? [{ id: 'seating', label: t('Seating Plans', 'बैठक योजनाएँ'), icon: <LayoutGrid className="h-3.5 w-3.5" /> }]
           : []),
@@ -313,6 +369,8 @@ function ExaminationsWorkspace({
       <VFPageToolbar>{configTabs}</VFPageToolbar>
       {configSubTab === 'paper' ? (
         <PaperDesigner />
+      ) : configSubTab === 'copy-setup' ? (
+        <ExamSetupAndMastersPanel mode="copy-setup" cycles={cycles} />
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
           <MarksEntryWorkspace gradeBands={gradeBands} confirmLeaveRef={confirmMarksLeaveRef} />

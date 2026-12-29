@@ -50,6 +50,9 @@ from .services import (
 
 
 class StaffProfileSerializer(serializers.ModelSerializer):
+    shift_name = serializers.SerializerMethodField()
+    salary_type_name = serializers.SerializerMethodField()
+
     class Meta:
         model = StaffProfile
         fields = [
@@ -82,6 +85,12 @@ class StaffProfileSerializer(serializers.ModelSerializer):
             "exited_at",
             "base_salary_inr",
             "bank_account_masked",
+            "bank_name",
+            "bank_ifsc",
+            "shift",
+            "shift_name",
+            "salary_type",
+            "salary_type_name",
             "assigned_classes_json",
             "custom_fields_json",
             "created_at",
@@ -97,8 +106,16 @@ class StaffProfileSerializer(serializers.ModelSerializer):
             "clearance_status",
             "exit_remarks",
             "exited_at",
+            "shift_name",
+            "salary_type_name",
             "created_at",
         ]
+
+    def get_shift_name(self, obj):
+        return obj.shift.name if obj.shift_id else ""
+
+    def get_salary_type_name(self, obj):
+        return obj.salary_type.name if obj.salary_type_id else ""
 
 
 class StaffLifecycleEventSerializer(serializers.ModelSerializer):

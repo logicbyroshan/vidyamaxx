@@ -28,9 +28,12 @@ import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import {
   LibraryOverviewView,
-  LibraryReportsView,
   type LibraryView,
 } from '../components/library/LibrarySubViews';
+import { LibraryBulkUpdateDrawer } from '../components/library/LibraryBulkUpdateDrawer';
+import { LibraryMastersView } from '../components/library/LibraryMastersView';
+import { LibraryReportsHubView } from '../components/library/LibraryReportsHubView';
+import { LibraryVerificationView } from '../components/library/LibraryVerificationView';
 
 const base = '/operations/library/';
 const localDate = new Intl.DateTimeFormat('sv-SE');
@@ -131,10 +134,13 @@ function LibraryRegister({
   const [statusFilter, setStatusFilter] = useState('all');
   const query = useDebounce(search.trim());
   const [selection, setSelection] = useState<Selection>();
+  const [selectedBookIds, setSelectedBookIds] = useState<string[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [dueDate, setDueDate] = useState('');
   const [dueDateError, setDueDateError] = useState<string | null>(null);
   const queryKey = ['library-register', scope];
   const needsSummary = activeView === 'overview' || activeView === 'reports';
+  const isCustomView = activeView === 'masters' || activeView === 'verification';
 
   const booksAllQuery = useQuery({
     queryKey: [...queryKey, 'search-all'],
@@ -163,7 +169,7 @@ function LibraryRegister({
 
   const records = useQuery({
     queryKey: [...queryKey, section, query],
-    enabled: canView && !needsSummary,
+    enabled: canView && !needsSummary && !isCustomView,
     queryFn: async ({ signal }) =>
       (
         await apiClient.get<{ results: Row[] }>(base + section + '/', {
@@ -403,8 +409,36 @@ function LibraryRegister({
       </VFPageContainer>
     );
 
+  const viewNavItems: Array<{ id: LibraryView; label: string }> = [
+    { id: 'overview', label: tr('Overview', 'अवलोकन') },
+    { id: 'catalog', label: tr('Catalog', 'सूची') },
+    { id: 'loans', label: tr('Loans', 'उधार') },
+    { id: 'holds', label: tr('Reservations', 'आरक्षण') },
+    { id: 'fines', label: tr('Fines', 'जुर्माने') },
+    { id: 'verification', label: tr('Book Verification', 'पुस्तक सत्यापन') },
+    { id: 'masters', label: tr('Masters & Setup', 'मास्टर्स व सेटअप') },
+    { id: 'reports', label: tr('Reports & Members', 'रिपोर्ट व सदस्य') },
+  ];
+
+  const toggleBookSelection = (id: string) => {
+    setSelectedBookIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
   return (
     <VFPageContainer className="overflow-hidden">
+      <div className="flex items-center gap-1.5 flex-wrap pb-2.5 shrink-0">
+        {viewNavItems.map((item) => (
+          <VFButton
+            key={item.id}
+            size="sm"
+            className="h-8 rounded-[4px]"
+            variant={activeView === item.id ? 'primary' : 'outline'}
+            onClick={() => navigateLibraryView(item.id)}
+          >
+            {item.label}
+          </VFButton>
+        ))}
+      </div>
       {activeView === 'overview' ? (
         <LibraryOverviewView
           books={booksAllQuery.data ?? []}
@@ -416,8 +450,13 @@ function LibraryRegister({
           onAddBook={canCreate ? () => open('add') : undefined}
           onIssueBook={canCreate ? (book) => open('issue', book) : undefined}
         />
+      ) : activeView === 'masters' ? (
+        <LibraryMastersView scope={scope} canCreate={canCreate} canEdit={canEdit} />
+      ) : activeView === 'verification' ? (
+        <LibraryVerificationView scope={scope} canCreate={canCreate} canEdit={canEdit} />
       ) : activeView === 'reports' ? (
-        <LibraryReportsView
+        <LibraryReportsHubView
+          scope={scope}
           books={booksAllQuery.data ?? []}
           loans={loansAllQuery.data ?? []}
           fines={finesAllQuery.data ?? []}
@@ -463,10 +502,24 @@ function LibraryRegister({
                 ))}
               </div>
             )}
-            {section === 'search' && canCreate && (
-              <VFButton size="sm" className="h-8" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => open('add')}>
-                {actionLabels.add}
-              </VFButton>
+            {section === 'search' && (canCreate || canEdit) && (
+              <div className="flex items-center gap-1.5">
+                {canEdit && selectedBookIds.length > 0 && (
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-[4px]"
+                    onClick={() => setBulkOpen(true)}
+                  >
+                    {tr('Bulk Update', 'थोक अपडेट')} ({selectedBookIds.length})
+                  </VFButton>
+                )}
+                {canCreate && (
+                  <VFButton size="sm" className="h-8 rounded-[4px]" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => open('add')}>
+                    {actionLabels.add}
+                  </VFButton>
+                )}
+              </div>
             )}
           </div>
           {records.isError ? (
@@ -502,6 +555,19 @@ function LibraryRegister({
             <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
+                  {section === 'search' && canEdit && (
+                    <VFTableHeaderCell scope="col" sticky className="w-9">
+                      <input
+                        type="checkbox"
+                        aria-label={tr('Select all books', 'सभी पुस्तकें चुनें')}
+                        checked={visibleRows.length > 0 && visibleRows.every((r) => selectedBookIds.includes(r.id))}
+                        onChange={(e) =>
+                          setSelectedBookIds(e.target.checked ? visibleRows.map((r) => r.id) : [])
+                        }
+                        className="h-3.5 w-3.5 rounded-[2px] border-border cursor-pointer"
+                      />
+                    </VFTableHeaderCell>
+                  )}
                   {headers[section].map((title) => (
                     <VFTableHeaderCell key={title} scope="col" sticky>
                       {title}
@@ -517,6 +583,17 @@ function LibraryRegister({
               <VFTableBody>
                 {visibleRows.map((row) => (
                   <VFTableRow key={row.id}>
+                    {section === 'search' && canEdit && (
+                      <VFTableCell className="w-9">
+                        <input
+                          type="checkbox"
+                          aria-label={row.title ?? row.isbn_or_code}
+                          checked={selectedBookIds.includes(row.id)}
+                          onChange={() => toggleBookSelection(row.id)}
+                          className="h-3.5 w-3.5 rounded-[2px] border-border cursor-pointer"
+                        />
+                      </VFTableCell>
+                    )}
                     {cells(row).map((value, index) => (
                       <VFTableCell key={index}>{value}</VFTableCell>
                     ))}
@@ -658,6 +735,12 @@ function LibraryRegister({
           isLoading={update.isPending}
         />
       )}
+      <LibraryBulkUpdateDrawer
+        isOpen={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        selectedBookIds={selectedBookIds}
+        scope={scope}
+      />
     </VFPageContainer>
   );
 }

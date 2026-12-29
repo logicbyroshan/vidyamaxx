@@ -190,10 +190,13 @@ class StudentListCreateView(APIView):
         if "roll_number" in data and "current_roll_number" not in data:
             data["current_roll_number"] = data["roll_number"]
         serializer = StudentSerializer(data=data)
-        for field_name in ("current_academic_session", "current_grade_class", "current_section"):
+        for field_name in ("current_academic_session", "current_grade_class", "current_section", "student_type"):
             rel = serializer.fields.get(field_name)
             if rel is not None and getattr(rel, "queryset", None) is not None:
-                rel.queryset = rel.queryset.for_school(request.school.id).for_branch(branch_id)
+                if field_name == "student_type":
+                    rel.queryset = rel.queryset.for_school(request.school.id)
+                else:
+                    rel.queryset = rel.queryset.for_school(request.school.id).for_branch(branch_id)
         serializer.is_valid(raise_exception=True)
         student = create_student_with_enrollment(
             school=request.school,
@@ -240,7 +243,15 @@ class StudentDetailView(APIView):
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
         student = self._get_student(request, pk, membership)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
         serializer = StudentSerializer(student, data=request.data, partial=True)
+        for field_name in ("current_academic_session", "current_grade_class", "current_section", "student_type"):
+            rel = serializer.fields.get(field_name)
+            if rel is not None and getattr(rel, "queryset", None) is not None:
+                if field_name == "student_type":
+                    rel.queryset = rel.queryset.for_school(request.school.id)
+                else:
+                    rel.queryset = rel.queryset.for_school(request.school.id).for_branch(branch_id)
         serializer.is_valid(raise_exception=True)
         student = serializer.save(updated_by_id=membership.user_id)
         if any(

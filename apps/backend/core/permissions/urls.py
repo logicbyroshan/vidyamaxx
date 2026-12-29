@@ -7,6 +7,13 @@ from .views import (
     ResponsibilityRevokeView,
     SecurityPolicyView,
 )
+from .account_ops import (
+    BulkLoginCreateView,
+    EligibleAccountsListView,
+    StaffCredentialListView,
+    StaffCredentialUpdateView,
+    UserIdReportView,
+)
 
 urlpatterns = [
     path("responsibilities/", ResponsibilityListCreateView.as_view(), name="responsibility-list-create"),
@@ -15,4 +22,9 @@ urlpatterns = [
     path("policies/", SecurityPolicyView.as_view(), name="security-policies"),
     path("delegation/targets/", DelegationTargetsView.as_view(), name="delegation-targets"),
     path("delegation/<uuid:membership_id>/", DelegationUpdateView.as_view(), name="delegation-update"),
+    path("accounts/eligible/", EligibleAccountsListView.as_view(), name="accounts-eligible"),
+    path("accounts/bulk-create/", BulkLoginCreateView.as_view(), name="accounts-bulk-create"),
+    path("accounts/staff/", StaffCredentialListView.as_view(), name="accounts-staff-list"),
+    path("accounts/staff/<uuid:staff_id>/credentials/", StaffCredentialUpdateView.as_view(), name="accounts-staff-credentials"),
+    path("accounts/user-id-report/", UserIdReportView.as_view(), name="accounts-user-id-report"),
 ]

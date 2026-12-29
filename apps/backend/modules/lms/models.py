@@ -46,6 +46,7 @@ class LessonPlan(TenantScopedModel):
     completion_pct = models.PositiveSmallIntegerField(default=0)
     status = models.CharField(max_length=25, choices=Status.choices, default=Status.IN_PROGRESS)
     hod_remarks = models.CharField(max_length=255, blank=True, default="")
+    custom_fields_json = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "teaching_lesson_plan"
@@ -105,3 +106,65 @@ class OnlineClassSession(TenantScopedModel):
     class Meta:
         db_table = "lms_online_class_session"
         ordering = ["-scheduled_start"]
+
+
+class DailyClassWorkEntry(TenantScopedModel):
+    """Dedicated Daily Class-Work Register entry (class/section/subject/date/status)."""
+
+    class CompletionStatus(models.TextChoices):
+        COMPLETED = "Completed", "Completed"
+        IN_PROGRESS = "In Progress", "In Progress"
+        PENDING = "Pending", "Pending"
+        DEFERRED = "Deferred", "Deferred"
+
+    entry_date = models.DateField(default=timezone.localdate, db_index=True)
+    period_label = models.CharField(max_length=40, blank=True, default="Period 1")
+    grade_class = models.ForeignKey(
+        "academics.GradeClass", on_delete=models.SET_NULL, null=True, blank=True, related_name="classwork_entries"
+    )
+    section = models.ForeignKey(
+        "academics.Section", on_delete=models.SET_NULL, null=True, blank=True, related_name="classwork_entries"
+    )
+    class_section_label = models.CharField(max_length=60, db_index=True, default="10-A")
+    subject_name = models.CharField(max_length=120, db_index=True)
+    teacher_name = models.CharField(max_length=150)
+    topic_covered = models.CharField(max_length=255)
+    classwork_summary = models.TextField(blank=True, default="")
+    homework_note = models.CharField(max_length=255, blank=True, default="")
+    completion_status = models.CharField(
+        max_length=20, choices=CompletionStatus.choices, default=CompletionStatus.COMPLETED, db_index=True
+    )
+    remarks = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        db_table = "teaching_daily_classwork"
+        ordering = ["-entry_date", "class_section_label", "period_label", "-created_at"]
+
+
+class LessonPlanFieldDefinition(TenantScopedModel):
+    """School-scoped configurable Lesson Plan Field Master."""
+
+    class FieldType(models.TextChoices):
+        TEXT = "text", "Short Text"
+        TEXTAREA = "textarea", "Long Text"
+        NUMBER = "number", "Number"
+        DATE = "date", "Date"
+        SELECT = "select", "Dropdown"
+        CHECKBOX = "checkbox", "Checkbox"
+
+    code = models.CharField(max_length=40)
+    label = models.CharField(max_length=120)
+    field_type = models.CharField(max_length=20, choices=FieldType.choices, default=FieldType.TEXT)
+    options_json = models.JSONField(default=list, blank=True)
+    is_required = models.BooleanField(default=False)
+    sort_order = models.PositiveSmallIntegerField(default=1)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "teaching_lesson_plan_field_def"
+        ordering = ["sort_order", "label"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "code"], name="uq_lp_field_def_school_code"
+            )
+        ]

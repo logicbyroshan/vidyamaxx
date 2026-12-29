@@ -30,7 +30,15 @@ import { printHtmlViaIframe } from '../profile/types';
 import { useTranslation } from '../../hooks/useTranslation';
 import { showCompletionModal } from '../../lib/actionModal';
 
-export type LibraryView = 'overview' | 'catalog' | 'loans' | 'holds' | 'fines' | 'reports';
+export type LibraryView =
+  | 'overview'
+  | 'catalog'
+  | 'loans'
+  | 'holds'
+  | 'fines'
+  | 'verification'
+  | 'masters'
+  | 'reports';
 
 export interface LibraryBookRow {
   id: string;

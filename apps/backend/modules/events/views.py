@@ -18,6 +18,7 @@ from modules.documents.models import ComplianceDocumentRecord
 from modules.hostel.models import HostelAllocationRecord
 from modules.inventory.models import FixedAssetRecord, InventoryStockItem
 from modules.library.models import LibraryBookSummary
+from modules.library.services import save_catalogue_book
 from modules.transport.models import TransportRouteRecord
 from .models import FrontOfficeVisitorPass, SchoolCalendarEvent, StudentActivityRecord
 
@@ -65,20 +66,74 @@ class ComplianceDocumentSerializer(serializers.ModelSerializer):
 
 
 class LibraryBookSerializer(serializers.ModelSerializer):
-    def validate(self, attrs):
-        total = attrs.get("total_copies", getattr(self.instance, "total_copies", 10))
-        if self.instance is None:
-            attrs.setdefault("available_copies", total)
-        available = attrs.get("available_copies", getattr(self.instance, "available_copies", 0))
-        on_loan = self.instance.loans.filter(returned_at=None).count() if self.instance else 0
-        if available + on_loan > total:
-            raise serializers.ValidationError("Available and borrowed copies exceed total stock.")
-        return attrs
+    publisher_name = serializers.CharField(source="publisher_ref.name", read_only=True, default="")
+    distributor_name = serializers.CharField(source="distributor_ref.name", read_only=True, default="")
+    classification_label = serializers.SerializerMethodField()
+    language_name = serializers.CharField(source="language_ref.name", read_only=True, default="")
+    rack_shelf_label = serializers.SerializerMethodField()
+
+    def get_classification_label(self, obj):
+        if obj.classification_ref_id:
+            return f"{obj.classification_ref.code} - {obj.classification_ref.name}"
+        return ""
+
+    def get_rack_shelf_label(self, obj):
+        if obj.rack_shelf_ref_id:
+            return f"{obj.rack_shelf_ref.rack_code}/{obj.rack_shelf_ref.shelf_code}"
+        return ""
+
+    def create(self, validated_data):
+        return save_catalogue_book(
+            school=validated_data.pop("school"),
+            branch=validated_data.pop("branch"),
+            actor=validated_data.pop("created_by_id"),
+            data=validated_data,
+        )
+
+    def update(self, instance, validated_data):
+        return save_catalogue_book(
+            school=instance.school,
+            branch=instance.branch,
+            actor=validated_data.pop("updated_by_id"),
+            data=validated_data,
+            book_id=instance.pk,
+        )
 
     class Meta:
         model = LibraryBookSummary
-        fields = ["id", "isbn_or_code", "title", "author", "category", "total_copies", "available_copies"]
-        read_only_fields = ["id"]
+        fields = [
+            "id",
+            "isbn_or_code",
+            "title",
+            "author",
+            "category",
+            "total_copies",
+            "available_copies",
+            "author_ref",
+            "publisher_ref",
+            "publisher_name",
+            "distributor_ref",
+            "distributor_name",
+            "classification_ref",
+            "classification_label",
+            "language_ref",
+            "language_name",
+            "rack_shelf_ref",
+            "rack_shelf_label",
+            "accession_number",
+            "edition",
+            "publication_year",
+            "pages",
+            "price_inr",
+        ]
+        read_only_fields = [
+            "id",
+            "publisher_name",
+            "distributor_name",
+            "classification_label",
+            "language_name",
+            "rack_shelf_label",
+        ]
 
 
 class TransportStopSerializer(serializers.Serializer):

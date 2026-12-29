@@ -15,6 +15,7 @@ import {
   VFTableBody,
   VFTableRow,
   VFTableCell,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
@@ -22,10 +23,12 @@ import {
   Users,
   Sliders,
   Save,
+  UserCog,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
+import { AccountOperationsPanel } from '../components/permissions/AccountOperationsPanel';
 
 export const Route = createFileRoute('/security')({
   component: SecurityManagementPage,
@@ -180,6 +183,7 @@ function SecurityManagementPage() {
   const isHindi = lang === 'hi';
   const tr = React.useCallback((en: string, hi: string) => (isHindi ? hi : en), [isHindi]);
   React.useEffect(() => { document.title = tr('Security & Roles', 'सिक्योरिटी & रोल्स') + ' – AdarshFlow'; }, [tr]);
+  const [securityTab, setSecurityTab] = React.useState<'permissions' | 'accounts'>('permissions');
 
   // Permission Matrix State
   const [permissions, setPermissions] = React.useState<RolePermission[]>(DEFAULT_PERMISSIONS);
@@ -365,8 +369,8 @@ function SecurityManagementPage() {
     <VFPageContainer>
       {/* 1. Sleek Header Toolbar Box */}
       <VFPageToolbar>
-        {/* Left: Back to Settings + Title */}
-        <div className="flex items-center gap-2">
+        {/* Left: Back to Settings + Tabs */}
+        <div className="flex items-center gap-2 flex-wrap">
           <Link to="/settings">
             <VFButton
               size="sm"
@@ -377,22 +381,46 @@ function SecurityManagementPage() {
               {isHindi ? 'सेटिंग्स' : 'Settings'}
             </VFButton>
           </Link>
+          <VFTabs
+            variant="pills"
+            activeTabId={securityTab}
+            onTabChange={(id) => setSecurityTab(id as 'permissions' | 'accounts')}
+            items={[
+              {
+                id: 'permissions',
+                label: tr('Permissions & Delegation', 'अनुमतियाँ व प्रतिनिधिमंडल'),
+                icon: <Users className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'accounts',
+                label: tr('Roles & Accounts', 'भूमिकाएँ व खाते'),
+                icon: <UserCog className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          <VFButton
-            size="sm"
-            onClick={() => void handleSaveMatrix()}
-            isLoading={isSavingMatrix}
-            disabled={isSavingMatrix}
-            className="h-8 px-3.5 text-xs font-bold rounded-[4px] shadow-xs"
-            leftIcon={<Save className="h-3.5 w-3.5" />}
-          >
-            {t('action.saveChanges')}
-          </VFButton>
-        </div>
+        {securityTab === 'permissions' && (
+          <div className="flex items-center gap-2 shrink-0">
+            <VFButton
+              size="sm"
+              onClick={() => void handleSaveMatrix()}
+              isLoading={isSavingMatrix}
+              disabled={isSavingMatrix}
+              className="h-8 px-3.5 text-xs font-bold rounded-[4px] shadow-xs"
+              leftIcon={<Save className="h-3.5 w-3.5" />}
+            >
+              {t('action.saveChanges')}
+            </VFButton>
+          </div>
+        )}
       </VFPageToolbar>
+
+      {securityTab === 'accounts' ? (
+        <AccountOperationsPanel />
+      ) : (
+        <>
 
       {/* 3. Role-Based Module Permission Matrix */}
       <VFCard
@@ -797,6 +825,8 @@ function SecurityManagementPage() {
         cancelLabel={t('action.cancel')}
         isLoading={isRevoking}
       />
+        </>
+      )}
     </VFPageContainer>
   );
 }

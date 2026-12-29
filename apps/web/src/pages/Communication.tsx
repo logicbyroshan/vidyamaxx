@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { BellRing, CheckCircle2, Megaphone, MessageSquare, Plus, ShieldCheck } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BellRing, CheckCircle2, Edit2, Eye, FileText, Megaphone, MessageSquare, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import {
   VFBadge,
   VFButton,
   VFCard,
+  VFCheckbox,
   VFConfirmDialog,
   VFDrawer,
   VFEmptyState,
@@ -16,6 +17,12 @@ import {
   VFPageToolbar,
   VFSearchBar,
   VFSelect,
+  VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
   VFTabs,
   VFTextarea,
 } from '@vidyafloww/ui';
@@ -24,6 +31,7 @@ import { useTranslation } from '../hooks/useTranslation';
 import { DeliverySandboxPanel } from './communication/DeliverySandboxPanel';
 import { NotificationConsentPanel } from './communication/NotificationConsentPanel';
 import { formatCommunicationApiError } from './communication/types';
+import { showToast } from '../layouts/ToastContainer';
 import Messages from './Messages';
 
 const path = '/engagement/circulars/';
@@ -115,11 +123,14 @@ function CommunicationHub({
     if (typeof window === 'undefined') return 'circulars';
     const raw = new URLSearchParams(window.location.search).get('view');
     if (raw === 'messages') return 'messages';
+    if (raw === 'templates') return 'templates';
     if (raw === 'alerts' && canAccessDeliverySandbox) return 'delivery-sandbox';
     if (raw === 'consent') return 'consent';
     return 'circulars';
   })();
-  const [activeTab, setActiveTab] = useState<'circulars' | 'messages' | 'delivery-sandbox' | 'consent'>(initialTab);
+  const [activeTab, setActiveTab] = useState<
+    'circulars' | 'messages' | 'templates' | 'delivery-sandbox' | 'consent'
+  >(initialTab);
   const [search, setSearch] = useState('');
   const [audienceFilter, setAudienceFilter] = useState('ALL');
   const [composeNonce, setComposeNonce] = useState(0);
@@ -134,6 +145,11 @@ function CommunicationHub({
       id: 'messages',
       label: t('Messages', 'संदेश'),
       icon: <MessageSquare className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'templates',
+      label: t('Templates', 'टेम्पलेट्स'),
+      icon: <FileText className="h-3.5 w-3.5" />,
     },
     ...(canAccessDeliverySandbox
       ? [
@@ -183,7 +199,7 @@ function CommunicationHub({
             variant="pills"
             activeTabId={activeTab}
             onTabChange={(id) =>
-              setActiveTab(id as 'circulars' | 'messages' | 'delivery-sandbox' | 'consent')
+              setActiveTab(id as 'circulars' | 'messages' | 'templates' | 'delivery-sandbox' | 'consent')
             }
             items={tabItems}
           />
@@ -246,6 +262,8 @@ function CommunicationHub({
           />
         ) : activeTab === 'messages' ? (
           <Messages embedded />
+        ) : activeTab === 'templates' ? (
+          <MessageTemplatesPanel scopeKey={scopeKey} canEdit={canEditCommunication} />
         ) : activeTab === 'delivery-sandbox' && canAccessDeliverySandbox ? (
           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2">
             <VFCard
@@ -281,6 +299,429 @@ function CommunicationHub({
         )}
       </div>
     </VFPageContainer>
+  );
+}
+
+function MessageTemplatesPanel({
+  scopeKey,
+  canEdit,
+}: {
+  scopeKey: string;
+  canEdit: boolean;
+}) {
+  const { lang } = useTranslation();
+  const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
+  const queryClient = useQueryClient();
+
+  type MessageTemplateItem = {
+    id: string;
+    code: string;
+    name: string;
+    category: string;
+    channel: string;
+    audience_group: string;
+    subject: string;
+    body: string;
+    placeholders_json: string[];
+    is_active: boolean;
+  };
+
+  const [tplSearch, setTplSearch] = useState('');
+  const [tplChannel, setTplChannel] = useState('ALL');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingTpl, setEditingTpl] = useState<MessageTemplateItem | null>(null);
+  const [deletingTpl, setDeletingTpl] = useState<MessageTemplateItem | null>(null);
+  const [previewTpl, setPreviewTpl] = useState<MessageTemplateItem | null>(null);
+  const [previewValues, setPreviewValues] = useState<Record<string, string>>({});
+  const [renderedPreview, setRenderedPreview] = useState<{ subject: string; body: string } | null>(null);
+
+  const [form, setForm] = useState({
+    code: '',
+    name: '',
+    category: 'general',
+    channel: 'in_app',
+    audience_group: 'Parents',
+    subject: '',
+    body: '',
+    is_active: true,
+  });
+
+  const templatesQuery = useQuery({
+    queryKey: ['comm-templates', scopeKey, tplSearch, tplChannel],
+    queryFn: async () => {
+      const res = await apiClient.get('/api/v1/messages/templates/', {
+        params: {
+          search: tplSearch || undefined,
+          channel: tplChannel !== 'ALL' ? tplChannel : undefined,
+        },
+      });
+      return extractApiList<MessageTemplateItem>(res.data);
+    },
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      if (editingTpl) {
+        return apiClient.patch(`/api/v1/messages/templates/${editingTpl.id}/`, form);
+      }
+      return apiClient.post('/api/v1/messages/templates/', form);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comm-templates'] });
+      setDrawerOpen(false);
+      showToast({ type: 'success', title: t('Template saved', 'टेम्पलेट सहेजा गया') });
+    },
+    onError: (err) => {
+      showToast({
+        type: 'error',
+        title: t('Failed to save template', 'टेम्पलेट सहेजने में त्रुटि'),
+        description: formatCommunicationApiError(err, t, 'Save failed'),
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => apiClient.delete(`/api/v1/messages/templates/${id}/`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comm-templates'] });
+      setDeletingTpl(null);
+      showToast({ type: 'success', title: t('Template deleted', 'टेम्पलेट हटाया गया') });
+    },
+    onError: (err) => {
+      showToast({
+        type: 'error',
+        title: t('Delete failed', 'हटाने में त्रुटि'),
+        description: formatCommunicationApiError(err, t, 'Delete failed'),
+      });
+    },
+  });
+
+  const previewMutation = useMutation({
+    mutationFn: async (tpl: MessageTemplateItem) => {
+      const res = await apiClient.post(`/api/v1/messages/templates/${tpl.id}/preview/`, {
+        values: previewValues,
+      });
+      return res.data as { subject: string; body: string };
+    },
+    onSuccess: (data) => {
+      setRenderedPreview({ subject: data.subject, body: data.body });
+    },
+  });
+
+  const templates = templatesQuery.data ?? [];
+
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2 space-y-2">
+      <VFCard
+        title={t('Reusable Group & Message Templates', 'पुनः प्रयोज्य समूह व संदेश टेम्पलेट्स')}
+        description={t(
+          'Create parameterized templates with {{placeholder}} tokens for circulars, fee reminders, and parent messages.',
+          'सूचनाओं, शुल्क अनुस्मारक और अभिभावक संदेशों के लिए {{placeholder}} टोकन वाले टेम्पलेट बनाएं।',
+        )}
+        actions={
+          canEdit ? (
+            <VFButton
+              size="sm"
+              className="h-8 rounded-[4px]"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => {
+                setEditingTpl(null);
+                setForm({
+                  code: '',
+                  name: '',
+                  category: 'general',
+                  channel: 'in_app',
+                  audience_group: 'Parents',
+                  subject: '',
+                  body: '',
+                  is_active: true,
+                });
+                setDrawerOpen(true);
+              }}
+            >
+              {t('New Template', 'नया टेम्पलेट')}
+            </VFButton>
+          ) : undefined
+        }
+        bodyClassName="p-2 space-y-2"
+      >
+        <div className="flex items-center gap-2 flex-wrap">
+          <VFSearchBar
+            size="sm"
+            showShortcut={false}
+            value={tplSearch}
+            onChange={setTplSearch}
+            onSearch={setTplSearch}
+            placeholder={t('Search templates…', 'टेम्पलेट खोजें…')}
+            className="w-60"
+          />
+          <VFSelect
+            value={tplChannel}
+            onChange={(val) => setTplChannel(String(val))}
+            options={[
+              { value: 'ALL', label: t('All Channels', 'सभी चैनल') },
+              { value: 'in_app', label: 'In-App' },
+              { value: 'sms', label: 'SMS' },
+              { value: 'whatsapp', label: 'WhatsApp' },
+              { value: 'email', label: 'Email' },
+            ]}
+            className="h-8 w-40 rounded-[4px]"
+          />
+        </div>
+
+        {templatesQuery.isLoading ? (
+          <VFLoadingSkeleton className="h-32 w-full" />
+        ) : templates.length === 0 ? (
+          <VFEmptyState
+            title={t('No message templates yet', 'अभी कोई टेम्पलेट नहीं है')}
+            description={t(
+              'Create reusable templates for fee alerts, attendance, or parent announcements.',
+              'शुल्क अलर्ट, उपस्थिति या अभिभावक घोषणाओं के लिए टेम्पलेट बनाएं।',
+            )}
+          />
+        ) : (
+          <VFTable>
+            <VFTableHead>
+              <VFTableRow>
+                <VFTableHeaderCell>{t('Code', 'कोड')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Name', 'नाम')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Channel', 'चैनल')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Audience', 'समूह')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Tokens', 'टोकन')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                <VFTableHeaderCell className="text-right">{t('Actions', 'कार्य')}</VFTableHeaderCell>
+              </VFTableRow>
+            </VFTableHead>
+            <VFTableBody>
+              {templates.map((tpl) => (
+                <VFTableRow key={tpl.id}>
+                  <VFTableCell className="font-mono text-xs font-semibold">{tpl.code}</VFTableCell>
+                  <VFTableCell className="text-xs font-medium">{tpl.name}</VFTableCell>
+                  <VFTableCell>
+                    <VFBadge variant="outline" className="rounded-[2px] uppercase text-[10px]">
+                      {tpl.channel}
+                    </VFBadge>
+                  </VFTableCell>
+                  <VFTableCell className="text-xs">{tpl.audience_group || '—'}</VFTableCell>
+                  <VFTableCell className="text-[11px] font-mono text-muted-foreground">
+                    {(tpl.placeholders_json || []).map((p) => `{{${p}}}`).join(', ') || '—'}
+                  </VFTableCell>
+                  <VFTableCell>
+                    <VFBadge variant={tpl.is_active ? 'success' : 'secondary'} className="rounded-[2px]">
+                      {tpl.is_active ? t('Active', 'सक्रिय') : t('Inactive', 'निष्क्रिय')}
+                    </VFBadge>
+                  </VFTableCell>
+                  <VFTableCell className="text-right">
+                    <div className="inline-flex items-center gap-1">
+                      <VFButton
+                        size="icon"
+                        variant="outline"
+                        className="h-7 w-7 rounded-[4px]"
+                        onClick={() => {
+                          setPreviewTpl(tpl);
+                          const initVals: Record<string, string> = {};
+                          for (const p of tpl.placeholders_json || []) initVals[p] = `[${p}]`;
+                          setPreviewValues(initVals);
+                          setRenderedPreview({ subject: tpl.subject, body: tpl.body });
+                        }}
+                        aria-label={t('Preview template', 'प्रीव्यू')}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </VFButton>
+                      {canEdit && (
+                        <>
+                          <VFButton
+                            size="icon"
+                            variant="outline"
+                            className="h-7 w-7 rounded-[4px]"
+                            onClick={() => {
+                              setEditingTpl(tpl);
+                              setForm({
+                                code: tpl.code,
+                                name: tpl.name,
+                                category: tpl.category,
+                                channel: tpl.channel,
+                                audience_group: tpl.audience_group,
+                                subject: tpl.subject,
+                                body: tpl.body,
+                                is_active: tpl.is_active,
+                              });
+                              setDrawerOpen(true);
+                            }}
+                            aria-label={t('Edit template', 'संपादित करें')}
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </VFButton>
+                          <VFButton
+                            size="icon"
+                            variant="outline"
+                            className="h-7 w-7 rounded-[4px] text-rose-600 hover:bg-rose-50"
+                            onClick={() => setDeletingTpl(tpl)}
+                            aria-label={t('Delete template', 'हटाएं')}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </VFButton>
+                        </>
+                      )}
+                    </div>
+                  </VFTableCell>
+                </VFTableRow>
+              ))}
+            </VFTableBody>
+          </VFTable>
+        )}
+      </VFCard>
+
+      <VFDrawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={editingTpl ? t('Edit Template', 'टेम्पलेट संपादित करें') : t('New Message Template', 'नया संदेश टेम्पलेट')}
+        className="max-w-lg"
+        bodyClassName="p-3 space-y-3 text-xs"
+        footerActions={
+          <div className="flex justify-end gap-2 w-full">
+            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px]" onClick={() => setDrawerOpen(false)}>
+              {t('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton
+              size="sm"
+              className="h-8 rounded-[4px]"
+              isLoading={saveMutation.isPending}
+              onClick={() => saveMutation.mutate()}
+            >
+              {t('Save Template', 'टेम्पलेट सहेजें')}
+            </VFButton>
+          </div>
+        }
+      >
+        <div className="grid grid-cols-2 gap-2">
+          <VFInput
+            label={t('Code *', 'कोड *')}
+            value={form.code}
+            onChange={(e) => setForm({ ...form, code: e.target.value })}
+            placeholder="FEE_DUE_SMS"
+            className="h-8 rounded-[4px] font-mono uppercase"
+          />
+          <VFInput
+            label={t('Name *', 'नाम *')}
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            placeholder="Fee Due Reminder"
+            className="h-8 rounded-[4px]"
+          />
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <VFSelect
+            label={t('Category', 'श्रेणी')}
+            value={form.category}
+            onChange={(val) => setForm({ ...form, category: String(val) })}
+            options={[
+              { value: 'general', label: 'General' },
+              { value: 'fee_reminder', label: 'Fee Reminder' },
+              { value: 'attendance', label: 'Attendance' },
+              { value: 'examination', label: 'Examination' },
+              { value: 'transport', label: 'Transport' },
+            ]}
+            className="h-8 rounded-[4px]"
+          />
+          <VFSelect
+            label={t('Channel', 'चैनल')}
+            value={form.channel}
+            onChange={(val) => setForm({ ...form, channel: String(val) })}
+            options={[
+              { value: 'in_app', label: 'In-App' },
+              { value: 'sms', label: 'SMS' },
+              { value: 'whatsapp', label: 'WhatsApp' },
+              { value: 'email', label: 'Email' },
+            ]}
+            className="h-8 rounded-[4px]"
+          />
+          <VFInput
+            label={t('Audience Group', 'लक्षित समूह')}
+            value={form.audience_group}
+            onChange={(e) => setForm({ ...form, audience_group: e.target.value })}
+            placeholder="Parents"
+            className="h-8 rounded-[4px]"
+          />
+        </div>
+        <VFInput
+          label={t('Subject', 'विषय')}
+          value={form.subject}
+          onChange={(e) => setForm({ ...form, subject: e.target.value })}
+          placeholder="Fee Due for {{student_name}}"
+          className="h-8 rounded-[4px]"
+        />
+        <VFTextarea
+          label={t('Body * (use {{token}} placeholders)', 'संदेश * ({{token}} उपयोग करें)')}
+          rows={4}
+          value={form.body}
+          onChange={(e) => setForm({ ...form, body: e.target.value })}
+          placeholder="Dear {{parent_name}}, fee of Rs. {{amount}} is due on {{due_date}}."
+          className="rounded-[4px]"
+        />
+        <VFCheckbox
+          label={t('Active', 'सक्रिय')}
+          checked={form.is_active}
+          onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+        />
+      </VFDrawer>
+
+      <VFDrawer
+        isOpen={Boolean(previewTpl)}
+        onClose={() => setPreviewTpl(null)}
+        title={previewTpl ? t(`Preview: ${previewTpl.name}`, `प्रीव्यू: ${previewTpl.name}`) : ''}
+        className="max-w-md"
+        bodyClassName="p-3 space-y-3 text-xs"
+        footerActions={
+          <div className="flex justify-end gap-2 w-full">
+            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px]" onClick={() => setPreviewTpl(null)}>
+              {t('Close', 'बंद करें')}
+            </VFButton>
+            <VFButton
+              size="sm"
+              className="h-8 rounded-[4px]"
+              isLoading={previewMutation.isPending}
+              onClick={() => previewTpl && previewMutation.mutate(previewTpl)}
+            >
+              {t('Render Preview', 'प्रीव्यू देखें')}
+            </VFButton>
+          </div>
+        }
+      >
+        {(previewTpl?.placeholders_json ?? []).map((tok) => (
+          <VFInput
+            key={tok}
+            label={`{{${tok}}}`}
+            value={previewValues[tok] ?? ''}
+            onChange={(e) => setPreviewValues((prev) => ({ ...prev, [tok]: e.target.value }))}
+            className="h-8 rounded-[4px]"
+          />
+        ))}
+        {renderedPreview && (
+          <div className="rounded-[4px] border border-border bg-slate-50 p-3 space-y-1.5">
+            {renderedPreview.subject && (
+              <div className="font-bold text-foreground">{renderedPreview.subject}</div>
+            )}
+            <div className="text-muted-foreground whitespace-pre-wrap">{renderedPreview.body}</div>
+          </div>
+        )}
+      </VFDrawer>
+
+      <VFConfirmDialog
+        variant="danger"
+        isOpen={Boolean(deletingTpl)}
+        onClose={() => setDeletingTpl(null)}
+        onConfirm={() => deletingTpl && deleteMutation.mutate(deletingTpl.id)}
+        title={t('Delete Template', 'टेम्पलेट हटाएं')}
+        description={
+          deletingTpl
+            ? t(`Delete message template "${deletingTpl.name}"?`, `"${deletingTpl.name}" को हटाएं?`)
+            : ''
+        }
+        confirmLabel={t('Delete', 'हटाएं')}
+        isLoading={deleteMutation.isPending}
+      />
+    </div>
   );
 }
 

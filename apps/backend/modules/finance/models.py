@@ -246,3 +246,102 @@ class FeeTransaction(TenantScopedModel):
             message="Financial ledger transactions are append-only and cannot be deleted.",
             code="IMMUTABLE_FINANCIAL_RECORD",
         )
+
+
+class PaymentModeMaster(TenantScopedModel):
+    """Editable school-scoped payment mode master (Cash, UPI, NEFT, Cheque, etc.)."""
+
+    code = models.CharField(max_length=40, db_index=True)
+    name = models.CharField(max_length=120)
+    requires_reference = models.BooleanField(default=False)
+    active = models.BooleanField(default=True, db_index=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "finance_payment_mode_master"
+        ordering = ["sort_order", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "code"],
+                name="uq_fin_payment_mode_school_code",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
+class ConcessionTypeMaster(TenantScopedModel):
+    """Editable school-scoped fee concession / scholarship type master."""
+
+    class CalculationType(models.TextChoices):
+        FLAT = "flat", "Flat"
+        PERCENT = "percent", "Percent"
+
+    code = models.CharField(max_length=40, db_index=True)
+    name = models.CharField(max_length=120)
+    calculation_type = models.CharField(
+        max_length=12,
+        choices=CalculationType.choices,
+        default=CalculationType.FLAT,
+    )
+    default_value = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    requires_approval = models.BooleanField(default=False)
+    active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "finance_concession_type_master"
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "code"],
+                name="uq_fin_concession_type_school_code",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
+class ReceiptSetup(TenantScopedModel):
+    """Per-school / per-branch fee receipt numbering and display configuration."""
+
+    prefix = models.CharField(max_length=30, default="RCP")
+    numbering_format = models.CharField(max_length=80, default="{PREFIX}-{YEAR}-{SEQ:05d}")
+    starting_number = models.PositiveIntegerField(default=1)
+    footer_terms = models.TextField(blank=True, default="Fees once paid are non-refundable unless approved by school management.")
+    show_logo = models.BooleanField(default=True)
+    show_signature = models.BooleanField(default=True)
+    show_branch = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "finance_receipt_setup"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "branch"],
+                condition=models.Q(branch__isnull=False),
+                name="uq_fin_receipt_setup_school_branch",
+            ),
+            models.UniqueConstraint(
+                fields=["school"],
+                condition=models.Q(branch__isnull=True),
+                name="uq_fin_receipt_setup_school_default",
+            ),
+        ]
+
+    def format_sample_number(self, *, year: int | None = None, seq: int | None = None) -> str:
+        eff_year = year or timezone.localdate().year
+        eff_seq = seq if seq is not None else max(1, int(self.starting_number or 1))
+        fmt = (self.numbering_format or "{PREFIX}-{YEAR}-{SEQ:05d}").strip()
+        try:
+            return fmt.format(
+                PREFIX=(self.prefix or "RCP").strip().upper(),
+                YEAR=eff_year,
+                SEQ=eff_seq,
+            )
+        except Exception:
+            return f"{(self.prefix or 'RCP').strip().upper()}-{eff_year}-{eff_seq:05d}"
+
+    def __str__(self):
+        scope = self.branch.code if self.branch_id else "DEFAULT"
+        return f"ReceiptSetup({self.school.short_code}:{scope} -> {self.prefix})"

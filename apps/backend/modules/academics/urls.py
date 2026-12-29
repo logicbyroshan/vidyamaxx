@@ -1,5 +1,17 @@
 from django.urls import path
 from .curriculum_views import ClassTeacherNoteView, CurriculumView, SyllabusProgressView
+from .parity_views import (
+    OptionalSubjectReportView,
+    StreamDetailView,
+    StreamListCreateView,
+    StudentOptionalSubjectBulkView,
+    StudentOptionalSubjectDetailView,
+    StudentOptionalSubjectListCreateView,
+    SubjectGroupDetailView,
+    SubjectGroupListCreateView,
+    SubjectMasterDetailView,
+    SubjectMasterListCreateView,
+)
 from .views import (
     AcademicMilestoneDetailView,
     AcademicMilestoneListCreateView,
@@ -21,6 +33,16 @@ urlpatterns = [
     path("classes/<uuid:pk>/", GradeClassDetailView.as_view(), name="academics-class-detail"),
     path("sections/", SectionListCreateView.as_view(), name="academics-sections"),
     path("sections/<uuid:pk>/", SectionDetailView.as_view(), name="academics-section-detail"),
+    path("streams/", StreamListCreateView.as_view(), name="academics-streams"),
+    path("streams/<uuid:pk>/", StreamDetailView.as_view(), name="academics-stream-detail"),
+    path("subjects/", SubjectMasterListCreateView.as_view(), name="academics-subjects"),
+    path("subjects/<uuid:pk>/", SubjectMasterDetailView.as_view(), name="academics-subject-detail"),
+    path("subject-groups/", SubjectGroupListCreateView.as_view(), name="academics-subject-groups"),
+    path("subject-groups/<uuid:pk>/", SubjectGroupDetailView.as_view(), name="academics-subject-group-detail"),
+    path("optional-subjects/", StudentOptionalSubjectListCreateView.as_view(), name="academics-optional-subjects"),
+    path("optional-subjects/bulk/", StudentOptionalSubjectBulkView.as_view(), name="academics-optional-subjects-bulk"),
+    path("optional-subjects/report/", OptionalSubjectReportView.as_view(), name="academics-optional-subjects-report"),
+    path("optional-subjects/<uuid:pk>/", StudentOptionalSubjectDetailView.as_view(), name="academics-optional-subject-detail"),
     path("class-subjects/", ClassSubjectUpsertView.as_view(), name="academics-class-subjects"),
     path("class-subjects/<uuid:pk>/", ClassSubjectDetailView.as_view(), name="academics-class-subject-detail"),
     path("milestones/", AcademicMilestoneListCreateView.as_view(), name="academics-milestones"),

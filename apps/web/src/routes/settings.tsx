@@ -6,9 +6,19 @@ import {
   VFButton,
   VFCard,
   VFBadge,
+  VFCheckbox,
   VFConfirmDialog,
   VFDrawer,
   VFInput,
+  VFSelect,
+  VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
+  VFTabs,
+  VFTextarea,
 } from '@vidyafloww/ui';
 import {
   Building,
@@ -19,13 +29,17 @@ import {
   MapPin,
   Shield,
   Terminal,
-  Lock,
+  CreditCard,
+  Upload,
+  Download,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import { showErrorModal, showRejectionModal } from '../lib/actionModal';
 import { showToast } from '../layouts/ToastContainer';
+import { FinanceSetupMastersPanel } from '../components/finance/FinanceSetupMastersPanel';
 
 export const Route = createFileRoute('/settings')({
   component: SchoolAdministrationPage,
@@ -59,6 +73,103 @@ function SchoolAdministrationPage() {
   React.useEffect(() => {
     document.title = t('nav.settings') + ' – AdarshFlow';
   }, [t]);
+
+  const [settingsTab, setSettingsTab] = React.useState<'campuses' | 'finance-masters' | 'imports'>('campuses');
+
+  // Bulk import state
+  const [importEntity, setImportEntity] = React.useState<'students' | 'employees' | 'books'>('students');
+  const [importMode, setImportMode] = React.useState<'atomic' | 'per_row'>('atomic');
+  const [importUpdateExisting, setImportUpdateExisting] = React.useState(false);
+  const [importInputMode, setImportInputMode] = React.useState<'upload' | 'paste'>('upload');
+  const [importFile, setImportFile] = React.useState<File | null>(null);
+  const [importCsvText, setImportCsvText] = React.useState('');
+  const [importRunning, setImportRunning] = React.useState(false);
+  const [importPreview, setImportPreview] = React.useState<{
+    dry_run: boolean;
+    total_rows: number;
+    valid_count: number;
+    created_count: number;
+    updated_count: number;
+    duplicate_count: number;
+    error_count: number;
+    rows: Array<{ row_number: number; status: string; errors: string[]; data: Record<string, unknown> }>;
+  } | null>(null);
+
+  const handleDownloadImportTemplate = async () => {
+    try {
+      const res = await apiClient.get(`/api/v1/schools/imports/${importEntity}/template/`, {
+        params: { export: 'csv' },
+        responseType: 'blob',
+      });
+      const blob = res.data instanceof Blob ? res.data : new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${importEntity}-import-template.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'टेम्पलेट डाउनलोड विफल' : 'Template download failed',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    }
+  };
+
+  const handleRunEntityImport = async (dryRun: boolean) => {
+    const fileToSend =
+      importInputMode === 'paste'
+        ? importCsvText.trim()
+          ? new File([importCsvText], `${importEntity}-pasted.csv`, { type: 'text/csv' })
+          : null
+        : importFile;
+
+    if (!fileToSend) {
+      showToast({
+        type: 'warning',
+        title:
+          importInputMode === 'paste'
+            ? isHindi
+              ? 'CSV डेटा पेस्ट करें'
+              : 'Paste CSV content first'
+            : isHindi
+              ? 'CSV फ़ाइल चुनें'
+              : 'Select a CSV file first',
+      });
+      return;
+    }
+    setImportRunning(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', fileToSend);
+      formData.append('dry_run', dryRun ? 'true' : 'false');
+      formData.append('mode', importMode);
+      formData.append('update_existing', importUpdateExisting ? 'true' : 'false');
+      const res = await apiClient.post(`/api/v1/schools/imports/${importEntity}/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setImportPreview(res.data);
+      if (!dryRun) {
+        showToast({
+          type: 'success',
+          title: isHindi
+            ? `${res.data?.created_count ?? 0} नए, ${res.data?.updated_count ?? 0} अपडेट किए गए`
+            : `Imported: ${res.data?.created_count ?? 0} created, ${res.data?.updated_count ?? 0} updated`,
+        });
+      }
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'आयात विफल' : 'Import failed',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setImportRunning(false);
+    }
+  };
 
   // Campus master data state
   const [campuses, setCampuses] = React.useState<CampusRecord[]>(INITIAL_CAMPUSES);
@@ -210,8 +321,29 @@ function SchoolAdministrationPage() {
     <VFPageContainer>
       {/* Role-Based Access Control (RBAC) & Governance Toolbar */}
       <VFPageToolbar>
-        <div className="flex items-center gap-2">
-          <Lock className="h-3.5 w-3.5 text-rose-700 shrink-0" />
+        <div className="flex items-center gap-2 flex-wrap">
+          <VFTabs
+            variant="pills"
+            activeTabId={settingsTab}
+            onTabChange={(id) => setSettingsTab(id as 'campuses' | 'finance-masters' | 'imports')}
+            items={[
+              {
+                id: 'campuses',
+                label: isHindi ? 'स्कूल व कैंपस' : 'School & Campuses',
+                icon: <Building2 className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'finance-masters',
+                label: isHindi ? 'फाइनेंस मास्टर्स व रसीद' : 'Finance Masters & Receipt',
+                icon: <CreditCard className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'imports',
+                label: isHindi ? 'बल्क डेटा इम्पोर्ट' : 'Bulk Data Imports',
+                icon: <FileSpreadsheet className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
           <VFBadge size="md" variant="outline" className="rounded-[4px] font-mono">
             {isHindi ? '4 टियर · 8 भूमिकाएँ' : '4 Tiers · 8 Roles'}
           </VFBadge>
@@ -240,6 +372,317 @@ function SchoolAdministrationPage() {
           </Link>
         </div>
       </VFPageToolbar>
+
+      {settingsTab === 'finance-masters' ? (
+        <FinanceSetupMastersPanel />
+      ) : settingsTab === 'imports' ? (
+        <VFCard
+          title={isHindi ? 'वैलिडेटेड बल्क डेटा इम्पोर्ट' : 'Validated Bulk Data Imports'}
+          description={
+            isHindi
+              ? 'छात्र, कर्मचारी और पुस्तकालय पुस्तकों का CSV अपलोड या पेस्ट करें, ड्राई-रन सत्यापन तालिका देखें, और फिर पुष्टि करें।'
+              : 'Upload or paste CSV for Students, Employees, or Library Books, review the dry-run validation table, and confirm to import.'
+          }
+          actions={
+            <VFButton
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-[4px]"
+              leftIcon={<Download className="h-3.5 w-3.5" />}
+              onClick={() => void handleDownloadImportTemplate()}
+            >
+              {isHindi ? 'सैंपल CSV डाउनलोड' : 'Download Sample CSV'}
+            </VFButton>
+          }
+          bodyClassName="p-3 space-y-3 text-xs"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <VFSelect
+              label={isHindi ? 'डेटा प्रकार' : 'Import Entity'}
+              value={importEntity}
+              onChange={(val) => {
+                setImportEntity(String(val) as 'students' | 'employees' | 'books');
+                setImportPreview(null);
+              }}
+              options={[
+                { value: 'students', label: isHindi ? 'छात्र (Students)' : 'Students' },
+                { value: 'employees', label: isHindi ? 'कर्मचारी (Employees)' : 'Employees' },
+                { value: 'books', label: isHindi ? 'पुस्तकें (Library Books)' : 'Library Books' },
+              ]}
+              className="h-8 rounded-[4px]"
+            />
+            <VFSelect
+              label={isHindi ? 'कमिट मोड' : 'Commit Mode'}
+              value={importMode}
+              onChange={(val) => {
+                setImportMode(String(val) as 'atomic' | 'per_row');
+                setImportPreview(null);
+              }}
+              options={[
+                { value: 'atomic', label: isHindi ? 'Atomic (त्रुटि पर रोलबैक)' : 'Atomic (All or Nothing)' },
+                { value: 'per_row', label: isHindi ? 'Per-Row (मान्य पंक्तियाँ सेव)' : 'Per-Row (Skip Invalid)' },
+              ]}
+              className="h-8 rounded-[4px]"
+            />
+            <div className="flex flex-col justify-end">
+              <div className="h-8 px-2.5 rounded-[4px] border border-border bg-slate-50 flex items-center">
+                <VFCheckbox
+                  label={isHindi ? 'मौजूदा पुस्तकें अपडेट करें' : 'Update Existing (Books)'}
+                  checked={importUpdateExisting}
+                  onChange={(e) => {
+                    setImportUpdateExisting(e.target.checked);
+                    setImportPreview(null);
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {!importPreview ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="inline-flex rounded-[4px] border border-border bg-slate-50 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportInputMode('upload');
+                      setImportPreview(null);
+                    }}
+                    className={`px-3 py-1 text-xs font-semibold rounded-[3px] transition-colors ${
+                      importInputMode === 'upload' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {isHindi ? 'CSV फ़ाइल अपलोड' : 'Upload CSV File'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportInputMode('paste');
+                      setImportPreview(null);
+                    }}
+                    className={`px-3 py-1 text-xs font-semibold rounded-[3px] transition-colors ${
+                      importInputMode === 'paste' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {isHindi ? 'CSV डेटा पेस्ट करें' : 'Paste CSV Data'}
+                  </button>
+                </div>
+                <VFBadge variant="outline" className="rounded-[4px] font-mono text-[11px]">
+                  {isHindi ? 'चरण 1 / 2 · CSV चुनें व जांचें' : 'Step 1 of 2 · Provide & Validate CSV'}
+                </VFBadge>
+              </div>
+
+              {importInputMode === 'upload' ? (
+                <div className="flex items-center justify-between gap-3 flex-wrap p-3 rounded-[4px] border border-dashed border-border bg-slate-50">
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={(e) => {
+                      setImportFile(e.target.files?.[0] || null);
+                      setImportPreview(null);
+                    }}
+                    className="text-xs file:mr-3 file:py-1 file:px-3 file:rounded-[4px] file:border file:border-border file:bg-white file:text-xs file:font-semibold"
+                  />
+                  <VFButton
+                    size="sm"
+                    className="h-8 rounded-[4px]"
+                    disabled={!importFile}
+                    isLoading={importRunning}
+                    onClick={() => void handleRunEntityImport(true)}
+                  >
+                    {isHindi ? 'सत्यापित करें व प्रीव्यू देखें' : 'Validate & Preview (Dry-Run)'}
+                  </VFButton>
+                </div>
+              ) : (
+                <div className="space-y-2 p-3 rounded-[4px] border border-dashed border-border bg-slate-50">
+                  <VFTextarea
+                    label={isHindi ? 'CSV हेडर और पंक्तियाँ पेस्ट करें' : 'Paste CSV Headers & Rows'}
+                    value={importCsvText}
+                    onChange={(e) => {
+                      setImportCsvText(e.target.value);
+                      setImportPreview(null);
+                    }}
+                    rows={5}
+                    placeholder={
+                      importEntity === 'students'
+                        ? 'admission_number,full_name,grade_name,section_name,gender\nADM-901,Aarav Sharma,Class 6,A,male'
+                        : importEntity === 'employees'
+                          ? 'employee_code,full_name,department,designation,email\nEMP-901,Neha Verma,Mathematics,TGT,neha@example.test'
+                          : 'isbn,title,author,total_copies,available_copies\n9780143451234,Wings of Fire,A.P.J. Abdul Kalam,5,5'
+                    }
+                    className="font-mono text-xs bg-white rounded-[4px]"
+                  />
+                  <div className="flex justify-end">
+                    <VFButton
+                      size="sm"
+                      className="h-8 rounded-[4px]"
+                      disabled={!importCsvText.trim()}
+                      isLoading={importRunning}
+                      onClick={() => void handleRunEntityImport(true)}
+                    >
+                      {isHindi ? 'सत्यापित करें व प्रीव्यू देखें' : 'Validate & Preview (Dry-Run)'}
+                    </VFButton>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="rounded-[4px] border border-border bg-slate-50 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <div className="font-bold text-sm text-foreground">
+                      {importPreview.dry_run
+                        ? isHindi
+                          ? 'आयात करने से पहले सत्यापन परिणाम जांचें'
+                          : 'Check your answers before importing'
+                        : isHindi
+                          ? 'बल्क इम्पोर्ट पूर्ण'
+                          : 'Bulk Import Complete'}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {importPreview.dry_run
+                        ? isHindi
+                          ? 'मान्य पंक्तियाँ बनाम पंक्ति-स्तरीय त्रुटियाँ नीचे देखें, फिर पुष्टि करें।'
+                          : 'Review valid rows vs row-level errors below before committing.'
+                        : isHindi
+                          ? 'चयनित रिकॉर्ड डेटाबेस में सहेजे गए।'
+                          : 'Validated records have been committed to the database.'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <VFBadge variant={importPreview.dry_run ? 'info' : 'success'} className="rounded-[4px]">
+                      {importPreview.dry_run
+                        ? isHindi
+                          ? 'चरण 2 / 2 · ड्राई-रन सत्यापन'
+                          : 'Step 2 of 2 · Dry-Run Check Answers'
+                        : isHindi
+                          ? 'इम्पोर्ट पूर्ण'
+                          : 'Committed'}
+                    </VFBadge>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <div className="rounded-[4px] border border-border bg-white p-2">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground">
+                      {isHindi ? 'कुल पंक्तियाँ' : 'Total Rows'}
+                    </div>
+                    <div className="font-bold tabular-nums">{importPreview.total_rows}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-border bg-white p-2">
+                    <div className="text-[10px] uppercase font-bold text-emerald-700">
+                      {isHindi ? 'मान्य' : 'Valid'}
+                    </div>
+                    <div className="font-bold tabular-nums text-emerald-700">{importPreview.valid_count}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-border bg-white p-2">
+                    <div className="text-[10px] uppercase font-bold text-amber-700">
+                      {isHindi ? 'डुप्लिकेट' : 'Duplicates'}
+                    </div>
+                    <div className="font-bold tabular-nums text-amber-700">{importPreview.duplicate_count}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-border bg-white p-2">
+                    <div className="text-[10px] uppercase font-bold text-rose-700">
+                      {isHindi ? 'त्रुटियाँ' : 'Errors'}
+                    </div>
+                    <div className="font-bold tabular-nums text-rose-700">{importPreview.error_count}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-border bg-white p-2">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground">
+                      {isHindi ? 'कमिट मोड' : 'Mode'}
+                    </div>
+                    <div className="font-bold capitalize">{importMode.replace('_', '-')}</div>
+                  </div>
+                </div>
+
+                {importPreview.dry_run && importMode === 'atomic' && importPreview.error_count > 0 && (
+                  <div className="rounded-[4px] border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+                    {isHindi
+                      ? 'Atomic मोड में त्रुटियाँ होने पर कमिट नहीं किया जा सकता। CSV सुधारें या Per-Row मोड चुनें।'
+                      : 'Atomic mode requires 0 errors before committing. Fix the CSV rows or switch Commit Mode to Per-Row.'}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-[4px]"
+                    disabled={importRunning}
+                    onClick={() => setImportPreview(null)}
+                  >
+                    {importPreview.dry_run
+                      ? isHindi
+                        ? 'CSV बदलें / संपादित करें'
+                        : 'Edit / Change CSV'
+                      : isHindi
+                        ? 'अन्य फ़ाइल इम्पोर्ट करें'
+                        : 'Import Another Batch'}
+                  </VFButton>
+                  {importPreview.dry_run && (
+                    <VFButton
+                      size="sm"
+                      className="h-8 rounded-[4px]"
+                      leftIcon={<Upload className="h-3.5 w-3.5" />}
+                      disabled={
+                        importPreview.valid_count === 0 ||
+                        (importMode === 'atomic' && importPreview.error_count > 0)
+                      }
+                      isLoading={importRunning}
+                      onClick={() => void handleRunEntityImport(false)}
+                    >
+                      {isHindi ? 'पुष्टि करें और इम्पोर्ट करें' : 'Confirm & Import'}
+                    </VFButton>
+                  )}
+                </div>
+              </div>
+
+              <div className="max-h-72 overflow-y-auto rounded-[4px] border border-border bg-white">
+                <VFTable>
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell className="w-16">{isHindi ? 'पंक्ति #' : 'Row #'}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{isHindi ? 'रिकॉर्ड विवरण' : 'Record Data'}</VFTableHeaderCell>
+                      <VFTableHeaderCell className="w-28">{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{isHindi ? 'सत्यापन / त्रुटियाँ' : 'Validation / Row Errors'}</VFTableHeaderCell>
+                    </VFTableRow>
+                  </VFTableHead>
+                  <VFTableBody>
+                    {importPreview.rows.map((r) => (
+                      <VFTableRow key={r.row_number}>
+                        <VFTableCell className="font-mono text-xs font-semibold">#{r.row_number}</VFTableCell>
+                        <VFTableCell className="font-mono text-[11px]">
+                          {Object.entries(r.data || {})
+                            .slice(0, 3)
+                            .map(([k, v]) => `${k}: ${String(v ?? '')}`)
+                            .join(' · ') || '—'}
+                        </VFTableCell>
+                        <VFTableCell>
+                          <VFBadge
+                            variant={r.status === 'error' || r.status === 'duplicate' ? 'warning' : 'success'}
+                            className="rounded-[2px]"
+                          >
+                            {r.status}
+                          </VFBadge>
+                        </VFTableCell>
+                        <VFTableCell className="text-xs">
+                          {r.errors?.length > 0 ? (
+                            <span className="text-rose-600">{r.errors.join('; ')}</span>
+                          ) : (
+                            <span className="text-emerald-700">{isHindi ? 'मान्य' : 'Valid'}</span>
+                          )}
+                        </VFTableCell>
+                      </VFTableRow>
+                    ))}
+                  </VFTableBody>
+                </VFTable>
+              </div>
+            </div>
+          )}
+        </VFCard>
+      ) : (
+        <>
 
       {/* 1. School Profile moved to dedicated /school-profile page */}
       <VFCard
@@ -549,6 +992,8 @@ function SchoolAdministrationPage() {
         cancelLabel={t('action.cancel')}
         isLoading={isDeletingCampus}
       />
+        </>
+      )}
     </VFPageContainer>
   );
 }
