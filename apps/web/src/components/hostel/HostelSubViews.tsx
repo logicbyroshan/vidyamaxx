@@ -425,7 +425,7 @@ export function HostelRoomsGridView({
                       <div
                         key={`${block}-${room}`}
                         className={cn(
-                          'relative rounded-[6px] border-2 bg-white overflow-hidden transition-shadow',
+                          'relative rounded-[4px] border-2 bg-white overflow-hidden transition-shadow',
                           isFull ? 'border-rose-700/80' : 'border-slate-800/80'
                         )}
                       >
@@ -532,7 +532,7 @@ export function HostelRoomsGridView({
       <div className="lg:col-span-4 min-h-0 flex flex-col bg-white overflow-y-auto p-3.5 gap-3">
         {!selectedBed ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-4 space-y-3">
-            <div className="h-14 w-14 rounded-[6px] border-2 border-dashed border-slate-400 bg-slate-50 flex items-center justify-center text-slate-700">
+            <div className="h-14 w-14 rounded-[4px] border-2 border-dashed border-slate-400 bg-slate-50 flex items-center justify-center text-slate-700">
               <BedDouble className="h-7 w-7" />
             </div>
             <div className="space-y-1">

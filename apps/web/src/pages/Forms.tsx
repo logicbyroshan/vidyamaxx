@@ -424,12 +424,6 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                     });
                   }}
                 >
-                  <p className="text-muted-foreground">
-                    {t(
-                      'One response per account. The school administrator can read your answers.',
-                      'प्रति खाते एक उत्तर। विद्यालय प्रशासक आपके उत्तर पढ़ सकते हैं।',
-                    )}
-                  </p>
                   {active.questions.map((q, i) => {
                     const value = answers[i] ?? '';
                     const missingError =

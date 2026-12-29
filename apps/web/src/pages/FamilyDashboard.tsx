@@ -557,7 +557,7 @@ export function FamilyDashboard() {
                       <span
                         title={feeDue > 0 ? tr('Fees due', 'फीस बकाया') : tr('Low attendance', 'कम उपस्थिति')}
                         className={cn(
-                          'h-2 w-2 rounded-full shrink-0',
+                          'h-2 w-2 rounded-[2px] shrink-0',
                           attNum !== null && attNum < 75
                             ? isSelected ? 'bg-white' : 'bg-rose-500'
                             : isSelected ? 'bg-amber-200' : 'bg-amber-500',
@@ -1091,16 +1091,10 @@ export function FamilyDashboard() {
                       <div className="h-11 w-11 rounded-[4px] bg-amber-900 text-amber-100 flex items-center justify-center shrink-0 shadow-sm">
                         <BookOpenCheck className="h-5 w-5" />
                       </div>
-                      <div className="min-w-0 space-y-0.5">
+                      <div className="min-w-0">
                         <h2 className="text-sm sm:text-base font-black text-stone-900 tracking-tight">
-                          {tr('Digital Reading Shelf', 'डिजिटल पुस्तक संग्रह')}
+                          {tr('E-Library', 'ई-लाइब्रेरी')}
                         </h2>
-                        <p className="text-xs text-stone-600">
-                          {tr(
-                            'Browse school library books, track borrowed copies, and open titles in the reading room.',
-                            'पुस्तकालय की किताबें देखें, उधार पुस्तकें ट्रैक करें और रीडर में पढ़ें।',
-                          )}
-                        </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2.5 flex-wrap shrink-0">
@@ -1400,13 +1394,8 @@ export function FamilyDashboard() {
                       </span>
                       <div className="min-w-0">
                         <h2 className="text-sm font-black text-foreground tracking-tight truncate">
-                          {tr('Learning Feed', 'अध्ययन वीडियो व नोट्स')}
+                          {tr('E-Content', 'ई-सामग्री')}
                         </h2>
-                        <p className="text-[11px] text-muted-foreground truncate">
-                          {isParent
-                            ? tr('Monitor videos, blogs, and notes your child has watched or read.', 'बच्चे द्वारा देखे गए वीडियो, लेख व नोट्स की प्रगति देखें।')
-                            : tr('Stream tagged YouTube lessons, uploaded videos, blogs, and PDF notes.', 'विषयवार वीडियो, ब्लॉग और नोट्स देखें व पढ़ें।')}
-                        </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3 flex-wrap">
