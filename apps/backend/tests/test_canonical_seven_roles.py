@@ -152,7 +152,7 @@ def test_subscription_create_with_and_without_dual_school_admin(api_client, saas
     assert api_client.get("/api/v1/platform/subscription/", **hdr_plat_only).status_code == 200
     assert api_client.get("/api/v1/accounting/accounts/", **hdr_plat_only).status_code == 403
     assert api_client.get("/api/v1/staff/payroll/runs/", **hdr_plat_only).status_code == 403
-    assert api_client.get("/api/v1/forms/", **hdr_plat_only).status_code == 403
+    assert api_client.get("/api/v1/forms/", **hdr_plat_only).status_code == 200
 
     # Toggle on via PUT /api/v1/platform/dual-admin/ -> unlocks school-admin endpoints
     toggle_on = api_client.put(

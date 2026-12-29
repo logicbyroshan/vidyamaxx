@@ -9,10 +9,21 @@ Covers:
 5. Canteen & Meal Menu (`CanteenMenuItem`)
 """
 
+import secrets
+import string
 from decimal import Decimal
 from django.db import models
 from django.utils import timezone
 from common.models import TenantScopedModel
+
+
+def generate_google_meet_link() -> str:
+    """Generate a Google Meet-style room URL (https://meet.google.com/xxx-xxxx-xxx)."""
+    alphabet = string.ascii_lowercase
+    p1 = "".join(secrets.choice(alphabet) for _ in range(3))
+    p2 = "".join(secrets.choice(alphabet) for _ in range(4))
+    p3 = "".join(secrets.choice(alphabet) for _ in range(3))
+    return f"https://meet.google.com/{p1}-{p2}-{p3}"
 
 
 class CelebrationWishTemplate(TenantScopedModel):
@@ -84,6 +95,16 @@ class PTMSession(TenantScopedModel):
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
 
+    class MeetingMode(models.TextChoices):
+        IN_PERSON = "in_person", "In-Person"
+        GOOGLE_MEET = "google_meet", "Google Meet"
+        HYBRID = "hybrid", "Hybrid"
+
+    class LiveStatus(models.TextChoices):
+        SCHEDULED = "scheduled", "Scheduled"
+        LIVE = "live", "Live"
+        ENDED = "ended", "Ended"
+
     title = models.CharField(max_length=160)
     ptm_date = models.DateField(db_index=True)
     start_time = models.CharField(max_length=20, default="09:00 AM")
@@ -92,7 +113,25 @@ class PTMSession(TenantScopedModel):
     venue = models.CharField(max_length=120, default="School Auditorium")
     classes_label = models.CharField(max_length=120, default="All Classes")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.UPCOMING, db_index=True)
+    meeting_mode = models.CharField(
+        max_length=20,
+        choices=MeetingMode.choices,
+        default=MeetingMode.GOOGLE_MEET,
+        db_index=True,
+    )
+    meeting_link = models.CharField(max_length=255, blank=True, default="")
+    live_status = models.CharField(
+        max_length=20,
+        choices=LiveStatus.choices,
+        default=LiveStatus.SCHEDULED,
+        db_index=True,
+    )
     notes = models.TextField(blank=True, default="")
+
+    def save(self, *args, **kwargs):
+        if self.meeting_mode in (self.MeetingMode.GOOGLE_MEET, self.MeetingMode.HYBRID) and not self.meeting_link.strip():
+            self.meeting_link = generate_google_meet_link()
+        super().save(*args, **kwargs)
 
     class Meta:
         db_table = "campus_life_ptm_session"
@@ -115,8 +154,30 @@ class PTMAppointment(TenantScopedModel):
     teacher_name = models.CharField(max_length=150)
     slot_time = models.CharField(max_length=25, default="09:15 AM")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.BOOKED, db_index=True)
+    meeting_mode = models.CharField(
+        max_length=20,
+        choices=PTMSession.MeetingMode.choices,
+        default=PTMSession.MeetingMode.GOOGLE_MEET,
+        db_index=True,
+    )
+    meeting_link = models.CharField(max_length=255, blank=True, default="")
+    live_status = models.CharField(
+        max_length=20,
+        choices=PTMSession.LiveStatus.choices,
+        default=PTMSession.LiveStatus.SCHEDULED,
+        db_index=True,
+    )
     teacher_remarks = models.TextField(blank=True, default="")
     follow_up_action = models.CharField(max_length=255, blank=True, default="")
+
+    def save(self, *args, **kwargs):
+        if (
+            self.meeting_mode in (PTMSession.MeetingMode.GOOGLE_MEET, PTMSession.MeetingMode.HYBRID)
+            and not self.meeting_link.strip()
+        ):
+            session_link = self.session.meeting_link.strip() if self.session_id and self.session.meeting_link else ""
+            self.meeting_link = session_link or generate_google_meet_link()
+        super().save(*args, **kwargs)
 
     class Meta:
         db_table = "campus_life_ptm_appointment"

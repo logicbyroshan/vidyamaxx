@@ -12,10 +12,16 @@ import {
 import {
   Building2,
   Check,
+  CheckCircle2,
+  CircleDashed,
   Edit2,
   FileSpreadsheet,
+  GitBranch,
+  Globe,
   Landmark,
+  Mail,
   MapPin,
+  Phone,
   ShieldCheck,
   Upload,
   X,
@@ -71,6 +77,21 @@ interface ProfileFormState {
   state: string;
   pincode: string;
   customLogoUrl: string;
+  email: string;
+  phone: string;
+  website: string;
+  address: string;
+}
+
+interface BranchSummaryRow {
+  id: string;
+  code: string;
+  name: string;
+  city: string;
+  board: string;
+  principal_name: string;
+  is_primary: boolean;
+  status: string;
 }
 
 function SchoolProfilePage() {
@@ -78,6 +99,15 @@ function SchoolProfilePage() {
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const [contactSnapshot, setContactSnapshot] = React.useState({
+    email: '',
+    phone: '',
+    website: '',
+    address: '',
+  });
+  const [branches, setBranches] = React.useState<BranchSummaryRow[]>([]);
+  const [branchesUnavailable, setBranchesUnavailable] = React.useState(false);
 
   const buildSnapshot = React.useCallback(
     (): ProfileFormState => ({
@@ -96,8 +126,12 @@ function SchoolProfilePage() {
       state: schoolProfile.state || '',
       pincode: schoolProfile.pincode || '',
       customLogoUrl: schoolProfile.customLogoUrl || '',
+      email: contactSnapshot.email,
+      phone: contactSnapshot.phone,
+      website: contactSnapshot.website,
+      address: contactSnapshot.address,
     }),
-    [schoolProfile],
+    [schoolProfile, contactSnapshot],
   );
 
   const [isEditing, setIsEditing] = React.useState(false);
@@ -108,10 +142,11 @@ function SchoolProfilePage() {
     document.title = (isHindi ? 'स्कूल प्रोफाइल' : 'School Profile') + ' – AdarshFlow';
   }, [isHindi]);
 
-  // Sync live record from backend on mount
+  // Sync live record, contact metadata, and branches from backend on mount
   React.useEffect(() => {
     if (authStatus !== 'authenticated' || !getAuthToken()) return;
     let cancelled = false;
+
     apiClient
       .get('/schools/current/')
       .then((res) => {
@@ -138,6 +173,36 @@ function SchoolProfilePage() {
         });
       })
       .catch(() => {});
+
+    apiClient
+      .get('/schools/profile/contact/')
+      .then((res) => {
+        if (cancelled) return;
+        const c = res.data?.contact ?? res.data?.data ?? {};
+        setContactSnapshot({
+          email: c.email || '',
+          phone: c.phone || '',
+          website: c.website || '',
+          address: c.address || '',
+        });
+      })
+      .catch(() => {});
+
+    apiClient
+      .get('/schools/branches/')
+      .then((res) => {
+        if (cancelled) return;
+        const rows = Array.isArray(res.data?.results) ? (res.data.results as BranchSummaryRow[]) : [];
+        setBranches(rows);
+        setBranchesUnavailable(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBranches([]);
+          setBranchesUnavailable(true);
+        }
+      });
+
     return () => {
       cancelled = true;
     };
@@ -229,24 +294,40 @@ function SchoolProfilePage() {
     }
     setIsSaving(true);
     try {
-      const res = await apiClient.patch('/schools/current/', {
-        name: cleanedName,
-        short_code: formData.shortCode.trim(),
-        tagline: formData.tagline.trim(),
-        board_affiliation: formData.boardAffiliation,
-        affiliation_number: formData.affiliation.trim() || null,
-        udise_code: formData.udiseCode.trim(),
-        board_school_code: formData.boardSchoolCode.trim(),
-        medium_of_instruction: formData.mediumOfInstruction,
-        academic_level: formData.academicLevel,
-        established_year: formData.establishedYear.trim(),
-        principal_name: formData.principalName.trim(),
-        city: formData.city.trim(),
-        state: formData.state.trim(),
-        pincode: formData.pincode.trim(),
-        custom_logo_url: formData.customLogoUrl.trim(),
+      const [schoolRes, contactRes] = await Promise.all([
+        apiClient.patch('/schools/current/', {
+          name: cleanedName,
+          short_code: formData.shortCode.trim(),
+          tagline: formData.tagline.trim(),
+          board_affiliation: formData.boardAffiliation,
+          affiliation_number: formData.affiliation.trim() || null,
+          udise_code: formData.udiseCode.trim(),
+          board_school_code: formData.boardSchoolCode.trim(),
+          medium_of_instruction: formData.mediumOfInstruction,
+          academic_level: formData.academicLevel,
+          established_year: formData.establishedYear.trim(),
+          principal_name: formData.principalName.trim(),
+          city: formData.city.trim(),
+          state: formData.state.trim(),
+          pincode: formData.pincode.trim(),
+          custom_logo_url: formData.customLogoUrl.trim(),
+        }),
+        apiClient.patch('/schools/profile/contact/', {
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          website: formData.website.trim(),
+          address: formData.address.trim(),
+        }),
+      ]);
+
+      const sc = schoolRes.data?.school ?? {};
+      const c = contactRes.data?.contact ?? {};
+      setContactSnapshot({
+        email: c.email ?? formData.email.trim(),
+        phone: c.phone ?? formData.phone.trim(),
+        website: c.website ?? formData.website.trim(),
+        address: c.address ?? formData.address.trim(),
       });
-      const sc = res.data?.school ?? {};
       updateSchoolProfile({
         name: sc.name || cleanedName,
         shortCode: sc.short_code ?? formData.shortCode.trim(),
@@ -270,8 +351,8 @@ function SchoolProfilePage() {
         type: 'success',
         title: isHindi ? 'स्कूल प्रोफाइल सहेजा गया' : 'School Profile Saved',
         description: isHindi
-          ? 'लोगो, बोर्ड और UDISE+ कोड अपडेट कर दिए गए हैं।'
-          : 'Institution logo, board selection, and statutory codes synced.',
+          ? 'लोगो, बोर्ड, संपर्क और UDISE+ कोड अपडेट कर दिए गए हैं।'
+          : 'Institution profile, contact presence, and statutory codes synced.',
       });
     } catch (err) {
       addNotification({
@@ -283,6 +364,21 @@ function SchoolProfilePage() {
       setIsSaving(false);
     }
   };
+
+  const verificationChecks = [
+    { key: 'logo', label: isHindi ? 'लोगो' : 'Logo', ok: Boolean(formData.customLogoUrl.trim()) },
+    { key: 'board', label: isHindi ? 'बोर्ड' : 'Board', ok: Boolean(formData.boardAffiliation.trim()) },
+    { key: 'udise', label: 'UDISE+', ok: /^\d{11}$/.test(formData.udiseCode.trim()) },
+    { key: 'principal', label: isHindi ? 'प्रधानाचार्य' : 'Principal', ok: Boolean(formData.principalName.trim()) },
+    {
+      key: 'address',
+      label: isHindi ? 'पता' : 'Address',
+      ok: Boolean(formData.city.trim() && formData.state.trim() && /^\d{6}$/.test(formData.pincode.trim())),
+    },
+    { key: 'branches', label: isHindi ? 'शाखाएँ' : 'Branches', ok: branches.length > 0 },
+  ];
+  const verifiedCount = verificationChecks.filter((c) => c.ok).length;
+  const completenessPct = Math.round((verifiedCount / verificationChecks.length) * 100);
 
   const isMpBoard = formData.boardAffiliation === 'MPBSE';
   const isCbse = formData.boardAffiliation === 'CBSE';
@@ -380,7 +476,89 @@ function SchoolProfilePage() {
         </div>
       </VFPageToolbar>
 
-      <form onSubmit={handleSave} className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2">
+      <form onSubmit={handleSave} className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2">
+        {/* Institutional Banner & Verification Strip */}
+        <VFCard className="bg-slate-50 border-border/90" bodyClassName="p-2.5 space-y-2.5">
+          <div className="bg-white rounded-[4px] border border-border/70 p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-14 w-14 rounded-[6px] border border-border bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                {formData.customLogoUrl ? (
+                  <img
+                    src={formData.customLogoUrl}
+                    alt={formData.name || 'School Crest'}
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <Building2 className="h-7 w-7 text-primary/70" />
+                )}
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base font-black text-foreground tracking-tight truncate">
+                    {formData.name || (isHindi ? 'संस्थान का नाम' : 'Institution Name')}
+                  </h2>
+                  {formData.shortCode && (
+                    <VFBadge variant="outline" className="font-mono text-[10px]">
+                      {formData.shortCode}
+                    </VFBadge>
+                  )}
+                  <VFBadge variant="default" className="font-mono text-[10px]">
+                    {formData.boardAffiliation}
+                  </VFBadge>
+                  {formData.udiseCode && (
+                    <VFBadge variant="success" className="font-mono text-[10px]">
+                      UDISE: {formData.udiseCode}
+                    </VFBadge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground truncate">
+                  {formData.tagline ||
+                    (formData.city || formData.state
+                      ? `${[formData.city, formData.state].filter(Boolean).join(', ')} • ${formData.academicLevel}`
+                      : formData.academicLevel)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:items-end gap-1 shrink-0">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-semibold text-muted-foreground">
+                  {isHindi ? 'प्रोफाइल पूर्णता' : 'Profile Completeness'}
+                </span>
+                <span className="font-mono font-bold text-foreground">
+                  {verifiedCount}/{verificationChecks.length} ({completenessPct}%)
+                </span>
+              </div>
+              <div className="w-48 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                <div
+                  className="h-full bg-emerald-600 transition-all duration-300"
+                  style={{ width: `${completenessPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {verificationChecks.map((chk) => (
+              <div
+                key={chk.key}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border text-[11px] font-medium ${
+                  chk.ok
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-border bg-white text-muted-foreground'
+                }`}
+              >
+                {chk.ok ? (
+                  <CheckCircle2 className="h-3 w-3 text-emerald-600 shrink-0" />
+                ) : (
+                  <CircleDashed className="h-3 w-3 shrink-0" />
+                )}
+                <span>{chk.label}</span>
+              </div>
+            ))}
+          </div>
+        </VFCard>
+
         {/* Card 1: School Logo & Core Identity */}
         <VFCard
           title={
@@ -569,13 +747,13 @@ function SchoolProfilePage() {
           </div>
         </VFCard>
 
-        {/* Card 3: Campus Address & Logo URL */}
+        {/* Card 3: Contact, Digital Presence & Campus Address */}
         <VFCard
           title={
             <div className="flex items-center gap-2">
               <MapPin className="h-4 w-4 text-blue-700" />
               <span className="font-bold text-foreground">
-                {isHindi ? 'पता एवं स्थान विवरण' : 'Campus Address & Location'}
+                {isHindi ? 'संपर्क, डिजिटल उपस्थिति एवं पता' : 'Contact, Digital Presence & Address'}
               </span>
             </div>
           }
@@ -583,6 +761,47 @@ function SchoolProfilePage() {
           bodyClassName="p-2"
         >
           <div className="bg-white rounded-[4px] border border-border/70 p-2.5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2">
+            <VFInput
+              label={isHindi ? 'आधिकारिक ईमेल' : 'Official Email'}
+              type="email"
+              disabled={!isEditing}
+              value={formData.email}
+              onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+              placeholder="info@school.edu.in"
+              leftIcon={<Mail className="h-3.5 w-3.5 text-muted-foreground" />}
+            />
+            <VFInput
+              label={isHindi ? 'फ़ोन / हेल्पलाइन' : 'Phone / Helpline'}
+              disabled={!isEditing}
+              value={formData.phone}
+              onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
+              placeholder="+91 755 240 1122"
+              leftIcon={<Phone className="h-3.5 w-3.5 text-muted-foreground" />}
+            />
+            <VFInput
+              label={isHindi ? 'वेबसाइट' : 'Website'}
+              disabled={!isEditing}
+              value={formData.website}
+              onChange={(e) => setFormData((prev) => ({ ...prev, website: e.target.value }))}
+              placeholder="https://school.edu.in"
+              leftIcon={<Globe className="h-3.5 w-3.5 text-muted-foreground" />}
+            />
+            <VFInput
+              label={isHindi ? 'लोगो URL (वैकल्पिक)' : 'Logo URL (Optional)'}
+              disabled={!isEditing}
+              value={formData.customLogoUrl.startsWith('data:') ? '' : formData.customLogoUrl}
+              onChange={(e) => setFormData((prev) => ({ ...prev, customLogoUrl: e.target.value }))}
+              placeholder="https://..."
+            />
+            <div className="md:col-span-2 lg:col-span-4">
+              <VFInput
+                label={isHindi ? 'पूर्ण पता (सड़क / क्षेत्र)' : 'Full Street Address'}
+                disabled={!isEditing}
+                value={formData.address}
+                onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
+                placeholder="e.g. Plot 14, Arera Colony, Sector E-4"
+              />
+            </div>
             <VFInput
               label={isHindi ? 'शहर / जिला' : 'City / District'}
               disabled={!isEditing}
@@ -614,13 +833,75 @@ function SchoolProfilePage() {
               placeholder="e.g. 462001"
               className="font-mono"
             />
-            <VFInput
-              label={isHindi ? 'लोगो URL (वैकल्पिक)' : 'Logo URL (Optional)'}
-              disabled={!isEditing}
-              value={formData.customLogoUrl.startsWith('data:') ? '' : formData.customLogoUrl}
-              onChange={(e) => setFormData((prev) => ({ ...prev, customLogoUrl: e.target.value }))}
-              placeholder="https://..."
-            />
+          </div>
+        </VFCard>
+
+        {/* Card 4: Campus Branches Summary Table */}
+        <VFCard
+          title={
+            <div className="flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-indigo-700" />
+              <span className="font-bold text-foreground">
+                {isHindi ? 'कैंपस शाखाएँ' : 'Campus Branches'}
+              </span>
+              <VFBadge variant="outline" className="font-mono text-[10px]">
+                {branches.length}
+              </VFBadge>
+            </div>
+          }
+          className="bg-slate-50 border-border/90"
+          bodyClassName="p-2"
+        >
+          <div className="bg-white rounded-[4px] border border-border/70 overflow-x-auto">
+            {branchesUnavailable ? (
+              <div className="p-4 text-xs text-muted-foreground text-center">
+                {isHindi
+                  ? 'शाखा सूची वर्तमान भूमिका के लिए उपलब्ध नहीं है।'
+                  : 'Branch directory is not available for the current role.'}
+              </div>
+            ) : branches.length === 0 ? (
+              <div className="p-4 text-xs text-muted-foreground text-center">
+                {isHindi ? 'कोई कैंपस शाखा पंजीकृत नहीं है।' : 'No campus branches configured yet.'}
+              </div>
+            ) : (
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">{isHindi ? 'कोड' : 'Code'}</th>
+                    <th className="px-3 py-2 font-semibold">{isHindi ? 'शाखा का नाम' : 'Branch Name'}</th>
+                    <th className="px-3 py-2 font-semibold">{isHindi ? 'शहर' : 'City'}</th>
+                    <th className="px-3 py-2 font-semibold">{isHindi ? 'बोर्ड' : 'Board'}</th>
+                    <th className="px-3 py-2 font-semibold">{isHindi ? 'प्रधानाचार्य' : 'Principal'}</th>
+                    <th className="px-3 py-2 font-semibold text-right">{isHindi ? 'स्थिति' : 'Status'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {branches.map((b) => (
+                    <tr key={b.id} className="hover:bg-slate-50/60">
+                      <td className="px-3 py-2 font-mono font-semibold text-foreground">{b.code}</td>
+                      <td className="px-3 py-2 font-medium text-foreground">
+                        <div className="flex items-center gap-1.5">
+                          <span>{b.name}</span>
+                          {b.is_primary && (
+                            <VFBadge variant="default" className="text-[10px]">
+                              {isHindi ? 'मुख्य' : 'Primary'}
+                            </VFBadge>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 text-muted-foreground">{b.city || '—'}</td>
+                      <td className="px-3 py-2 font-mono text-muted-foreground">{b.board || '—'}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{b.principal_name || '—'}</td>
+                      <td className="px-3 py-2 text-right">
+                        <VFBadge variant={b.status === 'ACTIVE' ? 'success' : 'outline'} className="text-[10px]">
+                          {b.status}
+                        </VFBadge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </VFCard>
       </form>

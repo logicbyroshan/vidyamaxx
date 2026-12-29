@@ -259,7 +259,7 @@ function StatisticsPage() {
           : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4';
 
   return (
-    <VFPageContainer className="overflow-hidden gap-2 space-y-0">
+    <VFPageContainer className="h-full flex flex-col overflow-hidden gap-2 space-y-0">
       {/* Unified Header Toolbar (matches Students & workspace conventions) */}
       <VFPageToolbar className="shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -312,53 +312,57 @@ function StatisticsPage() {
         </div>
       </VFPageToolbar>
 
-      {/* Single Scrollable Content Owner */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2">
+      {/* Single Full-Height Content Owner */}
+      <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar">
         {isLoading ? (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+          <div className="flex-1 min-h-0 flex flex-col gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 shrink-0">
               {[0, 1, 2, 3].map((idx) => (
                 <VFStatCard key={idx} value="—" isLoading />
               ))}
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
-              <div className="lg:col-span-7 h-64 rounded-[4px] border border-border bg-white animate-pulse" />
-              <div className="lg:col-span-5 h-64 rounded-[4px] border border-border bg-white animate-pulse" />
+            <div className="flex-1 min-h-[260px] grid grid-cols-1 lg:grid-cols-12 gap-2">
+              <div className="lg:col-span-7 h-full min-h-[260px] rounded-[4px] border border-border bg-white animate-pulse" />
+              <div className="lg:col-span-5 h-full min-h-[260px] rounded-[4px] border border-border bg-white animate-pulse" />
             </div>
-          </>
+          </div>
         ) : loadError ? (
-          <VFEmptyState
-            icon={<AlertCircle className="h-5 w-5 text-rose-600" />}
-            title={isHindi ? 'आँकड़े लोड नहीं हो सके' : 'Failed to Load Statistics'}
-            description={loadError}
-            primaryAction={{
-              label: isHindi ? 'पुनः प्रयास करें' : 'Retry',
-              onClick: handleRefresh,
-            }}
-          />
+          <div className="flex-1 min-h-0 flex items-center justify-center">
+            <VFEmptyState
+              icon={<AlertCircle className="h-5 w-5 text-rose-600" />}
+              title={isHindi ? 'आँकड़े लोड नहीं हो सके' : 'Failed to Load Statistics'}
+              description={loadError}
+              primaryAction={{
+                label: isHindi ? 'पुनः प्रयास करें' : 'Retry',
+                onClick: handleRefresh,
+              }}
+            />
+          </div>
         ) : !hasAnyLicensedData ? (
-          <VFEmptyState
-            icon={<BarChart3 className="h-5 w-5 text-muted-foreground" />}
-            title={
-              isHindi
-                ? 'इस स्कूल के लिए कोई आँकड़े मॉड्यूल सक्रिय नहीं है'
-                : 'No Analytics Modules Enabled'
-            }
-            description={
-              isHindi
-                ? 'आपके संस्थान की वर्तमान योजना में इस पृष्ठ के लिए कोई लाइसेंस प्राप्त डेटा मॉड्यूल शामिल नहीं है।'
-                : 'Your school does not currently have any licensed data modules enabled for this statistics overview.'
-            }
-            primaryAction={{
-              label: isHindi ? 'पुनः जाँचें' : 'Refresh',
-              onClick: handleRefresh,
-            }}
-          />
+          <div className="flex-1 min-h-0 flex items-center justify-center">
+            <VFEmptyState
+              icon={<BarChart3 className="h-5 w-5 text-muted-foreground" />}
+              title={
+                isHindi
+                  ? 'इस स्कूल के लिए कोई आँकड़े मॉड्यूल सक्रिय नहीं है'
+                  : 'No Analytics Modules Enabled'
+              }
+              description={
+                isHindi
+                  ? 'आपके संस्थान की वर्तमान योजना में इस पृष्ठ के लिए कोई लाइसेंस प्राप्त डेटा मॉड्यूल शामिल नहीं है।'
+                  : 'Your school does not currently have any licensed data modules enabled for this statistics overview.'
+              }
+              primaryAction={{
+                label: isHindi ? 'पुनः जाँचें' : 'Refresh',
+                onClick: handleRefresh,
+              }}
+            />
+          </div>
         ) : (
-          <>
+          <div className="flex-1 min-h-0 flex flex-col gap-2">
             {/* 1. Unique Cross-Module Institutional Ratio KPIs (shown on Trends tab) */}
             {statsTab === 'trends' && kpiCardsCount > 0 && (
-              <div className={`grid ${kpiGridColsClass} gap-2`}>
+              <div className={`grid ${kpiGridColsClass} gap-2 shrink-0`}>
                 {studentsSummary?.avg_per_section !== undefined ? (
                   <Link to="/students" className="block group focus:outline-none">
                     <VFStatCard
@@ -425,9 +429,9 @@ function StatisticsPage() {
 
             {/* 2. Trends Tab: Split Area (Attendance %) + Bar (Intake Pupils) Recharts */}
             {statsTab === 'trends' && monthlyTrends !== undefined && (
-              <div className="space-y-2">
+              <div className="flex-1 min-h-0 flex flex-col gap-2">
                 {monthlyTrends.length === 0 ? (
-                  <VFCard className="bg-slate-50 border-border/90" bodyClassName="p-2">
+                  <VFCard className="flex-1 bg-slate-50 border-border/90 flex flex-col" bodyClassName="p-2 flex-1 flex items-center justify-center">
                     <VFEmptyState
                       compact
                       icon={<TrendingUp className="h-4 w-4" />}
@@ -445,7 +449,7 @@ function StatisticsPage() {
                   </VFCard>
                 ) : (
                   <>
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
+                    <div className="flex-1 min-h-[240px] grid grid-cols-1 lg:grid-cols-12 gap-2">
                       <VFCard
                         title={
                           <div className="flex items-center gap-2">
@@ -467,14 +471,14 @@ function StatisticsPage() {
                             </VFButton>
                           </Link>
                         }
-                        className="lg:col-span-7 bg-slate-50 border-border/90 flex flex-col"
-                        bodyClassName="p-2 flex-1 flex flex-col justify-between space-y-2"
+                        className="lg:col-span-7 h-full bg-slate-50 border-border/90 flex flex-col"
+                        bodyClassName="p-2 flex-1 min-h-0 flex flex-col gap-2"
                       >
-                        <div className="bg-white rounded-[4px] border border-border/60 p-2">
+                        <div className="flex-1 min-h-[220px] bg-white rounded-[4px] border border-border/60 p-2 flex flex-col">
                           <VFAreaChart
                             data={monthlyTrends}
                             xKey="month"
-                            height={220}
+                            className="flex-1 !h-full min-h-[210px]"
                             dataKeys={[
                               {
                                 key: 'attendance',
@@ -507,14 +511,15 @@ function StatisticsPage() {
                             </VFButton>
                           </Link>
                         }
-                        className="lg:col-span-5 bg-slate-50 border-border/90 flex flex-col"
-                        bodyClassName="p-2 flex-1 flex flex-col justify-between space-y-2"
+                        className="lg:col-span-5 h-full bg-slate-50 border-border/90 flex flex-col"
+                        bodyClassName="p-2 flex-1 min-h-0 flex flex-col gap-2"
                       >
-                        <div className="bg-white rounded-[4px] border border-border/60 p-2">
+                        <div className="flex-1 min-h-[220px] bg-white rounded-[4px] border border-border/60 p-2 flex flex-col">
                           <VFBarChart
                             data={monthlyTrends}
                             xKey="month"
-                            height={220}
+                            height="100%"
+                            className="flex-1 min-h-[210px]"
                             dataKeys={[
                               {
                                 key: 'intake',
@@ -527,7 +532,7 @@ function StatisticsPage() {
                       </VFCard>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs shrink-0">
                       <div className="p-2 rounded-[4px] bg-white border border-border/80 flex items-center justify-between">
                         <span className="text-[11px] text-muted-foreground font-semibold">
                           {isHindi ? 'पीक इंटेक' : 'Peak Intake'}
@@ -560,8 +565,8 @@ function StatisticsPage() {
 
             {/* 3. Demographics Tab: Side-by-side Wing Donut + Gender Split + Academics Ring */}
             {statsTab === 'demographics' && (hasVisuals || studentsSummary !== undefined || academicsSummary !== undefined) && (
-              <div className="space-y-2">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
+              <div className="flex-1 min-h-0 flex flex-col gap-2">
+                <div className="flex-1 min-h-[240px] grid grid-cols-1 lg:grid-cols-12 gap-2">
                   {wingBreakdown !== undefined && (
                     <VFCard
                       title={
@@ -584,8 +589,8 @@ function StatisticsPage() {
                           </VFButton>
                         </Link>
                       }
-                      className={`${studentsSummary !== undefined ? 'lg:col-span-7' : 'lg:col-span-12'} bg-slate-50 border-border/90 flex flex-col`}
-                      bodyClassName="p-2 flex-1 flex flex-col justify-center"
+                      className={`${studentsSummary !== undefined ? 'lg:col-span-7' : 'lg:col-span-12'} h-full bg-slate-50 border-border/90 flex flex-col`}
+                      bodyClassName="p-2 flex-1 min-h-0 flex flex-col justify-center"
                     >
                       {wingBreakdown.length === 0 ? (
                         <VFEmptyState
@@ -672,8 +677,8 @@ function StatisticsPage() {
                           </VFButton>
                         </Link>
                       }
-                      className={`${wingBreakdown !== undefined ? 'lg:col-span-5' : 'lg:col-span-12'} bg-slate-50 border-border/90 flex flex-col`}
-                      bodyClassName="p-2 flex-1 flex flex-col justify-between space-y-2"
+                      className={`${wingBreakdown !== undefined ? 'lg:col-span-5' : 'lg:col-span-12'} h-full bg-slate-50 border-border/90 flex flex-col`}
+                      bodyClassName="p-2 flex-1 min-h-0 flex flex-col justify-between space-y-2"
                     >
                       <div className="grid grid-cols-[132px_1fr] gap-2 items-center bg-white rounded-[4px] border border-border/60 p-2">
                         <VFPieChart
@@ -817,7 +822,7 @@ function StatisticsPage() {
 
             {/* 4. Performance Tab: Funnel Bar Chart + Realization Donut + Exam Progress Rings */}
             {hasDomainCards && statsTab === 'performance' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+              <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
                 {/* Admissions & Intake Funnel */}
                 {admissionsSummary !== undefined && (
                   <VFCard
@@ -841,12 +846,13 @@ function StatisticsPage() {
                         </VFButton>
                       </Link>
                     }
-                    className="bg-slate-50 border-border/90 flex flex-col"
-                    bodyClassName="p-2 flex-1 flex flex-col justify-between space-y-2"
+                    className="h-full bg-slate-50 border-border/90 flex flex-col"
+                    bodyClassName="p-2 flex-1 min-h-0 flex flex-col justify-between space-y-2"
                   >
-                    <div className="bg-white rounded-[4px] border border-border/60 p-2">
+                    <div className="flex-1 min-h-[160px] bg-white rounded-[4px] border border-border/60 p-2 flex flex-col">
                       <VFBarChart
-                        height={150}
+                        height="100%"
+                        className="flex-1 min-h-[150px]"
                         xKey="stage"
                         data={[
                           {
@@ -1055,7 +1061,7 @@ function StatisticsPage() {
                 )}
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
     </VFPageContainer>

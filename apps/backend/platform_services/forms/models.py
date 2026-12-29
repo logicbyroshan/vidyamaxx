@@ -24,6 +24,19 @@ class SurveyCampaign(TenantScopedModel):
         ordering = ["-created_at"]
 
 
+class SurveyVote(TenantScopedModel):
+    survey = models.ForeignKey(SurveyCampaign, on_delete=models.CASCADE, related_name="votes")
+    voter = models.ForeignKey("core_users.Membership", on_delete=models.CASCADE, related_name="survey_votes")
+    rating = models.PositiveSmallIntegerField(default=5)
+    comment = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "forms_survey_vote"
+        constraints = [
+            models.UniqueConstraint(fields=["survey", "voter"], name="unique_survey_voter")
+        ]
+
+
 class FamilyForm(TenantScopedModel):
     title = models.CharField(max_length=180)
     audience = models.CharField(max_length=10)

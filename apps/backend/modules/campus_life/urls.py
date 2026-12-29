@@ -11,8 +11,10 @@ from .views import (
     LostFoundListCreateView,
     PTMAppointmentDetailView,
     PTMAppointmentListCreateView,
+    PTMAppointmentLiveView,
     PTMSessionDetailView,
     PTMSessionListCreateView,
+    PTMSessionLiveView,
     SendCelebrationWishView,
     UpcomingCelebrationsView,
 )
@@ -28,8 +30,10 @@ urlpatterns = [
     # 2. PTM Scheduler
     path("ptm/sessions/", PTMSessionListCreateView.as_view(), name="cl-ptm-sessions"),
     path("ptm/sessions/<uuid:pk>/", PTMSessionDetailView.as_view(), name="cl-ptm-session-detail"),
+    path("ptm/sessions/<uuid:pk>/live/", PTMSessionLiveView.as_view(), name="cl-ptm-session-live"),
     path("ptm/appointments/", PTMAppointmentListCreateView.as_view(), name="cl-ptm-appointments"),
     path("ptm/appointments/<uuid:pk>/", PTMAppointmentDetailView.as_view(), name="cl-ptm-appointment-detail"),
+    path("ptm/appointments/<uuid:pk>/live/", PTMAppointmentLiveView.as_view(), name="cl-ptm-appointment-live"),
 
     # 3. Lost & Found Desk
     path("lost-found/", LostFoundListCreateView.as_view(), name="cl-lost-found"),

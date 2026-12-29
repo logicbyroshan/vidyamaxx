@@ -38,12 +38,17 @@ import {
   ShieldCheck,
   ArrowLeft,
   ArrowRight,
+  Settings2,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { AcademicsParityPanel } from '../components/academics/AcademicsParityPanel';
+import {
+  ClassConfigurationsView,
+  SubjectTeacherMatrixView,
+} from '../components/academics/AcademicsConfigAndMatrixPanel';
 
 export const Route = createFileRoute('/academics')({
   component: AcademicsPage,
@@ -313,7 +318,16 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   ]);
 
   // Keep selectedClassId inside classOptions
-  const [directoryTab, setDirectoryTab] = React.useState<'classes' | 'masters' | 'optional'>('classes');
+  const [directoryTab, setDirectoryTab] = React.useState<
+    'classes' | 'class-configs' | 'subject-matrix' | 'masters' | 'optional'
+  >('classes');
+  const liveStaffQuery = useQuery({
+    queryKey: ['staff', 'all-for-academics'],
+    queryFn: async () =>
+      extractApiList<{ id: string; employee_code: string; full_name: string }>(
+        await apiClient.get(API_ENDPOINTS.STAFF.LIST, { params: { page_size: 100 } }),
+      ),
+  });
   React.useEffect(() => {
     if (classOptions.length === 0) return;
     if (!classOptions.some((o) => o.value === selectedClassId)) {
@@ -594,7 +608,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
       weeklyPeriods: 5,
       theoryMarks: 80,
       internalMarks: 20,
-      teacherInCharge: currentClassProfile.classMentor || 'Dr. Rajesh Sharma',
+      teacherInCharge: currentClassProfile.classMentor || '',
       syllabusChapters: 12,
     });
     setIsSubjectDrawerOpen(true);
@@ -1236,11 +1250,17 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               <VFTabs
                 variant="pills"
                 activeTabId={directoryTab}
-                onTabChange={(id) => setDirectoryTab(id as 'classes' | 'masters' | 'optional')}
+                onTabChange={(id) =>
+                  setDirectoryTab(
+                    id as 'classes' | 'class-configs' | 'subject-matrix' | 'masters' | 'optional',
+                  )
+                }
                 items={[
                   { id: 'classes', label: isHindi ? 'कक्षाएँ' : 'Classes', icon: <BookOpen className="h-3.5 w-3.5" /> },
                   ...(!isTeacher
                     ? [
+                        { id: 'class-configs', label: isHindi ? 'कक्षा कॉन्फ़िगरेशन' : 'Class Configurations', icon: <Settings2 className="h-3.5 w-3.5" /> },
+                        { id: 'subject-matrix', label: isHindi ? 'विषय व शिक्षक मैट्रिक्स' : 'Subject & Teacher Matrix', icon: <Users className="h-3.5 w-3.5" /> },
                         { id: 'masters', label: isHindi ? 'मास्टर्स व रोल नंबर' : 'Masters & Roll Nos', icon: <Grid className="h-3.5 w-3.5" /> },
                         { id: 'optional', label: isHindi ? 'वैकल्पिक विषय' : 'Optional Subjects', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
                       ]
@@ -1287,7 +1307,11 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             )}
           </VFPageToolbar>
 
-          {directoryTab === 'masters' && !isTeacher ? (
+          {directoryTab === 'class-configs' && !isTeacher ? (
+            <ClassConfigurationsView />
+          ) : directoryTab === 'subject-matrix' && !isTeacher ? (
+            <SubjectTeacherMatrixView />
+          ) : directoryTab === 'masters' && !isTeacher ? (
             <AcademicsParityPanel mode="masters" />
           ) : directoryTab === 'optional' && !isTeacher ? (
             <AcademicsParityPanel mode="optional" />
@@ -2080,12 +2104,22 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                 ]}
                 className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
               />
-              <VFInput
-                label={isHindi ? 'मेंटर' : 'Mentor'}
-                placeholder="e.g. Dr. Rajesh Sharma"
+              <VFSelect
+                label={isHindi ? 'मेंटर' : 'Teacher In Charge'}
                 value={subjectForm.teacherInCharge}
-                onChange={(e) => setSubjectForm({ ...subjectForm, teacherInCharge: e.target.value })}
-                className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
+                onChange={(e) => setSubjectForm({ ...subjectForm, teacherInCharge: String(e.target.value) })}
+                options={[
+                  { label: isHindi ? 'अनावंटित' : 'Unassigned', value: '' },
+                  ...(liveStaffQuery.data ?? []).map((s) => ({
+                    label: `${s.full_name} (${s.employee_code})`,
+                    value: s.full_name,
+                  })),
+                  ...(subjectForm.teacherInCharge &&
+                  !(liveStaffQuery.data ?? []).some((s) => s.full_name === subjectForm.teacherInCharge)
+                    ? [{ label: subjectForm.teacherInCharge, value: subjectForm.teacherInCharge }]
+                    : []),
+                ]}
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
               />
             </div>
           </div>
@@ -2175,13 +2209,22 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               {isHindi ? 'मेंटर & रूम' : 'Mentor & Room'}
             </h4>
 
-            <VFInput
-              label={isHindi ? 'क्लास टीचर' : 'Mentor'}
-              required
-              placeholder="e.g. Dr. Rajesh Sharma"
+            <VFSelect
+              label={isHindi ? 'क्लास टीचर' : 'Class Mentor'}
               value={classDetailsForm.classMentor}
-              onChange={(e) => setClassDetailsForm({ ...classDetailsForm, classMentor: e.target.value })}
-              className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
+              onChange={(e) => setClassDetailsForm({ ...classDetailsForm, classMentor: String(e.target.value) })}
+              options={[
+                { label: isHindi ? 'अनावंटित' : 'Unassigned', value: '' },
+                ...(liveStaffQuery.data ?? []).map((s) => ({
+                  label: `${s.full_name} (${s.employee_code})`,
+                  value: s.full_name,
+                })),
+                ...(classDetailsForm.classMentor &&
+                !(liveStaffQuery.data ?? []).some((s) => s.full_name === classDetailsForm.classMentor)
+                  ? [{ label: classDetailsForm.classMentor, value: classDetailsForm.classMentor }]
+                  : []),
+              ]}
+              className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
             />
 
             <VFInput

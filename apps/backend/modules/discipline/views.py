@@ -1,4 +1,5 @@
-from django.db.models import F, Q
+from django.db import transaction
+from django.db.models import Avg, Exists, F, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -19,7 +20,7 @@ from modules.communication.models import CircularBroadcast
 from modules.medical.models import InfirmaryVisitLog
 from modules.welfare.models import CounsellingRecord
 from platform_services.audit.services import record_audit_event
-from platform_services.forms.models import SurveyCampaign
+from platform_services.forms.models import SurveyCampaign, SurveyVote
 from .models import GrievanceTicket
 
 
@@ -67,6 +68,8 @@ class CircularBroadcastSerializer(serializers.ModelSerializer):
 
 
 class SurveyCampaignSerializer(serializers.ModelSerializer):
+    has_voted = serializers.SerializerMethodField()
+
     class Meta:
         model = SurveyCampaign
         fields = [
@@ -81,9 +84,18 @@ class SurveyCampaignSerializer(serializers.ModelSerializer):
             "status",
             "end_date_label",
             "key_finding",
+            "has_voted",
             "created_at",
         ]
-        read_only_fields = ["id", "created_at"]
+        read_only_fields = ["id", "has_voted", "created_at"]
+
+    def get_has_voted(self, obj):
+        if hasattr(obj, "has_voted"):
+            return bool(obj.has_voted)
+        membership = self.context.get("membership")
+        if membership is None:
+            return False
+        return SurveyVote.objects.filter(survey=obj, voter=membership).exists()
 
 
 class GrievanceTicketSerializer(serializers.ModelSerializer):
@@ -287,9 +299,11 @@ class SurveyCampaignListCreateView(APIView):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
-        qs = SurveyCampaign.objects.for_school(request.school.id)
-        payload = SurveyCampaignSerializer(qs, many=True).data
+        membership = resolve_user_tenant_context(request, require_school=True)
+        qs = SurveyCampaign.objects.for_school(request.school.id).annotate(
+            has_voted=Exists(SurveyVote.objects.filter(survey_id=OuterRef("pk"), voter=membership))
+        )
+        payload = SurveyCampaignSerializer(qs, many=True, context={"membership": membership}).data
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
@@ -301,8 +315,34 @@ class SurveyCampaignListCreateView(APIView):
             branch=getattr(request, "branch", None),
             created_by_id=membership.user_id,
         )
-        payload = SurveyCampaignSerializer(surv).data
+        payload = SurveyCampaignSerializer(surv, context={"membership": membership}).data
         return Response({"success": True, "data": payload}, status=status.HTTP_201_CREATED)
+
+
+class SurveyCampaignDetailView(APIView):
+    work_division = WorkDivision.SURVEYS_FORMS
+    serializer_class = SurveyCampaignSerializer
+    permission_classes = [HasWorkDivisionAccess]
+
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        surv = get_object_or_404(SurveyCampaign, id=pk, school=request.school)
+        if "status" in request.data and request.data["status"] not in ("Active", "Completed"):
+            return Response(
+                {"success": False, "code": "INVALID_STATUS", "message": "Status must be Active or Completed."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = SurveyCampaignSerializer(surv, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        surv = serializer.save(updated_by_id=membership.user_id)
+        payload = SurveyCampaignSerializer(surv, context={"membership": membership}).data
+        return Response({"success": True, "data": payload})
+
+    def delete(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        surv = get_object_or_404(SurveyCampaign, id=pk, school=request.school)
+        surv.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class SurveyCampaignVoteView(APIView):
@@ -311,16 +351,54 @@ class SurveyCampaignVoteView(APIView):
     permission_classes = [IsAuthenticatedTenantMember]
 
     def post(self, request, pk):
-        resolve_user_tenant_context(request, require_school=True)
-        surv = get_object_or_404(SurveyCampaign, id=pk, school=request.school)
-        if (surv.status or "").strip().lower() != "active":
+        membership = resolve_user_tenant_context(request, require_school=True)
+        raw_rating = request.data.get("rating", 5)
+        try:
+            rating = int(raw_rating)
+        except (TypeError, ValueError):
             return Response(
-                {"success": False, "code": "SURVEY_CLOSED", "message": "This survey is no longer accepting responses."},
+                {"success": False, "code": "INVALID_RATING", "message": "Rating must be an integer between 1 and 5."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        SurveyCampaign.objects.filter(id=surv.id).update(responses_count=F("responses_count") + 1)
-        surv.refresh_from_db()
-        payload = SurveyCampaignSerializer(surv).data
+        if not 1 <= rating <= 5:
+            return Response(
+                {"success": False, "code": "INVALID_RATING", "message": "Rating must be between 1 and 5."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        comment = str(request.data.get("comment") or "").strip()[:1000]
+
+        with transaction.atomic():
+            surv = get_object_or_404(SurveyCampaign.objects.select_for_update(), id=pk, school=request.school)
+            if (surv.status or "").strip().lower() != "active":
+                return Response(
+                    {"success": False, "code": "SURVEY_CLOSED", "message": "This survey is no longer accepting responses."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            _, created = SurveyVote.objects.get_or_create(
+                survey=surv,
+                voter=membership,
+                defaults={
+                    "school": request.school,
+                    "branch": getattr(request, "branch", None),
+                    "created_by_id": membership.user_id,
+                    "rating": rating,
+                    "comment": comment,
+                },
+            )
+            if not created:
+                return Response(
+                    {"success": False, "code": "ALREADY_VOTED", "message": "You have already submitted a response for this survey."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            avg_rating = SurveyVote.objects.filter(survey=surv).aggregate(avg=Avg("rating"))["avg"]
+            update_fields = {"responses_count": F("responses_count") + 1}
+            if avg_rating is not None:
+                update_fields["satisfaction_score"] = f"{(avg_rating / 5.0) * 100:.1f}%"
+            SurveyCampaign.objects.filter(id=surv.id).update(**update_fields)
+            surv.refresh_from_db()
+
+        payload = SurveyCampaignSerializer(surv, context={"membership": membership}).data
+        payload["has_voted"] = True
         return Response({"success": True, "data": payload})
 
 

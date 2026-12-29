@@ -9,6 +9,7 @@ import {
   VFPageToolbar,
   VFButton,
   VFBadge,
+  VFConfirmDialog,
   VFDrawer,
   VFEmptyState,
   VFInput,
@@ -31,6 +32,9 @@ import {
   Download,
   Copy,
   Users,
+  Lock,
+  RotateCcw,
+  Trash2,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/surveys')({
@@ -49,16 +53,25 @@ interface InstitutionalSurvey {
   status: 'Active' | 'Completed';
   endDate: string;
   keyFinding: string;
+  hasVoted: boolean;
 }
 
 interface HistoricalSurvey {
   id: string;
+  backendId: string;
   title: string;
   audience: string;
   completedDate: string;
   totalResponses: number;
   finalRating: string;
   reportUrl: string;
+  survey: InstitutionalSurvey;
+}
+
+function parseScorePct(score: string): number {
+  const num = parseFloat(String(score || '').replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(100, num));
 }
 
 function SurveysManagementPage() {
@@ -70,12 +83,16 @@ function SurveysManagementPage() {
       r === ROLES.SCHOOL_ADMIN ||
       r === ROLES.SCHOOL_EXECUTIVE ||
       r === ROLES.PLATFORM_ADMIN ||
-      r === ROLES.TEACHER,
+      r === ROLES.PLATFORM_EXECUTIVE ||
+      r === ROLES.TEACHER ||
+      r === ROLES.DEMO,
   );
   const isStudent = effectiveRoles.includes(ROLES.STUDENT);
   const isParent = effectiveRoles.includes(ROLES.PARENT);
   const isFamilyView = !isStaffOrAdmin && (isStudent || isParent);
   const canCreateSurvey = !isFamilyView && hasDivisionAccess('surveys_forms', 'create');
+  const canEditSurvey = !isFamilyView && (hasDivisionAccess('surveys_forms', 'edit') || canCreateSurvey);
+  const canDeleteSurvey = !isFamilyView && (hasDivisionAccess('surveys_forms', 'delete') || canCreateSurvey);
   const isHindi = lang === 'hi';
   const votedKey = `vidyafloww-survey-votes-${activeMembership?.school_id || 'default'}-${currentUser?.id || 'anon'}`;
 
@@ -104,6 +121,10 @@ function SurveysManagementPage() {
 
   const [activeTab, setActiveTab] = React.useState<'active' | 'results'>('active');
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [audienceFilter, setAudienceFilter] = React.useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = React.useState<string>('ALL');
+  const [deleteTarget, setDeleteTarget] = React.useState<InstitutionalSurvey | null>(null);
+  const [isMutating, setIsMutating] = React.useState(false);
   const [surveys, setSurveys] = React.useState<InstitutionalSurvey[]>([]);
 
   // Sync surveys from Django backend (/api/v1/engagement/surveys/)
@@ -122,6 +143,7 @@ function SurveysManagementPage() {
         status: string;
         end_date_label: string;
         key_finding: string;
+        has_voted?: boolean;
       }>(res);
       setSurveys(
         rows.map((r) => ({
@@ -136,6 +158,7 @@ function SurveysManagementPage() {
           status: r.status === 'Completed' ? 'Completed' : 'Active',
           endDate: r.end_date_label,
           keyFinding: r.key_finding || 'Active survey collecting responses.',
+          hasVoted: Boolean(r.has_voted),
         }))
       );
     } catch (err) {
@@ -159,12 +182,14 @@ function SurveysManagementPage() {
         .filter((s) => s.status === 'Completed')
         .map((s) => ({
           id: s.id,
+          backendId: s.backendId,
           title: s.title,
           audience: s.targetAudience,
           completedDate: s.endDate,
           totalResponses: s.responsesCount,
           finalRating: s.satisfactionScore,
           reportUrl: '#',
+          survey: s,
         })),
     [surveys],
   );
@@ -181,43 +206,37 @@ function SurveysManagementPage() {
   const activeSurveys = React.useMemo(
     () =>
       surveys.filter((s) => {
-        if (s.status !== 'Active') return false;
-        if (!isFamilyView) return true;
-        if (s.targetAudience === 'All Community') return true;
-        if (isStudent && s.targetAudience === 'Students') return true;
-        if (isParent && s.targetAudience === 'Parents') return true;
-        return false;
+        if (isFamilyView) {
+          if (s.status !== 'Active') return false;
+          if (s.targetAudience === 'All Community') return true;
+          if (isStudent && s.targetAudience === 'Students') return true;
+          if (isParent && s.targetAudience === 'Parents') return true;
+          return false;
+        }
+        if (statusFilter !== 'ALL' && s.status !== statusFilter) return false;
+        if (statusFilter === 'ALL' && s.status !== 'Active') return false;
+        return true;
       }),
-    [surveys, isFamilyView, isStudent, isParent],
+    [surveys, isFamilyView, isStudent, isParent, statusFilter],
   );
 
   const archivedRows = React.useMemo(() => {
-    const completedLive: HistoricalSurvey[] = surveys
-      .filter((s) => s.status === 'Completed')
-      .map((s) => ({
-        id: s.id,
-        title: s.title,
-        audience: s.targetAudience,
-        completedDate: s.endDate,
-        totalResponses: s.responsesCount,
-        finalRating: s.satisfactionScore,
-        reportUrl: '#',
-      }));
-    return completedLive.length > 0 ? completedLive : archives;
-  }, [surveys, archives]);
+    return archives.filter((a) => audienceFilter === 'ALL' || a.audience === audienceFilter);
+  }, [archives, audienceFilter]);
 
   const q = searchQuery.trim().toLowerCase();
   const visibleActiveSurveys = React.useMemo(
     () =>
       activeSurveys.filter(
         (s) =>
-          !q ||
-          s.title.toLowerCase().includes(q) ||
-          s.id.toLowerCase().includes(q) ||
-          s.category.toLowerCase().includes(q) ||
-          s.targetAudience.toLowerCase().includes(q)
+          (audienceFilter === 'ALL' || s.targetAudience === audienceFilter) &&
+          (!q ||
+            s.title.toLowerCase().includes(q) ||
+            s.id.toLowerCase().includes(q) ||
+            s.category.toLowerCase().includes(q) ||
+            s.targetAudience.toLowerCase().includes(q))
       ),
-    [activeSurveys, q]
+    [activeSurveys, audienceFilter, q]
   );
 
   const visibleArchivedRows = React.useMemo(
@@ -232,27 +251,112 @@ function SurveysManagementPage() {
     [archivedRows, q]
   );
 
-  const handleDownloadArchiveSummary = (a: HistoricalSurvey) => {
-    const headers = ['Survey ID', 'Title', 'Audience', 'Completed Date', 'Total Responses', 'Final Rating'];
+  const exportSurveysCsv = (rows: InstitutionalSurvey[], filename: string, label: string) => {
+    const headers = [
+      'Survey Code',
+      'Title',
+      'Audience',
+      'Category',
+      'Status',
+      'Responses',
+      'Target',
+      'Completion %',
+      'Satisfaction Score',
+      'Close Date',
+      'Key Finding',
+    ];
     const escapeCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = [
-      headers.map(escapeCell).join(','),
-      [a.id, a.title, a.audience, a.completedDate, a.totalResponses, a.finalRating].map(escapeCell).join(','),
-    ].join('\n');
+    const csvRows = rows.map((s) => {
+      const pct = s.totalTarget > 0 ? Math.round((s.responsesCount / s.totalTarget) * 100) : 0;
+      return [
+        s.id,
+        s.title,
+        s.targetAudience,
+        s.category,
+        s.status,
+        s.responsesCount,
+        s.totalTarget,
+        `${pct}%`,
+        s.satisfactionScore,
+        s.endDate,
+        s.keyFinding,
+      ]
+        .map(escapeCell)
+        .join(',');
+    });
+    const csv = ['\ufeff' + headers.map(escapeCell).join(','), ...csvRows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${a.id.replace(/[^a-zA-Z0-9_-]/g, '_')}_Summary.csv`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     addNotification({
       title: isHindi ? 'रिपोर्ट डाउनलोड हुई' : 'Report Downloaded',
-      description: `${a.title} summary exported as CSV.`,
+      description: `${label} exported as CSV.`,
       type: 'success',
     });
+  };
+
+  const handleDownloadArchiveSummary = (a: HistoricalSurvey) => {
+    exportSurveysCsv(
+      [a.survey],
+      `${a.id.replace(/[^a-zA-Z0-9_-]/g, '_')}_Summary.csv`,
+      a.title,
+    );
+  };
+
+  const handleToggleStatus = async (s: InstitutionalSurvey) => {
+    if (isMutating) return;
+    setIsMutating(true);
+    const nextStatus = s.status === 'Active' ? 'Completed' : 'Active';
+    try {
+      await apiClient.patch(`${API_ENDPOINTS.ENGAGEMENT.SURVEYS}${s.backendId}/`, {
+        status: nextStatus,
+      });
+      await loadSurveys();
+      addNotification({
+        title: nextStatus === 'Completed'
+          ? (isHindi ? 'सर्वे बंद किया गया' : 'Survey Closed')
+          : (isHindi ? 'सर्वे पुनः खोला गया' : 'Survey Reopened'),
+        description: s.title,
+        type: 'success',
+      });
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'कार्रवाई विफल' : 'Update Failed',
+        description: err instanceof Error ? err.message : 'Unable to update survey status.',
+        type: 'error',
+      });
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleDeleteSurvey = async () => {
+    if (!deleteTarget || isMutating) return;
+    setIsMutating(true);
+    try {
+      await apiClient.delete(`${API_ENDPOINTS.ENGAGEMENT.SURVEYS}${deleteTarget.backendId}/`);
+      await loadSurveys();
+      addNotification({
+        title: isHindi ? 'सर्वे हटाया गया' : 'Survey Deleted',
+        description: deleteTarget.title,
+        type: 'success',
+      });
+      setDeleteTarget(null);
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'हटाने में विफल' : 'Delete Failed',
+        description: err instanceof Error ? err.message : 'Unable to delete survey.',
+        type: 'error',
+      });
+    } finally {
+      setIsMutating(false);
+    }
   };
 
   const handleCreateSurvey = async (e?: React.FormEvent) => {
@@ -287,6 +391,8 @@ function SurveysManagementPage() {
         key_finding: 'Survey initialized. Accepting community responses.',
       });
       await loadSurveys();
+      setActiveTab('active');
+      setStatusFilter('ALL');
       setIsNewSurveyModalOpen(false);
       setSurveyTitle('');
       setSurveyTarget('500');
@@ -378,17 +484,63 @@ function SurveysManagementPage() {
           )}
           <VFSearchBar
             size="sm"
-            className="w-48 sm:w-64"
+            className="w-44 sm:w-56"
             value={searchQuery}
             onChange={setSearchQuery}
             onSearch={setSearchQuery}
             placeholder={isHindi ? 'सर्वे खोजें...' : 'Search surveys...'}
             showShortcut={false}
           />
+          {!isFamilyView && (
+            <>
+              <VFSelect
+                size="sm"
+                className="w-36"
+                value={audienceFilter}
+                onChange={(e) => setAudienceFilter(String(e.target.value))}
+                options={[
+                  { label: isHindi ? 'सभी समूह' : 'All Audiences', value: 'ALL' },
+                  { label: 'Parents', value: 'Parents' },
+                  { label: 'Students', value: 'Students' },
+                  { label: 'Faculty', value: 'Faculty' },
+                  { label: 'All Community', value: 'All Community' },
+                ]}
+              />
+              {activeTab === 'active' && (
+                <VFSelect
+                  size="sm"
+                  className="w-32"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(String(e.target.value))}
+                  options={[
+                    { label: isHindi ? 'सक्रिय' : 'Active', value: 'ALL' },
+                    { label: isHindi ? 'पूर्ण' : 'Completed', value: 'Completed' },
+                  ]}
+                />
+              )}
+            </>
+          )}
         </div>
 
         {/* Right: Actions */}
         <div className="flex items-center gap-2 shrink-0">
+          {!isFamilyView && surveys.length > 0 && (
+            <VFButton
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                exportSurveysCsv(
+                  surveys,
+                  'all_surveys_report.csv',
+                  isHindi ? 'सभी सर्वे' : 'All Surveys',
+                )
+              }
+              className="h-8 px-3 text-xs rounded-[4px]"
+              leftIcon={<Download className="h-3.5 w-3.5" />}
+            >
+              {isHindi ? 'सभी CSV' : 'Export All'}
+            </VFButton>
+          )}
           {canCreateSurvey && <VFButton
             size="sm"
             onClick={() => setIsNewSurveyModalOpen(true)}
@@ -436,7 +588,8 @@ function SurveysManagementPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {visibleActiveSurveys.map((s) => {
               const progressPct = s.totalTarget > 0 ? Math.round((s.responsesCount / s.totalTarget) * 100) : 0;
-              const hasVoted = votedIds.includes(s.backendId);
+              const scorePct = parseScorePct(s.satisfactionScore);
+              const hasVoted = s.hasVoted || votedIds.includes(s.backendId);
 
               if (isFamilyView) {
                 return (
@@ -504,9 +657,12 @@ function SurveysManagementPage() {
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono font-bold text-xs text-primary">{s.id}</span>
                         <VFBadge variant="outline" className="text-xs px-2 py-0.5 rounded-[3px]">{s.targetAudience}</VFBadge>
+                        <VFBadge variant={s.status === 'Active' ? 'success' : 'outline'} className="text-[10.5px]">
+                          {s.status}
+                        </VFBadge>
                       </div>
                       <span className="text-xs font-mono text-muted-foreground">Closes: {s.endDate}</span>
                     </div>
@@ -514,19 +670,36 @@ function SurveysManagementPage() {
                     <h4 className="text-sm font-bold text-foreground leading-snug">{s.title}</h4>
                     <p className="text-xs text-muted-foreground mt-1">{s.category}</p>
 
-                    {/* Progress Bar */}
-                    <div className="mt-3.5 space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground font-medium">Responses Collected</span>
-                        <span className="font-mono font-bold text-foreground">
-                          {s.responsesCount} / {s.totalTarget} ({progressPct}%)
-                        </span>
+                    {/* Visual Results Breakdown: Response Progress & Satisfaction Rating Bars */}
+                    <div className="mt-3.5 space-y-2.5">
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground font-medium">Responses Collected</span>
+                          <span className="font-mono font-bold text-foreground">
+                            {s.responsesCount} / {s.totalTarget} ({progressPct}%)
+                          </span>
+                        </div>
+                        <div className="w-full h-2 rounded-[2px] bg-muted/60 overflow-hidden">
+                          <div
+                            className="h-full bg-indigo-500 rounded-[2px] transition-all"
+                            style={{ width: `${Math.min(progressPct, 100)}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="w-full h-2 rounded-[2px] bg-muted/60 overflow-hidden">
-                        <div
-                          className="h-full bg-indigo-500 rounded-[2px]"
-                          style={{ width: `${Math.min(progressPct, 100)}%` }}
-                        />
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground font-medium">Satisfaction Rating</span>
+                          <VFBadge variant="success" className="font-mono text-[11px] px-2 py-0">
+                            {s.satisfactionScore}
+                          </VFBadge>
+                        </div>
+                        <div className="w-full h-1.5 rounded-[2px] bg-muted/60 overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-500 rounded-[2px] transition-all"
+                            style={{ width: `${scorePct}%` }}
+                          />
+                        </div>
                       </div>
                     </div>
 
@@ -536,18 +709,14 @@ function SurveysManagementPage() {
                     </div>
                   </div>
 
-                  <div className="mt-3.5 pt-3 border-t border-border/60 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-bold">
-                      <span className="text-muted-foreground">Satisfaction:</span>
-                      <span className="text-emerald-700 font-mono text-sm">{s.satisfactionScore}</span>
-                    </div>
+                  <div className="mt-3.5 pt-3 border-t border-border/60 flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
                       {hasVoted ? (
                         <VFBadge variant="success" className="text-[11px] h-8 px-2.5 rounded-[4px]">
                           <CheckCircle2 className="h-3 w-3 mr-1" />
                           {isHindi ? 'सबमिट हो गया' : 'Responded'}
                         </VFBadge>
-                      ) : (
+                      ) : s.status === 'Active' ? (
                         <VFButton
                           size="sm"
                           variant="primary"
@@ -561,7 +730,24 @@ function SurveysManagementPage() {
                         >
                           {isHindi ? 'प्रतिक्रिया दें' : 'Respond'}
                         </VFButton>
-                      )}
+                      ) : null}
+                      <VFButton
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          exportSurveysCsv(
+                            [s],
+                            `${s.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`,
+                            s.title,
+                          )
+                        }
+                        className="h-8 px-2.5 rounded-[4px]"
+                        leftIcon={<Download className="h-3.5 w-3.5" />}
+                        title="Export CSV"
+                      >
+                        CSV
+                      </VFButton>
                       <VFButton
                         type="button"
                         size="sm"
@@ -598,6 +784,44 @@ function SurveysManagementPage() {
                         {isHindi ? 'इनसाइट्स' : 'Insights'}
                       </VFButton>
                     </div>
+                    {(canEditSurvey || canDeleteSurvey) && (
+                      <div className="flex items-center gap-1.5">
+                        {canEditSurvey && (
+                          <VFButton
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={isMutating}
+                            onClick={() => void handleToggleStatus(s)}
+                            className="h-8 px-2.5 rounded-[4px]"
+                            leftIcon={
+                              s.status === 'Active' ? (
+                                <Lock className="h-3 w-3" />
+                              ) : (
+                                <RotateCcw className="h-3 w-3" />
+                              )
+                            }
+                          >
+                            {s.status === 'Active'
+                              ? (isHindi ? 'बंद करें' : 'Close')
+                              : (isHindi ? 'पुनः खोलें' : 'Reopen')}
+                          </VFButton>
+                        )}
+                        {canDeleteSurvey && (
+                          <VFButton
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={isMutating}
+                            onClick={() => setDeleteTarget(s)}
+                            className="h-8 px-2 rounded-[4px] text-destructive hover:text-destructive"
+                            title={isHindi ? 'हटाएँ' : 'Delete Survey'}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </VFButton>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -719,16 +943,44 @@ function SurveysManagementPage() {
                       <VFTableCell align="center" className="font-mono font-bold text-xs text-foreground">{a.totalResponses}</VFTableCell>
                       <VFTableCell align="center" className="font-mono font-bold text-xs text-emerald-700">{a.finalRating}</VFTableCell>
                       <VFTableCell align="center">
-                        <VFButton
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleDownloadArchiveSummary(a)}
-                          className="h-8 rounded-[4px] mx-auto"
-                          leftIcon={<Download className="h-3.5 w-3.5" />}
-                        >
-                          CSV
-                        </VFButton>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <VFButton
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleDownloadArchiveSummary(a)}
+                            className="h-8 rounded-[4px]"
+                            leftIcon={<Download className="h-3.5 w-3.5" />}
+                          >
+                            CSV
+                          </VFButton>
+                          {canEditSurvey && (
+                            <VFButton
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={isMutating}
+                              onClick={() => void handleToggleStatus(a.survey)}
+                              className="h-8 rounded-[4px]"
+                              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                            >
+                              {isHindi ? 'पुनः खोलें' : 'Reopen'}
+                            </VFButton>
+                          )}
+                          {canDeleteSurvey && (
+                            <VFButton
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={isMutating}
+                              onClick={() => setDeleteTarget(a.survey)}
+                              className="h-8 px-2 rounded-[4px] text-destructive hover:text-destructive"
+                              title={isHindi ? 'हटाएँ' : 'Delete Survey'}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </VFButton>
+                          )}
+                        </div>
                       </VFTableCell>
                     </VFTableRow>
                   ))
@@ -913,6 +1165,25 @@ function SurveysManagementPage() {
           </div>
         </VFDrawer>
       )}
+      <VFConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!isMutating) setDeleteTarget(null);
+        }}
+        onConfirm={() => void handleDeleteSurvey()}
+        variant="danger"
+        isLoading={isMutating}
+        title={isHindi ? 'सर्वे हटाएँ' : 'Delete Survey'}
+        description={
+          deleteTarget
+            ? (isHindi
+                ? `"${deleteTarget.title}" और इसकी सभी प्रतिक्रियाएँ स्थायी रूप से हटाएँ?`
+                : `Permanently delete "${deleteTarget.title}" and all recorded votes?`)
+            : ''
+        }
+        confirmLabel={isHindi ? 'हटाएँ' : 'Delete'}
+        cancelLabel={isHindi ? 'रद्द करें' : 'Cancel'}
+      />
     </VFPageContainer>
   );
 }

@@ -3,7 +3,7 @@ Parity API views for Academics: Streams, Subjects, Subject Groups, and Per-Stude
 """
 
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
@@ -20,6 +20,7 @@ from core.permissions.models import WorkDivision
 from modules.students.models import Student
 from .models import (
     AcademicSession,
+    Department,
     GradeClass,
     Section,
     Stream,
@@ -27,6 +28,7 @@ from .models import (
     Subject,
     SubjectGroup,
 )
+from .serializers import DepartmentSerializer
 
 
 class StreamSerializer(serializers.ModelSerializer):
@@ -499,3 +501,155 @@ class OptionalSubjectReportView(APIView):
                 "results": rows,
             }
         )
+
+
+def _normalize_department_payload(request_data):
+    data = dict(request_data)
+    if "head_staff_name" not in data and "head_name" in data:
+        data["head_staff_name"] = data["head_name"]
+    return data
+
+
+def _annotate_department_counts(departments, school_id):
+    from modules.hr.models import StaffProfile
+
+    dept_list = list(departments)
+    if not dept_list:
+        return dept_list
+
+    staff_counts: dict[str, int] = {}
+    for row in (
+        StaffProfile.objects.for_school(school_id)
+        .values("department_name")
+        .annotate(total=Count("id"))
+    ):
+        key = (row["department_name"] or "").strip().lower()
+        if key:
+            staff_counts[key] = staff_counts.get(key, 0) + row["total"]
+
+    subject_counts = {
+        row["department_id"]: row["total"]
+        for row in (
+            Subject.objects.for_school(school_id)
+            .filter(department__isnull=False)
+            .values("department_id")
+            .annotate(total=Count("id"))
+        )
+    }
+
+    for dept in dept_list:
+        dept.staff_count = staff_counts.get(dept.name.strip().lower(), 0)
+        dept.subject_count = subject_counts.get(dept.id, 0)
+    return dept_list
+
+
+class DepartmentListCreateView(APIView):
+    work_division = WorkDivision.ACADEMICS
+    serializer_class = DepartmentSerializer
+
+    def get_permissions(self):
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
+    def get(self, request):
+        resolve_user_tenant_context(request, require_school=True)
+        qs = Department.objects.for_school(request.school.id).order_by("name")
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(
+                Q(name__icontains=search)
+                | Q(code__icontains=search)
+                | Q(head_staff_name__icontains=search)
+            )
+        depts = _annotate_department_counts(qs, request.school.id)
+        data = DepartmentSerializer(depts, many=True).data
+        return Response({"success": True, "data": data, "results": data})
+
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        ser = DepartmentSerializer(data=_normalize_department_payload(request.data))
+        ser.is_valid(raise_exception=True)
+        code = ser.validated_data["code"].strip().upper()
+        name = ser.validated_data["name"].strip()
+        head_staff_name = (ser.validated_data.get("head_staff_name") or "").strip()
+        if not name:
+            raise ValidationError({"name": "Department name is required."})
+        if Department.objects.filter(school=request.school, code=code).exists():
+            raise ConflictError(
+                message=f"Department code '{code}' already exists.",
+                code="DUPLICATE_DEPARTMENT",
+            )
+        if Department.objects.filter(school=request.school, name__iexact=name).exists():
+            raise ConflictError(
+                message=f"Department '{name}' already exists.",
+                code="DUPLICATE_DEPARTMENT_NAME",
+            )
+        dept = ser.save(
+            school=request.school,
+            branch=getattr(request, "branch", None),
+            code=code,
+            name=name,
+            head_staff_name=head_staff_name,
+            created_by_id=membership.user_id,
+        )
+        _annotate_department_counts([dept], request.school.id)
+        data = DepartmentSerializer(dept).data
+        return Response({"success": True, "data": data, "department": data}, status=status.HTTP_201_CREATED)
+
+
+class DepartmentDetailView(APIView):
+    work_division = WorkDivision.ACADEMICS
+    serializer_class = DepartmentSerializer
+
+    def get_permissions(self):
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
+    def get(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        dept = get_object_or_404(Department.objects.for_school(request.school.id), id=pk)
+        _annotate_department_counts([dept], request.school.id)
+        data = DepartmentSerializer(dept).data
+        return Response({"success": True, "data": data, "department": data})
+
+    def patch(self, request, pk):
+        from modules.hr.models import StaffProfile
+
+        membership = resolve_user_tenant_context(request, require_school=True)
+        dept = get_object_or_404(Department.objects.for_school(request.school.id), id=pk)
+        old_name = dept.name
+        ser = DepartmentSerializer(dept, data=_normalize_department_payload(request.data), partial=True)
+        ser.is_valid(raise_exception=True)
+        if "code" in ser.validated_data:
+            code = ser.validated_data["code"].strip().upper()
+            if Department.objects.filter(school=request.school, code=code).exclude(id=dept.id).exists():
+                raise ConflictError(
+                    message=f"Department code '{code}' already exists.",
+                    code="DUPLICATE_DEPARTMENT",
+                )
+            ser.validated_data["code"] = code
+        if "name" in ser.validated_data:
+            name = ser.validated_data["name"].strip()
+            if not name:
+                raise ValidationError({"name": "Department name cannot be blank."})
+            if Department.objects.filter(school=request.school, name__iexact=name).exclude(id=dept.id).exists():
+                raise ConflictError(
+                    message=f"Department '{name}' already exists.",
+                    code="DUPLICATE_DEPARTMENT_NAME",
+                )
+            ser.validated_data["name"] = name
+        if "head_staff_name" in ser.validated_data:
+            ser.validated_data["head_staff_name"] = (ser.validated_data["head_staff_name"] or "").strip()
+
+        dept = ser.save(updated_by_id=membership.user_id)
+        if dept.name != old_name:
+            StaffProfile.objects.for_school(request.school.id).filter(
+                department_name__iexact=old_name
+            ).update(department_name=dept.name)
+        _annotate_department_counts([dept], request.school.id)
+        data = DepartmentSerializer(dept).data
+        return Response({"success": True, "data": data, "department": data})
+
+    def delete(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        dept = get_object_or_404(Department.objects.for_school(request.school.id), id=pk)
+        dept.delete()
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}})

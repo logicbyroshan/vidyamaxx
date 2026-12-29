@@ -1,4 +1,6 @@
 from django.urls import path
+from modules.academics.parity_views import DepartmentDetailView, DepartmentListCreateView
+from core.permissions.models import WorkDivision
 from .parity_views import (
     BankPayoutReportView,
     EmployeeLoanAdvanceDetailView,
@@ -55,6 +57,8 @@ from .views import (
 
 urlpatterns = [
     path("", StaffListCreateView.as_view(), name="staff-list-create"),
+    path("departments/", DepartmentListCreateView.as_view(work_division=WorkDivision.STAFF_HR), name="staff-departments"),
+    path("departments/<uuid:pk>/", DepartmentDetailView.as_view(work_division=WorkDivision.STAFF_HR), name="staff-department-detail"),
     path("my-profile/", MyStaffProfilePayslipsView.as_view(), name="staff-my-profile"),
     path("<uuid:pk>/", StaffDetailView.as_view(), name="staff-detail"),
     path("<uuid:pk>/exit/", StaffExitView.as_view(), name="staff-exit"),

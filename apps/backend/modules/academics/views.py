@@ -235,7 +235,10 @@ class SectionDetailView(APIView):
             Section.objects.for_school(request.school.id).for_branch(branch_id),
             id=pk,
         )
-        serializer = SectionSerializer(section, data=request.data, partial=True)
+        data = dict(request.data)
+        if data.get("class_teacher_id") == "":
+            data["class_teacher_id"] = None
+        serializer = SectionSerializer(section, data=data, partial=True)
         serializer.fields["grade_class"].queryset = GradeClass.objects.for_school(request.school.id).for_branch(
             branch_id
         )
@@ -316,6 +319,30 @@ class ClassSubjectDetailView(APIView):
     work_division = WorkDivision.ACADEMICS
     serializer_class = ClassSubjectMappingSerializer
     permission_classes = [HasWorkDivisionAccess]
+
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        mapping = get_object_or_404(
+            ClassSubjectMapping.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_related("subject"),
+            id=pk,
+        )
+        allowed_fields = (
+            "teacher_in_charge",
+            "weekly_periods",
+            "theory_marks",
+            "internal_marks",
+            "syllabus_chapters",
+            "status",
+        )
+        data = {k: v for k, v in request.data.items() if k in allowed_fields}
+        serializer = ClassSubjectMappingSerializer(mapping, data=data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        mapping = serializer.save(updated_by_id=membership.user_id)
+        payload = ClassSubjectMappingSerializer(mapping).data
+        return Response({"success": True, "data": payload, "mapping": payload})
 
     def delete(self, request, pk):
         resolve_user_tenant_context(request, require_school=True)
