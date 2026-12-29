@@ -2,7 +2,7 @@ import * as React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
-import { API_ENDPOINTS, SUBSYSTEMS, getSubsystemUrl } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, SUBSYSTEMS, getEffectiveRoles, getSubsystemUrl } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import {
   VFPageContainer,
@@ -63,8 +63,19 @@ interface HistoricalSurvey {
 
 function SurveysManagementPage() {
   const { t, lang } = useTranslation();
-  const { authStatus, addNotification, hasDivisionAccess, currentUser, activeMembership } = useGlobalStore();
-  const canCreateSurvey = hasDivisionAccess('surveys_forms', 'create');
+  const { authStatus, addNotification, hasDivisionAccess, currentUser, activeMembership, memberships } = useGlobalStore();
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const isStaffOrAdmin = effectiveRoles.some(
+    (r) =>
+      r === ROLES.SCHOOL_ADMIN ||
+      r === ROLES.SCHOOL_EXECUTIVE ||
+      r === ROLES.PLATFORM_ADMIN ||
+      r === ROLES.TEACHER,
+  );
+  const isStudent = effectiveRoles.includes(ROLES.STUDENT);
+  const isParent = effectiveRoles.includes(ROLES.PARENT);
+  const isFamilyView = !isStaffOrAdmin && (isStudent || isParent);
+  const canCreateSurvey = !isFamilyView && hasDivisionAccess('surveys_forms', 'create');
   const isHindi = lang === 'hi';
   const votedKey = `vidyafloww-survey-votes-${activeMembership?.school_id || 'default'}-${currentUser?.id || 'anon'}`;
 
@@ -75,6 +86,13 @@ function SurveysManagementPage() {
       return [];
     }
   });
+  React.useEffect(() => {
+    try {
+      setVotedIds(JSON.parse(localStorage.getItem(votedKey) || '[]'));
+    } catch {
+      setVotedIds([]);
+    }
+  }, [votedKey]);
   const [voteTarget, setVoteTarget] = React.useState<InstitutionalSurvey | null>(null);
   const [voteRating, setVoteRating] = React.useState<number>(5);
   const [voteComment, setVoteComment] = React.useState('');
@@ -161,8 +179,16 @@ function SurveysManagementPage() {
   const [isSubmittingSurvey, setIsSubmittingSurvey] = React.useState(false);
 
   const activeSurveys = React.useMemo(
-    () => surveys.filter((s) => s.status === 'Active'),
-    [surveys]
+    () =>
+      surveys.filter((s) => {
+        if (s.status !== 'Active') return false;
+        if (!isFamilyView) return true;
+        if (s.targetAudience === 'All Community') return true;
+        if (isStudent && s.targetAudience === 'Students') return true;
+        if (isParent && s.targetAudience === 'Parents') return true;
+        return false;
+      }),
+    [surveys, isFamilyView, isStudent, isParent],
   );
 
   const archivedRows = React.useMemo(() => {
@@ -319,27 +345,37 @@ function SurveysManagementPage() {
     <VFPageContainer className="overflow-hidden">
       {/* ── SINGLE UNIFIED HEADER (No Double Header, No Stat Cards) ── */}
       <VFPageToolbar>
-        {/* Left: 2 Tabs + Search */}
+        {/* Left: Tabs (hidden for Student/Parent) + Search */}
         <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
-          <VFTabs
-            variant="pills"
-            activeTabId={activeTab}
-            onTabChange={(id) => setActiveTab(id as 'active' | 'results')}
-            items={[
-              {
-                id: 'active',
-                buttonId: 'tab-active',
-                label: isHindi ? 'एक्टिव सर्वे & पोल्स' : 'Active Surveys & Polls',
-                icon: <Vote className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'results',
-                buttonId: 'tab-results',
-                label: isHindi ? 'सेंटीमेंट एनालिसिस & आर्काइव' : 'Sentiment & Archive',
-                icon: <BarChart3 className="h-3.5 w-3.5" />,
-              },
-            ]}
-          />
+          {isFamilyView ? (
+            <div className="inline-flex items-center gap-2 rounded-[4px] border border-border bg-slate-100/90 px-3 py-1.5 text-xs font-bold text-slate-800">
+              <Vote className="h-3.5 w-3.5 text-primary" />
+              <span>{isHindi ? 'सक्रिय सर्वे' : 'Active Surveys'}</span>
+              <VFBadge variant="outline" className="font-mono text-[10.5px] bg-white">
+                {visibleActiveSurveys.length}
+              </VFBadge>
+            </div>
+          ) : (
+            <VFTabs
+              variant="pills"
+              activeTabId={activeTab}
+              onTabChange={(id) => setActiveTab(id as 'active' | 'results')}
+              items={[
+                {
+                  id: 'active',
+                  buttonId: 'tab-active',
+                  label: isHindi ? 'एक्टिव सर्वे & पोल्स' : 'Active Surveys & Polls',
+                  icon: <Vote className="h-3.5 w-3.5" />,
+                },
+                {
+                  id: 'results',
+                  buttonId: 'tab-results',
+                  label: isHindi ? 'सेंटीमेंट एनालिसिस & आर्काइव' : 'Sentiment & Archive',
+                  icon: <BarChart3 className="h-3.5 w-3.5" />,
+                },
+              ]}
+            />
+          )}
           <VFSearchBar
             size="sm"
             className="w-48 sm:w-64"
@@ -367,13 +403,13 @@ function SurveysManagementPage() {
       {/* ──────────────────────────────────────────────────────────────────────────
           TAB 1: ACTIVE SURVEYS & POLLS
           ────────────────────────────────────────────────────────────────────────── */}
-      {activeTab === 'active' && (
+      {(isFamilyView || activeTab === 'active') && (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
           {visibleActiveSurveys.length === 0 ? (
             <VFEmptyState
               compact
               icon={<Vote className="h-5 w-5" />}
-              title={isHindi ? 'कोई एक्टिव सर्वे नहीं है' : 'No Active Surveys Running'}
+              title={isHindi ? 'कोई एक्टिव सर्वे नहीं है' : 'No Active Surveys'}
               description={
                 q
                   ? isHindi
@@ -384,8 +420,8 @@ function SurveysManagementPage() {
                       ? 'पेरेंट्स, स्टूडेंट्स या फैकल्टी से फीडबैक लेने के लिए नया सर्वे बनाएं।'
                       : 'Launch a new institutional survey to gather feedback from parents, students, or faculty.'
                     : isHindi
-                      ? 'प्रबंधन द्वारा साझा किए गए नए सर्वे यहाँ दिखाई देंगे।'
-                      : 'New school surveys and polls shared with faculty will appear here.'
+                      ? 'आपके लिए अभी कोई नया सर्वे उपलब्ध नहीं है।'
+                      : 'There are no open surveys for you right now. New surveys from school will appear here.'
               }
               primaryAction={
                 !q && canCreateSurvey
@@ -397,10 +433,69 @@ function SurveysManagementPage() {
               }
             />
           ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {visibleActiveSurveys.map((s) => {
               const progressPct = s.totalTarget > 0 ? Math.round((s.responsesCount / s.totalTarget) * 100) : 0;
               const hasVoted = votedIds.includes(s.backendId);
+
+              if (isFamilyView) {
+                return (
+                  <div
+                    key={s.id}
+                    className="p-4 rounded-[6px] border border-border bg-card hover:border-primary/40 transition-colors flex flex-col justify-between gap-3.5"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <VFBadge variant="outline" className="text-[11px] px-2 py-0.5 rounded-[4px] bg-slate-50">
+                          {s.category}
+                        </VFBadge>
+                        <VFBadge variant={hasVoted ? 'success' : 'warning'} className="text-[10.5px]">
+                          {hasVoted
+                            ? isHindi ? 'जमा हो चुका' : 'Submitted'
+                            : isHindi ? 'खुला है' : 'Open'}
+                        </VFBadge>
+                      </div>
+                      <h4 className="text-sm sm:text-[15px] font-bold text-foreground leading-snug">
+                        {s.title}
+                      </h4>
+                      {s.endDate && (
+                        <p className="text-xs text-muted-foreground">
+                          {isHindi ? 'अंतिम तिथि:' : 'Closes on:'}{' '}
+                          <span className="font-mono font-semibold text-foreground">{s.endDate}</span>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-border/70 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-muted-foreground">
+                        {hasVoted
+                          ? isHindi ? 'आपकी प्रतिक्रिया दर्ज है।' : 'Thank you for your feedback.'
+                          : isHindi ? 'अपनी राय साझा करने में केवल 1 मिनट लगेगा।' : 'Takes less than a minute to answer.'}
+                      </span>
+                      {hasVoted ? (
+                        <VFBadge variant="success" className="text-[11px] h-8 px-3 rounded-[4px] shrink-0">
+                          <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                          {isHindi ? 'सबमिट हो गया' : 'Submitted'}
+                        </VFBadge>
+                      ) : (
+                        <VFButton
+                          size="sm"
+                          variant="primary"
+                          className="h-8 px-3.5 text-xs rounded-[4px] font-bold shrink-0"
+                          leftIcon={<Vote className="h-3.5 w-3.5" />}
+                          onClick={() => {
+                            setVoteTarget(s);
+                            setVoteRating(5);
+                            setVoteComment('');
+                          }}
+                        >
+                          {isHindi ? 'प्रतिक्रिया दें' : 'Respond'}
+                        </VFButton>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
 
               return (
                 <div
@@ -515,7 +610,7 @@ function SurveysManagementPage() {
       {/* ──────────────────────────────────────────────────────────────────────────
           TAB 2: SENTIMENT ANALYSIS & HISTORICAL ARCHIVE
           ────────────────────────────────────────────────────────────────────────── */}
-      {activeTab === 'results' && (
+      {!isFamilyView && activeTab === 'results' && (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2 space-y-4">
           {/* Sentiment & NPS Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -723,7 +818,7 @@ function SurveysManagementPage() {
           if (!isVoting) setVoteTarget(null);
         }}
         title={isHindi ? 'सर्वे में अपनी राय दें' : 'Submit Survey Response'}
-        description={voteTarget ? `${voteTarget.title} · ${voteTarget.targetAudience}` : ''}
+        description={voteTarget ? (isFamilyView ? voteTarget.title : `${voteTarget.title} · ${voteTarget.targetAudience}`) : ''}
         className="max-w-md"
         bodyClassName="p-4 sm:p-5 space-y-4"
         footerActions={
@@ -743,17 +838,28 @@ function SurveysManagementPage() {
               {isHindi ? 'आपकी रेटिंग (1–5)' : 'Your Rating (1–5)'}
             </span>
             <div className="grid grid-cols-5 gap-2">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <VFButton
+              {[
+                { n: 1, en: 'Poor', hi: 'खराब' },
+                { n: 2, en: 'Fair', hi: 'सामान्य' },
+                { n: 3, en: 'Good', hi: 'अच्छा' },
+                { n: 4, en: 'Very Good', hi: 'बहुत अच्छा' },
+                { n: 5, en: 'Excellent', hi: 'उत्कृष्ट' },
+              ].map(({ n, en, hi: hiLbl }) => (
+                <button
                   key={n}
                   type="button"
-                  size="sm"
-                  variant={voteRating === n ? 'primary' : 'outline'}
                   onClick={() => setVoteRating(n)}
-                  className="h-10 rounded-[4px] font-mono text-sm font-bold"
+                  className={`flex flex-col items-center justify-center rounded-[4px] border py-2 px-1 transition-colors cursor-pointer ${
+                    voteRating === n
+                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                      : 'border-border bg-white text-foreground hover:bg-muted/50'
+                  }`}
                 >
-                  {n}
-                </VFButton>
+                  <span className="font-mono text-sm font-black">{n}</span>
+                  <span className="text-[10px] font-medium truncate max-w-full">
+                    {isHindi ? hiLbl : en}
+                  </span>
+                </button>
               ))}
             </div>
           </div>
@@ -769,7 +875,7 @@ function SurveysManagementPage() {
       </VFDrawer>
 
       {/* ── View Survey Insights Dialog ── */}
-      {selectedSurvey && (
+      {!isFamilyView && selectedSurvey && (
         <VFDrawer
           isOpen={!!selectedSurvey}
           onClose={() => setSelectedSurvey(null)}

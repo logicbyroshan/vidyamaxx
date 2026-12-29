@@ -44,6 +44,7 @@ import {
   Lock,
   Megaphone,
   MessageSquare,
+  Play,
   PlaySquare,
   Printer,
   RefreshCw,
@@ -55,6 +56,11 @@ import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPan
 import { FamilyExamSeatsPanel } from '../components/examinations/FamilyExamSeatsPanel';
 import { TransportFamilyLivePanel } from '../components/transport/TransportFamilyLivePanel';
 import { BookPdfReader, type ReaderBookItem } from '../components/library/BookPdfReader';
+import {
+  YouTubeContentModal,
+  getYouTubeThumbUrl,
+  type WatchableContentItem,
+} from '../components/content/YouTubeContentModal';
 import { useTranslation } from '../hooks/useTranslation';
 import { useOptionalViewParam } from '../lib/useOptionalViewParam';
 import { useGlobalStore } from '../stores/globalStore';
@@ -234,6 +240,32 @@ function classifyContentKind(r: PortalResource): Exclude<ContentTagKind, 'all'> 
   return 'pdf';
 }
 
+const BOOK_COVER_PALETTES = [
+  { bg: 'from-slate-800 via-slate-900 to-slate-950', spine: 'bg-amber-500', accent: 'text-amber-300', rule: 'border-amber-400/50' },
+  { bg: 'from-emerald-800 via-emerald-900 to-slate-950', spine: 'bg-emerald-400', accent: 'text-emerald-200', rule: 'border-emerald-400/50' },
+  { bg: 'from-indigo-800 via-indigo-900 to-slate-950', spine: 'bg-sky-400', accent: 'text-sky-200', rule: 'border-sky-400/50' },
+  { bg: 'from-rose-900 via-rose-950 to-slate-950', spine: 'bg-rose-400', accent: 'text-rose-200', rule: 'border-rose-400/50' },
+  { bg: 'from-amber-800 via-stone-900 to-slate-950', spine: 'bg-orange-400', accent: 'text-amber-200', rule: 'border-amber-300/50' },
+  { bg: 'from-teal-800 via-cyan-950 to-slate-950', spine: 'bg-teal-400', accent: 'text-teal-200', rule: 'border-teal-400/50' },
+];
+
+const SUBJECT_AVATAR_STYLES = [
+  'bg-rose-100 text-rose-700 border-rose-200',
+  'bg-blue-100 text-blue-700 border-blue-200',
+  'bg-emerald-100 text-emerald-700 border-emerald-200',
+  'bg-amber-100 text-amber-800 border-amber-200',
+  'bg-indigo-100 text-indigo-700 border-indigo-200',
+  'bg-purple-100 text-purple-700 border-purple-200',
+];
+
+function hashIndex(text: string, mod: number): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  }
+  return h % mod;
+}
+
 function SectionHeader({
   icon,
   title,
@@ -244,7 +276,7 @@ function SectionHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="px-3 py-2 border-b border-border bg-slate-100/90 flex items-center justify-between gap-2">
+    <div className="px-3.5 py-2.5 border-b border-border bg-slate-100/90 flex items-center justify-between gap-2">
       <h2 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2 min-w-0 truncate">
         {icon}
         <span className="truncate">{title}</span>
@@ -274,6 +306,7 @@ export function FamilyDashboard() {
   const [librarySearch, setLibrarySearch] = useState('');
   const [libraryCategory, setLibraryCategory] = useState('all');
   const [readerBook, setReaderBook] = useState<ReaderBookItem | null>(null);
+  const [activeWatchItem, setActiveWatchItem] = useState<WatchableContentItem | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [contentKindFilter, setContentKindFilter] = useState<ContentTagKind>('all');
   const [contentSearch, setContentSearch] = useState('');
@@ -1020,7 +1053,7 @@ export function FamilyDashboard() {
                       </div>
                     }
                   />
-                  <p className="p-3 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">{c.message_body}</p>
+                  <p className="p-4 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">{c.message_body}</p>
                 </VFCard>
               ))
             )}
@@ -1064,355 +1097,567 @@ export function FamilyDashboard() {
             />
           </div>
         ) : activeView === 'library' ? (
-          <div className="space-y-2.5">
-            <VFCard bodyClassName="p-0">
-              <SectionHeader
-                icon={<BookOpen className="h-4 w-4 text-primary" />}
-                title={isAllMode ? tr('Borrowed Books (All Children)', 'उधार ली गई पुस्तकें') : tr('My Borrowed Books', 'उधार ली गई पुस्तकें')}
-                right={<VFBadge variant="outline" className="font-mono text-[11px]">{flatLoans.length}</VFBadge>}
-              />
-              {flatLoans.length === 0 ? (
-                <div className="p-6 text-xs text-muted-foreground">
-                  {tr('No books are checked out right now.', 'अभी कोई पुस्तक जारी नहीं है।')}
-                </div>
-              ) : (
-                <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
-                  <VFTableHead>
-                    <VFTableRow>
-                      {isAllMode && <VFTableHeaderCell>{tr('Child', 'बच्चा')}</VFTableHeaderCell>}
-                      <VFTableHeaderCell>{tr('Book Title', 'पुस्तक')}</VFTableHeaderCell>
-                      <VFTableHeaderCell>{tr('Due Date', 'वापसी तिथि')}</VFTableHeaderCell>
-                      <VFTableHeaderCell align="right">{tr('Status', 'स्थिति')}</VFTableHeaderCell>
-                    </VFTableRow>
-                  </VFTableHead>
-                  <VFTableBody>
-                    {flatLoans.map((loan, idx) => {
-                      const overdue = loan.due_date < todayIso;
-                      return (
-                        <VFTableRow key={idx}>
-                          {isAllMode && (
-                            <VFTableCell>
-                              <div className="font-bold text-xs text-foreground">{loan.childName}</div>
-                              <div className="text-[10.5px] text-muted-foreground">{loan.classSection}</div>
-                            </VFTableCell>
+          /* E-LIBRARY: Editorial Bookstore / Reading Shelf Theme */
+          <div className="space-y-3">
+            {(() => {
+              const allBooks = data.library_catalog ?? [];
+              const totalAvailable = allBooks.filter((b) => b.available_copies > 0).length;
+              const categories = Array.from(new Set(allBooks.map((b) => b.category).filter(Boolean)));
+              const shelfBooks = filteredBooks.filter((b) => libraryCategory === 'all' || b.category === libraryCategory);
+              return (
+                <>
+                  {/* Warm bookstore header */}
+                  <div className="rounded-[6px] border border-amber-200/80 bg-gradient-to-r from-amber-50 via-stone-50 to-orange-50/70 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="h-11 w-11 rounded-[6px] bg-amber-900 text-amber-100 flex items-center justify-center shrink-0 shadow-sm">
+                        <BookOpenCheck className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <h2 className="text-sm sm:text-base font-black text-stone-900 tracking-tight">
+                          {tr('Digital Reading Shelf', 'डिजिटल पुस्तक संग्रह')}
+                        </h2>
+                        <p className="text-xs text-stone-600">
+                          {tr(
+                            'Browse school library books, track borrowed copies, and open titles in the reading room.',
+                            'पुस्तकालय की किताबें देखें, उधार पुस्तकें ट्रैक करें और रीडर में पढ़ें।',
                           )}
-                          <VFTableCell className="font-bold text-foreground">{loan.title}</VFTableCell>
-                          <VFTableCell className="font-mono text-xs">{formatDate(loan.due_date)}</VFTableCell>
-                          <VFTableCell align="right">
-                            <VFBadge variant={overdue ? 'danger' : 'warning'}>
-                              {overdue ? tr('Overdue', 'वापसी लंबित') : tr('On Loan', 'उधार पर')}
-                            </VFBadge>
-                          </VFTableCell>
-                        </VFTableRow>
-                      );
-                    })}
-                  </VFTableBody>
-                </VFTable>
-              )}
-            </VFCard>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                        <span className="rounded-[4px] border border-amber-200 bg-white/90 px-2.5 py-1 text-stone-800 font-mono">
+                          {allBooks.length} {tr('Titles', 'पुस्तकें')}
+                        </span>
+                        <span className="rounded-[4px] border border-emerald-200 bg-emerald-50/90 px-2.5 py-1 text-emerald-800 font-mono">
+                          {totalAvailable} {tr('Available', 'उपलब्ध')}
+                        </span>
+                        <span className="rounded-[4px] border border-amber-300 bg-amber-100/80 px-2.5 py-1 text-amber-900 font-mono">
+                          {flatLoans.length} {tr('Borrowed', 'उधार')}
+                        </span>
+                      </div>
+                      <VFSearchBar
+                        size="sm"
+                        showShortcut={false}
+                        value={librarySearch}
+                        onChange={setLibrarySearch}
+                        onSearch={setLibrarySearch}
+                        placeholder={tr('Search title, author…', 'पुस्तक या लेखक खोजें…')}
+                        className="w-full sm:w-56 bg-white"
+                      />
+                    </div>
+                  </div>
 
-            <VFCard bodyClassName="p-0 overflow-hidden">
-              <SectionHeader
-                icon={<BookOpenCheck className="h-4 w-4 text-primary" />}
-                title={tr('E-Library Shelf', 'ई-लाइब्रेरी संग्रह')}
-                right={
-                  <VFSearchBar
-                    size="sm"
-                    showShortcut={false}
-                    value={librarySearch}
-                    onChange={setLibrarySearch}
-                    onSearch={setLibrarySearch}
-                    placeholder={tr('Search title, author…', 'पुस्तक या लेखक खोजें…')}
-                    className="w-56"
-                  />
-                }
-              />
-              <div className="p-3 space-y-2.5">
-                {(() => {
-                  const categories = Array.from(new Set((data.library_catalog ?? []).map((b) => b.category).filter(Boolean)));
-                  const shelfBooks = filteredBooks.filter((b) => libraryCategory === 'all' || b.category === libraryCategory);
-                  return (
-                    <>
-                      {categories.length > 0 && (
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <VFButton size="sm" className="h-7 text-xs" variant={libraryCategory === 'all' ? 'primary' : 'outline'} onClick={() => setLibraryCategory('all')}>
-                            {tr('All Categories', 'सभी श्रेणियाँ')}
-                          </VFButton>
-                          {categories.map((cat) => (
-                            <VFButton key={cat} size="sm" className="h-7 text-xs" variant={libraryCategory === cat ? 'primary' : 'outline'} onClick={() => setLibraryCategory(cat)}>
-                              {cat}
-                            </VFButton>
-                          ))}
-                        </div>
-                      )}
-                      {shelfBooks.length === 0 ? (
-                        <div className="p-6 text-center text-xs text-muted-foreground">
-                          {tr('No books match your search.', 'कोई पुस्तक नहीं मिली।')}
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
-                          {shelfBooks.map((book) => (
-                            <div
-                              key={book.id}
-                              className="group rounded-[4px] border border-border bg-white overflow-hidden flex flex-col hover:border-primary/50 hover:shadow-md transition-all"
+                  {/* Borrowed books strip */}
+                  {flatLoans.length > 0 ? (
+                    <VFCard bodyClassName="p-0 overflow-hidden border-amber-200/80">
+                      <SectionHeader
+                        icon={<BookOpen className="h-3.5 w-3.5 text-amber-800" />}
+                        title={isAllMode ? tr('Borrowed Books (All Children)', 'उधार ली गई पुस्तकें') : tr('My Borrowed Books', 'उधार ली गई पुस्तकें')}
+                        right={<VFBadge variant="warning" className="font-mono text-[10.5px]">{flatLoans.length}</VFBadge>}
+                      />
+                      <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
+                        <VFTableHead>
+                          <VFTableRow>
+                            {isAllMode && <VFTableHeaderCell>{tr('Child', 'बच्चा')}</VFTableHeaderCell>}
+                            <VFTableHeaderCell>{tr('Book Title', 'पुस्तक')}</VFTableHeaderCell>
+                            <VFTableHeaderCell>{tr('Due Date', 'वापसी तिथि')}</VFTableHeaderCell>
+                            <VFTableHeaderCell align="right">{tr('Status', 'स्थिति')}</VFTableHeaderCell>
+                          </VFTableRow>
+                        </VFTableHead>
+                        <VFTableBody>
+                          {flatLoans.map((loan, idx) => {
+                            const overdue = loan.due_date < todayIso;
+                            return (
+                              <VFTableRow key={idx}>
+                                {isAllMode && (
+                                  <VFTableCell>
+                                    <div className="font-bold text-xs text-foreground">{loan.childName}</div>
+                                    <div className="text-[10.5px] text-muted-foreground">{loan.classSection}</div>
+                                  </VFTableCell>
+                                )}
+                                <VFTableCell className="font-bold text-foreground">{loan.title}</VFTableCell>
+                                <VFTableCell className="font-mono text-xs">{formatDate(loan.due_date)}</VFTableCell>
+                                <VFTableCell align="right">
+                                  <VFBadge variant={overdue ? 'danger' : 'warning'}>
+                                    {overdue ? tr('Overdue', 'वापसी लंबित') : tr('On Loan', 'उधार पर')}
+                                  </VFBadge>
+                                </VFTableCell>
+                              </VFTableRow>
+                            );
+                          })}
+                        </VFTableBody>
+                      </VFTable>
+                    </VFCard>
+                  ) : (
+                    <div className="rounded-[4px] border border-stone-200 bg-stone-50/80 px-4 py-2.5 flex items-center gap-2 text-xs text-stone-600">
+                      <BookOpen className="h-3.5 w-3.5 text-amber-800 shrink-0" />
+                      <span>{tr('No books are currently checked out from the school library.', 'अभी पुस्तकालय से कोई पुस्तक उधार नहीं है।')}</span>
+                    </div>
+                  )}
+
+                  {/* Shelf category pills */}
+                  {categories.length > 0 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setLibraryCategory('all')}
+                        className={cn(
+                          'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer border',
+                          libraryCategory === 'all'
+                            ? 'bg-stone-900 border-stone-900 text-amber-50'
+                            : 'bg-white border-stone-200 text-stone-700 hover:bg-amber-50',
+                        )}
+                      >
+                        {tr('All Shelves', 'सभी श्रेणियाँ')}
+                      </button>
+                      {categories.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setLibraryCategory(cat)}
+                          className={cn(
+                            'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer border',
+                            libraryCategory === cat
+                              ? 'bg-stone-900 border-stone-900 text-amber-50'
+                              : 'bg-white border-stone-200 text-stone-700 hover:bg-amber-50',
+                          )}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Vertical Book-Cover Shelf */}
+                  {shelfBooks.length === 0 ? (
+                    <VFCard bodyClassName="p-8">
+                      <VFEmptyState
+                        compact
+                        title={tr('No books match your search', 'कोई पुस्तक नहीं मिली')}
+                        description={tr('Try another shelf category or search term.', 'दूसरी श्रेणी या शब्द आज़माएँ।')}
+                      />
+                    </VFCard>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
+                      {shelfBooks.map((book) => {
+                        const palette = BOOK_COVER_PALETTES[hashIndex(book.title + book.category, BOOK_COVER_PALETTES.length)];
+                        const openBook = () =>
+                          setReaderBook({
+                            title: book.title,
+                            author: book.author,
+                            category: book.category,
+                            code: book.isbn_or_code,
+                          });
+                        return (
+                          <div
+                            key={book.id}
+                            className="group rounded-[6px] border border-stone-200 bg-white overflow-hidden flex flex-col hover:border-amber-400 hover:shadow-lg transition-all duration-200"
+                          >
+                            <button
+                              type="button"
+                              onClick={openBook}
+                              className={cn(
+                                'relative aspect-[3/4] w-full bg-gradient-to-br text-white p-3.5 pl-5 flex flex-col justify-between text-left overflow-hidden cursor-pointer',
+                                palette.bg,
+                              )}
                             >
-                              <div className="h-24 bg-slate-800 text-white p-3 flex flex-col justify-between relative overflow-hidden">
-                                <div className="absolute inset-y-0 left-0 w-1.5 bg-primary" />
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 pl-2 truncate">
+                              {/* Book spine & crease */}
+                              <span className={cn('absolute inset-y-0 left-0 w-2', palette.spine)} />
+                              <span className="absolute inset-y-0 left-2 w-px bg-black/40" />
+                              <span className="absolute inset-y-0 left-[9px] w-px bg-white/15" />
+
+                              <div className="flex items-start justify-between gap-2">
+                                <span className={cn('text-[10px] font-bold uppercase tracking-widest truncate', palette.accent)}>
                                   {book.category}
                                 </span>
-                                <h3 className="text-xs font-black leading-snug line-clamp-2 pl-2">
+                              </div>
+
+                              <div className={cn('my-auto border-y py-3 space-y-1', palette.rule)}>
+                                <h3 className="text-sm font-black leading-snug line-clamp-3 text-white">
                                   {book.title}
                                 </h3>
                               </div>
-                              <div className="p-3 flex flex-col flex-1 gap-2">
-                                <div className="min-w-0">
-                                  <div className="text-[11px] font-semibold text-foreground truncate">{book.author}</div>
-                                  <div className="text-[10px] font-mono text-muted-foreground">{book.isbn_or_code}</div>
-                                </div>
-                                <div className="mt-auto pt-2 border-t border-border/70 flex items-center justify-between gap-2">
-                                  <VFBadge variant={book.available_copies > 0 ? 'success' : 'danger'} className="text-[10px]">
-                                    {book.available_copies}/{book.total_copies}
-                                  </VFBadge>
-                                  <VFButton
-                                    size="sm"
-                                    variant="primary"
-                                    className="h-7 px-2.5 text-xs"
-                                    leftIcon={<BookOpen className="h-3 w-3" />}
-                                    onClick={() =>
-                                      setReaderBook({
-                                        title: book.title,
-                                        author: book.author,
-                                        category: book.category,
-                                        code: book.isbn_or_code,
-                                      })
-                                    }
-                                  >
-                                    {tr('Read Book', 'पढ़ें')}
-                                  </VFButton>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            </VFCard>
-          </div>
-        ) : activeView === 'content' ? (
-          /* E-CONTENT: Parent Consumption Summary + Subjects Grid -> YouTube/Blogs/Videos/PDFs */
-          <div className="space-y-2.5">
-            {isParent && scopedContent.length > 0 && (() => {
-              const targetId = focusedChild?.id ?? allChildren[0]?.id;
-              const doneDict = targetId ? consumedMap[targetId] ?? {} : {};
-              const completedCount = scopedContent.filter((r) => Boolean(doneDict[r.id])).length;
-              const pct = Math.round((completedCount / scopedContent.length) * 100);
-              return (
-                <VFCard bodyClassName="p-0 overflow-hidden">
-                  <SectionHeader
-                    icon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />}
-                    title={tr('E-Content Consumption Progress', 'ई-सामग्री अध्ययन प्रगति')}
-                    right={
-                      <VFBadge variant={pct >= 70 ? 'success' : 'warning'} className="font-mono text-[10.5px]">
-                        {completedCount} / {scopedContent.length} ({pct}%)
-                      </VFBadge>
-                    }
-                  />
-                  <div className="p-3 space-y-2">
-                    <div className="h-2 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
-                      <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      {tr(
-                        'Tracks study notes, videos, and blogs opened or marked complete in this portal.',
-                        'यहाँ दिखाया जाता है कि आपके बच्चे ने कितने नोट्स, वीडियो और ब्लॉग देखे या पूरे किए हैं।',
-                      )}
-                    </p>
-                  </div>
-                </VFCard>
-              );
-            })()}
-            {!selectedSubject ? (
-              subjectGroups.length === 0 ? (
-                <VFCard bodyClassName="p-8">
-                  <VFEmptyState
-                    compact
-                    title={tr('No subjects published yet', 'अभी कोई विषय सामग्री नहीं है')}
-                    description={tr('Teachers can tag YouTube videos, blogs, uploaded videos, and notes for your class.', 'शिक्षकों द्वारा जोड़े गए वीडियो, ब्लॉग व नोट्स यहाँ दिखेंगे।')}
-                  />
-                </VFCard>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {subjectGroups.map((group) => (
-                    <button
-                      key={group.subject}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSubject(group.subject);
-                        setContentKindFilter('all');
-                        setContentSearch('');
-                      }}
-                      className="text-left cursor-pointer"
-                    >
-                      <VFCard className="h-full hover:border-primary/50 transition-colors" bodyClassName="p-0 overflow-hidden">
-                        <SectionHeader
-                          icon={<Layers className="h-3.5 w-3.5 text-primary" />}
-                          title={group.subject}
-                          right={<VFBadge variant="outline" className="font-mono text-[10.5px]">{group.items.length}</VFBadge>}
-                        />
-                        <div className="p-3 flex flex-wrap gap-1.5">
-                          {group.youtube > 0 && (
-                            <VFBadge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700 text-[10.5px] gap-1">
-                              <PlaySquare className="h-3 w-3" /> {group.youtube} {tr('YouTube', 'YouTube')}
-                            </VFBadge>
-                          )}
-                          {group.blog > 0 && (
-                            <VFBadge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 text-[10.5px] gap-1">
-                              <Globe className="h-3 w-3" /> {group.blog} {tr('Blogs', 'ब्लॉग')}
-                            </VFBadge>
-                          )}
-                          {group.video > 0 && (
-                            <VFBadge variant="outline" className="border-blue-200 bg-blue-50 text-blue-800 text-[10.5px] gap-1">
-                              <Video className="h-3 w-3" /> {group.video} {tr('Videos', 'वीडियो')}
-                            </VFBadge>
-                          )}
-                          {group.pdf > 0 && (
-                            <VFBadge variant="outline" className="border-indigo-200 bg-indigo-50 text-indigo-800 text-[10.5px] gap-1">
-                              <FileText className="h-3 w-3" /> {group.pdf} {tr('Notes/PDF', 'नोट्स')}
-                            </VFBadge>
-                          )}
-                        </div>
-                      </VFCard>
-                    </button>
-                  ))}
-                </div>
-              )
-            ) : (
-              <>
-                <div className="flex items-center justify-between gap-2.5 flex-wrap rounded-[4px] border border-border bg-slate-100/80 px-3 py-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <VFButton
-                      size="sm"
-                      variant="outline"
-                      leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-                      onClick={() => setSelectedSubject(null)}
-                    >
-                      {tr('Subjects', 'विषय')}
-                    </VFButton>
-                    <span className="text-sm font-black text-foreground">{selectedSubject}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {(
-                      [
-                        ['all', tr('All', 'सभी')],
-                        ['youtube', tr('YouTube', 'YouTube')],
-                        ['blog', tr('Blogs', 'ब्लॉग')],
-                        ['video', tr('Videos', 'वीडियो')],
-                        ['pdf', tr('PDFs/Notes', 'नोट्स')],
-                      ] as const
-                    ).map(([kind, label]) => (
-                      <VFButton
-                        key={kind}
-                        size="sm"
-                        className="h-7 px-2.5 text-xs"
-                        variant={contentKindFilter === kind ? 'primary' : 'outline'}
-                        onClick={() => setContentKindFilter(kind)}
-                      >
-                        {label}
-                      </VFButton>
-                    ))}
-                    <VFSearchBar
-                      size="sm"
-                      showShortcut={false}
-                      value={contentSearch}
-                      onChange={setContentSearch}
-                      onSearch={setContentSearch}
-                      placeholder={tr('Search…', 'खोजें…')}
-                      className="w-44"
-                    />
-                  </div>
-                </div>
 
-                {activeSubjectItems.length === 0 ? (
-                  <VFCard bodyClassName="p-8">
-                    <VFEmptyState compact title={tr('No items in this filter', 'कोई सामग्री नहीं मिली')} description={tr('Try another content type or search query.', 'दूसरा फ़िल्टर आज़माएँ।')} />
-                  </VFCard>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                    {activeSubjectItems.map((res) => {
-                      const kind = classifyContentKind(res);
-                      const meta = contentKindMeta[kind];
-                      const activeKidId = focusedChild?.id ?? allChildren[0]?.id;
-                      const isDone = Boolean(activeKidId && consumedMap[activeKidId]?.[res.id]);
-                      return (
-                        <VFCard key={res.id} bodyClassName="p-0 flex flex-col h-full overflow-hidden">
-                          <SectionHeader
-                            icon={meta.icon}
-                            title={res.title}
-                            right={<VFBadge variant="outline" className={cn('shrink-0 text-[10px]', meta.badgeClass)}>{meta.label}</VFBadge>}
-                          />
-                          <div className="p-3 flex flex-col flex-1 gap-2.5">
-                            <p className="text-[11px] font-medium text-muted-foreground">{res.class_label} · {res.uploaded_by}</p>
-                            {res.note_body && (
-                              <p className="text-xs text-slate-700 line-clamp-3 leading-relaxed flex-1">{res.note_body}</p>
-                            )}
-                            <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2 mt-auto flex-wrap">
-                              <button
-                                type="button"
-                                onClick={() => markContentConsumed(activeKidId, res.id, true)}
-                                className={cn(
-                                  'inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer',
-                                  isDone ? 'text-emerald-700' : 'text-muted-foreground hover:text-foreground',
-                                )}
-                              >
-                                <CheckCircle2 className={cn('h-3.5 w-3.5', isDone && 'fill-emerald-100')} />
-                                {isDone ? tr('Completed', 'पूर्ण') : tr('Mark done', 'पूर्ण करें')}
-                              </button>
-                              <div className="flex items-center gap-2">
-                                {kind === 'pdf' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      markContentConsumed(activeKidId, res.id);
-                                      setReaderBook({
-                                        title: res.title,
-                                        author: res.uploaded_by,
-                                        category: `${res.subject} · ${res.resource_type}`,
-                                        pdfUrl: res.file_url || undefined,
-                                        summary: res.note_body,
-                                      });
-                                    }}
-                                    className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline cursor-pointer"
-                                  >
-                                    <BookOpen className="h-3 w-3" />
-                                    {tr('Read PDF', 'PDF पढ़ें')}
-                                  </button>
-                                )}
-                                {kind !== 'pdf' && res.file_url && (
-                                  <a
-                                    href={res.file_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={() => markContentConsumed(activeKidId, res.id)}
-                                    className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
-                                  >
-                                    {kind === 'youtube' ? tr('Watch Video', 'वीडियो देखें') : kind === 'blog' ? tr('Read Blog', 'लेख पढ़ें') : tr('Open', 'खोलें')}
-                                    <ExternalLink className="h-3 w-3" />
-                                  </a>
-                                )}
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10.5px] font-medium text-white/80 truncate">
+                                  {book.author}
+                                </span>
+                                <span className="text-[9.5px] font-mono text-white/50 shrink-0">
+                                  {book.isbn_or_code}
+                                </span>
+                              </div>
+
+                              {/* Hover overlay */}
+                              <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-black text-stone-950 shadow-md">
+                                  <BookOpen className="h-3.5 w-3.5" />
+                                  {tr('Read Book', 'पढ़ें')}
+                                </span>
+                              </div>
+                            </button>
+
+                            <div className="p-3 flex flex-col gap-2 flex-1 bg-white">
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-stone-900 truncate" title={book.title}>
+                                  {book.title}
+                                </div>
+                                <div className="text-[11px] text-stone-500 truncate">{book.author}</div>
+                              </div>
+                              <div className="mt-auto pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
+                                <VFBadge variant={book.available_copies > 0 ? 'success' : 'danger'} className="text-[10px]">
+                                  {book.available_copies}/{book.total_copies}
+                                </VFBadge>
+                                <VFButton
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2.5 text-[11px] font-bold border-amber-300 text-amber-900 hover:bg-amber-50"
+                                  leftIcon={<BookOpen className="h-3 w-3" />}
+                                  onClick={openBook}
+                                >
+                                  {tr('Read', 'पढ़ें')}
+                                </VFButton>
                               </div>
                             </div>
                           </div>
-                        </VFCard>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        ) : activeView === 'content' ? (
+          /* E-CONTENT: YouTube-Inspired Learning Feed + Player Modal */
+          <div className="space-y-3">
+            {(() => {
+              const targetId = focusedChild?.id ?? allChildren[0]?.id;
+              const doneDict = targetId ? consumedMap[targetId] ?? {} : {};
+              const completedCount = scopedContent.filter((r) => Boolean(doneDict[r.id])).length;
+              const pct = scopedContent.length > 0 ? Math.round((completedCount / scopedContent.length) * 100) : 0;
+              const watchableQueue: WatchableContentItem[] = activeSubjectItems.map((res) => ({
+                ...res,
+                kind: classifyContentKind(res),
+              }));
+
+              return (
+                <>
+                  {/* YouTube-style header bar with search & compact progress */}
+                  <div className="rounded-[6px] border border-border bg-white p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-rose-600 text-white shadow-xs">
+                        <PlaySquare className="h-4.5 w-4.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-sm font-black text-foreground tracking-tight truncate">
+                          {tr('Learning Feed', 'अध्ययन वीडियो व नोट्स')}
+                        </h2>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {isParent
+                            ? tr('Monitor videos, blogs, and notes your child has watched or read.', 'बच्चे द्वारा देखे गए वीडियो, लेख व नोट्स की प्रगति देखें।')
+                            : tr('Stream tagged YouTube lessons, uploaded videos, blogs, and PDF notes.', 'विषयवार वीडियो, ब्लॉग और नोट्स देखें व पढ़ें।')}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      {scopedContent.length > 0 && (
+                        <div className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1.5">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                          <div className="w-20 h-1.5 rounded-full bg-emerald-200/80 overflow-hidden">
+                            <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+                          </div>
+                          <span className="text-[11px] font-mono font-bold text-emerald-900 whitespace-nowrap">
+                            {completedCount}/{scopedContent.length} ({pct}%)
+                          </span>
+                        </div>
+                      )}
+                      <VFSearchBar
+                        size="sm"
+                        showShortcut={false}
+                        value={contentSearch}
+                        onChange={setContentSearch}
+                        onSearch={setContentSearch}
+                        placeholder={tr('Search lessons, teachers…', 'पाठ या शिक्षक खोजें…')}
+                        className="w-full sm:w-64"
+                      />
+                    </div>
                   </div>
-                )}
-              </>
-            )}
+
+                  {/* YouTube-style horizontal chip rail (Subjects + Content Type) */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSubject(null)}
+                        className={cn(
+                          'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+                          selectedSubject === null
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-slate-100 text-slate-800 hover:bg-slate-200',
+                        )}
+                      >
+                        {tr('All', 'सभी')} ({scopedContent.length})
+                      </button>
+                      {subjectGroups.map((group) => (
+                        <button
+                          key={group.subject}
+                          type="button"
+                          onClick={() => setSelectedSubject(group.subject)}
+                          className={cn(
+                            'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+                            selectedSubject === group.subject
+                              ? 'bg-slate-900 text-white'
+                              : 'bg-slate-100 text-slate-800 hover:bg-slate-200',
+                          )}
+                        >
+                          {group.subject}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+                      {(
+                        [
+                          ['all', tr('All Types', 'सभी')],
+                          ['youtube', 'YouTube'],
+                          ['video', tr('Videos', 'वीडियो')],
+                          ['blog', tr('Blogs', 'ब्लॉग')],
+                          ['pdf', tr('PDFs', 'PDF')],
+                        ] as const
+                      ).map(([kind, label]) => (
+                        <button
+                          key={kind}
+                          type="button"
+                          onClick={() => setContentKindFilter(kind)}
+                          className={cn(
+                            'shrink-0 rounded-[4px] border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer',
+                            contentKindFilter === kind
+                              ? 'border-rose-600 bg-rose-600 text-white'
+                              : 'border-border bg-white text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* YouTube 16:9 Thumbnail Grid */}
+                  {activeSubjectItems.length === 0 ? (
+                    <VFCard bodyClassName="p-8">
+                      <VFEmptyState
+                        compact
+                        title={
+                          scopedContent.length === 0
+                            ? tr('No lessons published yet', 'अभी कोई विषय सामग्री नहीं है')
+                            : tr('No items match this filter', 'कोई सामग्री नहीं मिली')
+                        }
+                        description={
+                          scopedContent.length === 0
+                            ? tr(
+                                'Teachers can tag YouTube videos, blogs, uploaded videos, and notes for your class.',
+                                'शिक्षकों द्वारा जोड़े गए वीडियो, ब्लॉग व नोट्स यहाँ दिखेंगे।',
+                              )
+                            : tr('Try another subject chip, type filter, or search query.', 'दूसरा विषय या फ़िल्टर आज़माएँ।')
+                        }
+                      />
+                    </VFCard>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                      {watchableQueue.map((res) => {
+                        const meta = contentKindMeta[res.kind];
+                        const isDone = Boolean(targetId && consumedMap[targetId]?.[res.id]);
+                        const ytThumb = getYouTubeThumbUrl(res.file_url);
+                        const avatarTone = SUBJECT_AVATAR_STYLES[hashIndex(res.subject || res.title, SUBJECT_AVATAR_STYLES.length)];
+
+                        const thumbGradient =
+                          res.kind === 'youtube'
+                            ? 'from-rose-900 via-slate-900 to-black'
+                            : res.kind === 'video'
+                              ? 'from-blue-900 via-slate-900 to-black'
+                              : res.kind === 'blog'
+                                ? 'from-emerald-800 via-teal-950 to-slate-950'
+                                : 'from-indigo-800 via-slate-900 to-slate-950';
+
+                        const badgeBg =
+                          res.kind === 'youtube'
+                            ? 'bg-rose-600 text-white'
+                            : res.kind === 'video'
+                              ? 'bg-blue-600 text-white'
+                              : res.kind === 'blog'
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-indigo-600 text-white';
+
+                        const handleOpenPrimary = () => {
+                          markContentConsumed(targetId, res.id);
+                          if (res.kind === 'youtube' || res.kind === 'video') {
+                            setActiveWatchItem(res);
+                          } else if (res.kind === 'pdf') {
+                            setReaderBook({
+                              title: res.title,
+                              author: res.uploaded_by,
+                              category: `${res.subject} · ${res.resource_type}`,
+                              pdfUrl: res.file_url || undefined,
+                              summary: res.note_body,
+                            });
+                          } else if (res.file_url) {
+                            window.open(res.file_url, '_blank', 'noopener,noreferrer');
+                          }
+                        };
+
+                        return (
+                          <div
+                            key={res.id}
+                            className="group rounded-[6px] border border-border bg-white overflow-hidden flex flex-col hover:border-slate-300 hover:shadow-md transition-all"
+                          >
+                            {/* 16:9 Media Thumbnail */}
+                            <button
+                              type="button"
+                              onClick={handleOpenPrimary}
+                              className={cn(
+                                'relative aspect-video w-full overflow-hidden bg-gradient-to-br text-white cursor-pointer',
+                                thumbGradient,
+                              )}
+                            >
+                              {ytThumb ? (
+                                <img
+                                  src={ytThumb}
+                                  alt={res.title}
+                                  className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-4">
+                                  <div className="h-11 w-11 rounded-full bg-white/15 backdrop-blur-[1px] flex items-center justify-center border border-white/25">
+                                    {res.kind === 'video' ? (
+                                      <Play className="h-5 w-5 fill-white text-white ml-0.5" />
+                                    ) : res.kind === 'blog' ? (
+                                      <Globe className="h-5 w-5 text-white" />
+                                    ) : (
+                                      <FileText className="h-5 w-5 text-white" />
+                                    )}
+                                  </div>
+                                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-white/80 truncate max-w-full">
+                                    {res.subject || tr('Study Material', 'अध्ययन सामग्री')}
+                                  </span>
+                                </div>
+                              )}
+
+                              {/* Hover play overlay */}
+                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                                {(res.kind === 'youtube' || res.kind === 'video') && (
+                                  <span className="h-11 w-11 rounded-full bg-rose-600/95 text-white flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100 transition-all">
+                                    <Play className="h-5 w-5 fill-white ml-0.5" />
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Watched indicator */}
+                              {isDone && (
+                                <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-[4px] bg-emerald-600/95 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  {tr('Done', 'पूर्ण')}
+                                </span>
+                              )}
+
+                              {/* Type corner chip */}
+                              <span
+                                className={cn(
+                                  'absolute bottom-2 right-2 rounded-[3px] px-1.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider shadow',
+                                  badgeBg,
+                                )}
+                              >
+                                {res.kind === 'youtube'
+                                  ? 'YouTube'
+                                  : res.kind === 'video'
+                                    ? tr('Video', 'वीडियो')
+                                    : res.kind === 'blog'
+                                      ? tr('Blog', 'ब्लॉग')
+                                      : 'PDF'}
+                              </span>
+                            </button>
+
+                            {/* Card Meta Row (YouTube style) */}
+                            <div className="p-3.5 flex flex-col flex-1 gap-2.5">
+                              <div className="flex items-start gap-2.5">
+                                <span
+                                  className={cn(
+                                    'h-8 w-8 rounded-full border shrink-0 flex items-center justify-center text-[11px] font-black uppercase',
+                                    avatarTone,
+                                  )}
+                                >
+                                  {(res.subject || 'G').slice(0, 2)}
+                                </span>
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <button
+                                    type="button"
+                                    onClick={handleOpenPrimary}
+                                    className="text-left text-[13px] font-bold text-foreground leading-snug line-clamp-2 hover:text-primary cursor-pointer"
+                                  >
+                                    {res.title}
+                                  </button>
+                                  <div className="text-[11px] text-muted-foreground truncate">
+                                    {res.uploaded_by}
+                                  </div>
+                                  <div className="text-[10.5px] text-muted-foreground flex items-center gap-1 flex-wrap">
+                                    <span className="font-semibold text-slate-600">{res.subject}</span>
+                                    <span>·</span>
+                                    <span>{meta.label}</span>
+                                    {res.created_at && (
+                                      <>
+                                        <span>·</span>
+                                        <span>{formatDate(res.created_at)}</span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="mt-auto pt-2.5 border-t border-border/70 flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => markContentConsumed(targetId, res.id, true)}
+                                  className={cn(
+                                    'inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer',
+                                    isDone ? 'text-emerald-700' : 'text-muted-foreground hover:text-foreground',
+                                  )}
+                                >
+                                  <CheckCircle2 className={cn('h-3.5 w-3.5', isDone && 'fill-emerald-100')} />
+                                  {isDone ? tr('Watched', 'पूर्ण') : tr('Mark done', 'पूर्ण करें')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={handleOpenPrimary}
+                                  className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline cursor-pointer"
+                                >
+                                  {res.kind === 'youtube' || res.kind === 'video' ? (
+                                    <>
+                                      <Play className="h-3 w-3" />
+                                      {tr('Watch', 'देखें')}
+                                    </>
+                                  ) : res.kind === 'pdf' ? (
+                                    <>
+                                      <BookOpen className="h-3 w-3" />
+                                      {tr('Read PDF', 'PDF पढ़ें')}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <ExternalLink className="h-3 w-3" />
+                                      {tr('Read Blog', 'लेख पढ़ें')}
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         ) : activeView === 'birthdays' ? (
           /* CLASS BIRTHDAYS: Student images + Birthday Wish cards */
@@ -1951,6 +2196,27 @@ export function FamilyDashboard() {
         book={readerBook}
         isHindi={hi}
         onClose={() => setReaderBook(null)}
+      />
+
+      <YouTubeContentModal
+        item={activeWatchItem}
+        queue={scopedContent.map((r) => ({ ...r, kind: classifyContentKind(r) }))}
+        isHindi={hi}
+        consumedIds={
+          (focusedChild?.id ?? allChildren[0]?.id)
+            ? consumedMap[focusedChild?.id ?? allChildren[0]?.id] ?? {}
+            : {}
+        }
+        onSelect={(next) => {
+          const kidId = focusedChild?.id ?? allChildren[0]?.id;
+          markContentConsumed(kidId, next.id);
+          setActiveWatchItem(next);
+        }}
+        onToggleDone={(id) => {
+          const kidId = focusedChild?.id ?? allChildren[0]?.id;
+          markContentConsumed(kidId, id, true);
+        }}
+        onClose={() => setActiveWatchItem(null)}
       />
     </VFPageContainer>
   );
