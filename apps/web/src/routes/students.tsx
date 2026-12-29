@@ -176,26 +176,56 @@ function StudentsPage() {
   const [exportProgressText, setExportProgressText] = React.useState<string>('');
 
   // Enrolled students state by Academic Session (always backed by live API)
-  const [enrolledStudentsMap, setEnrolledStudentsMap] = React.useState<Record<string, any[]>>({});
-  const currentEnrolledList = enrolledStudentsMap[activeSession] || [];
-
-  // Sync Student 360 directory from Django backend (/api/v1/students/)
-  const loadStudents = React.useCallback(async () => {
+  const location = useLocation();
+  const activeStudentView = React.useMemo(() => {
     try {
-      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, {
-        params: { session: activeSession },
-      });
+      return new URLSearchParams(location.searchStr || '').get('view') || 'profile';
+    } catch {
+      return 'profile';
+    }
+  }, [location.searchStr]);
+  const [enrolledStudentsMap, setEnrolledStudentsMap] = React.useState<Record<string, any[]>>({});
+  const [rosterPage, setRosterPage] = React.useState<number>(1);
+  const [rosterPageSize, setRosterPageSize] = React.useState<number>(20);
+  const [rosterSearch, setRosterSearch] = React.useState<string>('');
+  const [rosterTotalItems, setRosterTotalItems] = React.useState<number>(0);
+  const [rosterTotalPages, setRosterTotalPages] = React.useState<number>(1);
+  const [isRosterLoading, setIsRosterLoading] = React.useState<boolean>(false);
+  const currentEnrolledList = enrolledStudentsMap[activeSession] || [];
+  const isRosterView = activeStudentView === 'profile';
+
+  // Sync Student 360 directory from Django backend (/api/v1/students/) with real DB pagination on roster view
+  const loadStudents = React.useCallback(async () => {
+    setIsRosterLoading(true);
+    try {
+      const params: Record<string, string | number> = { session: activeSession };
+      if (isRosterView) {
+        params.page = rosterPage;
+        params.page_size = rosterPageSize;
+        if (rosterSearch.trim()) params.search = rosterSearch.trim();
+      }
+      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { params });
       const rows = extractApiList<ApiStudentRow>(res);
       const mapped = rows.map((r) => mapApiStudentToRecord(r, activeSession));
       setEnrolledStudentsMap((prev) => ({ ...prev, [activeSession]: mapped }));
+      const payload = res.data as { count?: number; total_pages?: number };
+      const count = typeof payload?.count === 'number' ? payload.count : mapped.length;
+      setRosterTotalItems(count);
+      setRosterTotalPages(
+        typeof payload?.total_pages === 'number'
+          ? payload.total_pages
+          : Math.max(1, Math.ceil(count / rosterPageSize))
+      );
     } catch (err) {
       showToast({
         type: 'error',
         title: isHindi ? 'छात्र सूची लोड नहीं हुई' : 'Failed to Load Students',
         description: err instanceof Error ? err.message : undefined,
       });
+    } finally {
+      setIsRosterLoading(false);
     }
-  }, [activeSession, activeBranchId, activeMembership?.id, activeMembership?.school_id, isHindi]);
+  }, [activeSession, activeBranchId, activeMembership?.id, activeMembership?.school_id, isHindi, isRosterView, rosterPage, rosterPageSize, rosterSearch]);
 
   React.useEffect(() => {
     loadStudents();
@@ -627,15 +657,6 @@ function StudentsPage() {
     },
   ];
 
-  const location = useLocation();
-  const activeStudentView = React.useMemo(() => {
-    try {
-      return new URLSearchParams(location.searchStr || '').get('view') || 'profile';
-    } catch {
-      return 'profile';
-    }
-  }, [location.searchStr]);
-
   return (
     <VFPageContainer className="overflow-hidden">
       {activeStudentView === 'overview' ? (
@@ -658,7 +679,23 @@ function StudentsPage() {
       <VFDataTable
         columns={enrolledStudentColumns}
         data={currentEnrolledList}
+        isLoading={isRosterLoading}
         filterPlaceholder={t('form.searchStudents')}
+        onFilterChange={(val) => {
+          setRosterSearch(val);
+          setRosterPage(1);
+        }}
+        pagination={{
+          currentPage: rosterPage,
+          totalPages: rosterTotalPages,
+          totalItems: rosterTotalItems,
+          pageSize: rosterPageSize,
+          onPageChange: setRosterPage,
+          onPageSizeChange: (nextSize) => {
+            setRosterPageSize(nextSize);
+            setRosterPage(1);
+          },
+        }}
         onRowClick={(r) => openStudentProfile(r)}
         rightActions={
           !isTeacher ? (

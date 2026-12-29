@@ -11,15 +11,26 @@ import { CommandPalette } from './CommandPalette';
 import { GlobalActionModalHost } from './GlobalActionModalHost';
 import { ToastContainer, showToast } from './ToastContainer';
 
-const mergedViews = {
-  '/id-cards': React.lazy(() => import('../pages/IdCards')),
-  '/enquiries': React.lazy(() => import('../pages/Admissions').then((m) => ({ default: () => <m.default mode="enquiries" /> }))),
-  '/leave': React.lazy(() => import('../pages/Leave')),
-  '/payroll': React.lazy(() => import('../pages/Payroll')),
-  '/calendar': React.lazy(() => import('../pages/Calendar')),
-  '/academics': React.lazy(() => import('../routes/academics')),
-  '/scheduler': React.lazy(() => import('../pages/Scheduler')),
-  '/report-cards': React.lazy(() => import('../pages/ReportCards')),
+import IdCardsPage from '../pages/IdCards';
+import AdmissionsPage from '../pages/Admissions';
+import LeavePage from '../pages/Leave';
+import PayrollPage from '../pages/Payroll';
+import CalendarPage from '../pages/Calendar';
+import AcademicsRoutePage from '../routes/academics';
+import SchedulerPage from '../pages/Scheduler';
+import ReportCardsPage from '../pages/ReportCards';
+
+const EnquiriesMergedPage = () => <AdmissionsPage mode="enquiries" />;
+
+const mergedViews: Record<string, React.ComponentType> = {
+  '/id-cards': IdCardsPage,
+  '/enquiries': EnquiriesMergedPage,
+  '/leave': LeavePage,
+  '/payroll': PayrollPage,
+  '/calendar': CalendarPage,
+  '/academics': AcademicsRoutePage,
+  '/scheduler': SchedulerPage,
+  '/report-cards': ReportCardsPage,
 };
 import {
   useGlobalStore,
@@ -41,7 +52,7 @@ import {
   formatEffectiveRoleLabels,
   getUserTierLabel,
 } from '@vidyafloww/constants';
-import { VFButton, VFPage, VFLoadingPage } from '@vidyafloww/ui';
+import { VFButton, VFPage } from '@vidyafloww/ui';
 import { Monitor, Smartphone, Laptop, ArrowRight, ShieldAlert } from 'lucide-react';
 
 function SmallScreenBlocker() {
@@ -599,9 +610,7 @@ export function AppShell() {
                     {legacyRoute ? (
                       <Navigate to={legacyRoute.route} search={{ view: legacyRoute.view } as never} replace />
                     ) : MergedView ? (
-                      <React.Suspense fallback={<VFLoadingPage />}>
-                        <MergedView />
-                      </React.Suspense>
+                      <MergedView />
                     ) : <Outlet />}
                   </motion.div>
                 </AnimatePresence>

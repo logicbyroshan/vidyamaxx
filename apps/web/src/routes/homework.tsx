@@ -50,7 +50,7 @@ import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { sanitizeHtml } from '@vidyafloww/utils';
+import { sanitizeHtml, splitClassSection } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/homework')({
   component: HomeworkPage,
@@ -986,7 +986,9 @@ function HomeworkPage() {
                 <VFTableRow>
                   <VFTableHeaderCell className="w-28" align="center">Code</VFTableHeaderCell>
                   <VFTableHeaderCell>Homework</VFTableHeaderCell>
-                  <VFTableHeaderCell className="w-28" align="center">Class</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-28">Subject</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-20" align="center">Class</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-20" align="center">Section</VFTableHeaderCell>
                   <VFTableHeaderCell className="w-28" align="center">Due</VFTableHeaderCell>
                   <VFTableHeaderCell className="w-32" align="center">Submitted</VFTableHeaderCell>
                   <VFTableHeaderCell className="w-24" align="center">Status</VFTableHeaderCell>
@@ -996,6 +998,7 @@ function HomeworkPage() {
               <VFTableBody>
                 {filteredHomework.map((hw) => {
                   const pct = hw.totalStudents > 0 ? Math.round((hw.submitted / hw.totalStudents) * 100) : 0;
+                  const cs = splitClassSection(hw.class);
                   return (
                     <VFTableRow key={hw.id} className="hover:bg-slate-50 transition-colors">
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
@@ -1007,10 +1010,15 @@ function HomeworkPage() {
                         <p className="font-bold text-foreground text-xs leading-tight max-w-[260px] truncate" title={hw.title}>
                           {hw.title}
                         </p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{hw.subject}</p>
+                      </VFTableCell>
+                      <VFTableCell className="py-2.5 px-3 text-xs text-muted-foreground">
+                        {hw.subject || '—'}
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
-                        <span className="font-bold text-xs text-foreground">{hw.class}</span>
+                        <span className="font-bold text-xs text-foreground">{cs.className}</span>
+                      </VFTableCell>
+                      <VFTableCell className="py-2.5 px-3 text-center" align="center">
+                        <span className="text-xs text-muted-foreground">{cs.section}</span>
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3 font-mono text-[11px] text-muted-foreground text-center" align="center">
                         {hw.dueDate}

@@ -69,6 +69,7 @@ import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
+import { splitClassSection } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/attendance')({
   component: AttendancePage,
@@ -902,17 +903,21 @@ function AttendancePage() {
                 <VFTableHead>
                   <VFTableRow>
                     <VFTableHeaderCell>{isHindi ? 'तारीख' : 'Date'}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{isHindi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                    <VFTableHeaderCell align="center">{isHindi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                    <VFTableHeaderCell align="center">{isHindi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                     <VFTableHeaderCell>{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
                     <VFTableHeaderCell>{isHindi ? 'आगमन समय' : 'Check-in'}</VFTableHeaderCell>
                     <VFTableHeaderCell>{isHindi ? 'टिप्पणी' : 'Remarks'}</VFTableHeaderCell>
                   </VFTableRow>
                 </VFTableHead>
                 <VFTableBody>
-                  {familyAttendanceLogs.map((rec, idx) => (
+                  {familyAttendanceLogs.map((rec, idx) => {
+                    const cs = splitClassSection(rec.class_section_label);
+                    return (
                     <VFTableRow key={rec.id ?? `${rec.attendance_date}-${idx}`}>
                       <VFTableCell className="font-mono text-xs">{rec.attendance_date}</VFTableCell>
-                      <VFTableCell className="text-xs">{rec.class_section_label || '—'}</VFTableCell>
+                      <VFTableCell align="center" className="text-xs font-medium">{cs.className}</VFTableCell>
+                      <VFTableCell align="center" className="text-xs text-slate-700">{cs.section}</VFTableCell>
                       <VFTableCell>
                         <VFBadge
                           variant={
@@ -937,7 +942,8 @@ function AttendancePage() {
                       </VFTableCell>
                       <VFTableCell className="text-xs text-muted-foreground">{rec.remarks || '—'}</VFTableCell>
                     </VFTableRow>
-                  ))}
+                    );
+                  })}
                 </VFTableBody>
               </VFTable>
             )}
@@ -1040,11 +1046,19 @@ function AttendancePage() {
       ),
     },
     {
-      header: isHindi ? 'क्लास / सेक्शन' : 'Class / Section',
+      header: isHindi ? 'कक्षा' : 'Class',
       accessorKey: 'class',
       align: 'center',
       cell: (r: StudentAttendanceRecord) => (
-        <span className="text-xs font-medium text-slate-800">{r.class}</span>
+        <span className="text-xs font-medium text-slate-800">{splitClassSection(r.class).className}</span>
+      ),
+    },
+    {
+      header: isHindi ? 'सेक्शन' : 'Section',
+      accessorKey: 'section',
+      align: 'center',
+      cell: (r: StudentAttendanceRecord) => (
+        <span className="text-xs text-slate-700">{splitClassSection(r.class).section}</span>
       ),
     },
     {

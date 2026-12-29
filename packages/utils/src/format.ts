@@ -36,6 +36,34 @@ export function formatNumber(value: number, locale: string = 'en-IN'): string {
 }
 
 /**
+ * Split a combined class/section label (e.g. "10-A", "Class 10 - B", "11 (Science)-A")
+ * into separate `className` and `section` strings for crisp table columns.
+ */
+export function splitClassSection(label?: string | null): { className: string; section: string } {
+  const cleaned = String(label || '').replace(/^class\s+/i, '').trim();
+  if (!cleaned) return { className: '—', section: '—' };
+
+  const dashIdx = cleaned.lastIndexOf('-');
+  if (dashIdx > 0 && dashIdx < cleaned.length - 1) {
+    const left = cleaned.slice(0, dashIdx).trim();
+    const right = cleaned.slice(dashIdx + 1).trim();
+    if (left && right && right.length <= 4) {
+      return { className: left, section: right };
+    }
+  }
+
+  const spaceParts = cleaned.split(/\s+/).filter(Boolean);
+  if (spaceParts.length >= 2 && spaceParts[spaceParts.length - 1].length <= 2) {
+    return {
+      className: spaceParts.slice(0, -1).join(' '),
+      section: spaceParts[spaceParts.length - 1],
+    };
+  }
+
+  return { className: cleaned, section: '—' };
+}
+
+/**
  * Format date into readable string (e.g., "15 Aug 2026")
  */
 export function formatDate(

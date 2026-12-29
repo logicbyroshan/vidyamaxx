@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { splitClassSection } from '@vidyafloww/utils';
 import {
   cn,
   VFBadge,
@@ -146,20 +147,24 @@ export function AttendanceOverviewView({
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell width="64px" align="center" sticky={false}>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky={false}>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{hi ? 'छात्र का नाम' : 'Student Name'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false} align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false} align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false} align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
-                {recentStudents.slice(0, 8).map((s) => (
+                {recentStudents.slice(0, 8).map((s) => {
+                  const cs = splitClassSection(s.className);
+                  return (
                   <VFTableRow key={s.id}>
                     <VFTableCell align="center">
                       <VFPersonPhoto name={s.name} size="sm" />
                     </VFTableCell>
                     <VFTableCell className="font-bold text-slate-950">{s.name}</VFTableCell>
-                    <VFTableCell align="center" className="text-xs text-slate-800">{s.className}</VFTableCell>
+                    <VFTableCell align="center" className="text-xs font-medium text-slate-800">{cs.className}</VFTableCell>
+                    <VFTableCell align="center" className="text-xs text-slate-700">{cs.section}</VFTableCell>
                     <VFTableCell align="center" className="font-mono text-xs text-slate-800">{s.rollNo}</VFTableCell>
                     <VFTableCell align="center">
                       <VFBadge
@@ -177,7 +182,8 @@ export function AttendanceOverviewView({
                       </VFBadge>
                     </VFTableCell>
                   </VFTableRow>
-                ))}
+                  );
+                })}
               </VFTableBody>
             </VFTable>
           )}
@@ -733,13 +739,17 @@ export function ParentNotificationsView({
                   />
                 </VFTableHeaderCell>
                 <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'छात्र का नाम' : 'Student Name'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
               </VFTableRow>
             </VFTableHead>
             <VFTableBody>
-              {absentStudents.map((s) => (
+              {absentStudents.map((s) => {
+                const cs = splitClassSection(s.className);
+                return (
                 <VFTableRow key={s.id}>
                   <VFTableCell align="center">
                     <input
@@ -752,16 +762,16 @@ export function ParentNotificationsView({
                   <VFTableCell align="center">
                     <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
                   </VFTableCell>
-                  <VFTableCell>
-                    <p className="text-xs font-bold text-slate-950">{s.name}</p>
-                    <p className="text-[11px] font-mono text-slate-600">Roll #{s.rollNo}</p>
-                  </VFTableCell>
-                  <VFTableCell className="text-xs text-slate-800">{s.className}</VFTableCell>
+                  <VFTableCell className="text-xs font-bold text-slate-950">{s.name}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs font-mono text-slate-700">{s.rollNo || '—'}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs font-medium text-slate-800">{cs.className}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs text-slate-700">{cs.section}</VFTableCell>
                   <VFTableCell align="center">
                     <VFBadge variant="danger">{s.status}</VFBadge>
                   </VFTableCell>
                 </VFTableRow>
-              ))}
+                );
+              })}
             </VFTableBody>
           </VFTable>
         )}

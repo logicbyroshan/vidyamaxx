@@ -59,22 +59,54 @@ function StaffPage() {
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   React.useEffect(() => { document.title = t('page.teachers') + ' \u2013 AdarshFlow'; }, [t]);
-  const [staffList, setStaffList] = React.useState<StaffRecord[]>([]);
-
-  // Sync unified staff roster from Django backend (/api/v1/staff/)
-  const loadStaff = React.useCallback(async () => {
+  const location = useLocation();
+  const activeStaffView = React.useMemo(() => {
     try {
-      const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST);
+      return new URLSearchParams(location.searchStr || '').get('view') || 'directory';
+    } catch {
+      return 'directory';
+    }
+  }, [location.searchStr]);
+  const isStaffRosterView = activeStaffView === 'directory';
+  const [staffList, setStaffList] = React.useState<StaffRecord[]>([]);
+  const [staffPage, setStaffPage] = React.useState<number>(1);
+  const [staffPageSize, setStaffPageSize] = React.useState<number>(20);
+  const [staffSearch, setStaffSearch] = React.useState<string>('');
+  const [staffTotalItems, setStaffTotalItems] = React.useState<number>(0);
+  const [staffTotalPages, setStaffTotalPages] = React.useState<number>(1);
+  const [isStaffLoading, setIsStaffLoading] = React.useState<boolean>(false);
+
+  // Sync unified staff roster from Django backend (/api/v1/staff/) with real DB pagination on roster view
+  const loadStaff = React.useCallback(async () => {
+    setIsStaffLoading(true);
+    try {
+      const params: Record<string, string | number> = {};
+      if (isStaffRosterView) {
+        params.page = staffPage;
+        params.page_size = staffPageSize;
+        if (staffSearch.trim()) params.search = staffSearch.trim();
+      }
+      const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST, { params });
       const rows = extractApiList<ApiStaffRow>(res);
       setStaffList(rows.map(mapApiStaffToRecord));
+      const payload = res.data as { count?: number; total_pages?: number };
+      const count = typeof payload?.count === 'number' ? payload.count : rows.length;
+      setStaffTotalItems(count);
+      setStaffTotalPages(
+        typeof payload?.total_pages === 'number'
+          ? payload.total_pages
+          : Math.max(1, Math.ceil(count / staffPageSize))
+      );
     } catch (err) {
       showToast({
         type: 'error',
         title: isHindi ? 'स्टाफ सूची लोड नहीं हुई' : 'Failed to Load Staff Roster',
         description: err instanceof Error ? err.message : undefined,
       });
+    } finally {
+      setIsStaffLoading(false);
     }
-  }, [activeBranchId, activeMembership?.id, activeMembership?.school_id, isHindi]);
+  }, [activeBranchId, activeMembership?.id, activeMembership?.school_id, isHindi, isStaffRosterView, staffPage, staffPageSize, staffSearch]);
 
   React.useEffect(() => {
     loadStaff();
@@ -527,15 +559,6 @@ function StaffPage() {
     },
   ];
 
-  const location = useLocation();
-  const activeStaffView = React.useMemo(() => {
-    try {
-      return new URLSearchParams(location.searchStr || '').get('view') || 'directory';
-    } catch {
-      return 'directory';
-    }
-  }, [location.searchStr]);
-
   return (
     <VFPageContainer className="overflow-hidden">
       {activeStaffView === 'overview' ? (
@@ -553,7 +576,23 @@ function StaffPage() {
       <VFDataTable
         columns={staffColumns}
         data={staffList}
+        isLoading={isStaffLoading}
         filterPlaceholder={t('form.searchTeachers')}
+        onFilterChange={(val) => {
+          setStaffSearch(val);
+          setStaffPage(1);
+        }}
+        pagination={{
+          currentPage: staffPage,
+          totalPages: staffTotalPages,
+          totalItems: staffTotalItems,
+          pageSize: staffPageSize,
+          onPageChange: setStaffPage,
+          onPageSizeChange: (nextSize) => {
+            setStaffPageSize(nextSize);
+            setStaffPage(1);
+          },
+        }}
         onRowClick={(r) => openStaffProfile(r)}
         rightActions={
           <>

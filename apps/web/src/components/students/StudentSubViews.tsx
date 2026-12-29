@@ -24,7 +24,7 @@ import {
   VFTableRow,
   cn,
 } from '@vidyafloww/ui';
-import { escapeHtml } from '@vidyafloww/utils';
+import { escapeHtml, splitClassSection } from '@vidyafloww/utils';
 import {
   ArrowRightLeft,
   ArrowUpRight,
@@ -568,15 +568,18 @@ export function StudentClassSectionView({
                     />
                   </VFTableHeaderCell>
                   <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'पिता / अभिभावक' : 'Father / Guardian'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{hi ? 'वर्तमान कक्षा' : 'Current'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
                 {filteredStudents.map((s) => {
                   const checked = selectedIds.includes(s.id);
+                  const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
                   return (
                     <VFTableRow
                       key={s.id}
@@ -595,16 +598,11 @@ export function StudentClassSectionView({
                       <VFTableCell align="center">
                         <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
                       </VFTableCell>
-                      <VFTableCell>
-                        <p className="font-bold text-slate-950 truncate">{s.name}</p>
-                        <p className="text-[11px] text-slate-600 truncate">{s.guardian || '—'}</p>
-                      </VFTableCell>
+                      <VFTableCell className="font-bold text-slate-950 truncate">{s.name}</VFTableCell>
+                      <VFTableCell className="text-xs text-slate-700 truncate">{s.guardian || '—'}</VFTableCell>
                       <VFTableCell className="font-mono text-xs text-slate-800">{s.admNo}</VFTableCell>
-                      <VFTableCell align="center">
-                        <VFBadge variant="outline" className="font-mono">
-                          {s.class}{s.section ? `-${s.section}` : ''}
-                        </VFBadge>
-                      </VFTableCell>
+                      <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                      <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                       <VFTableCell align="center" className="font-mono text-slate-800">{s.roll ?? '—'}</VFTableCell>
                     </VFTableRow>
                   );
@@ -896,13 +894,17 @@ export function StudentPromotionView({
                   />
                 </VFTableHeaderCell>
                 <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'वर्तमान कक्षा' : 'Current Class'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
               </VFTableRow>
             </VFTableHead>
             <VFTableBody>
-              {eligible.map((s) => (
+              {eligible.map((s) => {
+                const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
+                return (
                 <VFTableRow key={s.id}>
                   <VFTableCell align="center">
                     <input
@@ -915,16 +917,14 @@ export function StudentPromotionView({
                   <VFTableCell align="center">
                     <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
                   </VFTableCell>
-                  <VFTableCell>
-                    <p className="text-xs font-bold text-slate-950">{s.name}</p>
-                    <p className="text-[11px] font-mono text-slate-600">{s.admNo}</p>
-                  </VFTableCell>
-                  <VFTableCell align="center" className="text-xs text-slate-800">
-                    {s.class}{s.section ? `-${s.section}` : ''}
-                  </VFTableCell>
+                  <VFTableCell className="text-xs font-bold text-slate-950 truncate">{s.name}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs text-slate-700">{s.admNo}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                  <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                   <VFTableCell align="center" className="font-mono text-xs text-slate-800">{s.roll ?? '—'}</VFTableCell>
                 </VFTableRow>
-              ))}
+                );
+              })}
             </VFTableBody>
           </VFTable>
         )}
@@ -1119,8 +1119,10 @@ export function StudentTransferView({
           <VFTableHead>
             <VFTableRow>
               <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky align="right">{hi ? 'कार्रवाई' : 'Actions'}</VFTableHeaderCell>
             </VFTableRow>
@@ -1128,16 +1130,16 @@ export function StudentTransferView({
           <VFTableBody>
             {filtered.map((s) => {
               const st = String(s.status || '').toLowerCase();
+              const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
               return (
                 <VFTableRow key={s.id}>
                   <VFTableCell align="center">
                     <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
                   </VFTableCell>
-                  <VFTableCell>
-                    <p className="text-xs font-bold text-slate-950">{s.name}</p>
-                    <p className="text-[11px] font-mono text-slate-600">{s.admNo}</p>
-                  </VFTableCell>
-                  <VFTableCell align="center" className="text-xs text-slate-800">{s.class}{s.section ? `-${s.section}` : ''}</VFTableCell>
+                  <VFTableCell className="text-xs font-bold text-slate-950 truncate">{s.name}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs text-slate-700">{s.admNo}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                  <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                   <VFTableCell align="center">
                     <VFBadge variant={st === 'withdrawn' ? 'danger' : st === 'active' ? 'success' : 'outline'}>
                       {s.status}
@@ -1293,30 +1295,35 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
           <VFTableHead>
             <VFTableRow>
               <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky>{hi ? 'पिता / अभिभावक' : 'Father / Guardian'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'अभिभावक' : 'Guardian'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
             </VFTableRow>
           </VFTableHead>
           <VFTableBody>
-            {filtered.map((s) => (
+            {filtered.map((s) => {
+              const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
+              return (
               <VFTableRow key={s.id}>
                 <VFTableCell align="center">
                   <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
                 </VFTableCell>
-                <VFTableCell className="font-bold text-slate-950">{s.name}</VFTableCell>
+                <VFTableCell className="font-bold text-slate-950 truncate">{s.name}</VFTableCell>
+                <VFTableCell className="text-xs text-slate-700 truncate">{s.guardian || '—'}</VFTableCell>
                 <VFTableCell className="font-mono text-xs text-slate-800">{s.admNo}</VFTableCell>
-                <VFTableCell align="center" className="text-xs text-slate-800">{s.class}{s.section ? `-${s.section}` : ''}</VFTableCell>
-                <VFTableCell className="text-xs text-slate-700">{s.guardian || '—'}</VFTableCell>
+                <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                 <VFTableCell align="center">
                   <VFBadge variant={String(s.status).toLowerCase() === 'active' ? 'success' : String(s.status).toLowerCase() === 'withdrawn' ? 'danger' : 'outline'}>
                     {s.status}
                   </VFBadge>
                 </VFTableCell>
               </VFTableRow>
-            ))}
+              );
+            })}
           </VFTableBody>
         </VFTable>
       </VFCard>

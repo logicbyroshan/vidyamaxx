@@ -114,8 +114,15 @@ class AdmissionEnquiryListCreateView(APIView):
         resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = AdmissionEnquiry.objects.for_school(request.school.id).for_branch(branch_id)
-        payload = AdmissionEnquirySerializer(qs, many=True).data
-        return Response({"success": True, "data": payload, "results": payload})
+        from common.pagination import paginate_api_queryset
+        return paginate_api_queryset(
+            request,
+            qs,
+            AdmissionEnquirySerializer,
+            default_page_size=20,
+            max_page_size=100,
+            fallback_limit=200,
+        )
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
@@ -186,8 +193,15 @@ class AdmissionApplicationListCreateView(APIView):
                 | Q(application_number__icontains=search)
                 | Q(guardian_phone__icontains=search)
             )
-        payload = AdmissionApplicationSerializer(qs, many=True).data
-        return Response({"success": True, "data": payload, "results": payload})
+        from common.pagination import paginate_api_queryset
+        return paginate_api_queryset(
+            request,
+            qs,
+            AdmissionApplicationSerializer,
+            default_page_size=20,
+            max_page_size=100,
+            fallback_limit=200,
+        )
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)

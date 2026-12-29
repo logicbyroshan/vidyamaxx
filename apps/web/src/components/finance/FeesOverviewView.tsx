@@ -25,6 +25,7 @@ import {
   Receipt as ReceiptIcon,
 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
+import { splitClassSection } from '@vidyafloww/utils';
 
 export type FeeView =
   | 'overview'
@@ -201,30 +202,29 @@ export function FeesOverviewView({
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell sticky>{hi ? 'बिल क्र.' : 'Invoice'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'विद्यार्थी' : 'Student'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'विद्यार्थी' : 'Student Name'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="right">{hi ? 'भुगतान (₹)' : 'Paid (₹)'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="right">{hi ? 'बकाया (₹)' : 'Due (₹)'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
-                {visibleInvoices.slice(0, 14).map((inv) => (
+                {visibleInvoices.slice(0, 14).map((inv) => {
+                  const parsed = splitClassSection(inv.class_section_label);
+                  return (
                   <VFTableRow
                     key={inv.id}
                     className="cursor-pointer"
                     onClick={() => onOpenInvoice(inv.id)}
                   >
                     <VFTableCell className="font-mono text-xs font-bold text-slate-900">{inv.invoice_number}</VFTableCell>
-                    <VFTableCell>
-                      <p className="text-[13px] font-bold text-slate-950 truncate">{inv.student_name}</p>
-                      <p className="text-[11px] font-mono text-slate-600 truncate">
-                        {inv.admission_number}{inv.period_label ? ` · ${inv.period_label}` : ''}
-                      </p>
-                    </VFTableCell>
-                    <VFTableCell align="center">
-                      <VFBadge variant="outline" className="font-mono">{inv.class_section_label || '—'}</VFBadge>
-                    </VFTableCell>
+                    <VFTableCell className="font-mono text-xs text-slate-700">{inv.admission_number || '—'}</VFTableCell>
+                    <VFTableCell className="text-[13px] font-bold text-slate-950 truncate">{inv.student_name}</VFTableCell>
+                    <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                     <VFTableCell align="right" className="font-mono text-xs text-emerald-800 font-semibold">
                       ₹{Number(inv.paid_amount_inr || 0).toLocaleString('en-IN')}
                     </VFTableCell>
@@ -245,7 +245,8 @@ export function FeesOverviewView({
                       </VFBadge>
                     </VFTableCell>
                   </VFTableRow>
-                ))}
+                  );
+                })}
               </VFTableBody>
             </VFTable>
           )}

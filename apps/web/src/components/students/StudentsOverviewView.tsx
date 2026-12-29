@@ -25,6 +25,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
+import { splitClassSection } from '@vidyafloww/utils';
 
 interface StudentSummaryItem {
   id?: string;
@@ -143,15 +144,19 @@ export function StudentsOverviewView({
             <VFTableHead>
               <VFTableRow>
                 <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'पिता / अभिभावक' : 'Father / Guardian'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
               </VFTableRow>
             </VFTableHead>
             <VFTableBody>
-              {visibleStudents.slice(0, 14).map((s) => (
+              {visibleStudents.slice(0, 14).map((s) => {
+                const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
+                return (
                 <VFTableRow
                   key={s.id || s.admNo}
                   className="cursor-pointer"
@@ -166,16 +171,11 @@ export function StudentsOverviewView({
                   <VFTableCell align="center">
                     <VFPersonPhoto src={s.avatarUrl} name={s.name || 'Student'} size="sm" />
                   </VFTableCell>
-                  <VFTableCell>
-                    <p className="text-[13px] font-bold text-slate-950 truncate">{s.name}</p>
-                    <p className="text-[11px] text-slate-600 truncate">{s.guardian || '—'}</p>
-                  </VFTableCell>
+                  <VFTableCell className="text-[13px] font-bold text-slate-950 truncate">{s.name}</VFTableCell>
+                  <VFTableCell className="text-xs text-slate-700 truncate">{s.guardian || '—'}</VFTableCell>
                   <VFTableCell className="font-mono text-xs text-slate-800">{s.admNo}</VFTableCell>
-                  <VFTableCell align="center">
-                    <VFBadge variant="outline" className="font-mono">
-                      {s.class}{s.section ? `-${s.section}` : ''}
-                    </VFBadge>
-                  </VFTableCell>
+                  <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                  <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                   <VFTableCell align="center" className="font-mono text-xs text-slate-800">{s.roll ?? '—'}</VFTableCell>
                   <VFTableCell align="center">
                     <VFBadge variant={String(s.status || '').toLowerCase() === 'active' ? 'success' : 'outline'}>
@@ -183,7 +183,8 @@ export function StudentsOverviewView({
                     </VFBadge>
                   </VFTableCell>
                 </VFTableRow>
-              ))}
+                );
+              })}
             </VFTableBody>
           </VFTable>
         </VFCard>

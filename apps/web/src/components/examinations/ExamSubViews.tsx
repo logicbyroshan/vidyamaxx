@@ -21,7 +21,7 @@ import {
   VFTableRow,
   cn,
 } from '@vidyafloww/ui';
-import { escapeHtml } from '@vidyafloww/utils';
+import { escapeHtml, splitClassSection } from '@vidyafloww/utils';
 import {
   Award,
   BarChart3,
@@ -495,7 +495,8 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell sticky>{hi ? 'तिथि' : 'Date'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'विषय' : 'Subject'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'समय' : 'Time'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'कक्ष' : 'Room'}</VFTableHeaderCell>
@@ -503,10 +504,13 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
-                {rows.map((r) => (
+                {rows.map((r) => {
+                  const parsed = splitClassSection(r.className);
+                  return (
                   <VFTableRow key={r.id}>
                     <VFTableCell className="font-mono text-xs font-bold">{r.examDate}</VFTableCell>
-                    <VFTableCell className="text-xs">{r.className}</VFTableCell>
+                    <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                     <VFTableCell className="font-bold text-slate-950">{r.subject}</VFTableCell>
                     <VFTableCell className="text-xs">{r.timeSlot}</VFTableCell>
                     <VFTableCell className="text-xs font-mono">{r.room}</VFTableCell>
@@ -516,7 +520,8 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
                       </VFButton>
                     </VFTableCell>
                   </VFTableRow>
-                ))}
+                  );
+                })}
               </VFTableBody>
             </VFTable>
           )}
@@ -939,29 +944,33 @@ export function ExamResultAnalyticsView({
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell sticky align="center">#</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="right">{hi ? 'कुल' : 'Total'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'प्रतिशत' : 'Score %'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'ग्रेड' : 'Grade'}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
-                {topPerformers.map((stu, idx) => (
+                {topPerformers.map((stu, idx) => {
+                  const parsed = splitClassSection(stu.cls);
+                  return (
                   <VFTableRow key={stu.adm}>
                     <VFTableCell align="center" className="font-mono font-bold text-slate-700">{idx + 1}</VFTableCell>
-                    <VFTableCell>
-                      <p className="font-bold text-slate-950">{stu.name}</p>
-                      <p className="font-mono text-[11px] text-slate-600">{stu.adm}</p>
-                    </VFTableCell>
-                    <VFTableCell align="center"><VFBadge variant="outline" className="font-mono">{stu.cls}</VFBadge></VFTableCell>
+                    <VFTableCell className="font-bold text-slate-950 truncate">{stu.name}</VFTableCell>
+                    <VFTableCell className="font-mono text-xs text-slate-700">{stu.adm}</VFTableCell>
+                    <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                     <VFTableCell align="right" className="font-mono text-xs">{stu.total}/{stu.max}</VFTableCell>
                     <VFTableCell align="center" className="font-mono font-bold">{stu.pct}%</VFTableCell>
                     <VFTableCell align="center">
                       <VFBadge variant="success">{computeGradeFromBands(stu.total, stu.max, false, gradeBands)}</VFBadge>
                     </VFTableCell>
                   </VFTableRow>
-                ))}
+                  );
+                })}
               </VFTableBody>
             </VFTable>
           </VFCard>
@@ -1139,8 +1148,9 @@ export function ExamReportsView({
             <VFTableHead>
               <VFTableRow>
                 <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{hi ? 'विषय' : 'Subject'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'अंक' : 'Marks'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'ग्रेड' : 'Grade'}</VFTableHeaderCell>
@@ -1149,11 +1159,13 @@ export function ExamReportsView({
             <VFTableBody>
               {filtered.map((m) => {
                 const g = computeGradeFromBands(Number(m.total_marks), Number(m.max_total_marks), m.is_absent, gradeBands);
+                const parsed = splitClassSection(m.class_section_label);
                 return (
                   <VFTableRow key={m.id}>
                     <VFTableCell className="font-mono text-xs">{m.admission_number}</VFTableCell>
                     <VFTableCell className="font-bold text-slate-950">{m.student_name}</VFTableCell>
-                    <VFTableCell align="center"><VFBadge variant="outline" className="font-mono">{m.class_section_label}</VFBadge></VFTableCell>
+                    <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                     <VFTableCell className="text-xs">{m.subject_name}</VFTableCell>
                     <VFTableCell align="center" className="font-mono font-bold">
                       {m.is_absent ? 'AB' : `${m.total_marks}/${m.max_total_marks}`}
