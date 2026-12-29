@@ -218,32 +218,6 @@ export function StudentsOverviewView({
                 />
               </div>
             )}
-            <div className="space-y-1 max-h-[110px] overflow-y-auto no-scrollbar shrink-0">
-              {classBreakdown.map(([cls, info]) => {
-                const secEntries = Array.from(info.sections.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-                return (
-                  <div key={cls} className="flex flex-wrap items-center justify-between gap-1 text-xs border-t border-slate-100 pt-1">
-                    <span className="font-bold text-slate-900">{cls}</span>
-                    <div className="flex flex-wrap gap-1">
-                      {secEntries.map(([secName, secCount]) => (
-                        <button
-                          key={secName}
-                          type="button"
-                          disabled={!canManageStudents}
-                          onClick={() => canManageStudents && navigate({ to: '/students', search: { view: 'classes' } as never })}
-                          className={cn(
-                            'px-1.5 py-0.5 rounded-[3px] border border-border bg-white text-[10px] font-mono font-bold text-slate-800 transition-colors',
-                            canManageStudents ? 'hover:bg-primary hover:text-white cursor-pointer' : 'cursor-default'
-                          )}
-                        >
-                          {secName}: {secCount}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           </VFCard>
 
           <VFCard className="shrink-0" title={hi ? 'नामांकन अनुपात' : 'Enrollment Mix'} bodyClassName="p-2">
