@@ -33,7 +33,6 @@ import {
   CheckCircle2,
   Link2,
   X,
-  FileText,
 } from 'lucide-react';
 import { NotesPanel } from '../components/teaching/NotesPanel';
 import { ClassWorkAndFieldsPanel } from '../components/teaching/ClassWorkAndFieldsPanel';
@@ -654,59 +653,7 @@ function TeachingPage() {
     <VFPageContainer className="overflow-hidden">
       {/* ── Unified Toolbar ── */}
       <VFPageToolbar>
-        <div className="flex items-center gap-3">
-          <VFTabs
-            variant="pills"
-            activeTabId={activeTab}
-            onTabChange={(id) => setActiveTab(id as 'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields' | 'homework')}
-            items={[
-              {
-                id: 'planner',
-                buttonId: 'tab-planner',
-                label: isHindi ? 'लेसन प्लान्स' : 'Lesson Plans',
-                icon: <BookOpenCheck className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'homework',
-                buttonId: 'tab-homework',
-                label: isHindi ? 'होमवर्क' : 'Homework',
-                icon: <ListChecks className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'diary',
-                buttonId: 'tab-diary',
-                label: isHindi ? 'टीचिंग डायरी' : 'Teaching Diary',
-                icon: <NotebookPen className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'classwork',
-                buttonId: 'tab-classwork',
-                label: isHindi ? 'क्लास-वर्क रजिस्टर' : 'Class-Work Register',
-                icon: <ListChecks className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'lp-fields',
-                buttonId: 'tab-lp-fields',
-                label: isHindi ? 'लेसन प्लान फ़ील्ड्स' : 'Lesson Plan Fields',
-                icon: <FileText className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'notes',
-                buttonId: 'tab-notes',
-                label: isHindi ? 'नोट्स' : 'Notes',
-                icon: <FileText className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'live',
-                buttonId: 'tab-live',
-                label: isHindi ? 'लाइव क्लासेज' : 'Live Classes',
-                icon: <Video className="h-3.5 w-3.5" />,
-              },
-            ]}
-          />
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <VFSelect
             size="sm"
             aria-label={isHindi ? 'क्लास फ़िल्टर' : 'Filter by class'}

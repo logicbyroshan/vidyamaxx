@@ -62,7 +62,7 @@ export function VFCard({
 
       {(title || description || actions) && (
         <div className={cn(
-          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 min-h-[2.5rem] border-b border-border shrink-0 bg-slate-100",
+          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-1.5 min-h-[2.25rem] border-b border-slate-200 shrink-0 bg-white",
           headerBgClassName,
           headerClassName
         )}>
@@ -82,7 +82,7 @@ export function VFCard({
               child.type === VFCardFooter)
         );
         return (
-          <div className={cn("relative z-1 flex-1 min-h-0 min-w-0", hasCompoundChild ? "p-0" : "p-3", bodyClassName)}>
+          <div className={cn("relative z-1 flex-1 min-h-0 min-w-0", hasCompoundChild ? "p-0" : "p-2.5", bodyClassName)}>
             {children}
           </div>
         );

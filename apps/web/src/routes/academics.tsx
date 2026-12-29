@@ -38,7 +38,6 @@ import {
   ShieldCheck,
   ArrowLeft,
   ArrowRight,
-  Settings2,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -1259,67 +1258,43 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
            LEVEL 1: CLASSES DIRECTORY (Clean Main /academics Landing Page)
            ────────────────────────────────────────────────────────────────────────── */
         <>
-          <VFPageToolbar>
-            <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
-              <VFTabs
-                variant="pills"
-                activeTabId={directoryTab}
-                onTabChange={(id) =>
-                  setDirectoryTab(
-                    id as 'classes' | 'class-configs' | 'subject-matrix' | 'masters' | 'optional',
-                  )
-                }
-                items={[
-                  { id: 'classes', label: isHindi ? 'कक्षाएँ' : 'Classes', icon: <BookOpen className="h-3.5 w-3.5" /> },
-                  ...(!isTeacher
-                    ? [
-                        { id: 'class-configs', label: isHindi ? 'कक्षा कॉन्फ़िगरेशन' : 'Class Configurations', icon: <Settings2 className="h-3.5 w-3.5" /> },
-                        { id: 'subject-matrix', label: isHindi ? 'विषय व शिक्षक मैट्रिक्स' : 'Subject & Teacher Matrix', icon: <Users className="h-3.5 w-3.5" /> },
-                        { id: 'masters', label: isHindi ? 'मास्टर्स व रोल नंबर' : 'Masters & Roll Nos', icon: <Grid className="h-3.5 w-3.5" /> },
-                        { id: 'optional', label: isHindi ? 'वैकल्पिक विषय' : 'Optional Subjects', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
-                      ]
-                    : []),
-                ]}
-              />
-              {directoryTab === 'classes' && (
-                <>
-                  <VFSearchBar
-                    size="sm"
-                    showShortcut={false}
-                    value={classSearch}
-                    onSearch={setClassSearch}
-                    placeholder={isHindi ? 'कक्षा, सेक्शन या शिक्षक खोजें...' : 'Search classes, sections, or mentors...'}
-                    className="max-w-xs"
+          {directoryTab === 'classes' && (
+            <VFPageToolbar>
+              <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
+                <VFSearchBar
+                  size="sm"
+                  showShortcut={false}
+                  value={classSearch}
+                  onSearch={setClassSearch}
+                  placeholder={isHindi ? 'कक्षा, सेक्शन या शिक्षक खोजें...' : 'Search classes, sections, or mentors...'}
+                  className="max-w-xs"
+                />
+                {isTeacher && hasCtClasses && hasNonCtClasses && (
+                  <VFTabs
+                    variant="pills"
+                    activeTabId={classFilterMode}
+                    onTabChange={(id) => setClassFilterMode(id as 'all' | 'ct')}
+                    items={[
+                      {
+                        id: 'all',
+                        label: isHindi ? 'सभी' : 'All',
+                      },
+                      {
+                        id: 'ct',
+                        label: isHindi ? 'क्लास टीचर' : 'Class Teacher',
+                        icon: <ShieldCheck className="h-3.5 w-3.5" />,
+                      },
+                    ]}
                   />
-                  {isTeacher && hasCtClasses && hasNonCtClasses && (
-                    <VFTabs
-                      variant="pills"
-                      activeTabId={classFilterMode}
-                      onTabChange={(id) => setClassFilterMode(id as 'all' | 'ct')}
-                      items={[
-                        {
-                          id: 'all',
-                          label: isHindi ? 'सभी' : 'All',
-                        },
-                        {
-                          id: 'ct',
-                          label: isHindi ? 'क्लास टीचर' : 'Class Teacher',
-                          icon: <ShieldCheck className="h-3.5 w-3.5" />,
-                        },
-                      ]}
-                    />
-                  )}
-                </>
-              )}
-            </div>
-            {directoryTab === 'classes' && (
+                )}
+              </div>
               <div className="flex items-center gap-2 shrink-0">
                 <VFBadge variant="outline" className="font-mono text-xs h-7 px-2.5 rounded-[4px]">
                   {filteredClassCards.length} {isHindi ? 'कक्षाएँ' : filteredClassCards.length === 1 ? 'Class' : 'Classes'}
                 </VFBadge>
               </div>
-            )}
-          </VFPageToolbar>
+            </VFPageToolbar>
+          )}
 
           {directoryTab === 'class-configs' && !isTeacher ? (
             <ClassConfigurationsView />

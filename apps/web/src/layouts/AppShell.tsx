@@ -1,7 +1,6 @@
 import { schoolModuleSettingsPath, useSchoolDisabledModules } from '../lib/schoolModules';
 import * as React from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { portalRedirect, preservePortalView } from './portalRouting';
 import { isMergedModulePath, mergedModuleForView, MERGED_MODULE_VIEWS } from '../lib/mergedModuleViews';
@@ -661,22 +660,13 @@ export function AppShell() {
                   </div>
                 </div>
               ) : (
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={location.pathname}
-                    initial={{ opacity: 0, x: 40 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -40 }}
-                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                    className="w-full flex-1 flex flex-col h-full min-h-0 overflow-hidden"
-                  >
-                    {legacyRoute ? (
-                      <Navigate to={legacyRoute.route} search={{ view: legacyRoute.view } as never} replace />
-                    ) : MergedView ? (
-                      <MergedView />
-                    ) : <Outlet />}
-                  </motion.div>
-                </AnimatePresence>
+                <div className="w-full flex-1 flex flex-col h-full min-h-0 overflow-hidden">
+                  {legacyRoute ? (
+                    <Navigate to={legacyRoute.route} search={{ view: legacyRoute.view } as never} replace />
+                  ) : MergedView ? (
+                    <MergedView />
+                  ) : <Outlet />}
+                </div>
               )}
             </main>
           </div>

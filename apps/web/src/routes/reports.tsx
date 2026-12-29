@@ -12,7 +12,6 @@ import {
   VFInput,
   VFSelect,
   VFEmptyState,
-  VFTabs,
   VFTable,
   VFTableHead,
   VFTableBody,
@@ -33,7 +32,6 @@ import {
   Plus,
   ClipboardList,
   Scale,
-  Building2,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -438,24 +436,67 @@ function ReportsPage() {
     <VFPageContainer className="overflow-hidden gap-2 space-y-0">
       <VFPageToolbar className="shrink-0 flex-wrap gap-2">
         <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
-          <VFTabs
-            variant="pills"
-            activeTabId={activeTab}
-            onTabChange={(id) => {
-              setSearchQuery('');
-              setActiveTab(id as ReportTab);
-            }}
-            items={[
-              { id: 'udise', label: 'UDISE+', icon: <Building2 className="h-3.5 w-3.5" /> },
-              { id: 'cbse', label: 'CBSE', icon: <ShieldCheck className="h-3.5 w-3.5" /> },
-              { id: 'mpbse', label: isHindi ? 'MP बोर्ड' : 'MP Board', icon: <Landmark className="h-3.5 w-3.5" /> },
-              { id: 'rte', label: isHindi ? 'RTE व TC' : 'RTE & TC', icon: <Scale className="h-3.5 w-3.5" /> },
-              { id: 'filings', label: isHindi ? 'फाइलिंग लॉग' : 'Filing Log', icon: <ClipboardList className="h-3.5 w-3.5" /> },
-            ]}
-          />
+          {activeTab === 'filings' ? (
+            <VFSearchBar
+              size="sm"
+              className="w-56 sm:w-72"
+              value={searchQuery}
+              onSearch={setSearchQuery}
+              placeholder={isHindi ? 'कोड, प्राधिकरण या संदर्भ खोजें...' : 'Search code, authority, ref...'}
+              showShortcut={false}
+            />
+          ) : (
+            <>
+              <div className="w-64 sm:w-80 shrink-0">
+                <VFSelect
+                  size="sm"
+                  value={activePack?.id || ''}
+                  onChange={(e) => {
+                    setSearchQuery('');
+                    setSelectedPackId(String(e.target.value));
+                  }}
+                  options={tabPacks.map((pack) => ({
+                    value: pack.id,
+                    label: `${pack.title} (${pack.row_count})`,
+                  }))}
+                  placeholder={isHindi ? 'रिपोर्ट प्रकार चुनें...' : 'Select report type...'}
+                />
+              </div>
+              <VFSearchBar
+                size="sm"
+                className="w-44 sm:w-56"
+                value={searchQuery}
+                onSearch={setSearchQuery}
+                placeholder={isHindi ? 'पंक्तियाँ खोजें...' : 'Filter rows...'}
+                showShortcut={false}
+              />
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap ml-auto">
+          {activeTab !== 'filings' && activePack && (
+            <>
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-8 px-2.5 text-xs rounded-[4px]"
+                leftIcon={<Download className="h-3.5 w-3.5" />}
+                isLoading={isDownloadingId === activePack.id}
+                onClick={() => void handleDownloadCsv(activePack)}
+              >
+                CSV
+              </VFButton>
+              <VFButton
+                size="sm"
+                className="h-8 px-2.5 text-xs rounded-[4px]"
+                leftIcon={<Printer className="h-3.5 w-3.5" />}
+                onClick={() => handlePrintHtml(activePack)}
+              >
+                {isHindi ? 'आधिकारिक प्रिंट' : 'Print Sheet'}
+              </VFButton>
+            </>
+          )}
           <VFButton
             variant="outline"
             size="sm"
@@ -524,29 +565,7 @@ function ReportsPage() {
           </VFCard>
         ) : activeTab === 'filings' ? (
           /* TAB 4: Statutory Compliance Filing Register */
-          <VFCard
-            title={
-              <div className="flex items-center gap-2">
-                <ClipboardList className="h-4 w-4 text-primary" />
-                <span className="font-bold text-foreground">
-                  {isHindi ? 'सरकारी एवं बोर्ड फाइलिंग रजिस्टर' : 'Statutory Compliance Filing Register'}
-                </span>
-              </div>
-            }
-            actions={
-              <VFSearchBar
-                size="sm"
-                className="w-48 sm:w-60"
-                value={searchQuery}
-                onSearch={setSearchQuery}
-                placeholder={isHindi ? 'कोड, प्राधिकरण या संदर्भ खोजें...' : 'Search code, authority, ref...'}
-                showShortcut={false}
-              />
-            }
-            className="bg-card border-border flex-1 min-h-0 flex flex-col"
-            bodyClassName="p-2 flex-1 min-h-0 flex flex-col"
-          >
-            <VFTable containerClassName="flex-1 min-h-0">
+          <VFTable containerClassName="flex-1 min-h-0">
                 <VFTableHead>
                   <VFTableRow>
                     <VFTableHeaderCell>{isHindi ? 'कोड' : 'Filing Code'}</VFTableHeaderCell>
@@ -614,72 +633,17 @@ function ReportsPage() {
                   )}
                 </VFTableBody>
               </VFTable>
-          </VFCard>
         ) : (
-          /* TABS 1-4: Report Type Dropdown Selector + Dedicated Full-Height Table */
-          <div className="rounded-[4px] border border-border bg-card overflow-hidden flex-1 min-h-0 flex flex-col">
+          /* TABS 1-4: Dedicated Full-Height Report Table */
+          <div className="flex-1 min-h-0 flex flex-col">
             {isLoading ? (
-              <div className="p-2.5 border-b border-border bg-white flex items-center gap-3 shrink-0">
-                <div className="h-8 w-64 rounded-[4px] bg-slate-200/80 animate-pulse" />
-                <div className="h-6 w-32 rounded-[4px] bg-slate-100 animate-pulse" />
+              <div className="rounded-[4px] border border-border bg-card p-3 space-y-2">
+                <div className="h-8 w-full rounded-[4px] bg-slate-100 animate-pulse" />
+                <div className="h-8 w-full rounded-[4px] bg-slate-100 animate-pulse" />
+                <div className="h-8 w-full rounded-[4px] bg-slate-100 animate-pulse" />
               </div>
             ) : activePack && (
-              <div className="p-2.5 border-b border-border bg-white shrink-0">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                    <div className="w-64 sm:w-80 shrink-0">
-                      <VFSelect
-                        size="sm"
-                        value={activePack.id}
-                        onChange={(e) => {
-                          setSearchQuery('');
-                          setSelectedPackId(String(e.target.value));
-                        }}
-                        options={tabPacks.map((pack) => ({
-                          value: pack.id,
-                          label: `${pack.title} (${pack.row_count})`,
-                        }))}
-                        placeholder={isHindi ? 'रिपोर्ट प्रकार चुनें...' : 'Select report type...'}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 ml-auto shrink-0">
-                    <VFSearchBar
-                      size="sm"
-                      className="w-44 sm:w-56"
-                      value={searchQuery}
-                      onSearch={setSearchQuery}
-                      placeholder={isHindi ? 'पंक्तियाँ खोजें...' : 'Filter rows...'}
-                      showShortcut={false}
-                    />
-                    <VFButton
-                      size="sm"
-                      variant="outline"
-                      className="h-8 px-2.5 text-xs rounded-[4px]"
-                      leftIcon={<Download className="h-3.5 w-3.5" />}
-                      isLoading={isDownloadingId === activePack.id}
-                      onClick={() => void handleDownloadCsv(activePack)}
-                    >
-                      CSV
-                    </VFButton>
-                    <VFButton
-                      size="sm"
-                      className="h-8 px-2.5 text-xs rounded-[4px]"
-                      leftIcon={<Printer className="h-3.5 w-3.5" />}
-                      onClick={() => handlePrintHtml(activePack)}
-                    >
-                      {isHindi ? 'आधिकारिक प्रिंट' : 'Print Sheet'}
-                    </VFButton>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Dedicated Separate Table for the Selected Report Tab */}
-            {activePack && (
-              <div className="p-2 flex-1 min-h-0 flex flex-col">
-                <VFTable containerClassName="flex-1 min-h-0">
+              <VFTable containerClassName="flex-1 min-h-0">
                     <VFTableHead>
                       <VFTableRow>
                         {activePack.columns.map((col) => (
@@ -746,7 +710,6 @@ function ReportsPage() {
                       )}
                     </VFTableBody>
                   </VFTable>
-              </div>
             )}
           </div>
         )}

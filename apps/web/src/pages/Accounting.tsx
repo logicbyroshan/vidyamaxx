@@ -23,17 +23,13 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
-  VFTabs,
 } from '@vidyafloww/ui';
 import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
-  BarChart3,
   BookOpen,
-  Calendar,
   CheckCircle2,
-  FileSpreadsheet,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -214,7 +210,7 @@ export default function Accounting() {
   if (!membership?.school_id) {
     return (
       <VFPageContainer>
-        <VFCard className="p-6">
+        <VFCard bodyClassName="p-4">
           <p className="text-sm text-muted-foreground">
             {tr(
               'Please select an active school to access double-entry accounting.',
@@ -229,7 +225,7 @@ export default function Accounting() {
   if (!effectiveRoles.includes(ROLES.SCHOOL_ADMIN)) {
     return (
       <VFPageContainer>
-        <VFCard className="p-6 border-destructive/30">
+        <VFCard bodyClassName="p-4" className="border-destructive/30">
           <div className="flex items-center gap-2 text-destructive font-semibold text-sm">
             <AlertTriangle className="h-4 w-4" />
             <span>
@@ -591,80 +587,20 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
     return tr(map[type][0], map[type][1]);
   };
 
-  const tabItems = [
-    {
-      id: 'journal',
-      label: tr('Journal Entries', 'जर्नल प्रविष्टियाँ'),
-      icon: <BookOpen className="h-4 w-4" />,
-      badge: entries.length,
-      content: null,
-    },
-    {
-      id: 'ledger',
-      label: tr('General Ledger', 'खाता बही'),
-      icon: <FileSpreadsheet className="h-4 w-4" />,
-      content: null,
-    },
-    {
-      id: 'trial-balance',
-      label: tr('Trial Balance', 'तलपट'),
-      icon: <Scale className="h-4 w-4" />,
-      content: null,
-    },
-    {
-      id: 'accounts',
-      label: tr('Chart of Accounts', 'खाता सूची'),
-      badge: accounts.length,
-      content: null,
-    },
-    {
-      id: 'periods',
-      label: tr('Accounting Periods', 'लेखांकन अवधियाँ'),
-      icon: <Calendar className="h-4 w-4" />,
-      badge: periods.length,
-      content: null,
-    },
-    {
-      id: 'statements',
-      label: tr('Financial Statements', 'वित्तीय विवरण'),
-      icon: <BarChart3 className="h-4 w-4" />,
-      content: null,
-    },
-  ];
-
   const hasQueryError =
     accountsQuery.isError || entriesQuery.isError || trialBalanceQuery.isError;
 
   return (
-    <VFPageContainer className="overflow-hidden p-0 space-y-0">
-      <VFTabs
-        items={tabItems}
-        activeTabId={activeTab}
-        onTabChange={setActiveTab}
-        variant="top-bar"
-        className="shrink-0"
-        rightActions={
-          <VFButton
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-[4px]"
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={invalidateAll}
-          >
-            {tr('Refresh', 'रीलोड')}
-          </VFButton>
-        }
-      />
-
+    <VFPageContainer className="overflow-hidden">
       {(feedback || hasQueryError) && (
-        <div className="shrink-0 px-3 pt-3 space-y-2">
+        <div className="shrink-0 space-y-2">
           {feedback && (
             <div
               role={feedback.kind === 'error' ? 'alert' : 'status'}
               className={
                 feedback.kind === 'error'
-                  ? 'rounded-[4px] border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive'
-                  : 'rounded-[4px] border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm text-primary'
+                  ? 'rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive'
+                  : 'rounded-[4px] border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-primary'
               }
             >
               {feedback.message}
@@ -674,7 +610,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
           {hasQueryError && (
             <div
               role="alert"
-              className="rounded-[4px] border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+              className="rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
             >
               {extractErrorMessage(
                 accountsQuery.error || entriesQuery.error || trialBalanceQuery.error,
@@ -688,9 +624,9 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-3 space-y-3" role="tabpanel">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5" role="tabpanel">
         {activeTab === 'journal' && (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <VFPageToolbar>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-bold text-foreground">
@@ -700,18 +636,29 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
                   ({entries.length} {tr('entries', 'प्रविष्टियाँ')})
                 </span>
               </div>
-              <VFButton
-                type="button"
-                variant="primary"
-                size="sm"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
-                onClick={() => {
-                  setFeedback(null);
-                  setIsJournalDrawerOpen(true);
-                }}
-              >
-                {tr('New Journal Entry', 'नई जर्नल प्रविष्टि')}
-              </VFButton>
+              <div className="flex items-center gap-2">
+                <VFButton
+                  variant="outline"
+                  size="sm"
+                  className="h-8 rounded-[4px]"
+                  leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                  onClick={invalidateAll}
+                >
+                  {tr('Refresh', 'रीलोड')}
+                </VFButton>
+                <VFButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    setFeedback(null);
+                    setIsJournalDrawerOpen(true);
+                  }}
+                >
+                  {tr('New Journal Entry', 'नई जर्नल प्रविष्टि')}
+                </VFButton>
+              </div>
             </VFPageToolbar>
 
             {entriesQuery.isLoading ? (
@@ -813,7 +760,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
 
                         {isExpanded && (
                           <VFTableRow key={`${entry.id}-lines`}>
-                            <VFTableCell colSpan={6} className="bg-muted/20 p-4">
+                            <VFTableCell colSpan={6} className="bg-slate-50/70 p-2">
                               <VFTable>
                                 <VFTableHead>
                                   <VFTableRow>
@@ -858,9 +805,9 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
         )}
 
         {activeTab === 'ledger' && (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             <VFPageToolbar className="sm:items-end">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end w-full">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-2 items-end w-full">
                 <VFSelect
                   size="sm"
                   label={tr('Account', 'खाता')}
@@ -911,7 +858,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
 
             {ledgerQuery.data && (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                   <VFStatCard
                     title={tr('Opening Balance', 'प्रारंभिक शेष')}
                     value={formatInr(ledgerQuery.data.opening_balance_inr)}
@@ -938,8 +885,8 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
                   />
                 </div>
 
-                <VFCard className="p-0 overflow-hidden">
-                  <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+                <VFCard bodyClassName="p-0" className="overflow-hidden">
+                  <div className="px-3 py-2 border-b border-border flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs font-bold">
                         {ledgerQuery.data.account.account_code}
@@ -1013,7 +960,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
         )}
 
         {activeTab === 'trial-balance' && (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             <VFPageToolbar className="sm:items-end">
               <div className="w-52">
                 <VFDatePicker
@@ -1105,7 +1052,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
         )}
 
         {activeTab === 'accounts' && (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <VFPageToolbar>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-bold text-foreground">

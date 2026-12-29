@@ -77,8 +77,6 @@ function StaffPage() {
     }
   }, [location.searchStr]);
   const isStaffRosterView = activeStaffView === 'directory';
-  const hrViews = React.useMemo(() => new Set(['masters', 'attendance', 'bulk-updates', 'reports']), []);
-  const activeNavGroup: 'staff' | 'hr' = hrViews.has(activeStaffView) ? 'hr' : 'staff';
 
   const liveDepartmentsQuery = useQuery({
     queryKey: ['staff', 'departments'],
@@ -613,76 +611,6 @@ function StaffPage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="shrink-0 pb-2 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 mb-2">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Segmented Mode Switcher: Staff vs HR */}
-          <div className="inline-flex items-center rounded-[4px] border border-border bg-muted/50 p-0.5">
-            <button
-              type="button"
-              onClick={() => navigate({ to: '/teachers' })}
-              className={cn(
-                'px-3 py-1 text-xs font-bold rounded-[3px] transition-colors',
-                activeNavGroup === 'staff'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {isHindi ? 'स्टाफ' : 'Staff'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ to: '/teachers', search: { view: 'masters' } as never })}
-              className={cn(
-                'px-3 py-1 text-xs font-bold rounded-[3px] transition-colors',
-                activeNavGroup === 'hr'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {isHindi ? 'HR व पेरोल' : 'HR'}
-            </button>
-          </div>
-
-          <div className="h-5 w-[1px] bg-border/80 hidden sm:block" />
-
-          {activeNavGroup === 'staff' ? (
-            <VFTabs
-              variant="pills"
-              activeTabId={activeStaffView}
-              onTabChange={(id) =>
-                navigate({
-                  to: '/teachers',
-                  search: id === 'directory' ? {} : ({ view: id } as never),
-                })
-              }
-              items={[
-                { id: 'overview', label: isHindi ? 'सारांश' : 'Overview' },
-                { id: 'directory', label: isHindi ? 'स्टाफ निर्देशिका' : 'Staff Directory' },
-                { id: 'departments', label: isHindi ? 'विभाग' : 'Departments' },
-                { id: 'subjects-class-teacher', label: isHindi ? 'विषय व क्लास टीचर' : 'Subjects & Class Teacher' },
-                { id: 'roles', label: isHindi ? 'रोल एक्सेस' : 'Role Access' },
-              ]}
-            />
-          ) : (
-            <VFTabs
-              variant="pills"
-              activeTabId={activeStaffView}
-              onTabChange={(id) =>
-                navigate({
-                  to: '/teachers',
-                  search: { view: id } as never,
-                })
-              }
-              items={[
-                { id: 'masters', label: isHindi ? 'HR मास्टर व जियोफेंस' : 'HR Masters & Geofence' },
-                { id: 'attendance', label: isHindi ? 'उपस्थिति व पंच' : 'Attendance & Punch' },
-                { id: 'bulk-updates', label: isHindi ? 'बल्क अपडेट' : 'Bulk Updates' },
-                { id: 'reports', label: isHindi ? 'HR रिपोर्ट' : 'HR Reports' },
-              ]}
-            />
-          )}
-        </div>
-      </div>
       {activeStaffView === 'overview' ? (
         <StaffOverviewView
           staff={staffList}
@@ -690,7 +618,7 @@ function StaffPage() {
         />
       ) : activeStaffView === 'departments' ? (
         <StaffDepartmentsView staff={staffList} onStaffUpdated={loadStaff} />
-      ) : activeStaffView === 'subjects-class-teacher' ? (
+      ) : activeStaffView === 'subjects' || activeStaffView === 'subjects-class-teacher' ? (
         <StaffSubjectsAndClassTeacherView staff={staffList} onStaffUpdated={loadStaff} />
       ) : activeStaffView === 'masters' ? (
         <StaffMastersView staff={staffList} initialTab="leave-types" onStaffUpdated={loadStaff} />

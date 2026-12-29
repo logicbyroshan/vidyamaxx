@@ -249,10 +249,10 @@ export function FinancialStatementsTab({
     : '0.00';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* Controls & Statement Switcher */}
-      <VFPageToolbar className="sm:flex-col sm:items-stretch gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+      <VFPageToolbar className="sm:flex-col sm:items-stretch gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
           <VFTabs
             variant="pills"
             aria-label={tr('Financial Statement View', 'वित्तीय विवरण चुनें')}

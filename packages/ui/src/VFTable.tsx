@@ -26,7 +26,7 @@ export function VFTable({ className, containerClassName, maxHeight, style, ...pr
 }
 
 export function VFTableHead({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-slate-200 border-b border-border sticky top-0 z-10", className)} {...props} />;
+  return <thead className={cn("bg-slate-50 border-b border-border sticky top-0 z-10", className)} {...props} />;
 }
 
 export function VFTableBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
@@ -81,11 +81,11 @@ export function VFTableHeaderCell({
     <th
       style={mergedStyle}
       className={cn(
-        "px-2 py-1.5 font-extrabold text-[11px] text-slate-950 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200",
+        "px-2 py-1.5 font-extrabold text-[11px] text-slate-700 uppercase tracking-wider select-none whitespace-nowrap bg-slate-50",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
-        sticky && "sticky top-0 z-10 border-b border-border shadow-2xs",
+        sticky && "sticky top-0 z-10 border-b border-border",
         className
       )}
       {...props}
