@@ -292,9 +292,6 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
       '/admissions',
       '/finance',
       '/operations',
-      '/library',
-      '/hostel',
-      '/transport',
     ]) {
       expect(canAccessRouteForRoles(route, teacherExecRoles), route).toBe(true);
     }

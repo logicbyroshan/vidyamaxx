@@ -5,7 +5,6 @@ const main = `https://${DEFAULT_PORTAL_DOMAIN}`;
 export const moduleHosts = new Map([
   ['/online-exams', 'https://online-exams.vidyafloww.com'],
   ['/forms', 'https://forms.vidyafloww.com'],
-  ['/messages', 'https://messages.vidyafloww.com'],
   ['/purchasing', 'https://purchasing.vidyafloww.com'],
   ['/accounting', 'https://accounting.vidyafloww.com'],
   ['/scheduler', 'https://scheduler.vidyafloww.com'],
@@ -20,9 +19,6 @@ export const moduleHosts = new Map([
   ['/finance', 'https://pay.vidyafloww.com'],
   ['/examinations', 'https://exams.vidyafloww.com'],
   ['/communication', 'https://comms.vidyafloww.com'],
-  ['/library', 'https://elibrary.vidyafloww.com'],
-  ['/transport', 'https://transport.vidyafloww.com'],
-  ['/hostel', 'https://hostel.vidyafloww.com'],
   ['/certificates', 'https://certificates.vidyafloww.com'],
   ['/integrations', 'https://integrations.vidyafloww.com'],
 ]);
@@ -114,7 +110,7 @@ export function portalRedirect(
   const tier = ROLE_TIERS[role];
   const target = activePortals[tier];
   const familyModule = (path: string) =>
-    path === '/forms' || path === '/messages' || (path === '/online-exams' && role === 'STUDENT');
+    path === '/forms' || path === '/communication' || (path === '/online-exams' && role === 'STUDENT');
   if (tier === 'school' || tier === 'teacher' ||
       (tier === 'end_user' && familyModule(pathname === '/' ? modulePath ?? '' : pathname))) {
     if (modulePath && pathname === '/') return origin + modulePath;

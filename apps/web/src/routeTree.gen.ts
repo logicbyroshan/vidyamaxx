@@ -9,14 +9,12 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TransportRouteImport } from './routes/transport'
 import { Route as TimetableRouteImport } from './routes/timetable'
 import { Route as TeachingRouteImport } from './routes/teaching'
 import { Route as TeachersRouteImport } from './routes/teachers'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as SurveysRouteImport } from './routes/surveys'
 import { Route as StudentsRouteImport } from './routes/students'
-import { Route as StatisticsRouteImport } from './routes/statistics'
 import { Route as ShortcutsRouteImport } from './routes/shortcuts'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SecurityRouteImport } from './routes/security'
@@ -35,11 +33,9 @@ import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as LostFoundRouteImport } from './routes/lost-found'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LicenseRouteImport } from './routes/license'
-import { Route as LibraryRouteImport } from './routes/library'
 import { Route as LeaveRouteImport } from './routes/leave'
 import { Route as IntegrationsRouteImport } from './routes/integrations'
 import { Route as IdCardsRouteImport } from './routes/id-cards'
-import { Route as HostelRouteImport } from './routes/hostel'
 import { Route as HomeworkRouteImport } from './routes/homework'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as FormsRouteImport } from './routes/forms'
@@ -64,11 +60,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as TeachersStaffIdRouteImport } from './routes/teachers_.$staffId'
 import { Route as StudentsStudentIdRouteImport } from './routes/students_.$studentId'
 
-const TransportRoute = TransportRouteImport.update({
-  id: '/transport',
-  path: '/transport',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TimetableRoute = TimetableRouteImport.update({
   id: '/timetable',
   path: '/timetable',
@@ -97,11 +88,6 @@ const SurveysRoute = SurveysRouteImport.update({
 const StudentsRoute = StudentsRouteImport.update({
   id: '/students',
   path: '/students',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StatisticsRoute = StatisticsRouteImport.update({
-  id: '/statistics',
-  path: '/statistics',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShortcutsRoute = ShortcutsRouteImport.update({
@@ -194,11 +180,6 @@ const LicenseRoute = LicenseRouteImport.update({
   path: '/license',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LibraryRoute = LibraryRouteImport.update({
-  id: '/library',
-  path: '/library',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LeaveRoute = LeaveRouteImport.update({
   id: '/leave',
   path: '/leave',
@@ -212,11 +193,6 @@ const IntegrationsRoute = IntegrationsRouteImport.update({
 const IdCardsRoute = IdCardsRouteImport.update({
   id: '/id-cards',
   path: '/id-cards',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HostelRoute = HostelRouteImport.update({
-  id: '/hostel',
-  path: '/hostel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HomeworkRoute = HomeworkRouteImport.update({
@@ -357,11 +333,9 @@ export interface FileRoutesByFullPath {
   '/forms': typeof FormsRoute
   '/help': typeof HelpRoute
   '/homework': typeof HomeworkRoute
-  '/hostel': typeof HostelRoute
   '/id-cards': typeof IdCardsRoute
   '/integrations': typeof IntegrationsRoute
   '/leave': typeof LeaveRoute
-  '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/lost-found': typeof LostFoundRoute
@@ -380,14 +354,12 @@ export interface FileRoutesByFullPath {
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/shortcuts': typeof ShortcutsRoute
-  '/statistics': typeof StatisticsRoute
   '/students': typeof StudentsRoute
   '/surveys': typeof SurveysRoute
   '/tasks': typeof TasksRoute
   '/teachers': typeof TeachersRoute
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
-  '/transport': typeof TransportRoute
   '/students/$studentId': typeof StudentsStudentIdRoute
   '/teachers/$staffId': typeof TeachersStaffIdRoute
 }
@@ -413,11 +385,9 @@ export interface FileRoutesByTo {
   '/forms': typeof FormsRoute
   '/help': typeof HelpRoute
   '/homework': typeof HomeworkRoute
-  '/hostel': typeof HostelRoute
   '/id-cards': typeof IdCardsRoute
   '/integrations': typeof IntegrationsRoute
   '/leave': typeof LeaveRoute
-  '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/lost-found': typeof LostFoundRoute
@@ -436,14 +406,12 @@ export interface FileRoutesByTo {
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/shortcuts': typeof ShortcutsRoute
-  '/statistics': typeof StatisticsRoute
   '/students': typeof StudentsRoute
   '/surveys': typeof SurveysRoute
   '/tasks': typeof TasksRoute
   '/teachers': typeof TeachersRoute
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
-  '/transport': typeof TransportRoute
   '/students/$studentId': typeof StudentsStudentIdRoute
   '/teachers/$staffId': typeof TeachersStaffIdRoute
 }
@@ -470,11 +438,9 @@ export interface FileRoutesById {
   '/forms': typeof FormsRoute
   '/help': typeof HelpRoute
   '/homework': typeof HomeworkRoute
-  '/hostel': typeof HostelRoute
   '/id-cards': typeof IdCardsRoute
   '/integrations': typeof IntegrationsRoute
   '/leave': typeof LeaveRoute
-  '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
   '/lost-found': typeof LostFoundRoute
@@ -493,14 +459,12 @@ export interface FileRoutesById {
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/shortcuts': typeof ShortcutsRoute
-  '/statistics': typeof StatisticsRoute
   '/students': typeof StudentsRoute
   '/surveys': typeof SurveysRoute
   '/tasks': typeof TasksRoute
   '/teachers': typeof TeachersRoute
   '/teaching': typeof TeachingRoute
   '/timetable': typeof TimetableRoute
-  '/transport': typeof TransportRoute
   '/students_/$studentId': typeof StudentsStudentIdRoute
   '/teachers_/$staffId': typeof TeachersStaffIdRoute
 }
@@ -528,11 +492,9 @@ export interface FileRouteTypes {
     | '/forms'
     | '/help'
     | '/homework'
-    | '/hostel'
     | '/id-cards'
     | '/integrations'
     | '/leave'
-    | '/library'
     | '/license'
     | '/login'
     | '/lost-found'
@@ -551,14 +513,12 @@ export interface FileRouteTypes {
     | '/security'
     | '/settings'
     | '/shortcuts'
-    | '/statistics'
     | '/students'
     | '/surveys'
     | '/tasks'
     | '/teachers'
     | '/teaching'
     | '/timetable'
-    | '/transport'
     | '/students/$studentId'
     | '/teachers/$staffId'
   fileRoutesByTo: FileRoutesByTo
@@ -584,11 +544,9 @@ export interface FileRouteTypes {
     | '/forms'
     | '/help'
     | '/homework'
-    | '/hostel'
     | '/id-cards'
     | '/integrations'
     | '/leave'
-    | '/library'
     | '/license'
     | '/login'
     | '/lost-found'
@@ -607,14 +565,12 @@ export interface FileRouteTypes {
     | '/security'
     | '/settings'
     | '/shortcuts'
-    | '/statistics'
     | '/students'
     | '/surveys'
     | '/tasks'
     | '/teachers'
     | '/teaching'
     | '/timetable'
-    | '/transport'
     | '/students/$studentId'
     | '/teachers/$staffId'
   id:
@@ -640,11 +596,9 @@ export interface FileRouteTypes {
     | '/forms'
     | '/help'
     | '/homework'
-    | '/hostel'
     | '/id-cards'
     | '/integrations'
     | '/leave'
-    | '/library'
     | '/license'
     | '/login'
     | '/lost-found'
@@ -663,14 +617,12 @@ export interface FileRouteTypes {
     | '/security'
     | '/settings'
     | '/shortcuts'
-    | '/statistics'
     | '/students'
     | '/surveys'
     | '/tasks'
     | '/teachers'
     | '/teaching'
     | '/timetable'
-    | '/transport'
     | '/students_/$studentId'
     | '/teachers_/$staffId'
   fileRoutesById: FileRoutesById
@@ -697,11 +649,9 @@ export interface RootRouteChildren {
   FormsRoute: typeof FormsRoute
   HelpRoute: typeof HelpRoute
   HomeworkRoute: typeof HomeworkRoute
-  HostelRoute: typeof HostelRoute
   IdCardsRoute: typeof IdCardsRoute
   IntegrationsRoute: typeof IntegrationsRoute
   LeaveRoute: typeof LeaveRoute
-  LibraryRoute: typeof LibraryRoute
   LicenseRoute: typeof LicenseRoute
   LoginRoute: typeof LoginRoute
   LostFoundRoute: typeof LostFoundRoute
@@ -720,27 +670,18 @@ export interface RootRouteChildren {
   SecurityRoute: typeof SecurityRoute
   SettingsRoute: typeof SettingsRoute
   ShortcutsRoute: typeof ShortcutsRoute
-  StatisticsRoute: typeof StatisticsRoute
   StudentsRoute: typeof StudentsRoute
   SurveysRoute: typeof SurveysRoute
   TasksRoute: typeof TasksRoute
   TeachersRoute: typeof TeachersRoute
   TeachingRoute: typeof TeachingRoute
   TimetableRoute: typeof TimetableRoute
-  TransportRoute: typeof TransportRoute
   StudentsStudentIdRoute: typeof StudentsStudentIdRoute
   TeachersStaffIdRoute: typeof TeachersStaffIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/transport': {
-      id: '/transport'
-      path: '/transport'
-      fullPath: '/transport'
-      preLoaderRoute: typeof TransportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/timetable': {
       id: '/timetable'
       path: '/timetable'
@@ -781,13 +722,6 @@ declare module '@tanstack/react-router' {
       path: '/students'
       fullPath: '/students'
       preLoaderRoute: typeof StudentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/statistics': {
-      id: '/statistics'
-      path: '/statistics'
-      fullPath: '/statistics'
-      preLoaderRoute: typeof StatisticsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shortcuts': {
@@ -916,13 +850,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LicenseRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/library': {
-      id: '/library'
-      path: '/library'
-      fullPath: '/library'
-      preLoaderRoute: typeof LibraryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/leave': {
       id: '/leave'
       path: '/leave'
@@ -942,13 +869,6 @@ declare module '@tanstack/react-router' {
       path: '/id-cards'
       fullPath: '/id-cards'
       preLoaderRoute: typeof IdCardsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/hostel': {
-      id: '/hostel'
-      path: '/hostel'
-      fullPath: '/hostel'
-      preLoaderRoute: typeof HostelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/homework': {
@@ -1137,11 +1057,9 @@ const rootRouteChildren: RootRouteChildren = {
   FormsRoute: FormsRoute,
   HelpRoute: HelpRoute,
   HomeworkRoute: HomeworkRoute,
-  HostelRoute: HostelRoute,
   IdCardsRoute: IdCardsRoute,
   IntegrationsRoute: IntegrationsRoute,
   LeaveRoute: LeaveRoute,
-  LibraryRoute: LibraryRoute,
   LicenseRoute: LicenseRoute,
   LoginRoute: LoginRoute,
   LostFoundRoute: LostFoundRoute,
@@ -1160,14 +1078,12 @@ const rootRouteChildren: RootRouteChildren = {
   SecurityRoute: SecurityRoute,
   SettingsRoute: SettingsRoute,
   ShortcutsRoute: ShortcutsRoute,
-  StatisticsRoute: StatisticsRoute,
   StudentsRoute: StudentsRoute,
   SurveysRoute: SurveysRoute,
   TasksRoute: TasksRoute,
   TeachersRoute: TeachersRoute,
   TeachingRoute: TeachingRoute,
   TimetableRoute: TimetableRoute,
-  TransportRoute: TransportRoute,
   StudentsStudentIdRoute: StudentsStudentIdRoute,
   TeachersStaffIdRoute: TeachersStaffIdRoute,
 }

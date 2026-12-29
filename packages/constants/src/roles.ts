@@ -115,7 +115,7 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/help': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.TEACHER] },
   // Common school & teacher modules
   '/students': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
-  '/communication': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/communication': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/tasks': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
   '/complaints': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/surveys': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
@@ -135,11 +135,8 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/admissions': { roles: SCHOOL_ONLY },
   '/enquiries': { roles: SCHOOL_ONLY },
   '/finance': { roles: SCHOOL_ONLY },
-  '/transport': { roles: SCHOOL_ONLY },
   '/certificates': { roles: SCHOOL_ONLY },
   '/report-cards': { roles: SCHOOL_ONLY },
-  '/library': { roles: SCHOOL_ONLY },
-  '/hostel': { roles: SCHOOL_ONLY },
   '/celebrations': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
   '/ptm': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
   '/lost-found': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
@@ -152,12 +149,10 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   // School Admin & Executive admin/doc tools
   '/payroll': { roles: SCHOOL_ONLY },
   '/forms': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STUDENT, ROLES.PARENT] },
-  '/messages': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STUDENT, ROLES.PARENT] },
   '/accounting': { roles: [ROLES.SCHOOL_ADMIN] },
   '/scheduler': { roles: [ROLES.SCHOOL_ADMIN] },
   '/alumni': { roles: [ROLES.SCHOOL_ADMIN] },
   '/id-cards': { roles: SCHOOL_ONLY },
-  '/statistics': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
   '/school-profile': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
   '/login': { roles: ALL_ROLES },
   // Platform Tier governance

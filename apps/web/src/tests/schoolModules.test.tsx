@@ -6,10 +6,7 @@ import Certificates from '../pages/Certificates';
 import Communication from '../pages/Communication';
 import Examinations from '../pages/Examinations';
 import Finance from '../pages/Finance';
-import Hostel from '../pages/Hostel';
 import Integrations from '../pages/Integrations';
-import Library from '../pages/Library';
-import Transport from '../pages/Transport';
 import Payroll from '../pages/Payroll';
 import Leave from '../pages/Leave';
 import Tasks from '../pages/Tasks';
@@ -34,7 +31,7 @@ vi.mock('../stores/globalStore', async (load) => {
 
 const pages = { Admissions, Calendar, Certificates, Communication, Examinations, Finance,
   OnlineExams, Accounting, Purchasing, Forms, Scheduler,
-  Hostel, Integrations, Library, Transport, Payroll, Leave, Tasks, Alumni, IdCards, Messages };
+  Integrations, Payroll, Leave, Tasks, Alumni, IdCards, Messages };
 
 it.each(Object.entries(pages))('renders %s before records arrive', (_, Page) => {
   const client = new QueryClient();

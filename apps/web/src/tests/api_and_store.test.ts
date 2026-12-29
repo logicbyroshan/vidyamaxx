@@ -309,7 +309,7 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(formatEffectiveRoleLabels(effective)).toBe('School Executive + Teacher');
 
     const teacherRoutes = ['/teaching', '/homework', '/academics', '/attendance', '/examinations', '/timetable', '/online-exams'];
-    const executiveRoutes = ['/students', '/admissions', '/finance', '/operations', '/library', '/hostel', '/transport', '/payroll', '/purchasing'];
+    const executiveRoutes = ['/students', '/admissions', '/finance', '/operations', '/payroll', '/purchasing'];
     for (const route of [...teacherRoutes, ...executiveRoutes]) {
       expect(canAccessRouteForRoles(route, effective), route).toBe(true);
     }

@@ -34,7 +34,6 @@ export const ROUTES = {
   LOST_FOUND: '/lost-found',
   ACHIEVEMENTS: '/achievements',
   CANTEEN: '/canteen',
-  STATISTICS: '/statistics',
   COMPLAINTS: '/complaints',
   SURVEYS: '/surveys',
   REPORTS: '/reports',
