@@ -30,7 +30,9 @@ import {
 import {
   CalendarHeart,
   CheckCircle2,
+  FileText,
   Gift,
+  History,
   Plus,
   RefreshCw,
   Send,
@@ -289,21 +291,41 @@ function CelebrationsPage() {
   const todayUnwished = allRows.filter((r) => r.is_today && !r.wished);
 
   return (
-    <VFPageContainer className="space-y-2 p-2">
+    <VFPageContainer className="overflow-hidden">
       <VFPageToolbar>
-        <div className="min-w-0">
-          <h1 className="text-sm font-bold text-foreground truncate">
-            {tr('Birthday & Anniversary Wishes', 'जन्मदिन व कार्य वर्षगाँठ शुभकामनाएँ')}
-          </h1>
-          <p className="text-[11px] text-muted-foreground truncate">
-            {tr(
-              'Student & staff birthdays, work anniversaries, and bilingual wish logs.',
-              'छात्र व स्टाफ जन्मदिन, कार्य वर्षगाँठ और द्विभाषी शुभकामना रिकॉर्ड।',
-            )}
-          </p>
+        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+          <VFTabs
+            variant="pills"
+            activeTabId={tab}
+            onTabChange={(v) => setTab(v as TabKey)}
+            items={[
+              { id: 'upcoming', label: tr('Birthdays', 'जन्मदिन'), icon: <Gift className="h-3.5 w-3.5" /> },
+              { id: 'anniversaries', label: tr('Anniversaries', 'कार्य वर्षगाँठ'), icon: <Sparkles className="h-3.5 w-3.5" /> },
+              { id: 'templates', label: tr('Templates', 'टेम्पलेट्स'), icon: <FileText className="h-3.5 w-3.5" /> },
+              { id: 'history', label: tr('Sent History', 'भेजे गए लॉग'), icon: <History className="h-3.5 w-3.5" /> },
+            ]}
+          />
+          {tab !== 'templates' && (
+            <VFSearchBar
+              size="sm"
+              value={search}
+              onSearch={(val) => {
+                setSearch(val);
+                setHistoryPage(1);
+              }}
+              onChange={(val) => {
+                setSearch(val);
+                setHistoryPage(1);
+              }}
+              placeholder={tr('Search name, ID, class or dept...', 'नाम, कोड, कक्षा खोजें...')}
+              showShortcut={false}
+              className="w-56"
+            />
+          )}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <VFSelect
+            size="sm"
             value={windowDays}
             onChange={(e) => setWindowDays(String(e.target.value))}
             className="h-8 w-32 rounded-[4px] text-xs"
@@ -347,61 +369,35 @@ function CelebrationsPage() {
         </div>
       </VFPageToolbar>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <VFStatCard
-          title={tr("Today's Celebrations", 'आज के उत्सव')}
-          value={summary.today_count}
-          icon={<Gift className="h-4 w-4" />}
-          accentColor="primary"
-        />
-        <VFStatCard
-          title={tr('Upcoming (7 Days)', 'आगामी 7 दिन')}
-          value={summary.upcoming_7_days}
-          icon={<CalendarHeart className="h-4 w-4" />}
-          accentColor="blue"
-        />
-        <VFStatCard
-          title={tr('Work Anniversaries', 'कार्य वर्षगाँठ')}
-          value={summary.work_anniversaries}
-          icon={<Sparkles className="h-4 w-4" />}
-          accentColor="amber"
-        />
-        <VFStatCard
-          title={tr('Wishes Sent (Month)', 'इस माह भेजी शुभकामनाएँ')}
-          value={summary.wishes_sent_this_month}
-          icon={<CheckCircle2 className="h-4 w-4" />}
-          accentColor="emerald"
-        />
-      </div>
-
-      <VFCard bodyClassName="p-2 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <VFTabs
-            activeTabId={tab}
-            onTabChange={(v) => setTab(v as TabKey)}
-            items={[
-              { id: 'upcoming', label: tr('Birthdays', 'जन्मदिन') },
-              { id: 'anniversaries', label: tr('Work Anniversaries', 'कार्य वर्षगाँठ') },
-              { id: 'templates', label: tr('Wish Templates', 'टेम्पलेट्स') },
-              { id: 'history', label: tr('Sent History', 'भेजे गए लॉग') },
-            ]}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <VFStatCard
+            title={tr("Today's Celebrations", 'आज के उत्सव')}
+            value={summary.today_count}
+            icon={<Gift className="h-4 w-4" />}
+            accentColor="primary"
           />
-          {tab !== 'templates' && (
-            <VFSearchBar
-              value={search}
-              onSearch={(val) => {
-                setSearch(val);
-                setHistoryPage(1);
-              }}
-              onChange={(val) => {
-                setSearch(val);
-                setHistoryPage(1);
-              }}
-              placeholder={tr('Search name, ID, class or dept...', 'नाम, कोड, कक्षा खोजें...')}
-              className="w-64"
-            />
-          )}
+          <VFStatCard
+            title={tr('Upcoming (7 Days)', 'आगामी 7 दिन')}
+            value={summary.upcoming_7_days}
+            icon={<CalendarHeart className="h-4 w-4" />}
+            accentColor="blue"
+          />
+          <VFStatCard
+            title={tr('Work Anniversaries', 'कार्य वर्षगाँठ')}
+            value={summary.work_anniversaries}
+            icon={<Sparkles className="h-4 w-4" />}
+            accentColor="amber"
+          />
+          <VFStatCard
+            title={tr('Wishes Sent (Month)', 'इस माह भेजी शुभकामनाएँ')}
+            value={summary.wishes_sent_this_month}
+            icon={<CheckCircle2 className="h-4 w-4" />}
+            accentColor="emerald"
+          />
         </div>
+
+        <VFCard bodyClassName="p-2 space-y-2">
 
         {(tab === 'upcoming' || tab === 'anniversaries') && (
           upcomingQuery.isLoading ? (
@@ -579,7 +575,8 @@ function CelebrationsPage() {
             </div>
           )
         )}
-      </VFCard>
+        </VFCard>
+      </div>
 
       <VFDrawer
         isOpen={Boolean(wishTarget)}
