@@ -27,7 +27,6 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
-  VFTabs,
   VFTextarea,
 } from '@vidyafloww/ui';
 import {
@@ -43,7 +42,6 @@ import {
   MessageSquarePlus,
   Paperclip,
   Send,
-  Shield,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -197,7 +195,7 @@ function AttachmentRow({
 
 export default function Help({
   activeView: controlledView,
-  onNavigateView,
+  onNavigateView: _onNavigateView,
 }: {
   activeView?: HelpView;
   onNavigateView?: (view: HelpView) => void;
@@ -218,12 +216,7 @@ export default function Help({
     (r) => r === ROLES.PLATFORM_ADMIN || r === ROLES.PLATFORM_EXECUTIVE,
   );
 
-  const [localView, setLocalView] = React.useState<HelpView>('tickets');
-  const activeView = controlledView ?? localView;
-  const switchView = (next: HelpView) => {
-    if (onNavigateView) onNavigateView(next);
-    else setLocalView(next);
-  };
+  const activeView = controlledView ?? 'tickets';
 
   // Ticket state
   const [ticketStatusFilter, setTicketStatusFilter] = React.useState<string>('all');
@@ -536,28 +529,11 @@ export default function Help({
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <VFPageToolbar>
-        <div className="flex items-center gap-3 flex-wrap">
-          <VFTabs
-            variant="pills"
-            activeTabId={activeView}
-            onTabChange={(id) => switchView(id as HelpView)}
-            items={[
-              {
-                id: 'tickets',
-                label: isPlatformStaff ? tr('Ticket Queue', 'टिकट कतार') : tr('Help Tickets', 'सहायता टिकट'),
-                icon: <LifeBuoy className="h-3.5 w-3.5" />,
-                badge: openCount || undefined,
-              },
-              {
-                id: 'access',
-                label: isPlatformStaff ? tr('Assist a User', 'सपोर्ट एक्सेस') : tr('Support Access', 'सपोर्ट एक्सेस'),
-                icon: <Shield className="h-3.5 w-3.5" />,
-              },
-            ]}
-          />
-        </div>
-        {activeView === 'tickets' && !isPlatformStaff && (
+      {activeView === 'tickets' && !isPlatformStaff && (
+        <VFPageToolbar>
+          <span className="text-xs font-semibold text-muted-foreground">
+            {tr('Submit and track support tickets for your school.', 'अपने विद्यालय के लिए सहायता टिकट भेजें और ट्रैक करें।')}
+          </span>
           <VFButton
             size="sm"
             leftIcon={<MessageSquarePlus className="h-3.5 w-3.5" />}
@@ -565,8 +541,8 @@ export default function Help({
           >
             {tr('Raise Ticket', 'टिकट भेजें')}
           </VFButton>
-        )}
-      </VFPageToolbar>
+        </VFPageToolbar>
+      )}
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3.5 pb-4">
         {activeView === 'tickets' ? (

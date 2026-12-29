@@ -14,7 +14,7 @@ export function VFPage({ className, ...props }: React.HTMLAttributes<HTMLDivElem
 export function VFPageContainer({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("w-full max-w-[2000px] min-w-0 h-full min-h-0 mx-auto flex-1 flex flex-col overflow-y-auto no-scrollbar p-2.5 sm:p-3 bg-background space-y-2.5", className)}
+      className={cn("w-full max-w-[2000px] min-w-0 h-full min-h-0 mx-auto flex-1 flex flex-col overflow-y-auto no-scrollbar p-2 sm:p-2.5 bg-background space-y-2", className)}
       {...props}
     />
   );

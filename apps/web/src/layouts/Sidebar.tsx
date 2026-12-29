@@ -217,6 +217,8 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'tch-planner', labelEn: 'Lesson Plans', labelHi: 'पाठ योजना', route: '/teaching', search: { view: 'planner' }, icon: BookOpen, moduleId: 'teaching' },
           { id: 'tch-homework', labelEn: 'Homework', labelHi: 'होमवर्क', route: '/teaching', search: { view: 'homework' }, icon: ClipboardList, moduleId: 'homework' },
           { id: 'tch-diary', labelEn: 'Class Diary', labelHi: 'कक्षा डायरी', route: '/teaching', search: { view: 'diary' }, icon: ClipboardList, moduleId: 'teaching' },
+          { id: 'tch-classwork', labelEn: 'Class-Work Register', labelHi: 'क्लास-वर्क रजिस्टर', route: '/teaching', search: { view: 'classwork' }, icon: ListChecks, moduleId: 'teaching' },
+          { id: 'tch-lp-fields', labelEn: 'Lesson Plan Fields', labelHi: 'लेसन प्लान फ़ील्ड्स', route: '/teaching', search: { view: 'lp-fields' }, icon: SlidersHorizontal, moduleId: 'teaching' },
           { id: 'tch-notes', labelEn: 'Study Material', labelHi: 'अध्ययन सामग्री', route: '/teaching', search: { view: 'notes' }, icon: Layers, moduleId: 'teaching' },
           { id: 'tch-live', labelEn: 'Live Class', labelHi: 'लाइव क्लास', route: '/teaching', search: { view: 'live' }, icon: CalendarRange, moduleId: 'teaching' },
         ],
@@ -732,7 +734,7 @@ export function Sidebar() {
   return (
     <aside
       data-sidebar-width={sidebarExpanded ? expandedWidth : collapsedWidth}
-      className="flex flex-col h-full bg-card border-r-2 border-border transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] relative z-40 shrink-0 select-none overflow-hidden shadow-sm"
+      className="flex flex-col h-full bg-white border-r border-slate-300 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] relative z-40 shrink-0 select-none overflow-hidden shadow-xs"
       style={{
         width: sidebarExpanded ? `${expandedWidth}px` : `${collapsedWidth}px`,
       }}

@@ -194,7 +194,7 @@ export function AccountingPeriodsTab({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <VFPageToolbar>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-sm font-bold text-foreground">
@@ -232,7 +232,7 @@ export function AccountingPeriodsTab({
           'गैर-ओवरलैपिंग वित्तीय तिमाही या माह निर्धारित करें। अवधि बंद करने पर उस अवधि की सभी जर्नल प्रविष्टियाँ और प्रति-प्रविष्टियाँ लॉक हो जाती हैं।',
         )}
         className="max-w-lg"
-        bodyClassName="p-4 space-y-4"
+        bodyClassName="p-3 space-y-3"
         footerActions={
           <>
             <VFButton
