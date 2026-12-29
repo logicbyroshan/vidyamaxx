@@ -118,4 +118,17 @@ Meaningful architectural and engineering decisions supported by the codebase, do
 * **Reason**: Prevents cognitive overload and accidental cross-role leakage when a single user switches between teaching duties and executive operational responsibilities.
 * **Impact**: `Sidebar.tsx`, `AppShell.tsx`, and unit tests (`school_day_acceptance.test.ts`, `browser_acceptance_checklist.test.ts`) all derive access from `ROUTE_ACCESS_RULES`. Teacher-side `reports.tsx` skips the admin-only `/api/v1/analytics/reports/` call and exports live scoped CSV data directly.
 
+---
+
+### Decision 14: Permanent Decoupling of LIB / TRN / HOS, Retirement of Statistics, Unified Communication Hub, and Staff vs. HR Sidebar Split
+* **Date**: 2026-12-29
+* **Decision**:
+  1. **Permanent Standalone Separation**: `AdarshFlow LIB` (`:8014`), `AdarshFlow TRN` (`:8012`), and `AdarshFlow HOS` (`:8011`) are permanently separated into standalone projects outside `AdarshFlow ERP/apps/web`. Their routes (`/library`, `/transport`, `/hostel`), navigation entries, and access rules are removed from `AdarshFlow ERP` — **never re-embed them into ERP**.
+  2. **Statistics Retired**: `/statistics` is retired in favor of per-module Reports (`Reports` tabs within Students, Admissions, Attendance, Timetable, Examinations, Finance, and HR, plus Statutory `/reports`).
+  3. **Unified Communication Hub**: `Communication` and `Messages` are unified under `/communication` (`Circulars`, `Messages`, `Templates`, `Auto Alerts & Retries`, `Consent`). The standalone `messages` sidebar item is removed and `/messages` redirects cleanly to `/communication?view=messages`.
+  4. **Staff & HR Separation**: In `Sidebar.tsx` (`staffPayroll` group), `Staff` (`/teachers` — Overview, Staff Directory, Departments, Subjects & Class Teacher, Role Access), `HR & Attendance` (HR Masters & Geofence, Staff Attendance & Punch, Bulk Updates, Staff Leave `/leave`, HR Reports), and `Payroll` (`/payroll`) are separated into distinct sidebar entries.
+* **Reason**: Keeps the core ERP command portal focused on institutional academics, administration, finance, and governance without duplicating standalone subsystem portals or fragmenting messaging and HR navigation.
+* **Impact**: `Sidebar.tsx`, `MODULE_REGISTRY` (`navigation.ts`), `ROUTE_ACCESS_RULES` (`roles.ts`), `ROUTES` (`routes.ts`), `portalRouting.ts`, and web unit tests all reflect the decoupled, unified structure.
+
+
 

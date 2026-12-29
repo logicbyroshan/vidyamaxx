@@ -80,12 +80,10 @@ describe('Browser Acceptance Role Access Checklist', () => {
       expect(canAccessRoute('/settings', role)).toBe(true);
       expect(canAccessRoute('/security', role)).toBe(true);
       expect(canAccessRoute('/audit', role)).toBe(true);
-      expect(canAccessRoute('/statistics', role)).toBe(true);
       expect(canAccessRoute('/reports', role)).toBe(true);
 
       expect(canAccessRoute('/homework', role)).toBe(false);
       expect(canAccessRoute('/accounting', role)).toBe(false);
-      expect(canAccessRoute('/library', role)).toBe(false);
     }
 
     seedStoreSession('acc.platformadmin@acceptance.vidyafloww.local', ROLES.PLATFORM_ADMIN, null);
@@ -97,11 +95,9 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/admissions', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/accounting', ROLES.SCHOOL_ADMIN)).toBe(true);
-    expect(canAccessRoute('/library', ROLES.SCHOOL_ADMIN)).toBe(true);
-    expect(canAccessRoute('/hostel', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/operations', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/examinations', ROLES.SCHOOL_ADMIN)).toBe(true);
-    expect(canAccessRoute('/messages', ROLES.SCHOOL_ADMIN)).toBe(true);
+    expect(canAccessRoute('/communication', ROLES.SCHOOL_ADMIN)).toBe(true);
 
     expect(canAccessRoute('/modules', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/license', ROLES.SCHOOL_ADMIN)).toBe(false);
@@ -130,9 +126,6 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/admissions', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/enquiries', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/library', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/transport', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/hostel', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/certificates', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/id-cards', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/report-cards', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
@@ -176,14 +169,12 @@ describe('Browser Acceptance Role Access Checklist', () => {
     // Operational/finance/admin modules require holding School Executive (SCHOOL_EXECUTIVE)
     expect(canAccessRoute('/finance', ROLES.TEACHER, resp)).toBe(false);
     expect(canAccessRoute('/purchasing', ROLES.TEACHER, resp)).toBe(false);
-    expect(canAccessRoute('/library', ROLES.TEACHER, resp)).toBe(false);
     expect(canAccessRoute('/operations', ROLES.TEACHER, resp)).toBe(false);
     expect(canAccessRoute('/communication', ROLES.TEACHER, resp)).toBe(true);
     expect(canAccessRoute('/complaints', ROLES.TEACHER, resp)).toBe(true);
     expect(canAccessRoute('/reports', ROLES.TEACHER, resp)).toBe(true);
     expect(canAccessRoute('/admissions', ROLES.TEACHER, resp)).toBe(false);
     expect(canAccessRoute('/enquiries', ROLES.TEACHER, resp)).toBe(false);
-    expect(canAccessRoute('/transport', ROLES.TEACHER, resp)).toBe(false);
     expect(canAccessRoute('/teachers', ROLES.TEACHER, resp)).toBe(false);
     expect(canAccessRoute('/accounting', ROLES.TEACHER, resp)).toBe(false);
     expect(canAccessRoute('/report-cards', ROLES.TEACHER, resp)).toBe(false);
@@ -192,7 +183,6 @@ describe('Browser Acceptance Role Access Checklist', () => {
     // Holding SCHOOL_EXECUTIVE unlocks operational tasks
     expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/purchasing', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/library', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/operations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     seedStoreSession(
@@ -210,7 +200,6 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/examinations', ROLES.TEACHER, [])).toBe(true);
     expect(canAccessRoute('/online-exams', ROLES.TEACHER, [])).toBe(true);
 
-    expect(canAccessRoute('/library', ROLES.TEACHER, [])).toBe(false);
     expect(canAccessRoute('/finance', ROLES.TEACHER, [])).toBe(false);
     expect(canAccessRoute('/purchasing', ROLES.TEACHER, [])).toBe(false);
     expect(canAccessRoute('/communication', ROLES.TEACHER, [])).toBe(true);
@@ -318,9 +307,6 @@ describe('Browser Acceptance Role Access Checklist', () => {
       '/admissions',
       '/finance',
       '/operations',
-      '/library',
-      '/hostel',
-      '/transport',
     ]) {
       expect(canAccessRouteForRoles(route, teacherExecRoles), route).toBe(true);
     }
@@ -331,7 +317,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/timetable', ROLES.STUDENT)).toBe(true);
     expect(canAccessRoute('/homework', ROLES.STUDENT)).toBe(true);
     expect(canAccessRoute('/online-exams', ROLES.STUDENT)).toBe(true);
-    expect(canAccessRoute('/messages', ROLES.STUDENT)).toBe(true);
+    expect(canAccessRoute('/communication', ROLES.STUDENT)).toBe(true);
     expect(canAccessRoute('/students', ROLES.STUDENT)).toBe(false);
     expect(canAccessRoute('/accounting', ROLES.STUDENT)).toBe(false);
     expect(canAccessRoute('/report-cards', ROLES.STUDENT)).toBe(false);
@@ -340,7 +326,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/attendance', ROLES.PARENT)).toBe(true);
     expect(canAccessRoute('/timetable', ROLES.PARENT)).toBe(true);
     expect(canAccessRoute('/homework', ROLES.PARENT)).toBe(true);
-    expect(canAccessRoute('/messages', ROLES.PARENT)).toBe(true);
+    expect(canAccessRoute('/communication', ROLES.PARENT)).toBe(true);
     expect(canAccessRoute('/reports', ROLES.PARENT)).toBe(false);
     expect(canAccessRoute('/students', ROLES.PARENT)).toBe(false);
     expect(canAccessRoute('/examinations', ROLES.PARENT)).toBe(false);

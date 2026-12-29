@@ -41,14 +41,15 @@
 | `/academics` | **Academics** | Classes, sections, subjects, curriculum milestones, and syllabus progress |
 | `/timetable` | **Timetable** | CSS Grid period schedules, proxy teacher substitutions, faculty & room workload |
 | `/attendance` | **Attendance** | Daily roll call, bulk marking, biometric logs, leave approvals |
-| `/teachers` | **Teachers** | Faculty directory, qualifications, workload meters, class allocations |
+| `/teachers` | **Staff & HR** | Separated Sidebar sections for Staff (directory, departments, subjects, role access) and HR & Attendance (masters, punch, bulk updates, leave, HR reports) |
+| `/payroll` | **Payroll** | Monthly payroll runs, payslips, and salary disbursements |
 | `/teaching` | **Teaching** | Lesson planner, AI-assisted pacing, daily teaching schedule |
 | `/homework` | **Homework** | Rich-text assignment authoring and class submission review |
+| `/communication` | **Communication** | Unified hub for Circulars, Messages, Templates, Auto Alerts & Retries, and Consent (`/messages` redirects here) |
 | `/operations` | **Campus Operations** | 8-tab hub: Inventory, Assets, Front Office Visitors, Events, Activities, Health, Counselling, Documents |
 | `/complaints` | **Complaints** | Grievance redressal registry, SLA tracking, resolution workflow |
 | `/surveys` | **Surveys** | Institutional polls, participation tracking, NPS/satisfaction analytics |
-| `/statistics` | **Statistics** | Institutional BI metrics across attendance, admissions, finance, exams, and academics |
-| `/reports` | **Reports** | Compliance audits and CSV/JSON/HTML data export builder |
+| `/reports` | **Reports** | Compliance audits and CSV/JSON/HTML data export builder (replaces retired `/statistics`) |
 | `/settings` | **Settings** | School identity & branding, custom logo, campus/branch management |
 | `/security` | **Security & Roles** | Role matrix, network/2FA/timeout policies, scoped staff responsibilities |
 | `/audit` | **Audit Log** | Live system audit trail with filtering and CSV export |
@@ -60,13 +61,13 @@
 
 ## Decoupled Standalone Subsystems
 
-Heavy or high-traffic specialized modules are decoupled into standalone micro-frontends registered in `@vidyafloww/constants` (`SUBSYSTEMS` / `getSubsystemUrl`, ports `8010–8022` locally and `*.vidyafloww.com` in production):
+Heavy or high-traffic specialized modules are decoupled into standalone micro-frontends registered in `@vidyafloww/constants` (`SUBSYSTEMS` / `getSubsystemUrl`, ports `8010–8022` locally and `*.vidyafloww.com` in production). In particular, **AdarshFlow HOS** (`:8011`), **AdarshFlow TRN** (`:8012`), and **AdarshFlow LIB** (`:8014`) are permanently separated standalone projects outside `AdarshFlow ERP/apps/web` (never re-embed into ERP):
 
 - **Design Lab** (`designlab.vidyafloww.com` / `:8010`)
-- **Hostel Management** (`hostel.vidyafloww.com` / `:8011`)
-- **Transport & Telematics** (`transport.vidyafloww.com` / `:8012`)
+- **AdarshFlow HOS — Hostel Management** (`hostel.vidyafloww.com` / `:8011`, standalone)
+- **AdarshFlow TRN — Transport & Telematics** (`transport.vidyafloww.com` / `:8012`, standalone)
 - **HR & Biometrics** (`hr.vidyafloww.com` / `:8013`)
-- **E-Library** (`elibrary.vidyafloww.com` / `:8014`)
+- **AdarshFlow LIB — E-Library** (`elibrary.vidyafloww.com` / `:8014`, standalone)
 - **E-Classroom** (`eclass.vidyafloww.com` / `:8016`)
 - **Parent & Student Portal** (`portal.vidyafloww.com` / `:8017`)
 - **Admissions** (`admissions.vidyafloww.com` / `:8018`)

@@ -4,7 +4,6 @@ import { cn, VFAvatar } from '@vidyafloww/ui';
 import {
   ArrowUpRight,
   BarChart3,
-  BedDouble,
   Bell,
   UserPlus,
   PhoneCall,
@@ -18,7 +17,6 @@ import {
   ListPlus,
   BookOpen,
   Building2,
-  Bus,
   CalendarRange,
   CalendarOff,
   ChevronDown,
@@ -100,9 +98,6 @@ const DEFAULT_ROUTE_VIEW: Record<string, string> = {
   '/finance': 'overview',
   '/examinations': 'overview',
   '/admissions': 'overview',
-  '/hostel': 'overview',
-  '/transport': 'overview',
-  '/library': 'overview',
   '/timetable': 'overview',
   '/teaching': 'planner',
   '/homework': 'give',
@@ -229,7 +224,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         ],
       },
       { id: 'fam-content', labelKey: 'nav.lms', labelEn: 'E-Content', labelHi: 'ई-सामग्री', route: '/', search: { view: 'content' }, roles: FAMILY_ROLES, icon: Layers },
-      { id: 'fam-discussions', labelKey: 'nav.messages', labelEn: 'Discussions', labelHi: 'चर्चा मंच', route: '/', search: { view: 'discussions' }, roles: FAMILY_ROLES, icon: MessageSquare },
+      { id: 'fam-discussions', labelKey: 'nav.messages', labelEn: 'Discussions', labelHi: 'चर्चा मंच', route: '/communication', search: { view: 'messages' }, roles: FAMILY_ROLES, icon: MessageSquare },
     ],
   },
   {
@@ -273,17 +268,40 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
       {
         id: 'teachers',
         labelKey: 'nav.teachers',
+        labelEn: 'Staff',
+        labelHi: 'स्टाफ',
         route: '/teachers',
         icon: Users,
         children: [
           { id: 'stf-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/teachers', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'teachers' },
-          { id: 'stf-registration', labelEn: 'Directory & Onboarding', labelHi: 'स्टाफ सूची व भर्ती', route: '/teachers', icon: UserPlus, moduleId: 'teachers' },
-          { id: 'stf-attendance', labelEn: 'Staff Attendance', labelHi: 'स्टाफ उपस्थिति', route: '/teachers', search: { view: 'attendance' }, icon: UserCheck, moduleId: 'teachers', roles: ADMIN_EXEC_ROLES },
-          { id: 'stf-leave', labelEn: 'Staff Leave', labelHi: 'स्टाफ अवकाश', route: '/teachers', search: { view: 'leave' }, icon: CalendarOff, moduleId: 'leave', roles: STAFF_EDIT_ROLES },
-          { id: 'stf-salary', labelEn: 'Staff Salary', labelHi: 'वेतन व पेरोल', route: '/teachers', search: { view: 'payroll' }, icon: Banknote, moduleId: 'payroll' },
-          { id: 'stf-reports', labelEn: 'HR Reports', labelHi: 'HR रिपोर्ट', route: '/teachers', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'teachers' },
+          { id: 'stf-directory', labelEn: 'Staff Directory', labelHi: 'स्टाफ सूची', route: '/teachers', icon: UserPlus, moduleId: 'teachers' },
+          { id: 'stf-departments', labelEn: 'Departments', labelHi: 'विभाग', route: '/teachers', search: { view: 'departments' }, icon: Building2, moduleId: 'teachers' },
+          { id: 'stf-subjects', labelEn: 'Subjects & Class Teacher', labelHi: 'विषय व कक्षा शिक्षक', route: '/teachers', search: { view: 'subjects' }, icon: BookOpen, moduleId: 'teachers' },
           { id: 'stf-roles', labelEn: 'Role Access', labelHi: 'भूमिकाएँ', route: '/teachers', search: { view: 'roles' }, icon: Shield, moduleId: 'teachers', roles: ADMIN_ONLY_ROLES },
         ],
+      },
+      {
+        id: 'hr',
+        labelKey: 'nav.teachers',
+        labelEn: 'HR & Attendance',
+        labelHi: 'HR व उपस्थिति',
+        route: '/teachers',
+        icon: UserCheck,
+        children: [
+          { id: 'hr-masters', labelEn: 'HR Masters & Geofence', labelHi: 'HR मास्टर्स व जियोफ़ेंस', route: '/teachers', search: { view: 'masters' }, icon: SlidersHorizontal, moduleId: 'teachers', roles: ADMIN_EXEC_ROLES },
+          { id: 'hr-attendance', labelEn: 'Staff Attendance & Punch', labelHi: 'स्टाफ उपस्थिति व पंच', route: '/teachers', search: { view: 'attendance' }, icon: UserCheck, moduleId: 'teachers', roles: ADMIN_EXEC_ROLES },
+          { id: 'hr-bulk-updates', labelEn: 'Bulk Updates', labelHi: 'थोक अपडेट', route: '/teachers', search: { view: 'bulk-updates' }, icon: ListChecks, moduleId: 'teachers', roles: ADMIN_EXEC_ROLES },
+          { id: 'hr-leave', labelEn: 'Staff Leave', labelHi: 'स्टाफ अवकाश', route: '/leave', icon: CalendarOff, moduleId: 'leave', roles: STAFF_EDIT_ROLES },
+          { id: 'hr-reports', labelEn: 'HR Reports', labelHi: 'HR रिपोर्ट', route: '/teachers', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'teachers', roles: ADMIN_EXEC_ROLES },
+        ],
+      },
+      {
+        id: 'payroll',
+        labelKey: 'nav.payroll',
+        labelEn: 'Payroll',
+        labelHi: 'पेरोल',
+        route: '/payroll',
+        icon: Banknote,
       },
     ],
   },
@@ -326,49 +344,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'campus',
     labelKey: 'navGroup.campus',
     items: [
-      { id: 'fam-transport', labelKey: 'nav.transport', labelEn: 'Live Bus', labelHi: 'लाइव बस', route: '/', search: { view: 'transport' }, roles: FAMILY_ROLES, icon: Bus },
-      { id: 'fam-library', labelKey: 'nav.library', labelEn: 'E-Library', labelHi: 'ई-लाइब्रेरी', route: '/', search: { view: 'library' }, roles: FAMILY_ROLES, icon: BookOpen },
       { id: 'fam-birthdays', labelKey: 'nav.celebrations', labelEn: 'Class Birthdays', labelHi: 'कक्षा जन्मदिन', route: '/', search: { view: 'birthdays' }, roles: FAMILY_ROLES, icon: Gift },
-      {
-        id: 'transport',
-        labelKey: 'nav.transport',
-        route: '/transport',
-        icon: Bus,
-        children: [
-          { id: 'trn-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/transport', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'transport' },
-          { id: 'trn-routes', labelEn: 'Routes & Vehicles', labelHi: 'रूट व वाहन', route: '/transport', search: { view: 'routes' }, icon: Bus, moduleId: 'transport' },
-          { id: 'trn-passes', labelEn: 'Bus Passes', labelHi: 'बस पास', route: '/transport', search: { view: 'passes' }, icon: IdCard, moduleId: 'transport' },
-          { id: 'trn-map', labelEn: 'Route Map', labelHi: 'रूट मैप', route: '/transport', search: { view: 'map' }, icon: CalendarRange, moduleId: 'transport' },
-          { id: 'trn-trips', labelEn: 'Trip Logs', labelHi: 'यात्रा लॉग', route: '/transport', search: { view: 'trips' }, icon: Clock, moduleId: 'transport' },
-          { id: 'trn-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/transport', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'transport' },
-        ],
-      },
-      {
-        id: 'library',
-        labelKey: 'nav.library',
-        route: '/library',
-        icon: BookOpen,
-        children: [
-          { id: 'lib-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/library', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'library' },
-          { id: 'lib-catalog', labelEn: 'Book Catalog', labelHi: 'पुस्तक सूची', route: '/library', search: { view: 'catalog' }, icon: BookOpen, moduleId: 'library' },
-          { id: 'lib-loans', labelEn: 'Issue & Return', labelHi: 'निर्गम व वापसी', route: '/library', search: { view: 'loans' }, icon: ClipboardList, moduleId: 'library' },
-          { id: 'lib-holds', labelEn: 'Reservations', labelHi: 'आरक्षण', route: '/library', search: { view: 'holds' }, icon: CalendarCheck, moduleId: 'library' },
-          { id: 'lib-fines', labelEn: 'Fines & Dues', labelHi: 'जुर्माना व बकाया', route: '/library', search: { view: 'fines' }, icon: Receipt, moduleId: 'library' },
-          { id: 'lib-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/library', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'library' },
-        ],
-      },
-      {
-        id: 'hostel',
-        labelKey: 'nav.hostel',
-        route: '/hostel',
-        icon: BedDouble,
-        children: [
-          { id: 'hst-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/hostel', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'hostel' },
-          { id: 'hst-rooms', labelEn: 'Rooms & Beds', labelHi: 'कमरे व बिस्तर', route: '/hostel', search: { view: 'rooms' }, icon: BedDouble, moduleId: 'hostel' },
-          { id: 'hst-allocations', labelEn: 'Allocations', labelHi: 'आवंटन', route: '/hostel', search: { view: 'allocations' }, icon: UserCheck, moduleId: 'hostel' },
-          { id: 'hst-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/hostel', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'hostel' },
-        ],
-      },
       {
         id: 'purchasing',
         labelKey: 'nav.purchasing',
@@ -422,12 +398,10 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     items: [
       { id: 'fam-circulars', labelKey: 'nav.notices', labelEn: 'Circulars', labelHi: 'नोटिस व परिपत्र', route: '/', search: { view: 'circulars' }, roles: FAMILY_ROLES, icon: Megaphone },
       { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone },
-      { id: 'messages', labelKey: 'nav.messages', route: '/messages', icon: MessageSquare },
       { id: 'complaints', labelKey: 'nav.complaints', route: '/complaints', icon: MessageSquareWarning },
       { id: 'surveys', labelKey: 'nav.surveys', route: '/surveys', icon: ClipboardList },
       { id: 'tasks', labelKey: 'nav.tasks', route: '/tasks', icon: ListChecks },
       { id: 'school-profile', labelKey: 'nav.schoolProfile', route: '/school-profile', icon: School },
-      { id: 'statistics', labelKey: 'nav.statistics', route: '/statistics', icon: BarChart3 },
       { id: 'reports', labelKey: 'nav.reports', route: '/reports', icon: FileSpreadsheet },
       { id: 'integrations', labelKey: 'nav.integrations', route: '/integrations', icon: Plug },
       { id: 'modules', labelKey: 'nav.modules', route: '/modules', icon: SlidersHorizontal },
@@ -581,8 +555,8 @@ export function Sidebar() {
           : item.labelEn || t(item.labelKey)
         : item.id === 'teachers'
         ? isHindi
-          ? 'स्टाफ व HR'
-          : 'Staff & HR'
+          ? 'स्टाफ'
+          : 'Staff'
         : item.id === 'finance'
         ? isHindi
           ? 'शुल्क'
