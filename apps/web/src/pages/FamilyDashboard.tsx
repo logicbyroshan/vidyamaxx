@@ -31,6 +31,7 @@ import {
   Cake,
   Calendar,
   CalendarCheck,
+  CheckCircle2,
   ExternalLink,
   FileText,
   Globe,
@@ -40,6 +41,7 @@ import {
   IdCard,
   IndianRupee,
   Layers,
+  Lock,
   Megaphone,
   MessageSquare,
   PlaySquare,
@@ -52,6 +54,7 @@ import { toast } from 'sonner';
 import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
 import { FamilyExamSeatsPanel } from '../components/examinations/FamilyExamSeatsPanel';
 import { TransportFamilyLivePanel } from '../components/transport/TransportFamilyLivePanel';
+import { BookPdfReader, type ReaderBookItem } from '../components/library/BookPdfReader';
 import { useTranslation } from '../hooks/useTranslation';
 import { useOptionalViewParam } from '../lib/useOptionalViewParam';
 import { useGlobalStore } from '../stores/globalStore';
@@ -269,10 +272,42 @@ export function FamilyDashboard() {
   const [selectedChildId, setSelectedChildId] = useState<string>('all');
   const [examSubTab, setExamSubTab] = useState<'marks' | 'grading' | 'hall-ticket'>('marks');
   const [librarySearch, setLibrarySearch] = useState('');
+  const [libraryCategory, setLibraryCategory] = useState('all');
+  const [readerBook, setReaderBook] = useState<ReaderBookItem | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [contentKindFilter, setContentKindFilter] = useState<ContentTagKind>('all');
   const [contentSearch, setContentSearch] = useState('');
   const [wishedNames, setWishedNames] = useState<string[]>([]);
+  // 3-step Hall Ticket / Admit Card workflow state (student id -> confirmed step)
+  const [hallTicketStep, setHallTicketStep] = useState<Record<string, 1 | 2 | 3>>({});
+  const [hallTicketDeclared, setHallTicketDeclared] = useState<Record<string, boolean>>({});
+  // E-Content consumption tracker persisted safely per school + student
+  const [consumedMap, setConsumedMap] = useState<Record<string, Record<string, string>>>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('af:econtent:consumed:v1') : null;
+      return raw ? (JSON.parse(raw) as Record<string, Record<string, string>>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const markContentConsumed = (studentId: string | undefined, resourceId: string, forceToggle = false) => {
+    if (!studentId) return;
+    setConsumedMap((prev) => {
+      const forKid = { ...(prev[studentId] ?? {}) };
+      if (forceToggle && forKid[resourceId]) {
+        delete forKid[resourceId];
+      } else {
+        forKid[resourceId] = new Date().toISOString();
+      }
+      const next = { ...prev, [studentId]: forKid };
+      try {
+        window.localStorage.setItem('af:econtent:consumed:v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage quota issues.
+      }
+      return next;
+    });
+  };
 
   const { data, isError, refetch, isFetching } = useQuery({
     queryKey: ['family-overview', membership?.id, membership?.school_id, activeBranchId],
@@ -435,7 +470,14 @@ export function FamilyDashboard() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pb-2">
+      <div
+        className={cn(
+          'flex-1 min-h-0 pb-2',
+          activeView === 'transport'
+            ? 'flex flex-col gap-2.5 overflow-hidden'
+            : 'overflow-y-auto no-scrollbar space-y-2.5',
+        )}
+      >
         {/* Prominent Multi-Child Switcher (shown ONLY when Parent has 2+ children in the same school) */}
         {hasMultipleChildren && (
           <div className="flex items-center justify-between gap-2 flex-wrap rounded-[4px] border border-border bg-slate-100/80 p-2">
@@ -659,69 +701,215 @@ export function FamilyDashboard() {
                 </VFTable>
               </VFCard>
             ) : (
-              /* Hall Ticket / Admit Card Printable Slip */
+              /* Hall Ticket / Admit Card — 3-Step Request Workflow with Fee Clearance Gate */
               <div className="space-y-2.5">
-                {scopeChildren.map((c) => (
-                  <VFCard key={c.id} bodyClassName="p-0" className="border-2 border-slate-300">
-                    <SectionHeader
-                      icon={<IdCard className="h-4 w-4 text-primary" />}
-                      title={tr('Exam Hall Ticket / Admit Card', 'परीक्षा प्रवेश पत्र / हॉल टिकट')}
-                      right={
-                        <VFButton
-                          size="sm"
-                          variant="primary"
-                          leftIcon={<Printer className="h-3.5 w-3.5" />}
-                          onClick={() => window.print()}
-                        >
-                          {tr('Print / Save PDF', 'प्रिंट / PDF सेव करें')}
-                        </VFButton>
-                      }
-                    />
-                    <div className="p-3 space-y-2.5 bg-white">
-                      <div className="flex items-start justify-between gap-2.5 border-b border-border pb-2 flex-wrap">
-                        <div className="flex items-center gap-2.5">
-                          <VFAvatar src={c.avatar_url || undefined} alt={c.full_name} fallback={c.full_name} size="lg" />
-                          <div className="space-y-0.5">
-                            <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
-                              {data.school_name || tr('School Examination Cell', 'परीक्षा विभाग')}
+                {scopeChildren.map((c) => {
+                  const fee = childFeeTotals(c);
+                  const step = hallTicketStep[c.id] ?? 1;
+                  const declared = Boolean(hallTicketDeclared[c.id]);
+                  const feeCleared = fee.due <= 0;
+                  return (
+                    <VFCard key={c.id} bodyClassName="p-0" className="border border-slate-300">
+                      <SectionHeader
+                        icon={<IdCard className="h-4 w-4 text-primary" />}
+                        title={
+                          scopeChildren.length > 1
+                            ? `${tr('Hall Ticket Request', 'प्रवेश पत्र आवेदन')} · ${c.full_name}`
+                            : tr('Hall Ticket / Admit Card Request', 'परीक्षा प्रवेश पत्र / हॉल टिकट आवेदन')
+                        }
+                        right={
+                          <div className="flex items-center gap-1.5 text-[10.5px] font-bold">
+                            {[1, 2, 3].map((n) => (
+                              <span
+                                key={n}
+                                className={cn(
+                                  'px-2 py-0.5 rounded-[3px] border',
+                                  step === n
+                                    ? 'bg-primary text-white border-orange-800'
+                                    : step > n
+                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                      : 'bg-white text-muted-foreground border-border',
+                                )}
+                              >
+                                {tr(`Step ${n}`, `चरण ${n}`)}
+                              </span>
+                            ))}
+                          </div>
+                        }
+                      />
+
+                      {step === 1 && (
+                        <div className="p-3 space-y-2.5">
+                          <p className="text-xs text-muted-foreground">
+                            {tr(
+                              'Step 1: Verify your student details below before proceeding to the fee clearance check.',
+                              'चरण 1: शुल्क जाँच से पहले नीचे दिए गए विद्यार्थी विवरण की पुष्टि करें।',
+                            )}
+                          </p>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                            <div className="rounded-[4px] border border-border bg-muted/20 p-2">
+                              <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Name', 'नाम')}</div>
+                              <div className="font-bold text-foreground truncate">{c.full_name}</div>
                             </div>
-                            <h3 className="text-base font-black text-foreground">{c.full_name}</h3>
-                            <p className="text-xs text-muted-foreground font-mono">
-                              {tr('Adm No.', 'प्रवेश क्र.')}: {c.admission_number || '—'} · {c.class_section}
-                              {c.roll_number ? ` · ${tr('Roll', 'रोल')}: ${c.roll_number}` : ''}
-                            </p>
+                            <div className="rounded-[4px] border border-border bg-muted/20 p-2">
+                              <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Adm No.', 'प्रवेश क्र.')}</div>
+                              <div className="font-mono font-bold text-foreground">{c.admission_number || '—'}</div>
+                            </div>
+                            <div className="rounded-[4px] border border-border bg-muted/20 p-2">
+                              <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Class', 'कक्षा')}</div>
+                              <div className="font-bold text-foreground">{c.class_section}</div>
+                            </div>
+                            <div className="rounded-[4px] border border-border bg-muted/20 p-2">
+                              <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Roll No.', 'रोल नंबर')}</div>
+                              <div className="font-mono font-bold text-foreground">{c.roll_number || '—'}</div>
+                            </div>
+                          </div>
+                          <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer rounded-[4px] border border-border bg-slate-50 p-2.5">
+                            <input
+                              type="checkbox"
+                              checked={declared}
+                              onChange={(e) =>
+                                setHallTicketDeclared((prev) => ({ ...prev, [c.id]: e.target.checked }))
+                              }
+                              className="mt-0.5"
+                            />
+                            <span>
+                              {tr(
+                                'I confirm the student name, class, and roll number above are correct for the examination admit card.',
+                                'मैं पुष्टि करता हूँ कि ऊपर दिया गया नाम, कक्षा और रोल नंबर परीक्षा प्रवेश पत्र के लिए सही है।',
+                              )}
+                            </span>
+                          </label>
+                          <div className="flex justify-end">
+                            <VFButton
+                              size="sm"
+                              disabled={!declared}
+                              rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                              onClick={() => setHallTicketStep((prev) => ({ ...prev, [c.id]: 2 }))}
+                            >
+                              {tr('Check Fee Clearance', 'शुल्क स्थिति जाँचें')}
+                            </VFButton>
                           </div>
                         </div>
-                        <div className="text-right text-xs space-y-1">
-                          <VFBadge variant="success" className="text-[10.5px]">
-                            {tr('Eligible Admit Card', 'मान्य प्रवेश पत्र')}
-                          </VFBadge>
-                          <div className="text-[11px] text-muted-foreground">
-                            {tr('Issued', 'जारी तिथि')}: {new Date().toLocaleDateString(hi ? 'hi-IN' : 'en-IN')}
-                          </div>
-                        </div>
-                      </div>
+                      )}
 
-                      <FamilyExamSeatsPanel studentId={c.id} />
+                      {step === 2 && (
+                        <div className="p-3 space-y-2.5">
+                          <div
+                            className={cn(
+                              'rounded-[4px] border p-3 flex items-start gap-3',
+                              feeCleared
+                                ? 'border-emerald-300 bg-emerald-50'
+                                : 'border-amber-300 bg-amber-50',
+                            )}
+                          >
+                            {feeCleared ? (
+                              <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0 mt-0.5" />
+                            ) : (
+                              <Lock className="h-5 w-5 text-amber-800 shrink-0 mt-0.5" />
+                            )}
+                            <div className="space-y-1 text-xs">
+                              <div className="font-black text-foreground">
+                                {feeCleared
+                                  ? tr('Fee Clearance Verified — Ready to Generate Admit Card', 'शुल्क चुकता — प्रवेश पत्र तैयार है')
+                                  : tr('Fee Clearance Required Before Admit Card Release', 'प्रवेश पत्र से पहले शुल्क भुगतान आवश्यक है')}
+                              </div>
+                              <p className="text-muted-foreground">
+                                {feeCleared
+                                  ? tr(
+                                      'No pending fee balance was found for this student. You may proceed to view and print the hall ticket.',
+                                      'इस विद्यार्थी का कोई शुल्क बकाया नहीं है। आप प्रवेश पत्र डाउनलोड कर सकते हैं।',
+                                    )
+                                  : tr(
+                                      `Pending fee balance: ${currency.format(fee.due)}. Your school requires exam fee clearance before downloading the hall ticket. Clear dues at the fee counter or contact the school office.`,
+                                      `बकाया शुल्क: ${currency.format(fee.due)}। प्रवेश पत्र डाउनलोड करने के लिए पहले शुल्क जमा करें।`,
+                                    )}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <VFButton
+                              size="sm"
+                              variant="outline"
+                              leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                              onClick={() => setHallTicketStep((prev) => ({ ...prev, [c.id]: 1 }))}
+                            >
+                              {tr('Back', 'पीछे')}
+                            </VFButton>
+                            {feeCleared ? (
+                              <VFButton
+                                size="sm"
+                                rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                                onClick={() => setHallTicketStep((prev) => ({ ...prev, [c.id]: 3 }))}
+                              >
+                                {tr('Generate Hall Ticket', 'प्रवेश पत्र बनाएँ')}
+                              </VFButton>
+                            ) : (
+                              <VFButton
+                                size="sm"
+                                variant="primary"
+                                onClick={() => go('/', { view: 'fees' })}
+                              >
+                                {tr('View Fees & Dues', 'फीस व बकाया देखें')}
+                              </VFButton>
+                            )}
+                          </div>
+                        </div>
+                      )}
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-3 border-t border-border text-[11px] text-muted-foreground">
-                        <div className="space-y-1">
-                          <div className="font-bold text-foreground uppercase tracking-wider text-[10.5px]">
-                            {tr('Instructions for Candidates', 'परीक्षार्थियों के लिए निर्देश')}
+                      {step === 3 && (
+                        <div className="p-3 space-y-2.5 bg-white">
+                          <div className="flex items-start justify-between gap-2.5 border-b border-border pb-2 flex-wrap">
+                            <div className="flex items-center gap-2.5">
+                              <VFAvatar src={c.avatar_url || undefined} alt={c.full_name} fallback={c.full_name} size="lg" />
+                              <div className="space-y-0.5">
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                                  {data.school_name || tr('School Examination Cell', 'परीक्षा विभाग')}
+                                </div>
+                                <h3 className="text-base font-black text-foreground">{c.full_name}</h3>
+                                <p className="text-xs text-muted-foreground font-mono">
+                                  {tr('Adm No.', 'प्रवेश क्र.')}: {c.admission_number || '—'} · {c.class_section}
+                                  {c.roll_number ? ` · ${tr('Roll', 'रोल')}: ${c.roll_number}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <VFBadge variant="success" className="text-[10.5px]">
+                                {tr('Fee Cleared · Eligible', 'मान्य प्रवेश पत्र')}
+                              </VFBadge>
+                              <VFButton
+                                size="sm"
+                                variant="primary"
+                                leftIcon={<Printer className="h-3.5 w-3.5" />}
+                                onClick={() => window.print()}
+                              >
+                                {tr('Print / Save PDF', 'प्रिंट / PDF सेव करें')}
+                              </VFButton>
+                            </div>
                           </div>
-                          <p>• {tr('Carry this admit card and school ID card to the exam hall.', 'यह प्रवेश पत्र व स्कूल ID कार्ड साथ लाएँ।')}</p>
-                          <p>• {tr('Report at least 20 minutes before exam start time.', 'परीक्षा शुरू होने से 20 मिनट पहले पहुँचें।')}</p>
-                          <p>• {tr('Electronic gadgets and smartwatches are not allowed.', 'इलेक्ट्रॉनिक उपकरण व स्मार्टवॉच प्रतिबंधित हैं।')}</p>
-                        </div>
-                        <div className="flex items-end justify-end">
-                          <div className="border-t border-slate-400 pt-1 px-6 text-center text-[11px] font-bold text-foreground">
-                            {tr('Principal / Controller of Examinations', 'प्राचार्य / परीक्षा नियंत्रक')}
+
+                          <FamilyExamSeatsPanel studentId={c.id} />
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-2 border-t border-border text-[11px] text-muted-foreground">
+                            <div className="space-y-1">
+                              <div className="font-bold text-foreground uppercase tracking-wider text-[10.5px]">
+                                {tr('Instructions for Candidates', 'परीक्षार्थियों के लिए निर्देश')}
+                              </div>
+                              <p>• {tr('Carry this admit card and school ID card to the exam hall.', 'यह प्रवेश पत्र व स्कूल ID कार्ड साथ लाएँ।')}</p>
+                              <p>• {tr('Report at least 20 minutes before exam start time.', 'परीक्षा शुरू होने से 20 मिनट पहले पहुँचें।')}</p>
+                              <p>• {tr('Electronic gadgets and smartwatches are not allowed.', 'इलेक्ट्रॉनिक उपकरण व स्मार्टवॉच प्रतिबंधित हैं।')}</p>
+                            </div>
+                            <div className="flex items-end justify-end">
+                              <div className="border-t border-slate-400 pt-1 px-6 text-center text-[11px] font-bold text-foreground">
+                                {tr('Principal / Controller of Examinations', 'प्राचार्य / परीक्षा नियंत्रक')}
+                              </div>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </div>
-                  </VFCard>
-                ))}
+                      )}
+                    </VFCard>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -838,8 +1026,8 @@ export function FamilyDashboard() {
             )}
           </div>
         ) : activeView === 'transport' ? (
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div className="flex-1 min-h-0 flex flex-col gap-2.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 shrink-0">
               {scopeChildren.map((c) => (
                 <VFCard key={c.id} bodyClassName="p-0 overflow-hidden">
                   <SectionHeader
@@ -923,10 +1111,10 @@ export function FamilyDashboard() {
               )}
             </VFCard>
 
-            <VFCard bodyClassName="p-0">
+            <VFCard bodyClassName="p-0 overflow-hidden">
               <SectionHeader
                 icon={<BookOpenCheck className="h-4 w-4 text-primary" />}
-                title={tr('Browse Library Catalog', 'पुस्तकालय सूची खोजें')}
+                title={tr('E-Library Shelf', 'ई-लाइब्रेरी संग्रह')}
                 right={
                   <VFSearchBar
                     size="sm"
@@ -939,44 +1127,114 @@ export function FamilyDashboard() {
                   />
                 }
               />
-              {filteredBooks.length === 0 ? (
-                <div className="p-8 text-center text-xs text-muted-foreground">
-                  {tr('No books match your search.', 'कोई पुस्तक नहीं मिली।')}
-                </div>
-              ) : (
-                <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
-                  <VFTableHead>
-                    <VFTableRow>
-                      <VFTableHeaderCell>{tr('Book', 'पुस्तक')}</VFTableHeaderCell>
-                      <VFTableHeaderCell>{tr('Author', 'लेखक')}</VFTableHeaderCell>
-                      <VFTableHeaderCell>{tr('Category', 'श्रेणी')}</VFTableHeaderCell>
-                      <VFTableHeaderCell align="right">{tr('Available', 'उपलब्ध')}</VFTableHeaderCell>
-                    </VFTableRow>
-                  </VFTableHead>
-                  <VFTableBody>
-                    {filteredBooks.map((book) => (
-                      <VFTableRow key={book.id}>
-                        <VFTableCell>
-                          <div className="font-bold text-foreground">{book.title}</div>
-                          <div className="text-[11px] font-mono text-muted-foreground">{book.isbn_or_code}</div>
-                        </VFTableCell>
-                        <VFTableCell className="text-xs">{book.author}</VFTableCell>
-                        <VFTableCell><VFBadge variant="outline">{book.category}</VFBadge></VFTableCell>
-                        <VFTableCell align="right">
-                          <VFBadge variant={book.available_copies > 0 ? 'success' : 'danger'}>
-                            {book.available_copies} / {book.total_copies}
-                          </VFBadge>
-                        </VFTableCell>
-                      </VFTableRow>
-                    ))}
-                  </VFTableBody>
-                </VFTable>
-              )}
+              <div className="p-3 space-y-2.5">
+                {(() => {
+                  const categories = Array.from(new Set((data.library_catalog ?? []).map((b) => b.category).filter(Boolean)));
+                  const shelfBooks = filteredBooks.filter((b) => libraryCategory === 'all' || b.category === libraryCategory);
+                  return (
+                    <>
+                      {categories.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <VFButton size="sm" className="h-7 text-xs" variant={libraryCategory === 'all' ? 'primary' : 'outline'} onClick={() => setLibraryCategory('all')}>
+                            {tr('All Categories', 'सभी श्रेणियाँ')}
+                          </VFButton>
+                          {categories.map((cat) => (
+                            <VFButton key={cat} size="sm" className="h-7 text-xs" variant={libraryCategory === cat ? 'primary' : 'outline'} onClick={() => setLibraryCategory(cat)}>
+                              {cat}
+                            </VFButton>
+                          ))}
+                        </div>
+                      )}
+                      {shelfBooks.length === 0 ? (
+                        <div className="p-6 text-center text-xs text-muted-foreground">
+                          {tr('No books match your search.', 'कोई पुस्तक नहीं मिली।')}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                          {shelfBooks.map((book) => (
+                            <div
+                              key={book.id}
+                              className="group rounded-[4px] border border-border bg-white overflow-hidden flex flex-col hover:border-primary/50 hover:shadow-md transition-all"
+                            >
+                              <div className="h-24 bg-slate-800 text-white p-3 flex flex-col justify-between relative overflow-hidden">
+                                <div className="absolute inset-y-0 left-0 w-1.5 bg-primary" />
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 pl-2 truncate">
+                                  {book.category}
+                                </span>
+                                <h3 className="text-xs font-black leading-snug line-clamp-2 pl-2">
+                                  {book.title}
+                                </h3>
+                              </div>
+                              <div className="p-3 flex flex-col flex-1 gap-2">
+                                <div className="min-w-0">
+                                  <div className="text-[11px] font-semibold text-foreground truncate">{book.author}</div>
+                                  <div className="text-[10px] font-mono text-muted-foreground">{book.isbn_or_code}</div>
+                                </div>
+                                <div className="mt-auto pt-2 border-t border-border/70 flex items-center justify-between gap-2">
+                                  <VFBadge variant={book.available_copies > 0 ? 'success' : 'danger'} className="text-[10px]">
+                                    {book.available_copies}/{book.total_copies}
+                                  </VFBadge>
+                                  <VFButton
+                                    size="sm"
+                                    variant="primary"
+                                    className="h-7 px-2.5 text-xs"
+                                    leftIcon={<BookOpen className="h-3 w-3" />}
+                                    onClick={() =>
+                                      setReaderBook({
+                                        title: book.title,
+                                        author: book.author,
+                                        category: book.category,
+                                        code: book.isbn_or_code,
+                                      })
+                                    }
+                                  >
+                                    {tr('Read Book', 'पढ़ें')}
+                                  </VFButton>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
             </VFCard>
           </div>
         ) : activeView === 'content' ? (
-          /* E-CONTENT: Subjects Grid first -> inside each subject show YouTube Videos, Blogs/Articles, Uploaded Videos, PDFs */
+          /* E-CONTENT: Parent Consumption Summary + Subjects Grid -> YouTube/Blogs/Videos/PDFs */
           <div className="space-y-2.5">
+            {isParent && scopedContent.length > 0 && (() => {
+              const targetId = focusedChild?.id ?? allChildren[0]?.id;
+              const doneDict = targetId ? consumedMap[targetId] ?? {} : {};
+              const completedCount = scopedContent.filter((r) => Boolean(doneDict[r.id])).length;
+              const pct = Math.round((completedCount / scopedContent.length) * 100);
+              return (
+                <VFCard bodyClassName="p-0 overflow-hidden">
+                  <SectionHeader
+                    icon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />}
+                    title={tr('E-Content Consumption Progress', 'ई-सामग्री अध्ययन प्रगति')}
+                    right={
+                      <VFBadge variant={pct >= 70 ? 'success' : 'warning'} className="font-mono text-[10.5px]">
+                        {completedCount} / {scopedContent.length} ({pct}%)
+                      </VFBadge>
+                    }
+                  />
+                  <div className="p-3 space-y-2">
+                    <div className="h-2 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
+                      <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {tr(
+                        'Tracks study notes, videos, and blogs opened or marked complete in this portal.',
+                        'यहाँ दिखाया जाता है कि आपके बच्चे ने कितने नोट्स, वीडियो और ब्लॉग देखे या पूरे किए हैं।',
+                      )}
+                    </p>
+                  </div>
+                </VFCard>
+              );
+            })()}
             {!selectedSubject ? (
               subjectGroups.length === 0 ? (
                 <VFCard bodyClassName="p-8">
@@ -1087,6 +1345,8 @@ export function FamilyDashboard() {
                     {activeSubjectItems.map((res) => {
                       const kind = classifyContentKind(res);
                       const meta = contentKindMeta[kind];
+                      const activeKidId = focusedChild?.id ?? allChildren[0]?.id;
+                      const isDone = Boolean(activeKidId && consumedMap[activeKidId]?.[res.id]);
                       return (
                         <VFCard key={res.id} bodyClassName="p-0 flex flex-col h-full overflow-hidden">
                           <SectionHeader
@@ -1099,19 +1359,51 @@ export function FamilyDashboard() {
                             {res.note_body && (
                               <p className="text-xs text-slate-700 line-clamp-3 leading-relaxed flex-1">{res.note_body}</p>
                             )}
-                            <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2 mt-auto">
-                              <span className="text-[10.5px] font-mono text-muted-foreground">{formatDate(res.created_at)}</span>
-                              {res.file_url && (
-                                <a
-                                  href={res.file_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
-                                >
-                                  {kind === 'youtube' ? tr('Watch Video', 'वीडियो देखें') : kind === 'blog' ? tr('Read Blog', 'लेख पढ़ें') : tr('Open', 'खोलें')}
-                                  <ExternalLink className="h-3 w-3" />
-                                </a>
-                              )}
+                            <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2 mt-auto flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => markContentConsumed(activeKidId, res.id, true)}
+                                className={cn(
+                                  'inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer',
+                                  isDone ? 'text-emerald-700' : 'text-muted-foreground hover:text-foreground',
+                                )}
+                              >
+                                <CheckCircle2 className={cn('h-3.5 w-3.5', isDone && 'fill-emerald-100')} />
+                                {isDone ? tr('Completed', 'पूर्ण') : tr('Mark done', 'पूर्ण करें')}
+                              </button>
+                              <div className="flex items-center gap-2">
+                                {kind === 'pdf' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      markContentConsumed(activeKidId, res.id);
+                                      setReaderBook({
+                                        title: res.title,
+                                        author: res.uploaded_by,
+                                        category: `${res.subject} · ${res.resource_type}`,
+                                        pdfUrl: res.file_url || undefined,
+                                        summary: res.note_body,
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline cursor-pointer"
+                                  >
+                                    <BookOpen className="h-3 w-3" />
+                                    {tr('Read PDF', 'PDF पढ़ें')}
+                                  </button>
+                                )}
+                                {kind !== 'pdf' && res.file_url && (
+                                  <a
+                                    href={res.file_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => markContentConsumed(activeKidId, res.id)}
+                                    className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+                                  >
+                                    {kind === 'youtube' ? tr('Watch Video', 'वीडियो देखें') : kind === 'blog' ? tr('Read Blog', 'लेख पढ़ें') : tr('Open', 'खोलें')}
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </VFCard>
@@ -1654,6 +1946,12 @@ export function FamilyDashboard() {
           </>
         ) : null}
       </div>
+
+      <BookPdfReader
+        book={readerBook}
+        isHindi={hi}
+        onClose={() => setReaderBook(null)}
+      />
     </VFPageContainer>
   );
 }
