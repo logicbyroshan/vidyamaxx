@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
 import {
+  VFBadge,
   VFButton,
   VFCard,
   VFCheckbox,
@@ -176,7 +177,7 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
         </p>
       )}
       {save.isSuccess && <p role="status">{t('Saved successfully', 'सहेजा गया')}</p>}
-      <div className="flex-1 min-h-0 grid grid-cols-[280px_1fr] gap-4 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[270px_1fr] gap-2.5 overflow-hidden">
         <VFCard
           className="h-full min-h-0 flex flex-col overflow-hidden"
           bodyClassName="p-0 flex-1 min-h-0 overflow-y-auto no-scrollbar divide-y divide-border"
@@ -209,22 +210,31 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
             <button
               type="button"
               className={
-                'block w-full p-4 text-left break-words hover:bg-muted ' +
-                (selected === f.id ? 'bg-muted' : '')
+                'block w-full p-3.5 text-left break-words hover:bg-muted/60 transition-colors cursor-pointer ' +
+                (selected === f.id ? 'bg-muted/80 border-l-2 border-l-primary' : '')
               }
               key={f.id}
               disabled={save.isPending}
               onClick={() => open(f.id)}
             >
-              <strong>{f.title}</strong>
-              <span className="block text-xs text-muted-foreground">
-                {f.audience === 'PARENT' ? t('Parents', 'अभिभावक') : t('Students', 'विद्यार्थी')} ·{' '}
-                {f.closed
-                  ? t('Closed', 'बंद')
-                  : f.submitted
-                    ? t('Submitted', 'प्रस्तुत')
-                    : t('Open', 'खुला')}
-              </span>
+              <strong className="text-sm leading-snug block">{f.title}</strong>
+              <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                {admin && (
+                  <span className="text-[11px] text-muted-foreground">
+                    {f.audience === 'PARENT' ? t('Parents', 'अभिभावक') : t('Students', 'विद्यार्थी')}
+                  </span>
+                )}
+                <VFBadge
+                  variant={f.closed ? 'outline' : f.submitted ? 'success' : 'warning'}
+                  className="text-[10px]"
+                >
+                  {f.closed
+                    ? t('Closed', 'बंद')
+                    : f.submitted
+                      ? t('Submitted', 'प्रस्तुत')
+                      : t('Open', 'खुला')}
+                </VFBadge>
+              </div>
             </button>
           ))}
         </VFCard>
@@ -392,7 +402,9 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                   )}
                 </>
               ) : active.submitted ? (
-                <p>{t('Response received', 'उत्तर प्राप्त हुआ')}</p>
+                <div className="rounded-[6px] border border-emerald-200 bg-emerald-50/70 p-4 text-sm font-semibold text-emerald-900">
+                  {t('Your response has been received. Thank you!', 'आपका उत्तर प्राप्त हो गया है। धन्यवाद!')}
+                </div>
               ) : (
                 <form
                   className="space-y-4"
