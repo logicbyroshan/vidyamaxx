@@ -139,6 +139,11 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/report-cards': { roles: SCHOOL_ONLY },
   '/library': { roles: SCHOOL_ONLY },
   '/hostel': { roles: SCHOOL_ONLY },
+  '/celebrations': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/ptm': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/lost-found': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/achievements': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/canteen': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/integrations': { roles: SCHOOL_ONLY },
   '/purchasing': { roles: SCHOOL_ONLY },
   '/operations': { roles: SCHOOL_ONLY },
@@ -198,6 +203,11 @@ export const TEACHER_ASSIGNABLE_MODULES: AssignableTeacherModule[] = [
   { id: 'tasks', route: '/tasks', label: 'My Tasks', group: 'common' },
   { id: 'complaints', route: '/complaints', label: 'Complaints', group: 'common' },
   { id: 'surveys', route: '/surveys', label: 'Surveys', group: 'common' },
+  { id: 'celebrations', route: '/celebrations', label: 'Birthday Wishes', group: 'common' },
+  { id: 'ptm', route: '/ptm', label: 'PTM Scheduler', group: 'common' },
+  { id: 'lost-found', route: '/lost-found', label: 'Lost & Found', group: 'common' },
+  { id: 'achievements', route: '/achievements', label: 'Achievements', group: 'common' },
+  { id: 'canteen', route: '/canteen', label: 'Canteen Menu', group: 'common' },
   { id: 'reports', route: '/reports', label: 'Reports', group: 'common' },
 ];
 

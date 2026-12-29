@@ -83,6 +83,7 @@ urlpatterns = [
 
     # ─── API v1 Phase 5: School Operational Domains ─────────────────────────
     path("api/v1/operations/", include("modules.events.urls")),
+    path("api/v1/campus-life/", include("modules.campus_life.urls")),
 
     # ─── API v1 Phase 6: Engagement, Health, Counselling & Support ──────────
     path("api/v1/engagement/", include("modules.discipline.urls")),

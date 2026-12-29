@@ -25,6 +25,7 @@ import {
   Check,
   ClipboardList,
   FileSpreadsheet,
+  Gift,
   HeartPulse,
   Key,
   Layers,
@@ -33,10 +34,13 @@ import {
   MessageSquare,
   Package,
   RotateCcw,
+  Search,
   Shield,
   ShoppingBag,
   Sparkles,
+  Trophy,
   Users,
+  Utensils,
   Video,
   Wallet,
   type LucideIcon,
@@ -71,6 +75,11 @@ const ADDON_ICONS: Record<string, LucideIcon> = {
   alumni: Users,
   surveys: MessageSquare,
   operations: HeartPulse,
+  celebrations: Gift,
+  ptm: Users,
+  'lost-found': Search,
+  achievements: Trophy,
+  canteen: Utensils,
 };
 
 const formatInr = (value: number) => `₹${Math.round(value).toLocaleString('en-IN')}`;

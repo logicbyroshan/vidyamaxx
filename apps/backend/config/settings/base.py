@@ -137,6 +137,7 @@ LOCAL_APPS = [
     "modules.accounting",
     "modules.certificates",
     "modules.welfare",
+    "modules.campus_life",
     # Integrations
     "integrations.payment",
     "integrations.sms",
