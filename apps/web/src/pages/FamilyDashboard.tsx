@@ -4,12 +4,12 @@ import { useRouter } from '@tanstack/react-router';
 import { apiClient } from '@vidyafloww/api';
 import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import {
+  VFAvatar,
   VFBadge,
   VFButton,
   VFCard,
   VFEmptyState,
   VFPageContainer,
-  VFPageToolbar,
   VFSearchBar,
   VFStatCard,
   VFTable,
@@ -18,6 +18,7 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -32,15 +33,22 @@ import {
   CalendarCheck,
   ExternalLink,
   FileText,
+  Globe,
   GraduationCap,
+  Heart,
   Home,
+  IdCard,
   IndianRupee,
   Layers,
   Megaphone,
   MessageSquare,
+  PlaySquare,
+  Printer,
   RefreshCw,
   Users,
+  Video,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
 import { FamilyExamSeatsPanel } from '../components/examinations/FamilyExamSeatsPanel';
 import { TransportFamilyLivePanel } from '../components/transport/TransportFamilyLivePanel';
@@ -59,6 +67,8 @@ type PortalView =
   | 'birthdays'
   | 'discussions';
 
+type ContentTagKind = 'all' | 'youtube' | 'blog' | 'video' | 'pdf';
+
 interface PortalInvoice {
   id?: string;
   invoice_number: string;
@@ -72,6 +82,7 @@ interface PortalChild {
   id: string;
   admission_number?: string;
   full_name: string;
+  avatar_url?: string;
   class_section: string;
   roll_number?: string;
   house_name?: string;
@@ -123,6 +134,19 @@ interface PortalBirthday {
   month_day: string;
   days_away: number;
   is_today: boolean;
+  avatar_url?: string;
+}
+
+interface GradingBand {
+  grade: string;
+  min_pct?: number;
+  minPct?: number;
+  max_pct?: number;
+  maxPct?: number;
+  points?: number;
+  gpa?: number;
+  remark?: string;
+  description?: string;
 }
 
 interface Overview {
@@ -134,7 +158,19 @@ interface Overview {
   library_catalog?: PortalLibraryBook[];
   e_content?: PortalResource[];
   class_birthdays?: PortalBirthday[];
+  grading_scale?: GradingBand[];
 }
+
+const DEFAULT_GRADING_BANDS: GradingBand[] = [
+  { grade: 'A1', min_pct: 91, max_pct: 100, points: 10, remark: 'Outstanding' },
+  { grade: 'A2', min_pct: 81, max_pct: 90, points: 9, remark: 'Excellent' },
+  { grade: 'B1', min_pct: 71, max_pct: 80, points: 8, remark: 'Very Good' },
+  { grade: 'B2', min_pct: 61, max_pct: 70, points: 7, remark: 'Good' },
+  { grade: 'C1', min_pct: 51, max_pct: 60, points: 6, remark: 'Above Average' },
+  { grade: 'C2', min_pct: 41, max_pct: 50, points: 5, remark: 'Average' },
+  { grade: 'D', min_pct: 33, max_pct: 40, points: 4, remark: 'Marginal Pass' },
+  { grade: 'E', min_pct: 0, max_pct: 32, points: 0, remark: 'Needs Improvement' },
+];
 
 function normalizeClassLabel(label: string | null | undefined): string {
   return (label ?? '').replace(/^class\s+/i, '').trim().toLowerCase();
@@ -180,6 +216,41 @@ function childFeeTotals(c: PortalChild) {
   return { due, assessed, paid };
 }
 
+function classifyContentKind(r: PortalResource): Exclude<ContentTagKind, 'all'> {
+  const url = (r.file_url || '').toLowerCase();
+  const type = (r.resource_type || '').toLowerCase();
+  if (url.includes('youtube.com') || url.includes('youtu.be') || type.includes('youtube')) {
+    return 'youtube';
+  }
+  if (type.includes('blog') || type.includes('article') || type.includes('link')) {
+    return 'blog';
+  }
+  if (type.includes('video') || url.endsWith('.mp4') || url.endsWith('.webm')) {
+    return 'video';
+  }
+  return 'pdf';
+}
+
+function SectionHeader({
+  icon,
+  title,
+  right,
+}: {
+  icon?: React.ReactNode;
+  title: string;
+  right?: React.ReactNode;
+}) {
+  return (
+    <div className="px-4 py-2.5 border-b border-border bg-slate-100/90 flex items-center justify-between gap-2">
+      <h2 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2 min-w-0 truncate">
+        {icon}
+        <span className="truncate">{title}</span>
+      </h2>
+      {right}
+    </div>
+  );
+}
+
 export function FamilyDashboard() {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
@@ -195,11 +266,13 @@ export function FamilyDashboard() {
   const isParent = getEffectiveRoles(membership, memberships).includes(ROLES.PARENT);
   const activeBranchId = useGlobalStore((s) => s.activeBranchId);
 
-  // 'all' represents the combined family view when a parent has 2+ linked children.
   const [selectedChildId, setSelectedChildId] = useState<string>('all');
+  const [examSubTab, setExamSubTab] = useState<'marks' | 'grading' | 'hall-ticket'>('marks');
   const [librarySearch, setLibrarySearch] = useState('');
+  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
+  const [contentKindFilter, setContentKindFilter] = useState<ContentTagKind>('all');
   const [contentSearch, setContentSearch] = useState('');
-  const [contentSubject, setContentSubject] = useState('all');
+  const [wishedNames, setWishedNames] = useState<string[]>([]);
 
   const { data, isError, refetch, isFetching } = useQuery({
     queryKey: ['family-overview', membership?.id, membership?.school_id, activeBranchId],
@@ -266,76 +339,12 @@ export function FamilyDashboard() {
     return (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1).replace(/\.0$/, '');
   })();
 
-  const viewTitles: Record<PortalView, { title: string; desc: string }> = {
-    overview: {
-      title: isAllMode
-        ? tr('Family Dashboard', 'परिवार डैशबोर्ड')
-        : focusedChild
-          ? focusedChild.full_name
-          : isParent
-            ? tr('Parent Portal', 'अभिभावक पोर्टल')
-            : tr('Student Portal', 'विद्यार्थी पोर्टल'),
-      desc: isAllMode
-        ? tr(
-            `${allChildren.length} children enrolled · ${data?.school_name || 'Your school'}`,
-            `${allChildren.length} बच्चे नामांकित · ${data?.school_name || ''}`,
-          )
-        : focusedChild
-          ? [
-              focusedChild.class_section,
-              focusedChild.roll_number ? `Roll ${focusedChild.roll_number}` : '',
-              focusedChild.house_name || '',
-            ]
-              .filter(Boolean)
-              .join(' · ')
-          : tr('Your school day at a glance', 'आपकी स्कूल जानकारी एक नज़र में'),
-    },
-    exams: {
-      title: tr('Exams, Marks & Seating', 'परीक्षा, अंक व बैठने की व्यवस्था'),
-      desc: isAllMode
-        ? tr('Published results and exam seats for all your children.', 'आपके सभी बच्चों के परिणाम व परीक्षा सीटें।')
-        : tr('Published results and exam hall seat assignments.', 'प्रकाशित परिणाम और परीक्षा कक्ष सीटें।'),
-    },
-    fees: {
-      title: isAllMode ? tr('Combined Family Fees', 'परिवार शुल्क विवरण') : tr('Fees & Payments', 'फीस व भुगतान'),
-      desc: isAllMode
-        ? tr('Consolidated fee ledger across all enrolled children.', 'सभी बच्चों का संयुक्त शुल्क विवरण।')
-        : tr('Invoice summary, paid amount, and pending balance.', 'शुल्क बिल, भुगतान राशि और बकाया विवरण।'),
-    },
-    circulars: {
-      title: tr('Circulars & Notices', 'नोटिस व परिपत्र'),
-      desc: tr('Official announcements shared with your class and family.', 'आपकी कक्षा और परिवार के लिए स्कूल सूचनाएँ।'),
-    },
-    transport: {
-      title: tr('Live Bus & Transport', 'लाइव बस व परिवहन'),
-      desc: isAllMode
-        ? tr('Bus routes, stops, and live tracking for all your children.', 'सभी बच्चों के बस रूट और लाइव स्थिति।')
-        : tr('Assigned route, stop, and real-time pickup/drop tracking.', 'आवंटित बस रूट, स्टॉप और लाइव स्थिति।'),
-    },
-    library: {
-      title: tr('E-Library & Issued Books', 'ई-लाइब्रेरी व जारी पुस्तकें'),
-      desc: tr('Check borrowed books, due dates, and search the catalog.', 'उधार ली गई पुस्तकें और उपलब्ध सूची खोजें।'),
-    },
-    content: {
-      title: tr('E-Content & Study Notes', 'ई-सामग्री व अध्ययन नोट्स'),
-      desc: tr('Notes, worksheets, and videos shared by teachers.', 'शिक्षकों द्वारा साझा नोट्स, वर्कशीट और वीडियो।'),
-    },
-    birthdays: {
-      title: tr('Class Birthdays', 'कक्षा जन्मदिन'),
-      desc: tr('Upcoming birthdays of classmates in the next 30 days.', 'अगले 30 दिनों में सहपाठियों के जन्मदिन।'),
-    },
-    discussions: {
-      title: tr('Discussion Board', 'चर्चा मंच'),
-      desc: tr('Ask doubts and read moderated updates from teachers.', 'सवाल पूछें और शिक्षकों के मार्गदर्शन पढ़ें।'),
-    },
-  };
-
   const quickTiles = [
     { label: tr('Live Bus', 'लाइव बस'), icon: Bus, view: 'transport' as PortalView, accent: 'text-amber-700 bg-amber-50 border-amber-200' },
     { label: tr('E-Library', 'ई-लाइब्रेरी'), icon: BookOpen, view: 'library' as PortalView, accent: 'text-blue-700 bg-blue-50 border-blue-200' },
     { label: tr('E-Content', 'ई-सामग्री'), icon: Layers, view: 'content' as PortalView, accent: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
     { label: tr('Birthdays', 'जन्मदिन'), icon: Cake, view: 'birthdays' as PortalView, accent: 'text-rose-700 bg-rose-50 border-rose-200' },
-    { label: tr('Exams & Seats', 'परीक्षा व सीट'), icon: GraduationCap, view: 'exams' as PortalView, accent: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+    { label: tr('Exams & Hall Ticket', 'परीक्षा व प्रवेश पत्र'), icon: GraduationCap, view: 'exams' as PortalView, accent: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
     { label: tr('Fees', 'फीस'), icon: IndianRupee, view: 'fees' as PortalView, accent: 'text-orange-700 bg-orange-50 border-orange-200' },
     { label: tr('Circulars', 'नोटिस'), icon: Megaphone, view: 'circulars' as PortalView, accent: 'text-cyan-700 bg-cyan-50 border-cyan-200' },
     { label: tr('Discussions', 'चर्चा मंच'), icon: MessageSquare, view: 'discussions' as PortalView, accent: 'text-purple-700 bg-purple-50 border-purple-200' },
@@ -353,21 +362,36 @@ export function FamilyDashboard() {
     );
   });
 
-  const scopedContent = (data?.e_content ?? []).filter((r) =>
-    isAllMode ? true : focusedChild ? classMatches(r.class_label, focusedChild.class_section) || r.class_label.toLowerCase().includes((normalizeClassLabel(focusedChild.class_section).match(/^\d+/) ?? [''])[0]) : true,
-  );
-  const contentSubjects = Array.from(new Set(scopedContent.map((r) => r.subject).filter(Boolean)));
-  const filteredContent = scopedContent.filter((r) => {
-    if (contentSubject !== 'all' && r.subject !== contentSubject) return false;
-    const q = contentSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      r.title.toLowerCase().includes(q) ||
-      r.subject.toLowerCase().includes(q) ||
-      r.note_body.toLowerCase().includes(q) ||
-      r.uploaded_by.toLowerCase().includes(q)
-    );
+  const scopedContent = (data?.e_content ?? []).filter((r) => {
+    if (isAllMode || !focusedChild) return true;
+    const targetGrade = (normalizeClassLabel(focusedChild.class_section).match(/^\d+/) ?? [''])[0];
+    return classMatches(r.class_label, focusedChild.class_section) || Boolean(targetGrade && r.class_label.includes(targetGrade));
   });
+
+  // Group E-Content by Subject with YouTube / Blog / Video / PDF counts
+  const subjectGroups = Array.from(
+    scopedContent.reduce((acc, item) => {
+      const key = item.subject || tr('General', 'सामान्य');
+      const existing = acc.get(key) ?? { subject: key, items: [] as PortalResource[], youtube: 0, blog: 0, video: 0, pdf: 0 };
+      const kind = classifyContentKind(item);
+      existing.items.push(item);
+      existing[kind] += 1;
+      acc.set(key, existing);
+      return acc;
+    }, new Map<string, { subject: string; items: PortalResource[]; youtube: number; blog: number; video: number; pdf: number }>()).values(),
+  ).sort((a, b) => a.subject.localeCompare(b.subject));
+
+  const activeSubjectItems = (selectedSubject ? scopedContent.filter((r) => (r.subject || tr('General', 'सामान्य')) === selectedSubject) : scopedContent)
+    .filter((r) => contentKindFilter === 'all' || classifyContentKind(r) === contentKindFilter)
+    .filter((r) => {
+      const q = contentSearch.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        r.title.toLowerCase().includes(q) ||
+        r.note_body.toLowerCase().includes(q) ||
+        r.uploaded_by.toLowerCase().includes(q)
+      );
+    });
 
   const scopedBirthdays = (data?.class_birthdays ?? []).filter((b) =>
     isAllMode ? true : focusedChild ? classMatches(b.class_section, focusedChild.class_section) : true,
@@ -383,99 +407,97 @@ export function FamilyDashboard() {
     (c.library_loans ?? []).map((l) => ({ ...l, childName: c.full_name, classSection: c.class_section })),
   );
 
+  const gradingBands: GradingBand[] =
+    data?.grading_scale && data.grading_scale.length > 0 ? data.grading_scale : DEFAULT_GRADING_BANDS;
+
+  const contentKindMeta: Record<Exclude<ContentTagKind, 'all'>, { label: string; icon: React.ReactNode; badgeClass: string }> = {
+    youtube: {
+      label: tr('YouTube Video', 'YouTube वीडियो'),
+      icon: <PlaySquare className="h-4 w-4 text-rose-600" />,
+      badgeClass: 'border-rose-200 bg-rose-50 text-rose-700',
+    },
+    blog: {
+      label: tr('Blog / Article', 'ब्लॉग / लेख'),
+      icon: <Globe className="h-4 w-4 text-emerald-700" />,
+      badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    },
+    video: {
+      label: tr('Uploaded Video', 'अपलोड वीडियो'),
+      icon: <Video className="h-4 w-4 text-blue-700" />,
+      badgeClass: 'border-blue-200 bg-blue-50 text-blue-800',
+    },
+    pdf: {
+      label: tr('Notes / PDF', 'नोट्स / PDF'),
+      icon: <FileText className="h-4 w-4 text-indigo-700" />,
+      badgeClass: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+    },
+  };
+
   return (
     <VFPageContainer className="overflow-hidden">
-      <VFPageToolbar>
-        <div className="flex items-center gap-2.5 min-w-0">
-          {activeView !== 'overview' && (
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
+        {/* Prominent Multi-Child Switcher (shown ONLY when Parent has 2+ children in the same school) */}
+        {hasMultipleChildren && (
+          <div className="flex items-center justify-between gap-2 flex-wrap rounded-[4px] border border-border bg-slate-100/80 p-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setSelectedChildId('all')}
+                className={cn(
+                  'inline-flex items-center gap-2 px-3 py-1.5 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
+                  isAllMode
+                    ? 'bg-primary border-orange-800 text-white shadow-2xs'
+                    : 'bg-card border-border text-foreground hover:border-primary/40',
+                )}
+              >
+                <Users className="h-3.5 w-3.5" />
+                {tr(`All Children (${allChildren.length})`, `सभी बच्चे (${allChildren.length})`)}
+              </button>
+              {allChildren.map((c) => {
+                const isSelected = !isAllMode && focusedChild?.id === c.id;
+                const feeDue = childFeeTotals(c).due;
+                const attNum = c.attendance_pct !== null && c.attendance_pct !== undefined ? Number(c.attendance_pct) : null;
+                const needsAttention = feeDue > 0 || (attNum !== null && attNum < 75);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setSelectedChildId(c.id)}
+                    className={cn(
+                      'inline-flex items-center gap-2 px-3 py-1.5 rounded-[4px] border text-xs transition-colors cursor-pointer',
+                      isSelected
+                        ? 'bg-primary border-orange-800 text-white shadow-2xs'
+                        : 'bg-card border-border text-foreground hover:border-primary/40',
+                    )}
+                  >
+                    <span className="font-bold">{c.full_name}</span>
+                    <span className={cn('text-[10.5px] font-mono', isSelected ? 'text-orange-100' : 'text-muted-foreground')}>
+                      {c.class_section}
+                    </span>
+                    {needsAttention && (
+                      <span
+                        title={feeDue > 0 ? tr('Fees due', 'फीस बकाया') : tr('Low attendance', 'कम उपस्थिति')}
+                        className={cn(
+                          'h-2 w-2 rounded-full shrink-0',
+                          attNum !== null && attNum < 75
+                            ? isSelected ? 'bg-white' : 'bg-rose-500'
+                            : isSelected ? 'bg-amber-200' : 'bg-amber-500',
+                        )}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
             <VFButton
               size="sm"
               variant="outline"
-              leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-              onClick={() => go('/')}
+              leftIcon={<RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />}
+              disabled={isFetching || !membership?.school_id}
+              onClick={() => void refetch()}
             >
-              {tr('Dashboard', 'डैशबोर्ड')}
+              {tr('Refresh', 'रीफ़्रेश')}
             </VFButton>
-          )}
-          <div className="min-w-0">
-            <h1 className="text-sm font-black text-foreground truncate">{viewTitles[activeView].title}</h1>
-            <p className="text-[11px] text-muted-foreground truncate">{viewTitles[activeView].desc}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <VFButton
-            size="sm"
-            variant="outline"
-            leftIcon={<RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />}
-            disabled={isFetching || !membership?.school_id}
-            onClick={() => void refetch()}
-          >
-            {tr('Refresh', 'रीफ़्रेश')}
-          </VFButton>
-        </div>
-      </VFPageToolbar>
-
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-        {/* Prominent Multi-Child Switcher for Parents with 2+ children in the same school */}
-        {hasMultipleChildren && (
-          <div className="flex items-center gap-2 flex-wrap rounded-[4px] border border-border bg-muted/20 p-2">
-            <button
-              type="button"
-              onClick={() => setSelectedChildId('all')}
-              className={cn(
-                'inline-flex items-center gap-2 px-3 py-2 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
-                isAllMode
-                  ? 'bg-primary border-orange-800 text-white shadow-2xs'
-                  : 'bg-card border-border text-foreground hover:border-primary/40',
-              )}
-            >
-              <Users className="h-3.5 w-3.5" />
-              {tr(`All Children (${allChildren.length})`, `सभी बच्चे (${allChildren.length})`)}
-            </button>
-            {allChildren.map((c) => {
-              const isSelected = !isAllMode && focusedChild?.id === c.id;
-              const feeDue = childFeeTotals(c).due;
-              const attNum = c.attendance_pct !== null && c.attendance_pct !== undefined ? Number(c.attendance_pct) : null;
-              const needsAttention = feeDue > 0 || (attNum !== null && attNum < 75);
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setSelectedChildId(c.id)}
-                  className={cn(
-                    'inline-flex items-center gap-2 px-3 py-2 rounded-[4px] border text-xs transition-colors cursor-pointer',
-                    isSelected
-                      ? 'bg-primary border-orange-800 text-white shadow-2xs'
-                      : 'bg-card border-border text-foreground hover:border-primary/40',
-                  )}
-                >
-                  <span className="font-bold">{c.full_name}</span>
-                  <span
-                    className={cn(
-                      'text-[10.5px] font-mono',
-                      isSelected ? 'text-orange-100' : 'text-muted-foreground',
-                    )}
-                  >
-                    {c.class_section}
-                  </span>
-                  {needsAttention && (
-                    <span
-                      title={feeDue > 0 ? tr('Fees due', 'फीस बकाया') : tr('Low attendance', 'कम उपस्थिति')}
-                      className={cn(
-                        'h-2 w-2 rounded-full shrink-0',
-                        attNum !== null && attNum < 75
-                          ? isSelected
-                            ? 'bg-white'
-                            : 'bg-rose-500'
-                          : isSelected
-                            ? 'bg-amber-200'
-                            : 'bg-amber-500',
-                      )}
-                    />
-                  )}
-                </button>
-              );
-            })}
           </div>
         )}
 
@@ -510,72 +532,198 @@ export function FamilyDashboard() {
         ) : activeView === 'discussions' ? (
           <DiscussionBoardPanel compact />
         ) : activeView === 'exams' ? (
+          /* EXAMS: Tabs for Marks, Grading System, and Printable Hall Ticket / Admit Card */
           <div className="space-y-4">
-            <VFCard bodyClassName="p-0">
-              <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Award className="h-4 w-4 text-primary" />
-                  {tr('Published Exam Marks', 'प्रकाशित परीक्षा अंक')}
-                </h2>
-                {!isAllMode && focusedChild && (
-                  <VFBadge variant="outline" className="font-mono text-[11px]">
-                    {tr('GPA', 'GPA')}: {focusedChild.gpa ?? '—'}
-                  </VFBadge>
-                )}
-              </div>
-              {flatMarks.length === 0 ? (
-                <div className="p-8">
-                  <VFEmptyState
-                    compact
-                    title={tr('No published marks yet', 'अभी कोई प्रकाशित अंक नहीं हैं')}
-                    description={tr('Results will appear here once your school publishes them.', 'स्कूल द्वारा परिणाम घोषित होने के बाद यहाँ दिखेंगे।')}
+            <VFTabs
+              variant="pills"
+              activeTabId={examSubTab}
+              onTabChange={(id) => setExamSubTab(id as 'marks' | 'grading' | 'hall-ticket')}
+              items={[
+                { id: 'marks', label: tr('Marks & Results', 'अंक व परिणाम'), icon: <Award className="h-3.5 w-3.5" /> },
+                { id: 'grading', label: tr('Grading System', 'ग्रेडिंग प्रणाली'), icon: <GraduationCap className="h-3.5 w-3.5" /> },
+                { id: 'hall-ticket', label: tr('Hall Ticket / Admit Card', 'प्रवेश पत्र / हॉल टिकट'), icon: <IdCard className="h-3.5 w-3.5" /> },
+              ]}
+            />
+
+            {examSubTab === 'marks' ? (
+              <>
+                <VFCard bodyClassName="p-0">
+                  <SectionHeader
+                    icon={<Award className="h-4 w-4 text-primary" />}
+                    title={tr('Published Exam Marks', 'प्रकाशित परीक्षा अंक')}
+                    right={
+                      !isAllMode && focusedChild ? (
+                        <VFBadge variant="outline" className="font-mono text-[11px]">
+                          GPA: {focusedChild.gpa ?? '—'}
+                        </VFBadge>
+                      ) : undefined
+                    }
                   />
-                </div>
-              ) : (
+                  {flatMarks.length === 0 ? (
+                    <div className="p-8">
+                      <VFEmptyState
+                        compact
+                        title={tr('No published marks yet', 'अभी कोई प्रकाशित अंक नहीं हैं')}
+                        description={tr('Results will appear here once your school publishes them.', 'स्कूल द्वारा परिणाम घोषित होने के बाद यहाँ दिखेंगे।')}
+                      />
+                    </div>
+                  ) : (
+                    <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
+                      <VFTableHead>
+                        <VFTableRow>
+                          {isAllMode && <VFTableHeaderCell>{tr('Child', 'बच्चा')}</VFTableHeaderCell>}
+                          <VFTableHeaderCell>{tr('Subject', 'विषय')}</VFTableHeaderCell>
+                          <VFTableHeaderCell>{tr('Examination', 'परीक्षा')}</VFTableHeaderCell>
+                          <VFTableHeaderCell>{tr('Marks', 'अंक')}</VFTableHeaderCell>
+                          <VFTableHeaderCell align="right">{tr('Grade', 'ग्रेड')}</VFTableHeaderCell>
+                        </VFTableRow>
+                      </VFTableHead>
+                      <VFTableBody>
+                        {flatMarks.map((m, idx) => {
+                          const pct = Number(m.max_marks) > 0 ? Math.round((Number(m.obtained_marks) / Number(m.max_marks)) * 100) : 0;
+                          return (
+                            <VFTableRow key={idx}>
+                              {isAllMode && (
+                                <VFTableCell>
+                                  <div className="font-bold text-xs text-foreground">{m.childName}</div>
+                                  <div className="text-[10.5px] text-muted-foreground">{m.classSection}</div>
+                                </VFTableCell>
+                              )}
+                              <VFTableCell className="font-bold text-foreground">{m.subject_name}</VFTableCell>
+                              <VFTableCell className="text-xs text-muted-foreground">{m.examination_name || m.examination_code || '—'}</VFTableCell>
+                              <VFTableCell>
+                                <div className="flex items-center gap-2.5">
+                                  <span className="font-mono text-xs font-bold">{m.obtained_marks} / {m.max_marks}</span>
+                                  <div className="w-20 h-2 bg-slate-100 border border-border rounded-[3px] overflow-hidden">
+                                    <div className={cn('h-full', pct >= 75 ? 'bg-emerald-600' : pct >= 40 ? 'bg-amber-500' : 'bg-rose-600')} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+                                  </div>
+                                </div>
+                              </VFTableCell>
+                              <VFTableCell align="right">
+                                <VFBadge variant={pct >= 75 ? 'success' : pct >= 40 ? 'warning' : 'danger'}>
+                                  {m.grade || `${pct}%`}
+                                </VFBadge>
+                              </VFTableCell>
+                            </VFTableRow>
+                          );
+                        })}
+                      </VFTableBody>
+                    </VFTable>
+                  )}
+                </VFCard>
+                <FamilyExamSeatsPanel studentId={focusedChild?.id} />
+              </>
+            ) : examSubTab === 'grading' ? (
+              <VFCard bodyClassName="p-0">
+                <SectionHeader
+                  icon={<GraduationCap className="h-4 w-4 text-primary" />}
+                  title={tr('Official Grading System Scale', 'आधिकारिक ग्रेडिंग प्रणाली')}
+                  right={
+                    <VFBadge variant="outline" className="text-[10.5px]">
+                      {data.grading_scale && data.grading_scale.length > 0
+                        ? tr('School Scale', 'स्कूल स्केल')
+                        : tr('Standard CBSE 8-Point Scale', 'मानक CBSE स्केल')}
+                    </VFBadge>
+                  }
+                />
                 <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                   <VFTableHead>
                     <VFTableRow>
-                      {isAllMode && <VFTableHeaderCell>{tr('Child', 'बच्चा')}</VFTableHeaderCell>}
-                      <VFTableHeaderCell>{tr('Subject', 'विषय')}</VFTableHeaderCell>
-                      <VFTableHeaderCell>{tr('Examination', 'परीक्षा')}</VFTableHeaderCell>
-                      <VFTableHeaderCell>{tr('Marks', 'अंक')}</VFTableHeaderCell>
-                      <VFTableHeaderCell align="right">{tr('Grade', 'ग्रेड')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Grade', 'ग्रेड')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Percentage Range', 'प्रतिशत सीमा')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Grade Point', 'ग्रेड पॉइंट')}</VFTableHeaderCell>
+                      <VFTableHeaderCell align="right">{tr('Remark', 'टिप्पणी')}</VFTableHeaderCell>
                     </VFTableRow>
                   </VFTableHead>
                   <VFTableBody>
-                    {flatMarks.map((m, idx) => {
-                      const pct = Number(m.max_marks) > 0 ? Math.round((Number(m.obtained_marks) / Number(m.max_marks)) * 100) : 0;
+                    {gradingBands.map((b, idx) => {
+                      const min = b.min_pct ?? b.minPct ?? 0;
+                      const max = b.max_pct ?? b.maxPct ?? 100;
+                      const pts = b.points ?? b.gpa ?? '—';
                       return (
-                        <VFTableRow key={idx}>
-                          {isAllMode && (
-                            <VFTableCell>
-                              <div className="font-bold text-xs text-foreground">{m.childName}</div>
-                              <div className="text-[10.5px] text-muted-foreground">{m.classSection}</div>
-                            </VFTableCell>
-                          )}
-                          <VFTableCell className="font-bold text-foreground">{m.subject_name}</VFTableCell>
-                          <VFTableCell className="text-xs text-muted-foreground">{m.examination_name || m.examination_code || '—'}</VFTableCell>
+                        <VFTableRow key={`${b.grade}-${idx}`}>
                           <VFTableCell>
-                            <div className="flex items-center gap-2.5">
-                              <span className="font-mono text-xs font-bold">{m.obtained_marks} / {m.max_marks}</span>
-                              <div className="w-20 h-2 bg-slate-100 border border-border rounded-[3px] overflow-hidden">
-                                <div className={cn('h-full', pct >= 75 ? 'bg-emerald-600' : pct >= 40 ? 'bg-amber-500' : 'bg-rose-600')} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
-                              </div>
-                            </div>
-                          </VFTableCell>
-                          <VFTableCell align="right">
-                            <VFBadge variant={pct >= 75 ? 'success' : pct >= 40 ? 'warning' : 'danger'}>
-                              {m.grade || `${pct}%`}
+                            <VFBadge variant={min >= 71 ? 'success' : min >= 33 ? 'warning' : 'danger'} className="font-mono font-bold">
+                              {b.grade}
                             </VFBadge>
+                          </VFTableCell>
+                          <VFTableCell className="font-mono text-xs">{min}% – {max}%</VFTableCell>
+                          <VFTableCell className="font-mono text-xs font-bold">{pts}</VFTableCell>
+                          <VFTableCell align="right" className="text-xs text-muted-foreground">
+                            {b.remark || b.description || '—'}
                           </VFTableCell>
                         </VFTableRow>
                       );
                     })}
                   </VFTableBody>
                 </VFTable>
-              )}
-            </VFCard>
-            <FamilyExamSeatsPanel studentId={focusedChild?.id} />
+              </VFCard>
+            ) : (
+              /* Hall Ticket / Admit Card Printable Slip */
+              <div className="space-y-4">
+                {scopeChildren.map((c) => (
+                  <VFCard key={c.id} bodyClassName="p-0" className="border-2 border-slate-300">
+                    <SectionHeader
+                      icon={<IdCard className="h-4 w-4 text-primary" />}
+                      title={tr('Exam Hall Ticket / Admit Card', 'परीक्षा प्रवेश पत्र / हॉल टिकट')}
+                      right={
+                        <VFButton
+                          size="sm"
+                          variant="primary"
+                          leftIcon={<Printer className="h-3.5 w-3.5" />}
+                          onClick={() => window.print()}
+                        >
+                          {tr('Print / Save PDF', 'प्रिंट / PDF सेव करें')}
+                        </VFButton>
+                      }
+                    />
+                    <div className="p-5 space-y-4 bg-white">
+                      <div className="flex items-start justify-between gap-4 border-b border-border pb-4 flex-wrap">
+                        <div className="flex items-center gap-3.5">
+                          <VFAvatar src={c.avatar_url || undefined} alt={c.full_name} fallback={c.full_name} size="lg" />
+                          <div className="space-y-0.5">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                              {data.school_name || tr('School Examination Cell', 'परीक्षा विभाग')}
+                            </div>
+                            <h3 className="text-base font-black text-foreground">{c.full_name}</h3>
+                            <p className="text-xs text-muted-foreground font-mono">
+                              {tr('Adm No.', 'प्रवेश क्र.')}: {c.admission_number || '—'} · {c.class_section}
+                              {c.roll_number ? ` · ${tr('Roll', 'रोल')}: ${c.roll_number}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right text-xs space-y-1">
+                          <VFBadge variant="success" className="text-[10.5px]">
+                            {tr('Eligible Admit Card', 'मान्य प्रवेश पत्र')}
+                          </VFBadge>
+                          <div className="text-[11px] text-muted-foreground">
+                            {tr('Issued', 'जारी तिथि')}: {new Date().toLocaleDateString(hi ? 'hi-IN' : 'en-IN')}
+                          </div>
+                        </div>
+                      </div>
+
+                      <FamilyExamSeatsPanel studentId={c.id} />
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-border text-[11px] text-muted-foreground">
+                        <div className="space-y-1">
+                          <div className="font-bold text-foreground uppercase tracking-wider text-[10.5px]">
+                            {tr('Instructions for Candidates', 'परीक्षार्थियों के लिए निर्देश')}
+                          </div>
+                          <p>• {tr('Carry this admit card and school ID card to the exam hall.', 'यह प्रवेश पत्र व स्कूल ID कार्ड साथ लाएँ।')}</p>
+                          <p>• {tr('Report at least 20 minutes before exam start time.', 'परीक्षा शुरू होने से 20 मिनट पहले पहुँचें।')}</p>
+                          <p>• {tr('Electronic gadgets and smartwatches are not allowed.', 'इलेक्ट्रॉनिक उपकरण व स्मार्टवॉच प्रतिबंधित हैं।')}</p>
+                        </div>
+                        <div className="flex items-end justify-end">
+                          <div className="border-t border-slate-400 pt-1 px-6 text-center text-[11px] font-bold text-foreground">
+                            {tr('Principal / Controller of Examinations', 'प्राचार्य / परीक्षा नियंत्रक')}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </VFCard>
+                ))}
+              </div>
+            )}
           </div>
         ) : activeView === 'fees' ? (
           <div className="space-y-4">
@@ -610,14 +758,15 @@ export function FamilyDashboard() {
             )}
 
             <VFCard bodyClassName="p-0">
-              <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-foreground">
-                  {isAllMode ? tr('All Children Fee Invoices', 'सभी बच्चों के फीस बिल') : tr('Fee Invoices', 'फीस बिल')}
-                </h2>
-                <span className="text-[11px] text-muted-foreground">
-                  {tr('Visit the school fee counter or contact your school for payment receipts.', 'भुगतान रसीद के लिए स्कूल कार्यालय से संपर्क करें।')}
-                </span>
-              </div>
+              <SectionHeader
+                icon={<IndianRupee className="h-4 w-4 text-primary" />}
+                title={isAllMode ? tr('All Children Fee Invoices', 'सभी बच्चों के फीस बिल') : tr('Fee Invoices', 'फीस बिल')}
+                right={
+                  <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                    {tr('Contact school office for receipts', 'रसीद के लिए कार्यालय से संपर्क करें')}
+                  </span>
+                }
+              />
               {flatInvoices.length === 0 ? (
                 <div className="p-8">
                   <VFEmptyState compact title={tr('No fee invoices', 'कोई फीस बिल नहीं है')} description={tr('No fee invoices are posted yet.', 'अभी कोई बिल उपलब्ध नहीं है।')} />
@@ -672,18 +821,18 @@ export function FamilyDashboard() {
               </VFCard>
             ) : (
               data.circulars.map((c, idx) => (
-                <VFCard key={c.id ?? idx} bodyClassName="p-4 space-y-2">
-                  <div className="flex items-start justify-between gap-2 flex-wrap">
-                    <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                      <Megaphone className="h-4 w-4 text-primary shrink-0" />
-                      {c.title}
-                    </h3>
-                    <div className="flex items-center gap-1.5">
-                      {c.audience && <VFBadge variant="outline">{c.audience}</VFBadge>}
-                      {c.created_at && <span className="text-[11px] font-mono text-muted-foreground">{formatDate(c.created_at)}</span>}
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">{c.message_body}</p>
+                <VFCard key={c.id ?? idx} bodyClassName="p-0 overflow-hidden">
+                  <SectionHeader
+                    icon={<Megaphone className="h-3.5 w-3.5 text-primary shrink-0" />}
+                    title={c.title}
+                    right={
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {c.audience && <VFBadge variant="outline">{c.audience}</VFBadge>}
+                        {c.created_at && <span className="text-[11px] font-mono text-muted-foreground">{formatDate(c.created_at)}</span>}
+                      </div>
+                    }
+                  />
+                  <p className="p-4 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">{c.message_body}</p>
                 </VFCard>
               ))
             )}
@@ -692,30 +841,33 @@ export function FamilyDashboard() {
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {scopeChildren.map((c) => (
-                <VFCard key={c.id} bodyClassName="p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="font-bold text-sm text-foreground">{c.full_name}</div>
-                    <VFBadge variant="outline" className="text-[10.5px]">{c.class_section}</VFBadge>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <div className="h-9 w-9 rounded-[4px] border border-amber-200 bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
-                      <Bus className="h-4 w-4" />
-                    </div>
-                    <div className="text-xs space-y-0.5">
-                      <div className="font-bold text-foreground">
-                        {c.transport ? c.transport.route : tr('No bus pass assigned', 'कोई बस पास आवंटित नहीं')}
+                <VFCard key={c.id} bodyClassName="p-0 overflow-hidden">
+                  <SectionHeader
+                    icon={<Bus className="h-3.5 w-3.5 text-amber-700" />}
+                    title={c.full_name}
+                    right={<VFBadge variant="outline" className="text-[10.5px]">{c.class_section}</VFBadge>}
+                  />
+                  <div className="p-4 space-y-2.5">
+                    <div className="flex items-center gap-3">
+                      <div className="h-9 w-9 rounded-[4px] border border-amber-200 bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+                        <Bus className="h-4 w-4" />
                       </div>
-                      {c.transport && (
-                        <div className="text-muted-foreground">{tr('Stop', 'स्टॉप')}: {c.transport.stop}</div>
-                      )}
+                      <div className="text-xs space-y-0.5">
+                        <div className="font-bold text-foreground">
+                          {c.transport ? c.transport.route : tr('No bus pass assigned', 'कोई बस पास आवंटित नहीं')}
+                        </div>
+                        {c.transport && (
+                          <div className="text-muted-foreground">{tr('Assigned Stop', 'आवंटित स्टॉप')}: {c.transport.stop}</div>
+                        )}
+                      </div>
                     </div>
+                    {c.hostel && (
+                      <div className="pt-2 border-t border-border/70 flex items-center gap-2 text-xs text-muted-foreground">
+                        <Home className="h-3.5 w-3.5 text-blue-700" />
+                        <span>{c.hostel.block} · {tr('Room', 'कमरा')} {c.hostel.room}</span>
+                      </div>
+                    )}
                   </div>
-                  {c.hostel && (
-                    <div className="pt-2 border-t border-border/70 flex items-center gap-2 text-xs text-muted-foreground">
-                      <Home className="h-3.5 w-3.5 text-blue-700" />
-                      <span>{c.hostel.block} · {tr('Room', 'कमरा')} {c.hostel.room}</span>
-                    </div>
-                  )}
                 </VFCard>
               ))}
             </div>
@@ -726,13 +878,11 @@ export function FamilyDashboard() {
         ) : activeView === 'library' ? (
           <div className="space-y-4">
             <VFCard bodyClassName="p-0">
-              <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-primary" />
-                  {isAllMode ? tr('Borrowed Books (All Children)', 'उधार ली गई पुस्तकें (सभी बच्चे)') : tr('Borrowed Books', 'उधार ली गई पुस्तकें')}
-                </h2>
-                <VFBadge variant="outline" className="font-mono text-[11px]">{flatLoans.length}</VFBadge>
-              </div>
+              <SectionHeader
+                icon={<BookOpen className="h-4 w-4 text-primary" />}
+                title={isAllMode ? tr('Borrowed Books (All Children)', 'उधार ली गई पुस्तकें') : tr('My Borrowed Books', 'उधार ली गई पुस्तकें')}
+                right={<VFBadge variant="outline" className="font-mono text-[11px]">{flatLoans.length}</VFBadge>}
+              />
               {flatLoans.length === 0 ? (
                 <div className="p-6 text-xs text-muted-foreground">
                   {tr('No books are checked out right now.', 'अभी कोई पुस्तक जारी नहीं है।')}
@@ -774,18 +924,21 @@ export function FamilyDashboard() {
             </VFCard>
 
             <VFCard bodyClassName="p-0">
-              <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2 flex-wrap">
-                <h2 className="text-sm font-bold text-foreground">{tr('Browse Library Catalog', 'पुस्तकालय सूची खोजें')}</h2>
-                <VFSearchBar
-                  size="sm"
-                  showShortcut={false}
-                  value={librarySearch}
-                  onChange={setLibrarySearch}
-                  onSearch={setLibrarySearch}
-                  placeholder={tr('Search title, author or category…', 'पुस्तक, लेखक या श्रेणी खोजें…')}
-                  className="w-64"
-                />
-              </div>
+              <SectionHeader
+                icon={<BookOpenCheck className="h-4 w-4 text-primary" />}
+                title={tr('Browse Library Catalog', 'पुस्तकालय सूची खोजें')}
+                right={
+                  <VFSearchBar
+                    size="sm"
+                    showShortcut={false}
+                    value={librarySearch}
+                    onChange={setLibrarySearch}
+                    onSearch={setLibrarySearch}
+                    placeholder={tr('Search title, author…', 'पुस्तक या लेखक खोजें…')}
+                    className="w-56"
+                  />
+                }
+              />
               {filteredBooks.length === 0 ? (
                 <div className="p-8 text-center text-xs text-muted-foreground">
                   {tr('No books match your search.', 'कोई पुस्तक नहीं मिली।')}
@@ -822,75 +975,155 @@ export function FamilyDashboard() {
             </VFCard>
           </div>
         ) : activeView === 'content' ? (
+          /* E-CONTENT: Subjects Grid first -> inside each subject show YouTube Videos, Blogs/Articles, Uploaded Videos, PDFs */
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2.5 flex-wrap">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <VFButton size="sm" className="h-8" variant={contentSubject === 'all' ? 'primary' : 'outline'} onClick={() => setContentSubject('all')}>
-                  {tr('All Subjects', 'सभी विषय')}
-                </VFButton>
-                {contentSubjects.map((subj) => (
-                  <VFButton key={subj} size="sm" className="h-8" variant={contentSubject === subj ? 'primary' : 'outline'} onClick={() => setContentSubject(subj)}>
-                    {subj}
-                  </VFButton>
-                ))}
-              </div>
-              <VFSearchBar
-                size="sm"
-                showShortcut={false}
-                value={contentSearch}
-                onChange={setContentSearch}
-                onSearch={setContentSearch}
-                placeholder={tr('Search notes or videos…', 'नोट्स या वीडियो खोजें…')}
-                className="w-60"
-              />
-            </div>
-            {filteredContent.length === 0 ? (
-              <VFCard bodyClassName="p-8">
-                <VFEmptyState
-                  compact
-                  title={tr('No study material yet', 'अभी कोई ई-सामग्री नहीं है')}
-                  description={tr('Notes, worksheets, and videos uploaded by teachers will appear here.', 'शिक्षकों द्वारा साझा अध्ययन सामग्री यहाँ दिखाई देगी।')}
-                />
-              </VFCard>
+            {!selectedSubject ? (
+              subjectGroups.length === 0 ? (
+                <VFCard bodyClassName="p-8">
+                  <VFEmptyState
+                    compact
+                    title={tr('No subjects published yet', 'अभी कोई विषय सामग्री नहीं है')}
+                    description={tr('Teachers can tag YouTube videos, blogs, uploaded videos, and notes for your class.', 'शिक्षकों द्वारा जोड़े गए वीडियो, ब्लॉग व नोट्स यहाँ दिखेंगे।')}
+                  />
+                </VFCard>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {subjectGroups.map((group) => (
+                    <button
+                      key={group.subject}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubject(group.subject);
+                        setContentKindFilter('all');
+                        setContentSearch('');
+                      }}
+                      className="text-left cursor-pointer"
+                    >
+                      <VFCard className="h-full hover:border-primary/50 transition-colors" bodyClassName="p-0 overflow-hidden">
+                        <SectionHeader
+                          icon={<Layers className="h-3.5 w-3.5 text-primary" />}
+                          title={group.subject}
+                          right={<VFBadge variant="outline" className="font-mono text-[10.5px]">{group.items.length}</VFBadge>}
+                        />
+                        <div className="p-4 flex flex-wrap gap-1.5">
+                          {group.youtube > 0 && (
+                            <VFBadge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700 text-[10.5px] gap-1">
+                              <PlaySquare className="h-3 w-3" /> {group.youtube} {tr('YouTube', 'YouTube')}
+                            </VFBadge>
+                          )}
+                          {group.blog > 0 && (
+                            <VFBadge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 text-[10.5px] gap-1">
+                              <Globe className="h-3 w-3" /> {group.blog} {tr('Blogs', 'ब्लॉग')}
+                            </VFBadge>
+                          )}
+                          {group.video > 0 && (
+                            <VFBadge variant="outline" className="border-blue-200 bg-blue-50 text-blue-800 text-[10.5px] gap-1">
+                              <Video className="h-3 w-3" /> {group.video} {tr('Videos', 'वीडियो')}
+                            </VFBadge>
+                          )}
+                          {group.pdf > 0 && (
+                            <VFBadge variant="outline" className="border-indigo-200 bg-indigo-50 text-indigo-800 text-[10.5px] gap-1">
+                              <FileText className="h-3 w-3" /> {group.pdf} {tr('Notes/PDF', 'नोट्स')}
+                            </VFBadge>
+                          )}
+                        </div>
+                      </VFCard>
+                    </button>
+                  ))}
+                </div>
+              )
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-                {filteredContent.map((res) => (
-                  <VFCard key={res.id} bodyClassName="p-4 flex flex-col gap-2.5 h-full">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <div className="h-9 w-9 shrink-0 rounded-[4px] border border-border bg-indigo-50 text-indigo-700 flex items-center justify-center">
-                          <FileText className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-bold text-foreground leading-snug">{res.title}</h3>
-                          <p className="text-[11px] text-muted-foreground">{res.subject} · {res.class_label}</p>
-                        </div>
-                      </div>
-                      <VFBadge variant="outline" className="shrink-0 text-[10px]">{res.resource_type}</VFBadge>
-                    </div>
-                    {res.note_body && (
-                      <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed flex-1">{res.note_body}</p>
-                    )}
-                    <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2 mt-auto">
-                      <span className="text-[11px] text-muted-foreground truncate">{res.uploaded_by} · {formatDate(res.created_at)}</span>
-                      {res.file_url && (
-                        <a
-                          href={res.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline shrink-0"
-                        >
-                          {tr('Open', 'खोलें')}
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                    </div>
+              <>
+                <div className="flex items-center justify-between gap-2.5 flex-wrap rounded-[4px] border border-border bg-slate-100/80 px-3 py-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                      onClick={() => setSelectedSubject(null)}
+                    >
+                      {tr('Subjects', 'विषय')}
+                    </VFButton>
+                    <span className="text-sm font-black text-foreground">{selectedSubject}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {(
+                      [
+                        ['all', tr('All', 'सभी')],
+                        ['youtube', tr('YouTube', 'YouTube')],
+                        ['blog', tr('Blogs', 'ब्लॉग')],
+                        ['video', tr('Videos', 'वीडियो')],
+                        ['pdf', tr('PDFs/Notes', 'नोट्स')],
+                      ] as const
+                    ).map(([kind, label]) => (
+                      <VFButton
+                        key={kind}
+                        size="sm"
+                        className="h-7 px-2.5 text-xs"
+                        variant={contentKindFilter === kind ? 'primary' : 'outline'}
+                        onClick={() => setContentKindFilter(kind)}
+                      >
+                        {label}
+                      </VFButton>
+                    ))}
+                    <VFSearchBar
+                      size="sm"
+                      showShortcut={false}
+                      value={contentSearch}
+                      onChange={setContentSearch}
+                      onSearch={setContentSearch}
+                      placeholder={tr('Search…', 'खोजें…')}
+                      className="w-44"
+                    />
+                  </div>
+                </div>
+
+                {activeSubjectItems.length === 0 ? (
+                  <VFCard bodyClassName="p-8">
+                    <VFEmptyState compact title={tr('No items in this filter', 'कोई सामग्री नहीं मिली')} description={tr('Try another content type or search query.', 'दूसरा फ़िल्टर आज़माएँ।')} />
                   </VFCard>
-                ))}
-              </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                    {activeSubjectItems.map((res) => {
+                      const kind = classifyContentKind(res);
+                      const meta = contentKindMeta[kind];
+                      return (
+                        <VFCard key={res.id} bodyClassName="p-0 flex flex-col h-full overflow-hidden">
+                          <SectionHeader
+                            icon={meta.icon}
+                            title={res.title}
+                            right={<VFBadge variant="outline" className={cn('shrink-0 text-[10px]', meta.badgeClass)}>{meta.label}</VFBadge>}
+                          />
+                          <div className="p-4 flex flex-col flex-1 gap-2.5">
+                            <p className="text-[11px] font-medium text-muted-foreground">{res.class_label} · {res.uploaded_by}</p>
+                            {res.note_body && (
+                              <p className="text-xs text-slate-700 line-clamp-3 leading-relaxed flex-1">{res.note_body}</p>
+                            )}
+                            <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2 mt-auto">
+                              <span className="text-[10.5px] font-mono text-muted-foreground">{formatDate(res.created_at)}</span>
+                              {res.file_url && (
+                                <a
+                                  href={res.file_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+                                >
+                                  {kind === 'youtube' ? tr('Watch Video', 'वीडियो देखें') : kind === 'blog' ? tr('Read Blog', 'लेख पढ़ें') : tr('Open', 'खोलें')}
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </VFCard>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
             )}
           </div>
         ) : activeView === 'birthdays' ? (
+          /* CLASS BIRTHDAYS: Student images + Birthday Wish cards */
           scopedBirthdays.length === 0 ? (
             <VFCard bodyClassName="p-8">
               <VFEmptyState
@@ -901,36 +1134,54 @@ export function FamilyDashboard() {
             </VFCard>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {scopedBirthdays.map((b, idx) => (
-                <VFCard
-                  key={`${b.full_name}-${idx}`}
-                  className={cn(b.is_today && 'border-amber-400 bg-amber-50/40')}
-                  bodyClassName="p-4 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={cn(
-                        'h-10 w-10 rounded-[4px] border flex items-center justify-center shrink-0',
-                        b.is_today
-                          ? 'bg-amber-100 border-amber-300 text-amber-800'
-                          : 'bg-rose-50 border-rose-200 text-rose-700',
-                      )}
-                    >
-                      <Cake className="h-5 w-5" />
+              {scopedBirthdays.map((b, idx) => {
+                const firstName = b.full_name.split(' ')[0];
+                const wished = wishedNames.includes(b.full_name);
+                return (
+                  <VFCard
+                    key={`${b.full_name}-${idx}`}
+                    className={cn(b.is_today && 'border-amber-400 bg-amber-50/30')}
+                    bodyClassName="p-0 overflow-hidden"
+                  >
+                    <SectionHeader
+                      icon={<Cake className={cn('h-3.5 w-3.5', b.is_today ? 'text-amber-700' : 'text-rose-600')} />}
+                      title={b.is_today ? tr(`Happy Birthday, ${firstName}!`, `जन्मदिन मुबारक, ${firstName}!`) : b.month_day}
+                      right={
+                        <VFBadge variant={b.is_today ? 'warning' : 'outline'} className="text-[10px]">
+                          {b.is_today ? tr('Today!', 'आज!') : tr(`In ${b.days_away}d`, `${b.days_away} दिन में`)}
+                        </VFBadge>
+                      }
+                    />
+                    <div className="p-4 flex items-center gap-3.5">
+                      <VFAvatar src={b.avatar_url || undefined} alt={b.full_name} fallback={b.full_name} size="lg" />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="text-sm font-black text-foreground truncate">{b.full_name}</div>
+                        <div className="text-[11px] text-muted-foreground">{b.class_section} · {b.month_day}</div>
+                        <p className="text-[11px] text-slate-600 leading-snug">
+                          {tr(
+                            `Wishing ${firstName} a joyful year of learning and success!`,
+                            `${firstName} को जन्मदिन की हार्दिक शुभकामनाएँ!`,
+                          )}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-foreground truncate">{b.full_name}</div>
-                      <div className="text-[11px] text-muted-foreground">{b.class_section}</div>
+                    <div className="px-4 py-2.5 border-t border-border/70 bg-muted/20 flex justify-end">
+                      <VFButton
+                        size="sm"
+                        variant={wished ? 'outline' : 'primary'}
+                        disabled={wished}
+                        leftIcon={<Heart className={cn('h-3.5 w-3.5', wished && 'fill-rose-500 text-rose-500')} />}
+                        onClick={() => {
+                          setWishedNames((prev) => [...prev, b.full_name]);
+                          toast.success(tr(`Birthday wish sent for ${firstName}!`, `${firstName} को शुभकामना भेजी गई!`));
+                        }}
+                      >
+                        {wished ? tr('Wish Sent', 'शुभकामना भेजी') : tr('Send Wish', 'शुभकामना दें')}
+                      </VFButton>
                     </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="font-mono text-xs font-bold text-foreground">{b.month_day}</div>
-                    <VFBadge variant={b.is_today ? 'warning' : 'outline'} className="text-[10px] mt-0.5">
-                      {b.is_today ? tr('Today!', 'आज!') : tr(`In ${b.days_away}d`, `${b.days_away} दिन में`)}
-                    </VFBadge>
-                  </div>
-                </VFCard>
-              ))}
+                  </VFCard>
+                );
+              })}
             </div>
           )
         ) : isAllMode ? (
@@ -938,41 +1189,19 @@ export function FamilyDashboard() {
           <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
               <button type="button" onClick={() => go('/attendance', { view: 'family' })} className="text-left cursor-pointer">
-                <VFStatCard
-                  title={tr('Avg Attendance', 'औसत उपस्थिति')}
-                  value={avgAttendance !== null ? `${avgAttendance}%` : '—'}
-                  icon={<CalendarCheck className="h-4 w-4" />}
-                  accentColor="emerald"
-                />
+                <VFStatCard title={tr('Avg Attendance', 'औसत उपस्थिति')} value={avgAttendance !== null ? `${avgAttendance}%` : '—'} icon={<CalendarCheck className="h-4 w-4" />} accentColor="emerald" />
               </button>
               <button type="button" onClick={() => go('/', { view: 'fees' })} className="text-left cursor-pointer">
-                <VFStatCard
-                  title={tr('Total Fees Due', 'कुल बकाया शुल्क')}
-                  value={currency.format(totalFeeDue)}
-                  icon={<IndianRupee className="h-4 w-4" />}
-                  accentColor="amber"
-                />
+                <VFStatCard title={tr('Total Fees Due', 'कुल बकाया शुल्क')} value={currency.format(totalFeeDue)} icon={<IndianRupee className="h-4 w-4" />} accentColor="amber" />
               </button>
               <button type="button" onClick={() => go('/homework', { view: 'review' })} className="text-left cursor-pointer">
-                <VFStatCard
-                  title={tr('Active Homework', 'कुल गृहकार्य')}
-                  value={scopeHomework.length}
-                  icon={<BookOpenCheck className="h-4 w-4" />}
-                  accentColor="purple"
-                />
+                <VFStatCard title={tr('Active Homework', 'कुल गृहकार्य')} value={scopeHomework.length} icon={<BookOpenCheck className="h-4 w-4" />} accentColor="purple" />
               </button>
               <button type="button" onClick={() => go('/', { view: 'library' })} className="text-left cursor-pointer">
-                <VFStatCard
-                  title={tr('Children Enrolled', 'नामांकित बच्चे')}
-                  value={allChildren.length}
-                  description={`${totalLoans} ${tr('library books issued', 'पुस्तकें जारी')}`}
-                  icon={<Users className="h-4 w-4" />}
-                  accentColor="blue"
-                />
+                <VFStatCard title={tr('Children Enrolled', 'नामांकित बच्चे')} value={allChildren.length} description={`${totalLoans} ${tr('library books', 'पुस्तकें')}`} icon={<Users className="h-4 w-4" />} accentColor="blue" />
               </button>
             </div>
 
-            {/* Side-by-side Child Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {allChildren.map((c) => {
                 const fee = childFeeTotals(c);
@@ -980,157 +1209,63 @@ export function FamilyDashboard() {
                 const latestAtt = c.recent_attendance[0];
                 const attPctNum = c.attendance_pct !== null && c.attendance_pct !== undefined ? Number(c.attendance_pct) : null;
                 return (
-                  <VFCard key={c.id} bodyClassName="p-4 space-y-3.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h2 className="text-sm font-black text-foreground truncate">{c.full_name}</h2>
-                        <p className="text-[11px] text-muted-foreground">
-                          {[c.class_section, c.roll_number ? `Roll ${c.roll_number}` : '', c.house_name || '']
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      </div>
-                      {latestAtt && (
-                        <VFBadge variant={attendanceTone(latestAtt.status)} className="shrink-0 text-[10.5px]">
-                          {latestAtt.status} · {formatDate(latestAtt.date)}
-                        </VFBadge>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground font-medium">{tr('Attendance', 'उपस्थिति')}</span>
-                        <span className="font-mono font-bold text-foreground">
-                          {attPctNum !== null ? `${c.attendance_pct}%` : '—'}
-                        </span>
-                      </div>
-                      <div className="h-2 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
-                        <div
-                          className={cn(
-                            'h-full',
-                            attPctNum === null ? 'bg-slate-300' : attPctNum >= 85 ? 'bg-emerald-600' : attPctNum >= 75 ? 'bg-amber-500' : 'bg-rose-600',
-                          )}
-                          style={{ width: `${attPctNum !== null ? Math.min(100, Math.max(0, attPctNum)) : 0}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-[4px] border border-border bg-muted/20 p-2">
-                        <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('GPA', 'GPA')}</div>
-                        <div className="text-sm font-black font-mono text-foreground">{c.gpa ?? '—'}</div>
-                      </div>
-                      <div className="rounded-[4px] border border-border bg-muted/20 p-2">
-                        <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Fees Due', 'बकाया')}</div>
-                        <div className={cn('text-sm font-black font-mono', fee.due > 0 ? 'text-amber-700' : 'text-emerald-700')}>
-                          {currency.format(fee.due)}
+                  <VFCard key={c.id} bodyClassName="p-0 overflow-hidden">
+                    <SectionHeader
+                      icon={<GraduationCap className="h-3.5 w-3.5 text-primary" />}
+                      title={c.full_name}
+                      right={latestAtt ? <VFBadge variant={attendanceTone(latestAtt.status)} className="text-[10px]">{latestAtt.status} · {formatDate(latestAtt.date)}</VFBadge> : undefined}
+                    />
+                    <div className="p-4 space-y-3">
+                      <div className="flex items-center gap-3">
+                        <VFAvatar src={c.avatar_url || undefined} alt={c.full_name} fallback={c.full_name} size="md" />
+                        <div className="text-xs text-muted-foreground">
+                          <div className="font-bold text-foreground">{c.class_section}</div>
+                          <div>{[c.roll_number ? `Roll ${c.roll_number}` : '', c.house_name || ''].filter(Boolean).join(' · ') || c.admission_number}</div>
                         </div>
                       </div>
-                      <div className="rounded-[4px] border border-border bg-muted/20 p-2">
-                        <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Homework', 'गृहकार्य')}</div>
-                        <div className="text-sm font-black font-mono text-foreground">{hwCount}</div>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground font-medium">{tr('Attendance', 'उपस्थिति')}</span>
+                          <span className="font-mono font-bold text-foreground">{attPctNum !== null ? `${c.attendance_pct}%` : '—'}</span>
+                        </div>
+                        <div className="h-2 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
+                          <div
+                            className={cn('h-full', attPctNum === null ? 'bg-slate-300' : attPctNum >= 85 ? 'bg-emerald-600' : attPctNum >= 75 ? 'bg-amber-500' : 'bg-rose-600')}
+                            style={{ width: `${attPctNum !== null ? Math.min(100, Math.max(0, attPctNum)) : 0}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                      <span className="inline-flex items-center gap-1.5 truncate">
-                        <Bus className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                        {c.transport ? `${c.transport.route} (${c.transport.stop})` : tr('No bus pass', 'बस पास नहीं')}
-                      </span>
-                      <span className="inline-flex items-center gap-1 shrink-0 font-mono">
-                        <BookOpen className="h-3 w-3" /> {c.library_loans?.length ?? 0}
-                      </span>
-                    </div>
-
-                    <div className="pt-2 border-t border-border flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <VFButton size="sm" variant="outline" onClick={() => { setSelectedChildId(c.id); go('/', { view: 'fees' }); }}>
-                          {tr('Fees', 'फीस')}
-                        </VFButton>
-                        <VFButton size="sm" variant="outline" onClick={() => { setSelectedChildId(c.id); go('/', { view: 'exams' }); }}>
-                          {tr('Exams', 'परीक्षा')}
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="rounded-[4px] border border-border bg-muted/20 p-2">
+                          <div className="text-[10px] font-bold uppercase text-muted-foreground">GPA</div>
+                          <div className="text-sm font-black font-mono text-foreground">{c.gpa ?? '—'}</div>
+                        </div>
+                        <div className="rounded-[4px] border border-border bg-muted/20 p-2">
+                          <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Fees Due', 'बकाया')}</div>
+                          <div className={cn('text-sm font-black font-mono', fee.due > 0 ? 'text-amber-700' : 'text-emerald-700')}>{currency.format(fee.due)}</div>
+                        </div>
+                        <div className="rounded-[4px] border border-border bg-muted/20 p-2">
+                          <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Homework', 'गृहकार्य')}</div>
+                          <div className="text-sm font-black font-mono text-foreground">{hwCount}</div>
+                        </div>
+                      </div>
+                      <div className="pt-2 border-t border-border flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <VFButton size="sm" variant="outline" onClick={() => { setSelectedChildId(c.id); go('/', { view: 'fees' }); }}>{tr('Fees', 'फीस')}</VFButton>
+                          <VFButton size="sm" variant="outline" onClick={() => { setSelectedChildId(c.id); go('/', { view: 'exams' }); }}>{tr('Exams', 'परीक्षा')}</VFButton>
+                        </div>
+                        <VFButton size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />} onClick={() => setSelectedChildId(c.id)}>
+                          {tr('Open Profile', 'पूरा देखें')}
                         </VFButton>
                       </div>
-                      <VFButton
-                        size="sm"
-                        rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-                        onClick={() => setSelectedChildId(c.id)}
-                      >
-                        {tr('Open Profile', 'पूरा देखें')}
-                      </VFButton>
                     </div>
                   </VFCard>
                 );
               })}
             </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-7 space-y-4">
-                <VFCard bodyClassName="p-0">
-                  <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                      <Megaphone className="h-4 w-4 text-primary" />
-                      {tr('Family Circulars & Notices', 'स्कूल नोटिस व परिपत्र')}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => go('/', { view: 'circulars' })}
-                      className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      {tr('View all', 'सब देखें')}
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
-                  </div>
-                  {(data.circulars ?? []).length === 0 ? (
-                    <div className="p-6 text-xs text-muted-foreground">
-                      {tr('No circulars published right now.', 'अभी कोई नोटिस प्रकाशित नहीं है।')}
-                    </div>
-                  ) : (
-                    <div className="divide-y divide-border">
-                      {data.circulars.slice(0, 4).map((c, idx) => (
-                        <div key={c.id ?? idx} className="px-4 py-3 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-foreground truncate">{c.title}</span>
-                            {c.created_at && (
-                              <span className="text-[10.5px] font-mono text-muted-foreground shrink-0">
-                                {formatDate(c.created_at)}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-muted-foreground line-clamp-2">{c.message_body}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </VFCard>
-              </div>
-              <div className="lg:col-span-5 space-y-4">
-                <VFCard bodyClassName="p-4 space-y-3">
-                  <h2 className="text-sm font-bold text-foreground">{tr('Quick Access', 'त्वरित पहुँच')}</h2>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {quickTiles.map((tile) => {
-                      const Icon = tile.icon;
-                      return (
-                        <button
-                          key={tile.view}
-                          type="button"
-                          onClick={() => go('/', { view: tile.view })}
-                          className="flex items-center gap-2.5 p-2.5 rounded-[4px] border border-border bg-card hover:bg-muted/40 hover:border-primary/40 transition-colors text-left cursor-pointer"
-                        >
-                          <div className={cn('h-8 w-8 rounded-[4px] border flex items-center justify-center shrink-0', tile.accent)}>
-                            <Icon className="h-4 w-4" />
-                          </div>
-                          <span className="text-xs font-bold text-foreground truncate">{tile.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </VFCard>
-              </div>
-            </div>
           </>
         ) : focusedChild ? (
-          /* SINGLE CHILD / STUDENT CLEAN, SPACIOUS OVERVIEW — NO TABS, 4 STAT CARDS, BALANCED 2-COL GRID */
+          /* SINGLE STUDENT / CHILD OVERVIEW — 4 STAT CARDS + SHADED HEADERS + STUDENT INFO SECTION */
           <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
               <button type="button" onClick={() => go('/attendance', { view: 'family' })} className="text-left cursor-pointer">
@@ -1186,21 +1321,21 @@ export function FamilyDashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               {/* Left Column */}
               <div className="lg:col-span-7 space-y-4">
-                <VFCard bodyClassName="p-0">
-                  <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                      <BookOpenCheck className="h-4 w-4 text-primary" />
-                      {tr('Upcoming Homework', 'आगामी गृहकार्य')}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => go('/homework', { view: 'review' })}
-                      className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      {tr('View all', 'सब देखें')}
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
-                  </div>
+                <VFCard bodyClassName="p-0 overflow-hidden">
+                  <SectionHeader
+                    icon={<BookOpenCheck className="h-3.5 w-3.5 text-primary" />}
+                    title={tr('Upcoming Homework', 'आगामी गृहकार्य')}
+                    right={
+                      <button
+                        type="button"
+                        onClick={() => go('/homework', { view: 'review' })}
+                        className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {tr('View all', 'सब देखें')}
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    }
+                  />
                   {scopeHomework.length === 0 ? (
                     <div className="p-6 text-xs text-muted-foreground">
                       {tr('No active homework assigned for this class.', 'इस कक्षा के लिए कोई सक्रिय गृहकार्य नहीं है।')}
@@ -1210,12 +1345,10 @@ export function FamilyDashboard() {
                       {scopeHomework.slice(0, 4).map((hw, idx) => {
                         const kidTag = isAllMode ? findChildNamesForClass(hw.class_section).join(', ') : '';
                         return (
-                          <div key={hw.id ?? idx} className="px-4 py-3 flex items-center justify-between gap-3">
+                          <div key={hw.id ?? idx} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-muted/20">
                             <div className="min-w-0">
                               <div className="text-xs font-bold text-foreground truncate">{hw.title}</div>
-                              <div className="text-[11px] text-muted-foreground">
-                                {hw.subject}{kidTag ? ` · ${kidTag}` : ''}
-                              </div>
+                              <div className="text-[11px] text-muted-foreground">{hw.subject}{kidTag ? ` · ${kidTag}` : ''}</div>
                             </div>
                             <VFBadge variant="outline" className="font-mono text-[10.5px] shrink-0">
                               {formatDate(hw.due_date)}
@@ -1227,21 +1360,21 @@ export function FamilyDashboard() {
                   )}
                 </VFCard>
 
-                <VFCard bodyClassName="p-0">
-                  <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                      <Award className="h-4 w-4 text-primary" />
-                      {tr('Recent Exam Marks', 'हाल के परीक्षा अंक')}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => go('/', { view: 'exams' })}
-                      className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      {tr('View all', 'सब देखें')}
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
-                  </div>
+                <VFCard bodyClassName="p-0 overflow-hidden">
+                  <SectionHeader
+                    icon={<Award className="h-3.5 w-3.5 text-primary" />}
+                    title={tr('Recent Exam Marks', 'हाल के परीक्षा अंक')}
+                    right={
+                      <button
+                        type="button"
+                        onClick={() => go('/', { view: 'exams' })}
+                        className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {tr('View all', 'सब देखें')}
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    }
+                  />
                   {focusedChild.exam_marks.length === 0 ? (
                     <div className="p-6 text-xs text-muted-foreground">
                       {tr('Published exam results will show here.', 'प्रकाशित परीक्षा परिणाम यहाँ दिखेंगे।')}
@@ -1249,7 +1382,7 @@ export function FamilyDashboard() {
                   ) : (
                     <div className="divide-y divide-border">
                       {focusedChild.exam_marks.slice(0, 5).map((m, idx) => (
-                        <div key={idx} className="px-4 py-3 flex items-center justify-between gap-3">
+                        <div key={idx} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-muted/20">
                           <div className="min-w-0">
                             <div className="text-xs font-bold text-foreground truncate">{m.subject_name}</div>
                             <div className="text-[11px] text-muted-foreground truncate">{m.examination_name || '—'}</div>
@@ -1263,16 +1396,118 @@ export function FamilyDashboard() {
                     </div>
                   )}
                 </VFCard>
+
+                <VFCard bodyClassName="p-0 overflow-hidden">
+                  <SectionHeader
+                    icon={<Megaphone className="h-3.5 w-3.5 text-primary" />}
+                    title={tr('Latest Circulars', 'नवीनतम नोटिस')}
+                    right={
+                      <button
+                        type="button"
+                        onClick={() => go('/', { view: 'circulars' })}
+                        className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {tr('View all', 'सब देखें')}
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    }
+                  />
+                  {(data.circulars ?? []).length === 0 ? (
+                    <div className="p-6 text-xs text-muted-foreground">
+                      {tr('No circulars published right now.', 'अभी कोई नोटिस प्रकाशित नहीं है।')}
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {data.circulars.slice(0, 3).map((c, idx) => (
+                        <div key={c.id ?? idx} className="px-4 py-3 space-y-1 hover:bg-muted/20">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-foreground truncate">{c.title}</span>
+                            {c.created_at && (
+                              <span className="text-[10.5px] font-mono text-muted-foreground shrink-0">
+                                {formatDate(c.created_at)}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground line-clamp-2">{c.message_body}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </VFCard>
               </div>
 
-              {/* Right Column */}
+              {/* Right Column: Student Info Card + Quick Access + Events */}
               <div className="lg:col-span-5 space-y-4">
-                <VFCard bodyClassName="p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-foreground">{tr('Quick Access', 'त्वरित पहुँच')}</h2>
-                    <span className="text-[11px] text-muted-foreground">{tr('Jump to any section', 'सीधे खोलें')}</span>
+                <VFCard bodyClassName="p-0 overflow-hidden">
+                  <SectionHeader
+                    icon={<IdCard className="h-3.5 w-3.5 text-primary" />}
+                    title={tr('Student Information', 'विद्यार्थी विवरण')}
+                    right={
+                      !hasMultipleChildren ? (
+                        <VFButton
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-[11px]"
+                          leftIcon={<RefreshCw className={cn('h-3 w-3', isFetching && 'animate-spin')} />}
+                          disabled={isFetching}
+                          onClick={() => void refetch()}
+                        >
+                          {tr('Refresh', 'रीफ़्रेश')}
+                        </VFButton>
+                      ) : undefined
+                    }
+                  />
+                  <div className="p-4 space-y-3">
+                    <div className="flex items-center gap-3.5">
+                      <VFAvatar src={focusedChild.avatar_url || undefined} alt={focusedChild.full_name} fallback={focusedChild.full_name} size="lg" />
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-black text-foreground truncate">{focusedChild.full_name}</h3>
+                        <p className="text-xs text-muted-foreground truncate">{data.school_name || 'AdarshFlow'}</p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="rounded-[4px] border border-border bg-muted/20 px-2.5 py-2">
+                        <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Class & Section', 'कक्षा व वर्ग')}</div>
+                        <div className="font-bold text-foreground">{focusedChild.class_section || '—'}</div>
+                      </div>
+                      <div className="rounded-[4px] border border-border bg-muted/20 px-2.5 py-2">
+                        <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Admission #', 'प्रवेश क्र.')}</div>
+                        <div className="font-mono font-bold text-foreground">{focusedChild.admission_number || '—'}</div>
+                      </div>
+                      <div className="rounded-[4px] border border-border bg-muted/20 px-2.5 py-2">
+                        <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Roll No.', 'रोल नंबर')}</div>
+                        <div className="font-mono font-bold text-foreground">{focusedChild.roll_number || '—'}</div>
+                      </div>
+                      <div className="rounded-[4px] border border-border bg-muted/20 px-2.5 py-2">
+                        <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('House', 'सदन')}</div>
+                        <div className="font-bold text-foreground">{focusedChild.house_name || '—'}</div>
+                      </div>
+                    </div>
+                    {(focusedChild.transport || focusedChild.hostel) && (
+                      <div className="pt-2 border-t border-border/70 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+                        {focusedChild.transport && (
+                          <span className="inline-flex items-center gap-1">
+                            <Bus className="h-3.5 w-3.5 text-amber-700" />
+                            {focusedChild.transport.route} ({focusedChild.transport.stop})
+                          </span>
+                        )}
+                        {focusedChild.hostel && (
+                          <span className="inline-flex items-center gap-1">
+                            <Home className="h-3.5 w-3.5 text-blue-700" />
+                            {focusedChild.hostel.block} · {focusedChild.hostel.room}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
+                </VFCard>
+
+                <VFCard bodyClassName="p-0 overflow-hidden">
+                  <SectionHeader
+                    icon={<Layers className="h-3.5 w-3.5 text-primary" />}
+                    title={tr('Quick Access', 'त्वरित पहुँच')}
+                  />
+                  <div className="p-3.5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
                     {quickTiles.map((tile) => {
                       const Icon = tile.icon;
                       return (
@@ -1292,60 +1527,22 @@ export function FamilyDashboard() {
                   </div>
                 </VFCard>
 
-                <VFCard bodyClassName="p-0">
-                  <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                      <Megaphone className="h-4 w-4 text-primary" />
-                      {tr('Latest Circulars', 'नवीनतम नोटिस')}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => go('/', { view: 'circulars' })}
-                      className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      {tr('View all', 'सब देखें')}
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
-                  </div>
-                  {(data.circulars ?? []).length === 0 ? (
-                    <div className="p-6 text-xs text-muted-foreground">
-                      {tr('No circulars published right now.', 'अभी कोई नोटिस प्रकाशित नहीं है।')}
-                    </div>
-                  ) : (
-                    <div className="divide-y divide-border">
-                      {data.circulars.slice(0, 3).map((c, idx) => (
-                        <div key={c.id ?? idx} className="px-4 py-3 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-foreground truncate">{c.title}</span>
-                            {c.created_at && (
-                              <span className="text-[10.5px] font-mono text-muted-foreground shrink-0">
-                                {formatDate(c.created_at)}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-muted-foreground line-clamp-2">{c.message_body}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </VFCard>
-
                 {(data.events ?? []).length > 0 && (
-                  <VFCard bodyClassName="p-0">
-                    <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                      <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-primary" />
-                        {tr('Upcoming Events', 'आगामी कार्यक्रम')}
-                      </h2>
-                      <button
-                        type="button"
-                        onClick={() => go('/timetable', { view: 'calendar' })}
-                        className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        {tr('Calendar', 'कैलेंडर')}
-                        <ArrowRight className="h-3 w-3" />
-                      </button>
-                    </div>
+                  <VFCard bodyClassName="p-0 overflow-hidden">
+                    <SectionHeader
+                      icon={<Calendar className="h-3.5 w-3.5 text-primary" />}
+                      title={tr('Upcoming Events', 'आगामी कार्यक्रम')}
+                      right={
+                        <button
+                          type="button"
+                          onClick={() => go('/timetable', { view: 'calendar' })}
+                          className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {tr('Calendar', 'कैलेंडर')}
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                      }
+                    />
                     <div className="divide-y divide-border">
                       {data.events.slice(0, 3).map((ev, idx) => (
                         <div key={ev.id ?? idx} className="px-4 py-2.5 flex items-center justify-between gap-2">
