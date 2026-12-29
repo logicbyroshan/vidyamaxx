@@ -42,6 +42,9 @@ import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeCsvCell, escapeHtml, printHtmlViaIframe } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/reports')({
+  validateSearch: (search: Record<string, unknown>): { view?: string } => ({
+    ...(typeof search.view === 'string' ? { view: search.view } : {}),
+  }),
   component: ReportsPage,
 });
 
@@ -217,12 +220,19 @@ function ReportsPage() {
     effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
     effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
 
+  const { view: searchView } = Route.useSearch();
   const [activeTab, setActiveTab] = React.useState<ReportTab>(() => {
-    if (typeof window === 'undefined') return 'udise';
-    const v = new URLSearchParams(window.location.search).get('view');
-    if (v === 'cbse' || v === 'mpbse' || v === 'rte' || v === 'filings' || v === 'udise') return v;
+    if (searchView === 'cbse' || searchView === 'mpbse' || searchView === 'rte' || searchView === 'filings' || searchView === 'udise') {
+      return searchView;
+    }
     return 'udise';
   });
+  React.useEffect(() => {
+    if (searchView === 'cbse' || searchView === 'mpbse' || searchView === 'rte' || searchView === 'filings' || searchView === 'udise') {
+      setSearchQuery('');
+      setActiveTab(searchView);
+    }
+  }, [searchView]);
 
   const [summary, setSummary] = React.useState<StatutorySummary | null>(null);
   const [packs, setPacks] = React.useState<StatutoryPack[]>([]);
@@ -622,60 +632,32 @@ function ReportsPage() {
             </div>
           </VFCard>
         ) : (
-          /* TABS 1-4: Clean Report Sub-Tab Bar Directly Above Dedicated Table */
+          /* TABS 1-4: Report Type Dropdown Selector + Metadata + Dedicated Table */
           <div className="rounded-[4px] border border-border/90 bg-white overflow-hidden">
-            {/* Sub-Report Tab Strip (Each Report Type as Its Own Crisp Tab) */}
-            <div
-              role="tablist"
-              aria-label={isHindi ? 'रिपोर्ट प्रकार' : 'Report types'}
-              className="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-border bg-slate-50 px-2 pt-2"
-            >
-              {isLoading ? (
-                <div className="flex items-center gap-2 pb-2">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="h-8 w-40 rounded-[4px] bg-slate-200/80 animate-pulse" />
-                  ))}
-                </div>
-              ) : (
-                tabPacks.map((pack) => {
-                  const isSelected = activePack?.id === pack.id;
-                  return (
-                    <button
-                      key={pack.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isSelected}
-                      onClick={() => {
-                        setSearchQuery('');
-                        setSelectedPackId(pack.id);
-                      }}
-                      className={cn(
-                        'shrink-0 flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-b-0 rounded-t-[4px] transition-colors cursor-pointer whitespace-nowrap',
-                        isSelected
-                          ? 'bg-white border-border text-primary -mb-px pb-[9px] shadow-2xs'
-                          : 'bg-transparent border-transparent text-muted-foreground hover:text-foreground hover:bg-white/60',
-                      )}
-                    >
-                      <span>{pack.title}</span>
-                      <span
-                        className={cn(
-                          'px-1.5 py-0.5 rounded-[2px] font-mono tabular-nums text-[10px] leading-none',
-                          isSelected ? 'bg-primary/10 text-primary' : 'bg-slate-200/80 text-slate-700',
-                        )}
-                      >
-                        {pack.row_count}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Active Tab Metadata, Readiness & Actions Bar */}
-            {activePack && (
-              <div className="p-2 border-b border-border/70 bg-white space-y-2">
+            {isLoading ? (
+              <div className="p-3 border-b border-border/70 bg-white flex items-center gap-3">
+                <div className="h-8 w-64 rounded-[4px] bg-slate-200/80 animate-pulse" />
+                <div className="h-6 w-32 rounded-[4px] bg-slate-100 animate-pulse" />
+              </div>
+            ) : activePack && (
+              <div className="p-2.5 border-b border-border/70 bg-white space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                    <div className="w-64 sm:w-72 shrink-0">
+                      <VFSelect
+                        size="sm"
+                        value={activePack.id}
+                        onChange={(e) => {
+                          setSearchQuery('');
+                          setSelectedPackId(String(e.target.value));
+                        }}
+                        options={tabPacks.map((pack) => ({
+                          value: pack.id,
+                          label: `${pack.title} (${pack.row_count})`,
+                        }))}
+                        placeholder={isHindi ? 'रिपोर्ट प्रकार चुनें...' : 'Select report type...'}
+                      />
+                    </div>
                     <VFBadge variant="outline" className="rounded-[3px] font-mono text-[10px] shrink-0">
                       {activePack.code}
                     </VFBadge>
