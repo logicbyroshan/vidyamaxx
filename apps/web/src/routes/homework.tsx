@@ -122,7 +122,7 @@ function normalizeClassLabel(raw?: string): string {
   return cleaned.toLowerCase().startsWith('class ') ? cleaned : `Class ${cleaned}`;
 }
 
-function HomeworkPage() {
+export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
   const { addNotification, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
   const location = useLocation();
   const navigate = useNavigate();
@@ -525,8 +525,9 @@ function HomeworkPage() {
     addNotification({ title: isHindi ? 'एक्सपोर्ट हुआ' : 'Exported', description: `Downloaded ${filename}.`, type: 'success' });
   };
 
+  const Wrapper = embedded ? 'div' : VFPageContainer;
   return (
-    <VFPageContainer className="overflow-hidden">
+    <Wrapper className={embedded ? 'flex-1 min-h-0 flex flex-col overflow-hidden gap-2' : 'overflow-hidden'}>
       {/* ── UNIFIED HEADER TOOLBAR ── */}
       <VFPageToolbar>
         <div className="flex flex-wrap items-center gap-2">
@@ -1181,6 +1182,6 @@ function HomeworkPage() {
       />
 
       <UnsavedChangesDialog guard={unsavedGuard} />
-    </VFPageContainer>
+    </Wrapper>
   );
 }

@@ -38,8 +38,8 @@ describe('Simption-inspired module workspaces & access alignment', () => {
       'assessments',
       'staffPayroll',
       'feesAccounting',
-      'campus',
       'governance',
+      'universalLater',
       'support',
     ]);
 
@@ -51,7 +51,6 @@ describe('Simption-inspired module workspaces & access alignment', () => {
       '/attendance',
       '/timetable',
       '/teaching',
-      '/homework',
       '/examinations',
       '/online-exams',
       '/teachers',

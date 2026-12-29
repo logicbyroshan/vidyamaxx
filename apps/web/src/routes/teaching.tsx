@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { NotesPanel } from '../components/teaching/NotesPanel';
 import { ClassWorkAndFieldsPanel } from '../components/teaching/ClassWorkAndFieldsPanel';
+import { HomeworkPage } from './homework';
 
 export const Route = createFileRoute('/teaching')({
   component: TeachingPage,
@@ -142,22 +143,22 @@ function TeachingPage() {
     document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – AdarshFlow';
   }, [isHindi]);
 
-  const urlTab = React.useMemo<'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields'>(() => {
+  const urlTab = React.useMemo<'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields' | 'homework'>(() => {
     try {
       const v = new URLSearchParams(location.searchStr || '').get('view');
-      if (v === 'planner' || v === 'diary' || v === 'notes' || v === 'live' || v === 'classwork' || v === 'lp-fields') return v;
+      if (v === 'planner' || v === 'diary' || v === 'notes' || v === 'live' || v === 'classwork' || v === 'lp-fields' || v === 'homework') return v;
     } catch {
       // ignore malformed query string
     }
     return 'planner';
   }, [location.searchStr]);
 
-  const [activeTab, setActiveTabState] = React.useState<'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields'>(urlTab);
+  const [activeTab, setActiveTabState] = React.useState<'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields' | 'homework'>(urlTab);
   React.useEffect(() => {
     setActiveTabState(urlTab);
   }, [urlTab]);
   const setActiveTab = React.useCallback(
-    (next: 'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields') => {
+    (next: 'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields' | 'homework') => {
       setActiveTabState(next);
       navigate({ to: '/teaching', search: { view: next } as never });
     },
@@ -657,13 +658,19 @@ function TeachingPage() {
           <VFTabs
             variant="pills"
             activeTabId={activeTab}
-            onTabChange={(id) => setActiveTab(id as 'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields')}
+            onTabChange={(id) => setActiveTab(id as 'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields' | 'homework')}
             items={[
               {
                 id: 'planner',
                 buttonId: 'tab-planner',
                 label: isHindi ? 'लेसन प्लान्स' : 'Lesson Plans',
                 icon: <BookOpenCheck className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'homework',
+                buttonId: 'tab-homework',
+                label: isHindi ? 'होमवर्क' : 'Homework',
+                icon: <ListChecks className="h-3.5 w-3.5" />,
               },
               {
                 id: 'diary',
@@ -1177,6 +1184,7 @@ function TeachingPage() {
       {activeTab === 'lp-fields' && (
         <ClassWorkAndFieldsPanel mode="lp-fields" classOptions={classOptions} />
       )}
+      {activeTab === 'homework' && <HomeworkPage embedded />}
 
       {/* ── Schedule Live Class Drawer ── */}
       <VFDrawer
