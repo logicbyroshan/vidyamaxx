@@ -25,12 +25,14 @@ import { Route as SchedulerRouteImport } from './routes/scheduler'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReportCardsRouteImport } from './routes/report-cards'
 import { Route as PurchasingRouteImport } from './routes/purchasing'
+import { Route as PtmRouteImport } from './routes/ptm'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PayrollRouteImport } from './routes/payroll'
 import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as OnlineExamsRouteImport } from './routes/online-exams'
 import { Route as ModulesRouteImport } from './routes/modules'
 import { Route as MessagesRouteImport } from './routes/messages'
+import { Route as LostFoundRouteImport } from './routes/lost-found'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LicenseRouteImport } from './routes/license'
 import { Route as LibraryRouteImport } from './routes/library'
@@ -47,11 +49,14 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ComplaintsRouteImport } from './routes/complaints'
 import { Route as CommunicationRouteImport } from './routes/communication'
 import { Route as CertificatesRouteImport } from './routes/certificates'
+import { Route as CelebrationsRouteImport } from './routes/celebrations'
+import { Route as CanteenRouteImport } from './routes/canteen'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as AlumniRouteImport } from './routes/alumni'
 import { Route as AdmissionsRouteImport } from './routes/admissions'
+import { Route as AchievementsRouteImport } from './routes/achievements'
 import { Route as AccountingRouteImport } from './routes/accounting'
 import { Route as AcademicsRouteImport } from './routes/academics'
 import { Route as IndexRouteImport } from './routes/index'
@@ -138,6 +143,11 @@ const PurchasingRoute = PurchasingRouteImport.update({
   path: '/purchasing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PtmRoute = PtmRouteImport.update({
+  id: '/ptm',
+  path: '/ptm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -166,6 +176,11 @@ const ModulesRoute = ModulesRouteImport.update({
 const MessagesRoute = MessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LostFoundRoute = LostFoundRouteImport.update({
+  id: '/lost-found',
+  path: '/lost-found',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -248,6 +263,16 @@ const CertificatesRoute = CertificatesRouteImport.update({
   path: '/certificates',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CelebrationsRoute = CelebrationsRouteImport.update({
+  id: '/celebrations',
+  path: '/celebrations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CanteenRoute = CanteenRouteImport.update({
+  id: '/canteen',
+  path: '/canteen',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CalendarRoute = CalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
@@ -271,6 +296,11 @@ const AlumniRoute = AlumniRouteImport.update({
 const AdmissionsRoute = AdmissionsRouteImport.update({
   id: '/admissions',
   path: '/admissions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AchievementsRoute = AchievementsRouteImport.update({
+  id: '/achievements',
+  path: '/achievements',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountingRoute = AccountingRouteImport.update({
@@ -303,11 +333,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
   '/accounting': typeof AccountingRoute
+  '/achievements': typeof AchievementsRoute
   '/admissions': typeof AdmissionsRoute
   '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
   '/calendar': typeof CalendarRoute
+  '/canteen': typeof CanteenRoute
+  '/celebrations': typeof CelebrationsRoute
   '/certificates': typeof CertificatesRoute
   '/communication': typeof CommunicationRoute
   '/complaints': typeof ComplaintsRoute
@@ -324,12 +357,14 @@ export interface FileRoutesByFullPath {
   '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
+  '/lost-found': typeof LostFoundRoute
   '/messages': typeof MessagesRoute
   '/modules': typeof ModulesRoute
   '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
   '/profile': typeof ProfileRoute
+  '/ptm': typeof PtmRoute
   '/purchasing': typeof PurchasingRoute
   '/report-cards': typeof ReportCardsRoute
   '/reports': typeof ReportsRoute
@@ -353,11 +388,14 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
   '/accounting': typeof AccountingRoute
+  '/achievements': typeof AchievementsRoute
   '/admissions': typeof AdmissionsRoute
   '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
   '/calendar': typeof CalendarRoute
+  '/canteen': typeof CanteenRoute
+  '/celebrations': typeof CelebrationsRoute
   '/certificates': typeof CertificatesRoute
   '/communication': typeof CommunicationRoute
   '/complaints': typeof ComplaintsRoute
@@ -374,12 +412,14 @@ export interface FileRoutesByTo {
   '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
+  '/lost-found': typeof LostFoundRoute
   '/messages': typeof MessagesRoute
   '/modules': typeof ModulesRoute
   '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
   '/profile': typeof ProfileRoute
+  '/ptm': typeof PtmRoute
   '/purchasing': typeof PurchasingRoute
   '/report-cards': typeof ReportCardsRoute
   '/reports': typeof ReportsRoute
@@ -404,11 +444,14 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/academics': typeof AcademicsRoute
   '/accounting': typeof AccountingRoute
+  '/achievements': typeof AchievementsRoute
   '/admissions': typeof AdmissionsRoute
   '/alumni': typeof AlumniRoute
   '/attendance': typeof AttendanceRoute
   '/audit': typeof AuditRoute
   '/calendar': typeof CalendarRoute
+  '/canteen': typeof CanteenRoute
+  '/celebrations': typeof CelebrationsRoute
   '/certificates': typeof CertificatesRoute
   '/communication': typeof CommunicationRoute
   '/complaints': typeof ComplaintsRoute
@@ -425,12 +468,14 @@ export interface FileRoutesById {
   '/library': typeof LibraryRoute
   '/license': typeof LicenseRoute
   '/login': typeof LoginRoute
+  '/lost-found': typeof LostFoundRoute
   '/messages': typeof MessagesRoute
   '/modules': typeof ModulesRoute
   '/online-exams': typeof OnlineExamsRoute
   '/operations': typeof OperationsRoute
   '/payroll': typeof PayrollRoute
   '/profile': typeof ProfileRoute
+  '/ptm': typeof PtmRoute
   '/purchasing': typeof PurchasingRoute
   '/report-cards': typeof ReportCardsRoute
   '/reports': typeof ReportsRoute
@@ -456,11 +501,14 @@ export interface FileRouteTypes {
     | '/'
     | '/academics'
     | '/accounting'
+    | '/achievements'
     | '/admissions'
     | '/alumni'
     | '/attendance'
     | '/audit'
     | '/calendar'
+    | '/canteen'
+    | '/celebrations'
     | '/certificates'
     | '/communication'
     | '/complaints'
@@ -477,12 +525,14 @@ export interface FileRouteTypes {
     | '/library'
     | '/license'
     | '/login'
+    | '/lost-found'
     | '/messages'
     | '/modules'
     | '/online-exams'
     | '/operations'
     | '/payroll'
     | '/profile'
+    | '/ptm'
     | '/purchasing'
     | '/report-cards'
     | '/reports'
@@ -506,11 +556,14 @@ export interface FileRouteTypes {
     | '/'
     | '/academics'
     | '/accounting'
+    | '/achievements'
     | '/admissions'
     | '/alumni'
     | '/attendance'
     | '/audit'
     | '/calendar'
+    | '/canteen'
+    | '/celebrations'
     | '/certificates'
     | '/communication'
     | '/complaints'
@@ -527,12 +580,14 @@ export interface FileRouteTypes {
     | '/library'
     | '/license'
     | '/login'
+    | '/lost-found'
     | '/messages'
     | '/modules'
     | '/online-exams'
     | '/operations'
     | '/payroll'
     | '/profile'
+    | '/ptm'
     | '/purchasing'
     | '/report-cards'
     | '/reports'
@@ -556,11 +611,14 @@ export interface FileRouteTypes {
     | '/'
     | '/academics'
     | '/accounting'
+    | '/achievements'
     | '/admissions'
     | '/alumni'
     | '/attendance'
     | '/audit'
     | '/calendar'
+    | '/canteen'
+    | '/celebrations'
     | '/certificates'
     | '/communication'
     | '/complaints'
@@ -577,12 +635,14 @@ export interface FileRouteTypes {
     | '/library'
     | '/license'
     | '/login'
+    | '/lost-found'
     | '/messages'
     | '/modules'
     | '/online-exams'
     | '/operations'
     | '/payroll'
     | '/profile'
+    | '/ptm'
     | '/purchasing'
     | '/report-cards'
     | '/reports'
@@ -607,11 +667,14 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcademicsRoute: typeof AcademicsRoute
   AccountingRoute: typeof AccountingRoute
+  AchievementsRoute: typeof AchievementsRoute
   AdmissionsRoute: typeof AdmissionsRoute
   AlumniRoute: typeof AlumniRoute
   AttendanceRoute: typeof AttendanceRoute
   AuditRoute: typeof AuditRoute
   CalendarRoute: typeof CalendarRoute
+  CanteenRoute: typeof CanteenRoute
+  CelebrationsRoute: typeof CelebrationsRoute
   CertificatesRoute: typeof CertificatesRoute
   CommunicationRoute: typeof CommunicationRoute
   ComplaintsRoute: typeof ComplaintsRoute
@@ -628,12 +691,14 @@ export interface RootRouteChildren {
   LibraryRoute: typeof LibraryRoute
   LicenseRoute: typeof LicenseRoute
   LoginRoute: typeof LoginRoute
+  LostFoundRoute: typeof LostFoundRoute
   MessagesRoute: typeof MessagesRoute
   ModulesRoute: typeof ModulesRoute
   OnlineExamsRoute: typeof OnlineExamsRoute
   OperationsRoute: typeof OperationsRoute
   PayrollRoute: typeof PayrollRoute
   ProfileRoute: typeof ProfileRoute
+  PtmRoute: typeof PtmRoute
   PurchasingRoute: typeof PurchasingRoute
   ReportCardsRoute: typeof ReportCardsRoute
   ReportsRoute: typeof ReportsRoute
@@ -768,6 +833,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PurchasingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ptm': {
+      id: '/ptm'
+      path: '/ptm'
+      fullPath: '/ptm'
+      preLoaderRoute: typeof PtmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -808,6 +880,13 @@ declare module '@tanstack/react-router' {
       path: '/messages'
       fullPath: '/messages'
       preLoaderRoute: typeof MessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lost-found': {
+      id: '/lost-found'
+      path: '/lost-found'
+      fullPath: '/lost-found'
+      preLoaderRoute: typeof LostFoundRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -922,6 +1001,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CertificatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/celebrations': {
+      id: '/celebrations'
+      path: '/celebrations'
+      fullPath: '/celebrations'
+      preLoaderRoute: typeof CelebrationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/canteen': {
+      id: '/canteen'
+      path: '/canteen'
+      fullPath: '/canteen'
+      preLoaderRoute: typeof CanteenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/calendar': {
       id: '/calendar'
       path: '/calendar'
@@ -955,6 +1048,13 @@ declare module '@tanstack/react-router' {
       path: '/admissions'
       fullPath: '/admissions'
       preLoaderRoute: typeof AdmissionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/achievements': {
+      id: '/achievements'
+      path: '/achievements'
+      fullPath: '/achievements'
+      preLoaderRoute: typeof AchievementsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/accounting': {
@@ -999,11 +1099,14 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcademicsRoute: AcademicsRoute,
   AccountingRoute: AccountingRoute,
+  AchievementsRoute: AchievementsRoute,
   AdmissionsRoute: AdmissionsRoute,
   AlumniRoute: AlumniRoute,
   AttendanceRoute: AttendanceRoute,
   AuditRoute: AuditRoute,
   CalendarRoute: CalendarRoute,
+  CanteenRoute: CanteenRoute,
+  CelebrationsRoute: CelebrationsRoute,
   CertificatesRoute: CertificatesRoute,
   CommunicationRoute: CommunicationRoute,
   ComplaintsRoute: ComplaintsRoute,
@@ -1020,12 +1123,14 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryRoute: LibraryRoute,
   LicenseRoute: LicenseRoute,
   LoginRoute: LoginRoute,
+  LostFoundRoute: LostFoundRoute,
   MessagesRoute: MessagesRoute,
   ModulesRoute: ModulesRoute,
   OnlineExamsRoute: OnlineExamsRoute,
   OperationsRoute: OperationsRoute,
   PayrollRoute: PayrollRoute,
   ProfileRoute: ProfileRoute,
+  PtmRoute: PtmRoute,
   PurchasingRoute: PurchasingRoute,
   ReportCardsRoute: ReportCardsRoute,
   ReportsRoute: ReportsRoute,

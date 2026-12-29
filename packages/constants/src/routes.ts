@@ -29,6 +29,11 @@ export const ROUTES = {
 
   // Operations & Governance
   OPERATIONS: '/operations',
+  CELEBRATIONS: '/celebrations',
+  PTM: '/ptm',
+  LOST_FOUND: '/lost-found',
+  ACHIEVEMENTS: '/achievements',
+  CANTEEN: '/canteen',
   STATISTICS: '/statistics',
   COMPLAINTS: '/complaints',
   SURVEYS: '/surveys',
