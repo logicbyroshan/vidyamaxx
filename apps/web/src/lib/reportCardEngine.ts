@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiClient } from '@vidyafloww/api';
 import { escapeHtml } from '../components/profile/types';
 
 export type ReportCardStage = 'draft' | 'verified' | 'approved' | 'published';
@@ -210,7 +211,7 @@ export function createDefaultReportCardTemplate(
 ): ReportCardTemplateConfig {
   return {
     template_name: 'Standard A4 Progress Report',
-    school_name: schoolName || 'VidyaFloww School',
+    school_name: schoolName || 'AdarshFlow School',
     affiliation_text: 'Affiliated to CBSE · School Code: 00000',
     report_title: 'STATEMENT OF MARKS / PROGRESS REPORT',
     session_label: session || '2026-27',
@@ -303,12 +304,60 @@ export function useReportCards(schoolId: string): [
 
   useEffect(() => {
     setCards(loadReportCards(schoolId));
+    let active = true;
+    if (schoolId) {
+      apiClient
+        .get<{ results?: Array<{ id: string; examination_id: string; examination_name: string; student_id: string; student_name: string; admission_number: string; class_section_label: string; total_pct: string; grade: string; remarks: string; marks_snapshot?: Array<Record<string, unknown>>; created_at?: string }> }>('/examinations/report-cards/')
+        .then((res) => {
+          if (!active) return;
+          const rows = Array.isArray(res.data?.results) ? res.data.results : [];
+          if (rows.length > 0) {
+            const local = loadReportCards(schoolId);
+            const byId = new Map(local.map((c) => [c.id, c]));
+            rows.forEach((r) => {
+              if (!byId.has(r.id)) {
+                const clsParts = (r.class_section_label || '').split('-');
+                byId.set(r.id, {
+                  id: r.id,
+                  serial_number: r.admission_number || r.id.slice(0, 8),
+                  student_id: r.student_id,
+                  full_name: r.student_name,
+                  admission_number: r.admission_number,
+                  class_label: clsParts[0]?.trim() || r.class_section_label,
+                  section_label: clsParts[1]?.trim() || '',
+                  roll_number: '',
+                  avatar_url: '',
+                  exam_id: r.examination_id,
+                  exam_name: r.examination_name,
+                  session: '',
+                  issue_date: (r.created_at || '').slice(0, 10),
+                  attendance_pct: null,
+                  remarks: r.remarks || '',
+                  subjects: Array.isArray(r.marks_snapshot) ? (r.marks_snapshot as unknown as SubjectMarkRow[]) : [],
+                  stage: 'published',
+                  source: 'exam_sync',
+                  updated_at: r.created_at || new Date().toISOString(),
+                });
+              }
+            });
+            const merged = Array.from(byId.values());
+            setCards(merged);
+            saveReportCards(schoolId, merged);
+          }
+        })
+        .catch(() => {
+          // Offline/unauthenticated fallback retains local cache
+        });
+    }
     const onChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ schoolId: string }>).detail;
       if (!detail || detail.schoolId === schoolId) setCards(loadReportCards(schoolId));
     };
     window.addEventListener(RECORDS_EVENT, onChanged);
-    return () => window.removeEventListener(RECORDS_EVENT, onChanged);
+    return () => {
+      active = false;
+      window.removeEventListener(RECORDS_EVENT, onChanged);
+    };
   }, [schoolId]);
 
   return [
@@ -330,7 +379,25 @@ export function useReportCardTemplate(
   );
 
   useEffect(() => {
+    const fallback = createDefaultReportCardTemplate(schoolName, session);
     setTpl(loadReportCardTemplate(schoolId, schoolName, session));
+    let active = true;
+    if (schoolId) {
+      apiClient
+        .get<{ config?: Partial<ReportCardTemplateConfig> }>('/examinations/report-card-template/')
+        .then((res) => {
+          if (!active) return;
+          const remoteCfg = res.data?.config;
+          if (remoteCfg && typeof remoteCfg === 'object' && Object.keys(remoteCfg).length > 0) {
+            const merged = { ...fallback, ...remoteCfg };
+            setTpl(merged);
+            saveReportCardTemplate(schoolId, merged);
+          }
+        })
+        .catch(() => {
+          // Retain local cache when offline or unauthenticated
+        });
+    }
     const onChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ schoolId: string }>).detail;
       if (!detail || detail.schoolId === schoolId) {
@@ -338,7 +405,10 @@ export function useReportCardTemplate(
       }
     };
     window.addEventListener(TEMPLATE_EVENT, onChanged);
-    return () => window.removeEventListener(TEMPLATE_EVENT, onChanged);
+    return () => {
+      active = false;
+      window.removeEventListener(TEMPLATE_EVENT, onChanged);
+    };
   }, [schoolId, schoolName, session]);
 
   return [
@@ -346,6 +416,16 @@ export function useReportCardTemplate(
     (next) => {
       setTpl(next);
       saveReportCardTemplate(schoolId, next);
+      if (schoolId) {
+        apiClient
+          .put('/examinations/report-card-template/', {
+            name: next.report_title || 'Standard Report Card Template',
+            config: next,
+          })
+          .catch(() => {
+            // Keep local mirror if server save fails offline
+          });
+      }
     },
   ];
 }

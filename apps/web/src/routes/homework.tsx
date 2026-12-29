@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -50,7 +50,7 @@ import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
-import { sanitizeHtml } from '@vidyafloww/utils';
+import { sanitizeHtml, splitClassSection } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/homework')({
   component: HomeworkPage,
@@ -98,15 +98,6 @@ const DEFAULT_SUBJECTS = [
   'Social Science',
 ];
 
-const SUBMISSIONS_BY_CLASS: Record<string, StudentSubmission[]> = {
-  'Class 10-A': [
-    { roll: '101', name: 'Aditya Verma', status: 'Submitted', submittedAt: 'Yesterday, 04:20 PM', file: 'Aditya_HW.pdf' },
-    { roll: '102', name: 'Priya Sharma', status: 'Submitted', submittedAt: 'Yesterday, 07:15 PM', file: 'Priya_HW.pdf' },
-    { roll: '103', name: 'Rahul Gupta', status: 'Submitted', submittedAt: 'Today, 09:10 AM', file: 'Rahul_HW.pdf' },
-    { roll: '104', name: 'Sneha Rao', status: 'Pending', submittedAt: '—', file: '—' },
-  ],
-};
-
 const FORMATTED_RICH_CLASS = cn(
   '[&_h2]:text-base [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mt-3 [&_h2]:mb-1',
   '[&_h3]:text-sm [&_h3]:font-bold [&_h3]:text-slate-800 [&_h3]:mt-2.5 [&_h3]:mb-1',
@@ -131,8 +122,10 @@ function normalizeClassLabel(raw?: string): string {
   return cleaned.toLowerCase().startsWith('class ') ? cleaned : `Class ${cleaned}`;
 }
 
-function HomeworkPage() {
+export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
   const { addNotification, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
+  const location = useLocation();
+  const navigate = useNavigate();
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const isTeacher =
     effectiveRoles.length > 0
@@ -151,14 +144,36 @@ function HomeworkPage() {
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'होमवर्क' : 'Homework') + ' – VidyaFloww';
+    document.title = (isHindi ? 'होमवर्क' : 'Homework') + ' – AdarshFlow';
   }, [isHindi]);
 
-  const [activeTab, setActiveTab] = React.useState<'give' | 'review'>(isFamilyRole ? 'review' : 'give');
+  const urlTab = React.useMemo<'give' | 'review'>(() => {
+    if (isFamilyRole) return 'review';
+    try {
+      const v = new URLSearchParams(location.searchStr || '').get('view');
+      if (v === 'review' || v === 'give') return v;
+    } catch {
+      // ignore malformed query string
+    }
+    return 'give';
+  }, [isFamilyRole, location.searchStr]);
+
+  const [activeTab, setActiveTabState] = React.useState<'give' | 'review'>(urlTab);
+  React.useEffect(() => {
+    setActiveTabState(urlTab);
+  }, [urlTab]);
+  const setActiveTab = React.useCallback(
+    (next: 'give' | 'review') => {
+      const resolved = isFamilyRole ? 'review' : next;
+      setActiveTabState(resolved);
+      navigate({ to: '/homework', search: { view: resolved } as never });
+    },
+    [isFamilyRole, navigate]
+  );
 
   React.useEffect(() => {
     if (isFamilyRole && activeTab === 'give') {
-      setActiveTab('review');
+      setActiveTabState('review');
     }
   }, [isFamilyRole, activeTab]);
 
@@ -378,9 +393,7 @@ function HomeworkPage() {
     });
   }, [homeworkList, reviewSearch, reviewStatusFilter]);
 
-  const detailSubmissions: StudentSubmission[] = detailHW
-    ? (liveSubmissions ?? (isTeacher ? [] : (SUBMISSIONS_BY_CLASS[detailHW.class] ?? [])))
-    : [];
+  const detailSubmissions: StudentSubmission[] = detailHW ? (liveSubmissions ?? []) : [];
 
   const handleEditorPaste = React.useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {
@@ -512,8 +525,9 @@ function HomeworkPage() {
     addNotification({ title: isHindi ? 'एक्सपोर्ट हुआ' : 'Exported', description: `Downloaded ${filename}.`, type: 'success' });
   };
 
+  const Wrapper = embedded ? 'div' : VFPageContainer;
   return (
-    <VFPageContainer className="overflow-hidden">
+    <Wrapper className={embedded ? 'flex-1 min-h-0 flex flex-col overflow-hidden gap-2' : 'overflow-hidden'}>
       {/* ── UNIFIED HEADER TOOLBAR ── */}
       <VFPageToolbar>
         <div className="flex flex-wrap items-center gap-2">
@@ -973,7 +987,9 @@ function HomeworkPage() {
                 <VFTableRow>
                   <VFTableHeaderCell className="w-28" align="center">Code</VFTableHeaderCell>
                   <VFTableHeaderCell>Homework</VFTableHeaderCell>
-                  <VFTableHeaderCell className="w-28" align="center">Class</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-28">Subject</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-20" align="center">Class</VFTableHeaderCell>
+                  <VFTableHeaderCell className="w-20" align="center">Section</VFTableHeaderCell>
                   <VFTableHeaderCell className="w-28" align="center">Due</VFTableHeaderCell>
                   <VFTableHeaderCell className="w-32" align="center">Submitted</VFTableHeaderCell>
                   <VFTableHeaderCell className="w-24" align="center">Status</VFTableHeaderCell>
@@ -983,6 +999,7 @@ function HomeworkPage() {
               <VFTableBody>
                 {filteredHomework.map((hw) => {
                   const pct = hw.totalStudents > 0 ? Math.round((hw.submitted / hw.totalStudents) * 100) : 0;
+                  const cs = splitClassSection(hw.class);
                   return (
                     <VFTableRow key={hw.id} className="hover:bg-slate-50 transition-colors">
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
@@ -994,10 +1011,15 @@ function HomeworkPage() {
                         <p className="font-bold text-foreground text-xs leading-tight max-w-[260px] truncate" title={hw.title}>
                           {hw.title}
                         </p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{hw.subject}</p>
+                      </VFTableCell>
+                      <VFTableCell className="py-2.5 px-3 text-xs text-muted-foreground">
+                        {hw.subject || '—'}
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3 text-center" align="center">
-                        <span className="font-bold text-xs text-foreground">{hw.class}</span>
+                        <span className="font-bold text-xs text-foreground">{cs.className}</span>
+                      </VFTableCell>
+                      <VFTableCell className="py-2.5 px-3 text-center" align="center">
+                        <span className="text-xs text-muted-foreground">{cs.section}</span>
                       </VFTableCell>
                       <VFTableCell className="py-2.5 px-3 font-mono text-[11px] text-muted-foreground text-center" align="center">
                         {hw.dueDate}
@@ -1160,6 +1182,6 @@ function HomeworkPage() {
       />
 
       <UnsavedChangesDialog guard={unsavedGuard} />
-    </VFPageContainer>
+    </Wrapper>
   );
 }

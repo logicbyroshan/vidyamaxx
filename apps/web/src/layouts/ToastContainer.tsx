@@ -2,6 +2,64 @@ import * as React from 'react';
 import { Toaster, toast } from 'sonner';
 import { useGlobalStore } from '../stores/globalStore';
 import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
+import { cn } from '@vidyafloww/ui';
+
+export type ToastType = 'success' | 'error' | 'warning' | 'info';
+
+export interface ShowToastOptions {
+  title: string;
+  description?: string;
+  type?: ToastType;
+  duration?: number;
+  id?: string;
+}
+
+const TOAST_ICON: Record<ToastType, React.ReactNode> = {
+  success: <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />,
+  error: <AlertCircle className="h-4 w-4 text-destructive shrink-0" />,
+  warning: <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />,
+  info: <Info className="h-4 w-4 text-primary shrink-0" />,
+};
+
+const TOAST_ACCENT: Record<ToastType, string> = {
+  success: 'border-l-emerald-600',
+  error: 'border-l-destructive',
+  warning: 'border-l-amber-500',
+  info: 'border-l-primary',
+};
+
+/**
+ * Show a temporary bottom confirmation toast without adding an entry to the
+ * Dashboard Notifications inbox or shifting page layout.
+ */
+export function showToast({
+  title,
+  description,
+  type = 'info',
+  duration = 4500,
+  id,
+}: ShowToastOptions) {
+  toast.custom(
+    () => (
+      <div
+        role={type === 'error' ? 'alert' : 'status'}
+        className={cn(
+          'w-[360px] max-w-[calc(100vw-2rem)] flex items-start gap-2.5 px-3 py-2.5 bg-white border border-border border-l-4 shadow-lg rounded-[4px] text-xs font-sans',
+          TOAST_ACCENT[type]
+        )}
+      >
+        <span className="mt-0.5 shrink-0">{TOAST_ICON[type]}</span>
+        <div className="flex-1 space-y-0.5 min-w-0">
+          <p className="font-bold text-foreground leading-snug">{title}</p>
+          {description && (
+            <p className="text-[11px] text-muted-foreground leading-snug">{description}</p>
+          )}
+        </div>
+      </div>
+    ),
+    { duration, id }
+  );
+}
 
 export function ToastContainer() {
   const { notifications } = useGlobalStore();
@@ -13,31 +71,13 @@ export function ToastContainer() {
     notifications.forEach((n) => {
       if (!n.fromServer && !n.read && !processedToastsRef.current.has(n.id)) {
         processedToastsRef.current.add(n.id);
-
-        const iconMap = {
-          success: <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />,
-          error: <AlertCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />,
-          warning: <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />,
-          info: <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />,
-        };
-
-        toast.custom(
-          () => (
-            <div className="w-[340px] max-w-[calc(100vw-2rem)] flex items-start gap-2.5 px-3 py-2.5 bg-white border border-border shadow-md rounded-[4px] text-xs">
-              {iconMap[n.type as keyof typeof iconMap] || iconMap.info}
-              <div className="flex-1 space-y-0.5 min-w-0">
-                <p className="font-bold text-foreground leading-snug truncate">{n.title}</p>
-                {n.description && (
-                  <p className="text-[11px] text-muted-foreground leading-snug">{n.description}</p>
-                )}
-              </div>
-            </div>
-          ),
-          {
-            duration: 4000,
-            id: n.id,
-          }
-        );
+        showToast({
+          id: n.id,
+          title: n.title,
+          description: n.description,
+          type: (n.type as ToastType) || 'info',
+          duration: 4500,
+        });
       }
     });
   }, [notifications]);
@@ -48,7 +88,7 @@ export function ToastContainer() {
       gap={6}
       visibleToasts={4}
       toastOptions={{
-        className: 'font-sans border-0 bg-transparent p-0 shadow-none w-[340px] max-w-[calc(100vw-2rem)]',
+        className: 'font-sans border-0 bg-transparent p-0 shadow-none w-[360px] max-w-[calc(100vw-2rem)]',
       }}
     />
   );

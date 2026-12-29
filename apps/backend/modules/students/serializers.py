@@ -52,6 +52,7 @@ class StudentLifecycleEventSerializer(serializers.ModelSerializer):
 
 class StudentSerializer(serializers.ModelSerializer):
     admission_number = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
+    student_type_name = serializers.CharField(source="student_type.name", read_only=True, default="")
 
     def validate_status(self, value):
         if value == Student.Status.GRADUATED and getattr(self.instance, "status", None) != value:
@@ -68,6 +69,10 @@ class StudentSerializer(serializers.ModelSerializer):
             "gender",
             "blood_group",
             "category_quota",
+            "religion",
+            "subcategory",
+            "student_type",
+            "student_type_name",
             "aadhaar_masked",
             "avatar_url",
             "status",
@@ -84,8 +89,10 @@ class StudentSerializer(serializers.ModelSerializer):
             "guardian_phone",
             "guardian_email",
             "guardian_occupation",
+            "guardian_qualification",
             "address",
             "city",
+            "transport_opted",
             "transport_route_label",
             "bus_stop_label",
             "fee_status",
@@ -96,7 +103,7 @@ class StudentSerializer(serializers.ModelSerializer):
             "custom_fields_json",
             "created_at",
         ]
-        read_only_fields = ["id", "created_at"]
+        read_only_fields = ["id", "created_at", "student_type_name"]
 
 
 class PromoteStudentSerializer(serializers.Serializer):

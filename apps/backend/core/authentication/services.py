@@ -17,12 +17,13 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from common.exceptions import VidyaFlowError
+from common.permissions import enforce_school_ip_whitelist
 from common.utils import generate_numeric_otp, hash_value
 from common.validators import normalize_indian_phone
 from core.accounts.models import User
 from core.organizations.models import School
 from core.sessions.models import DeviceSession
-from core.users.models import Membership
+from core.users.models import Membership, UserType
 from platform_services.audit.services import record_audit_event
 
 
@@ -59,6 +60,8 @@ def _find_user_by_identifier(identifier: str) -> Optional[User]:
     raw = identifier.strip()
     if "@" in raw:
         return User.objects.filter(email__iexact=raw).first()
+    if raw.lower().startswith(("erp2026", "erpuser")):
+        return User.objects.filter(Q(erp_id=raw.upper()) | Q(username=raw.lower())).first()
     try:
         phone = normalize_indian_phone(raw)
         return User.objects.filter(phone=phone).first()
@@ -74,12 +77,12 @@ def login_user(*, identifier: str, password: str, device_info: Optional[dict] = 
             category="Auth",
             status="Warning",
             actor_user_id=user.id if user else None,
-            actor_name=identifier[:120],
+            actor_name=user.full_name if user else "Unknown account",
             ip_address=ip_address,
             metadata={"reason": "invalid_credentials"},
         )
         raise VidyaFlowError(
-            message="The email/phone or password provided is incorrect.",
+            message="The sign-in identifier or password provided is incorrect.",
             code="AUTH_INVALID_CREDENTIALS",
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
@@ -97,6 +100,20 @@ def login_user(*, identifier: str, password: str, device_info: Optional[dict] = 
         .order_by("created_at")
     )
     primary_membership = memberships[0] if memberships else None
+    if primary_membership and primary_membership.school_id:
+        roles = {primary_membership.user_type}
+        same_tenant = [m for m in memberships if m.tenant_id == primary_membership.tenant_id]
+        has_school_admin = any(
+            m.school_id == primary_membership.school_id and m.user_type == UserType.SCHOOL_ADMIN
+            for m in same_tenant
+        )
+        if has_school_admin and any(
+            m.school_id is None and m.user_type == UserType.PLATFORM_ADMIN for m in same_tenant
+        ):
+            roles.add(UserType.PLATFORM_ADMIN)
+        enforce_school_ip_whitelist(
+            school=primary_membership.school, roles=roles, user=user, ip_address=ip_address
+        )
 
     session_id = uuid.uuid4()
     tokens = _build_token_pair(user, primary_membership, session_id)
@@ -183,6 +200,15 @@ def rotate_refresh_token(*, raw_refresh_token: str, ip_address: Optional[str] = 
             reuse_detected = True
         else:
             user = User.objects.get(id=user_id)
+            if not user.is_active:
+                session.revoked_at = timezone.now()
+                session.revoke_reason = "account_disabled"
+                session.save(update_fields=["revoked_at", "revoke_reason", "last_active_at"])
+                raise VidyaFlowError(
+                    message="This account has been deactivated.",
+                    code="ACCOUNT_DISABLED",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
             membership = Membership.objects.select_related("school", "tenant").filter(user=user, is_active=True).first()
             new_tokens = _build_token_pair(user, membership, session.id)
 

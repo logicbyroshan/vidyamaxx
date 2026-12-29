@@ -15,7 +15,25 @@ from .alumni_self_service import (
     AlumniSelfProfileView,
     AlumniVerifyIdentityView,
 )
-from .id_cards import StudentCards
+from .id_cards import StudentCards, StudentCardStageUpdateView
+from .parity_views import (
+    StudentBulkUpdateView,
+    StudentGatePassDetailView,
+    StudentGatePassListCreateView,
+    StudentGatePassReportView,
+    StudentHouseReportView,
+    StudentReferenceValueDetailView,
+    StudentReferenceValueListCreateView,
+    StudentRollNumberGenerateView,
+    StudentSiblingReportView,
+    StudentTransferReportView,
+    StudentTypeMasterDetailView,
+    StudentTypeMasterListCreateView,
+    SuspensionLetterDetailView,
+    SuspensionLetterLiftView,
+    SuspensionLetterListCreateView,
+    SuspensionLetterPresetView,
+)
 from .views import (
     GuardianListCreateView,
     StudentAssignSectionView,
@@ -32,6 +50,7 @@ from .views import (
 
 urlpatterns = [
     path("id-cards/", StudentCards.as_view(), name="student-id-cards"),
+    path("id-cards/<uuid:student_id>/", StudentCardStageUpdateView.as_view(), name="student-id-card-stage"),
     path("guardians/", GuardianListCreateView.as_view(), name="student-guardians-directory"),
     path("alumni/", AlumniDirectory.as_view(), name="alumni-directory"),
     path("alumni/me/", AlumniSelfProfileView.as_view(), name="alumni-self-profile"),
@@ -48,6 +67,22 @@ urlpatterns = [
     path("alumni/jobs/<uuid:job_id>/applications/<uuid:pk>/", AlumniJobApplicationStatusView.as_view(), name="alumni-job-application-status"),
     path("", StudentListCreateView.as_view(), name="student-list-create"),
     path("assign-section/", StudentAssignSectionView.as_view(), name="student-assign-section"),
+    path("bulk-update/", StudentBulkUpdateView.as_view(), name="student-bulk-update"),
+    path("roll-numbers/generate/", StudentRollNumberGenerateView.as_view(), name="student-roll-numbers-generate"),
+    path("masters/types/", StudentTypeMasterListCreateView.as_view(), name="student-type-master-list"),
+    path("masters/types/<uuid:pk>/", StudentTypeMasterDetailView.as_view(), name="student-type-master-detail"),
+    path("masters/references/", StudentReferenceValueListCreateView.as_view(), name="student-reference-values-list"),
+    path("masters/references/<uuid:pk>/", StudentReferenceValueDetailView.as_view(), name="student-reference-values-detail"),
+    path("gate-passes/", StudentGatePassListCreateView.as_view(), name="student-gate-passes"),
+    path("gate-passes/<uuid:pk>/", StudentGatePassDetailView.as_view(), name="student-gate-pass-detail"),
+    path("suspension-letters/", SuspensionLetterListCreateView.as_view(), name="student-suspension-letters"),
+    path("suspension-letters/preset/", SuspensionLetterPresetView.as_view(), name="student-suspension-preset"),
+    path("suspension-letters/<uuid:pk>/", SuspensionLetterDetailView.as_view(), name="student-suspension-letter-detail"),
+    path("suspension-letters/<uuid:pk>/lift/", SuspensionLetterLiftView.as_view(), name="student-suspension-letter-lift"),
+    path("reports/siblings/", StudentSiblingReportView.as_view(), name="student-report-siblings"),
+    path("reports/transfers/", StudentTransferReportView.as_view(), name="student-report-transfers"),
+    path("reports/houses/", StudentHouseReportView.as_view(), name="student-report-houses"),
+    path("reports/gate-passes/", StudentGatePassReportView.as_view(), name="student-report-gate-passes"),
     path("dossier-fields/", StudentDossierFieldListCreateView.as_view(), name="student-dossier-fields"),
     path("<uuid:pk>/", StudentDetailView.as_view(), name="student-detail"),
     path("<uuid:pk>/promote/", StudentPromoteView.as_view(), name="student-promote"),

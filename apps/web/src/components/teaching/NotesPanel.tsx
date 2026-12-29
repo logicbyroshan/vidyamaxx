@@ -196,8 +196,9 @@ function printFormattedNotePdf(params: {
       }
     }, 250);
   } catch {
-    const win = window.open('', '_blank', 'noopener,noreferrer');
+    const win = window.open('', '_blank');
     if (win) {
+      win.opener = null;
       win.document.write(html);
       win.document.close();
       win.focus();
@@ -577,7 +578,7 @@ export function NotesPanel({
                           leftIcon={<Printer className="h-3 w-3" />}
                           onClick={() =>
                             printFormattedNotePdf({
-                              schoolName: schoolProfile.name || 'VidyaFloww Academy',
+                              schoolName: schoolProfile.name || 'AdarshFlow Academy',
                               title: note.title,
                               classLabel: note.classLabel,
                               subjectName: note.subjectName,
@@ -681,7 +682,7 @@ export function NotesPanel({
                   disabled={!title.trim()}
                   onClick={() =>
                     printFormattedNotePdf({
-                      schoolName: schoolProfile.name || 'VidyaFloww Academy',
+                      schoolName: schoolProfile.name || 'AdarshFlow Academy',
                       title: title.trim(),
                       classLabel,
                       subjectName,
@@ -906,7 +907,7 @@ export function NotesPanel({
                 leftIcon={<Printer className="h-3.5 w-3.5" />}
                 onClick={() =>
                   printFormattedNotePdf({
-                    schoolName: schoolProfile.name || 'VidyaFloww Academy',
+                    schoolName: schoolProfile.name || 'AdarshFlow Academy',
                     title: previewNote.title,
                     classLabel: previewNote.classLabel,
                     subjectName: previewNote.subjectName,

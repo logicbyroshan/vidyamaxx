@@ -161,3 +161,20 @@ class AdmissionInterview(TenantScopedModel):
 
     class Meta:
         db_table = "admissions_interview"
+
+
+class AdmissionFormConfig(TimestampedModel):
+    """Per-school persisted admission form fields, required documents, and A4 print design."""
+
+    school = models.OneToOneField(
+        "organizations.School",
+        on_delete=models.CASCADE,
+        related_name="admission_form_config",
+    )
+    fields_json = models.JSONField(default=list, blank=True)
+    documents_json = models.JSONField(default=list, blank=True)
+    design_json = models.JSONField(default=dict, blank=True)
+    updated_by_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        db_table = "admissions_form_config"

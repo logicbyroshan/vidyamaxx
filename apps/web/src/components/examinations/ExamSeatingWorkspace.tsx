@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useGlobalStore } from '../../stores/globalStore';
+import { splitClassSection } from '@vidyafloww/utils';
 
 const endpoint = '/api/v1/examinations/seating/';
 const publishEndpoint = '/api/v1/examinations/seating-plans/';
@@ -385,18 +386,23 @@ export function ExamSeatingWorkspace({ tabs }: { tabs: ReactNode }) {
                   <VFTableHeaderCell>{t('Seat', 'सीट')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{t('Student', 'विद्यार्थी')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{t('Admission no.', 'प्रवेश क्रमांक')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{t('Class', 'कक्षा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="center">{t('Class', 'कक्षा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell align="center">{t('Section', 'सेक्शन')}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
-                {detail.data.seats.map(({ number, student }) => (
+                {detail.data.seats.map(({ number, student }) => {
+                  const parsed = splitClassSection(student.class_section_label);
+                  return (
                   <VFTableRow key={number}>
                     <VFTableCell>{number}</VFTableCell>
                     <VFTableCell>{student.full_name}</VFTableCell>
-                    <VFTableCell>{student.admission_number}</VFTableCell>
-                    <VFTableCell>{student.class_section_label}</VFTableCell>
+                    <VFTableCell className="font-mono text-xs">{student.admission_number}</VFTableCell>
+                    <VFTableCell align="center">{parsed.className}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs">{parsed.section}</VFTableCell>
                   </VFTableRow>
-                ))}
+                  );
+                })}
               </VFTableBody>
             </VFTable>
             </div>

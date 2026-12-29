@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@vidyafloww/api';
 import {
@@ -23,8 +23,10 @@ import {
   VFTableRow,
   VFTabs,
   VFTextarea,
+  cn,
 } from '@vidyafloww/ui';
 import {
+  AlertTriangle,
   CalendarOff,
   Check,
   Clock,
@@ -33,6 +35,7 @@ import {
   FileText,
   Plus,
   RefreshCw,
+  UserCheck,
   UserX,
   Users,
 } from 'lucide-react';
@@ -41,6 +44,7 @@ import { showCompletionModal, showErrorModal, showRejectionModal } from '../lib/
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { ROLES, getEffectiveRoles, getUserTypeLabel } from '@vidyafloww/constants';
+import { LeaveAllotmentPanel } from '../components/staff/LeaveAllotmentPanel';
 
 type RequestRow = {
   id: string;
@@ -48,9 +52,55 @@ type RequestRow = {
   start: string;
   end: string;
   days_count?: number;
+  covered_count?: number;
+  affected_count?: number;
   reason: string;
   status: 'pending' | 'approved' | 'rejected';
   remarks: string;
+};
+
+type AffectedSlot = {
+  date: string;
+  day_of_week: string;
+  timetable_entry_id: string | null;
+  period_number: number;
+  time_label: string;
+  class_section_label: string;
+  subject_name: string;
+  room_label: string;
+  assigned_substitution: {
+    id: string;
+    substitute_staff_id: string | null;
+    substitute_teacher_name: string;
+    status: string;
+  } | null;
+};
+
+type CandidateStaff = {
+  id: string;
+  full_name: string;
+  employee_code: string;
+  designation_title: string;
+  busy_slots: string[];
+};
+
+type AffectedClassesPayload = {
+  leave_id: string;
+  teacher_name: string;
+  start: string;
+  end: string;
+  status: 'pending' | 'approved' | 'rejected';
+  slots: AffectedSlot[];
+  available_staff: CandidateStaff[];
+};
+
+type ManualCoverDraft = {
+  key: string;
+  date: string;
+  class_section_label: string;
+  period_number: string;
+  subject_name: string;
+  substitute_staff_id: string;
 };
 
 type StaffLeaveItem = {
@@ -100,6 +150,8 @@ type StaffAbsenceReportPayload = {
 type StatusTab = 'all' | 'pending' | 'approved' | 'rejected';
 
 const url = '/api/v1/operations/leave/';
+const slotKey = (slot: AffectedSlot) =>
+  `${slot.date}:${slot.timetable_entry_id ?? `${slot.class_section_label}:${slot.period_number}`}`;
 
 export default function Leave() {
   const membership = useGlobalStore((s) => s.activeMembership);
@@ -165,7 +217,7 @@ function Requests({
   const cache = useQueryClient();
   const queryKey = ['staff-leave', scope];
 
-  const [viewMode, setViewMode] = useState<'requests' | 'absenceReport'>('requests');
+  const [viewMode, setViewMode] = useState<'requests' | 'absenceReport' | 'allotments'>('requests');
   const [activeTab, setActiveTab] = useState<StatusTab>('all');
   const [isApplyOpen, setIsApplyOpen] = useState(false);
   const [start, setStart] = useState('');
@@ -176,6 +228,13 @@ function Requests({
     row: RequestRow;
     status: 'approved' | 'rejected';
   } | null>(null);
+
+  // Class Cover / Substitute Teacher Drawer state
+  const [coverLeaveRow, setCoverLeaveRow] = useState<RequestRow | null>(null);
+  const [coverSelections, setCoverSelections] = useState<Record<string, string>>({});
+  const [bulkSubstituteId, setBulkSubstituteId] = useState('');
+  const [manualCovers, setManualCovers] = useState<ManualCoverDraft[]>([]);
+  const [coverRemarks, setCoverRemarks] = useState('');
 
   // Absence Report state
   const [reportStart, setReportStart] = useState('');
@@ -192,6 +251,31 @@ function Requests({
     queryFn: async ({ signal }) =>
       (await apiClient.get<{ results: RequestRow[] }>(url, { signal })).data.results ?? [],
   });
+
+  const affectedQuery = useQuery({
+    queryKey: ['staff-leave-affected', scope, coverLeaveRow?.id],
+    enabled: Boolean(coverLeaveRow?.id),
+    gcTime: 0,
+    queryFn: async ({ signal }) =>
+      (
+        await apiClient.get<AffectedClassesPayload>(
+          `${url}${coverLeaveRow!.id}/affected-classes/`,
+          { signal }
+        )
+      ).data,
+  });
+
+  // Seed existing cover selections when affected classes load
+  useEffect(() => {
+    if (!affectedQuery.data) return;
+    const next: Record<string, string> = {};
+    for (const slot of affectedQuery.data.slots) {
+      if (slot.assigned_substitution?.substitute_staff_id) {
+        next[slotKey(slot)] = slot.assigned_substitution.substitute_staff_id;
+      }
+    }
+    setCoverSelections(next);
+  }, [affectedQuery.data]);
 
   const absenceReportQuery = useQuery({
     queryKey: ['staff-absence-report', scope, reportStart, reportEnd, reportDept, reportStatus],
@@ -213,8 +297,50 @@ function Requests({
       ).data,
   });
 
+  const openCoverDrawer = (row: RequestRow) => {
+    setCoverLeaveRow(row);
+    setCoverSelections({});
+    setBulkSubstituteId('');
+    setManualCovers([]);
+    setCoverRemarks(remarksMap[row.id] ?? '');
+  };
+
+  const closeCoverDrawer = () => {
+    if (save.isPending || assignCoverMutation.isPending) return;
+    setCoverLeaveRow(null);
+    setManualCovers([]);
+    setBulkSubstituteId('');
+  };
+
+  const buildAssignmentsPayload = () => {
+    const slots = affectedQuery.data?.slots ?? [];
+    const fromSlots = slots
+      .filter((s) => Boolean(coverSelections[slotKey(s)]))
+      .map((s) => ({
+        date: s.date,
+        timetable_entry_id: s.timetable_entry_id,
+        class_section_label: s.class_section_label,
+        period_number: s.period_number,
+        subject_name: s.subject_name,
+        substitute_staff_id: coverSelections[slotKey(s)],
+      }));
+
+    const fromManual = manualCovers
+      .filter((m) => m.date && m.class_section_label.trim() && m.substitute_staff_id)
+      .map((m) => ({
+        date: m.date,
+        timetable_entry_id: null,
+        class_section_label: m.class_section_label.trim(),
+        period_number: Number(m.period_number) || 1,
+        subject_name: m.subject_name.trim() || 'Class Cover',
+        substitute_staff_id: m.substitute_staff_id,
+      }));
+
+    return [...fromSlots, ...fromManual];
+  };
+
   const save = useMutation({
-    mutationFn: async ({ path, data }: { path: string; data: Record<string, string> }) => {
+    mutationFn: async ({ path, data }: { path: string; data: Record<string, unknown> }) => {
       await apiClient.post(url + path, data);
     },
     onSuccess: (_d, vars) => {
@@ -238,8 +364,12 @@ function Requests({
           ],
         });
       } else {
-        const target = decisionTarget;
+        const target = decisionTarget ?? (coverLeaveRow ? { row: coverLeaveRow, status: 'approved' as const } : null);
+        const subsCount = Array.isArray(vars.data.substitutions) ? vars.data.substitutions.length : 0;
         setDecisionTarget(null);
+        setCoverLeaveRow(null);
+        setManualCovers([]);
+        setBulkSubstituteId('');
         if (target?.status === 'rejected') {
           showRejectionModal({
             title: tr('Leave Request Rejected', 'अवकाश आवेदन अस्वीकृत'),
@@ -255,14 +385,23 @@ function Requests({
         } else {
           showCompletionModal({
             title: tr('Leave Request Approved', 'अवकाश आवेदन स्वीकृत'),
-            description: tr(
-              'The leave request has been approved successfully.',
-              'अवकाश आवेदन सफलतापूर्वक स्वीकृत हो गया है।'
-            ),
+            description:
+              subsCount > 0
+                ? tr(
+                    `Leave approved and ${subsCount} class cover slip(s) assigned in Timetable.`,
+                    `अवकाश स्वीकृत हुआ और ${subsCount} कक्षा प्रतिस्थापन सहेजे गए।`
+                  )
+                : tr(
+                    'The leave request has been approved successfully.',
+                    'अवकाश आवेदन सफलतापूर्वक स्वीकृत हो गया है।'
+                  ),
             details: target
               ? [
                   { label: tr('Applicant', 'आवेदक'), value: target.row.name || target.row.id.slice(0, 8) },
                   { label: tr('Dates', 'तिथियाँ'), value: `${target.row.start} → ${target.row.end}`, mono: true },
+                  ...(subsCount > 0
+                    ? [{ label: tr('Classes Handed Over', 'सौंपी गई कक्षाएँ'), value: String(subsCount), mono: true }]
+                    : []),
                 ]
               : undefined,
           });
@@ -286,6 +425,42 @@ function Requests({
     onSettled: () => {
       void cache.invalidateQueries({ queryKey });
       void cache.invalidateQueries({ queryKey: ['staff-absence-report', scope] });
+      void cache.invalidateQueries({ queryKey: ['staff-leave-affected', scope] });
+    },
+  });
+
+  const assignCoverMutation = useMutation({
+    mutationFn: async ({
+      leaveId,
+      assignments,
+    }: {
+      leaveId: string;
+      assignments: ReturnType<typeof buildAssignmentsPayload>;
+    }) => {
+      return (
+        await apiClient.post<{ assigned_count: number }>(`${url}${leaveId}/assign-cover/`, {
+          assignments,
+        })
+      ).data;
+    },
+    onSuccess: (res) => {
+      toast.success(
+        tr(
+          `${res.assigned_count} class cover assignment(s) saved.`,
+          `${res.assigned_count} कक्षा प्रतिस्थापन सहेजे गए।`
+        )
+      );
+      setManualCovers([]);
+      void cache.invalidateQueries({ queryKey });
+      void cache.invalidateQueries({ queryKey: ['staff-leave-affected', scope] });
+      setCoverLeaveRow(null);
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr('Could not save class cover assignments.', 'कक्षा प्रतिस्थापन सहेजा नहीं जा सका।')
+      );
     },
   });
 
@@ -322,6 +497,53 @@ function Requests({
     });
   };
 
+  const handleApplyBulkSubstitute = () => {
+    if (!bulkSubstituteId || !affectedQuery.data) return;
+    const next: Record<string, string> = { ...coverSelections };
+    for (const slot of affectedQuery.data.slots) {
+      next[slotKey(slot)] = bulkSubstituteId;
+    }
+    setCoverSelections(next);
+  };
+
+  const handleAddManualCover = () => {
+    if (!coverLeaveRow) return;
+    setManualCovers((prev) => [
+      ...prev,
+      {
+        key: `${Date.now()}-${prev.length}`,
+        date: coverLeaveRow.start,
+        class_section_label: '',
+        period_number: '1',
+        subject_name: '',
+        substitute_staff_id: bulkSubstituteId || '',
+      },
+    ]);
+  };
+
+  const handleSaveCoverOnly = () => {
+    if (!coverLeaveRow) return;
+    const assignments = buildAssignmentsPayload();
+    if (assignments.length === 0) {
+      toast.error(tr('Select at least one substitute teacher.', 'कम से कम एक वैकल्पिक शिक्षक चुनें।'));
+      return;
+    }
+    assignCoverMutation.mutate({ leaveId: coverLeaveRow.id, assignments });
+  };
+
+  const handleApproveWithCover = () => {
+    if (!coverLeaveRow) return;
+    const assignments = buildAssignmentsPayload();
+    save.mutate({
+      path: `${coverLeaveRow.id}/decision/`,
+      data: {
+        status: 'approved',
+        remarks: coverRemarks.trim(),
+        substitutions: assignments,
+      },
+    });
+  };
+
   const handleExportCsv = async () => {
     setIsExportingCsv(true);
     try {
@@ -352,6 +574,9 @@ function Requests({
   };
 
   const absenceReport = absenceReportQuery.data?.data ?? absenceReportQuery.data;
+  const affectedSlots = affectedQuery.data?.slots ?? [];
+  const candidateStaff = affectedQuery.data?.available_staff ?? [];
+  const assignedInDrawerCount = buildAssignmentsPayload().length;
 
   return (
     <VFPageContainer className="overflow-hidden">
@@ -360,7 +585,7 @@ function Requests({
           <VFTabs
             variant="pills"
             activeTabId={viewMode}
-            onTabChange={(id) => setViewMode(id as 'requests' | 'absenceReport')}
+            onTabChange={(id) => setViewMode(id as 'requests' | 'absenceReport' | 'allotments')}
             items={[
               {
                 id: 'requests',
@@ -373,14 +598,23 @@ function Requests({
                 label: tr('Staff Absence Report', 'स्टाफ अनुपस्थिति रिपोर्ट'),
                 icon: <Users className="h-3.5 w-3.5" />,
               },
+              {
+                id: 'allotments',
+                label: tr('Leave Allotments', 'अवकाश आवंटन'),
+                icon: <CalendarOff className="h-3.5 w-3.5" />,
+              },
             ]}
           />
         </div>
       )}
 
-      {principal && viewMode === 'absenceReport' ? (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+      {principal && viewMode === 'allotments' ? (
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+          <LeaveAllotmentPanel />
+        </div>
+      ) : principal && viewMode === 'absenceReport' ? (
+        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
             <VFStatCard
               title={tr('Total Leave Days', 'कुल स्वीकृत अवकाश दिन')}
               value={String(absenceReport?.summary.total_leave_days ?? 0)}
@@ -457,7 +691,6 @@ function Requests({
               <VFButton
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-[4px]"
                 leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
                 disabled={absenceReportQuery.isFetching}
                 onClick={() => void absenceReportQuery.refetch()}
@@ -467,7 +700,6 @@ function Requests({
               <VFButton
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-[4px]"
                 leftIcon={<Download className="h-3.5 w-3.5" />}
                 isLoading={isExportingCsv}
                 onClick={() => void handleExportCsv()}
@@ -478,15 +710,15 @@ function Requests({
           </VFPageToolbar>
 
           <VFCard
-            className="flex-1 min-h-0 flex flex-col rounded-[4px] border-border/80 bg-card shadow-xs"
-            bodyClassName="p-3 flex-1 min-h-0 flex flex-col overflow-hidden"
+            className="flex-1 min-h-0 flex flex-col rounded-[4px] border-border bg-card shadow-xs"
+            bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
           >
             {absenceReportQuery.isPending ? (
-              <VFLoadingTable rows={5} cols={6} />
+              <div className="p-2"><VFLoadingTable rows={5} cols={6} /></div>
             ) : absenceReportQuery.isError ? (
               <div
                 role="alert"
-                className="rounded-[4px] border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
+                className="m-2 rounded-[4px] border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive"
               >
                 {tr('Could not load staff absence report.', 'स्टाफ अनुपस्थिति रिपोर्ट लोड नहीं हो सकी।')}
               </div>
@@ -523,26 +755,19 @@ function Requests({
                         {row.total_leave_days}
                       </VFTableCell>
                       <VFTableCell align="center">
-                        <VFBadge variant="success" className="rounded-[4px] text-[11px] font-mono">
-                          {row.approved_count}
-                        </VFBadge>
+                        <VFBadge variant="success" className="font-mono">{row.approved_count}</VFBadge>
                       </VFTableCell>
                       <VFTableCell align="center">
-                        <VFBadge variant="warning" className="rounded-[4px] text-[11px] font-mono">
-                          {row.pending_count}
-                        </VFBadge>
+                        <VFBadge variant="warning" className="font-mono">{row.pending_count}</VFBadge>
                       </VFTableCell>
                       <VFTableCell align="center">
-                        <VFBadge variant="danger" className="rounded-[4px] text-[11px] font-mono">
-                          {row.rejected_count}
-                        </VFBadge>
+                        <VFBadge variant="danger" className="font-mono">{row.rejected_count}</VFBadge>
                       </VFTableCell>
                       <VFTableCell align="center">
                         <VFButton
                           type="button"
                           size="icon"
                           variant="outline"
-                          className="h-7 w-7 rounded-[4px]"
                           aria-label={tr(`View leave details for ${row.staff_name}`, `${row.staff_name} का विवरण देखें`)}
                           onClick={() => setSelectedStaffRow(row)}
                         >
@@ -564,7 +789,7 @@ function Requests({
               selectedStaffRow ? `${selectedStaffRow.employee_code} · ${selectedStaffRow.department_name}` : ''
             }
             className="max-w-lg"
-            bodyClassName="p-4 space-y-2.5"
+            bodyClassName="p-2 space-y-2"
           >
             {selectedStaffRow?.leaves.length === 0 ? (
               <VFEmptyState
@@ -574,7 +799,7 @@ function Requests({
               />
             ) : (
               selectedStaffRow?.leaves.map((lv) => (
-                <div key={lv.id} className="rounded-[4px] border border-border bg-card p-3 space-y-1">
+                <div key={lv.id} className="rounded-[4px] border border-border bg-card p-2 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold">{lv.leave_type}</span>
                     <VFBadge
@@ -585,7 +810,6 @@ function Requests({
                           ? 'danger'
                           : 'warning'
                       }
-                      className="rounded-[4px] text-[11px]"
                     >
                       {labels[lv.status]}
                     </VFBadge>
@@ -605,25 +829,53 @@ function Requests({
           </VFDrawer>
         </div>
       ) : (
-        <>
-          <VFPageToolbar>
-            <VFTabs
-              variant="pills"
-              activeTabId={activeTab}
-              onTabChange={(id) => setActiveTab(id as StatusTab)}
-              items={[
-                { id: 'all', label: tr('All', 'सभी'), badge: counts.all },
-                { id: 'pending', label: labels.pending, badge: counts.pending },
-                { id: 'approved', label: labels.approved, badge: counts.approved },
-                { id: 'rejected', label: labels.rejected, badge: counts.rejected },
-              ]}
-            />
+        <div className="flex-1 min-h-0 flex flex-col">
+          {/* Connected Folder-Tab Bar + Actions */}
+          <div className="flex flex-wrap items-end justify-between gap-2 border-b border-border shrink-0">
+            <div role="tablist" aria-label={tr('Leave Request Status', 'अवकाश स्थिति')} className="flex items-end gap-1">
+              {(
+                [
+                  { id: 'all', label: tr('All', 'सभी'), count: counts.all },
+                  { id: 'pending', label: labels.pending, count: counts.pending },
+                  { id: 'approved', label: labels.approved, count: counts.approved },
+                  { id: 'rejected', label: labels.rejected, count: counts.rejected },
+                ] as const
+              ).map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    type="button"
+                    aria-selected={active}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      'relative -mb-px flex items-center gap-1.5 h-8 px-3 rounded-t-[4px] border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer',
+                      active
+                        ? 'bg-white border-border border-b-white text-slate-950'
+                        : 'bg-slate-100/80 border-transparent text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                    )}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={cn(
+                        'px-1.5 py-0.5 rounded-[3px] font-mono text-[10px] leading-none border',
+                        active
+                          ? 'bg-orange-50 text-orange-900 border-orange-300'
+                          : 'bg-white text-slate-600 border-slate-300'
+                      )}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 pb-1 shrink-0">
               <VFButton
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-[4px]"
                 leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
                 disabled={rows.isFetching}
                 onClick={() => void rows.refetch()}
@@ -633,7 +885,6 @@ function Requests({
               {canApply && (
                 <VFButton
                   size="sm"
-                  className="h-8 rounded-[4px] font-bold"
                   leftIcon={<Plus className="h-3.5 w-3.5" />}
                   onClick={() => setIsApplyOpen(true)}
                 >
@@ -641,47 +892,60 @@ function Requests({
                 </VFButton>
               )}
             </div>
-          </VFPageToolbar>
+          </div>
 
-          {/* Scrollable Leave List */}
-          <VFCard
-            className="flex-1 min-h-0 flex flex-col rounded-[4px] border-border/80 bg-card shadow-xs"
-            bodyClassName="p-3 flex-1 min-h-0 flex flex-col gap-3 overflow-hidden"
-          >
-            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5">
-              {rows.isError ? (
-                <div
-                  role="alert"
-                  className="rounded-[4px] border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
-                >
-                  {tr('Could not load leave requests.', 'आवेदन लोड नहीं हो सके।')}
-                </div>
-              ) : rows.isPending ? (
-                <VFLoadingTable rows={4} cols={3} />
-              ) : filtered.length === 0 ? (
-                <VFEmptyState
-                  compact
-                  title={tr('No leave requests', 'कोई अवकाश आवेदन नहीं')}
-                  description={
-                    principal && !canApply
-                      ? tr('No matching staff leave requests right now.', 'अभी कोई मिलता-जुलता आवेदन नहीं है।')
-                      : tr('Click Apply Leave to submit a new request.', 'नया आवेदन जमा करने के लिए अवकाश आवेदन दबाएं।')
-                  }
-                />
-              ) : (
-                filtered.map((row) => (
+          {/* Connected Scrollable Leave Requests Panel */}
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar bg-white border border-t-0 border-border rounded-b-[4px] p-2 space-y-2">
+            {rows.isError ? (
+              <div
+                role="alert"
+                className="rounded-[4px] border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive"
+              >
+                {tr('Could not load leave requests.', 'आवेदन लोड नहीं हो सके।')}
+              </div>
+            ) : rows.isPending ? (
+              <VFLoadingTable rows={4} cols={3} />
+            ) : filtered.length === 0 ? (
+              <VFEmptyState
+                compact
+                title={tr('No leave requests', 'कोई अवकाश आवेदन नहीं')}
+                description={
+                  principal && !canApply
+                    ? tr('No matching staff leave requests right now.', 'अभी कोई मिलता-जुलता आवेदन नहीं है।')
+                    : tr('Click Apply Leave to submit a new request.', 'नया आवेदन जमा करने के लिए अवकाश आवेदन दबाएं।')
+                }
+              />
+            ) : (
+              filtered.map((row) => {
+                const affectedCount = row.affected_count ?? 0;
+                const coveredCount = row.covered_count ?? 0;
+                const needsCover = row.status !== 'rejected' && affectedCount > 0 && coveredCount < affectedCount;
+
+                return (
                   <div
                     key={row.id}
-                    className="rounded-[4px] border border-border bg-white p-3.5 space-y-2.5 shadow-xs"
+                    className="rounded-[4px] border border-border bg-slate-50/40 p-2 space-y-2 hover:border-slate-400 transition-colors"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-xs font-black text-foreground truncate">{row.name}</p>
-                        <p className="text-[11px] font-mono text-muted-foreground mt-0.5">
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        <p className="text-sm font-extrabold text-slate-950 truncate">{row.name}</p>
+                        <VFBadge variant="outline" className="font-mono">
                           {row.start} – {row.end}
-                          {row.days_count ? ` (${row.days_count} ${tr('days', 'दिन')})` : ''}
-                        </p>
+                          {row.days_count ? ` · ${row.days_count}d` : ''}
+                        </VFBadge>
+                        {row.status !== 'rejected' && (affectedCount > 0 || coveredCount > 0) && (
+                          <VFBadge variant={needsCover ? 'warning' : 'success'} className="font-mono gap-1">
+                            <UserCheck className="h-3 w-3" />
+                            {affectedCount > 0
+                              ? tr(
+                                  `${coveredCount}/${affectedCount} Classes Covered`,
+                                  `${coveredCount}/${affectedCount} कक्षाएँ सौंपीं`
+                                )
+                              : tr(`${coveredCount} Cover Assigned`, `${coveredCount} प्रतिस्थापन तय`)}
+                          </VFBadge>
+                        )}
                       </div>
+
                       <VFBadge
                         variant={
                           row.status === 'approved'
@@ -690,59 +954,374 @@ function Requests({
                             ? 'danger'
                             : 'warning'
                         }
-                        className="rounded-[4px] text-[11px] font-bold shrink-0"
+                        className="shrink-0"
                       >
                         {labels[row.status]}
                       </VFBadge>
                     </div>
 
-                    <p className="text-xs text-foreground break-words leading-relaxed">{row.reason}</p>
+                    <p className="text-xs text-slate-800 break-words leading-relaxed bg-white border border-border/70 rounded-[4px] p-2">
+                      {row.reason}
+                    </p>
 
                     {row.remarks && (
-                      <p className="text-[11px] text-muted-foreground bg-slate-50 border border-border rounded-[4px] px-2.5 py-1.5 break-words">
-                        <strong className="text-foreground">{tr('Note:', 'टिप्पणी:')}</strong> {row.remarks}
+                      <p className="text-[11px] text-slate-700 bg-white border border-dashed border-slate-300 rounded-[4px] px-2 py-1 break-words">
+                        <strong className="text-slate-950">{tr('Note:', 'टिप्पणी:')}</strong> {row.remarks}
                       </p>
                     )}
 
-                    {principal && row.status === 'pending' && (
+                    {/* Action Bar for Principal / Executive */}
+                    {principal && row.status !== 'rejected' && (
                       <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/70">
-                        <div className="flex-1 min-w-[180px]">
-                          <VFInput
-                            className="h-8 text-xs"
-                            placeholder={tr('Optional decision note', 'वैकल्पिक टिप्पणी')}
-                            maxLength={255}
-                            value={remarksMap[row.id] ?? ''}
-                            onChange={(e) =>
-                              setRemarksMap((prev) => ({ ...prev, [row.id]: e.target.value }))
-                            }
-                          />
-                        </div>
+                        {row.status === 'pending' && (
+                          <div className="flex-1 min-w-[180px]">
+                            <VFInput
+                              className="h-8 text-xs"
+                              placeholder={tr('Optional decision note', 'वैकल्पिक टिप्पणी')}
+                              maxLength={255}
+                              value={remarksMap[row.id] ?? ''}
+                              onChange={(e) =>
+                                setRemarksMap((prev) => ({ ...prev, [row.id]: e.target.value }))
+                              }
+                            />
+                          </div>
+                        )}
                         <VFButton
                           size="sm"
-                          className="rounded-[4px] font-bold"
-                          disabled={save.isPending}
-                          onClick={() => setDecisionTarget({ row, status: 'approved' })}
+                          variant="outline"
+                          leftIcon={<UserCheck className="h-3.5 w-3.5 text-primary" />}
+                          onClick={() => openCoverDrawer(row)}
+                          className={row.status === 'approved' ? 'ml-auto' : undefined}
                         >
-                          {tr('Approve', 'स्वीकार करें')}
+                          {row.status === 'pending'
+                            ? tr('Assign Class Cover', 'कक्षा दूसरे को सौंपें')
+                            : tr('Manage Class Cover', 'कक्षा प्रतिस्थापन प्रबंधित करें')}
                         </VFButton>
-                        <VFButton
-                          size="sm"
-                          variant="danger"
-                          className="rounded-[4px] font-bold"
-                          disabled={save.isPending}
-                          onClick={() => setDecisionTarget({ row, status: 'rejected' })}
-                        >
-                          {tr('Reject', 'अस्वीकार करें')}
-                        </VFButton>
+                        {row.status === 'pending' && (
+                          <>
+                            <VFButton
+                              size="sm"
+                              disabled={save.isPending}
+                              onClick={() => openCoverDrawer(row)}
+                            >
+                              {tr('Approve', 'स्वीकार करें')}
+                            </VFButton>
+                            <VFButton
+                              size="sm"
+                              variant="danger"
+                              disabled={save.isPending}
+                              onClick={() => setDecisionTarget({ row, status: 'rejected' })}
+                            >
+                              {tr('Reject', 'अस्वीकार करें')}
+                            </VFButton>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
-                ))
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Assign Class Cover / Approve with Substitute Teacher Drawer */}
+      <VFDrawer
+        isOpen={Boolean(coverLeaveRow)}
+        onClose={closeCoverDrawer}
+        title={
+          coverLeaveRow?.status === 'pending'
+            ? tr('Approve Leave & Assign Class Cover', 'अवकाश स्वीकृति व कक्षा प्रतिस्थापन')
+            : tr('Assign Substitute Teachers', 'वैकल्पिक शिक्षक नियुक्त करें')
+        }
+        description={
+          coverLeaveRow
+            ? `${coverLeaveRow.name} · ${coverLeaveRow.start} – ${coverLeaveRow.end}`
+            : ''
+        }
+        className="max-w-2xl"
+        bodyClassName="p-2 space-y-2 bg-slate-50/70"
+        footerActions={
+          <div className="flex items-center justify-between gap-2 w-full flex-wrap">
+            <span className="text-[11px] font-mono font-bold text-slate-700">
+              {tr(`${assignedInDrawerCount} class cover(s) selected`, `${assignedInDrawerCount} कक्षा प्रतिस्थापन चयनित`)}
+            </span>
+            <div className="flex items-center gap-2">
+              <VFButton
+                variant="outline"
+                size="sm"
+                disabled={save.isPending || assignCoverMutation.isPending}
+                onClick={closeCoverDrawer}
+              >
+                {tr('Cancel', 'रद्द करें')}
+              </VFButton>
+              {coverLeaveRow?.status === 'approved' ? (
+                <VFButton
+                  size="sm"
+                  isLoading={assignCoverMutation.isPending}
+                  onClick={handleSaveCoverOnly}
+                  leftIcon={<UserCheck className="h-3.5 w-3.5" />}
+                >
+                  {tr('Save Class Cover', 'प्रतिस्थापन सहेजें')}
+                </VFButton>
+              ) : (
+                <>
+                  {assignedInDrawerCount > 0 && (
+                    <VFButton
+                      variant="outline"
+                      size="sm"
+                      isLoading={assignCoverMutation.isPending}
+                      onClick={handleSaveCoverOnly}
+                    >
+                      {tr('Save Cover Only', 'केवल प्रतिस्थापन सहेजें')}
+                    </VFButton>
+                  )}
+                  <VFButton
+                    size="sm"
+                    isLoading={save.isPending}
+                    onClick={handleApproveWithCover}
+                    leftIcon={<Check className="h-3.5 w-3.5" />}
+                  >
+                    {assignedInDrawerCount > 0
+                      ? tr('Approve & Assign Cover', 'स्वीकार कर कक्षा सौंपें')
+                      : tr('Approve Leave', 'अवकाश स्वीकार करें')}
+                  </VFButton>
+                </>
               )}
             </div>
-          </VFCard>
-        </>
-      )}
+          </div>
+        }
+      >
+        {/* Quick Bulk Substitute Bar */}
+        {candidateStaff.length > 0 && (
+          <div className="rounded-[4px] border border-border bg-white p-2 flex flex-wrap items-end gap-2">
+            <div className="flex-1 min-w-[200px]">
+              <VFSelect
+                size="sm"
+                label={tr('Quick Assign All Classes To', 'सभी कक्षाएँ एक साथ सौंपें')}
+                placeholder={tr('Choose substitute teacher...', 'वैकल्पिक शिक्षक चुनें...')}
+                value={bulkSubstituteId}
+                onChange={(e) => setBulkSubstituteId(String(e.target.value))}
+                options={candidateStaff.map((s) => ({
+                  value: s.id,
+                  label: `${s.full_name} (${s.employee_code})${s.designation_title ? ` · ${s.designation_title}` : ''}`,
+                }))}
+              />
+            </div>
+            <VFButton
+              size="sm"
+              variant="outline"
+              disabled={!bulkSubstituteId || affectedSlots.length === 0}
+              onClick={handleApplyBulkSubstitute}
+            >
+              {tr('Apply to All', 'सभी पर लागू करें')}
+            </VFButton>
+            <VFButton
+              size="sm"
+              variant="outline"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={handleAddManualCover}
+            >
+              {tr('Add Class', 'कक्षा जोड़ें')}
+            </VFButton>
+          </div>
+        )}
+
+        {/* Scheduled Affected Classes from Timetable */}
+        <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+          <div className="p-2 bg-slate-100 border-b border-border flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
+              {tr('Scheduled Classes During Leave', 'अवकाश अवधि की निर्धारित कक्षाएँ')}
+            </span>
+            <VFBadge variant="outline" className="font-mono">
+              {affectedSlots.length} {tr('slots', 'पीरियड')}
+            </VFBadge>
+          </div>
+
+          {affectedQuery.isPending ? (
+            <div className="p-2">
+              <VFLoadingTable rows={3} cols={3} />
+            </div>
+          ) : affectedQuery.isError ? (
+            <p className="p-2 text-xs text-destructive">
+              {tr('Could not load affected timetable classes.', 'प्रभावित कक्षाएँ लोड नहीं हुईं।')}
+            </p>
+          ) : affectedSlots.length === 0 ? (
+            <div className="p-3 text-center space-y-1">
+              <p className="text-xs font-bold text-slate-800">
+                {tr('No scheduled timetable periods found for these dates.', 'इन तिथियों पर कोई निर्धारित कक्षा नहीं मिली।')}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {tr(
+                  'You can still approve the leave or click "Add Class" to assign manual cover.',
+                  'आप सीधे अवकाश स्वीकार कर सकते हैं या "कक्षा जोड़ें" से मैन्युअल प्रतिस्थापन बना सकते हैं।'
+                )}
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {affectedSlots.map((slot) => {
+                const key = slotKey(slot);
+                const selectedId = coverSelections[key] ?? '';
+                const conflictToken = `${slot.date}:${slot.period_number}`;
+                const chosenStaff = candidateStaff.find((s) => s.id === selectedId);
+                const hasConflict = Boolean(chosenStaff?.busy_slots.includes(conflictToken));
+
+                return (
+                  <div key={key} className="p-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-[11px] font-bold text-slate-950">
+                          {slot.date} ({slot.day_of_week.slice(0, 3)})
+                        </span>
+                        <VFBadge variant="outline" className="font-mono">
+                          P{slot.period_number}
+                        </VFBadge>
+                        <VFBadge variant="primary">
+                          {slot.class_section_label}
+                        </VFBadge>
+                      </div>
+                      <p className="text-xs font-semibold text-slate-800 truncate">
+                        {slot.subject_name}
+                        {slot.time_label ? ` · ${slot.time_label}` : ''}
+                      </p>
+                      {hasConflict && (
+                        <p className="text-[10.5px] font-semibold text-amber-800 flex items-center gap-1">
+                          <AlertTriangle className="h-3 w-3 shrink-0" />
+                          {tr(
+                            'Selected teacher already has another class in this period.',
+                            'चयनित शिक्षक की इस पीरियड में पहले से दूसरी कक्षा है।'
+                          )}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="w-full sm:w-64 shrink-0">
+                      <VFSelect
+                        size="sm"
+                        placeholder={tr('Select substitute...', 'वैकल्पिक शिक्षक...')}
+                        value={selectedId}
+                        onChange={(e) =>
+                          setCoverSelections((prev) => ({
+                            ...prev,
+                            [key]: String(e.target.value),
+                          }))
+                        }
+                        options={[
+                          { value: '', label: tr('— Leave Unassigned —', '— अनिर्धारित छोड़ें —') },
+                          ...candidateStaff.map((s) => {
+                            const busy = s.busy_slots.includes(conflictToken);
+                            return {
+                              value: s.id,
+                              label: `${s.full_name}${busy ? ' (Busy)' : ' (Free)'}`,
+                            };
+                          }),
+                        ]}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Manual Additional Class Cover Rows */}
+        {manualCovers.length > 0 && (
+          <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+            <div className="p-2 bg-slate-100 border-b border-border flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                {tr('Additional Manual Class Covers', 'अतिरिक्त मैन्युअल कक्षा प्रतिस्थापन')}
+              </span>
+            </div>
+            <div className="p-2 space-y-2">
+              {manualCovers.map((draft, idx) => (
+                <div
+                  key={draft.key}
+                  className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end pb-2 border-b border-dashed border-border last:border-0 last:pb-0"
+                >
+                  <VFDatePicker
+                    size="sm"
+                    label={tr('Date', 'तिथि')}
+                    value={draft.date}
+                    onChange={(e) =>
+                      setManualCovers((prev) =>
+                        prev.map((m, i) => (i === idx ? { ...m, date: e.target.value } : m))
+                      )
+                    }
+                  />
+                  <VFInput
+                    label={tr('Class', 'कक्षा')}
+                    placeholder="e.g. 10-A"
+                    value={draft.class_section_label}
+                    onChange={(e) =>
+                      setManualCovers((prev) =>
+                        prev.map((m, i) =>
+                          i === idx ? { ...m, class_section_label: e.target.value } : m
+                        )
+                      )
+                    }
+                  />
+                  <VFInput
+                    label={tr('Period', 'पीरियड')}
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={draft.period_number}
+                    onChange={(e) =>
+                      setManualCovers((prev) =>
+                        prev.map((m, i) => (i === idx ? { ...m, period_number: e.target.value } : m))
+                      )
+                    }
+                  />
+                  <VFInput
+                    label={tr('Subject', 'विषय')}
+                    placeholder="Maths"
+                    value={draft.subject_name}
+                    onChange={(e) =>
+                      setManualCovers((prev) =>
+                        prev.map((m, i) => (i === idx ? { ...m, subject_name: e.target.value } : m))
+                      )
+                    }
+                  />
+                  <VFSelect
+                    size="sm"
+                    label={tr('Substitute', 'शिक्षक')}
+                    value={draft.substitute_staff_id}
+                    placeholder={tr('Pick...', 'चुनें...')}
+                    onChange={(e) =>
+                      setManualCovers((prev) =>
+                        prev.map((m, i) =>
+                          i === idx ? { ...m, substitute_staff_id: String(e.target.value) } : m
+                        )
+                      )
+                    }
+                    options={candidateStaff.map((s) => ({
+                      value: s.id,
+                      label: s.full_name,
+                    }))}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Optional Approval Note */}
+        {coverLeaveRow?.status === 'pending' && (
+          <div className="rounded-[4px] border border-border bg-white p-2">
+            <VFTextarea
+              label={tr('Decision Note (optional)', 'निर्णय टिप्पणी (वैकल्पिक)')}
+              maxLength={255}
+              rows={2}
+              value={coverRemarks}
+              onChange={(e) => setCoverRemarks(e.target.value)}
+              placeholder={tr('e.g. Approved. Science P2 covered by Dr. Verma.', 'जैसे: स्वीकृत। विज्ञान पीरियड दूसरे शिक्षक को सौंपा।')}
+            />
+          </div>
+        )}
+      </VFDrawer>
 
       {/* Apply Leave Drawer — Clean Authentic Formal Letter */}
       {canApply && (
@@ -753,30 +1332,24 @@ function Requests({
           }}
           title={tr('Leave Application', 'अवकाश आवेदन पत्र')}
           description={tr(
-            'Choose your leave dates and write your reason inside the formatted letter below.',
+            'Choose your leave dates and write your reason inside the letter below.',
             'अवकाश तिथियाँ चुनें और नीचे पत्र में अपना कारण लिखें।'
           )}
           className="max-w-2xl"
-          bodyClassName="p-5 sm:p-6 bg-slate-100/70"
+          bodyClassName="p-2 bg-slate-100/70"
           footerActions={
-            <div className="flex items-center justify-between gap-3 w-full">
+            <div className="flex items-center justify-between gap-2 w-full">
               <div className="text-xs font-semibold text-slate-700 font-mono">
                 {dayCount > 0
                   ? `${dayCount} ${dayCount === 1 ? tr('day', 'दिन') : tr('days', 'दिन')}`
                   : tr('Select valid dates', 'मान्य तिथियाँ चुनें')}
               </div>
-              <div className="flex items-center gap-2.5">
-                <VFButton
-                  variant="outline"
-                  size="sm"
-                  className="rounded-[4px]"
-                  onClick={() => setIsApplyOpen(false)}
-                >
+              <div className="flex items-center gap-2">
+                <VFButton variant="outline" size="sm" onClick={() => setIsApplyOpen(false)}>
                   {tr('Cancel', 'रद्द करें')}
                 </VFButton>
                 <VFButton
                   size="sm"
-                  className="rounded-[4px] font-bold"
                   disabled={!start || !end || !reason.trim() || dayCount <= 0}
                   isLoading={save.isPending}
                   onClick={handleApply}
@@ -788,29 +1361,29 @@ function Requests({
           }
         >
           <form onSubmit={handleApply}>
-            <div className="rounded-[4px] border border-border bg-white px-7 py-7 shadow-sm space-y-6 text-sm leading-7 text-slate-800">
-              <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+            <div className="rounded-[4px] border border-border bg-white p-4 shadow-sm space-y-3 text-sm leading-6 text-slate-800">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-2">
                 <div className="space-y-0.5 leading-snug">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     {tr('To,', 'सेवा में,')}
                   </p>
                   <p className="text-sm font-bold text-slate-900">
                     {tr('The Principal', 'प्रधानाचार्य महोदय / महोदया')}
                   </p>
-                  <p className="text-sm text-slate-700">{schoolName}</p>
+                  <p className="text-xs text-slate-700">{schoolName}</p>
                   {branchLocation && <p className="text-xs text-slate-600">{branchLocation}</p>}
                 </div>
 
                 <div className="text-right space-y-0.5 shrink-0">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
                     {tr('Date', 'दिनांक')}
                   </p>
-                  <p className="text-sm font-semibold text-slate-900 font-mono">{todayDisplay}</p>
+                  <p className="text-xs font-semibold text-slate-900 font-mono">{todayDisplay}</p>
                 </div>
               </div>
 
-              <div className="border-b border-slate-200 pb-3.5 space-y-3">
-                <p className="text-sm text-slate-900 leading-snug">
+              <div className="border-b border-slate-200 pb-2 space-y-2">
+                <p className="text-xs text-slate-900 leading-snug">
                   <span className="font-bold">{tr('Subject: ', 'विषय: ')}</span>
                   <span className="font-semibold">
                     {tr(
@@ -820,7 +1393,7 @@ function Requests({
                   </span>
                 </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <VFDatePicker
                     label={tr('From Date', 'आरंभ तिथि')}
                     required
@@ -838,12 +1411,12 @@ function Requests({
                 </div>
               </div>
 
-              <div className="space-y-4">
-                <p className="font-semibold text-slate-900">
+              <div className="space-y-2">
+                <p className="font-semibold text-xs text-slate-900">
                   {tr("Respected Sir / Ma'am,", 'महोदय / महोदया,')}
                 </p>
 
-                <p className="text-slate-700">
+                <p className="text-xs text-slate-700">
                   {tr(
                     `I, ${applicantName}, would like to formally request leave of absence from `,
                     `सविनय निवेदन है कि मैं, ${applicantName}, `
@@ -861,27 +1434,20 @@ function Requests({
                   required
                   maxLength={500}
                   rows={4}
-                  className="text-sm leading-relaxed text-slate-900 placeholder:text-slate-400"
+                  className="text-xs leading-relaxed text-slate-900 placeholder:text-slate-400"
                   placeholder={tr(
-                    'Write your reason clearly (e.g., attending a family ceremony, medical consultation, urgent personal work)…',
-                    'अपना कारण स्पष्ट रूप से लिखें…'
+                    'Write your reason and suggested teacher for class handover (optional)…',
+                    'अपना कारण और कक्षा प्रतिस्थापन सुझाव लिखें…'
                   )}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 />
-
-                <p className="text-slate-700">
-                  {tr(
-                    'I kindly request you to approve my leave for the specified period. I will ensure that all assigned classes and duties are properly coordinated during my absence.',
-                    'अतः आपसे विनम्र अनुरोध है कि उपरोक्त अवधि हेतु मेरा अवकाश स्वीकृत करने की कृपा करें। अनुपस्थिति के दौरान मैं अपनी कक्षाओं एवं दायित्वों का उचित समन्वय सुनिश्चित करूँगा/करूँगी।'
-                  )}
-                </p>
               </div>
 
-              <div className="pt-5 border-t border-slate-200 space-y-1">
-                <p className="text-sm text-slate-600">{tr('Yours sincerely,', 'भवदीय,')}</p>
-                <p className="text-base font-black text-slate-900 leading-tight pt-1">{applicantName}</p>
-                <p className="text-xs font-medium text-slate-600">
+              <div className="pt-2 border-t border-slate-200 space-y-0.5">
+                <p className="text-xs text-slate-600">{tr('Yours sincerely,', 'भवदीय,')}</p>
+                <p className="text-sm font-black text-slate-900 leading-tight">{applicantName}</p>
+                <p className="text-[11px] font-medium text-slate-600">
                   {applicantRole} · {schoolName}
                 </p>
               </div>
@@ -890,7 +1456,7 @@ function Requests({
         </VFDrawer>
       )}
 
-      {/* Principal Decision Confirm Dialog */}
+      {/* Principal Reject Confirm Dialog */}
       <VFConfirmDialog
         isOpen={Boolean(decisionTarget)}
         onClose={() => {

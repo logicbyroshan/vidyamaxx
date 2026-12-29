@@ -11,9 +11,16 @@ it('maps consolidated views to their existing role and module permission paths',
   expect(mergedModuleForView('/attendance', 'students')).toBeUndefined();
 });
 
-it('keeps report card access distinct from the examination workspace', () => {
-  const path = mergedModuleForView('/examinations', 'report-cards')!;
-  expect(canAccessRouteForRoles(path, [ROLES.SCHOOL_EXECUTIVE], [])).toBe(true);
-  expect(canAccessRouteForRoles(path, [ROLES.TEACHER], [])).toBe(false);
+it('keeps report card and enquiries access distinct from their parent workspaces', () => {
+  const reportCardsPath = mergedModuleForView('/examinations', 'report-cards')!;
+  expect(reportCardsPath).toBe('/report-cards');
+  expect(canAccessRouteForRoles(reportCardsPath, [ROLES.SCHOOL_EXECUTIVE], [])).toBe(true);
+  expect(canAccessRouteForRoles(reportCardsPath, [ROLES.TEACHER], [])).toBe(false);
   expect(canAccessRouteForRoles('/examinations', [ROLES.TEACHER], [])).toBe(true);
+
+  const enquiriesPath = mergedModuleForView('/admissions', 'enquiries')!;
+  expect(enquiriesPath).toBe('/enquiries');
+  expect(canAccessRouteForRoles(enquiriesPath, [ROLES.SCHOOL_EXECUTIVE], [])).toBe(true);
+  expect(canAccessRouteForRoles(enquiriesPath, [ROLES.TEACHER], [])).toBe(false);
+  expect(canAccessRouteForRoles(enquiriesPath, [ROLES.STUDENT], [])).toBe(false);
 });

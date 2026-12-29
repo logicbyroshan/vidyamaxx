@@ -59,6 +59,24 @@ import {
   type StaffRecord,
 } from '../lib/personProfiles';
 
+interface StaffInfoTileProps {
+  label: string;
+  value?: string | number | null;
+  mono?: boolean;
+  className?: string;
+}
+
+function InfoTile({ label, value, mono = false, className = '' }: StaffInfoTileProps) {
+  return (
+    <div className={cn('px-3 py-2 rounded-[4px] border border-slate-300 bg-slate-50/90 space-y-0.5 min-w-0', className)}>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{label}</p>
+      <p className={cn('text-xs font-bold text-slate-950 truncate', mono && 'font-mono')}>
+        {value !== undefined && value !== null && String(value).trim() !== '' ? value : '—'}
+      </p>
+    </div>
+  );
+}
+
 export const Route = createFileRoute('/teachers_/$staffId')({
   component: StaffProfilePage,
 });
@@ -214,7 +232,7 @@ function StaffProfilePage() {
     activeStaff?.id && String(activeStaff.id).includes('-') ? String(activeStaff.id) : null;
 
   React.useEffect(() => {
-    document.title = `${activeStaff?.name || (isHindi ? 'स्टाफ़ प्रोफ़ाइल' : 'Staff Profile')} – VidyaFloww`;
+    document.title = `${activeStaff?.name || (isHindi ? 'स्टाफ़ प्रोफ़ाइल' : 'Staff Profile')} – AdarshFlow`;
   }, [activeStaff?.name, isHindi]);
 
   const goToIndex = React.useCallback(
@@ -313,6 +331,8 @@ function StaffProfilePage() {
   const handleSaveStaff = async () => {
     if (!staffFormData || !activeStaff) return;
     try {
+      const avatarUrlCandidate = staffFormData.avatarUrl?.trim() || '';
+      const hasRemoteAvatar = /^https?:\/\//i.test(avatarUrlCandidate);
       await apiClient.patch(API_ENDPOINTS.STAFF.DETAIL(staffFormData.id), {
         full_name: staffFormData.name,
         designation_title: staffFormData.designation,
@@ -320,6 +340,7 @@ function StaffProfilePage() {
         primary_subject: staffFormData.subject,
         phone: staffFormData.phone,
         email: staffFormData.email,
+        ...(hasRemoteAvatar ? { avatar_url: avatarUrlCandidate } : {}),
       });
       await loadStaffData();
       setIsEditingStaff(false);
@@ -531,15 +552,6 @@ function StaffProfilePage() {
     { id: 'access', label: isHindi ? 'एक्सेस' : 'Access', icon: <ShieldCheck className="h-3.5 w-3.5" /> },
   ];
 
-  const InfoTile = ({ label, value, mono = false, className = '' }: { label: string; value?: string | number | null; mono?: boolean; className?: string }) => (
-    <div className={cn('px-3 py-2 rounded-[4px] border border-slate-300 bg-slate-50/90 space-y-0.5 min-w-0', className)}>
-      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{label}</p>
-      <p className={cn('text-xs font-bold text-slate-950 truncate', mono && 'font-mono')}>
-        {value !== undefined && value !== null && String(value).trim() !== '' ? value : '—'}
-      </p>
-    </div>
-  );
-
   const totalLeaveBalance = activeStaff.leaveBalance.casual + activeStaff.leaveBalance.medical + activeStaff.leaveBalance.earned;
 
   return (
@@ -668,7 +680,7 @@ function StaffProfilePage() {
                 <button
                   type="button"
                   onClick={() => avatarFileInputRef.current?.click()}
-                  className="mt-1.5 w-full h-6 rounded-[4px] border border-cyan-950/70 bg-secondary text-[10px] font-bold text-white hover:bg-cyan-900 flex items-center justify-center gap-1 cursor-pointer"
+                  className="mt-1.5 w-full h-6 rounded-[4px] border border-orange-800/70 bg-primary text-[10px] font-bold text-white hover:bg-orange-800 flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Camera className="h-3 w-3" />
                   {isHindi ? 'फ़ोटो बदलें' : 'Change Photo'}

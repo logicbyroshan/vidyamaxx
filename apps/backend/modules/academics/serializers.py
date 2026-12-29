@@ -103,10 +103,26 @@ class AcademicMilestoneSerializer(serializers.ModelSerializer):
 
 
 class DepartmentSerializer(serializers.ModelSerializer):
+    head_name = serializers.SerializerMethodField()
+    staff_count = serializers.IntegerField(read_only=True, default=0)
+    subject_count = serializers.IntegerField(read_only=True, default=0)
+
     class Meta:
         model = Department
-        fields = ["id", "code", "name", "head_staff_name"]
-        read_only_fields = ["id"]
+        fields = [
+            "id",
+            "code",
+            "name",
+            "head_staff_name",
+            "head_name",
+            "staff_count",
+            "subject_count",
+            "created_at",
+        ]
+        read_only_fields = ["id", "head_name", "staff_count", "subject_count", "created_at"]
+
+    def get_head_name(self, obj):
+        return obj.head_staff_name or ""
 
 
 class HouseSerializer(serializers.ModelSerializer):

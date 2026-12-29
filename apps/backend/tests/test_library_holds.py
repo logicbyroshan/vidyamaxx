@@ -13,7 +13,7 @@ from core.permissions.models import WorkDivision
 from core.permissions.services import assign_staff_responsibility
 from modules.library.models import BookHold, LibraryBookSummary
 from modules.students.models import Student
-from tests.test_phase5_school_operations import phase5_env  # noqa: F401
+from test_phase5_school_operations import phase5_env  # noqa: F401
 
 
 def test_library_search_renewals_holds_queue_and_permissions(phase5_env):

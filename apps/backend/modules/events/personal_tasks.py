@@ -15,7 +15,17 @@ class TaskAccess(IsAuthenticatedTenantMember):
 class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = PersonalTask
-        fields = ["id", "title", "description", "due_date", "status", "done"]
+        fields = [
+            "id",
+            "title",
+            "description",
+            "due_date",
+            "status",
+            "done",
+            "labels_json",
+            "checklist_json",
+            "comments_json",
+        ]
         read_only_fields = ["id"]
 
     def validate(self, attrs):
@@ -36,6 +46,8 @@ class ScopedTasks(generics.GenericAPIView):
     serializer_class = TaskSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False) or not hasattr(self.request, "school"):
+            return PersonalTask.objects.none()
         return PersonalTask.objects.filter(
             school=self.request.school, branch=self.request.branch, owner=self.request.membership,
         )

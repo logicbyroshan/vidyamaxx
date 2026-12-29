@@ -75,6 +75,17 @@ class Student(TenantScopedModel, SoftDeleteMixin):
     # Operational & academic summary indicators
     transport_route_label = models.CharField(max_length=120, blank=True, default="Self / Private")
     bus_stop_label = models.CharField(max_length=120, blank=True, default="")
+    transport_opted = models.BooleanField(default=False)
+    student_type = models.ForeignKey(
+        "students.StudentTypeMaster",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="students",
+    )
+    religion = models.CharField(max_length=80, blank=True, default="")
+    subcategory = models.CharField(max_length=80, blank=True, default="")
+    guardian_qualification = models.CharField(max_length=120, blank=True, default="")
     fee_status = models.CharField(max_length=30, default="Paid")
     fee_dues_inr = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
     attendance_pct = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("95.00"))
@@ -88,6 +99,10 @@ class Student(TenantScopedModel, SoftDeleteMixin):
     class Meta:
         db_table = "students_student"
         ordering = ["admission_number"]
+        indexes = [
+            models.Index(fields=["school", "status", "current_grade_class", "current_section"], name="idx_stu_school_stat_cls"),
+            models.Index(fields=["school", "class_section_label"], name="idx_stu_school_cls_lbl"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["school", "admission_number"], name="uq_student_school_admno"
@@ -308,3 +323,186 @@ class StudentDossierFieldConfig(TenantScopedModel):
         constraints = [
             models.UniqueConstraint(fields=["school", "field_key"], name="uq_student_dossier_school_key")
         ]
+
+
+class StudentIdCardState(TenantScopedModel):
+    """Server-persisted ID card workflow stage per student (replaces localStorage + plaintext apiKey)."""
+
+    class Stage(models.TextChoices):
+        PENDING = "pending", "Pending"
+        VERIFIED = "verified", "Verified"
+        APPROVED = "approved", "Approved"
+        PRINTED = "printed", "Printed"
+
+    class Source(models.TextChoices):
+        INTERNAL = "internal", "Internal Roster"
+        ADARSH_CSV = "adarsh_csv", "CSV Import"
+
+    student = models.OneToOneField(
+        Student, on_delete=models.CASCADE, related_name="id_card_state"
+    )
+    stage = models.CharField(max_length=20, choices=Stage.choices, default=Stage.PENDING, db_index=True)
+    source = models.CharField(max_length=20, choices=Source.choices, default=Source.INTERNAL)
+    updated_by_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        db_table = "students_id_card_state"
+
+
+class StudentTypeMaster(TenantScopedModel):
+    """School-scoped Student Type master (e.g. Regular, Day Scholar, Boarder, RTE, Staff Ward)."""
+
+    code = models.CharField(max_length=40)
+    name = models.CharField(max_length=100)
+    description = models.CharField(max_length=255, blank=True, default="")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "students_type_master"
+        ordering = ["sort_order", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["school", "code"], name="uq_student_type_school_code")
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
+class StudentReferenceValue(TenantScopedModel):
+    """
+    School-scoped reference-value master for:
+    - Religion
+    - Subcategory
+    - Guardian Qualifications
+    - Guardian Occupations
+    """
+
+    class Category(models.TextChoices):
+        RELIGION = "religion", "Religion"
+        SUBCATEGORY = "subcategory", "Subcategory"
+        GUARDIAN_QUALIFICATION = "guardian_qualification", "Guardian Qualification"
+        GUARDIAN_OCCUPATION = "guardian_occupation", "Guardian Occupation"
+
+    category = models.CharField(max_length=32, choices=Category.choices, db_index=True)
+    code = models.CharField(max_length=40)
+    label = models.CharField(max_length=120)
+    description = models.CharField(max_length=255, blank=True, default="")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "students_reference_value"
+        ordering = ["category", "sort_order", "label"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "category", "code"],
+                name="uq_student_ref_school_cat_code",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.category}: {self.label}"
+
+
+class StudentGatePass(TenantScopedModel):
+    """Student early-exit / temporary gate pass with issue, exit, and return timestamps."""
+
+    class PassType(models.TextChoices):
+        EARLY_EXIT = "early_exit", "Early Exit"
+        TEMPORARY_LEAVE = "temporary_leave", "Temporary Leave"
+        MEDICAL = "medical", "Medical"
+        OFFICIAL_DUTY = "official_duty", "Official Duty"
+
+    class Status(models.TextChoices):
+        ISSUED = "issued", "Issued"
+        EXITED = "exited", "Exited"
+        RETURNED = "returned", "Returned"
+        CANCELLED = "cancelled", "Cancelled"
+
+    pass_number = models.CharField(max_length=40, db_index=True)
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="gate_passes")
+    pass_type = models.CharField(max_length=24, choices=PassType.choices, default=PassType.EARLY_EXIT)
+    reason = models.TextField(max_length=1000)
+    pickup_person_name = models.CharField(max_length=150)
+    pickup_relation = models.CharField(max_length=60, blank=True, default="")
+    pickup_phone = models.CharField(max_length=25, blank=True, default="")
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="issued_student_gate_passes",
+    )
+    issued_by_name = models.CharField(max_length=150, blank=True, default="")
+    issue_date = models.DateField(default=timezone.localdate, db_index=True)
+    expected_exit_at = models.DateTimeField(null=True, blank=True)
+    expected_return_at = models.DateTimeField(null=True, blank=True)
+    actual_exit_at = models.DateTimeField(null=True, blank=True)
+    actual_return_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ISSUED, db_index=True)
+    remarks = models.TextField(blank=True, default="", max_length=1000)
+
+    class Meta:
+        db_table = "students_gate_pass"
+        ordering = ["-issue_date", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["school", "pass_number"], name="uq_student_gate_pass_no")
+        ]
+
+    def __str__(self):
+        return f"{self.pass_number} - {self.student_id}"
+
+
+class StudentSuspensionRecord(TenantScopedModel):
+    """
+    Disciplinary suspension letter issuance linked to modules.certificates.IssuedCertificate.
+    Keeps modules/events untouched while providing a dedicated disciplinary workflow under /api/v1/students/.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        LIFTED = "lifted", "Lifted"
+        COMPLETED = "completed", "Completed"
+        REVOKED = "revoked", "Revoked"
+
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="suspension_records")
+    certificate = models.ForeignKey(
+        "certificates.IssuedCertificate",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="suspension_records",
+    )
+    serial_number = models.CharField(max_length=60, db_index=True)
+    reason = models.CharField(max_length=255)
+    incident_summary = models.TextField(blank=True, default="", max_length=2000)
+    incident_date = models.DateField(default=timezone.localdate)
+    effective_from = models.DateField(default=timezone.localdate)
+    effective_until = models.DateField(null=True, blank=True)
+    duration_days = models.PositiveSmallIntegerField(default=1)
+    conditions = models.TextField(blank=True, default="", max_length=1000)
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="issued_student_suspensions",
+    )
+    issued_by_name = models.CharField(max_length=150, blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE, db_index=True)
+    lifted_at = models.DateTimeField(null=True, blank=True)
+    lift_remarks = models.TextField(blank=True, default="", max_length=1000)
+    previous_student_status = models.CharField(max_length=20, blank=True, default="active")
+
+    class Meta:
+        db_table = "students_suspension_record"
+        ordering = ["-effective_from", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "serial_number"], name="uq_student_suspension_school_serial"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.serial_number} - {self.student_id}"

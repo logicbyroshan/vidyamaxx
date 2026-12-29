@@ -69,7 +69,7 @@ class BulkAttendanceEntrySerializer(serializers.Serializer):
     student_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     roll_number = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     status = serializers.ChoiceField(choices=StudentAttendanceRecord.Status.choices)
-    check_in_time = serializers.CharField(max_length=25, required=False, default="07:50 AM")
+    check_in_time = serializers.CharField(max_length=25, required=False, allow_blank=True, default="07:50 AM")
     remarks = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
 
@@ -293,6 +293,22 @@ class AttendanceRosterView(APIView):
         for leave_row in active_leaves_qs:
             active_leaves_by_adm.setdefault(leave_row.applicant_code, leave_row)
 
+        all_leaves_qs = (
+            LeaveApplication.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .filter(applicant_type=LeaveApplication.ApplicantType.STUDENT)
+        )
+        if not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_EXECUTIVE,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ):
+            scoped_adm_nos = list(roster.values_list("admission_number", flat=True))
+            all_leaves_qs = all_leaves_qs.filter(applicant_code__in=scoped_adm_nos)
+        all_leaves_qs = all_leaves_qs.order_by("-created_at")[:200]
+
         rec_ids = [rec.id for rec in recorded.values()]
         correction_meta: dict = {}
         if rec_ids:
@@ -348,6 +364,7 @@ class AttendanceRosterView(APIView):
             "classes": classes,
             "class_section": selected_class,
             "active_leaves": LeaveApplicationSerializer(active_leaves_qs, many=True).data,
+            "all_leaves": LeaveApplicationSerializer(all_leaves_qs, many=True).data,
             "submission": (
                 AttendanceSubmissionSerializer(submission_obj).data if submission_obj else None
             ),
@@ -732,6 +749,14 @@ class AttendanceBulkMarkView(APIView):
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
+        scoped = not request_has_role(
+            request,
+            UserType.SCHOOL_ADMIN,
+            UserType.PLATFORM_ADMIN,
+            UserType.PLATFORM_EXECUTIVE,
+        ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE)
+        if scoped and not attendance_students(request, "create").exists():
+            raise PermissionDenied("Attendance can only be marked for students in your assigned scope.")
         serializer = BulkAttendanceMarkSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data

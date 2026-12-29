@@ -112,9 +112,10 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/': { roles: ALL_ROLES },
   '/dashboard': { roles: ALL_ROLES },
   '/profile': { roles: ALL_ROLES },
+  '/help': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.TEACHER] },
   // Common school & teacher modules
   '/students': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
-  '/communication': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/communication': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/tasks': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
   '/complaints': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/surveys': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
@@ -134,11 +135,13 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/admissions': { roles: SCHOOL_ONLY },
   '/enquiries': { roles: SCHOOL_ONLY },
   '/finance': { roles: SCHOOL_ONLY },
-  '/transport': { roles: SCHOOL_ONLY },
   '/certificates': { roles: SCHOOL_ONLY },
   '/report-cards': { roles: SCHOOL_ONLY },
-  '/library': { roles: SCHOOL_ONLY },
-  '/hostel': { roles: SCHOOL_ONLY },
+  '/celebrations': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/ptm': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/lost-found': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/achievements': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/canteen': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/integrations': { roles: SCHOOL_ONLY },
   '/purchasing': { roles: SCHOOL_ONLY },
   '/operations': { roles: SCHOOL_ONLY },
@@ -146,12 +149,12 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   // School Admin & Executive admin/doc tools
   '/payroll': { roles: SCHOOL_ONLY },
   '/forms': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STUDENT, ROLES.PARENT] },
-  '/messages': { roles: [ROLES.SCHOOL_ADMIN, ROLES.STUDENT, ROLES.PARENT] },
   '/accounting': { roles: [ROLES.SCHOOL_ADMIN] },
   '/scheduler': { roles: [ROLES.SCHOOL_ADMIN] },
   '/alumni': { roles: [ROLES.SCHOOL_ADMIN] },
   '/id-cards': { roles: SCHOOL_ONLY },
-  '/statistics': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
+  '/school-profile': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
+  '/login': { roles: ALL_ROLES },
   // Platform Tier governance
   '/modules': { roles: PLATFORM_ONLY },
   '/license': { roles: PLATFORM_ONLY },
@@ -196,6 +199,11 @@ export const TEACHER_ASSIGNABLE_MODULES: AssignableTeacherModule[] = [
   { id: 'tasks', route: '/tasks', label: 'My Tasks', group: 'common' },
   { id: 'complaints', route: '/complaints', label: 'Complaints', group: 'common' },
   { id: 'surveys', route: '/surveys', label: 'Surveys', group: 'common' },
+  { id: 'celebrations', route: '/celebrations', label: 'Birthday Wishes', group: 'common' },
+  { id: 'ptm', route: '/ptm', label: 'PTM Scheduler', group: 'common' },
+  { id: 'lost-found', route: '/lost-found', label: 'Lost & Found', group: 'common' },
+  { id: 'achievements', route: '/achievements', label: 'Achievements', group: 'common' },
+  { id: 'canteen', route: '/canteen', label: 'Canteen Menu', group: 'common' },
   { id: 'reports', route: '/reports', label: 'Reports', group: 'common' },
 ];
 
@@ -302,10 +310,10 @@ export function canAccessRouteForRoles(
   roles: Role[],
   responsibilities: ResponsibilityLike[] = []
 ): boolean {
+  if (roles.length === 0) return false;
   const cleanPath = pathname === '/' ? '/' : `/${pathname.split('/').filter(Boolean)[0] ?? ''}`;
   const rule = ROUTE_ACCESS_RULES[cleanPath];
-  if (!rule) return true;
-  if (roles.length === 0) return false;
+  if (!rule) return false;
   if (roles.some((r) => rule.roles.includes(r))) return true;
 
   if (roles.includes(ROLES.TEACHER) && rule.staffDivisions && rule.staffDivisions.length > 0) {

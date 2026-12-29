@@ -18,18 +18,24 @@ class Question(serializers.Serializer):
 
 class FormSerializer(serializers.ModelSerializer):
     questions = Question(many=True, min_length=1, max_length=30)
-    audience = serializers.ChoiceField(choices=["PARENT", "STUDENT"])
-    submitted = serializers.BooleanField(read_only=True)
+    audience = serializers.ChoiceField(choices=["PARENT", "STUDENT", "TEACHER", "ALL"])
+    submitted = serializers.BooleanField(read_only=True, default=False)
+    responses_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = FamilyForm
-        fields = ["id", "title", "questions", "audience", "closed", "submitted"]
-        read_only_fields = ["id", "closed"]
+        fields = ["id", "title", "questions", "audience", "closed", "submitted", "responses_count", "created_at"]
+        read_only_fields = ["id", "closed", "created_at"]
 
     def validate_questions(self, value):
         if len({q["label"].casefold() for q in value}) != len(value):
             raise serializers.ValidationError("Questions must have different labels.")
         return value
+
+
+class FormUpdateSerializer(FormSerializer):
+    class Meta(FormSerializer.Meta):
+        read_only_fields = ["id", "created_at"]
 
 
 class Answers(serializers.Serializer):

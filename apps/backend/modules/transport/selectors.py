@@ -176,6 +176,7 @@ def family_live_tracking_payload(request):
                 "route_id": item.route_id,
                 "route_code": item.route.route_code,
                 "route_name": item.route.route_name,
+                "route_details": item.route.route_details if isinstance(item.route.route_details, dict) else {},
                 "trip_id": trip.pk,
                 "direction": trip.direction,
                 "vehicle_number": trip.vehicle_number,

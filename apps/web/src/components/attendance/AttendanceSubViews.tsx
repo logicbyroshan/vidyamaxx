@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { splitClassSection } from '@vidyafloww/utils';
 import {
   cn,
   VFBadge,
@@ -10,6 +11,7 @@ import {
   VFEmptyState,
   VFLoadingTable,
   VFPersonPhoto,
+  VFPieChart,
   VFSearchBar,
   VFSelect,
   VFStatCard,
@@ -49,9 +51,7 @@ import { useGlobalStore } from '../../stores/globalStore';
 export type AttendanceView =
   | 'overview'
   | 'students'
-  | 'staff'
   | 'student-leave'
-  | 'staff-leave'
   | 'reports'
   | 'notifications';
 
@@ -68,8 +68,6 @@ interface OverviewProps {
   presentCount: number;
   absentCount: number;
   leaveCount: number;
-  staffTotal: number;
-  pendingStaffLeaves: number;
   recentStudents?: OverviewStudentItem[];
   onNavigateView: (view: AttendanceView) => void;
   isAdminOrExec: boolean;
@@ -80,8 +78,6 @@ export function AttendanceOverviewView({
   presentCount,
   absentCount,
   leaveCount,
-  staffTotal,
-  pendingStaffLeaves,
   recentStudents = [],
   onNavigateView,
   isAdminOrExec,
@@ -92,8 +88,8 @@ export function AttendanceOverviewView({
   const pct = (val: number) => (totalMarked > 0 ? Math.round((val / totalMarked) * 100) : 0);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-3.5 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 shrink-0">
         <VFStatCard
           title={hi ? 'छात्र उपस्थिति दर' : 'Attendance Rate'}
           value={attendanceRate}
@@ -120,7 +116,7 @@ export function AttendanceOverviewView({
         />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 overflow-hidden">
         {/* Left: Live Today's Register Table */}
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
@@ -145,20 +141,24 @@ export function AttendanceOverviewView({
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell width="64px" align="center" sticky={false}>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky={false}>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{hi ? 'छात्र का नाम' : 'Student Name'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false} align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false} align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false} align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
-                {recentStudents.slice(0, 8).map((s) => (
+                {recentStudents.slice(0, 8).map((s) => {
+                  const cs = splitClassSection(s.className);
+                  return (
                   <VFTableRow key={s.id}>
                     <VFTableCell align="center">
                       <VFPersonPhoto name={s.name} size="sm" />
                     </VFTableCell>
                     <VFTableCell className="font-bold text-slate-950">{s.name}</VFTableCell>
-                    <VFTableCell align="center" className="text-xs text-slate-800">{s.className}</VFTableCell>
+                    <VFTableCell align="center" className="text-xs font-medium text-slate-800">{cs.className}</VFTableCell>
+                    <VFTableCell align="center" className="text-xs text-slate-700">{cs.section}</VFTableCell>
                     <VFTableCell align="center" className="font-mono text-xs text-slate-800">{s.rollNo}</VFTableCell>
                     <VFTableCell align="center">
                       <VFBadge
@@ -176,30 +176,37 @@ export function AttendanceOverviewView({
                       </VFBadge>
                     </VFTableCell>
                   </VFTableRow>
-                ))}
+                  );
+                })}
               </VFTableBody>
             </VFTable>
           )}
         </VFCard>
 
-        {/* Right: Daily Breakdown + Staff/Leave Summary + Quick Actions */}
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
-          <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-3 space-y-3 overflow-y-auto no-scrollbar">
-            <div className="h-3 w-full rounded-[3px] overflow-hidden bg-slate-200 border border-slate-400 flex">
-              {totalMarked > 0 && (
-                <>
-                  <div className="h-full bg-emerald-600" style={{ width: `${pct(presentCount)}%` }} />
-                  <div className="h-full bg-rose-600" style={{ width: `${pct(absentCount)}%` }} />
-                  <div className="h-full bg-indigo-600" style={{ width: `${pct(leaveCount)}%` }} />
-                </>
-              )}
-            </div>
-            <div className="divide-y divide-slate-200 text-xs">
-              {[
-                { label: hi ? 'उपस्थित' : 'Present', value: presentCount, color: 'bg-emerald-600', pct: pct(presentCount) },
-                { label: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: 'bg-rose-600', pct: pct(absentCount) },
-                { label: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: 'bg-indigo-600', pct: pct(leaveCount) },
-              ].map((row) => (
+        {/* Right: Daily Breakdown + Quick Actions */}
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-3.5 overflow-hidden">
+          <VFCard className="shrink-0" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-3">
+            <div className="flex items-center gap-3 w-full">
+              <div className="w-[104px] shrink-0">
+                <VFPieChart
+                  data={[
+                    { name: hi ? 'उपस्थित' : 'Present', value: presentCount, color: '#059669' },
+                    { name: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: '#e11d48' },
+                    { name: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: '#2563eb' },
+                  ]}
+                  height={104}
+                  innerRadius={30}
+                  outerRadius={46}
+                  centerValue={totalMarked}
+                  centerLabel={hi ? 'दर्ज' : 'Marked'}
+                />
+              </div>
+              <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
+                {[
+                  { label: hi ? 'उपस्थित' : 'Present', value: presentCount, color: 'bg-emerald-600', pct: pct(presentCount) },
+                  { label: hi ? 'अनुपस्थित' : 'Absent', value: absentCount, color: 'bg-rose-600', pct: pct(absentCount) },
+                  { label: hi ? 'अवकाश पर' : 'On Leave', value: leaveCount, color: 'bg-blue-600', pct: pct(leaveCount) },
+                ].map((row) => (
                 <div key={row.label} className="py-1.5 flex items-center justify-between">
                   <span className="flex items-center gap-2 font-semibold text-slate-800">
                     <span className={cn('h-2.5 w-2.5 rounded-[2px]', row.color)} />
@@ -211,41 +218,26 @@ export function AttendanceOverviewView({
                 </div>
               ))}
             </div>
-          </VFCard>
-
-          <VFCard className="shrink-0" title={hi ? 'स्टाफ एवं अवकाश स्थिति' : 'Leave & Staff Pulse'} bodyClassName="p-3 divide-y divide-slate-200 text-xs">
-            <div className="py-1.5 flex items-center justify-between">
-              <span className="font-semibold text-slate-700">{hi ? 'कुल स्टाफ' : 'Total Staff'}</span>
-              <span className="font-mono font-black text-slate-950">{staffTotal}</span>
-            </div>
-            <div className="py-1.5 flex items-center justify-between">
-              <span className="font-semibold text-slate-700">{hi ? 'लंबित स्टाफ अवकाश' : 'Pending Staff Leaves'}</span>
-              <VFBadge variant={pendingStaffLeaves > 0 ? 'warning' : 'success'}>{pendingStaffLeaves}</VFBadge>
             </div>
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 grid grid-cols-2 gap-1.5">
+          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-3 grid grid-cols-2 gap-2">
             <VFButton size="sm" className="w-full justify-between" onClick={() => onNavigateView('students')}>
-              <span>{hi ? 'छात्र रजिस्टर' : 'Students'}</span>
+              <span>{hi ? 'छात्र रजिस्टर' : 'Register'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('staff')}>
-              <span>{hi ? 'स्टाफ उपस्थिति' : 'Staff'}</span>
-              <Users className="h-3.5 w-3.5" />
+            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('student-leave')}>
+              <span>{hi ? 'छात्र अवकाश' : 'Student Leave'}</span>
+              <CalendarOff className="h-3.5 w-3.5" />
             </VFButton>
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('notifications')}>
               <span>{hi ? 'अभिभावक अलर्ट' : 'Parent Alerts'}</span>
               <Bell className="h-3.5 w-3.5" />
             </VFButton>
-            {isAdminOrExec ? (
+            {isAdminOrExec && (
               <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('reports')}>
                 <span>{hi ? 'रिपोर्ट' : 'Reports'}</span>
                 <FileSpreadsheet className="h-3.5 w-3.5" />
-              </VFButton>
-            ) : (
-              <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('student-leave')}>
-                <span>{hi ? 'अवकाश' : 'Leave'}</span>
-                <CalendarOff className="h-3.5 w-3.5" />
               </VFButton>
             )}
           </VFCard>
@@ -723,13 +715,17 @@ export function ParentNotificationsView({
                   />
                 </VFTableHeaderCell>
                 <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'छात्र का नाम' : 'Student Name'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
               </VFTableRow>
             </VFTableHead>
             <VFTableBody>
-              {absentStudents.map((s) => (
+              {absentStudents.map((s) => {
+                const cs = splitClassSection(s.className);
+                return (
                 <VFTableRow key={s.id}>
                   <VFTableCell align="center">
                     <input
@@ -742,16 +738,16 @@ export function ParentNotificationsView({
                   <VFTableCell align="center">
                     <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
                   </VFTableCell>
-                  <VFTableCell>
-                    <p className="text-xs font-bold text-slate-950">{s.name}</p>
-                    <p className="text-[11px] font-mono text-slate-600">Roll #{s.rollNo}</p>
-                  </VFTableCell>
-                  <VFTableCell className="text-xs text-slate-800">{s.className}</VFTableCell>
+                  <VFTableCell className="text-xs font-bold text-slate-950">{s.name}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs font-mono text-slate-700">{s.rollNo || '—'}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs font-medium text-slate-800">{cs.className}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs text-slate-700">{cs.section}</VFTableCell>
                   <VFTableCell align="center">
                     <VFBadge variant="danger">{s.status}</VFBadge>
                   </VFTableCell>
                 </VFTableRow>
-              ))}
+                );
+              })}
             </VFTableBody>
           </VFTable>
         )}
@@ -779,7 +775,7 @@ export function ParentNotificationsView({
                 className={cn(
                   'h-8 px-2 rounded-[4px] border text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors',
                   channel === id
-                    ? 'bg-secondary border-cyan-950/70 text-white'
+                    ? 'bg-primary border-orange-800/70 text-white'
                     : 'bg-slate-100 border-slate-400 text-slate-900 hover:bg-slate-200'
                 )}
               >
@@ -797,7 +793,7 @@ export function ParentNotificationsView({
           onChange={(e) => setMessage(e.target.value)}
         />
 
-        <div className="p-2.5 rounded-[4px] border border-cyan-300 bg-cyan-50/70 text-[11px] text-cyan-950 leading-relaxed">
+        <div className="p-2.5 rounded-[4px] border border-orange-300 bg-orange-50/70 text-[11px] text-orange-950 leading-relaxed">
           {hi
             ? 'सहमति-आधारित डिलीवरी: सूचना केवल उन्हीं लिंक अभिभावकों को भेजी जाती है जिन्होंने चुने गए चैनल के लिए सहमति (opt-in) दी है।'
             : 'Consent-gated dispatch: Alerts are delivered only to linked guardians who have opted in for the selected channel. Blocked counts are shown in the summary.'}

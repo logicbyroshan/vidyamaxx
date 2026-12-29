@@ -141,7 +141,7 @@ export default function Scheduler() {
   const scope = [membership?.id, membership?.school_id, branch].join('/');
 
   useEffect(() => {
-    document.title = (hi ? 'स्वचालित समय सारणी' : 'Auto Timetable') + ' – VidyaFloww';
+    document.title = (hi ? 'स्वचालित समय सारणी' : 'Auto Timetable') + ' – AdarshFlow';
   }, [hi]);
 
   if (!effectiveRoles.includes(ROLES.SCHOOL_ADMIN)) {
@@ -241,6 +241,7 @@ function Planner({ scope }: { scope: string }) {
         await Promise.all([
           metaQuery.refetch(),
           queryClient.invalidateQueries({ queryKey: ['timetable'] }),
+          queryClient.invalidateQueries({ queryKey: ['tt-all-entries'] }),
         ]);
       }
     },

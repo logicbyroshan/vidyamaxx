@@ -34,3 +34,36 @@ class ThreadMessage(TenantScopedModel):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class MessageTemplate(TenantScopedModel):
+    """Reusable school-scoped group/message template with placeholder tokens."""
+
+    class Channel(models.TextChoices):
+        IN_APP = "in_app", "In-App"
+        WHATSAPP = "whatsapp", "WhatsApp"
+        SMS = "sms", "SMS"
+        EMAIL = "email", "Email"
+
+    code = models.CharField(max_length=50, db_index=True)
+    name = models.CharField(max_length=150)
+    category = models.CharField(max_length=50, default="General", db_index=True)
+    channel = models.CharField(max_length=30, choices=Channel.choices, default=Channel.IN_APP)
+    audience_group = models.CharField(max_length=60, default="All")
+    subject = models.CharField(max_length=200, blank=True, default="")
+    body = models.TextField(max_length=3000)
+    placeholders_json = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "communication_message_template"
+        ordering = ["category", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "code"],
+                name="uq_comm_msg_template_school_code",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.channel})"

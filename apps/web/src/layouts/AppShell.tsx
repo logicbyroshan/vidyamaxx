@@ -1,23 +1,36 @@
-import { useSchoolDisabledModules } from '../lib/schoolModules';
+import { schoolModuleSettingsPath, useSchoolDisabledModules } from '../lib/schoolModules';
 import * as React from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { portalRedirect, preservePortalView } from './portalRouting';
 import { isMergedModulePath, mergedModuleForView, MERGED_MODULE_VIEWS } from '../lib/mergedModuleViews';
+import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
 import { Header } from './Header';
 import { CommandPalette } from './CommandPalette';
 import { GlobalActionModalHost } from './GlobalActionModalHost';
-import { ToastContainer } from './ToastContainer';
+import { ToastContainer, showToast } from './ToastContainer';
 
-const mergedViews = {
-  '/id-cards': React.lazy(() => import('../pages/IdCards')),
-  '/leave': React.lazy(() => import('../pages/Leave')),
-  '/payroll': React.lazy(() => import('../pages/Payroll')),
-  '/calendar': React.lazy(() => import('../pages/Calendar')),
-  '/academics': React.lazy(() => import('../routes/academics')),
-  '/scheduler': React.lazy(() => import('../pages/Scheduler')),
-  '/report-cards': React.lazy(() => import('../pages/ReportCards')),
+import IdCardsPage from '../pages/IdCards';
+import AdmissionsPage from '../pages/Admissions';
+import LeavePage from '../pages/Leave';
+import PayrollPage from '../pages/Payroll';
+import CalendarPage from '../pages/Calendar';
+import AcademicsRoutePage from '../routes/academics';
+import SchedulerPage from '../pages/Scheduler';
+import ReportCardsPage from '../pages/ReportCards';
+
+const EnquiriesMergedPage = () => <AdmissionsPage mode="enquiries" />;
+
+const mergedViews: Record<string, React.ComponentType> = {
+  '/id-cards': IdCardsPage,
+  '/enquiries': EnquiriesMergedPage,
+  '/leave': LeavePage,
+  '/payroll': PayrollPage,
+  '/calendar': CalendarPage,
+  '/academics': AcademicsRoutePage,
+  '/scheduler': SchedulerPage,
+  '/report-cards': ReportCardsPage,
 };
 import {
   useGlobalStore,
@@ -28,19 +41,20 @@ import {
   type Notification,
 } from '../stores/globalStore';
 import {
+  ApiError,
   apiClient,
   getAuthToken,
+  isSupportSessionActive,
   registerAuthFailureHandler,
   refreshAccessToken,
 } from '@vidyafloww/api';
+import { endSupportSession } from '../lib/supportSession';
 import {
   API_ENDPOINTS,
-  ROLES,
-  canAccessRouteForRoles,
   formatEffectiveRoleLabels,
   getUserTierLabel,
 } from '@vidyafloww/constants';
-import { VFPage, VFLoadingAppShell, VFLoadingPage } from '@vidyafloww/ui';
+import { VFButton, VFPage } from '@vidyafloww/ui';
 import { Monitor, Smartphone, Laptop, ArrowRight, ShieldAlert } from 'lucide-react';
 
 function SmallScreenBlocker() {
@@ -76,7 +90,7 @@ function SmallScreenBlocker() {
           Desktop Required
         </h1>
         <p className="text-base text-muted-foreground mt-3 leading-relaxed">
-          VidyaFloww Command Portal is built exclusively for desktop screens. Your current viewport is too narrow to display it correctly.
+          AdarshFlow Command Portal is built exclusively for desktop screens. Your current viewport is too narrow to display it correctly.
         </p>
 
         <div className="mt-8 w-full bg-card border border-border/70 rounded-[4px] overflow-hidden">
@@ -142,21 +156,18 @@ const ROUTE_PAGE_NAMES: Record<string, string> = {
   '/accounting': 'Accounting',
   '/payroll': 'Payroll',
   '/purchasing': 'Purchasing & Inventory',
-  '/transport': 'Transport',
-  '/library': 'Library',
-  '/hostel': 'Hostel',
   '/operations': 'Campus Operations',
   '/integrations': 'Integrations',
   '/communication': 'Communication',
-  '/messages': 'Messages',
   '/leave': 'Leave Management',
   '/tasks': 'My Tasks',
-  '/statistics': 'Statistics',
   '/complaints': 'Complaints & Helpdesk',
   '/surveys': 'Surveys',
   '/reports': 'Reports',
   '/modules': 'Module Control',
   '/settings': 'Settings',
+  '/school-profile': 'School Profile',
+  '/help': 'Help & Support',
   '/security': 'Security & Permissions',
   '/audit': 'Audit Trail',
   '/shortcuts': 'Quick Shortcuts',
@@ -174,6 +185,7 @@ export function AppShell() {
     memberships,
     responsibilities,
     teacherModules,
+    supportSession,
     setAuthStatus,
     setAuthSession,
     clearAuthSession,
@@ -187,6 +199,7 @@ export function AppShell() {
   } = useGlobalStore();
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = React.useState(false);
+  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = React.useState<number>(5);
   const mainRef = React.useRef<HTMLElement | null>(null);
   const hasHydratedTenantRef = React.useRef(false);
   const [viewportWidth, setViewportWidth] = React.useState(() =>
@@ -194,10 +207,40 @@ export function AppShell() {
   );
 
   const isFullScreenPage = location.pathname === '/login';
+  const [sessionCheckFailed, setSessionCheckFailed] = React.useState(false);
+  const [sessionCheckAttempt, retrySessionCheck] = React.useReducer((attempt: number) => attempt + 1, 0);
+
+  const [isEndingSupport, setIsEndingSupport] = React.useState(false);
+
+  const handleEndSupportSession = React.useCallback(async () => {
+    setIsEndingSupport(true);
+    try {
+      const outcome = await endSupportSession(true);
+      if (outcome === 'restored') {
+        showToast({ title: 'Support session ended. Returned to your account.', type: 'info' });
+        navigate({ to: '/help' as never, search: { view: 'access' } as never });
+      } else {
+        navigate({ to: '/login' });
+      }
+    } finally {
+      setIsEndingSupport(false);
+    }
+  }, [navigate]);
 
   // Register global 401 failure handler
   React.useEffect(() => {
     registerAuthFailureHandler(() => {
+      if (isSupportSessionActive()) {
+        void endSupportSession(false).then((outcome) => {
+          if (outcome === 'restored') {
+            showToast({ title: 'Support session ended or was revoked. Returned to your account.', type: 'warning' });
+            navigate({ to: '/help' as never, search: { view: 'access' } as never });
+          } else if (window.location.pathname !== '/login') {
+            navigate({ to: '/login' });
+          }
+        });
+        return;
+      }
       clearAuthSession();
       if (window.location.pathname !== '/login') {
         navigate({ to: '/login' });
@@ -212,11 +255,12 @@ export function AppShell() {
       hasHydratedTenantRef.current = false;
       return;
     }
-    const alreadyHasToken = authStatus === 'authenticated' && Boolean(getAuthToken());
+    const alreadyHasToken = useGlobalStore.getState().authStatus === 'authenticated' && Boolean(getAuthToken());
     if (alreadyHasToken && hasHydratedTenantRef.current) return;
 
     let cancelled = false;
     async function bootstrapSession() {
+      setSessionCheckFailed(false);
       if (!alreadyHasToken) {
         setAuthStatus('checking');
       }
@@ -239,6 +283,9 @@ export function AppShell() {
 
         const me = meRes.data;
         const activeMem = me.active_membership ?? me.memberships?.[0] ?? null;
+        if (typeof me.security_policy?.session_timeout_minutes === 'number') {
+          setSessionTimeoutMinutes(me.security_policy.session_timeout_minutes);
+        }
         setAuthSession({
           user: me.user,
           activeMembership: activeMem,
@@ -248,13 +295,27 @@ export function AppShell() {
           classScope: me.class_scope ?? null,
         });
 
-        // Hydrate school branding, branches, academic sessions, and notifications in parallel
-        const [schoolRes, branchesRes, sessionsRes, notifsRes] = await Promise.allSettled([
+        const hasSchoolContext = Boolean(activeMem?.school_id || me.user?.active_school_id);
+        if (!hasSchoolContext) {
+          hasHydratedTenantRef.current = true;
+          return;
+        }
+
+        // Hydrate school branding, branches, module entitlements, and notifications in parallel;
+        // fetch academic sessions only when `academics` is enabled to prevent restricted-plan 403 noise.
+        const [schoolRes, branchesRes, moduleSettingsRes, notifsRes] = await Promise.allSettled([
           apiClient.get(API_ENDPOINTS.SCHOOLS.CURRENT),
           apiClient.get(API_ENDPOINTS.SCHOOLS.BRANCHES),
-          apiClient.get(API_ENDPOINTS.ACADEMICS.SESSIONS),
+          apiClient.get<{ disabled?: string[] }>(schoolModuleSettingsPath),
           apiClient.get(API_ENDPOINTS.NOTIFICATIONS.LIST),
         ]);
+        const disabledList =
+          moduleSettingsRes.status === 'fulfilled' && Array.isArray(moduleSettingsRes.value.data?.disabled)
+            ? moduleSettingsRes.value.data.disabled
+            : [];
+        const sessionsRes = !disabledList.includes('academics')
+          ? await Promise.allSettled([apiClient.get(API_ENDPOINTS.ACADEMICS.SESSIONS)]).then((r) => r[0])
+          : ({ status: 'rejected', reason: 'academics module disabled' } as const);
 
         if (cancelled) return;
 
@@ -266,10 +327,14 @@ export function AppShell() {
               name: sc.name,
               shortCode: sc.short_code || schoolProfile.shortCode,
               tagline: sc.tagline || schoolProfile.tagline,
-              affiliation: sc.affiliation_number
-                ? `${sc.board_affiliation || 'CBSE'} Affiliation #${sc.affiliation_number}`
-                : schoolProfile.affiliation,
+              boardAffiliation: sc.board_affiliation || 'CBSE',
+              affiliation: sc.affiliation_number ? String(sc.affiliation_number) : '',
+              udiseCode: sc.udise_code ? String(sc.udise_code) : '',
+              boardSchoolCode: sc.board_school_code ? String(sc.board_school_code) : '',
+              mediumOfInstruction: sc.medium_of_instruction ? String(sc.medium_of_instruction) : 'English',
               city: sc.city || schoolProfile.city,
+              state: sc.state ? String(sc.state) : '',
+              pincode: sc.pincode ? String(sc.pincode) : '',
               establishedYear: sc.established_year,
               academicLevel: sc.academic_level,
               principalName: sc.principal_name,
@@ -311,10 +376,14 @@ export function AppShell() {
           }
         }
         hasHydratedTenantRef.current = true;
-      } catch {
+      } catch (error) {
         if (!cancelled) {
-          clearAuthSession();
-          navigate({ to: '/login' });
+          if (error instanceof ApiError && error.status === 401) {
+            clearAuthSession();
+            navigate({ to: '/login' });
+          } else {
+            setSessionCheckFailed(true);
+          }
         }
       }
     }
@@ -325,7 +394,7 @@ export function AppShell() {
     };
   }, [
     isFullScreenPage,
-    authStatus,
+    sessionCheckAttempt,
     setAuthStatus,
     setAuthSession,
     clearAuthSession,
@@ -336,11 +405,76 @@ export function AppShell() {
     navigate,
   ]);
 
+  // Enforce 5-minute default idle auto-logout (respects school SecurityPolicy.session_timeout_minutes)
+  React.useEffect(() => {
+    if (isFullScreenPage || authStatus !== 'authenticated') return;
+    const effectiveMinutes = Math.max(5, sessionTimeoutMinutes);
+    const timeoutMs = effectiveMinutes * 60 * 1000;
+    const warnMs = Math.max(60_000, timeoutMs - 60_000);
+    let warnTimer: number | null = null;
+    let logoutTimer: number | null = null;
+    let lastResetAt = 0;
+
+    const scheduleTimers = () => {
+      if (warnTimer) window.clearTimeout(warnTimer);
+      if (logoutTimer) window.clearTimeout(logoutTimer);
+      warnTimer = window.setTimeout(() => {
+        showToast({
+          type: 'warning',
+          title: language === 'hi' ? 'सत्र जल्द समाप्त होगा' : 'Session expiring in 1 minute',
+          description:
+            language === 'hi'
+              ? 'लॉग इन रहने के लिए माउस हिलाएं या कोई कुंजी दबाएं।'
+              : 'You have been inactive. Move your mouse or press a key to stay signed in.',
+          duration: 8000,
+        });
+      }, warnMs);
+      logoutTimer = window.setTimeout(() => {
+        void apiClient.post(API_ENDPOINTS.AUTH.LOGOUT).catch(() => {});
+        clearAuthSession();
+        showToast({
+          type: 'info',
+          title: language === 'hi' ? 'स्वतः लॉग आउट' : 'Signed out due to inactivity',
+          description:
+            language === 'hi'
+              ? `${effectiveMinutes} मिनट निष्क्रिय रहने के कारण सुरक्षा हेतु लॉग आउट किया गया।`
+              : `Logged out automatically after ${effectiveMinutes} minutes of inactivity.`,
+          duration: 6000,
+        });
+        navigate({ to: '/login' });
+      }, timeoutMs);
+    };
+
+    const handleActivity = () => {
+      const now = Date.now();
+      if (now - lastResetAt < 1000) return;
+      lastResetAt = now;
+      scheduleTimers();
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      'mousemove',
+      'mousedown',
+      'keydown',
+      'click',
+      'scroll',
+      'touchstart',
+    ];
+    events.forEach((ev) => window.addEventListener(ev, handleActivity, { passive: true }));
+    lastResetAt = Date.now();
+    scheduleTimers();
+    return () => {
+      if (warnTimer) window.clearTimeout(warnTimer);
+      if (logoutTimer) window.clearTimeout(logoutTimer);
+      events.forEach((ev) => window.removeEventListener(ev, handleActivity));
+    };
+  }, [isFullScreenPage, authStatus, sessionTimeoutMinutes, clearAuthSession, navigate, language]);
+
   // Dynamic Browser Tab Title
   React.useEffect(() => {
     const pageName = ROUTE_PAGE_NAMES[location.pathname] || 'Dashboard';
-    const schoolName = schoolProfile?.name || 'VidyaFloww International Academy';
-    document.title = `VidyaFloww@${schoolName} - ${pageName}`;
+    const schoolName = schoolProfile?.name || 'AdarshFlow International Academy';
+    document.title = `AdarshFlow@${schoolName} - ${pageName}`;
   }, [location.pathname, schoolProfile?.name]);
 
   // Scroll to top on route change
@@ -375,7 +509,7 @@ export function AppShell() {
       sessionStorage.removeItem('vidyafloww_just_logged_in');
       const timer = setTimeout(() => {
         addNotification({
-          title: 'Welcome to VidyaFloww',
+          title: 'Welcome to AdarshFlow',
           description: 'Your authenticated enterprise school workspace is connected.',
           type: 'success',
         });
@@ -392,18 +526,23 @@ export function AppShell() {
   );
   const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || currentUser?.active_school_id || 'platform');
   React.useEffect(() => {
+    const isEndUserRole =
+      effectiveRoles.length > 0 &&
+      effectiveRoles.every((r) => r === 'STUDENT' || r === 'PARENT');
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (isEndUserRole) return;
         e.preventDefault();
         setIsCommandPaletteOpen(true);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [effectiveRoles]);
 
   const legacyRoute = isMergedModulePath(location.pathname) ? MERGED_MODULE_VIEWS[location.pathname] : null;
-  const selectedModule = mergedModuleForView(location.pathname, new URLSearchParams(location.searchStr).get('view'));
+  const viewParam = new URLSearchParams(location.searchStr).get('view');
+  const selectedModule = mergedModuleForView(location.pathname, viewParam);
   const MergedView = selectedModule ? mergedViews[selectedModule] : undefined;
   const redirectOrigin = !legacyRoute && (isFullScreenPage || authStatus === 'authenticated')
     ? portalRedirect(import.meta.env.VITE_API_URL, window.location.origin, isFullScreenPage, activeUserType, location.pathname)
@@ -429,26 +568,36 @@ export function AppShell() {
   }
 
   if (authStatus !== 'authenticated') {
-    return <VFLoadingAppShell />;
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
+        {sessionCheckFailed ? (
+          <>
+            <p role="alert" className="text-sm text-muted-foreground">
+              {language === 'hi' ? 'सत्र की पुष्टि नहीं हो सकी।' : 'Could not verify your session.'}
+            </p>
+            <VFButton size="sm" onClick={retrySessionCheck}>
+              {language === 'hi' ? 'फिर से कोशिश करें' : 'Try again'}
+            </VFButton>
+          </>
+        ) : (
+          <p role="status" className="text-sm text-muted-foreground">
+            {language === 'hi' ? 'सत्र की पुष्टि हो रही है…' : 'Checking your session…'}
+          </p>
+        )}
+      </div>
+    );
   }
 
-  const permissionPath = selectedModule ?? location.pathname;
-  const routeSegment = permissionPath.split('/').filter(Boolean)[0] ?? 'dashboard';
-  const applyTeacherModuleFilter =
-    effectiveRoles.includes(ROLES.TEACHER) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
-    teacherModules !== null;
-  const teacherModuleAllowed =
-    !applyTeacherModuleFilter ||
-    location.pathname === '/' ||
-    location.pathname === '/dashboard' ||
-    location.pathname === '/profile' ||
-    teacherModules.includes(routeSegment);
-  const hasRouteAccess =
-    !disabledModules.includes(routeSegment) &&
-    teacherModuleAllowed &&
-    canAccessRouteForRoles(permissionPath, effectiveRoles, responsibilities);
+  const hasRouteAccess = isWorkspaceTargetAllowed(
+    location.pathname,
+    {
+      effectiveRoles,
+      responsibilities,
+      disabledModules,
+      teacherModules,
+    },
+    { view: viewParam }
+  );
 
   return (
     <div className="w-full bg-background min-h-screen">
@@ -456,6 +605,38 @@ export function AppShell() {
         <VFPage className="flex-row h-screen overflow-hidden w-full bg-background">
           <Sidebar />
           <div className="flex-1 flex flex-col h-full overflow-hidden relative transition-all duration-300 ease-in-out min-w-0 bg-background">
+            {supportSession && (
+              <div
+                role="alert"
+                className="shrink-0 flex items-center justify-between gap-3 bg-amber-950 text-amber-50 px-4 py-2 border-b border-amber-700 text-xs"
+              >
+                <div className="flex items-center gap-2 min-w-0 truncate">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
+                  <span className="font-bold">
+                    {language === 'hi' ? 'सपोर्ट सत्र सक्रिय:' : 'Support session active:'}
+                  </span>
+                  <span className="truncate">
+                    {supportSession.targetName} ({supportSession.targetErpId})
+                  </span>
+                  <span className="text-amber-300 shrink-0 font-mono">
+                    · {language === 'hi' ? 'समाप्त:' : 'Ends'}{' '}
+                    {new Date(supportSession.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                  <span className="text-amber-300 hidden md:inline shrink-0">
+                    · {language === 'hi' ? 'सभी कार्य लॉग किए जा रहे हैं' : 'All actions are logged'}
+                  </span>
+                </div>
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  isLoading={isEndingSupport}
+                  onClick={() => void handleEndSupportSession()}
+                  className="h-7 px-3 text-xs border-amber-400/60 bg-amber-900/60 text-amber-50 hover:bg-amber-800 hover:text-white shrink-0"
+                >
+                  {language === 'hi' ? 'सत्र समाप्त करें' : 'End session'}
+                </VFButton>
+              </div>
+            )}
             <Header
               onSearchClick={() => setIsCommandPaletteOpen(true)}
             />
@@ -492,9 +673,7 @@ export function AppShell() {
                     {legacyRoute ? (
                       <Navigate to={legacyRoute.route} search={{ view: legacyRoute.view } as never} replace />
                     ) : MergedView ? (
-                      <React.Suspense fallback={<VFLoadingPage />}>
-                        <MergedView />
-                      </React.Suspense>
+                      <MergedView />
                     ) : <Outlet />}
                   </motion.div>
                 </AnimatePresence>

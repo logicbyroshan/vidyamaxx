@@ -83,6 +83,7 @@ def _serialize_membership(m: Membership) -> dict:
 
 
 class LoginView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [AuthAnonThrottle]
     serializer_class = LoginSerializer
@@ -107,6 +108,8 @@ class LoginView(APIView):
             "user": {
                 "id": str(user.id),
                 "full_name": user.full_name,
+                "erp_id": user.erp_id,
+                "username": user.username,
                 "email": user.email,
                 "phone": user.phone,
                 "is_verified": user.is_verified,
@@ -235,7 +238,7 @@ class UsernameLookupView(APIView):
                 "success": True,
                 "matched_user": {
                     "name": user.full_name,
-                    "username": user.email or user.phone,
+                    "username": user.username,
                     "user_type": membership.user_type if membership else None,
                     "institution": membership.school.name if membership and membership.school else None,
                 },
@@ -245,6 +248,7 @@ class UsernameLookupView(APIView):
 
 
 class RefreshTokenView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [AuthAnonThrottle]
     serializer_class = RefreshTokenSerializer
@@ -366,12 +370,29 @@ class MeView(APIView):
                     }
                 )
 
+        sec_policy_summary = {"session_timeout_minutes": 5, "two_factor_enforced": False}
+        if membership and membership.school_id:
+            from core.permissions.models import SecurityPolicy
+
+            pol = (
+                SecurityPolicy.objects.filter(school_id=membership.school_id)
+                .only("session_timeout_minutes", "two_factor_enforced")
+                .first()
+            )
+            if pol:
+                sec_policy_summary = {
+                    "session_timeout_minutes": pol.session_timeout_minutes,
+                    "two_factor_enforced": pol.two_factor_enforced,
+                }
+
         return Response(
             {
                 "success": True,
                 "user": {
                     "id": str(request.user.id),
                     "full_name": request.user.full_name,
+                    "erp_id": request.user.erp_id,
+                    "username": request.user.username,
                     "hindi_name": request.user.hindi_name,
                     "email": request.user.email,
                     "phone": request.user.phone,
@@ -382,12 +403,16 @@ class MeView(APIView):
                 "responsibilities": responsibilities,
                 "teacher_modules": teacher_modules,
                 "class_scope": class_scope,
+                "security_policy": sec_policy_summary,
             },
             status=status.HTTP_200_OK,
         )
 
     def patch(self, request):
-        """Update per-membership UI preferences (dashboard KPI order, shortcuts, language)."""
+        """Update per-membership UI preferences and/or own basic profile fields."""
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from django.db import transaction
+
         membership = resolve_user_tenant_context(request, require_school=False)
         if not membership:
             raise VidyaFlowError(
@@ -395,10 +420,114 @@ class MeView(APIView):
                 code="MEMBERSHIP_NOT_FOUND",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
-        serializer = MePreferencesSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        prefs = dict(membership.preferences_json or {})
-        prefs.update(serializer.validated_data["preferences"])
-        membership.preferences_json = prefs
-        membership.save(update_fields=["preferences_json", "updated_at"])
-        return Response({"success": True, "preferences": membership.preferences_json})
+
+        with transaction.atomic():
+            user_fields_updated = []
+            if "full_name" in request.data:
+                val = str(request.data.get("full_name") or "").strip()
+                if not val or len(val) > 150:
+                    raise VidyaFlowError(message="Full name must be between 1 and 150 characters.", code="VALIDATION_ERROR")
+                request.user.full_name = val
+                user_fields_updated.append("full_name")
+            if "hindi_name" in request.data:
+                request.user.hindi_name = str(request.data.get("hindi_name") or "").strip()[:150]
+                user_fields_updated.append("hindi_name")
+            if "phone" in request.data:
+                raw_phone = str(request.data.get("phone") or "").strip()[:25]
+                if raw_phone:
+                    try:
+                        normalized = normalize_indian_phone(raw_phone)
+                    except DjangoValidationError:
+                        normalized = raw_phone
+                    if User.objects.filter(phone=normalized).exclude(id=request.user.id).exists():
+                        raise VidyaFlowError(
+                            message="This phone number is already registered to another account.",
+                            code="PHONE_ALREADY_IN_USE",
+                            status_code=status.HTTP_409_CONFLICT,
+                        )
+                    request.user.phone = normalized
+                else:
+                    request.user.phone = None
+                user_fields_updated.append("phone")
+            if user_fields_updated:
+                request.user.save(update_fields=user_fields_updated + ["updated_at"])
+
+            if "preferences" in request.data:
+                serializer = MePreferencesSerializer(data=request.data)
+                serializer.is_valid(raise_exception=True)
+                prefs = dict(membership.preferences_json or {})
+                prefs.update(serializer.validated_data["preferences"])
+                membership.preferences_json = prefs
+                membership.save(update_fields=["preferences_json", "updated_at"])
+
+        return Response(
+            {
+                "success": True,
+                "preferences": membership.preferences_json,
+                "user": {
+                    "id": str(request.user.id),
+                    "full_name": request.user.full_name,
+                    "hindi_name": request.user.hindi_name,
+                    "email": request.user.email,
+                    "phone": request.user.phone,
+                    "is_verified": request.user.is_verified,
+                },
+            }
+        )
+
+
+class ChangePasswordView(APIView):
+    """Self-service password change for any authenticated user."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from django.db import transaction
+        from core.sessions.models import DeviceSession
+        from platform_services.audit.services import record_audit_event
+
+        current_password = str(request.data.get("current_password") or "")
+        new_password = str(request.data.get("new_password") or "")
+        if not current_password or not new_password:
+            raise VidyaFlowError(
+                message="Both current password and new password are required.",
+                code="VALIDATION_ERROR",
+            )
+        if not request.user.check_password(current_password):
+            raise VidyaFlowError(
+                message="Current password is incorrect.",
+                code="INVALID_CREDENTIALS",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            validate_password(new_password, user=request.user)
+        except DjangoValidationError as exc:
+            raise VidyaFlowError(message=" ".join(exc.messages), code="WEAK_PASSWORD")
+
+        current_session_id = (
+            request.auth.get("session_id")
+            if request.auth is not None and hasattr(request.auth, "get")
+            else None
+        )
+        now = timezone.now()
+        with transaction.atomic():
+            request.user.set_password(new_password)
+            request.user.password_changed_at = now
+            request.user.save(update_fields=["password", "password_changed_at", "updated_at"])
+            sessions_qs = DeviceSession.objects.filter(user=request.user, revoked_at__isnull=True)
+            if current_session_id:
+                sessions_qs = sessions_qs.exclude(id=current_session_id)
+            sessions_qs.update(revoked_at=now, revoke_reason="password_changed")
+            record_audit_event(
+                actor_user_id=request.user.id,
+                actor_name=request.user.full_name,
+                actor_role_label="User",
+                category="Security",
+                action="PASSWORD_CHANGED",
+                target_type="User",
+                target_id=str(request.user.id),
+                ip_address=get_client_ip(request),
+            )
+        return Response({"success": True, "message": "Password updated successfully."})

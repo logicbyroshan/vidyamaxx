@@ -1,11 +1,19 @@
 import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
 import { StaffOverviewView } from '../components/staff/StaffOverviewView';
+import { StaffMastersView } from '../components/staff/StaffMastersView';
+import { StaffAttendancePunchView } from '../components/staff/StaffAttendancePunchView';
+import {
+  StaffDepartmentsView,
+  StaffSubjectsAndClassTeacherView,
+  type DepartmentRecord,
+} from '../components/staff/StaffDepartmentsAndSubjectsView';
+import LeavePage from '../pages/Leave';
 import {
   StaffReportsView,
   StaffRoleAccessView,
 } from '../components/staff/StaffSubViews';
-import JSZip from 'jszip';
 import {
   VFPageContainer,
   VFDataTable,
@@ -35,8 +43,10 @@ import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { escapeCsvCell } from '@vidyafloww/utils';
 import { escapeHtml, printHtmlViaIframe } from '../components/profile/types';
 import { mapApiStaffToRecord, type ApiStaffRow, type StaffRecord } from '../lib/personProfiles';
+import { showToast } from '../layouts/ToastContainer';
 
 export const Route = createFileRoute('/teachers')({
   component: StaffPage,
@@ -52,425 +62,85 @@ export interface StaffDossierFieldConfig {
   type?: 'text' | 'tel' | 'email' | 'date';
 }
 
-const INITIAL_STAFF: StaffRecord[] = [
-  {
-    id: '1',
-    code: 'EMP-T101',
-    name: 'Mrs. Sunita Verma',
-    avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80',
-    designation: 'Senior PGT Educator',
-    department: 'Science & Math',
-    subject: 'Mathematics',
-    secondarySubject: 'Statistics & Probability',
-    assignedClasses: [
-      { grade: 'Class 9', section: 'A', subject: 'Mathematics', periodsPerWeek: 6, room: 'Room 101' },
-      { grade: 'Class 10', section: 'A', subject: 'Mathematics', periodsPerWeek: 6, room: 'Room 102' },
-      { grade: 'Class 11', section: 'Sci', subject: 'Applied Mathematics', periodsPerWeek: 6, room: 'Room 204' },
-      { grade: 'Class 12', section: 'Sci', subject: 'Higher Mathematics', periodsPerWeek: 6, room: 'Room 205' },
-    ],
-    classTeacherOf: {
-      grade: 'Class 9',
-      section: 'A',
-      room: 'Room 101',
-      studentCount: 40,
-    },
-    phone: '+91 98765 11223',
-    email: 's.verma@vidyafloww.edu.in',
-    address: 'B-402, Green Valley Apartments, Sector 12, New Delhi',
-    dob: '12 Aug 1984',
-    bloodGroup: 'O+',
-    qualification: 'M.Sc. Mathematics (Delhi University), B.Ed.',
-    experience: '14 Years',
-    salaryGrade: 'Grade PGT-8 (Senior Scale)',
-    basicPay: '₹ 52,000',
-    hra: '₹ 14,500',
-    da: '₹ 9,900',
-    specialAllowance: '₹ 6,000',
-    grossPay: '₹ 82,400',
-    pfDeduction: '₹ 6,240',
-    taxDeduction: '₹ 3,560',
-    netPay: '₹ 72,600',
-    bankName: 'HDFC Bank (Connaught Place)',
-    bankAccountNo: '50100482910482',
-    bankIfsc: 'HDFC0000240',
-    pfAccountNo: 'DL/CPM/1004829/001',
-    aadhaarNo: '4829-1092-8841',
-    tetCertification: 'CTET Paper II (94% Score)',
-    emergencyContact: 'Mr. Rajesh Verma (Spouse) - +91 98765 43210',
-    attendance: '98.5%',
-    weeklyPeriods: 24,
-    maxWeeklyPeriods: 28,
-    studentSatisfaction: '96.8%',
-    passPercentage: '99.2%',
-    status: 'Active',
-    joinDate: '15 Jul 2012',
-    leaveBalance: { casual: 8, medical: 10, earned: 14 },
-    schedule: [
-      { day: 'Monday', period: 'Period 1 (08:00 AM)', classSection: 'Class 9-A', subject: 'Mathematics', room: 'Room 101' },
-      { day: 'Monday', period: 'Period 3 (09:30 AM)', classSection: 'Class 10-A', subject: 'Mathematics', room: 'Room 102' },
-      { day: 'Tuesday', period: 'Period 2 (08:45 AM)', classSection: 'Class 9-A', subject: 'Mathematics', room: 'Room 101' },
-      { day: 'Wednesday', period: 'Period 3 (09:30 AM)', classSection: 'Class 9-A', subject: 'Mathematics', room: 'Room 101' },
-      { day: 'Thursday', period: 'Period 1 (08:00 AM)', classSection: 'Class 9-A', subject: 'Mathematics', room: 'Room 101' },
-      { day: 'Friday', period: 'Period 2 (08:45 AM)', classSection: 'Class 9-A', subject: 'Mathematics', room: 'Room 101' },
-    ],
-    payoutHistory: [
-      { month: 'August 2026', gross: '₹ 82,400', deductions: '₹ 9,800', net: '₹ 72,600', status: 'Credited' },
-      { month: 'July 2026', gross: '₹ 82,400', deductions: '₹ 9,800', net: '₹ 72,600', status: 'Credited' },
-      { month: 'June 2026', gross: '₹ 82,400', deductions: '₹ 9,800', net: '₹ 72,600', status: 'Credited' },
-      { month: 'May 2026', gross: '₹ 82,400', deductions: '₹ 9,800', net: '₹ 72,600', status: 'Credited' },
-    ],
-    attendanceLog: [
-      { date: '31 Aug 2026', day: 'Monday', inTime: '07:48 AM', outTime: '03:15 PM', totalHours: '7h 27m', status: 'Present' },
-      { date: '28 Aug 2026', day: 'Friday', inTime: '07:50 AM', outTime: '03:10 PM', totalHours: '7h 20m', status: 'Present' },
-      { date: '27 Aug 2026', day: 'Thursday', inTime: '07:45 AM', outTime: '03:15 PM', totalHours: '7h 30m', status: 'Present' },
-      { date: '26 Aug 2026', day: 'Wednesday', inTime: '07:55 AM', outTime: '03:20 PM', totalHours: '7h 25m', status: 'Present' },
-      { date: '25 Aug 2026', day: 'Tuesday', inTime: '07:42 AM', outTime: '03:15 PM', totalHours: '7h 33m', status: 'Present' },
-      { date: '24 Aug 2026', day: 'Monday', inTime: '08:05 AM', outTime: '03:15 PM', totalHours: '7h 10m', status: 'Late' },
-    ],
-  },
-  {
-    id: '2',
-    code: 'EMP-T102',
-    name: 'Dr. Rajesh Sharma',
-    avatarUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&auto=format&fit=crop&q=80',
-    designation: 'Head of Department (HOD)',
-    department: 'Science & Math',
-    subject: 'Physics',
-    secondarySubject: 'Applied Electronics & Robotics',
-    assignedClasses: [
-      { grade: 'Class 10', section: 'A', subject: 'Physics', periodsPerWeek: 6, room: 'Lab 204' },
-      { grade: 'Class 11', section: 'Sci', subject: 'Advanced Physics', periodsPerWeek: 8, room: 'Lab 204' },
-      { grade: 'Class 12', section: 'Sci', subject: 'Theoretical Physics', periodsPerWeek: 8, room: 'Lab 204' },
-    ],
-    classTeacherOf: {
-      grade: 'Class 11',
-      section: 'Sci',
-      room: 'Lab 204',
-      studentCount: 38,
-    },
-    phone: '+91 98123 22334',
-    email: 'r.sharma@vidyafloww.edu.in',
-    address: '14-A, Faculty Enclave, Vasant Kunj, New Delhi',
-    dob: '28 Nov 1978',
-    bloodGroup: 'B+',
-    qualification: 'Ph.D. Physics (IIT Delhi), M.Sc., B.Ed.',
-    experience: '18 Years',
-    salaryGrade: 'Grade HOD-1 (Executive Scale)',
-    basicPay: '₹ 62,000',
-    hra: '₹ 17,200',
-    da: '₹ 10,800',
-    specialAllowance: '₹ 6,800',
-    grossPay: '₹ 96,800',
-    pfDeduction: '₹ 7,440',
-    taxDeduction: '₹ 4,360',
-    netPay: '₹ 85,000',
-    bankName: 'State Bank of India (IIT Delhi)',
-    bankAccountNo: '30492810948',
-    bankIfsc: 'SBIN0001077',
-    pfAccountNo: 'DL/CPM/1004829/002',
-    aadhaarNo: '5820-3391-7742',
-    tetCertification: 'CSIR-NET JRF Qualified',
-    emergencyContact: 'Mrs. Neha Sharma (Spouse) - +91 98123 99887',
-    attendance: '96.0%',
-    weeklyPeriods: 22,
-    maxWeeklyPeriods: 28,
-    studentSatisfaction: '98.4%',
-    passPercentage: '100%',
-    status: 'Active',
-    joinDate: '10 Jun 2008',
-    leaveBalance: { casual: 6, medical: 8, earned: 18 },
-    schedule: [
-      { day: 'Monday', period: 'Period 2 (08:45 AM)', classSection: 'Class 9-A', subject: 'Physics Lab', room: 'Lab 204' },
-      { day: 'Tuesday', period: 'Period 1 (08:00 AM)', classSection: 'Class 9-A', subject: 'Physics Lab', room: 'Lab 204' },
-      { day: 'Wednesday', period: 'Period 4 (10:30 AM)', classSection: 'Class 9-A', subject: 'Physics Lab', room: 'Lab 204' },
-      { day: 'Thursday', period: 'Period 3 (09:30 AM)', classSection: 'Class 9-A', subject: 'Physics Lab', room: 'Lab 204' },
-      { day: 'Friday', period: 'Period 4 (10:30 AM)', classSection: 'Class 9-A', subject: 'Physics Lab', room: 'Lab 204' },
-    ],
-    payoutHistory: [
-      { month: 'August 2026', gross: '₹ 96,800', deductions: '₹ 11,800', net: '₹ 85,000', status: 'Credited' },
-      { month: 'July 2026', gross: '₹ 96,800', deductions: '₹ 11,800', net: '₹ 85,000', status: 'Credited' },
-    ],
-    attendanceLog: [
-      { date: '31 Aug 2026', day: 'Monday', inTime: '07:40 AM', outTime: '03:30 PM', totalHours: '7h 50m', status: 'Present' },
-      { date: '28 Aug 2026', day: 'Friday', inTime: '07:45 AM', outTime: '03:15 PM', totalHours: '7h 30m', status: 'Present' },
-    ],
-  },
-  {
-    id: '3',
-    code: 'EMP-T103',
-    name: 'Mr. Arvind Gupta',
-    avatarUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=200&auto=format&fit=crop&q=80',
-    designation: 'TGT Educator',
-    department: 'Humanities & Languages',
-    subject: 'Social Science',
-    secondarySubject: 'History, Civics & Geography',
-    assignedClasses: [
-      { grade: 'Class 8', section: 'A', subject: 'Social Studies', periodsPerWeek: 8, room: 'Room 106' },
-      { grade: 'Class 9', section: 'A', subject: 'Social Science', periodsPerWeek: 9, room: 'Room 101' },
-      { grade: 'Class 9', section: 'B', subject: 'Social Science', periodsPerWeek: 9, room: 'Room 103' },
-    ],
-    classTeacherOf: {
-      grade: 'Class 10',
-      section: 'A',
-      room: 'Room 108',
-      studentCount: 42,
-    },
-    phone: '+91 97654 33445',
-    email: 'a.gupta@vidyafloww.edu.in',
-    address: '77, Anand Lok Colony, New Delhi',
-    dob: '05 Jan 1988',
-    bloodGroup: 'A+',
-    qualification: 'M.A. History (JNU), B.Ed.',
-    experience: '9 Years',
-    salaryGrade: 'Grade TGT-5 (Standard Scale)',
-    basicPay: '₹ 44,000',
-    hra: '₹ 11,800',
-    da: '₹ 7,700',
-    specialAllowance: '₹ 5,000',
-    grossPay: '₹ 68,500',
-    pfDeduction: '₹ 5,280',
-    taxDeduction: '₹ 2,220',
-    netPay: '₹ 61,000',
-    bankName: 'ICICI Bank (Green Park)',
-    bankAccountNo: '002901584920',
-    bankIfsc: 'ICIC0000029',
-    pfAccountNo: 'DL/CPM/1004829/003',
-    aadhaarNo: '9921-4820-1193',
-    tetCertification: 'CTET Paper II (91% Score)',
-    emergencyContact: 'Mrs. Deepa Gupta (Spouse) - +91 97654 11229',
-    attendance: '94.2%',
-    weeklyPeriods: 26,
-    maxWeeklyPeriods: 28,
-    studentSatisfaction: '94.0%',
-    passPercentage: '97.5%',
-    status: 'Active',
-    joinDate: '01 Aug 2017',
-    leaveBalance: { casual: 9, medical: 12, earned: 10 },
-    schedule: [
-      { day: 'Tuesday', period: 'Period 3 (09:30 AM)', classSection: 'Class 9-A', subject: 'Social Science', room: 'Room 101' },
-      { day: 'Thursday', period: 'Period 5 (11:15 AM)', classSection: 'Class 9-A', subject: 'Social Science', room: 'Room 101' },
-      { day: 'Friday', period: 'Period 3 (09:30 AM)', classSection: 'Class 9-A', subject: 'Social Science', room: 'Room 101' },
-    ],
-    payoutHistory: [
-      { month: 'August 2026', gross: '₹ 68,500', deductions: '₹ 7,500', net: '₹ 61,000', status: 'Credited' },
-    ],
-    attendanceLog: [
-      { date: '31 Aug 2026', day: 'Monday', inTime: '07:45 AM', outTime: '03:15 PM', totalHours: '7h 30m', status: 'Present' },
-    ],
-  },
-  {
-    id: '4',
-    code: 'EMP-T104',
-    name: 'Ms. Pooja Rao',
-    avatarUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&auto=format&fit=crop&q=80',
-    designation: 'PGT Educator',
-    department: 'Humanities & Languages',
-    subject: 'English Literature',
-    secondarySubject: 'Creative Writing & Rhetoric',
-    assignedClasses: [
-      { grade: 'Class 9', section: 'A', subject: 'English Literature', periodsPerWeek: 8, room: 'Room 101' },
-      { grade: 'Class 10', section: 'B', subject: 'English Language', periodsPerWeek: 8, room: 'Room 104' },
-      { grade: 'Class 11', section: 'Com', subject: 'Core English', periodsPerWeek: 9, room: 'Room 202' },
-    ],
-    classTeacherOf: {
-      grade: 'Class 9',
-      section: 'B',
-      room: 'Room 103',
-      studentCount: 39,
-    },
-    phone: '+91 99887 44556',
-    email: 'p.rao@vidyafloww.edu.in',
-    address: 'C-12, Defence Colony, New Delhi',
-    dob: '19 Oct 1990',
-    bloodGroup: 'B-',
-    qualification: 'M.A. English (St. Stephen\'s College), B.Ed.',
-    experience: '7 Years',
-    salaryGrade: 'Grade PGT-4',
-    basicPay: '₹ 46,000',
-    hra: '₹ 12,600',
-    da: '₹ 8,100',
-    specialAllowance: '₹ 5,300',
-    grossPay: '₹ 72,000',
-    pfDeduction: '₹ 5,520',
-    taxDeduction: '₹ 2,480',
-    netPay: '₹ 64,000',
-    bankName: 'Axis Bank (South Ex)',
-    bankAccountNo: '918020048291048',
-    bankIfsc: 'UTIB0000148',
-    pfAccountNo: 'DL/CPM/1004829/004',
-    aadhaarNo: '3391-4482-9910',
-    tetCertification: 'UGC-NET Qualified (English)',
-    emergencyContact: 'Mr. Vivek Rao (Brother) - +91 99887 11990',
-    attendance: '92.0%',
-    weeklyPeriods: 25,
-    maxWeeklyPeriods: 28,
-    studentSatisfaction: '95.5%',
-    passPercentage: '98.8%',
-    status: 'On Leave',
-    joinDate: '15 Jul 2019',
-    leaveBalance: { casual: 3, medical: 5, earned: 8 },
-    schedule: [
-      { day: 'Monday', period: 'Period 3 (09:30 AM)', classSection: 'Class 9-A', subject: 'English Literature', room: 'Room 101' },
-      { day: 'Tuesday', period: 'Period 4 (10:30 AM)', classSection: 'Class 9-A', subject: 'English Literature', room: 'Room 101' },
-      { day: 'Wednesday', period: 'Period 2 (08:45 AM)', classSection: 'Class 9-A', subject: 'English Literature', room: 'Room 101' },
-      { day: 'Thursday', period: 'Period 6 (12:45 PM)', classSection: 'Class 9-A', subject: 'English Literature', room: 'Room 101' },
-      { day: 'Friday', period: 'Period 1 (08:00 AM)', classSection: 'Class 9-A', subject: 'English Literature', room: 'Room 101' },
-    ],
-    payoutHistory: [
-      { month: 'August 2026', gross: '₹ 72,000', deductions: '₹ 8,000', net: '₹ 64,000', status: 'Credited' },
-    ],
-    attendanceLog: [
-      { date: '31 Aug 2026', day: 'Monday', inTime: '-', outTime: '-', totalHours: '0h 00m', status: 'Leave' },
-    ],
-  },
-  {
-    id: '5',
-    code: 'EMP-T105',
-    name: 'Dr. Ramesh Nair',
-    avatarUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&auto=format&fit=crop&q=80',
-    designation: 'Senior Faculty',
-    department: 'Science & Math',
-    subject: 'Chemistry',
-    secondarySubject: 'Organic Chemistry & Bio-Informatics',
-    assignedClasses: [
-      { grade: 'Class 9', section: 'A', subject: 'Chemistry Lab', periodsPerWeek: 5, room: 'Lab 102' },
-      { grade: 'Class 11', section: 'Sci', subject: 'Physical Chemistry', periodsPerWeek: 7, room: 'Lab 102' },
-      { grade: 'Class 12', section: 'Sci', subject: 'Organic Chemistry', periodsPerWeek: 8, room: 'Lab 102' },
-    ],
-    classTeacherOf: {
-      grade: 'Class 12',
-      section: 'Sci',
-      room: 'Lab 102',
-      studentCount: 36,
-    },
-    phone: '+91 98234 55667',
-    email: 'r.nair@vidyafloww.edu.in',
-    address: '502, Palm Heights, Gurgaon',
-    dob: '03 Mar 1976',
-    bloodGroup: 'AB+',
-    qualification: 'Ph.D. Organic Chemistry (IISc Bangalore), B.Ed.',
-    experience: '20 Years',
-    salaryGrade: 'Grade PGT-9 (Senior Scale)',
-    basicPay: '₹ 60,000',
-    hra: '₹ 16,800',
-    da: '₹ 10,600',
-    specialAllowance: '₹ 6,800',
-    grossPay: '₹ 94,200',
-    pfDeduction: '₹ 7,200',
-    taxDeduction: '₹ 4,100',
-    netPay: '₹ 82,900',
-    bankName: 'Kotak Mahindra Bank',
-    bankAccountNo: '482910482019',
-    bankIfsc: 'KKBK0000184',
-    pfAccountNo: 'DL/CPM/1004829/005',
-    aadhaarNo: '7729-1002-3344',
-    tetCertification: 'CSIR-NET JRF Qualified',
-    emergencyContact: 'Mrs. Latha Nair (Spouse) - +91 98234 11445',
-    attendance: '99.0%',
-    weeklyPeriods: 20,
-    maxWeeklyPeriods: 28,
-    studentSatisfaction: '97.2%',
-    passPercentage: '100%',
-    status: 'Active',
-    joinDate: '10 Jan 2006',
-    leaveBalance: { casual: 10, medical: 14, earned: 22 },
-    schedule: [
-      { day: 'Monday', period: 'Period 4 (10:30 AM)', classSection: 'Class 9-A', subject: 'Chemistry Lab', room: 'Lab 102' },
-      { day: 'Tuesday', period: 'Period 5 (11:15 AM)', classSection: 'Class 9-A', subject: 'Chemistry Lab', room: 'Lab 102' },
-      { day: 'Wednesday', period: 'Period 1 (08:00 AM)', classSection: 'Class 9-A', subject: 'Chemistry Lab', room: 'Lab 102' },
-      { day: 'Thursday', period: 'Period 7 (01:30 PM)', classSection: 'Class 9-A', subject: 'Chemistry Lab', room: 'Lab 102' },
-      { day: 'Friday', period: 'Period 6 (12:45 PM)', classSection: 'Class 9-A', subject: 'Chemistry Lab', room: 'Lab 102' },
-    ],
-    payoutHistory: [
-      { month: 'August 2026', gross: '₹ 94,200', deductions: '₹ 11,300', net: '₹ 82,900', status: 'Credited' },
-    ],
-    attendanceLog: [
-      { date: '31 Aug 2026', day: 'Monday', inTime: '07:40 AM', outTime: '03:20 PM', totalHours: '7h 40m', status: 'Present' },
-    ],
-  },
-  {
-    id: '6',
-    code: 'EMP-T106',
-    name: 'Mr. Subhash Das',
-    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
-    designation: 'PGT Computer Science',
-    department: 'Computer & AI Labs',
-    subject: 'Computer Science',
-    secondarySubject: 'Python, AI & Data Analytics',
-    assignedClasses: [
-      { grade: 'Class 9', section: 'A', subject: 'CS & AI Basics', periodsPerWeek: 4, room: 'Lab 3' },
-      { grade: 'Class 10', section: 'A', subject: 'Computer Applications', periodsPerWeek: 6, room: 'Lab 3' },
-      { grade: 'Class 11', section: 'Sci', subject: 'Python Programming', periodsPerWeek: 5, room: 'Lab 3' },
-      { grade: 'Class 12', section: 'Sci', subject: 'Data Science & SQL', periodsPerWeek: 5, room: 'Lab 3' },
-    ],
-    classTeacherOf: {
-      grade: 'Class 11',
-      section: 'Com',
-      room: 'Turing Lab 3',
-      studentCount: 35,
-    },
-    phone: '+91 97722 33445',
-    email: 's.das@vidyafloww.edu.in',
-    address: '22, IT Enclave, Noida Sector 62',
-    dob: '14 Feb 1989',
-    bloodGroup: 'B+',
-    qualification: 'M.Tech Computer Science (DTU), B.Ed.',
-    experience: '8 Years',
-    salaryGrade: 'Grade PGT-5',
-    basicPay: '₹ 48,000',
-    hra: '₹ 13,200',
-    da: '₹ 8,800',
-    specialAllowance: '₹ 6,000',
-    grossPay: '₹ 76,000',
-    pfDeduction: '₹ 5,760',
-    taxDeduction: '₹ 2,740',
-    netPay: '₹ 67,500',
-    bankName: 'Punjab National Bank',
-    bankAccountNo: '0482001500482910',
-    bankIfsc: 'PUNB0048200',
-    pfAccountNo: 'DL/CPM/1004829/006',
-    aadhaarNo: '1129-3384-9902',
-    tetCertification: 'UGC-NET Qualified (CS)',
-    emergencyContact: 'Mrs. Rina Das (Spouse) - +91 97722 11002',
-    attendance: '97.0%',
-    weeklyPeriods: 20,
-    maxWeeklyPeriods: 28,
-    studentSatisfaction: '98.9%',
-    passPercentage: '100%',
-    status: 'Active',
-    joinDate: '12 Jul 2018',
-    leaveBalance: { casual: 7, medical: 9, earned: 12 },
-    schedule: [
-      { day: 'Monday', period: 'Period 7 (01:30 PM)', classSection: 'Class 9-A', subject: 'Computer Science Lab', room: 'Lab 3' },
-      { day: 'Thursday', period: 'Period 4 (10:30 AM)', classSection: 'Class 9-A', subject: 'Computer Science Lab', room: 'Lab 3' },
-    ],
-    payoutHistory: [
-      { month: 'August 2026', gross: '₹ 76,000', deductions: '₹ 8,500', net: '₹ 67,500', status: 'Credited' },
-    ],
-    attendanceLog: [
-      { date: '31 Aug 2026', day: 'Monday', inTime: '07:50 AM', outTime: '03:15 PM', totalHours: '7h 25m', status: 'Present' },
-    ],
-  },
-];
-
 function StaffPage() {
   const { activeSession, addNotification, activeBranchId, activeMembership } = useGlobalStore();
   const navigate = useNavigate();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
-  React.useEffect(() => { document.title = t('page.teachers') + ' \u2013 VidyaFloww'; }, [t]);
-  const [staffList, setStaffList] = React.useState<StaffRecord[]>([]);
-
-  // Sync unified staff roster from Django backend (/api/v1/staff/)
-  const loadStaff = React.useCallback(async () => {
+  React.useEffect(() => { document.title = t('page.teachers') + ' \u2013 AdarshFlow'; }, [t]);
+  const location = useLocation();
+  const activeStaffView = React.useMemo(() => {
     try {
-      const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST);
+      return new URLSearchParams(location.searchStr || '').get('view') || 'directory';
+    } catch {
+      return 'directory';
+    }
+  }, [location.searchStr]);
+  const isStaffRosterView = activeStaffView === 'directory';
+  const hrViews = React.useMemo(() => new Set(['masters', 'attendance', 'bulk-updates', 'reports']), []);
+  const activeNavGroup: 'staff' | 'hr' = hrViews.has(activeStaffView) ? 'hr' : 'staff';
+
+  const liveDepartmentsQuery = useQuery({
+    queryKey: ['staff', 'departments'],
+    queryFn: async () =>
+      extractApiList<DepartmentRecord>(await apiClient.get('/api/v1/staff/departments/')),
+  });
+  const liveSubjectsQuery = useQuery({
+    queryKey: ['academics', 'subjects-master'],
+    queryFn: async () =>
+      extractApiList<{ id: string; code: string; name: string }>(
+        await apiClient.get('/api/v1/academics/subjects/'),
+      ),
+  });
+  const liveClassesQuery = useQuery({
+    queryKey: ['academics', 'classes'],
+    queryFn: async () =>
+      extractApiList<{
+        id: string;
+        code: string;
+        name: string;
+        sections?: Array<{ id: string; name: string; room_number?: string }>;
+      }>(await apiClient.get('/api/v1/academics/classes/')),
+  });
+  const [staffList, setStaffList] = React.useState<StaffRecord[]>([]);
+  const [staffPage, setStaffPage] = React.useState<number>(1);
+  const [staffPageSize, setStaffPageSize] = React.useState<number>(20);
+  const [staffSearch, setStaffSearch] = React.useState<string>('');
+  const [staffTotalItems, setStaffTotalItems] = React.useState<number>(0);
+  const [staffTotalPages, setStaffTotalPages] = React.useState<number>(1);
+  const [isStaffLoading, setIsStaffLoading] = React.useState<boolean>(false);
+
+  // Sync unified staff roster from Django backend (/api/v1/staff/) with real DB pagination on roster view
+  const loadStaff = React.useCallback(async () => {
+    setIsStaffLoading(true);
+    try {
+      const params: Record<string, string | number> = {};
+      if (isStaffRosterView) {
+        params.page = staffPage;
+        params.page_size = staffPageSize;
+        if (staffSearch.trim()) params.search = staffSearch.trim();
+      }
+      const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST, { params });
       const rows = extractApiList<ApiStaffRow>(res);
       setStaffList(rows.map(mapApiStaffToRecord));
-    } catch {
-      setStaffList([]);
+      const payload = res.data as { count?: number; total_pages?: number };
+      const count = typeof payload?.count === 'number' ? payload.count : rows.length;
+      setStaffTotalItems(count);
+      setStaffTotalPages(
+        typeof payload?.total_pages === 'number'
+          ? payload.total_pages
+          : Math.max(1, Math.ceil(count / staffPageSize))
+      );
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'स्टाफ सूची लोड नहीं हुई' : 'Failed to Load Staff Roster',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setIsStaffLoading(false);
     }
-  }, [activeBranchId, activeMembership?.id, activeMembership?.school_id]);
+  }, [activeBranchId, activeMembership?.id, activeMembership?.school_id, isHindi, isStaffRosterView, staffPage, staffPageSize, staffSearch]);
 
   React.useEffect(() => {
     loadStaff();
@@ -491,6 +161,15 @@ function StaffPage() {
 
   // Add Staff Member Side Drawer State
   const [isAddStaffDrawerOpen, setIsAddStaffDrawerOpen] = React.useState<boolean>(false);
+
+  // Support direct task shortcut `/teachers?action=add`
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const action = new URLSearchParams(window.location.search).get('action');
+    if (action === 'add') {
+      setIsAddStaffDrawerOpen(true);
+    }
+  }, []);
   const [addStaffStep, setAddStaffStep] = React.useState<'personal' | 'academic' | 'payroll'>('personal');
   const buildDefaultNewStaffForm = (count: number) => ({
     name: '',
@@ -522,8 +201,8 @@ function StaffPage() {
     tetCertification: 'CTET Paper II Certified',
     status: 'Active' as const,
   });
-  const [newStaffForm, setNewStaffForm] = React.useState(() => buildDefaultNewStaffForm(INITIAL_STAFF.length));
-  const [initialNewStaffForm, setInitialNewStaffForm] = React.useState(() => buildDefaultNewStaffForm(INITIAL_STAFF.length));
+  const [newStaffForm, setNewStaffForm] = React.useState(() => buildDefaultNewStaffForm(0));
+  const [initialNewStaffForm, setInitialNewStaffForm] = React.useState(() => buildDefaultNewStaffForm(0));
 
   const isAddStaffDirty = React.useMemo(() => {
     if (!isAddStaffDrawerOpen) return false;
@@ -560,7 +239,20 @@ function StaffPage() {
       return;
     }
     try {
-      await apiClient.post(API_ENDPOINTS.STAFF.LIST, {
+      const numericBasicPay = Number(String(newStaffForm.basicPay || '').replace(/[^0-9.]/g, ''));
+      const experienceYears = parseInt(String(newStaffForm.experience || '1'), 10);
+      const maskedAcct = newStaffForm.bankAccountNo.trim()
+        ? `XXXX-${newStaffForm.bankAccountNo.trim().slice(-4)}`
+        : '';
+      const assignedClassesList = String(newStaffForm.assignedClassGrades || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const classMentorLabel = [newStaffForm.classTeacherOfGrade, newStaffForm.classTeacherOfSection]
+        .filter(Boolean)
+        .join('-');
+
+      const createdRes = await apiClient.post(API_ENDPOINTS.STAFF.LIST, {
         employee_code: newStaffForm.code,
         full_name: newStaffForm.name.trim(),
         designation_title: newStaffForm.designation,
@@ -568,10 +260,43 @@ function StaffPage() {
         primary_subject: newStaffForm.subject,
         secondary_subject: newStaffForm.secondarySubject || '',
         qualification: newStaffForm.qualification,
+        experience_years: Number.isFinite(experienceYears) && experienceYears > 0 ? experienceYears : 1,
         phone: newStaffForm.phone,
         email: newStaffForm.email || `${newStaffForm.name.toLowerCase().replace(/\s+/g, '.')}@vidyafloww.edu.in`,
+        class_mentor_label: classMentorLabel,
+        room_number: newStaffForm.classTeacherRoom || '',
         weekly_periods_load: Number(newStaffForm.weeklyPeriods) || 22,
+        ...(Number.isFinite(numericBasicPay) && numericBasicPay > 0
+          ? { base_salary_inr: numericBasicPay.toFixed(2) }
+          : {}),
+        bank_account_masked: maskedAcct,
+        assigned_classes_json: assignedClassesList,
+        custom_fields_json: {
+          dob: newStaffForm.dob || '',
+          blood_group: newStaffForm.bloodGroup || '',
+          address: newStaffForm.address || '',
+          tet_certification: newStaffForm.tetCertification || '',
+          salary_grade: newStaffForm.salaryGrade || '',
+          gross_pay_label: newStaffForm.grossPay || '',
+          bank_name: newStaffForm.bankName || '',
+          bank_ifsc: newStaffForm.bankIfsc || '',
+          pf_account_no: newStaffForm.pfAccountNo || '',
+        },
       });
+      const createdStaffId = createdRes.data?.data?.id || createdRes.data?.staff?.id;
+      if (createdStaffId && newStaffForm.classTeacherOfGrade && newStaffForm.classTeacherOfSection) {
+        const matchedClass = (liveClassesQuery.data ?? []).find(
+          (c) => c.name === newStaffForm.classTeacherOfGrade,
+        );
+        const matchedSection = matchedClass?.sections?.find(
+          (s) => s.name === newStaffForm.classTeacherOfSection,
+        );
+        if (matchedSection?.id) {
+          await apiClient.patch(`/api/v1/academics/sections/${matchedSection.id}/`, {
+            class_teacher_id: createdStaffId,
+          });
+        }
+      }
       await loadStaff();
       const createdName = newStaffForm.name.trim();
       const createdCode = newStaffForm.code;
@@ -604,23 +329,25 @@ function StaffPage() {
         setExportProgressText('Generating CSV Spreadsheet...');
         const headers = ['Staff ID', 'Name', 'Designation', 'Department', 'Primary Subject', 'Weekly Load', 'Attendance', 'Status', 'Phone', 'Email', 'Joining Date', 'Salary Grade', 'Monthly Gross'];
         const csvRows = [
-          headers.join(','),
+          headers.map(escapeCsvCell).join(','),
           ...staffList.map((s) =>
             [
-              `"${s.code}"`,
-              `"${s.name}"`,
-              `"${s.designation}"`,
-              `"${s.department}"`,
-              `"${s.subject}"`,
-              `"${s.weeklyPeriods} Periods/Wk"`,
-              `"${s.attendance}"`,
-              `"${s.status}"`,
-              `"${s.phone}"`,
-              `"${s.email}"`,
-              `"${s.joinDate}"`,
-              `"${s.salaryGrade}"`,
-              `"${s.grossPay}"`,
-            ].join(',')
+              s.code,
+              s.name,
+              s.designation,
+              s.department,
+              s.subject,
+              `${s.weeklyPeriods} Periods/Wk`,
+              s.attendance,
+              s.status,
+              s.phone,
+              s.email,
+              s.joinDate,
+              s.salaryGrade,
+              s.grossPay,
+            ]
+              .map(escapeCsvCell)
+              .join(',')
           ),
         ];
 
@@ -629,16 +356,18 @@ function StaffPage() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `VidyaFloww_Faculty_Roster_${activeSession.replace(/\s+/g, '_')}.csv`;
+        a.download = `AdarshFlow_Faculty_Roster_${activeSession.replace(/\s+/g, '_')}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+        URL.revokeObjectURL(url);
       }
 
       if (exportFormat === 'bundle') {
         setExportProgressText('Building Faculty ZIP Archive Package...');
+        const { default: JSZip } = await import('jszip');
         const zip = new JSZip();
-        const info = `VidyaFloww Institutional Management System\nFaculty & Staff Master Roster - Session ${activeSession}\nTotal Faculty Count: ${staffList.length}\nGenerated: ${new Date().toLocaleString()}\n`;
+        const info = `AdarshFlow Institutional Management System\nFaculty & Staff Master Roster - Session ${activeSession}\nTotal Faculty Count: ${staffList.length}\nGenerated: ${new Date().toLocaleString()}\n`;
         zip.file('README_FACULTY_ROSTER.txt', info);
         zip.file('faculty_roster_data.json', JSON.stringify(staffList, null, 2));
 
@@ -646,10 +375,11 @@ function StaffPage() {
         const zipUrl = URL.createObjectURL(content);
         const zipLink = document.createElement('a');
         zipLink.href = zipUrl;
-        zipLink.download = `VidyaFloww_Faculty_Archive_${activeSession.replace(/\s+/g, '_')}.zip`;
+        zipLink.download = `AdarshFlow_Faculty_Archive_${activeSession.replace(/\s+/g, '_')}.zip`;
         document.body.appendChild(zipLink);
         zipLink.click();
         document.body.removeChild(zipLink);
+        URL.revokeObjectURL(zipUrl);
       }
 
       if (exportFormat === 'pdf') {
@@ -877,22 +607,97 @@ function StaffPage() {
     },
   ];
 
-  const location = useLocation();
-  const activeStaffView = React.useMemo(() => {
-    try {
-      return new URLSearchParams(location.searchStr || '').get('view') || 'directory';
-    } catch {
-      return 'directory';
-    }
-  }, [location.searchStr]);
+  if (activeStaffView === 'leave') {
+    return <LeavePage />;
+  }
 
   return (
     <VFPageContainer className="overflow-hidden">
+      <div className="shrink-0 pb-2 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 mb-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Segmented Mode Switcher: Staff vs HR */}
+          <div className="inline-flex items-center rounded-[4px] border border-border bg-muted/50 p-0.5">
+            <button
+              type="button"
+              onClick={() => navigate({ to: '/teachers' })}
+              className={cn(
+                'px-3 py-1 text-xs font-bold rounded-[3px] transition-colors',
+                activeNavGroup === 'staff'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {isHindi ? 'स्टाफ' : 'Staff'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate({ to: '/teachers', search: { view: 'masters' } as never })}
+              className={cn(
+                'px-3 py-1 text-xs font-bold rounded-[3px] transition-colors',
+                activeNavGroup === 'hr'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {isHindi ? 'HR व पेरोल' : 'HR'}
+            </button>
+          </div>
+
+          <div className="h-5 w-[1px] bg-border/80 hidden sm:block" />
+
+          {activeNavGroup === 'staff' ? (
+            <VFTabs
+              variant="pills"
+              activeTabId={activeStaffView}
+              onTabChange={(id) =>
+                navigate({
+                  to: '/teachers',
+                  search: id === 'directory' ? {} : ({ view: id } as never),
+                })
+              }
+              items={[
+                { id: 'overview', label: isHindi ? 'सारांश' : 'Overview' },
+                { id: 'directory', label: isHindi ? 'स्टाफ निर्देशिका' : 'Staff Directory' },
+                { id: 'departments', label: isHindi ? 'विभाग' : 'Departments' },
+                { id: 'subjects-class-teacher', label: isHindi ? 'विषय व क्लास टीचर' : 'Subjects & Class Teacher' },
+                { id: 'roles', label: isHindi ? 'रोल एक्सेस' : 'Role Access' },
+              ]}
+            />
+          ) : (
+            <VFTabs
+              variant="pills"
+              activeTabId={activeStaffView}
+              onTabChange={(id) =>
+                navigate({
+                  to: '/teachers',
+                  search: { view: id } as never,
+                })
+              }
+              items={[
+                { id: 'masters', label: isHindi ? 'HR मास्टर व जियोफेंस' : 'HR Masters & Geofence' },
+                { id: 'attendance', label: isHindi ? 'उपस्थिति व पंच' : 'Attendance & Punch' },
+                { id: 'bulk-updates', label: isHindi ? 'बल्क अपडेट' : 'Bulk Updates' },
+                { id: 'reports', label: isHindi ? 'HR रिपोर्ट' : 'HR Reports' },
+              ]}
+            />
+          )}
+        </div>
+      </div>
       {activeStaffView === 'overview' ? (
         <StaffOverviewView
           staff={staffList}
           onOpenDirectory={() => navigate({ to: '/teachers' })}
         />
+      ) : activeStaffView === 'departments' ? (
+        <StaffDepartmentsView staff={staffList} onStaffUpdated={loadStaff} />
+      ) : activeStaffView === 'subjects-class-teacher' ? (
+        <StaffSubjectsAndClassTeacherView staff={staffList} onStaffUpdated={loadStaff} />
+      ) : activeStaffView === 'masters' ? (
+        <StaffMastersView staff={staffList} initialTab="leave-types" onStaffUpdated={loadStaff} />
+      ) : activeStaffView === 'bulk-updates' ? (
+        <StaffMastersView staff={staffList} initialTab="bulk-updates" onStaffUpdated={loadStaff} />
+      ) : activeStaffView === 'attendance' ? (
+        <StaffAttendancePunchView staff={staffList} />
       ) : activeStaffView === 'reports' ? (
         <StaffReportsView staff={staffList} />
       ) : activeStaffView === 'roles' ? (
@@ -903,7 +708,23 @@ function StaffPage() {
       <VFDataTable
         columns={staffColumns}
         data={staffList}
+        isLoading={isStaffLoading}
         filterPlaceholder={t('form.searchTeachers')}
+        onFilterChange={(val) => {
+          setStaffSearch(val);
+          setStaffPage(1);
+        }}
+        pagination={{
+          currentPage: staffPage,
+          totalPages: staffTotalPages,
+          totalItems: staffTotalItems,
+          pageSize: staffPageSize,
+          onPageChange: setStaffPage,
+          onPageSizeChange: (nextSize) => {
+            setStaffPageSize(nextSize);
+            setStaffPage(1);
+          },
+        }}
         onRowClick={(r) => openStaffProfile(r)}
         rightActions={
           <>
@@ -1025,13 +846,20 @@ function StaffPage() {
                       label="Department / Faculty"
                       value={newStaffForm.department}
                       onChange={(e) => setNewStaffForm({ ...newStaffForm, department: String(e.target.value) })}
-                      options={[
-                        { label: 'Science & Math', value: 'Science & Math' },
-                        { label: 'Humanities & Languages', value: 'Humanities & Languages' },
-                        { label: 'Computer & AI Labs', value: 'Computer & AI Labs' },
-                        { label: 'Commerce & Economics', value: 'Commerce & Economics' },
-                        { label: 'Arts & Performing Studio', value: 'Arts & Performing Studio' },
-                      ]}
+                      options={
+                        (liveDepartmentsQuery.data ?? []).length > 0
+                          ? (liveDepartmentsQuery.data ?? []).map((d) => ({
+                              label: `${d.name} (${d.code})`,
+                              value: d.name,
+                            }))
+                          : [
+                              { label: 'Academics', value: 'Academics' },
+                              { label: 'Science & Math', value: 'Science & Math' },
+                              { label: 'Humanities & Languages', value: 'Humanities & Languages' },
+                              { label: 'Computer & AI Labs', value: 'Computer & AI Labs' },
+                              { label: 'Commerce & Economics', value: 'Commerce & Economics' },
+                            ]
+                      }
                     />
                     <div className="space-y-1">
                       <span className="block text-xs font-semibold text-foreground">Date of Birth</span>
@@ -1102,18 +930,49 @@ function StaffPage() {
                     Teaching Subject & Qualifications
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <VFInput
-                      label="Primary Subject Specialization *"
-                      value={newStaffForm.subject}
-                      onChange={(e) => setNewStaffForm({ ...newStaffForm, subject: e.target.value })}
-                      placeholder="e.g. Mathematics"
-                    />
-                    <VFInput
-                      label="Secondary Subject Focus"
-                      value={newStaffForm.secondarySubject}
-                      onChange={(e) => setNewStaffForm({ ...newStaffForm, secondarySubject: e.target.value })}
-                      placeholder="e.g. Statistics & Probability"
-                    />
+                    {(liveSubjectsQuery.data ?? []).length > 0 ? (
+                      <>
+                        <VFSelect
+                          label="Primary Subject Specialization *"
+                          value={newStaffForm.subject}
+                          onChange={(e) => setNewStaffForm({ ...newStaffForm, subject: String(e.target.value) })}
+                          options={[
+                            { label: 'Select subject...', value: '' },
+                            ...(liveSubjectsQuery.data ?? []).map((s) => ({
+                              label: `${s.name} (${s.code})`,
+                              value: s.name,
+                            })),
+                          ]}
+                        />
+                        <VFSelect
+                          label="Secondary Subject Focus"
+                          value={newStaffForm.secondarySubject}
+                          onChange={(e) => setNewStaffForm({ ...newStaffForm, secondarySubject: String(e.target.value) })}
+                          options={[
+                            { label: 'None', value: '' },
+                            ...(liveSubjectsQuery.data ?? []).map((s) => ({
+                              label: `${s.name} (${s.code})`,
+                              value: s.name,
+                            })),
+                          ]}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <VFInput
+                          label="Primary Subject Specialization *"
+                          value={newStaffForm.subject}
+                          onChange={(e) => setNewStaffForm({ ...newStaffForm, subject: e.target.value })}
+                          placeholder="e.g. Mathematics"
+                        />
+                        <VFInput
+                          label="Secondary Subject Focus"
+                          value={newStaffForm.secondarySubject}
+                          onChange={(e) => setNewStaffForm({ ...newStaffForm, secondarySubject: e.target.value })}
+                          placeholder="e.g. Statistics & Probability"
+                        />
+                      </>
+                    )}
                     <VFInput
                       label="Highest Academic Degree"
                       value={newStaffForm.qualification}
@@ -1148,21 +1007,49 @@ function StaffPage() {
                     <VFSelect
                       label="Class Teacher Of (Grade)"
                       value={newStaffForm.classTeacherOfGrade}
-                      onChange={(e) => setNewStaffForm({ ...newStaffForm, classTeacherOfGrade: String(e.target.value) })}
+                      onChange={(e) => {
+                        const gradeName = String(e.target.value);
+                        const matchedClass = (liveClassesQuery.data ?? []).find((c) => c.name === gradeName);
+                        const firstSec = matchedClass?.sections?.[0]?.name || '';
+                        setNewStaffForm({
+                          ...newStaffForm,
+                          classTeacherOfGrade: gradeName,
+                          classTeacherOfSection: firstSec,
+                        });
+                      }}
                       options={[
                         { label: 'Unassigned (Subject Only)', value: '' },
-                        { label: 'Class 9', value: 'Class 9' },
-                        { label: 'Class 10', value: 'Class 10' },
-                        { label: 'Class 11', value: 'Class 11' },
-                        { label: 'Class 12', value: 'Class 12' },
+                        ...((liveClassesQuery.data ?? []).length > 0
+                          ? (liveClassesQuery.data ?? []).map((c) => ({ label: c.name, value: c.name }))
+                          : [
+                              { label: 'Class 9', value: 'Class 9' },
+                              { label: 'Class 10', value: 'Class 10' },
+                              { label: 'Class 11', value: 'Class 11' },
+                              { label: 'Class 12', value: 'Class 12' },
+                            ]),
                       ]}
                     />
-                    <VFInput
-                      label="Section"
-                      value={newStaffForm.classTeacherOfSection}
-                      onChange={(e) => setNewStaffForm({ ...newStaffForm, classTeacherOfSection: e.target.value })}
-                      placeholder="e.g. A"
-                    />
+                    {(liveClassesQuery.data ?? []).length > 0 ? (
+                      <VFSelect
+                        label="Section"
+                        value={newStaffForm.classTeacherOfSection}
+                        onChange={(e) => setNewStaffForm({ ...newStaffForm, classTeacherOfSection: String(e.target.value) })}
+                        options={[
+                          { label: 'Select section...', value: '' },
+                          ...((
+                            (liveClassesQuery.data ?? []).find((c) => c.name === newStaffForm.classTeacherOfGrade)
+                              ?.sections ?? []
+                          ).map((sec) => ({ label: `Section ${sec.name}`, value: sec.name }))),
+                        ]}
+                      />
+                    ) : (
+                      <VFInput
+                        label="Section"
+                        value={newStaffForm.classTeacherOfSection}
+                        onChange={(e) => setNewStaffForm({ ...newStaffForm, classTeacherOfSection: e.target.value })}
+                        placeholder="e.g. A"
+                      />
+                    )}
                     <VFInput
                       label="Homeroom Number"
                       value={newStaffForm.classTeacherRoom}

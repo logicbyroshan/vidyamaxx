@@ -137,7 +137,7 @@ export function VFLoadingList({
 // Card loading skeleton
 export function VFLoadingCard({ className }: { className?: string }) {
   return (
-    <div className={cn("p-3 border border-border rounded-[4px] bg-card space-y-2.5", className)}>
+    <div className={cn("p-2 border border-border rounded-[4px] bg-card space-y-2", className)}>
       <div className="flex gap-2.5 items-center pb-2 border-b border-border/60">
         <VFLoadingSkeleton className="h-7 w-7 rounded-[4px] shrink-0" />
         <VFLoadingSkeleton className="h-4 w-1/3 rounded-[3px]" />
@@ -153,11 +153,11 @@ export function VFLoadingDashboard({ className }: { className?: string }) {
     <div
       role="status"
       aria-label="Loading dashboard"
-      className={cn("flex-1 min-h-0 flex flex-col gap-3 p-3 w-full overflow-hidden", className)}
+      className={cn("flex-1 min-h-0 flex flex-col gap-2 p-2 w-full overflow-hidden", className)}
     >
       <VFLoadingStatRow count={4} />
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 overflow-hidden">
-        <div className="flex-[3] min-w-0 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-3 content-start">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2 overflow-hidden">
+        <div className="flex-[3] min-w-0 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-2 content-start">
           <VFLoadingCard />
           <VFLoadingCard />
           <VFLoadingCard className="md:col-span-2" />
@@ -215,7 +215,7 @@ export function VFLoadingAppShell({ className }: { className?: string }) {
 
         {/* Main column skeleton */}
         <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden">
-          <header className="h-[56px] shrink-0 border-b-2 border-border bg-card px-3 flex items-center justify-between gap-3">
+          <header className="h-[56px] shrink-0 border-b-2 border-border bg-card px-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <VFLoadingSkeleton className="h-8 w-8 rounded-[4px]" />
               <VFLoadingSkeleton className="h-4 w-36 rounded-[3px]" />
@@ -239,7 +239,7 @@ export function VFLoadingDetail({ className }: { className?: string }) {
     <div
       role="status"
       aria-label="Loading details"
-      className={cn("space-y-3 p-3 max-w-[2000px] mx-auto w-full", className)}
+      className={cn("space-y-2 p-2 max-w-[2000px] mx-auto w-full", className)}
     >
       <div className="flex items-center justify-between gap-3 p-2.5 rounded-[4px] border border-border bg-card">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -281,7 +281,7 @@ export function VFLoadingPage({ className }: { className?: string }) {
     <div
       role="status"
       aria-label="Loading page"
-      className={cn("space-y-3 p-3 max-w-[2000px] mx-auto w-full", className)}
+      className={cn("space-y-2 p-2 max-w-[2000px] mx-auto w-full", className)}
     >
       <div className="flex justify-between items-center p-2.5 rounded-[4px] border border-border bg-card">
         <div className="flex items-center gap-2.5 min-w-0">

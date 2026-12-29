@@ -1,9 +1,16 @@
+import csv
 from decimal import Decimal
+import io
 import uuid
 
+from django.db import IntegrityError
 from django.db.models import Count, Q, Sum
+from django.db.models.deletion import ProtectedError
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework import serializers
+from rest_framework import serializers, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -15,16 +22,62 @@ from common.permissions import (
 )
 from common.utils import get_client_ip
 from core.permissions.models import WorkDivision
-from .models import BookHold, BookLoan, LibraryBookSummary, LibraryFine
+from .models import (
+    BookHold,
+    BookLoan,
+    BookVerificationItem,
+    BookVerificationSession,
+    LibraryAccession,
+    LibraryAccessionSeries,
+    LibraryAuthor,
+    LibraryBarcodeSetup,
+    LibraryBookSummary,
+    LibraryClassification,
+    LibraryDistributor,
+    LibraryFine,
+    LibraryLanguage,
+    LibraryMemberPolicy,
+    LibraryPublisher,
+    LibraryRackShelf,
+)
+from .serializers import (
+    BookVerificationCreateSerializer,
+    BookVerificationItemSerializer,
+    BookVerificationRecordSerializer,
+    BookVerificationSessionSerializer,
+    BulkBookUpdateSerializer,
+    LibraryAccessionSerializer,
+    LibraryAccessionSeriesSerializer,
+    LibraryAuthorSerializer,
+    LibraryBarcodeSetupSerializer,
+    LibraryClassificationSerializer,
+    LibraryDistributorSerializer,
+    LibraryLanguageSerializer,
+    LibraryMemberPolicySerializer,
+    LibraryPublisherSerializer,
+    LibraryRackShelfSerializer,
+)
 from .services import (
     ACTIVE_HOLD_STATUSES,
     DEFAULT_DAILY_FINE_INR,
+    allocate_next_barcode,
     assess_fine,
+    build_book_combination_report,
+    build_book_status_report,
+    build_issue_combination_report,
+    build_library_members_list,
+    build_return_combination_report,
+    bulk_update_books,
     cancel_hold,
+    complete_verification_session,
+    create_verification_session,
     fulfill_hold,
+    generate_next_accession_number,
+    get_or_create_barcode_setup,
     issue_book,
     pay_fine,
     place_hold,
+    record_verification_item,
     renew_loan,
     return_book,
     scan_barcode,
@@ -235,6 +288,11 @@ class HoldSerializer(serializers.ModelSerializer):
 
 class BookSearchSerializer(serializers.ModelSerializer):
     active_holds_count = serializers.IntegerField(read_only=True, default=0)
+    publisher_name = serializers.CharField(source="publisher_ref.name", read_only=True, default="")
+    distributor_name = serializers.CharField(source="distributor_ref.name", read_only=True, default="")
+    classification_label = serializers.SerializerMethodField()
+    language_name = serializers.CharField(source="language_ref.name", read_only=True, default="")
+    rack_shelf_label = serializers.SerializerMethodField()
 
     class Meta:
         model = LibraryBookSummary
@@ -247,7 +305,33 @@ class BookSearchSerializer(serializers.ModelSerializer):
             "total_copies",
             "available_copies",
             "active_holds_count",
+            "author_ref",
+            "publisher_ref",
+            "publisher_name",
+            "distributor_ref",
+            "distributor_name",
+            "classification_ref",
+            "classification_label",
+            "language_ref",
+            "language_name",
+            "rack_shelf_ref",
+            "rack_shelf_label",
+            "accession_number",
+            "edition",
+            "publication_year",
+            "pages",
+            "price_inr",
         ]
+
+    def get_classification_label(self, obj):
+        if obj.classification_ref_id:
+            return f"{obj.classification_ref.code} - {obj.classification_ref.name}"
+        return ""
+
+    def get_rack_shelf_label(self, obj):
+        if obj.rack_shelf_ref_id:
+            return f"{obj.rack_shelf_ref.rack_code}/{obj.rack_shelf_ref.shelf_code}"
+        return ""
 
 
 class LoansView(APIView):
@@ -611,3 +695,482 @@ class BarcodeScanView(APIView):
                 ).data,
             }
         )
+
+
+# ---------------------------------------------------------------------------
+# Parity Views: Masters, Policies, Barcode Setup, Bulk Update, Verification, Reports
+# ---------------------------------------------------------------------------
+
+def _safe_csv_cell(value):
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
+def _csv_response(filename: str, headers: list[str], rows: list[list]):
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(headers)
+    for row in rows:
+        writer.writerow([_safe_csv_cell(c) for c in row])
+    response = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+def _make_library_master_views(model_cls, serializer_cls, search_fields=()):
+    class MasterListCreateView(APIView):
+        permission_classes = [HasWorkDivisionAccess]
+        work_division = WorkDivision.LIBRARY
+        serializer_class = serializer_cls
+
+        def get(self, request):
+            qs = model_cls.objects.filter(school=request.school, branch=request.branch)
+            q = (request.query_params.get("q") or "").strip()
+            if q and search_fields:
+                q_obj = Q()
+                for f in search_fields:
+                    q_obj |= Q(**{f"{f}__icontains": q})
+                qs = qs.filter(q_obj)
+            is_active = (request.query_params.get("is_active") or "").strip().lower()
+            if is_active in ("true", "false") and hasattr(model_cls, "is_active"):
+                qs = qs.filter(is_active=(is_active == "true"))
+            data = serializer_cls(qs, many=True).data
+            return Response({"success": True, "data": data, "results": data})
+
+        def post(self, request):
+            serializer = serializer_cls(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            # Validate nested FKs (e.g. accession.book / accession.series) stay within school/branch
+            _validate_master_nested_refs(model_cls, serializer.validated_data, request.school, request.branch)
+            try:
+                obj = serializer.save(
+                    school=request.school,
+                    branch=request.branch,
+                    created_by_id=request.user.pk,
+                    updated_by_id=request.user.pk,
+                )
+            except IntegrityError:
+                raise ValidationError("A record with the same unique key already exists in this branch.") from None
+            data = serializer_cls(obj).data
+            return Response({"success": True, "data": data}, status=status.HTTP_201_CREATED)
+
+    class MasterDetailView(APIView):
+        permission_classes = [HasWorkDivisionAccess]
+        work_division = WorkDivision.LIBRARY
+        serializer_class = serializer_cls
+
+        def get(self, request, pk):
+            obj = get_object_or_404(
+                model_cls.objects.filter(school=request.school, branch=request.branch),
+                pk=pk,
+            )
+            return Response({"success": True, "data": serializer_cls(obj).data})
+
+        def patch(self, request, pk):
+            obj = get_object_or_404(
+                model_cls.objects.filter(school=request.school, branch=request.branch),
+                pk=pk,
+            )
+            serializer = serializer_cls(obj, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            _validate_master_nested_refs(model_cls, serializer.validated_data, request.school, request.branch)
+            try:
+                obj = serializer.save(updated_by_id=request.user.pk)
+            except IntegrityError:
+                raise ValidationError("A record with the same unique key already exists in this branch.") from None
+            return Response({"success": True, "data": serializer_cls(obj).data})
+
+        def delete(self, request, pk):
+            obj = get_object_or_404(
+                model_cls.objects.filter(school=request.school, branch=request.branch),
+                pk=pk,
+            )
+            try:
+                obj.delete()
+            except ProtectedError:
+                raise ValidationError("Related records prevent deletion.") from None
+            return Response({"success": True, "deleted": True, "id": str(pk)})
+
+    return MasterListCreateView, MasterDetailView
+
+
+def _validate_master_nested_refs(model_cls, validated_data, school, branch):
+    if model_cls is LibraryAccession:
+        book = validated_data.get("book")
+        if book is not None and (book.school_id != school.id or book.branch_id != getattr(branch, "id", None)):
+            raise ValidationError({"book": "Book does not belong to this school/branch."})
+        series = validated_data.get("series")
+        if series is not None and (series.school_id != school.id or series.branch_id != getattr(branch, "id", None)):
+            raise ValidationError({"series": "Accession series does not belong to this school/branch."})
+
+
+AuthorListCreateView, AuthorDetailView = _make_library_master_views(
+    LibraryAuthor, LibraryAuthorSerializer, search_fields=("name", "code", "nationality")
+)
+PublisherListCreateView, PublisherDetailView = _make_library_master_views(
+    LibraryPublisher, LibraryPublisherSerializer, search_fields=("name", "code", "city")
+)
+DistributorListCreateView, DistributorDetailView = _make_library_master_views(
+    LibraryDistributor, LibraryDistributorSerializer, search_fields=("name", "code", "contact_person", "city")
+)
+ClassificationListCreateView, ClassificationDetailView = _make_library_master_views(
+    LibraryClassification, LibraryClassificationSerializer, search_fields=("code", "name", "description")
+)
+LanguageListCreateView, LanguageDetailView = _make_library_master_views(
+    LibraryLanguage, LibraryLanguageSerializer, search_fields=("code", "name")
+)
+RackShelfListCreateView, RackShelfDetailView = _make_library_master_views(
+    LibraryRackShelf, LibraryRackShelfSerializer, search_fields=("rack_code", "shelf_code", "wing_or_floor")
+)
+AccessionSeriesListCreateView, AccessionSeriesDetailView = _make_library_master_views(
+    LibraryAccessionSeries, LibraryAccessionSeriesSerializer, search_fields=("name", "prefix", "description")
+)
+AccessionListCreateView, AccessionDetailView = _make_library_master_views(
+    LibraryAccession, LibraryAccessionSerializer, search_fields=("accession_number", "title_note", "source", "book__title")
+)
+MemberPolicyListCreateView, MemberPolicyDetailView = _make_library_master_views(
+    LibraryMemberPolicy, LibraryMemberPolicySerializer, search_fields=("borrower_type", "notes")
+)
+
+
+class AccessionNextNumberView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+    required_action = "edit"
+
+    def post(self, request):
+        series_id = request.data.get("series_id") or None
+        commit = bool(request.data.get("commit", False))
+        result = generate_next_accession_number(
+            school=request.school,
+            branch=request.branch,
+            actor=request.user.pk,
+            series_id=series_id,
+            commit=commit,
+        )
+        return Response({"success": True, "data": result})
+
+
+class BarcodeSetupView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+    serializer_class = LibraryBarcodeSetupSerializer
+
+    def get(self, request):
+        setup = get_or_create_barcode_setup(
+            school=request.school,
+            branch=request.branch,
+            actor=request.user.pk,
+        )
+        return Response({"success": True, "data": LibraryBarcodeSetupSerializer(setup).data})
+
+    def put(self, request):
+        return self._save(request, partial=False)
+
+    def patch(self, request):
+        return self._save(request, partial=True)
+
+    def _save(self, request, partial: bool):
+        setup = get_or_create_barcode_setup(
+            school=request.school,
+            branch=request.branch,
+            actor=request.user.pk,
+        )
+        serializer = LibraryBarcodeSetupSerializer(setup, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        setup = serializer.save(updated_by_id=request.user.pk)
+        return Response({"success": True, "data": LibraryBarcodeSetupSerializer(setup).data})
+
+
+class BarcodeAllocateView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+    required_action = "edit"
+
+    def post(self, request):
+        commit = bool(request.data.get("commit", True))
+        result = allocate_next_barcode(
+            school=request.school,
+            branch=request.branch,
+            actor=request.user.pk,
+            commit=commit,
+        )
+        return Response({"success": True, "data": result})
+
+
+class BulkBookUpdateView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+    required_action = "edit"
+    serializer_class = BulkBookUpdateSerializer
+
+    def post(self, request):
+        serializer = BulkBookUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = bulk_update_books(
+            school=request.school,
+            branch=request.branch,
+            actor=request.user.pk,
+            book_ids=serializer.validated_data["book_ids"],
+            updates=serializer.validated_data["updates"],
+            dry_run=serializer.validated_data["dry_run"],
+            adjust_available_by_delta=serializer.validated_data["adjust_available_by_delta"],
+            actor_name=getattr(request.user, "full_name", "System"),
+            actor_role_label=_actor_role_label(request),
+            ip_address=get_client_ip(request),
+        )
+        return Response({"success": True, **result})
+
+
+class VerificationSessionListCreateView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+    serializer_class = BookVerificationCreateSerializer
+
+    def get(self, request):
+        qs = (
+            BookVerificationSession.objects.filter(school=request.school, branch=request.branch)
+            .annotate(
+                _verified_titles=Count("items", filter=~Q(items__status=BookVerificationItem.Status.PENDING)),
+                _pending_titles=Count("items", filter=Q(items__status=BookVerificationItem.Status.PENDING)),
+            )
+        )
+        data = BookVerificationSessionSerializer(qs, many=True).data
+        return Response({"success": True, "data": data, "results": data})
+
+    def post(self, request):
+        serializer = BookVerificationCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        session = create_verification_session(
+            school=request.school,
+            branch=request.branch,
+            actor=request.user.pk,
+            **serializer.validated_data,
+        )
+        return Response(
+            {"success": True, "data": BookVerificationSessionSerializer(session).data},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class VerificationSessionDetailView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+    serializer_class = BookVerificationSessionSerializer
+
+    def get(self, request, pk):
+        session = get_object_or_404(
+            BookVerificationSession.objects.filter(school=request.school, branch=request.branch),
+            pk=pk,
+        )
+        items_qs = (
+            session.items.select_related("book", "book__rack_shelf_ref")
+            .order_by("book__title")
+        )
+        status_filter = (request.query_params.get("status") or "").strip().lower()
+        if status_filter in {c[0] for c in BookVerificationItem.Status.choices}:
+            items_qs = items_qs.filter(status=status_filter)
+        q = (request.query_params.get("q") or "").strip()
+        if q:
+            items_qs = items_qs.filter(
+                Q(book__title__icontains=q) | Q(book__isbn_or_code__icontains=q)
+            )
+        return Response({
+            "success": True,
+            "data": BookVerificationSessionSerializer(session).data,
+            "items": BookVerificationItemSerializer(items_qs, many=True).data,
+        })
+
+    def patch(self, request, pk):
+        session = get_object_or_404(
+            BookVerificationSession.objects.filter(school=request.school, branch=request.branch),
+            pk=pk,
+        )
+        title = request.data.get("title")
+        notes = request.data.get("notes")
+        fields = ["updated_by_id", "updated_at"]
+        if title is not None:
+            session.title = str(title).strip()[:160]
+            fields.append("title")
+        if notes is not None:
+            session.notes = str(notes).strip()[:255]
+            fields.append("notes")
+        session.updated_by_id = request.user.pk
+        session.save(update_fields=fields)
+        return Response({"success": True, "data": BookVerificationSessionSerializer(session).data})
+
+
+class VerificationRecordItemView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+    required_action = "edit"
+    serializer_class = BookVerificationRecordSerializer
+
+    def post(self, request, pk):
+        serializer = BookVerificationRecordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        session, item = record_verification_item(
+            school=request.school,
+            branch=request.branch,
+            actor=request.user.pk,
+            session_id=pk,
+            **serializer.validated_data,
+        )
+        return Response({
+            "success": True,
+            "session": BookVerificationSessionSerializer(session).data,
+            "item": BookVerificationItemSerializer(item).data,
+        })
+
+
+class VerificationCompleteView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+    required_action = "edit"
+
+    def post(self, request, pk):
+        session = complete_verification_session(
+            school=request.school,
+            branch=request.branch,
+            actor=request.user.pk,
+            session_id=pk,
+            actor_name=getattr(request.user, "full_name", "System"),
+            actor_role_label=_actor_role_label(request),
+            ip_address=get_client_ip(request),
+        )
+        return Response({"success": True, "data": BookVerificationSessionSerializer(session).data})
+
+
+class BookStatusReportView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+
+    def get(self, request):
+        report = build_book_status_report(
+            school=request.school, branch=request.branch, params=request.query_params
+        )
+        if request.query_params.get("export") == "csv":
+            headers = [
+                "ISBN/Code", "Accession No", "Title", "Author", "Category",
+                "Publisher", "Classification", "Language", "Rack/Shelf",
+                "Total", "Available", "On Loan", "Ready Holds", "Waiting Holds", "Status",
+            ]
+            rows = [
+                [
+                    r["isbn_or_code"], r["accession_number"], r["title"], r["author"], r["category"],
+                    r["publisher"], r["classification"], r["language"], r["rack_shelf"],
+                    r["total_copies"], r["available_copies"], r["on_loan_count"],
+                    r["ready_holds_count"], r["waiting_holds_count"], r["stock_status"],
+                ]
+                for r in report["results"]
+            ]
+            return _csv_response("library-book-status-report.csv", headers, rows)
+        return Response({"success": True, **report})
+
+
+class BookCombinationReportView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+
+    def get(self, request):
+        report = build_book_combination_report(
+            school=request.school, branch=request.branch, params=request.query_params
+        )
+        if request.query_params.get("export") == "csv":
+            headers = [
+                "ISBN/Code", "Title", "Author", "Category", "Publisher",
+                "Distributor", "Classification", "Language", "Rack/Shelf",
+                "Edition", "Year", "Total", "Available", "On Loan",
+            ]
+            rows = [
+                [
+                    r["isbn_or_code"], r["title"], r["author"], r["category"], r["publisher"],
+                    r["distributor"], r["classification"], r["language"], r["rack_shelf"],
+                    r["edition"], r["publication_year"], r["total_copies"],
+                    r["available_copies"], r["on_loan_count"],
+                ]
+                for r in report["results"]
+            ]
+            return _csv_response("library-book-combination-report.csv", headers, rows)
+        return Response({"success": True, **report})
+
+
+class IssueCombinationReportView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+
+    def get(self, request):
+        report = build_issue_combination_report(
+            school=request.school, branch=request.branch, params=request.query_params
+        )
+        if request.query_params.get("export") == "csv":
+            headers = [
+                "Issued On", "Due Date", "ISBN/Code", "Title", "Author", "Category",
+                "Publisher", "Language", "Rack/Shelf", "Borrower", "Admission No",
+                "Renewals", "Status", "Overdue Days",
+            ]
+            rows = [
+                [
+                    r["issued_on"], r["due_date"], r["isbn_or_code"], r["title"], r["author"],
+                    r["category"], r["publisher"], r["language"], r["rack_shelf"],
+                    r["student_name"], r["admission_number"], r["renewals_count"],
+                    r["status"], r["overdue_days"],
+                ]
+                for r in report["results"]
+            ]
+            return _csv_response("library-issue-combination-report.csv", headers, rows)
+        return Response({"success": True, **report})
+
+
+class ReturnCombinationReportView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+
+    def get(self, request):
+        report = build_return_combination_report(
+            school=request.school, branch=request.branch, params=request.query_params
+        )
+        if request.query_params.get("export") == "csv":
+            headers = [
+                "Issued On", "Due Date", "Returned At", "ISBN/Code", "Title", "Author",
+                "Category", "Borrower", "Admission No", "Overdue Days", "Fine INR", "Fine Status",
+            ]
+            rows = [
+                [
+                    r["issued_on"], r["due_date"], r["returned_at"], r["isbn_or_code"],
+                    r["title"], r["author"], r["category"], r["student_name"],
+                    r["admission_number"], r["overdue_days"], r["fine_amount_inr"], r["fine_status"],
+                ]
+                for r in report["results"]
+            ]
+            return _csv_response("library-return-combination-report.csv", headers, rows)
+        return Response({"success": True, **report})
+
+
+class LibraryMembersListView(APIView):
+    permission_classes = [HasWorkDivisionAccess]
+    work_division = WorkDivision.LIBRARY
+
+    def get(self, request):
+        report = build_library_members_list(
+            school=request.school, branch=request.branch, params=request.query_params
+        )
+        if request.query_params.get("export") == "csv":
+            headers = [
+                "Member Type", "Code", "Full Name", "Class / Department",
+                "Active Loans", "Overdue", "Unpaid Fines Count", "Unpaid Fines INR",
+                "Policy Max Books", "Loan Days", "Max Renewals", "Fine/Day INR", "Grace Days",
+            ]
+            rows = [
+                [
+                    r["member_type"], r["code"], r["full_name"], r["group_label"],
+                    r["active_loans_count"], r["overdue_count"], r["unpaid_fines_count"],
+                    r["unpaid_fines_inr"], r["policy_max_books"], r["policy_loan_days"],
+                    r["policy_max_renewals"], r["policy_fine_per_day_inr"], r["policy_grace_days"],
+                ]
+                for r in report["results"]
+            ]
+            return _csv_response("library-members-list.csv", headers, rows)
+        return Response({"success": True, **report})

@@ -57,11 +57,6 @@ class BranchAdmin(admin.ModelAdmin):
     search_fields = ("name", "code")
 
 
-class MembershipAdmin(admin.ModelAdmin):
-    list_display = ("user", "school", "user_type", "is_active", "created_at")
-    list_filter = ("user_type", "is_active")
-
-
 class StaffResponsibilityAssignmentAdmin(admin.ModelAdmin):
     list_display = ("membership", "work_division", "submodule_code", "revoked_at", "valid_until")
     list_filter = ("work_division",)

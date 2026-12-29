@@ -14,7 +14,7 @@ from common.permissions import (
 from core.permissions.models import WorkDivision
 from core.users.models import UserType
 from modules.students.models import Student
-from .models import ProxySubstitution, TimetableEntry
+from .models import PeriodSlotDefinition, ProxySubstitution, TimetableEntry
 from .services import assign_timetable_entry
 
 
@@ -208,3 +208,104 @@ class ProxySubstitutionListCreateView(APIView):
             {"success": True, "data": payload, "substitution": payload},
             status=status.HTTP_201_CREATED,
         )
+
+
+class ProxySubstitutionDetailView(APIView):
+    work_division = WorkDivision.TIMETABLE
+    serializer_class = ProxySubstitutionSerializer
+    permission_classes = [IsSchoolAdminOnly]
+
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        sub = get_object_or_404(
+            ProxySubstitution.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        serializer = ProxySubstitutionSerializer(sub, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        updated = serializer.save(updated_by_id=membership.user_id)
+        payload = ProxySubstitutionSerializer(updated).data
+        return Response({"success": True, "data": payload, "substitution": payload})
+
+    def delete(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        sub = get_object_or_404(
+            ProxySubstitution.objects.for_school(request.school.id).for_branch(branch_id),
+            id=pk,
+        )
+        sub.delete()
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}})
+
+
+class PeriodSlotDefinitionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PeriodSlotDefinition
+        fields = [
+            "id",
+            "period_number",
+            "label",
+            "start_time",
+            "end_time",
+            "slot_type",
+            "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
+
+
+class PeriodSlotListCreateView(APIView):
+    work_division = WorkDivision.TIMETABLE
+    serializer_class = PeriodSlotDefinitionSerializer
+
+    def get_permissions(self):
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsSchoolAdminOnly()]
+
+    def get(self, request):
+        resolve_user_tenant_context(request, require_school=True)
+        qs = PeriodSlotDefinition.objects.for_school(request.school.id).order_by("period_number")
+        payload = PeriodSlotDefinitionSerializer(qs, many=True).data
+        return Response({"success": True, "data": payload, "results": payload})
+
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        serializer = PeriodSlotDefinitionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        slot, created = PeriodSlotDefinition.objects.update_or_create(
+            school=request.school,
+            period_number=serializer.validated_data["period_number"],
+            defaults={
+                "branch": getattr(request, "branch", None),
+                "label": serializer.validated_data["label"],
+                "start_time": serializer.validated_data.get("start_time", "08:00 AM"),
+                "end_time": serializer.validated_data.get("end_time", "08:45 AM"),
+                "slot_type": serializer.validated_data.get("slot_type", PeriodSlotDefinition.SlotType.LECTURE),
+                "updated_by_id": membership.user_id,
+            },
+        )
+        payload = PeriodSlotDefinitionSerializer(slot).data
+        return Response(
+            {"success": True, "data": payload, "period": payload},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class PeriodSlotDetailView(APIView):
+    work_division = WorkDivision.TIMETABLE
+    serializer_class = PeriodSlotDefinitionSerializer
+    permission_classes = [IsSchoolAdminOnly]
+
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        slot = get_object_or_404(PeriodSlotDefinition, id=pk, school=request.school)
+        serializer = PeriodSlotDefinitionSerializer(slot, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        updated = serializer.save(updated_by_id=membership.user_id)
+        payload = PeriodSlotDefinitionSerializer(updated).data
+        return Response({"success": True, "data": payload, "period": payload})
+
+    def delete(self, request, pk):
+        resolve_user_tenant_context(request, require_school=True)
+        slot = get_object_or_404(PeriodSlotDefinition, id=pk, school=request.school)
+        slot.delete()
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}})

@@ -34,7 +34,13 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
+  VFTabs,
 } from '@vidyafloww/ui';
+import {
+  PayrollReportsPanel,
+  PayrollSetupPanel,
+  StatutoryTaxPanel,
+} from '../components/staff/PayrollParityPanels';
 import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -238,6 +244,7 @@ function PayrollLedger() {
     | null
   >(null);
   const [selectedRunId, setSelectedRunId] = useState<string>('');
+  const [payrollTab, setPayrollTab] = useState<'runs' | 'setup' | 'statutory' | 'reports'>('runs');
   const [selectedPayslipId, setSelectedPayslipId] = useState<string>('');
   const [staffSearch, setStaffSearch] = useState('');
   const [addStaffId, setAddStaffId] = useState('');
@@ -648,6 +655,28 @@ function PayrollLedger() {
 
   return (
     <VFPageContainer className="overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap pb-2">
+        <VFTabs
+          variant="pills"
+          activeTabId={payrollTab}
+          onTabChange={(id) => setPayrollTab(id as typeof payrollTab)}
+          items={[
+            { id: 'runs', label: t('Payroll Runs & Payslips', 'वेतन रन व पेस्लिप') },
+            { id: 'setup', label: t('Payroll Setup', 'वेतन सेटअप') },
+            { id: 'statutory', label: t('Statutory & Tax', 'वैधानिक व कर') },
+            { id: 'reports', label: t('Reports & CSV', 'रिपोर्ट व CSV') },
+          ]}
+        />
+      </div>
+
+      {payrollTab !== 'runs' ? (
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
+          {payrollTab === 'setup' && <PayrollSetupPanel />}
+          {payrollTab === 'statutory' && <StatutoryTaxPanel />}
+          {payrollTab === 'reports' && <PayrollReportsPanel />}
+        </div>
+      ) : (
+        <>
       <VFPageToolbar>
         <span className="text-xs text-muted-foreground">
           {runsQuery.isSuccess && t(
@@ -1281,6 +1310,8 @@ function PayrollLedger() {
         onClose={() => setConfirmation(null)}
         onConfirm={confirmAction}
       />
+        </>
+      )}
     </VFPageContainer>
   );
 }

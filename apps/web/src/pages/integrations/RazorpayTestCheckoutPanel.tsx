@@ -182,7 +182,7 @@ export function RazorpayTestCheckoutPanel({
   schoolId,
   membershipId,
   branchId,
-  schoolName = 'VidyaFloww',
+  schoolName = 'AdarshFlow',
   currency = 'INR',
 }: RazorpayTestCheckoutPanelProps) {
   const { lang } = useTranslation();
@@ -323,7 +323,7 @@ export function RazorpayTestCheckoutPanel({
           key: params.keyId,
           amount: params.amountPaise,
           currency: params.orderCurrency || 'INR',
-          name: schoolName || 'VidyaFloww',
+          name: schoolName || 'AdarshFlow',
           description: tr(
             `Test Fee Payment · Invoice ${params.invoiceNumber}`,
             `टेस्ट शुल्क भुगतान · इनवॉइस ${params.invoiceNumber}`
@@ -704,7 +704,8 @@ export function RazorpayTestCheckoutPanel({
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell>{tr('Provider Order ID', 'प्रदाता ऑर्डर ID')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Invoice / Student', 'इनवॉइस / छात्र')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Invoice No.', 'इनवॉइस सं.')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Student Name', 'छात्र का नाम')}</VFTableHeaderCell>
                   <VFTableHeaderCell align="right">{tr('Amount', 'राशि')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{tr('Status', 'स्थिति')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{tr('Receipt', 'रसीद')}</VFTableHeaderCell>
@@ -725,9 +726,11 @@ export function RazorpayTestCheckoutPanel({
                           </div>
                         )}
                       </VFTableCell>
-                      <VFTableCell>
-                        <div className="font-mono text-xs font-medium">{order.invoice_number}</div>
-                        <div className="text-xs text-muted-foreground">{order.student_name}</div>
+                      <VFTableCell className="font-mono text-xs font-medium text-foreground">
+                        {order.invoice_number || '—'}
+                      </VFTableCell>
+                      <VFTableCell className="text-xs text-foreground">
+                        {order.student_name || '—'}
                       </VFTableCell>
                       <VFTableCell align="right" className="font-semibold">
                         {currencyFmt.format(Number.parseFloat(order.amount_inr) || 0)}

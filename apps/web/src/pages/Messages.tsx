@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Mail, Plus, Send } from 'lucide-react';
 import { apiClient } from '@vidyafloww/api';
 import {
+  VFAvatar,
   VFBadge,
   VFButton,
   VFCard,
@@ -21,6 +22,7 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { NotificationConsentPanel } from './communication/NotificationConsentPanel';
 import { formatCommunicationApiError } from './communication/types';
+import { showToast } from '../layouts/ToastContainer';
 
 type Thread = { id: string; subject: string; family_name: string; updated_at: string };
 type Message = { id: string; from_family: boolean; body: string; created_at: string };
@@ -28,7 +30,7 @@ type Message = { id: string; from_family: boolean; body: string; created_at: str
 const BASE_PATH = '/api/v1/messages/';
 const INBOX_ALLOWED_ROLES = new Set<string>([ROLES.PARENT, ROLES.STUDENT, ROLES.SCHOOL_ADMIN]);
 
-export default function Messages() {
+export default function Messages({ embedded = false }: { embedded?: boolean } = {}) {
   const member = useGlobalStore((s) => s.activeMembership);
   const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
@@ -43,6 +45,7 @@ export default function Messages() {
       scope={scope}
       userType={member.user_type}
       effectiveRoles={effectiveRoles}
+      embedded={embedded}
     />
   );
 }
@@ -51,10 +54,12 @@ function MessagesWorkspace({
   scope,
   userType,
   effectiveRoles,
+  embedded = false,
 }: {
   scope: string;
   userType: string;
   effectiveRoles: Role[];
+  embedded?: boolean;
 }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
@@ -69,8 +74,8 @@ function MessagesWorkspace({
 
   const resolvedTab = canUseInbox ? activeTab : 'preferences';
 
-  return (
-    <VFPageContainer className="overflow-hidden">
+  const content = (
+    <div className="flex flex-col flex-1 min-h-0 gap-2 overflow-hidden">
       <VFPageToolbar>
         <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
           {canUseInbox && (
@@ -134,8 +139,10 @@ function MessagesWorkspace({
           </div>
         )}
       </div>
-    </VFPageContainer>
+    </div>
   );
+
+  return embedded ? content : <VFPageContainer className="overflow-hidden">{content}</VFPageContainer>;
 }
 
 function Inbox({
@@ -160,7 +167,6 @@ function Inbox({
   const [newBody, setNewBody] = useState('');
   const [replyBody, setReplyBody] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [sentNotice, setSentNotice] = useState<string | null>(null);
 
   const threadsKey = ['family-message-inbox', scope];
 
@@ -193,10 +199,16 @@ function Inbox({
         setNewSubject('');
         setNewBody('');
         onComposeOpenChange(false);
-        setSentNotice(t('New conversation started.', 'नई बातचीत शुरू हो गई है।'));
+        showToast({
+          type: 'success',
+          title: t('New conversation started.', 'नई बातचीत शुरू हो गई है।'),
+        });
       } else {
         setReplyBody('');
-        setSentNotice(t('Reply sent.', 'जवाब भेज दिया गया है।'));
+        showToast({
+          type: 'success',
+          title: t('Reply sent.', 'जवाब भेज दिया गया है।'),
+        });
       }
       setSelected(result.id);
       await cache.invalidateQueries({ queryKey: threadsKey });
@@ -206,7 +218,6 @@ function Inbox({
 
   function handleStartThread(event: FormEvent) {
     event.preventDefault();
-    setSentNotice(null);
     const cleanSubject = newSubject.trim();
     const cleanBody = newBody.trim();
     if (!cleanSubject) {
@@ -233,7 +244,6 @@ function Inbox({
 
   function handleSendReply(event: FormEvent) {
     event.preventDefault();
-    setSentNotice(null);
     const cleanReply = replyBody.trim();
     if (!cleanReply) {
       setValidationError(
@@ -284,15 +294,6 @@ function Inbox({
             </VFButton>
           )}
         </div>
-      )}
-
-      {sentNotice && (
-        <p
-          role="status"
-          className="rounded-[4px] border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-800"
-        >
-          {sentNotice}
-        </p>
       )}
 
       <div className="flex-1 min-h-0 grid grid-cols-1 gap-3 overflow-hidden md:grid-cols-[290px_minmax(0,1fr)]">
@@ -349,94 +350,117 @@ function Inbox({
                   onClick={() => {
                     setSelected(thread.id);
                     setValidationError(null);
-                    setSentNotice(null);
                     send.reset();
                   }}
-                  className={`block w-full border-l-2 p-3 text-left transition-colors cursor-pointer hover:bg-muted/60 ${
+                  className={`flex items-start gap-2.5 w-full border-l-2 p-3 text-left transition-colors cursor-pointer hover:bg-muted/60 ${
                     isSelected
-                      ? 'border-l-primary bg-muted/70'
+                      ? 'border-l-primary bg-orange-50/60'
                       : 'border-l-transparent'
                   }`}
                 >
-                  <strong className="block break-words text-xs font-semibold text-foreground">
-                    {thread.subject}
-                  </strong>
-                  {admin && (
-                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                      {thread.family_name}
+                  <VFAvatar
+                    fallback={admin ? thread.family_name || thread.subject : thread.subject}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="truncate text-xs font-bold text-foreground">
+                        {thread.subject}
+                      </strong>
+                      <time
+                        className="text-[10px] font-mono text-muted-foreground shrink-0"
+                        dateTime={thread.updated_at}
+                      >
+                        {new Date(thread.updated_at).toLocaleDateString(
+                          lang === 'hi' ? 'hi-IN' : 'en-IN',
+                        )}
+                      </time>
+                    </div>
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground truncate">
+                      {admin ? thread.family_name : t('School Administration', 'स्कूल प्रशासन')}
                     </span>
-                  )}
-                  <time
-                    className="mt-1 block text-[10px] font-mono text-muted-foreground"
-                    dateTime={thread.updated_at}
-                  >
-                    {new Date(thread.updated_at).toLocaleDateString(
-                      lang === 'hi' ? 'hi-IN' : 'en-IN',
-                    )}
-                  </time>
+                  </div>
                 </button>
               );
             })}
           </div>
         </VFCard>
 
-        <VFCard className="h-full min-h-0 flex flex-col overflow-hidden" bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <VFCard className="h-full min-h-0 flex flex-col overflow-hidden" bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden">
           {active ? (
-            <div className="flex-1 min-h-0 flex flex-col overflow-hidden gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5 shrink-0">
-                <div>
-                  <h2 className="text-base font-bold text-foreground">{active.subject}</h2>
-                  {admin && (
-                    <p className="text-xs text-muted-foreground">{active.family_name}</p>
-                  )}
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-100/90 border-b border-border shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <VFAvatar
+                    fallback={admin ? active.family_name || active.subject : active.subject}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-black text-foreground truncate">{active.subject}</h2>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {admin ? active.family_name : t('Direct thread with School Office', 'स्कूल कार्यालय के साथ सीधी बातचीत')}
+                    </p>
+                  </div>
                 </div>
-                <VFBadge variant="outline">
+                <VFBadge variant="outline" className="text-[10.5px]">
                   {t('Private Thread', 'निजी बातचीत')}
                 </VFBadge>
               </div>
 
               <div
-                className="flex-1 min-h-0 space-y-3 overflow-y-auto no-scrollbar pr-1"
+                className="flex-1 min-h-0 space-y-2.5 overflow-y-auto no-scrollbar p-3 bg-slate-50/60"
                 aria-live="polite"
               >
                 {conversation.isPending && (
                   <div className="space-y-2.5">
-                    <VFLoadingSkeleton className="h-16 w-3/4" />
-                    <VFLoadingSkeleton className="h-16 w-2/3" />
+                    <VFLoadingSkeleton className="h-14 w-3/4" />
+                    <VFLoadingSkeleton className="h-14 w-2/3 ml-auto" />
                   </div>
                 )}
-                {conversation.data?.map((message) => (
-                  <article
-                    key={message.id}
-                    className={`max-w-[85%] rounded-[4px] border border-border p-3 ${
-                      message.from_family ? 'bg-muted/40' : 'ml-auto bg-card'
-                    }`}
-                  >
-                    <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <VFBadge variant={message.from_family ? 'info' : 'primary'}>
-                        {message.from_family
-                          ? t('Family', 'परिवार')
-                          : t('School', 'स्कूल')}
-                      </VFBadge>
-                      <time
-                        className="text-xs text-muted-foreground"
-                        dateTime={message.created_at}
+                {conversation.data?.map((message) => {
+                  const isMine = admin ? !message.from_family : message.from_family;
+                  return (
+                    <div
+                      key={message.id}
+                      className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
+                    >
+                      <article
+                        className={`max-w-[78%] rounded-[4px] border px-3 py-2 shadow-2xs ${
+                          isMine
+                            ? 'bg-orange-50 border-orange-200 text-slate-950'
+                            : 'bg-white border-border text-foreground'
+                        }`}
                       >
-                        {new Date(message.created_at).toLocaleString(
-                          lang === 'hi' ? 'hi-IN' : 'en-IN',
-                        )}
-                      </time>
+                        <div className="mb-1 flex items-center justify-between gap-3">
+                          <span className={`text-[10.5px] font-bold ${isMine ? 'text-primary' : 'text-slate-700'}`}>
+                            {isMine
+                              ? t('You', 'आप')
+                              : message.from_family
+                                ? active.family_name || t('Family', 'परिवार')
+                                : t('School Office', 'स्कूल कार्यालय')}
+                          </span>
+                          <time
+                            className="text-[10px] font-mono text-muted-foreground whitespace-nowrap"
+                            dateTime={message.created_at}
+                          >
+                            {new Date(message.created_at).toLocaleString(
+                              lang === 'hi' ? 'hi-IN' : 'en-IN',
+                              { dateStyle: 'short', timeStyle: 'short' },
+                            )}
+                          </time>
+                        </div>
+                        <p className="whitespace-pre-wrap break-words text-xs leading-relaxed">
+                          {message.body}
+                        </p>
+                      </article>
                     </div>
-                    <p className="whitespace-pre-wrap break-words text-sm text-foreground">
-                      {message.body}
-                    </p>
-                  </article>
-                ))}
+                  );
+                })}
               </div>
 
               <form
                 noValidate
-                className="space-y-2 border-t border-border pt-3 shrink-0"
+                className="p-2.5 border-t border-border bg-white shrink-0 space-y-1.5"
                 onSubmit={handleSendReply}
               >
                 <VFTextarea

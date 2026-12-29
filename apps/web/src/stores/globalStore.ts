@@ -19,6 +19,8 @@ export type AuthStatus = 'idle' | 'checking' | 'authenticated' | 'unauthenticate
 export interface AuthUser {
   id: string;
   full_name: string;
+  erp_id?: string;
+  username?: string;
   hindi_name?: string;
   email: string | null;
   phone: string | null;
@@ -61,6 +63,13 @@ export interface StaffResponsibilityScope {
   subject_ids?: string[];
 }
 
+export interface SupportSessionInfo {
+  grantId: string;
+  targetName: string;
+  targetErpId: string;
+  endsAt: string;
+}
+
 export interface BranchSummary {
   id: string;
   code: string;
@@ -97,29 +106,35 @@ export interface SchoolProfile {
   name: string;
   shortCode: string;
   tagline: string;
+  boardAffiliation?: string;
   affiliation: string;
+  udiseCode?: string;
+  boardSchoolCode?: string;
+  mediumOfInstruction?: string;
   logoType: 'icon' | 'custom_image' | 'preset';
   logoPreset: 'building' | 'shield' | 'graduation' | 'award' | 'book';
   customLogoUrl?: string;
   city: string;
+  state?: string;
+  pincode?: string;
   establishedYear?: string;
   academicLevel?: string;
   principalName?: string;
 }
 
 export const DEFAULT_DASHBOARD_SHORTCUTS = [
-  'attendance',
-  'students',
-  'teachers',
-  'timetable',
-  'academics',
-  'teaching',
-  'homework',
-  'statistics',
-  'complaints',
-  'surveys',
-  'reports',
-  'settings',
+  'enroll-student',
+  'collect-fee',
+  'mark-attendance',
+  'log-enquiry',
+  'add-staff',
+  'enter-marks',
+  'assign-proxy',
+  'send-notice',
+  'issue-id-card',
+  'create-task',
+  'lodge-complaint',
+  'export-report',
 ];
 
 export const DEFAULT_DASHBOARD_SECTIONS = [
@@ -155,6 +170,8 @@ interface GlobalState {
   branches: BranchSummary[];
   activeBranchId: string | null;
   academicSessionRecords: AcademicSessionSummary[];
+  supportSession: SupportSessionInfo | null;
+  setSupportSession: (session: SupportSessionInfo | null) => void;
   setAuthStatus: (status: AuthStatus) => void;
   setAuthSession: (payload: {
     user: AuthUser;
@@ -242,7 +259,9 @@ export const useGlobalStore = create<GlobalState>()(
       branches: [],
       activeBranchId: null,
       academicSessionRecords: [],
+      supportSession: null,
 
+      setSupportSession: (supportSession) => set({ supportSession }),
       setAuthStatus: (authStatus) => set({ authStatus }),
       setAuthSession: ({
         user,
@@ -295,6 +314,7 @@ export const useGlobalStore = create<GlobalState>()(
           classScope: null,
           branches: [],
           activeBranchId: null,
+          supportSession: null,
         });
       },
       setBranches: (branches) =>
@@ -386,10 +406,14 @@ export const useGlobalStore = create<GlobalState>()(
 
       // School Profile default (hydrated from GET /api/v1/schools/current/)
       schoolProfile: {
-        name: 'VidyaFloww International Academy',
+        name: 'AdarshFlow International Academy',
         shortCode: 'VF-DELHI',
         tagline: 'Excellence in Education & Character',
-        affiliation: 'CBSE Affiliation #1630982',
+        boardAffiliation: 'CBSE',
+        affiliation: '1630982',
+        udiseCode: '',
+        boardSchoolCode: '',
+        mediumOfInstruction: 'English',
         logoType: 'preset',
         logoPreset: 'building',
         customLogoUrl: '',

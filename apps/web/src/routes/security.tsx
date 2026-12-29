@@ -15,6 +15,7 @@ import {
   VFTableBody,
   VFTableRow,
   VFTableCell,
+  VFTabs,
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
@@ -22,10 +23,12 @@ import {
   Users,
   Sliders,
   Save,
+  UserCog,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
+import { AccountOperationsPanel } from '../components/permissions/AccountOperationsPanel';
 
 export const Route = createFileRoute('/security')({
   component: SecurityManagementPage,
@@ -179,7 +182,8 @@ function SecurityManagementPage() {
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const tr = React.useCallback((en: string, hi: string) => (isHindi ? hi : en), [isHindi]);
-  React.useEffect(() => { document.title = tr('Security & Roles', 'सिक्योरिटी & रोल्स') + ' – VidyaFloww'; }, [tr]);
+  React.useEffect(() => { document.title = tr('Security & Roles', 'सिक्योरिटी & रोल्स') + ' – AdarshFlow'; }, [tr]);
+  const [securityTab, setSecurityTab] = React.useState<'permissions' | 'accounts'>('permissions');
 
   // Permission Matrix State
   const [permissions, setPermissions] = React.useState<RolePermission[]>(DEFAULT_PERMISSIONS);
@@ -226,13 +230,26 @@ function SecurityManagementPage() {
         }
       }
     }
+    if (polRes.status === 'rejected') {
+      addNotification({
+        title: isHindi ? 'सुरक्षा नीति लोड नहीं हुई' : 'Failed to Load Security Policy',
+        description: polRes.reason instanceof Error ? polRes.reason.message : undefined,
+        type: 'error',
+      });
+    }
     if (respRes.status === 'fulfilled') {
       const rows = respRes.value.data?.results ?? [];
       if (Array.isArray(rows)) {
         setLiveResponsibilities(rows.filter((r: { is_active?: boolean }) => r.is_active !== false));
       }
+    } else if (respRes.status === 'rejected') {
+      addNotification({
+        title: isHindi ? 'ज़िम्मेदारियाँ लोड नहीं हुईं' : 'Failed to Load Responsibilities',
+        description: respRes.reason instanceof Error ? respRes.reason.message : undefined,
+        type: 'error',
+      });
     }
-  }, []);
+  }, [addNotification, isHindi]);
 
   React.useEffect(() => {
     loadSecurityData();
@@ -349,11 +366,11 @@ function SecurityManagementPage() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer>
       {/* 1. Sleek Header Toolbar Box */}
       <VFPageToolbar>
-        {/* Left: Back to Settings + Title */}
-        <div className="flex items-center gap-3">
+        {/* Left: Back to Settings + Tabs */}
+        <div className="flex items-center gap-2 flex-wrap">
           <Link to="/settings">
             <VFButton
               size="sm"
@@ -364,22 +381,46 @@ function SecurityManagementPage() {
               {isHindi ? 'सेटिंग्स' : 'Settings'}
             </VFButton>
           </Link>
+          <VFTabs
+            variant="pills"
+            activeTabId={securityTab}
+            onTabChange={(id) => setSecurityTab(id as 'permissions' | 'accounts')}
+            items={[
+              {
+                id: 'permissions',
+                label: tr('Permissions & Delegation', 'अनुमतियाँ व प्रतिनिधिमंडल'),
+                icon: <Users className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'accounts',
+                label: tr('Roles & Accounts', 'भूमिकाएँ व खाते'),
+                icon: <UserCog className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          <VFButton
-            size="sm"
-            onClick={() => void handleSaveMatrix()}
-            isLoading={isSavingMatrix}
-            disabled={isSavingMatrix}
-            className="h-8 px-3.5 text-xs font-bold rounded-[4px] shadow-xs"
-            leftIcon={<Save className="h-3.5 w-3.5" />}
-          >
-            {t('action.saveChanges')}
-          </VFButton>
-        </div>
+        {securityTab === 'permissions' && (
+          <div className="flex items-center gap-2 shrink-0">
+            <VFButton
+              size="sm"
+              onClick={() => void handleSaveMatrix()}
+              isLoading={isSavingMatrix}
+              disabled={isSavingMatrix}
+              className="h-8 px-3.5 text-xs font-bold rounded-[4px] shadow-xs"
+              leftIcon={<Save className="h-3.5 w-3.5" />}
+            >
+              {t('action.saveChanges')}
+            </VFButton>
+          </div>
+        )}
       </VFPageToolbar>
+
+      {securityTab === 'accounts' ? (
+        <AccountOperationsPanel />
+      ) : (
+        <>
 
       {/* 3. Role-Based Module Permission Matrix */}
       <VFCard
@@ -625,11 +666,11 @@ function SecurityManagementPage() {
           </div>
         }
         className="bg-slate-50 border-border/90"
-        bodyClassName="p-4"
+        bodyClassName="p-2"
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
           {/* 2FA Policy */}
-          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
+          <div className="p-2 rounded-[4px] bg-white border border-border/80 space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">
                 {tr('Two-Factor Authentication (2FA)', 'दो-चरणीय प्रमाणीकरण (2FA)')}
@@ -656,7 +697,7 @@ function SecurityManagementPage() {
           </div>
 
           {/* Inactivity Auto-Logout */}
-          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
+          <div className="p-2 rounded-[4px] bg-white border border-border/80 space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">
                 {tr('Inactivity Session Timeout', 'निष्क्रियता सत्र टाइमआउट')}
@@ -693,7 +734,7 @@ function SecurityManagementPage() {
           </div>
 
           {/* IP Whitelisting Subnet */}
-          <div className="p-3.5 rounded-[4px] bg-white border border-border/80 space-y-2.5">
+          <div className="p-2 rounded-[4px] bg-white border border-border/80 space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground">
                 {tr('Campus IP Whitelist Subnet', 'कैंपस IP व्हाइटलिस्ट सबनेट')}
@@ -729,7 +770,7 @@ function SecurityManagementPage() {
         title={tr('Scoped Staff Responsibilities', 'स्कोप्ड स्टाफ दायित्व')}
         description={tr('Live division-level access grants persisted in backend RBAC.', 'बैकएंड RBAC में सहेजे गए लाइव डिवीजन-स्तरीय एक्सेस अनुदान।')}
         className="bg-slate-50 border-border/90"
-        bodyClassName="p-4"
+        bodyClassName="p-2"
       >
         {liveResponsibilities.length === 0 ? (
           <p className="text-xs text-muted-foreground">
@@ -738,7 +779,7 @@ function SecurityManagementPage() {
         ) : (
           <div className="divide-y divide-border/60 border border-border/70 rounded-[4px] bg-white">
             {liveResponsibilities.map((resp) => (
-              <div key={resp.id} className="p-3 flex items-center justify-between gap-3 text-xs">
+              <div key={resp.id} className="p-2 flex items-center justify-between gap-2 text-xs">
                 <div className="min-w-0">
                   <p className="font-bold text-foreground truncate">
                     {resp.staff_name || tr('Staff Member', 'स्टाफ सदस्य')} · <span className="text-primary font-mono">{resp.work_division}</span>
@@ -784,6 +825,8 @@ function SecurityManagementPage() {
         cancelLabel={t('action.cancel')}
         isLoading={isRevoking}
       />
+        </>
+      )}
     </VFPageContainer>
   );
 }

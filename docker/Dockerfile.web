@@ -14,11 +14,11 @@ WORKDIR /app
 # ─── Dependencies Stage ───────────────────────────────────────────────────────
 FROM base AS deps
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json ./
 COPY packages/ packages/
 COPY apps/web/package.json apps/web/
 
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --no-frozen-lockfile --ignore-scripts --filter @vidyafloww/web...
 
 # ─── Development Stage ────────────────────────────────────────────────────────
 FROM deps AS development
@@ -32,6 +32,17 @@ CMD ["pnpm", "dev", "--host"]
 
 # ─── Build Stage ──────────────────────────────────────────────────────────────
 FROM deps AS builder
+
+ARG VITE_API_URL
+ARG VITE_WS_URL
+ARG VITE_APP_NAME
+ARG VITE_APP_ENV
+ARG VITE_MAIN_PORTAL_URL
+ENV VITE_API_URL=$VITE_API_URL \
+    VITE_WS_URL=$VITE_WS_URL \
+    VITE_APP_NAME=$VITE_APP_NAME \
+    VITE_APP_ENV=$VITE_APP_ENV \
+    VITE_MAIN_PORTAL_URL=$VITE_MAIN_PORTAL_URL
 
 COPY apps/web/ apps/web/
 

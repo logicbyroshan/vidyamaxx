@@ -724,8 +724,8 @@ export function PaymentSandboxPanel({
             </div>
             <p className="text-sky-800">
               {tr(
-                'All orders, checkout outcomes, reconciliations, and refunds execute deterministically inside VidyaFloww with zero outbound payment gateway network calls.',
-                'सभी ऑर्डर, चेकआउट परिणाम, मिलान और रिफंड बिना किसी बाहरी पेमेंट गेटवे नेटवर्क कॉल के VidyaFloww के भीतर स्थानीय रूप से सिम्युलेट होते हैं।'
+                'All orders, checkout outcomes, reconciliations, and refunds execute deterministically inside AdarshFlow with zero outbound payment gateway network calls.',
+                'सभी ऑर्डर, चेकआउट परिणाम, मिलान और रिफंड बिना किसी बाहरी पेमेंट गेटवे नेटवर्क कॉल के AdarshFlow के भीतर स्थानीय रूप से सिम्युलेट होते हैं।'
               )}
             </p>
             {readiness?.environment_blocker && (
@@ -1014,7 +1014,9 @@ export function PaymentSandboxPanel({
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell>{tr('Order Ref', 'ऑर्डर संदर्भ')}</VFTableHeaderCell>
-                  <VFTableHeaderCell>{tr('Student & Invoice', 'छात्र व इनवॉइस')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Student Name', 'छात्र का नाम')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Adm No.', 'प्रवेश सं.')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Invoice No.', 'इनवॉइस सं.')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{tr('Provider', 'प्रदाता')}</VFTableHeaderCell>
                   <VFTableHeaderCell align="right">{tr('Amount', 'राशि')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{tr('Order Status', 'ऑर्डर स्थिति')}</VFTableHeaderCell>
@@ -1051,12 +1053,14 @@ export function PaymentSandboxPanel({
                           )}
                         </div>
                       </VFTableCell>
-                      <VFTableCell>
-                        <div className="font-medium text-foreground">{order.student_name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          <span className="font-mono">{order.invoice_number}</span> ·{' '}
-                          {order.admission_number}
-                        </div>
+                      <VFTableCell className="font-medium text-foreground">
+                        {order.student_name}
+                      </VFTableCell>
+                      <VFTableCell className="font-mono text-xs text-muted-foreground">
+                        {order.admission_number || '—'}
+                      </VFTableCell>
+                      <VFTableCell className="font-mono text-xs text-foreground">
+                        {order.invoice_number || '—'}
                       </VFTableCell>
                       <VFTableCell>
                         <VFBadge variant="outline">{getProviderLabel(order.provider)}</VFBadge>

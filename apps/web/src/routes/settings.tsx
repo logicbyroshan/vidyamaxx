@@ -6,30 +6,40 @@ import {
   VFButton,
   VFCard,
   VFBadge,
+  VFCheckbox,
   VFConfirmDialog,
   VFDrawer,
   VFInput,
+  VFSelect,
+  VFTable,
+  VFTableBody,
+  VFTableCell,
+  VFTableHead,
+  VFTableHeaderCell,
+  VFTableRow,
+  VFTabs,
+  VFTextarea,
 } from '@vidyafloww/ui';
 import {
   Building,
   Plus,
   Building2,
   Trash2,
-  Check,
   Edit2,
-  X,
   MapPin,
-  Upload,
   Shield,
   Terminal,
-  Lock,
+  CreditCard,
+  Upload,
+  Download,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
-import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import { showErrorModal, showRejectionModal } from '../lib/actionModal';
+import { showToast } from '../layouts/ToastContainer';
+import { FinanceSetupMastersPanel } from '../components/finance/FinanceSetupMastersPanel';
 
 export const Route = createFileRoute('/settings')({
   component: SchoolAdministrationPage,
@@ -54,7 +64,6 @@ const INITIAL_CAMPUSES: CampusRecord[] = [];
 function SchoolAdministrationPage() {
   const {
     schoolProfile,
-    updateSchoolProfile,
     addNotification,
     language,
   } = useGlobalStore();
@@ -62,26 +71,105 @@ function SchoolAdministrationPage() {
   const isHindi = lang === 'hi' || language === 'hi';
 
   React.useEffect(() => {
-    document.title = t('nav.settings') + ' – VidyaFloww';
+    document.title = t('nav.settings') + ' – AdarshFlow';
   }, [t]);
 
-  // Branding Edit Mode state
-  const [isEditingBranding, setIsEditingBranding] = React.useState(false);
+  const [settingsTab, setSettingsTab] = React.useState<'campuses' | 'finance-masters' | 'imports'>('campuses');
 
-  // Local form state for school branding
-  const [formData, setFormData] = React.useState({
-    name: schoolProfile.name,
-    shortCode: schoolProfile.shortCode,
-    tagline: schoolProfile.tagline,
-    affiliation: schoolProfile.affiliation,
-    city: schoolProfile.city,
-    customLogoUrl: schoolProfile.customLogoUrl || '',
-    establishedYear: schoolProfile.establishedYear || '1994',
-    academicLevel: schoolProfile.academicLevel || 'K-12 Senior Secondary',
-    principalName: schoolProfile.principalName || 'Principal',
-  });
+  // Bulk import state
+  const [importEntity, setImportEntity] = React.useState<'students' | 'employees' | 'books'>('students');
+  const [importMode, setImportMode] = React.useState<'atomic' | 'per_row'>('atomic');
+  const [importUpdateExisting, setImportUpdateExisting] = React.useState(false);
+  const [importInputMode, setImportInputMode] = React.useState<'upload' | 'paste'>('upload');
+  const [importFile, setImportFile] = React.useState<File | null>(null);
+  const [importCsvText, setImportCsvText] = React.useState('');
+  const [importRunning, setImportRunning] = React.useState(false);
+  const [importPreview, setImportPreview] = React.useState<{
+    dry_run: boolean;
+    total_rows: number;
+    valid_count: number;
+    created_count: number;
+    updated_count: number;
+    duplicate_count: number;
+    error_count: number;
+    rows: Array<{ row_number: number; status: string; errors: string[]; data: Record<string, unknown> }>;
+  } | null>(null);
 
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const handleDownloadImportTemplate = async () => {
+    try {
+      const res = await apiClient.get(`/api/v1/schools/imports/${importEntity}/template/`, {
+        params: { export: 'csv' },
+        responseType: 'blob',
+      });
+      const blob = res.data instanceof Blob ? res.data : new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${importEntity}-import-template.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'टेम्पलेट डाउनलोड विफल' : 'Template download failed',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    }
+  };
+
+  const handleRunEntityImport = async (dryRun: boolean) => {
+    const fileToSend =
+      importInputMode === 'paste'
+        ? importCsvText.trim()
+          ? new File([importCsvText], `${importEntity}-pasted.csv`, { type: 'text/csv' })
+          : null
+        : importFile;
+
+    if (!fileToSend) {
+      showToast({
+        type: 'warning',
+        title:
+          importInputMode === 'paste'
+            ? isHindi
+              ? 'CSV डेटा पेस्ट करें'
+              : 'Paste CSV content first'
+            : isHindi
+              ? 'CSV फ़ाइल चुनें'
+              : 'Select a CSV file first',
+      });
+      return;
+    }
+    setImportRunning(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', fileToSend);
+      formData.append('dry_run', dryRun ? 'true' : 'false');
+      formData.append('mode', importMode);
+      formData.append('update_existing', importUpdateExisting ? 'true' : 'false');
+      const res = await apiClient.post(`/api/v1/schools/imports/${importEntity}/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setImportPreview(res.data);
+      if (!dryRun) {
+        showToast({
+          type: 'success',
+          title: isHindi
+            ? `${res.data?.created_count ?? 0} नए, ${res.data?.updated_count ?? 0} अपडेट किए गए`
+            : `Imported: ${res.data?.created_count ?? 0} created, ${res.data?.updated_count ?? 0} updated`,
+        });
+      }
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'आयात विफल' : 'Import failed',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setImportRunning(false);
+    }
+  };
 
   // Campus master data state
   const [campuses, setCampuses] = React.useState<CampusRecord[]>(INITIAL_CAMPUSES);
@@ -102,38 +190,7 @@ function SchoolAdministrationPage() {
     coverUrl: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?w=800&auto=format&fit=crop&q=80',
   });
 
-  // Sync state if store updates
-  React.useEffect(() => {
-    setFormData((prev) => ({
-      ...prev,
-      name: schoolProfile.name,
-      shortCode: schoolProfile.shortCode,
-      tagline: schoolProfile.tagline,
-      affiliation: schoolProfile.affiliation,
-      city: schoolProfile.city,
-      customLogoUrl: schoolProfile.customLogoUrl || '',
-      establishedYear: schoolProfile.establishedYear || prev.establishedYear,
-      academicLevel: schoolProfile.academicLevel || prev.academicLevel,
-      principalName: schoolProfile.principalName || prev.principalName,
-    }));
-  }, [schoolProfile]);
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
-        const result = uploadEvent.target?.result as string;
-        setFormData((prev) => ({
-          ...prev,
-          customLogoUrl: result,
-        }));
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  // Load live school profile and campus branches from Django backend
+  // Load live campus branches from Django backend
   const loadBranches = React.useCallback(async () => {
     if (!getAuthToken()) return;
     try {
@@ -153,91 +210,18 @@ function SchoolAdministrationPage() {
         logoUrl: b.logo_url ? String(b.logo_url) : undefined,
       }));
       setCampuses(mapped);
-    } catch {
-      // handled gracefully
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'कैंपस शाखाएँ लोड नहीं हुईं' : 'Failed to Load Branches',
+        description: err instanceof Error ? err.message : undefined,
+      });
     }
-  }, []);
+  }, [isHindi]);
 
   React.useEffect(() => {
     loadBranches();
   }, [loadBranches]);
-
-  const handleSaveBranding = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    try {
-      await apiClient.patch('/schools/current/', {
-        name: formData.name.trim() || 'VidyaFloww International Academy',
-        short_code: formData.shortCode.trim(),
-        tagline: formData.tagline.trim(),
-        affiliation_number: formData.affiliation.trim(),
-        city: formData.city.trim(),
-        principal_name: formData.principalName.trim(),
-      });
-      updateSchoolProfile({
-        name: formData.name.trim() || 'VidyaFloww International Academy',
-        shortCode: formData.shortCode.trim(),
-        tagline: formData.tagline.trim(),
-        affiliation: formData.affiliation.trim(),
-        city: formData.city.trim(),
-        principalName: formData.principalName.trim(),
-        customLogoUrl: formData.customLogoUrl,
-        logoType: formData.customLogoUrl ? 'custom_image' : 'preset',
-      });
-      setIsEditingBranding(false);
-      addNotification({
-        title: isHindi ? 'स्कूल प्रोफाइल अपडेटेड' : 'School Profile Updated',
-        description: `Saved profile details for "${formData.name}" to database.`,
-        type: 'success',
-      });
-    } catch (err) {
-      addNotification({
-        title: 'Failed to Update School Profile',
-        description: err instanceof Error ? err.message : 'Unable to save school settings.',
-        type: 'error',
-      });
-    }
-  };
-
-  const brandingSnapshot = React.useMemo(
-    () => ({
-      name: schoolProfile.name,
-      shortCode: schoolProfile.shortCode,
-      tagline: schoolProfile.tagline,
-      affiliation: schoolProfile.affiliation,
-      city: schoolProfile.city,
-      customLogoUrl: schoolProfile.customLogoUrl || '',
-      establishedYear: schoolProfile.establishedYear || '1994',
-      academicLevel: schoolProfile.academicLevel || 'K-12 Senior Secondary',
-      principalName: schoolProfile.principalName || 'Principal',
-    }),
-    [schoolProfile],
-  );
-
-  const handleCancelBrandingEdit = React.useCallback(() => {
-    setFormData(brandingSnapshot);
-    setIsEditingBranding(false);
-  }, [brandingSnapshot]);
-
-  const isBrandingDirty =
-    isEditingBranding &&
-    (formData.name !== brandingSnapshot.name ||
-      formData.shortCode !== brandingSnapshot.shortCode ||
-      formData.tagline !== brandingSnapshot.tagline ||
-      formData.affiliation !== brandingSnapshot.affiliation ||
-      formData.city !== brandingSnapshot.city ||
-      formData.customLogoUrl !== brandingSnapshot.customLogoUrl ||
-      formData.establishedYear !== brandingSnapshot.establishedYear ||
-      formData.academicLevel !== brandingSnapshot.academicLevel ||
-      formData.principalName !== brandingSnapshot.principalName);
-
-  const unsavedGuard = useUnsavedChangesGuard({
-    isDirty: isBrandingDirty,
-    title: isHindi ? 'असहेजे स्कूल प्रोफाइल बदलाव' : 'Unsaved Profile Changes',
-    description: isHindi
-      ? 'स्कूल प्रोफाइल में किए गए बदलाव अभी सहेजे नहीं गए हैं। बाहर जाने पर वे खो जाएँगे।'
-      : 'You have unsaved changes to the school profile. Discard them or stay to save.',
-    onDiscard: handleCancelBrandingEdit,
-  });
 
   const handleAddCampus = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -334,13 +318,34 @@ function SchoolAdministrationPage() {
   };
 
   return (
-    <VFPageContainer className="space-y-3 sm:space-y-3.5 lg:space-y-4">
+    <VFPageContainer>
       {/* Role-Based Access Control (RBAC) & Governance Toolbar */}
       <VFPageToolbar>
-        <div className="flex items-center gap-2">
-          <Lock className="h-3.5 w-3.5 text-rose-700" />
-          <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-bold font-mono">
-            {isHindi ? '5 एक्टिव टियर्स' : '5 Active Tiers'}
+        <div className="flex items-center gap-2 flex-wrap">
+          <VFTabs
+            variant="pills"
+            activeTabId={settingsTab}
+            onTabChange={(id) => setSettingsTab(id as 'campuses' | 'finance-masters' | 'imports')}
+            items={[
+              {
+                id: 'campuses',
+                label: isHindi ? 'स्कूल व कैंपस' : 'School & Campuses',
+                icon: <Building2 className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'finance-masters',
+                label: isHindi ? 'फाइनेंस मास्टर्स व रसीद' : 'Finance Masters & Receipt',
+                icon: <CreditCard className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'imports',
+                label: isHindi ? 'बल्क डेटा इम्पोर्ट' : 'Bulk Data Imports',
+                icon: <FileSpreadsheet className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
+          <VFBadge size="md" variant="outline" className="rounded-[4px] font-mono">
+            {isHindi ? '4 टियर · 8 भूमिकाएँ' : '4 Tiers · 8 Roles'}
           </VFBadge>
         </div>
 
@@ -368,165 +373,383 @@ function SchoolAdministrationPage() {
         </div>
       </VFPageToolbar>
 
-      {/* 1. School Profile & Identity Card */}
-      <VFCard
-        title={
-          <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-primary" />
-            <span>{isHindi ? 'स्कूल प्रोफाइल' : 'School Profile'}</span>
+      {settingsTab === 'finance-masters' ? (
+        <FinanceSetupMastersPanel />
+      ) : settingsTab === 'imports' ? (
+        <VFCard
+          title={isHindi ? 'वैलिडेटेड बल्क डेटा इम्पोर्ट' : 'Validated Bulk Data Imports'}
+          description={
+            isHindi
+              ? 'छात्र, कर्मचारी और पुस्तकालय पुस्तकों का CSV अपलोड या पेस्ट करें, ड्राई-रन सत्यापन तालिका देखें, और फिर पुष्टि करें।'
+              : 'Upload or paste CSV for Students, Employees, or Library Books, review the dry-run validation table, and confirm to import.'
+          }
+          actions={
+            <VFButton
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-[4px]"
+              leftIcon={<Download className="h-3.5 w-3.5" />}
+              onClick={() => void handleDownloadImportTemplate()}
+            >
+              {isHindi ? 'सैंपल CSV डाउनलोड' : 'Download Sample CSV'}
+            </VFButton>
+          }
+          bodyClassName="p-3 space-y-3 text-xs"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <VFSelect
+              label={isHindi ? 'डेटा प्रकार' : 'Import Entity'}
+              value={importEntity}
+              onChange={(val) => {
+                setImportEntity(String(val) as 'students' | 'employees' | 'books');
+                setImportPreview(null);
+              }}
+              options={[
+                { value: 'students', label: isHindi ? 'छात्र (Students)' : 'Students' },
+                { value: 'employees', label: isHindi ? 'कर्मचारी (Employees)' : 'Employees' },
+                { value: 'books', label: isHindi ? 'पुस्तकें (Library Books)' : 'Library Books' },
+              ]}
+              className="h-8 rounded-[4px]"
+            />
+            <VFSelect
+              label={isHindi ? 'कमिट मोड' : 'Commit Mode'}
+              value={importMode}
+              onChange={(val) => {
+                setImportMode(String(val) as 'atomic' | 'per_row');
+                setImportPreview(null);
+              }}
+              options={[
+                { value: 'atomic', label: isHindi ? 'Atomic (त्रुटि पर रोलबैक)' : 'Atomic (All or Nothing)' },
+                { value: 'per_row', label: isHindi ? 'Per-Row (मान्य पंक्तियाँ सेव)' : 'Per-Row (Skip Invalid)' },
+              ]}
+              className="h-8 rounded-[4px]"
+            />
+            <div className="flex flex-col justify-end">
+              <div className="h-8 px-2.5 rounded-[4px] border border-border bg-slate-50 flex items-center">
+                <VFCheckbox
+                  label={isHindi ? 'मौजूदा पुस्तकें अपडेट करें' : 'Update Existing (Books)'}
+                  checked={importUpdateExisting}
+                  onChange={(e) => {
+                    setImportUpdateExisting(e.target.checked);
+                    setImportPreview(null);
+                  }}
+                />
+              </div>
+            </div>
           </div>
-        }
-        description={
-          isHindi
-            ? 'स्कूल नेम, एफिलिएशन, सिटी और ऑफिशियल आइडेंटिटी'
-            : 'Institution legal name, board affiliation, city, and identity details'
-        }
-        actions={
-          isEditingBranding ? (
-            <div className="flex items-center gap-2">
-              <VFButton
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleCancelBrandingEdit}
-                className="h-8 px-3 text-xs rounded-[4px]"
-                leftIcon={<X className="h-3.5 w-3.5" />}
-              >
-                {t('action.cancel')}
-              </VFButton>
-              <VFButton
-                type="button"
-                size="sm"
-                onClick={() => handleSaveBranding()}
-                className="h-8 px-3.5 text-xs font-bold rounded-[4px]"
-                leftIcon={<Check className="h-3.5 w-3.5" />}
-              >
-                {t('action.saveChanges')}
-              </VFButton>
+
+          {!importPreview ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="inline-flex rounded-[4px] border border-border bg-slate-50 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportInputMode('upload');
+                      setImportPreview(null);
+                    }}
+                    className={`px-3 py-1 text-xs font-semibold rounded-[3px] transition-colors ${
+                      importInputMode === 'upload' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {isHindi ? 'CSV फ़ाइल अपलोड' : 'Upload CSV File'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportInputMode('paste');
+                      setImportPreview(null);
+                    }}
+                    className={`px-3 py-1 text-xs font-semibold rounded-[3px] transition-colors ${
+                      importInputMode === 'paste' ? 'bg-white text-foreground shadow-xs' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {isHindi ? 'CSV डेटा पेस्ट करें' : 'Paste CSV Data'}
+                  </button>
+                </div>
+                <VFBadge variant="outline" className="rounded-[4px] font-mono text-[11px]">
+                  {isHindi ? 'चरण 1 / 2 · CSV चुनें व जांचें' : 'Step 1 of 2 · Provide & Validate CSV'}
+                </VFBadge>
+              </div>
+
+              {importInputMode === 'upload' ? (
+                <div className="flex items-center justify-between gap-3 flex-wrap p-3 rounded-[4px] border border-dashed border-border bg-slate-50">
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={(e) => {
+                      setImportFile(e.target.files?.[0] || null);
+                      setImportPreview(null);
+                    }}
+                    className="text-xs file:mr-3 file:py-1 file:px-3 file:rounded-[4px] file:border file:border-border file:bg-white file:text-xs file:font-semibold"
+                  />
+                  <VFButton
+                    size="sm"
+                    className="h-8 rounded-[4px]"
+                    disabled={!importFile}
+                    isLoading={importRunning}
+                    onClick={() => void handleRunEntityImport(true)}
+                  >
+                    {isHindi ? 'सत्यापित करें व प्रीव्यू देखें' : 'Validate & Preview (Dry-Run)'}
+                  </VFButton>
+                </div>
+              ) : (
+                <div className="space-y-2 p-3 rounded-[4px] border border-dashed border-border bg-slate-50">
+                  <VFTextarea
+                    label={isHindi ? 'CSV हेडर और पंक्तियाँ पेस्ट करें' : 'Paste CSV Headers & Rows'}
+                    value={importCsvText}
+                    onChange={(e) => {
+                      setImportCsvText(e.target.value);
+                      setImportPreview(null);
+                    }}
+                    rows={5}
+                    placeholder={
+                      importEntity === 'students'
+                        ? 'admission_number,full_name,grade_name,section_name,gender\nADM-901,Aarav Sharma,Class 6,A,male'
+                        : importEntity === 'employees'
+                          ? 'employee_code,full_name,department,designation,email\nEMP-901,Neha Verma,Mathematics,TGT,neha@example.test'
+                          : 'isbn,title,author,total_copies,available_copies\n9780143451234,Wings of Fire,A.P.J. Abdul Kalam,5,5'
+                    }
+                    className="font-mono text-xs bg-white rounded-[4px]"
+                  />
+                  <div className="flex justify-end">
+                    <VFButton
+                      size="sm"
+                      className="h-8 rounded-[4px]"
+                      disabled={!importCsvText.trim()}
+                      isLoading={importRunning}
+                      onClick={() => void handleRunEntityImport(true)}
+                    >
+                      {isHindi ? 'सत्यापित करें व प्रीव्यू देखें' : 'Validate & Preview (Dry-Run)'}
+                    </VFButton>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
+            <div className="space-y-3">
+              <div className="rounded-[4px] border border-border bg-slate-50 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <div className="font-bold text-sm text-foreground">
+                      {importPreview.dry_run
+                        ? isHindi
+                          ? 'आयात करने से पहले सत्यापन परिणाम जांचें'
+                          : 'Check your answers before importing'
+                        : isHindi
+                          ? 'बल्क इम्पोर्ट पूर्ण'
+                          : 'Bulk Import Complete'}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {importPreview.dry_run
+                        ? isHindi
+                          ? 'मान्य पंक्तियाँ बनाम पंक्ति-स्तरीय त्रुटियाँ नीचे देखें, फिर पुष्टि करें।'
+                          : 'Review valid rows vs row-level errors below before committing.'
+                        : isHindi
+                          ? 'चयनित रिकॉर्ड डेटाबेस में सहेजे गए।'
+                          : 'Validated records have been committed to the database.'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <VFBadge variant={importPreview.dry_run ? 'info' : 'success'} className="rounded-[4px]">
+                      {importPreview.dry_run
+                        ? isHindi
+                          ? 'चरण 2 / 2 · ड्राई-रन सत्यापन'
+                          : 'Step 2 of 2 · Dry-Run Check Answers'
+                        : isHindi
+                          ? 'इम्पोर्ट पूर्ण'
+                          : 'Committed'}
+                    </VFBadge>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <div className="rounded-[4px] border border-border bg-white p-2">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground">
+                      {isHindi ? 'कुल पंक्तियाँ' : 'Total Rows'}
+                    </div>
+                    <div className="font-bold tabular-nums">{importPreview.total_rows}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-border bg-white p-2">
+                    <div className="text-[10px] uppercase font-bold text-emerald-700">
+                      {isHindi ? 'मान्य' : 'Valid'}
+                    </div>
+                    <div className="font-bold tabular-nums text-emerald-700">{importPreview.valid_count}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-border bg-white p-2">
+                    <div className="text-[10px] uppercase font-bold text-amber-700">
+                      {isHindi ? 'डुप्लिकेट' : 'Duplicates'}
+                    </div>
+                    <div className="font-bold tabular-nums text-amber-700">{importPreview.duplicate_count}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-border bg-white p-2">
+                    <div className="text-[10px] uppercase font-bold text-rose-700">
+                      {isHindi ? 'त्रुटियाँ' : 'Errors'}
+                    </div>
+                    <div className="font-bold tabular-nums text-rose-700">{importPreview.error_count}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-border bg-white p-2">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground">
+                      {isHindi ? 'कमिट मोड' : 'Mode'}
+                    </div>
+                    <div className="font-bold capitalize">{importMode.replace('_', '-')}</div>
+                  </div>
+                </div>
+
+                {importPreview.dry_run && importMode === 'atomic' && importPreview.error_count > 0 && (
+                  <div className="rounded-[4px] border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+                    {isHindi
+                      ? 'Atomic मोड में त्रुटियाँ होने पर कमिट नहीं किया जा सकता। CSV सुधारें या Per-Row मोड चुनें।'
+                      : 'Atomic mode requires 0 errors before committing. Fix the CSV rows or switch Commit Mode to Per-Row.'}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-[4px]"
+                    disabled={importRunning}
+                    onClick={() => setImportPreview(null)}
+                  >
+                    {importPreview.dry_run
+                      ? isHindi
+                        ? 'CSV बदलें / संपादित करें'
+                        : 'Edit / Change CSV'
+                      : isHindi
+                        ? 'अन्य फ़ाइल इम्पोर्ट करें'
+                        : 'Import Another Batch'}
+                  </VFButton>
+                  {importPreview.dry_run && (
+                    <VFButton
+                      size="sm"
+                      className="h-8 rounded-[4px]"
+                      leftIcon={<Upload className="h-3.5 w-3.5" />}
+                      disabled={
+                        importPreview.valid_count === 0 ||
+                        (importMode === 'atomic' && importPreview.error_count > 0)
+                      }
+                      isLoading={importRunning}
+                      onClick={() => void handleRunEntityImport(false)}
+                    >
+                      {isHindi ? 'पुष्टि करें और इम्पोर्ट करें' : 'Confirm & Import'}
+                    </VFButton>
+                  )}
+                </div>
+              </div>
+
+              <div className="max-h-72 overflow-y-auto rounded-[4px] border border-border bg-white">
+                <VFTable>
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell className="w-16">{isHindi ? 'पंक्ति #' : 'Row #'}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{isHindi ? 'रिकॉर्ड विवरण' : 'Record Data'}</VFTableHeaderCell>
+                      <VFTableHeaderCell className="w-28">{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{isHindi ? 'सत्यापन / त्रुटियाँ' : 'Validation / Row Errors'}</VFTableHeaderCell>
+                    </VFTableRow>
+                  </VFTableHead>
+                  <VFTableBody>
+                    {importPreview.rows.map((r) => (
+                      <VFTableRow key={r.row_number}>
+                        <VFTableCell className="font-mono text-xs font-semibold">#{r.row_number}</VFTableCell>
+                        <VFTableCell className="font-mono text-[11px]">
+                          {Object.entries(r.data || {})
+                            .slice(0, 3)
+                            .map(([k, v]) => `${k}: ${String(v ?? '')}`)
+                            .join(' · ') || '—'}
+                        </VFTableCell>
+                        <VFTableCell>
+                          <VFBadge
+                            variant={r.status === 'error' || r.status === 'duplicate' ? 'warning' : 'success'}
+                            className="rounded-[2px]"
+                          >
+                            {r.status}
+                          </VFBadge>
+                        </VFTableCell>
+                        <VFTableCell className="text-xs">
+                          {r.errors?.length > 0 ? (
+                            <span className="text-rose-600">{r.errors.join('; ')}</span>
+                          ) : (
+                            <span className="text-emerald-700">{isHindi ? 'मान्य' : 'Valid'}</span>
+                          )}
+                        </VFTableCell>
+                      </VFTableRow>
+                    ))}
+                  </VFTableBody>
+                </VFTable>
+              </div>
+            </div>
+          )}
+        </VFCard>
+      ) : (
+        <>
+
+      {/* 1. School Profile moved to dedicated /school-profile page */}
+      <VFCard
+        title={
+          <div className="flex items-center gap-2 flex-wrap">
+            <Building2 className="h-4 w-4 text-primary shrink-0" />
+            <span>{isHindi ? 'स्कूल प्रोफाइल एवं बोर्ड कोड' : 'School Profile & Board Codes'}</span>
+            <VFBadge size="md" variant="outline" className="rounded-[4px]">
+              {schoolProfile.boardAffiliation || 'CBSE'}
+            </VFBadge>
+            {schoolProfile.udiseCode && (
+              <VFBadge size="md" variant="success" className="rounded-[4px] tabular-nums">
+                UDISE: {schoolProfile.udiseCode}
+              </VFBadge>
+            )}
+          </div>
+        }
+        actions={
+          <Link to="/school-profile">
             <VFButton
               type="button"
               size="sm"
-              variant="outline"
-              onClick={() => setIsEditingBranding(true)}
               className="h-8 px-3 text-xs font-bold rounded-[4px]"
-              leftIcon={<Edit2 className="h-3.5 w-3.5 text-orange-700" />}
+              leftIcon={<Edit2 className="h-3.5 w-3.5" />}
             >
-              {isHindi ? 'प्रोफाइल एडिट करें' : 'Edit Profile'}
+              {isHindi ? 'प्रोफाइल खोलें ↗' : 'Manage Profile ↗'}
             </VFButton>
-          )
+          </Link>
         }
         className="bg-slate-50 border-border/90"
-        bodyClassName="p-4"
+        bodyClassName="p-2"
       >
-        <form onSubmit={handleSaveBranding} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {/* School Name */}
-            <VFInput
-              label={isHindi ? 'स्कूल नेम' : 'School Name'}
-              required
-              disabled={!isEditingBranding}
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-
-            {/* Board Affiliation */}
-            <VFInput
-              label={isHindi ? 'एफिलिएशन कोड' : 'Affiliation Code'}
-              disabled={!isEditingBranding}
-              value={formData.affiliation}
-              onChange={(e) => setFormData({ ...formData, affiliation: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-
-            {/* City */}
-            <VFInput
-              label={isHindi ? 'सिटी / स्टेट' : 'City / Region'}
-              disabled={!isEditingBranding}
-              value={formData.city}
-              onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-
-            {/* Principal Name */}
-            <VFInput
-              label={isHindi ? 'प्रिंसिपल इन-चार्ज' : 'Principal In-Charge'}
-              disabled={!isEditingBranding}
-              value={formData.principalName}
-              onChange={(e) => setFormData({ ...formData, principalName: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-
-            {/* Tagline */}
-            <VFInput
-              label={isHindi ? 'स्कूल मोटो / टैगलाइन' : 'School Motto / Tagline'}
-              disabled={!isEditingBranding}
-              value={formData.tagline}
-              onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-
-            {/* Short Code */}
-            <VFInput
-              label={isHindi ? 'शॉर्ट कोड' : 'Short Identifier'}
-              disabled={!isEditingBranding}
-              value={formData.shortCode}
-              onChange={(e) => setFormData({ ...formData, shortCode: e.target.value })}
-              className={`h-8 text-xs font-semibold ${
-                isEditingBranding ? 'bg-slate-100' : 'disabled:opacity-90'
-              }`}
-            />
-          </div>
-
-          {/* School Logo Section */}
-          {isEditingBranding && (
-            <div className="pt-2 border-t border-slate-200 flex items-center gap-3">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleFileUpload}
-                className="hidden"
+        <div className="bg-white rounded-[4px] border border-border/70 p-2 flex items-center gap-2.5 text-xs">
+          <div className="h-9 w-9 rounded-[4px] border border-border bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+            {schoolProfile.customLogoUrl ? (
+              <img
+                src={schoolProfile.customLogoUrl}
+                alt={schoolProfile.name}
+                className="h-full w-full object-contain"
               />
-              <VFButton
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-8 px-3 text-xs rounded-[4px]"
-                leftIcon={<Upload className="h-3.5 w-3.5" />}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Upload Logo Image
-              </VFButton>
-              {formData.customLogoUrl && (
-                <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1">
-                  <Check className="h-3 w-3" /> Logo uploaded
-                </span>
-              )}
+            ) : (
+              <Building2 className="h-4 w-4 text-primary/70" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="font-bold text-foreground truncate">{schoolProfile.name}</div>
+            <div className="text-[11px] text-muted-foreground tabular-nums truncate">
+              {[
+                schoolProfile.boardAffiliation || 'CBSE',
+                schoolProfile.udiseCode ? `UDISE: ${schoolProfile.udiseCode}` : null,
+                schoolProfile.affiliation ? `Aff: ${schoolProfile.affiliation}` : null,
+                schoolProfile.boardSchoolCode ? `Code: ${schoolProfile.boardSchoolCode}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </div>
-          )}
-        </form>
+          </div>
+        </div>
       </VFCard>
 
       {/* 2. Campus Branch Master Directory Card */}
       <VFCard
         title={
-          <div className="flex items-center gap-2">
-            <Building className="h-4 w-4 text-blue-700" />
+          <div className="flex items-center gap-2 flex-wrap">
+            <Building className="h-4 w-4 text-blue-700 shrink-0" />
             <span>{isHindi ? 'कैंपस ब्रांचेस' : 'Campus Branches'}</span>
-            <VFBadge variant="outline" className="text-xs font-mono font-bold bg-slate-100 text-foreground">
+            <VFBadge size="md" variant="outline" className="font-mono font-bold bg-slate-100 text-foreground">
               {campuses.length} {isHindi ? 'लोकेशन्स' : 'Locations'}
             </VFBadge>
           </div>
@@ -561,47 +784,47 @@ function SchoolAdministrationPage() {
           </VFButton>
         }
         className="bg-slate-50 border-border/90"
-        bodyClassName="p-4"
+        bodyClassName="p-2"
       >
         {campuses.length === 0 ? (
-          <div className="p-8 rounded-[4px] border border-dashed border-border bg-white text-center text-xs text-muted-foreground">
+          <div className="p-6 rounded-[4px] border border-dashed border-border bg-white text-center text-xs text-muted-foreground">
             {isHindi ? 'कोई कैंपस ब्रांच कॉन्फ़िगर नहीं है।' : 'No campus branches configured yet. Click "Add Campus Branch" to register one.'}
           </div>
         ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
           {campuses.map((branch) => (
             <div
               key={branch.code}
               className="rounded-[4px] bg-white border border-border/80 overflow-hidden flex flex-col justify-between hover:border-border transition-colors group shadow-xs"
             >
               {/* Branch Cover Header with Top Actions */}
-              <div className="relative h-48 w-full bg-slate-200 overflow-hidden">
+              <div className="relative h-28 w-full bg-slate-100 overflow-hidden">
                 {branch.coverUrl && !brokenCoverIds[branch.code] ? (
                   <img
                     src={branch.coverUrl}
                     alt={branch.name}
                     onError={() => setBrokenCoverIds((prev) => ({ ...prev, [branch.code]: true }))}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-80"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-200 to-slate-300 text-slate-500">
-                    <Building2 className="h-10 w-10 opacity-50" />
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400">
+                    <Building2 className="h-8 w-8 opacity-60" />
                   </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
-                <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                  <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] bg-black/70 text-white border border-white/10 backdrop-blur-xs">
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-slate-900/10 to-transparent" />
+                <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-nowrap">
+                  <span className="inline-flex items-center h-7 tabular-nums text-[11px] font-bold px-2 rounded-[4px] bg-white/95 text-slate-900 border border-border shadow-xs leading-none">
                     {branch.code}
                   </span>
                   <VFBadge
                     variant={branch.status === 'Active Primary' ? 'success' : 'outline'}
-                    className="text-[10px] font-bold backdrop-blur-xs"
+                    className="h-7 px-2 text-[11px] font-bold bg-white/95 shadow-xs leading-none"
                   >
                     {branch.status}
                   </VFBadge>
                 </div>
 
-                {/* Top Action Buttons (Edit & Delete on top where image is) */}
+                {/* Top Action Buttons (light crisp bordered theme controls) */}
                 <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
                   <VFButton
                     type="button"
@@ -612,8 +835,8 @@ function SchoolAdministrationPage() {
                       setNewCampus(branch);
                       setIsAddCampusModalOpen(true);
                     }}
-                    leftIcon={<Edit2 className="h-3 w-3 text-orange-400" />}
-                    className="px-2.5 bg-black/75 hover:bg-black/95 text-white border-white/20 backdrop-blur-xs"
+                    leftIcon={<Edit2 className="h-3 w-3 text-primary" />}
+                    className="h-7 px-2 bg-white/95 hover:bg-white text-slate-900 border-border shadow-xs"
                     title={isHindi ? 'ब्रांच एडिट करें' : 'Edit Branch'}
                   >
                     {isHindi ? 'एडिट करें' : 'Edit'}
@@ -624,7 +847,7 @@ function SchoolAdministrationPage() {
                       size="icon"
                       variant="outline"
                       onClick={() => setPendingDeleteCampusCode(branch.code)}
-                      className="bg-black/75 hover:bg-rose-600/90 text-white/80 hover:text-white border-white/20 backdrop-blur-xs"
+                      className="h-7 w-7 bg-white/95 hover:bg-rose-50 text-slate-700 hover:text-rose-700 hover:border-rose-300 border-border shadow-xs"
                       title={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
                       aria-label={isHindi ? 'ब्रांच डिलीट करें' : 'Delete Branch'}
                     >
@@ -635,7 +858,7 @@ function SchoolAdministrationPage() {
               </div>
 
               {/* Branch Information */}
-              <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+              <div className="p-2 space-y-2 flex-1 flex flex-col justify-between">
                 <div>
                   <h3 className="font-bold text-foreground text-sm line-clamp-1">{branch.name}</h3>
                   <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -643,14 +866,14 @@ function SchoolAdministrationPage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-200">
-                  <div className="p-2 rounded-[3px] bg-slate-100 border border-slate-200">
+                <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-200">
+                  <div className="p-2 rounded-[3px] bg-slate-50 border border-slate-200">
                     <span className="text-[10px] text-muted-foreground uppercase font-bold block">
                       {isHindi ? 'बोर्ड' : 'Board'}
                     </span>
-                    <span className="font-mono font-extrabold text-foreground truncate block">{branch.board || 'CBSE'}</span>
+                    <span className="font-bold text-foreground truncate block">{branch.board || 'CBSE'}</span>
                   </div>
-                  <div className="p-2 rounded-[3px] bg-slate-100 border border-slate-200">
+                  <div className="p-2 rounded-[3px] bg-slate-50 border border-slate-200">
                     <span className="text-[10px] text-muted-foreground uppercase font-bold block">
                       {isHindi ? 'प्रिंसिपल' : 'Principal'}
                     </span>
@@ -673,7 +896,7 @@ function SchoolAdministrationPage() {
         title={editingCampus ? 'Edit Campus Branch' : 'Add New Campus Branch'}
         description="Configure campus details, location, and branch leadership."
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-2 space-y-2"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -694,16 +917,16 @@ function SchoolAdministrationPage() {
           </div>
         }
       >
-        <form onSubmit={handleAddCampus} className="space-y-3.5 py-2 text-xs">
+        <form onSubmit={handleAddCampus} className="space-y-2 text-xs">
           <VFInput
             label="Campus / Branch Name *"
             value={newCampus.name || ''}
             onChange={(e) => setNewCampus({ ...newCampus, name: e.target.value })}
-            placeholder="e.g. VidyaFloww International (East Wing)"
+            placeholder="e.g. AdarshFlow International (East Wing)"
             className="rounded-[4px]"
             required
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2">
             <VFInput
               label="City / Location *"
               value={newCampus.city || ''}
@@ -720,7 +943,7 @@ function SchoolAdministrationPage() {
               className="rounded-[4px]"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2">
             <VFInput
               label="Principal In-Charge"
               value={newCampus.principal || ''}
@@ -769,8 +992,8 @@ function SchoolAdministrationPage() {
         cancelLabel={t('action.cancel')}
         isLoading={isDeletingCampus}
       />
-
-      <UnsavedChangesDialog guard={unsavedGuard} />
+        </>
+      )}
     </VFPageContainer>
   );
 }

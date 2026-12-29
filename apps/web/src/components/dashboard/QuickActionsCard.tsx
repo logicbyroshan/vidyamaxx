@@ -6,48 +6,30 @@
 import { Link } from '@tanstack/react-router';
 import { VFCard, cn } from '@vidyafloww/ui';
 import {
-  Award,
-  Banknote,
-  BarChart3,
-  BookMarked,
-  BookOpenCheck,
-  Bus,
   Calendar,
   CalendarCheck,
-  CalendarDays,
-  CalendarOff,
   ClipboardCheck,
   FileSpreadsheet,
   GraduationCap,
-  Key,
-  Library,
   ListChecks,
   LucideIcon,
   Megaphone,
   MessageSquareWarning,
-  MonitorCheck,
-  Package,
   PhoneCall,
-  School,
-  ScrollText,
-  Settings,
-  Shield,
-  ShoppingCart,
   SlidersHorizontal,
   UserPlus,
   Users,
-  Vote,
   Wallet,
 } from 'lucide-react';
 import {
   ROLES,
-  canAccessRouteForRoles,
   type Role,
   type ResponsibilityLike,
 } from '@vidyafloww/constants';
 import { useTranslation } from '../../hooks/useTranslation';
 import type { TranslationKey } from '../../lib/i18n';
 import { ALWAYS_ENABLED_MODULE_IDS } from '../../lib/schoolModules';
+import { isWorkspaceTargetAllowed, resolvePermissionTarget } from '../../lib/workspaceAccess';
 
 export const PLATFORM_GOVERNANCE_ROUTES = new Set([
   '/modules',
@@ -77,31 +59,34 @@ export function isDashboardRouteAccessible(
     teacherModules = null,
     moduleAccessKnown = true,
   }: DashboardAccessOptions,
-  moduleId?: string,
+  moduleIdOrOptions?: string | { moduleId?: string; view?: string | null },
 ): boolean {
-  const cleanRoute = route === '/' ? '/' : `/${route.split('/').filter(Boolean)[0] ?? ''}`;
-  const resolvedId = moduleId ?? (cleanRoute === '/' ? 'dashboard' : cleanRoute.slice(1));
+  const opts =
+    typeof moduleIdOrOptions === 'string'
+      ? { moduleId: moduleIdOrOptions }
+      : (moduleIdOrOptions ?? {});
+  const resolved = resolvePermissionTarget(route, opts.view ?? null, opts.moduleId);
 
   const isDemo = effectiveRoles.includes(ROLES.DEMO);
-  const alwaysAvailable = isDemo || ALWAYS_ENABLED_MODULE_IDS.has(resolvedId) ||
-    resolvedId === 'profile' || resolvedId === 'shortcuts';
-  if (!alwaysAvailable && (!moduleAccessKnown || disabledModules.includes(resolvedId))) {
+  const alwaysAvailable =
+    isDemo ||
+    ALWAYS_ENABLED_MODULE_IDS.has(resolved.moduleId) ||
+    resolved.moduleId === 'profile' ||
+    resolved.moduleId === 'shortcuts';
+  if (!alwaysAvailable && !moduleAccessKnown) {
     return false;
   }
 
-  const applyTeacherModuleFilter =
-    effectiveRoles.includes(ROLES.TEACHER) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
-    teacherModules !== null;
-
-  if (applyTeacherModuleFilter) {
-    if (!['dashboard', 'profile'].includes(resolvedId) && !teacherModules.includes(resolvedId)) {
-      return false;
-    }
-  }
-
-  return canAccessRouteForRoles(cleanRoute, effectiveRoles, responsibilities);
+  return isWorkspaceTargetAllowed(
+    route,
+    {
+      effectiveRoles,
+      responsibilities,
+      disabledModules,
+      teacherModules,
+    },
+    opts
+  );
 }
 
 export type ShortcutAccent =
@@ -208,44 +193,137 @@ export const SHORTCUT_ACCENT_STYLES: Record<
 
 export interface ShortcutAction {
   id: string;
-  labelKey: TranslationKey;
+  labelKey?: TranslationKey;
+  labelEn: string;
+  labelHi: string;
   route: string;
+  search?: Record<string, string>;
+  moduleId: string;
   icon: LucideIcon;
   accent: ShortcutAccent;
 }
 
 export const ARCHIVED_SHORTCUTS: ShortcutAction[] = [
-  { id: 'students', labelKey: 'nav.students', route: '/students', icon: GraduationCap, accent: 'blue' },
-  { id: 'attendance', labelKey: 'nav.attendance', route: '/attendance', icon: CalendarCheck, accent: 'emerald' },
-  { id: 'timetable', labelKey: 'nav.timetable', route: '/timetable', icon: Calendar, accent: 'violet' },
-  { id: 'calendar', labelKey: 'nav.calendar', route: '/calendar', icon: CalendarDays, accent: 'sky' },
-  { id: 'teachers', labelKey: 'nav.teachers', route: '/teachers', icon: Users, accent: 'cyan' },
-  { id: 'academics', labelKey: 'nav.academics', route: '/academics', icon: School, accent: 'amber' },
-  { id: 'teaching', labelKey: 'nav.teaching', route: '/teaching', icon: BookOpenCheck, accent: 'indigo' },
-  { id: 'homework', labelKey: 'nav.homework', route: '/homework', icon: BookMarked, accent: 'pink' },
-  { id: 'tasks', labelKey: 'nav.tasks', route: '/tasks', icon: ListChecks, accent: 'teal' },
-  { id: 'leave', labelKey: 'nav.leave', route: '/leave', icon: CalendarOff, accent: 'amber' },
-  { id: 'examinations', labelKey: 'nav.examinations', route: '/examinations', icon: ClipboardCheck, accent: 'violet' },
-  { id: 'online-exams', labelKey: 'nav.online-exams', route: '/online-exams', icon: MonitorCheck, accent: 'cyan' },
-  { id: 'communication', labelKey: 'nav.communication', route: '/communication', icon: Megaphone, accent: 'blue' },
-  { id: 'library', labelKey: 'nav.library', route: '/library', icon: Library, accent: 'emerald' },
-  { id: 'admissions', labelKey: 'nav.admissions', route: '/admissions', icon: UserPlus, accent: 'indigo' },
-  { id: 'enquiries', labelKey: 'nav.enquiries', route: '/enquiries', icon: PhoneCall, accent: 'pink' },
-  { id: 'certificates', labelKey: 'nav.certificates', route: '/certificates', icon: Award, accent: 'amber' },
-  { id: 'transport', labelKey: 'nav.transport', route: '/transport', icon: Bus, accent: 'teal' },
-  { id: 'finance', labelKey: 'nav.finance', route: '/finance', icon: Wallet, accent: 'orange' },
-  { id: 'payroll', labelKey: 'nav.payroll', route: '/payroll', icon: Banknote, accent: 'orange' },
-  { id: 'purchasing', labelKey: 'nav.purchasing', route: '/purchasing', icon: ShoppingCart, accent: 'rose' },
-  { id: 'operations', labelKey: 'nav.operations', route: '/operations', icon: Package, accent: 'sky' },
-  { id: 'statistics', labelKey: 'nav.statistics', route: '/statistics', icon: BarChart3, accent: 'teal' },
-  { id: 'complaints', labelKey: 'nav.complaints', route: '/complaints', icon: MessageSquareWarning, accent: 'rose' },
-  { id: 'surveys', labelKey: 'nav.surveys', route: '/surveys', icon: Vote, accent: 'indigo' },
-  { id: 'reports', labelKey: 'nav.reports', route: '/reports', icon: FileSpreadsheet, accent: 'sky' },
-  { id: 'modules', labelKey: 'nav.modules', route: '/modules', icon: SlidersHorizontal, accent: 'indigo' },
-  { id: 'license', labelKey: 'nav.license', route: '/license', icon: Key, accent: 'indigo' },
-  { id: 'security', labelKey: 'nav.security', route: '/security', icon: Shield, accent: 'rose' },
-  { id: 'audit', labelKey: 'nav.audit', route: '/audit', icon: ScrollText, accent: 'sky' },
-  { id: 'settings', labelKey: 'nav.settings', route: '/settings', icon: Settings, accent: 'orange' },
+  {
+    id: 'enroll-student',
+    labelEn: 'Enroll Student',
+    labelHi: 'छात्र नामांकन',
+    route: '/admissions',
+    search: { view: 'applications', action: 'apply' },
+    moduleId: 'admissions',
+    icon: UserPlus,
+    accent: 'indigo',
+  },
+  {
+    id: 'collect-fee',
+    labelEn: 'Collect Fee',
+    labelHi: 'शुल्क जमा करें',
+    route: '/finance',
+    search: { action: 'collect' },
+    moduleId: 'finance',
+    icon: Wallet,
+    accent: 'orange',
+  },
+  {
+    id: 'mark-attendance',
+    labelEn: 'Mark Attendance',
+    labelHi: 'उपस्थिति दर्ज करें',
+    route: '/attendance',
+    search: { view: 'students' },
+    moduleId: 'attendance',
+    icon: CalendarCheck,
+    accent: 'emerald',
+  },
+  {
+    id: 'log-enquiry',
+    labelEn: 'Log Enquiry',
+    labelHi: 'पूछताछ दर्ज करें',
+    route: '/admissions',
+    search: { view: 'enquiries', action: 'new-enquiry' },
+    moduleId: 'enquiries',
+    icon: PhoneCall,
+    accent: 'pink',
+  },
+  {
+    id: 'add-staff',
+    labelEn: 'Add Staff',
+    labelHi: 'स्टाफ जोड़ें',
+    route: '/teachers',
+    search: { action: 'add' },
+    moduleId: 'teachers',
+    icon: Users,
+    accent: 'cyan',
+  },
+  {
+    id: 'enter-marks',
+    labelEn: 'Enter Marks',
+    labelHi: 'अंक दर्ज करें',
+    route: '/examinations',
+    search: { view: 'marks' },
+    moduleId: 'examinations',
+    icon: ClipboardCheck,
+    accent: 'violet',
+  },
+  {
+    id: 'assign-proxy',
+    labelEn: 'Assign Proxy',
+    labelHi: 'प्रॉक्सी लगाएँ',
+    route: '/timetable',
+    search: { view: 'grid', action: 'proxy' },
+    moduleId: 'timetable',
+    icon: Calendar,
+    accent: 'sky',
+  },
+  {
+    id: 'send-notice',
+    labelEn: 'Send Notice',
+    labelHi: 'सूचना भेजें',
+    route: '/communication',
+    search: { action: 'compose' },
+    moduleId: 'communication',
+    icon: Megaphone,
+    accent: 'blue',
+  },
+  {
+    id: 'issue-id-card',
+    labelEn: 'Issue ID Card',
+    labelHi: 'पहचान पत्र बनाएँ',
+    route: '/students',
+    search: { view: 'id-cards' },
+    moduleId: 'id-cards',
+    icon: GraduationCap,
+    accent: 'amber',
+  },
+  {
+    id: 'create-task',
+    labelEn: 'New Task',
+    labelHi: 'नया कार्य',
+    route: '/tasks',
+    search: { action: 'new' },
+    moduleId: 'tasks',
+    icon: ListChecks,
+    accent: 'teal',
+  },
+  {
+    id: 'lodge-complaint',
+    labelEn: 'Log Complaint',
+    labelHi: 'शिकायत दर्ज करें',
+    route: '/complaints',
+    search: { action: 'new' },
+    moduleId: 'complaints',
+    icon: MessageSquareWarning,
+    accent: 'rose',
+  },
+  {
+    id: 'export-report',
+    labelEn: 'Export Report',
+    labelHi: 'रिपोर्ट डाउनलोड',
+    route: '/reports',
+    search: { action: 'new' },
+    moduleId: 'reports',
+    icon: FileSpreadsheet,
+    accent: 'sky',
+  },
 ];
 
 export interface QuickActionsCardProps extends DashboardAccessOptions {
@@ -260,37 +338,43 @@ export function QuickActionsCard({
   className,
   ...access
 }: QuickActionsCardProps) {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const isHindi = lang === 'hi';
   const visible = shortcuts.filter((action) =>
-    isDashboardRouteAccessible(action.route, access, action.id)
+    isDashboardRouteAccessible(action.route, access, {
+      moduleId: action.moduleId,
+      view: action.search?.view ?? null,
+    })
   );
   if (visible.length === 0) return null;
 
   return (
     <VFCard
       title={title}
-      headerClassName="px-3 py-2 shrink-0"
+      headerClassName="px-3.5 py-2.5 shrink-0"
       className={cn('border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0', className)}
-      bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto"
+      bodyClassName="p-3.5 flex-1 min-h-0 overflow-y-auto"
       actions={
         isDashboardRouteAccessible('/shortcuts', access) ? (
           <Link to="/shortcuts" aria-label={t('action.edit')} title={t('action.edit')}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-cyan-950/70 bg-secondary text-white hover:bg-cyan-900 shadow-xs">
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-orange-800/70 bg-primary text-white hover:bg-orange-800 shadow-xs">
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </Link>
         ) : undefined
       }
     >
-      <div className="grid grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
         {visible.map((action) => {
           const Icon = action.icon;
           const style = SHORTCUT_ACCENT_STYLES[action.accent];
+          const label = isHindi ? action.labelHi : action.labelEn;
           return (
             <Link
               key={action.id}
-              to={action.route}
+              to={action.route as never}
+              search={(action.search ?? {}) as never}
               className={cn(
-                'relative overflow-hidden py-2 px-1.5 rounded-[4px] border transition-all duration-200 flex flex-col items-center justify-center gap-1 text-center group/shortcut shadow-sm cursor-pointer',
+                'relative overflow-hidden py-3 px-2.5 rounded-[4px] border transition-all duration-200 flex flex-col items-center justify-center gap-1.5 text-center group/shortcut shadow-sm cursor-pointer',
                 style.card
               )}
             >
@@ -309,7 +393,7 @@ export function QuickActionsCard({
                 <Icon className={cn('w-4 h-4 transition-colors shrink-0', style.icon)} strokeWidth={2.2} />
               </div>
               <p className={cn('relative z-1 w-full text-[11px] font-bold text-slate-900 transition-colors leading-tight truncate px-0.5', style.titleHover)}>
-                {t(action.labelKey)}
+                {label}
               </p>
             </Link>
           );

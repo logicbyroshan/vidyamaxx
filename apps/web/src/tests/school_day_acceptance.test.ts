@@ -264,7 +264,7 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
     const platformSchoolRoles = getEffectiveRoles(mPlatform, [mPlatform, mSchoolAdmin]);
     expect(platformSchoolRoles).toEqual([ROLES.PLATFORM_ADMIN, ROLES.SCHOOL_ADMIN]);
     expect(formatEffectiveRoleLabels(platformSchoolRoles)).toBe('Platform Admin + School Admin');
-    for (const route of ['/license', '/audit', '/schools', '/operations', '/finance', '/students', '/settings']) {
+    for (const route of ['/license', '/audit', '/school-profile', '/operations', '/finance', '/students', '/settings']) {
       expect(canAccessRouteForRoles(route, platformSchoolRoles), route).toBe(true);
     }
 
@@ -292,9 +292,6 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
       '/admissions',
       '/finance',
       '/operations',
-      '/library',
-      '/hostel',
-      '/transport',
     ]) {
       expect(canAccessRouteForRoles(route, teacherExecRoles), route).toBe(true);
     }

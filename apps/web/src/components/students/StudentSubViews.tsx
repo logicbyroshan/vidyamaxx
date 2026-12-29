@@ -22,9 +22,10 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
-import { escapeHtml } from '@vidyafloww/utils';
+import { escapeHtml, splitClassSection } from '@vidyafloww/utils';
 import {
   ArrowRightLeft,
   ArrowUpRight,
@@ -139,7 +140,7 @@ export function StudentClassSectionView({
   const matchesClassSection = (student: BasicStudentRow, cls: AcademicClassRow, sec?: AcademicSection | null) => {
     const sCls = normClass(student.class);
     const cName = normClass(cls.name);
-    const cNum = cls.numeric_grade != null ? String(cls.numeric_grade) : '';
+    const cNum = cls.numeric_grade !== null && cls.numeric_grade !== undefined ? String(cls.numeric_grade) : '';
     const classMatches = sCls === cName || (Boolean(cNum) && (sCls === cNum || sCls.startsWith(`${cNum} `)));
     if (!classMatches) return false;
     if (sec) {
@@ -425,7 +426,7 @@ export function StudentClassSectionView({
                         className={cn(
                           'flex items-center gap-2 text-left rounded-[4px] px-1.5 py-0.5 transition-colors',
                           isClassSelected
-                            ? 'bg-secondary text-white font-bold'
+                            ? 'bg-primary text-white font-bold'
                             : 'text-slate-950 font-bold hover:bg-muted'
                         )}
                       >
@@ -443,7 +444,7 @@ export function StudentClassSectionView({
                         type="button"
                         title={hi ? `${cls.name} में नया अनुभाग जोड़ें` : `Add section to ${cls.name}`}
                         onClick={() => openAddSection(cls.id)}
-                        className="h-6 px-2 rounded-[4px] border border-border bg-white text-[11px] font-bold text-slate-800 hover:bg-secondary hover:text-white inline-flex items-center gap-1 transition-colors"
+                        className="h-6 px-2 rounded-[4px] border border-border bg-white text-[11px] font-bold text-slate-800 hover:bg-primary hover:text-white inline-flex items-center gap-1 transition-colors"
                       >
                         <Plus className="h-3 w-3" />
                         <span>{hi ? 'अनुभाग' : 'Sec'}</span>
@@ -568,15 +569,18 @@ export function StudentClassSectionView({
                     />
                   </VFTableHeaderCell>
                   <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'पिता / अभिभावक' : 'Father / Guardian'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{hi ? 'वर्तमान कक्षा' : 'Current'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
                 {filteredStudents.map((s) => {
                   const checked = selectedIds.includes(s.id);
+                  const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
                   return (
                     <VFTableRow
                       key={s.id}
@@ -595,16 +599,11 @@ export function StudentClassSectionView({
                       <VFTableCell align="center">
                         <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
                       </VFTableCell>
-                      <VFTableCell>
-                        <p className="font-bold text-slate-950 truncate">{s.name}</p>
-                        <p className="text-[11px] text-slate-600 truncate">{s.guardian || '—'}</p>
-                      </VFTableCell>
+                      <VFTableCell className="font-bold text-slate-950 truncate">{s.name}</VFTableCell>
+                      <VFTableCell className="text-xs text-slate-700 truncate">{s.guardian || '—'}</VFTableCell>
                       <VFTableCell className="font-mono text-xs text-slate-800">{s.admNo}</VFTableCell>
-                      <VFTableCell align="center">
-                        <VFBadge variant="outline" className="font-mono">
-                          {s.class}{s.section ? `-${s.section}` : ''}
-                        </VFBadge>
-                      </VFTableCell>
+                      <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                      <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                       <VFTableCell align="center" className="font-mono text-slate-800">{s.roll ?? '—'}</VFTableCell>
                     </VFTableRow>
                   );
@@ -896,13 +895,17 @@ export function StudentPromotionView({
                   />
                 </VFTableHeaderCell>
                 <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'वर्तमान कक्षा' : 'Current Class'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
               </VFTableRow>
             </VFTableHead>
             <VFTableBody>
-              {eligible.map((s) => (
+              {eligible.map((s) => {
+                const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
+                return (
                 <VFTableRow key={s.id}>
                   <VFTableCell align="center">
                     <input
@@ -915,16 +918,14 @@ export function StudentPromotionView({
                   <VFTableCell align="center">
                     <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
                   </VFTableCell>
-                  <VFTableCell>
-                    <p className="text-xs font-bold text-slate-950">{s.name}</p>
-                    <p className="text-[11px] font-mono text-slate-600">{s.admNo}</p>
-                  </VFTableCell>
-                  <VFTableCell align="center" className="text-xs text-slate-800">
-                    {s.class}{s.section ? `-${s.section}` : ''}
-                  </VFTableCell>
+                  <VFTableCell className="text-xs font-bold text-slate-950 truncate">{s.name}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs text-slate-700">{s.admNo}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                  <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                   <VFTableCell align="center" className="font-mono text-xs text-slate-800">{s.roll ?? '—'}</VFTableCell>
                 </VFTableRow>
-              ))}
+                );
+              })}
             </VFTableBody>
           </VFTable>
         )}
@@ -1119,8 +1120,10 @@ export function StudentTransferView({
           <VFTableHead>
             <VFTableRow>
               <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'छात्र' : 'Student'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky align="right">{hi ? 'कार्रवाई' : 'Actions'}</VFTableHeaderCell>
             </VFTableRow>
@@ -1128,16 +1131,16 @@ export function StudentTransferView({
           <VFTableBody>
             {filtered.map((s) => {
               const st = String(s.status || '').toLowerCase();
+              const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
               return (
                 <VFTableRow key={s.id}>
                   <VFTableCell align="center">
                     <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
                   </VFTableCell>
-                  <VFTableCell>
-                    <p className="text-xs font-bold text-slate-950">{s.name}</p>
-                    <p className="text-[11px] font-mono text-slate-600">{s.admNo}</p>
-                  </VFTableCell>
-                  <VFTableCell align="center" className="text-xs text-slate-800">{s.class}{s.section ? `-${s.section}` : ''}</VFTableCell>
+                  <VFTableCell className="text-xs font-bold text-slate-950 truncate">{s.name}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs text-slate-700">{s.admNo}</VFTableCell>
+                  <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                  <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
                   <VFTableCell align="center">
                     <VFBadge variant={st === 'withdrawn' ? 'danger' : st === 'active' ? 'success' : 'outline'}>
                       {s.status}
@@ -1181,13 +1184,26 @@ export function StudentTransferView({
   );
 }
 
-// 4. Student Reports
+// 4. Student Reports (Roster + Sibling, Transfer, House, Gate-Pass History)
+type ReportSubTab = 'roster' | 'siblings' | 'transfers' | 'houses' | 'gate-passes';
+
+const REPORT_ENDPOINTS: Record<Exclude<ReportSubTab, 'roster'>, string> = {
+  siblings: '/api/v1/students/reports/siblings/',
+  transfers: '/api/v1/students/reports/transfers/',
+  houses: '/api/v1/students/reports/houses/',
+  'gate-passes': '/api/v1/students/reports/gate-passes/',
+};
+
 export function StudentReportsView({ students }: { students: BasicStudentRow[] }) {
   const { lang } = useTranslation();
   const { activeSession } = useGlobalStore();
   const hi = lang === 'hi';
+  const tr = (en: string, h: string) => (hi ? h : en);
+
+  const [reportTab, setReportTab] = React.useState<ReportSubTab>('roster');
   const [classFilter, setClassFilter] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('');
+  const [searchQuery, setSearchQuery] = React.useState('');
 
   const classOptions = React.useMemo(
     () => Array.from(new Set(students.map((s) => s.class).filter(Boolean))).sort(),
@@ -1206,6 +1222,48 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
 
   const activeCount = filtered.filter((s) => String(s.status).toLowerCase() === 'active').length;
   const graduatedCount = filtered.filter((s) => String(s.status).toLowerCase() === 'graduated').length;
+
+  const backendReportQuery = useQuery({
+    queryKey: ['student-parity-report', reportTab, searchQuery, statusFilter],
+    enabled: reportTab !== 'roster',
+    queryFn: async () => {
+      const endpoint = REPORT_ENDPOINTS[reportTab as Exclude<ReportSubTab, 'roster'>];
+      const params = new URLSearchParams();
+      if (searchQuery.trim()) params.set('search', searchQuery.trim());
+      if (statusFilter) params.set('status', statusFilter);
+      const res = await apiClient.get(`${endpoint}?${params.toString()}`);
+      return res.data;
+    },
+  });
+
+  const handleBackendCsvExport = async () => {
+    if (reportTab === 'roster') return handleExportCsv();
+    try {
+      const endpoint = REPORT_ENDPOINTS[reportTab];
+      const params = new URLSearchParams({ export: 'csv' });
+      if (searchQuery.trim()) params.set('search', searchQuery.trim());
+      if (statusFilter) params.set('status', statusFilter);
+      const res = await apiClient.get(`${endpoint}?${params.toString()}`, { responseType: 'blob' });
+      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${reportTab}-report.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showCompletionModal({
+        title: tr('CSV Report Downloaded', 'रिपोर्ट डाउनलोड पूर्ण'),
+        description: tr(`Exported ${reportTab} report to CSV.`, `${reportTab} रिपोर्ट CSV में निर्यात हो गई।`),
+      });
+    } catch {
+      showErrorModal({
+        title: tr('Export Failed', 'निर्यात विफल'),
+        description: tr('Could not export CSV report.', 'CSV रिपोर्ट निर्यात नहीं हो सकी।'),
+      });
+    }
+  };
 
   const handleExportCsv = () => {
     const header = ['Admission No', 'Student Name', 'Class', 'Section', 'Roll No', 'Guardian', 'Phone', 'Status'];
@@ -1229,97 +1287,268 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
     });
   };
 
+  const reportRows: any[] = backendReportQuery.data?.results || backendReportQuery.data?.data || [];
+  const reportSummary = backendReportQuery.data?.summary || {};
+
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <VFStatCard title={hi ? 'चयनित छात्र' : 'Matched Students'} value={String(filtered.length)} accentColor="blue" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(activeCount)} accentColor="emerald" icon={<Check className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'उत्तीर्ण' : 'Graduated'} value={String(graduatedCount)} accentColor="indigo" icon={<GraduationCap className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'सत्र' : 'Session'} value={activeSession} accentColor="amber" icon={<Layers className="h-[18px] w-[18px]" />} />
+      <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
+        <VFTabs
+          variant="pills"
+          activeTabId={reportTab}
+          onTabChange={(id) => {
+            setReportTab(id as ReportSubTab);
+            setStatusFilter('');
+            setSearchQuery('');
+          }}
+          items={[
+            { id: 'roster', label: tr('Roster Report', 'रोस्टर रिपोर्ट') },
+            { id: 'siblings', label: tr('Sibling Report', 'भाई-बहन रिपोर्ट') },
+            { id: 'transfers', label: tr('Transfer Report', 'स्थानांतरण रिपोर्ट') },
+            { id: 'houses', label: tr('House Report', 'हाउस रिपोर्ट') },
+            { id: 'gate-passes', label: tr('Gate-Pass History', 'गेट-पास इतिहास') },
+          ]}
+        />
+        <VFButton size="sm" className="h-8 rounded-[4px]" leftIcon={<Download className="h-3.5 w-3.5" />} onClick={() => void handleBackendCsvExport()}>
+          {tr('Export CSV', 'CSV डाउनलोड')}
+        </VFButton>
       </div>
 
-      <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
-        <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="w-36">
-              <VFSelect
-                size="sm"
-                value={classFilter}
-                onChange={(e) => setClassFilter(String(e.target.value))}
-                options={[
-                  { value: '', label: hi ? 'सभी कक्षाएँ' : 'All Classes' },
-                  ...classOptions.map((c) => ({ value: c, label: `Class ${c}` })),
-                ]}
-              />
+      {reportTab === 'roster' ? (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+            <VFStatCard title={hi ? 'चयनित छात्र' : 'Matched Students'} value={String(filtered.length)} accentColor="blue" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
+            <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(activeCount)} accentColor="emerald" icon={<Check className="h-[18px] w-[18px]" />} />
+            <VFStatCard title={hi ? 'उत्तीर्ण' : 'Graduated'} value={String(graduatedCount)} accentColor="indigo" icon={<GraduationCap className="h-[18px] w-[18px]" />} />
+            <VFStatCard title={hi ? 'सत्र' : 'Session'} value={activeSession} accentColor="amber" icon={<Layers className="h-[18px] w-[18px]" />} />
+          </div>
+
+          <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
+            <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="w-36">
+                  <VFSelect
+                    size="sm"
+                    value={classFilter}
+                    onChange={(e) => setClassFilter(String(e.target.value))}
+                    options={[
+                      { value: '', label: hi ? 'सभी कक्षाएँ' : 'All Classes' },
+                      ...classOptions.map((c) => ({ value: c, label: `Class ${c}` })),
+                    ]}
+                  />
+                </div>
+                <div className="w-36">
+                  <VFSelect
+                    size="sm"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(String(e.target.value))}
+                    options={[
+                      { value: '', label: hi ? 'सभी स्थिति' : 'All Statuses' },
+                      { value: 'active', label: hi ? 'सक्रिय' : 'Active' },
+                      { value: 'graduated', label: hi ? 'उत्तीर्ण' : 'Graduated' },
+                      { value: 'withdrawn', label: hi ? 'निकासित' : 'Withdrawn' },
+                    ]}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  leftIcon={<Printer className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    const rowsHtml = filtered
+                      .map((s) => `<tr><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.admNo)}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.name)}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.class)}-${escapeHtml(s.section || '')}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.status)}</td></tr>`)
+                      .join('');
+                    printHtmlViaIframe(
+                      `<div style="font-family:sans-serif;padding:24px"><h2>Student Roster Report (${escapeHtml(activeSession)})</h2><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Adm No</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Name</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Class</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
+                      'Student Report'
+                    );
+                  }}
+                >
+                  {hi ? 'प्रिंट' : 'Print'}
+                </VFButton>
+              </div>
             </div>
-            <div className="w-36">
-              <VFSelect
-                size="sm"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(String(e.target.value))}
-                options={[
-                  { value: '', label: hi ? 'सभी स्थिति' : 'All Statuses' },
-                  { value: 'active', label: hi ? 'सक्रिय' : 'Active' },
-                  { value: 'graduated', label: hi ? 'उत्तीर्ण' : 'Graduated' },
-                  { value: 'withdrawn', label: hi ? 'निकासित' : 'Withdrawn' },
-                ]}
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'पिता / अभिभावक' : 'Father / Guardian'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {filtered.map((s) => {
+                  const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
+                  return (
+                  <VFTableRow key={s.id}>
+                    <VFTableCell align="center">
+                      <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
+                    </VFTableCell>
+                    <VFTableCell className="font-bold text-slate-950 truncate">{s.name}</VFTableCell>
+                    <VFTableCell className="text-xs text-slate-700 truncate">{s.guardian || '—'}</VFTableCell>
+                    <VFTableCell className="font-mono text-xs text-slate-800">{s.admNo}</VFTableCell>
+                    <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
+                    <VFTableCell align="center">
+                      <VFBadge variant={String(s.status).toLowerCase() === 'active' ? 'success' : String(s.status).toLowerCase() === 'withdrawn' ? 'danger' : 'outline'}>
+                        {s.status}
+                      </VFBadge>
+                    </VFTableCell>
+                  </VFTableRow>
+                  );
+                })}
+              </VFTableBody>
+            </VFTable>
+          </VFCard>
+        </>
+      ) : (
+        <VFCard className="flex-1 min-h-0 flex flex-col rounded-[4px]" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
+          <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <VFSearchBar
+                value={searchQuery}
+                onChange={(v) => setSearchQuery(v)}
+                onSearch={(v) => setSearchQuery(v)}
+                placeholder={tr('Filter report...', 'रिपोर्ट खोजें...')}
+                className="w-60"
               />
+              {reportTab === 'gate-passes' && (
+                <div className="w-36">
+                  <VFSelect
+                    size="sm"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(String(e.target.value))}
+                    options={[
+                      { value: '', label: tr('All Statuses', 'सभी स्थिति') },
+                      { value: 'issued', label: 'Issued' },
+                      { value: 'exited', label: 'Exited' },
+                      { value: 'returned', label: 'Returned' },
+                      { value: 'cancelled', label: 'Cancelled' },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="text-xs text-slate-600 font-medium">
+              {reportTab === 'siblings' && `${reportSummary.total_families ?? reportRows.length} ${tr('sibling groups', 'परिवार समूह')}`}
+              {reportTab === 'transfers' && `${reportRows.length} ${tr('transfer events', 'स्थानांतरण प्रविष्टियाँ')}`}
+              {reportTab === 'houses' && `${reportSummary.total_houses ?? reportRows.length} ${tr('houses', 'हाउस')}`}
+              {reportTab === 'gate-passes' && `${reportSummary.total ?? reportRows.length} ${tr('gate passes', 'गेट पास')}`}
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <VFButton
-              size="sm"
-              variant="outline"
-              className="h-8"
-              leftIcon={<Printer className="h-3.5 w-3.5" />}
-              onClick={() => {
-                const rowsHtml = filtered
-                  .map((s) => `<tr><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.admNo)}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.name)}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.class)}-${escapeHtml(s.section || '')}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.status)}</td></tr>`)
-                  .join('');
-                printHtmlViaIframe(
-                  `<div style="font-family:sans-serif;padding:24px"><h2>Student Roster Report (${escapeHtml(activeSession)})</h2><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Adm No</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Name</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Class</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
-                  'Student Report'
-                );
-              }}
-            >
-              {hi ? 'प्रिंट' : 'Print'}
-            </VFButton>
-            <VFButton size="sm" className="h-8" leftIcon={<Download className="h-3.5 w-3.5" />} onClick={handleExportCsv}>
-              {hi ? 'CSV डाउनलोड' : 'Export CSV'}
-            </VFButton>
-          </div>
-        </div>
-        <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
-          <VFTableHead>
-            <VFTableRow>
-              <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'अभिभावक' : 'Guardian'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
-            </VFTableRow>
-          </VFTableHead>
-          <VFTableBody>
-            {filtered.map((s) => (
-              <VFTableRow key={s.id}>
-                <VFTableCell align="center">
-                  <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
-                </VFTableCell>
-                <VFTableCell className="font-bold text-slate-950">{s.name}</VFTableCell>
-                <VFTableCell className="font-mono text-xs text-slate-800">{s.admNo}</VFTableCell>
-                <VFTableCell align="center" className="text-xs text-slate-800">{s.class}{s.section ? `-${s.section}` : ''}</VFTableCell>
-                <VFTableCell className="text-xs text-slate-700">{s.guardian || '—'}</VFTableCell>
-                <VFTableCell align="center">
-                  <VFBadge variant={String(s.status).toLowerCase() === 'active' ? 'success' : String(s.status).toLowerCase() === 'withdrawn' ? 'danger' : 'outline'}>
-                    {s.status}
-                  </VFBadge>
-                </VFTableCell>
-              </VFTableRow>
-            ))}
-          </VFTableBody>
-        </VFTable>
-      </VFCard>
+
+          {backendReportQuery.isLoading ? (
+            <VFLoadingTable rows={5} />
+          ) : reportRows.length === 0 ? (
+            <VFEmptyState
+              icon={<FileSpreadsheet className="h-8 w-8 text-slate-400" />}
+              title={tr('No Matching Records', 'कोई रिकॉर्ड नहीं मिला')}
+              description={tr('Adjust filters or record data to view this report.', 'फ़िल्टर बदलें या डेटा दर्ज करें।')}
+            />
+          ) : reportTab === 'siblings' ? (
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell sticky>{tr('Guardian', 'अभिभावक')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Phone', 'फ़ोन')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{tr('Siblings', 'संख्या')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Students', 'छात्र')}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {reportRows.map((grp: any, idx: number) => (
+                  <VFTableRow key={`${grp.guardian_phone}-${idx}`}>
+                    <VFTableCell className="font-semibold text-slate-900">{grp.guardian_name || '—'}</VFTableCell>
+                    <VFTableCell className="font-mono text-xs">{grp.guardian_phone || '—'}</VFTableCell>
+                    <VFTableCell align="center"><VFBadge variant="info">{grp.sibling_count}</VFBadge></VFTableCell>
+                    <VFTableCell className="text-xs">
+                      {(grp.students || []).map((st: any) => `${st.full_name} (${st.admission_number}, ${st.class_section_label})`).join(' · ')}
+                    </VFTableCell>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          ) : reportTab === 'transfers' ? (
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell sticky>{tr('Date', 'तिथि')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Event', 'प्रकार')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Student', 'छात्र')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('From -> To', 'कहाँ से -> कहाँ')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Reason', 'कारण')}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {reportRows.map((r: any, idx: number) => (
+                  <VFTableRow key={`${r.admission_number}-${idx}`}>
+                    <VFTableCell className="font-mono text-xs">{r.event_date}</VFTableCell>
+                    <VFTableCell><VFBadge variant="outline">{r.event_type}</VFBadge></VFTableCell>
+                    <VFTableCell className="font-semibold text-slate-900">{r.full_name} <span className="font-mono text-xs text-slate-500">({r.admission_number})</span></VFTableCell>
+                    <VFTableCell className="text-xs">{r.from_class_label || '—'} → {r.to_class_label || '—'}</VFTableCell>
+                    <VFTableCell className="text-xs text-slate-600">{r.reason || '—'}</VFTableCell>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          ) : reportTab === 'houses' ? (
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell sticky>{tr('House', 'हाउस')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{tr('Total', 'कुल')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{tr('Active', 'सक्रिय')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{tr('M / F / O', 'छात्र / छात्रा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Class Breakdown', 'कक्षा विवरण')}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {reportRows.map((r: any) => (
+                  <VFTableRow key={r.house_name}>
+                    <VFTableCell className="font-semibold text-slate-900">{r.house_name} {r.code ? <span className="font-mono text-xs text-slate-500">({r.code})</span> : null}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs">{r.total_students}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-emerald-700">{r.active_students}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs">{r.male_count} / {r.female_count} / {r.other_count}</VFTableCell>
+                    <VFTableCell className="text-xs text-slate-600">
+                      {(r.class_breakdown || []).map((b: any) => `${b.class_section_label}: ${b.count}`).join(', ') || '—'}
+                    </VFTableCell>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          ) : (
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell sticky>{tr('Pass No.', 'पास क्र.')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Date', 'तिथि')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Student', 'छात्र')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Pickup Person', 'लेने वाले व्यक्ति')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{tr('Status', 'स्थिति')}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {reportRows.map((r: any) => (
+                  <VFTableRow key={r.id}>
+                    <VFTableCell className="font-mono text-xs">{r.pass_number}</VFTableCell>
+                    <VFTableCell className="font-mono text-xs">{r.issue_date}</VFTableCell>
+                    <VFTableCell className="font-semibold text-slate-900">{r.student_name} <span className="font-mono text-xs text-slate-500">({r.admission_number})</span></VFTableCell>
+                    <VFTableCell className="text-xs">{r.pickup_person_name} {r.pickup_phone ? `(${r.pickup_phone})` : ''}</VFTableCell>
+                    <VFTableCell align="center"><VFBadge variant="outline">{r.status}</VFBadge></VFTableCell>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          )}
+        </VFCard>
+      )}
     </div>
   );
 }

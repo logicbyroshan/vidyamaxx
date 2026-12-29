@@ -81,7 +81,7 @@ export function VFTableHeaderCell({
     <th
       style={mergedStyle}
       className={cn(
-        "px-2.5 py-2 font-extrabold text-[11px] text-slate-950 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200",
+        "px-2 py-1.5 font-extrabold text-[11px] text-slate-950 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
@@ -144,7 +144,7 @@ export function VFTableCell({
       style={mergedStyle}
       title={computedTitle}
       className={cn(
-        "px-2.5 py-2 align-middle text-slate-900 whitespace-nowrap text-[13px] font-medium",
+        "px-2 py-1.5 align-middle text-slate-900 whitespace-nowrap text-[13px] font-medium",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
@@ -192,6 +192,99 @@ export interface ColumnDef<T> {
   defaultVisible?: boolean;
 }
 
+export interface VFPaginationProps {
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
+  pageSizeOptions?: number[];
+  isLoading?: boolean;
+  className?: string;
+}
+
+export function VFPagination({
+  currentPage,
+  totalPages,
+  totalItems,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+  pageSizeOptions = [10, 20, 50],
+  isLoading = false,
+  className,
+}: VFPaginationProps) {
+  const safeTotalPages = Math.max(1, totalPages);
+  const safePage = Math.min(Math.max(1, currentPage), safeTotalPages);
+  const start = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const end = totalItems === 0 ? 0 : Math.min(totalItems, safePage * pageSize);
+
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between border-t border-border bg-slate-50/70 px-2 py-1.5 gap-2 shrink-0 text-xs",
+        className
+      )}
+    >
+      <div className="flex items-center gap-2 flex-wrap">
+        <p className="text-[11px] text-muted-foreground font-medium tabular-nums">
+          {totalItems === 0 ? (
+            '0 records'
+          ) : (
+            <>
+              Showing <span className="font-bold text-foreground">{start}–{end}</span> of{' '}
+              <span className="font-bold text-foreground">{totalItems}</span>
+            </>
+          )}
+        </p>
+        {onPageSizeChange && (
+          <label className="inline-flex items-center gap-1 text-[11px] text-muted-foreground font-medium">
+            <span>Rows</span>
+            <select
+              value={pageSize}
+              disabled={isLoading}
+              onChange={(e) => onPageSizeChange(Number(e.target.value))}
+              aria-label="Rows per page"
+              className="h-7 px-1.5 rounded-[4px] border border-slate-300 bg-white text-[11px] font-bold text-foreground font-mono outline-none focus:border-primary cursor-pointer"
+            >
+              {pageSizeOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <VFButton
+          variant="outline"
+          size="sm"
+          className="h-7 px-2 text-[11px]"
+          disabled={isLoading || safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+        >
+          Prev
+        </VFButton>
+        <span className="text-[11px] font-mono font-bold text-foreground px-1.5 tabular-nums">
+          {safePage} / {safeTotalPages}
+        </span>
+        <VFButton
+          variant="outline"
+          size="sm"
+          className="h-7 px-2 text-[11px]"
+          disabled={isLoading || safePage >= safeTotalPages}
+          onClick={() => onPageChange(safePage + 1)}
+        >
+          Next
+        </VFButton>
+      </div>
+    </div>
+  );
+}
+
 export interface VFDataTableProps<T> {
   columns: ColumnDef<T>[];
   data: T[];
@@ -202,9 +295,13 @@ export interface VFDataTableProps<T> {
     currentPage: number;
     totalPages: number;
     onPageChange: (page: number) => void;
+    onPageSizeChange?: (pageSize: number) => void;
+    pageSizeOptions?: number[];
     totalItems: number;
     pageSize: number;
   };
+  defaultPageSize?: number;
+  disablePagination?: boolean;
   onSort?: (key: string, direction: 'asc' | 'desc') => void;
   showSearch?: boolean;
   filterPlaceholder?: string;
@@ -225,6 +322,8 @@ export function VFDataTable<T extends Record<string, any>>({
   emptyTitle = "No records found",
   emptyDescription = "There are no records matching your query.",
   pagination,
+  defaultPageSize = 20,
+  disablePagination = false,
   onSort,
   showSearch = true,
   filterPlaceholder,
@@ -239,6 +338,8 @@ export function VFDataTable<T extends Record<string, any>>({
 }: VFDataTableProps<T>) {
   const [sorting, setSorting] = React.useState<Array<{ id: string; desc: boolean }>>([]);
   const [globalFilter, setGlobalFilter] = React.useState("");
+  const [clientPage, setClientPage] = React.useState(1);
+  const [clientPageSize, setClientPageSize] = React.useState(defaultPageSize);
   const [visibleColumns, setVisibleColumns] = React.useState<string[]>(() =>
     columns.filter((c) => c.defaultVisible !== false).map((c) => String(c.accessorKey))
   );
@@ -289,8 +390,39 @@ export function VFDataTable<T extends Record<string, any>>({
   const handleFilterChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setGlobalFilter(val);
+    setClientPage(1);
     if (onFilterChange) onFilterChange(val);
   };
+
+  // Automatic client pagination fallback when server `pagination` is not supplied.
+  const isClientPaginated = !pagination && !disablePagination;
+  const clientTotalItems = processedData.length;
+  const clientTotalPages = Math.max(1, Math.ceil(clientTotalItems / clientPageSize));
+  const safeClientPage = Math.min(Math.max(1, clientPage), clientTotalPages);
+
+  React.useEffect(() => {
+    if (isClientPaginated && clientPage > clientTotalPages) {
+      setClientPage(clientTotalPages);
+    }
+  }, [isClientPaginated, clientPage, clientTotalPages]);
+
+  const displayedRows = React.useMemo(() => {
+    if (!isClientPaginated) return processedData;
+    const startIdx = (safeClientPage - 1) * clientPageSize;
+    return processedData.slice(startIdx, startIdx + clientPageSize);
+  }, [isClientPaginated, processedData, safeClientPage, clientPageSize]);
+
+  const resolvedPagination = pagination ?? (isClientPaginated ? {
+    currentPage: safeClientPage,
+    totalPages: clientTotalPages,
+    totalItems: clientTotalItems,
+    pageSize: clientPageSize,
+    onPageChange: setClientPage,
+    onPageSizeChange: (nextSize: number) => {
+      setClientPageSize(nextSize);
+      setClientPage(1);
+    },
+  } : undefined);
 
   const toggleColumn = (key: string) => {
     if (visibleColumns.includes(key)) {
@@ -309,13 +441,13 @@ export function VFDataTable<T extends Record<string, any>>({
   return (
     <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-border rounded-[4px] shadow-[0_1px_4px_rgba(15,23,42,0.08)] overflow-hidden", className)}>
       {topBar && (
-        <div className="p-2.5 border-b border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+        <div className="p-2 border-b border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
           {topBar}
         </div>
       )}
       {/* Unified Table Header Command Toolbar */}
       {hasToolbar && (
-        <div className="p-2.5 border-b border-border bg-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 shrink-0">
+        <div className="p-2 border-b border-border bg-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 shrink-0">
           {showSearch ? (
             <div className="relative max-w-md flex-1">
               <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 z-10 text-slate-700 pointer-events-none" />
@@ -417,7 +549,7 @@ export function VFDataTable<T extends Record<string, any>>({
                       key={key}
                       style={colStyle}
                       className={cn(
-                        "px-2.5 sm:px-3 py-2 font-extrabold text-[11px] sm:text-xs text-slate-950 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200 border-b-2 border-border",
+                        "px-2 py-1.5 font-extrabold text-[11px] sm:text-xs text-slate-950 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200 border-b-2 border-border",
                         colAlign === 'center' && "text-center",
                         colAlign === 'right' && "text-right",
                         colAlign === 'left' && "text-left",
@@ -451,7 +583,7 @@ export function VFDataTable<T extends Record<string, any>>({
               </tr>
             </thead>
             <tbody className="divide-y divide-border/80">
-              {processedData.map((row: any, rowIndex: number) => (
+              {displayedRows.map((row: any, rowIndex: number) => (
                 <tr
                   key={row.id || rowIndex}
                   onClick={
@@ -492,7 +624,7 @@ export function VFDataTable<T extends Record<string, any>>({
                         key={key}
                         style={colStyle}
                         className={cn(
-                          "px-2.5 sm:px-3 py-2 sm:py-2.5 align-middle text-foreground whitespace-nowrap text-xs sm:text-[13px] font-semibold",
+                          "px-2 py-1.5 align-middle text-foreground whitespace-nowrap text-xs sm:text-[13px] font-semibold",
                           colAlign === 'center' && "text-center",
                           colAlign === 'right' && "text-right",
                           colAlign === 'left' && "text-left",
@@ -552,33 +684,18 @@ export function VFDataTable<T extends Record<string, any>>({
         )}
       </div>
 
-      {/* Pagination Footer Controls */}
-      {pagination && !isLoading && processedData.length > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between border-t border-border bg-card px-3.5 py-2.5 sm:px-4 sm:py-2.5 gap-2 shrink-0">
-          <p className="text-xs text-muted-foreground">
-            Showing page <span className="font-bold text-foreground">{pagination.currentPage}</span> of{' '}
-            <span className="font-bold text-foreground">{pagination.totalPages}</span> (
-            <span className="font-bold text-foreground">{pagination.totalItems || processedData.length}</span> total records)
-          </p>
-          <div className="flex items-center gap-1.5">
-            <VFButton
-              variant="outline"
-              size="sm"
-              disabled={pagination.currentPage <= 1}
-              onClick={() => pagination.onPageChange(pagination.currentPage - 1)}
-            >
-              Previous
-            </VFButton>
-            <VFButton
-              variant="outline"
-              size="sm"
-              disabled={pagination.currentPage >= pagination.totalPages}
-              onClick={() => pagination.onPageChange(pagination.currentPage + 1)}
-            >
-              Next
-            </VFButton>
-          </div>
-        </div>
+      {/* Pagination Footer Controls (server or automatic client pagination) */}
+      {resolvedPagination && !isLoading && (resolvedPagination.totalItems > 0 || processedData.length > 0) && (
+        <VFPagination
+          currentPage={resolvedPagination.currentPage}
+          totalPages={resolvedPagination.totalPages}
+          totalItems={resolvedPagination.totalItems || processedData.length}
+          pageSize={resolvedPagination.pageSize}
+          onPageChange={resolvedPagination.onPageChange}
+          onPageSizeChange={resolvedPagination.onPageSizeChange}
+          pageSizeOptions={resolvedPagination.pageSizeOptions}
+          isLoading={isLoading}
+        />
       )}
     </div>
   );

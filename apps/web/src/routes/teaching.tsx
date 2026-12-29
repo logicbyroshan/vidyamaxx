@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
@@ -36,6 +36,8 @@ import {
   FileText,
 } from 'lucide-react';
 import { NotesPanel } from '../components/teaching/NotesPanel';
+import { ClassWorkAndFieldsPanel } from '../components/teaching/ClassWorkAndFieldsPanel';
+import { HomeworkPage } from './homework';
 
 export const Route = createFileRoute('/teaching')({
   component: TeachingPage,
@@ -82,7 +84,7 @@ function generateJitsiUrl(title: string, classLabel: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 32) || 'Session';
   const rand = Math.random().toString(36).slice(2, 7);
-  return `https://meet.jit.si/VidyaFloww-${slug}-${rand}`;
+  return `https://meet.jit.si/AdarshFlow-${slug}-${rand}`;
 }
 
 function getEmbeddableJitsiUrl(url: string, displayName: string): string | null {
@@ -133,13 +135,35 @@ function formatClassDisplay(raw?: string): string {
 function TeachingPage() {
   const { t, lang } = useTranslation();
   const { addNotification, currentUser } = useGlobalStore();
+  const location = useLocation();
+  const navigate = useNavigate();
   const isHindi = lang === 'hi';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – VidyaFloww';
+    document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – AdarshFlow';
   }, [isHindi]);
 
-  const [activeTab, setActiveTab] = React.useState<'planner' | 'diary' | 'notes' | 'live'>('planner');
+  const urlTab = React.useMemo<'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields' | 'homework'>(() => {
+    try {
+      const v = new URLSearchParams(location.searchStr || '').get('view');
+      if (v === 'planner' || v === 'diary' || v === 'notes' || v === 'live' || v === 'classwork' || v === 'lp-fields' || v === 'homework') return v;
+    } catch {
+      // ignore malformed query string
+    }
+    return 'planner';
+  }, [location.searchStr]);
+
+  const [activeTab, setActiveTabState] = React.useState<'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields' | 'homework'>(urlTab);
+  React.useEffect(() => {
+    setActiveTabState(urlTab);
+  }, [urlTab]);
+  const setActiveTab = React.useCallback(
+    (next: 'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields' | 'homework') => {
+      setActiveTabState(next);
+      navigate({ to: '/teaching', search: { view: next } as never });
+    },
+    [navigate]
+  );
   const [isNewNoteOpen, setIsNewNoteOpen] = React.useState(false);
   const [plans, setPlans] = React.useState<LessonPlanItem[]>([]);
   const [diaryEntries, setDiaryEntries] = React.useState<DiaryEntryItem[]>([]);
@@ -634,7 +658,7 @@ function TeachingPage() {
           <VFTabs
             variant="pills"
             activeTabId={activeTab}
-            onTabChange={(id) => setActiveTab(id as 'planner' | 'diary' | 'notes' | 'live')}
+            onTabChange={(id) => setActiveTab(id as 'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields' | 'homework')}
             items={[
               {
                 id: 'planner',
@@ -643,10 +667,28 @@ function TeachingPage() {
                 icon: <BookOpenCheck className="h-3.5 w-3.5" />,
               },
               {
+                id: 'homework',
+                buttonId: 'tab-homework',
+                label: isHindi ? 'होमवर्क' : 'Homework',
+                icon: <ListChecks className="h-3.5 w-3.5" />,
+              },
+              {
                 id: 'diary',
                 buttonId: 'tab-diary',
                 label: isHindi ? 'टीचिंग डायरी' : 'Teaching Diary',
                 icon: <NotebookPen className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'classwork',
+                buttonId: 'tab-classwork',
+                label: isHindi ? 'क्लास-वर्क रजिस्टर' : 'Class-Work Register',
+                icon: <ListChecks className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'lp-fields',
+                buttonId: 'tab-lp-fields',
+                label: isHindi ? 'लेसन प्लान फ़ील्ड्स' : 'Lesson Plan Fields',
+                icon: <FileText className="h-3.5 w-3.5" />,
               },
               {
                 id: 'notes',
@@ -703,7 +745,7 @@ function TeachingPage() {
             >
               {isHindi ? 'नोट्स / PDF जोड़ें' : 'Add Note / PDF'}
             </VFButton>
-          ) : (
+          ) : activeTab === 'live' ? (
             <VFButton
               size="sm"
               onClick={openNewLive}
@@ -712,7 +754,7 @@ function TeachingPage() {
             >
               {isHindi ? 'लाइव क्लास शेड्यूल करें' : 'Schedule Live Class'}
             </VFButton>
-          )}
+          ) : null}
         </div>
       </VFPageToolbar>
 
@@ -935,15 +977,15 @@ function TeachingPage() {
             );
             return (
               <div className="flex-1 min-h-0 flex flex-col bg-white border border-border rounded-[4px] overflow-hidden">
-                <div className="px-3.5 py-2.5 bg-secondary text-white flex items-center justify-between gap-2 flex-wrap shrink-0">
+                <div className="px-3.5 py-2.5 bg-primary text-white flex items-center justify-between gap-2 flex-wrap shrink-0">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-rose-600 text-[11px] font-bold tracking-wide uppercase shrink-0">
-                      <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                      <span className="h-1.5 w-1.5 rounded-[1px] bg-white animate-pulse" />
                       LIVE
                     </span>
                     <div className="min-w-0">
                       <p className="text-xs sm:text-sm font-bold truncate">{activeMeetingSession.title}</p>
-                      <p className="text-[11px] text-slate-300 truncate">
+                      <p className="text-[11px] text-orange-100 truncate">
                         {activeMeetingSession.classLabel} · {activeMeetingSession.subject}
                       </p>
                     </div>
@@ -1135,6 +1177,14 @@ function TeachingPage() {
           )}
         </div>
       )}
+
+      {activeTab === 'classwork' && (
+        <ClassWorkAndFieldsPanel mode="classwork" classOptions={classOptions} />
+      )}
+      {activeTab === 'lp-fields' && (
+        <ClassWorkAndFieldsPanel mode="lp-fields" classOptions={classOptions} />
+      )}
+      {activeTab === 'homework' && <HomeworkPage embedded />}
 
       {/* ── Schedule Live Class Drawer ── */}
       <VFDrawer

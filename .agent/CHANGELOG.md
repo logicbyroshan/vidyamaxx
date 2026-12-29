@@ -6,6 +6,26 @@ Concise record of verified milestones and structural changes reconstructed from 
 
 ## [Unreleased / Active] — December 2026
 
+### UI Height/Spacing Lock, Module Store, License Redesign, Leave Class Cover & Statistics Fix (branch `priority` — 2026-12-27)
+* **Uniform `32px` (`h-8`) Control Heights & `8px` (`p-2` / `gap-2` / `space-y-2`) Spacing**:
+  * `@vidyafloww/ui`: Added `size="md"` (`h-8`) to `VFBadge`, standardized `VFButton` `sm`/`icon` to `h-8` / `h-8 w-8`, aligned `VFCard` header padding to `p-2`, and updated `VFSwitch` to sharp `rounded-[4px]` geometry respecting `disabled`.
+  * Locked `Sidebar.tsx` bottom profile row to `h-[32px]` (matching nav items and header icon buttons); removed active orange selection dots from sidebar suboptions.
+  * Standardized spacing and `size="md"` toolbar badges across `/settings`, `/school-profile`, `/audit`, `/security`, `/license`, `/modules`, and `/statistics`.
+* **Module Control & Add-On Pricing Store (`/modules`, `modules/organizations`)**:
+  * Rebuilt `ModuleControl.tsx` into a 3-tab folder interface (`School Modules (On/Off)`, `Get More Modules & Pricing`, `People & Permissions`) with `VFSwitch` ON/OFF toggles backed by `PATCH /api/v1/platform/module-schools/<id>/` (`PLATFORM_ADMIN` only).
+  * Added `MODULE_ADDON_CATALOG` (13 optional ERP modules with EN/HI descriptions and INR monthly/annual pricing) to `SchoolModuleSettingsView` and added `POST /api/v1/platform/module-schools/<id>/request-addon/` (logs `MODULE_ADDON_REQUESTED` in Audit Logs without bypassing entitlements).
+* **Software License Redesign (`/license`)**:
+  * Exposed real `SubscriptionSerializer` fields (`tenant_name`, `tenant_gstin`, `tenant_contact_email`, `price_monthly_inr`, `price_annual_inr`, `max_schools`, `max_students`, `active_schools_count`, `active_students_count`).
+  * Rebuilt `/license` with a clean left long-bar essentials panel (License ID copy, plan, validity bar, quotas, billing card, quick link to `/modules`) and right connected folder-tab panel (`Invoice History` | `Dual Admin`), printable A4 Certificate (`printHtmlViaIframe`), and removed the top-only orange card bar.
+* **Staff Leave Substitute Class Handover (`/attendance?view=staff-leave`, `/leave`, `modules/welfare`)**:
+  * Added `GET /api/v1/operations/leave/<id>/affected-classes/` (timetable slot lookup with busy-period conflict flags) and `POST /api/v1/operations/leave/<id>/assign-cover/` (upserts `ProxySubstitution` slips for timetable and manual covers).
+  * Extended `POST /api/v1/operations/leave/<id>/decision/` to atomically approve leave and assign substitutes; batch-computed `affected_count` / `covered_count` with zero N+1 queries.
+  * Rebuilt `Leave.tsx` with connected folder tabs, class-cover badges, bulk substitute assignment, busy/free conflict warnings, and manual class cover rows.
+* **Statistics Fix & Toast Lock**:
+  * Fixed `InstitutionalStatisticsView` session filtering (`Q(code__iexact=...) | Q(name__iexact=...)` and `examination__academic_session`, fixing a silent miss and `FieldError` on non-existent `cycle` FK).
+  * Changed `login.tsx` `<Toaster />` from `top-right` to `bottom-right` so every toast notification site-wide appears bottom-right.
+  * Earlier `priority` milestones: 5-minute idle auto-logout + token refresh fix, 10 live statutory report packs (`UDISE+`, `CBSE`, `MPBSE`), standalone `/school-profile` page, sharp square perimeter progress gauges (`VFCharts.tsx`), and full-stack security/DB-index/ESLint audit.
+
 ### Executive Role Scoping & Documentation Sync (2026-12-22)
 * **Strict Executive (`SCHOOL_EXECUTIVE`) Workspace Scoping**: Removed teacher/classroom-only routes (`/timetable`, `/academics`, `/examinations`, `/online-exams` alongside existing `/teaching`, `/homework`, `/leave`) from `SCHOOL_EXECUTIVE` in `packages/constants/src/roles.ts`. Executive mode now shows only common workspace modules (`/`, `/profile`, `/students`, `/attendance`, `/communication`, `/tasks`, `/complaints`, `/surveys`, `/reports`) and Executive-unique operational modules (`/teachers`, `/admissions`, `/finance`, `/library`, `/transport`, `/hostel`, `/certificates`, `/integrations`, `/purchasing`, `/operations`, `/shortcuts`).
 * **Tests & Documentation**: Updated `school_day_acceptance.test.ts` and `browser_acceptance_checklist.test.ts` to assert exact Executive vs. Teacher boundaries. Synced `.agent/CONTEXT.md` (72px header, inner-scroll rule, role-scoped workspaces) and logged ADR-013 in `.agent/DECISIONS.md`.

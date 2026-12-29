@@ -171,15 +171,15 @@ ROLE_MATRIX_KEY = "__role_matrix__"
 
 
 def extract_policy_matrix(policy: SecurityPolicy) -> tuple[list[str], list | dict]:
-    """Separates plain IP CIDR strings from optional persisted role-matrix preferences."""
+    """Separates plain IP CIDR strings from dedicated role_matrix_json (with legacy fallback)."""
     raw = policy.ip_whitelist_cidrs or []
-    cidrs: list[str] = []
-    matrix: list | dict = {}
-    for item in raw:
-        if isinstance(item, str):
-            cidrs.append(item)
-        elif isinstance(item, dict) and ROLE_MATRIX_KEY in item:
-            matrix = item[ROLE_MATRIX_KEY]
+    cidrs: list[str] = [item for item in raw if isinstance(item, str)]
+    matrix: list | dict = policy.role_matrix_json or {}
+    if not matrix:
+        for item in raw:
+            if isinstance(item, dict) and ROLE_MATRIX_KEY in item:
+                matrix = item[ROLE_MATRIX_KEY]
+                break
     return cidrs, matrix
 
 
@@ -189,17 +189,16 @@ def update_security_policy(*, school, actor_membership: Membership, validated_da
     existing_cidrs, existing_matrix = extract_policy_matrix(policy)
     data = dict(validated_data)
     has_cidrs = "ip_whitelist_cidrs" in data
-    has_matrix = "role_matrix" in data
-    new_matrix = data.pop("role_matrix", existing_matrix)
+    has_matrix = "role_matrix" in data or "role_matrix_json" in data
+    new_matrix = data.pop("role_matrix", data.pop("role_matrix_json", existing_matrix))
     new_cidrs = [c for c in data.pop("ip_whitelist_cidrs", existing_cidrs) if isinstance(c, str)]
 
     for k, v in data.items():
         setattr(policy, k, v)
-    if has_cidrs or has_matrix:
-        stored_list: list = list(new_cidrs)
-        if new_matrix:
-            stored_list.append({ROLE_MATRIX_KEY: new_matrix})
-        policy.ip_whitelist_cidrs = stored_list
+    if has_cidrs:
+        policy.ip_whitelist_cidrs = list(new_cidrs)
+    if has_matrix:
+        policy.role_matrix_json = new_matrix if isinstance(new_matrix, (dict, list)) else {}
     policy.updated_by_id = actor_membership.user_id
     policy.save()
 

@@ -159,6 +159,9 @@ type FeeStructureRow = {
   transport_fee_inr: string;
   library_fee_inr: string;
   fee_heads_json: CustomFeeHead[];
+  charge_category?: string;
+  gst_rate_pct?: string;
+  gst_mode?: 'exempt' | 'exclusive' | 'inclusive';
   annual_total_inr: string;
   period_gross_inr: string;
   late_fine_enabled: boolean;
@@ -272,6 +275,9 @@ function FinanceWorkspace({
 
   const [localView, setLocalView] = useState<FeeView>('overview');
   const activeView: FeeView = controlledView ?? localView;
+  const [search, setSearch] = useState('');
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const navigateFeeView = (view: FeeView) => {
     setSearch('');
@@ -283,8 +289,6 @@ function FinanceWorkspace({
       setLocalView(view);
     }
   };
-
-  const [search, setSearch] = useState('');
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<string>('ALL');
   const [refundStatusFilter, setRefundStatusFilter] = useState<'ALL' | 'ISSUED' | 'REVERSED'>('ALL');
   const [includeArchivedStructures, setIncludeArchivedStructures] = useState(false);
@@ -293,6 +297,16 @@ function FinanceWorkspace({
   // Drawers & selected items
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [isCreateInvoiceOpen, setIsCreateInvoiceOpen] = useState(false);
+
+  // Support direct task shortcut `/finance?action=collect`
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('action') === 'collect') {
+      navigateFeeView('collection');
+      setIsCreateInvoiceOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [reversingId, setReversingId] = useState<string | null>(null);
   const [fineTargetInvoice, setFineTargetInvoice] = useState<InvoiceRow | null>(null);
   const [fineAmountInput, setFineAmountInput] = useState('');
@@ -314,6 +328,9 @@ function FinanceWorkspace({
   const [structTransport, setStructTransport] = useState('4500.00');
   const [structLibrary, setStructLibrary] = useState('2500.00');
   const [structCustomHeads, setStructCustomHeads] = useState<CustomFeeHead[]>([]);
+  const [structChargeCategory, setStructChargeCategory] = useState('Tuition & Academic');
+  const [structGstRate, setStructGstRate] = useState('0');
+  const [structGstMode, setStructGstMode] = useState<'exempt' | 'exclusive' | 'inclusive'>('exempt');
   const [structLateFineEnabled, setStructLateFineEnabled] = useState(false);
   const [structGraceDays, setStructGraceDays] = useState('5');
   const [structFineType, setStructFineType] = useState<'flat' | 'daily'>('flat');
@@ -336,8 +353,6 @@ function FinanceWorkspace({
   // Confirmation & feedback
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
 
   useEffect(() => {
@@ -442,8 +457,17 @@ function FinanceWorkspace({
         return t('NEFT / Bank Transfer', 'एनईएफटी / बैंक ट्रांसफर');
       case 'Cheque / DD':
         return t('Cheque / DD', 'चेक / डीडी');
+      case 'Cheque':
+        return t('Cheque', 'चेक');
+      case 'RTGS':
+        return 'RTGS';
+      case 'NEFT':
+        return 'NEFT';
+      case 'Demand Draft (DD)':
+        return t('Demand Draft (DD)', 'डिमांड ड्राफ्ट (DD)');
       case 'Card':
-        return t('Card', 'कार्ड');
+      case 'Card / POS':
+        return t('Card / POS', 'कार्ड / POS');
       default:
         return mode;
     }
@@ -651,12 +675,17 @@ function FinanceWorkspace({
           confirmText: t('Record Payment', 'भुगतान दर्ज करें'),
           variant: 'primary',
           run: async () => {
+            const refParts = [
+              (fields.period_label || '').trim() || 'Installment Payment',
+              (fields.instrument_ref || '').trim() ? `Ref: ${fields.instrument_ref.trim()}` : '',
+              (fields.bank_name || '').trim() ? `Bank: ${fields.bank_name.trim()}` : '',
+            ].filter(Boolean);
             await apiClient.post(`${BASE}collect/`, {
               invoice_id: currentInvoice.id,
               receipt_number: receiptNo,
               amount_inr: amount.toFixed(2),
               payment_mode: fields.payment_mode || 'UPI / QR Code',
-              period_label: (fields.period_label || '').trim() || 'Installment Payment',
+              period_label: refParts.join(' · '),
               idempotency_key: `payment:${currentInvoice.id}:${receiptNo}`,
             });
             form.reset();
@@ -728,7 +757,7 @@ function FinanceWorkspace({
               category: (fields.category || '').trim() || 'Academic Merit',
               waiver_pct: Math.round(waiverPct),
               waiver_amount_inr: waiverAmt.toFixed(2),
-              funding_agency: (fields.funding_agency || '').trim() || 'VidyaFloww Foundation Trust',
+              funding_agency: (fields.funding_agency || '').trim() || 'AdarshFlow Foundation Trust',
               sanction_ref: (fields.sanction_ref || '').trim(),
               status: fields.status || 'Active Disbursed',
               notes: (fields.notes || '').trim(),
@@ -766,6 +795,9 @@ function FinanceWorkspace({
       setStructTransport(existing.transport_fee_inr || '0.00');
       setStructLibrary(existing.library_fee_inr || '0.00');
       setStructCustomHeads(Array.isArray(existing.fee_heads_json) ? existing.fee_heads_json : []);
+      setStructChargeCategory(existing.charge_category || 'Tuition & Academic');
+      setStructGstRate(String(Number(existing.gst_rate_pct ?? 0)));
+      setStructGstMode(existing.gst_mode || 'exempt');
       setStructLateFineEnabled(Boolean(existing.late_fine_enabled));
       setStructGraceDays(String(existing.late_fine_grace_days ?? 5));
       setStructFineType(existing.late_fine_type || 'flat');
@@ -786,6 +818,9 @@ function FinanceWorkspace({
       setStructTransport('4500.00');
       setStructLibrary('2500.00');
       setStructCustomHeads([]);
+      setStructChargeCategory('Tuition & Academic');
+      setStructGstRate('0');
+      setStructGstMode('exempt');
       setStructLateFineEnabled(false);
       setStructGraceDays('5');
       setStructFineType('flat');
@@ -802,13 +837,17 @@ function FinanceWorkspace({
       (Number(structTransport) || 0) +
       (Number(structLibrary) || 0);
     const custom = structCustomHeads.reduce((acc, h) => acc + (Number(h.amount_inr) || 0), 0);
-    const annual = Math.max(0, std + custom);
+    const subtotal = Math.max(0, std + custom);
+    const gstPct = structGstMode === 'exclusive' ? Math.max(0, Number(structGstRate) || 0) : 0;
+    const gstAmt = (subtotal * gstPct) / 100;
+    const annual = subtotal + gstAmt;
     const divisor = structFrequency === 'monthly' ? 12 : structFrequency === 'quarterly' ? 4 : structFrequency === 'term' ? 2 : 1;
     return {
       annual: annual.toFixed(2),
       period: (annual / divisor).toFixed(2),
+      gst: gstAmt.toFixed(2),
     };
-  }, [structTuition, structLab, structTransport, structLibrary, structCustomHeads, structFrequency]);
+  }, [structTuition, structLab, structTransport, structLibrary, structCustomHeads, structFrequency, structGstMode, structGstRate]);
 
   const submitStructureForm = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -846,6 +885,9 @@ function FinanceWorkspace({
       transport_fee_inr: Number(structTransport || 0).toFixed(2),
       library_fee_inr: Number(structLibrary || 0).toFixed(2),
       fee_heads_json: cleanedHeads,
+      charge_category: structChargeCategory,
+      gst_rate_pct: Number(structGstRate || 0).toFixed(2),
+      gst_mode: structGstMode,
       late_fine_enabled: structLateFineEnabled,
       late_fine_grace_days: Math.max(0, Number(structGraceDays) || 0),
       late_fine_type: structFineType,
@@ -1784,7 +1826,42 @@ function FinanceWorkspace({
               )}
             />
           ) : (
-            <VFTable maxHeight="calc(100vh - 340px)">
+            <div className="space-y-2.5">
+              {/* Visual Ledger Summary Rail */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                {[
+                  {
+                    label: t('Total Assessed', 'कुल देय शुल्क'),
+                    value: `₹${totalAssessed.toLocaleString('en-IN')}`,
+                    tone: 'border-border bg-white text-foreground',
+                  },
+                  {
+                    label: t('Collected', 'संग्रहित'),
+                    value: `₹${totalCollected.toLocaleString('en-IN')}`,
+                    tone: 'border-emerald-300 bg-emerald-50/70 text-emerald-900',
+                  },
+                  {
+                    label: t('Pending Due', 'बकाया राशि'),
+                    value: `₹${totalDue.toLocaleString('en-IN')}`,
+                    tone: 'border-rose-300 bg-rose-50/70 text-rose-900',
+                  },
+                  {
+                    label: t('Scholarships', 'छात्रवृत्ति'),
+                    value: String((scholarshipsQuery.data ?? []).length),
+                    tone: 'border-amber-300 bg-amber-50/70 text-amber-900',
+                  },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className={`rounded-[4px] border px-3 py-2 flex items-baseline justify-between gap-2 ${stat.tone}`}
+                  >
+                    <span className="text-[11px] font-bold uppercase tracking-wide opacity-80">{stat.label}</span>
+                    <span className="text-sm font-black font-mono tabular-nums truncate">{stat.value}</span>
+                  </div>
+                ))}
+              </div>
+
+              <VFTable maxHeight="calc(100vh - 390px)">
               <VFTableHead>
                 <VFTableRow>
                   {[
@@ -1855,6 +1932,7 @@ function FinanceWorkspace({
                 ))}
               </VFTableBody>
             </VFTable>
+            </div>
           )}
             </div>
           </div>
@@ -2027,7 +2105,26 @@ function FinanceWorkspace({
           className="grid grid-cols-1 sm:grid-cols-2 gap-3"
           onSubmit={saveForm('invoices/')}
         >
-          <VFInput label={t('Admission number', 'प्रवेश संख्या')} name="admission_number" required />
+          <VFInput
+            label={t('Admission number', 'प्रवेश संख्या')}
+            name="admission_number"
+            list="vf-finance-admission-suggestions"
+            placeholder={t('Search or type adm no.', 'प्रवेश क्र. खोजें या लिखें')}
+            required
+          />
+          <datalist id="vf-finance-admission-suggestions">
+            {Array.from(
+              new Map(
+                allInvoices
+                  .filter((inv) => inv.admission_number)
+                  .map((inv) => [inv.admission_number, inv.student_name || '']),
+              ).entries(),
+            ).map(([admNo, name]) => (
+              <option key={admNo} value={admNo}>
+                {name ? `${admNo} — ${name}` : admNo}
+              </option>
+            ))}
+          </datalist>
           <VFInput label={t('Invoice number', 'बिल संख्या')} name="invoice_number" required />
           <VFInput
             label={t('Gross fee (₹)', 'कुल शुल्क (₹)')}
@@ -2298,15 +2395,28 @@ function FinanceWorkspace({
                     options={[
                       { label: t('UPI / QR Code', 'यूपीआई / क्यूआर कोड'), value: 'UPI / QR Code' },
                       { label: t('Cash', 'नकद'), value: 'Cash' },
-                      { label: t('NEFT / Bank Transfer', 'एनईएफटी / बैंक ट्रांसफर'), value: 'NEFT / Bank Transfer' },
+                      { label: t('Cheque', 'चेक'), value: 'Cheque' },
+                      { label: 'RTGS', value: 'RTGS' },
+                      { label: 'NEFT', value: 'NEFT' },
+                      { label: t('Demand Draft (DD)', 'डिमांड ड्राफ्ट (DD)'), value: 'Demand Draft (DD)' },
                       { label: t('Cheque / DD', 'चेक / डीडी'), value: 'Cheque / DD' },
-                      { label: t('Card', 'कार्ड'), value: 'Card' },
+                      { label: t('Card / POS', 'कार्ड / POS'), value: 'Card / POS' },
                     ]}
                   />
                   <VFInput
                     label={t('Period', 'अवधि')}
                     name="period_label"
                     defaultValue={currentInvoice.period_label || t('Installment Payment', 'किस्त भुगतान')}
+                  />
+                  <VFInput
+                    label={t('Cheque / UTR / Ref No.', 'चेक / UTR / संदर्भ सं.')}
+                    name="instrument_ref"
+                    placeholder={t('Cheque no. or RTGS/NEFT UTR', 'चेक सं. या RTGS/NEFT UTR')}
+                  />
+                  <VFInput
+                    label={t('Bank Name (for Cheque/RTGS)', 'बैंक का नाम')}
+                    name="bank_name"
+                    placeholder={t('e.g. SBI, HDFC', 'जैसे: SBI, HDFC')}
                   />
                   <div className="sm:col-span-2 flex justify-end pt-1">
                     <VFButton
@@ -2542,6 +2652,42 @@ function FinanceWorkspace({
                 value={structDueDay}
                 onChange={(e) => setStructDueDay(e.target.value)}
                 required
+              />
+            </div>
+            <VFSelect
+              label={t('Charge Category', 'शुल्क श्रेणी')}
+              value={structChargeCategory}
+              onChange={(e) => setStructChargeCategory(String(e.target.value))}
+              options={[
+                { label: t('Tuition & Academic', 'शिक्षण व शैक्षणिक'), value: 'Tuition & Academic' },
+                { label: t('Lab & Practical', 'प्रयोगशाला व प्रैक्टिकल'), value: 'Lab & Practical' },
+                { label: t('Transport & Fleet', 'परिवहन शुल्क'), value: 'Transport & Fleet' },
+                { label: t('Hostel & Mess', 'हॉस्टल व मेस'), value: 'Hostel & Mess' },
+                { label: t('Exam & Miscellaneous', 'परीक्षा व अन्य शुल्क'), value: 'Exam & Miscellaneous' },
+              ]}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <VFSelect
+                label={t('GST Applicability', 'GST लागू')}
+                value={structGstMode}
+                onChange={(e) => setStructGstMode(e.target.value as 'exempt' | 'exclusive' | 'inclusive')}
+                options={[
+                  { label: t('Exempt (0%)', 'कर मुक्त (0%)'), value: 'exempt' },
+                  { label: t('Exclusive (+GST)', 'अतिरिक्त (+GST)'), value: 'exclusive' },
+                  { label: t('Inclusive of GST', 'GST सहित'), value: 'inclusive' },
+                ]}
+              />
+              <VFSelect
+                label={t('GST Rate (%)', 'GST दर (%)')}
+                value={structGstRate}
+                disabled={structGstMode === 'exempt'}
+                onChange={(e) => setStructGstRate(String(e.target.value))}
+                options={[
+                  { label: '0%', value: '0' },
+                  { label: '5%', value: '5' },
+                  { label: '12%', value: '12' },
+                  { label: '18%', value: '18' },
+                ]}
               />
             </div>
           </div>
@@ -2858,7 +3004,26 @@ function FinanceWorkspace({
           className="grid grid-cols-1 sm:grid-cols-2 gap-3"
           onSubmit={saveForm('scholarships/')}
         >
-          <VFInput label={t('Admission number', 'प्रवेश संख्या')} name="admission_number" required />
+          <VFInput
+            label={t('Admission number', 'प्रवेश संख्या')}
+            name="admission_number"
+            list="vf-finance-scholarship-adm-suggestions"
+            placeholder={t('Search or type adm no.', 'प्रवेश क्र. खोजें या लिखें')}
+            required
+          />
+          <datalist id="vf-finance-scholarship-adm-suggestions">
+            {Array.from(
+              new Map(
+                allInvoices
+                  .filter((inv) => inv.admission_number)
+                  .map((inv) => [inv.admission_number, inv.student_name || '']),
+              ).entries(),
+            ).map(([admNo, name]) => (
+              <option key={admNo} value={admNo}>
+                {name ? `${admNo} — ${name}` : admNo}
+              </option>
+            ))}
+          </datalist>
           <VFInput label={t('Scheme name', 'योजना का नाम')} name="scheme_name" required />
           <VFInput
             label={t('Category', 'श्रेणी')}
@@ -2868,7 +3033,7 @@ function FinanceWorkspace({
           <VFInput
             label={t('Funding agency', 'वित्तपोषण एजेंसी')}
             name="funding_agency"
-            defaultValue="VidyaFloww Foundation Trust"
+            defaultValue="AdarshFlow Foundation Trust"
           />
           <VFInput
             label={t('Waiver (%)', 'छूट (%)')}

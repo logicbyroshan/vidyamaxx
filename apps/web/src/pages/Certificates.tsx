@@ -1,8 +1,8 @@
 import * as React from 'react';
+import { useOptionalViewParam } from '../lib/useOptionalViewParam';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
-import JSZip from 'jszip';
 import {
   VFBadge,
   VFButton,
@@ -46,6 +46,13 @@ import {
   CertificateDesigner,
   type StudioTemplateRecord,
 } from '../components/certificates/CertificateDesigner';
+import { SuspensionLettersTab } from '../components/certificates/SuspensionLettersTab';
+import {
+  buildTCPrintHtml,
+  encodeTCReason,
+  type TCMetadata,
+  TransferCertificatePreview,
+} from '../components/certificates/TransferCertificatePreview';
 import {
   type CertificateDesignSchema,
   type CertificatePresetId,
@@ -76,6 +83,7 @@ interface StudentRecord {
   admission_number: string;
   full_name: string;
   class_section_label?: string;
+  date_of_birth?: string;
 }
 
 interface BulkRecipient {
@@ -148,9 +156,22 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const queryClient = useQueryClient();
 
   const membership = useGlobalStore((s) => s.activeMembership);
-  const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || membership?.school_name || 'VidyaFloww School';
+  const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || membership?.school_name || 'AdarshFlow School';
 
-  const [tab, setTab] = React.useState<'issued' | 'studio' | 'bulk'>('issued');
+  const { view: urlView, setView: pushUrlView } = useOptionalViewParam();
+  const urlTab: 'issued' | 'suspension' | 'studio' | 'bulk' =
+    urlView === 'issued' || urlView === 'suspension' || urlView === 'studio' || urlView === 'bulk' ? urlView : 'issued';
+  const [tab, setTabState] = React.useState<'issued' | 'suspension' | 'studio' | 'bulk'>(urlTab);
+  React.useEffect(() => {
+    setTabState(urlTab);
+  }, [urlTab]);
+  const setTab = React.useCallback(
+    (next: 'issued' | 'suspension' | 'studio' | 'bulk') => {
+      setTabState(next);
+      pushUrlView('/certificates', next);
+    },
+    [pushUrlView]
+  );
   const [search, setSearch] = React.useState('');
   const [typeFilter, setTypeFilter] = React.useState('ALL');
 
@@ -168,6 +189,14 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     class_or_dept: '',
     issue_date: todayIso(),
     reason: 'Official Request',
+  });
+  const [tcForm, setTcForm] = React.useState<TCMetadata>({
+    dob: '',
+    date_of_leaving: todayIso(),
+    reason_for_leaving: 'Parent Transfer',
+    conduct: 'Good',
+    fee_dues_cleared: 'Yes',
+    qualified_for_promotion: 'Yes',
   });
 
   // Studio state
@@ -187,6 +216,14 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const [bulkType, setBulkType] = React.useState('Bonafide');
   const [bulkDate, setBulkDate] = React.useState(todayIso());
   const [bulkReason, setBulkReason] = React.useState('Official Academic Record');
+  const [bulkTcForm, setBulkTcForm] = React.useState<TCMetadata>({
+    dob: '',
+    date_of_leaving: todayIso(),
+    reason_for_leaving: 'Parent Transfer',
+    conduct: 'Good',
+    fee_dues_cleared: 'Yes',
+    qualified_for_promotion: 'Yes',
+  });
   const [bulkClassFilter, setBulkClassFilter] = React.useState('ALL');
   const [selectedStudentIds, setSelectedStudentIds] = React.useState<string[]>([]);
   const [csvRecipients, setCsvRecipients] = React.useState<BulkRecipient[]>([]);
@@ -260,10 +297,10 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     [schoolName],
   );
 
-  // Build crisp live PNG whenever preview drawer opens
+  // Build crisp live PNG whenever preview drawer opens (non-TC)
   React.useEffect(() => {
     let active = true;
-    if (drawerMode === 'preview' && previewCert) {
+    if (drawerMode === 'preview' && previewCert && previewCert.certificate_type !== 'TC') {
       setPreviewPngUrl('');
       void renderCertificateToPngDataUrl(
         resolveDesignForCert(previewCert),
@@ -323,6 +360,10 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const issueSingleMutation = useMutation({
     mutationFn: async () => {
       const serial = issueForm.serial_number.trim() || makeSerial(issueForm.certificate_type);
+      const encodedReason =
+        issueForm.certificate_type === 'TC'
+          ? encodeTCReason(tcForm)
+          : issueForm.reason.trim() || 'Official Request';
       const res = await apiClient.post<{ data?: IssuedCertificate }>(ISSUED_URL, {
         serial_number: serial,
         certificate_type: issueForm.certificate_type,
@@ -330,7 +371,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
         recipient_name: issueForm.recipient_name.trim(),
         class_or_dept: issueForm.class_or_dept.trim() || '—',
         issue_date: issueForm.issue_date || todayIso(),
-        reason: issueForm.reason.trim() || 'Official Request',
+        reason: encodedReason,
         verification_hash: makeHash(serial, issueForm.recipient_code.trim()),
         status: 'Issued',
       });
@@ -364,12 +405,16 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
 
   const bulkIssueMutation = useMutation({
     mutationFn: async (recipients: BulkRecipient[]) => {
+      const encodedReason =
+        bulkType === 'TC'
+          ? encodeTCReason(bulkTcForm)
+          : bulkReason.trim() || 'Official Request';
       const res = await apiClient.post<{ created_count: number; data: IssuedCertificate[] }>(
         BULK_ISSUE_URL,
         {
           certificate_type: bulkType,
           issue_date: bulkDate || todayIso(),
-          reason: bulkReason.trim() || 'Official Request',
+          reason: encodedReason,
           recipients,
         },
       );
@@ -403,6 +448,13 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   };
 
   const handlePrintCert = async (cert: IssuedCertificate) => {
+    if (cert.certificate_type === 'TC') {
+      printHtmlViaIframe(
+        buildTCPrintHtml(cert, schoolName),
+        `${cert.serial_number} - Transfer Certificate`,
+      );
+      return;
+    }
     const design = resolveDesignForCert(cert);
     const url = await renderCertificateToPngDataUrl(design, certToRenderValues(cert), 2);
     const isLand = design.orientation === 'landscape';
@@ -416,6 +468,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     if (rows.length === 0) return;
     setZipBusy(true);
     try {
+      const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
       for (const cert of rows.slice(0, 60)) {
         const dataUrl = await renderCertificateToPngDataUrl(
@@ -463,12 +516,14 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const downloadSampleCsv = () => {
     const csv = 'name,code,class\nAarav Sharma,ADM-2026-101,Class 10-A\nPriya Verma,ADM-2026-102,Class 10-A\n';
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const dl = document.createElement('a');
-    dl.href = URL.createObjectURL(blob);
+    dl.href = url;
     dl.download = 'certificate_recipients_sample.csv';
     document.body.appendChild(dl);
     dl.click();
     document.body.removeChild(dl);
+    URL.revokeObjectURL(url);
   };
 
   const filteredIssued = React.useMemo(() => {
@@ -511,9 +566,10 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
           <VFTabs
             variant="pills"
             activeTabId={tab}
-            onTabChange={(id) => setTab(id as 'issued' | 'studio' | 'bulk')}
+            onTabChange={(id) => setTab(id as 'issued' | 'suspension' | 'studio' | 'bulk')}
             items={[
               { id: 'issued', label: t('Issued', 'जारी'), icon: <Award className="h-3.5 w-3.5" /> },
+              { id: 'suspension', label: t('Suspension Letters', 'निलंबन पत्र'), icon: <XCircle className="h-3.5 w-3.5" /> },
               { id: 'studio', label: t('Certificate Form', 'प्रमाणपत्र फ़ॉर्म'), icon: <LayoutTemplate className="h-3.5 w-3.5" /> },
               { id: 'bulk', label: t('Bulk Issue', 'थोक जारी'), icon: <Layers className="h-3.5 w-3.5" /> },
             ]}
@@ -665,6 +721,8 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
       )}
 
       {/* TAB 2: DRAG-AND-DROP DESIGN STUDIO */}
+      {tab === 'suspension' && <SuspensionLettersTab />}
+
       {tab === 'studio' && (
         <CertificateDesigner
           schoolName={schoolName}
@@ -741,11 +799,66 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               value={bulkDate}
               onChange={(e) => setBulkDate(e.target.value)}
             />
-            <VFInput
-              label={t('Reason / Purpose', 'उद्देश्य')}
-              value={bulkReason}
-              onChange={(e) => setBulkReason(e.target.value)}
-            />
+            {bulkType === 'TC' ? (
+              <div className="space-y-2 rounded-[4px] border border-slate-200 bg-slate-50 p-2.5">
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-700">
+                  {t('TC Particulars', 'टीसी विवरण')}
+                </p>
+                <VFDatePicker
+                  label={t('Date of Leaving', 'विद्यालय छोड़ने की तिथि')}
+                  value={bulkTcForm.date_of_leaving}
+                  onChange={(e) => setBulkTcForm((p) => ({ ...p, date_of_leaving: e.target.value }))}
+                />
+                <VFSelect
+                  label={t('Reason for Leaving', 'छोड़ने का कारण')}
+                  value={bulkTcForm.reason_for_leaving}
+                  onChange={(e) => setBulkTcForm((p) => ({ ...p, reason_for_leaving: String(e.target.value) }))}
+                  options={[
+                    { value: 'Parent Transfer', label: t('Parent Transfer', 'अभिभावक स्थानांतरण') },
+                    { value: 'Higher Studies', label: t('Higher Studies', 'उच्च अध्ययन') },
+                    { value: 'Personal', label: t('Personal', 'व्यक्तिगत') },
+                    { value: 'Change of Residence', label: t('Change of Residence', 'निवास परिवर्तन') },
+                  ]}
+                />
+                <VFSelect
+                  label={t('Conduct & Character', 'आचरण एवं चरित्र')}
+                  value={bulkTcForm.conduct}
+                  onChange={(e) => setBulkTcForm((p) => ({ ...p, conduct: String(e.target.value) }))}
+                  options={[
+                    { value: 'Good', label: 'Good' },
+                    { value: 'Very Good', label: 'Very Good' },
+                    { value: 'Excellent', label: 'Excellent' },
+                    { value: 'Satisfactory', label: 'Satisfactory' },
+                  ]}
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <VFSelect
+                    label={t('Fee Dues Cleared', 'शुल्क बकाया')}
+                    value={bulkTcForm.fee_dues_cleared}
+                    onChange={(e) => setBulkTcForm((p) => ({ ...p, fee_dues_cleared: String(e.target.value) as 'Yes' | 'No' }))}
+                    options={[
+                      { value: 'Yes', label: t('Yes', 'हाँ') },
+                      { value: 'No', label: t('No', 'नहीं') },
+                    ]}
+                  />
+                  <VFSelect
+                    label={t('Qualified Promotion', 'पदोन्नति योग्य')}
+                    value={bulkTcForm.qualified_for_promotion}
+                    onChange={(e) => setBulkTcForm((p) => ({ ...p, qualified_for_promotion: String(e.target.value) as 'Yes' | 'No' }))}
+                    options={[
+                      { value: 'Yes', label: t('Yes', 'हाँ') },
+                      { value: 'No', label: t('No', 'नहीं') },
+                    ]}
+                  />
+                </div>
+              </div>
+            ) : (
+              <VFInput
+                label={t('Reason / Purpose', 'उद्देश्य')}
+                value={bulkReason}
+                onChange={(e) => setBulkReason(e.target.value)}
+              />
+            )}
 
             <div className="pt-2 border-t border-border space-y-2">
               <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
@@ -986,6 +1099,9 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                   recipient_code: s?.admission_number || prev.recipient_code,
                   class_or_dept: s?.class_section_label || prev.class_or_dept,
                 }));
+                if (s?.date_of_birth) {
+                  setTcForm((prev) => ({ ...prev, dob: s.date_of_birth || prev.dob }));
+                }
               }}
               options={[
                 { value: '', label: t('-- Manual Entry --', '-- स्वयं भरें --') },
@@ -1006,7 +1122,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                 options={CERTIFICATE_TYPES.map((ct) => ({ value: ct, label: ct }))}
               />
               <VFInput
-                label={t('Serial Number', 'सीरियल क्रमांक')}
+                label={issueForm.certificate_type === 'TC' ? t('TC Number', 'टीसी क्रमांक') : t('Serial Number', 'सीरियल क्रमांक')}
                 value={issueForm.serial_number}
                 onChange={(e) => setIssueForm((p) => ({ ...p, serial_number: e.target.value }))}
                 className="font-mono"
@@ -1019,13 +1135,13 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
             />
             <div className="grid grid-cols-2 gap-3">
               <VFInput
-                label={t('ID / Admission No. *', 'आईडी / प्रवेश क्र. *')}
+                label={issueForm.certificate_type === 'TC' ? t('Admission Number *', 'प्रवेश क्रमांक *') : t('ID / Admission No. *', 'आईडी / प्रवेश क्र. *')}
                 value={issueForm.recipient_code}
                 onChange={(e) => setIssueForm((p) => ({ ...p, recipient_code: e.target.value }))}
                 className="font-mono"
               />
               <VFInput
-                label={t('Class / Dept', 'कक्षा / विभाग')}
+                label={issueForm.certificate_type === 'TC' ? t('Class Last Studied', 'अंतिम अध्ययन कक्षा') : t('Class / Dept', 'कक्षा / विभाग')}
                 value={issueForm.class_or_dept}
                 onChange={(e) => setIssueForm((p) => ({ ...p, class_or_dept: e.target.value }))}
               />
@@ -1035,23 +1151,92 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               value={issueForm.issue_date}
               onChange={(e) => setIssueForm((p) => ({ ...p, issue_date: e.target.value }))}
             />
-            <VFInput
-              label={t('Reason / Purpose', 'उद्देश्य')}
-              value={issueForm.reason}
-              onChange={(e) => setIssueForm((p) => ({ ...p, reason: e.target.value }))}
-            />
+            {issueForm.certificate_type === 'TC' ? (
+              <div className="space-y-2.5 rounded-[4px] border border-slate-200 bg-white p-3">
+                <p className="text-[11px] font-black uppercase tracking-wider text-slate-700">
+                  {t('Transfer Certificate (TC) Details', 'स्थानांतरण प्रमाणपत्र (TC) विवरण')}
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <VFDatePicker
+                    label={t('Date of Birth', 'जन्म तिथि')}
+                    value={tcForm.dob}
+                    onChange={(e) => setTcForm((p) => ({ ...p, dob: e.target.value }))}
+                  />
+                  <VFDatePicker
+                    label={t('Date of Leaving', 'छोड़ने की तिथि')}
+                    value={tcForm.date_of_leaving}
+                    onChange={(e) => setTcForm((p) => ({ ...p, date_of_leaving: e.target.value }))}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <VFSelect
+                    label={t('Reason for Leaving', 'छोड़ने का कारण')}
+                    value={tcForm.reason_for_leaving}
+                    onChange={(e) => setTcForm((p) => ({ ...p, reason_for_leaving: String(e.target.value) }))}
+                    options={[
+                      { value: 'Parent Transfer', label: t('Parent Transfer', 'अभिभावक स्थानांतरण') },
+                      { value: 'Higher Studies', label: t('Higher Studies', 'उच्च अध्ययन') },
+                      { value: 'Personal', label: t('Personal', 'व्यक्तिगत') },
+                      { value: 'Change of Residence', label: t('Change of Residence', 'निवास परिवर्तन') },
+                      { value: 'Other', label: t('Other', 'अन्य') },
+                    ]}
+                  />
+                  <VFSelect
+                    label={t('Conduct & Character', 'आचरण एवं चरित्र')}
+                    value={tcForm.conduct}
+                    onChange={(e) => setTcForm((p) => ({ ...p, conduct: String(e.target.value) }))}
+                    options={[
+                      { value: 'Good', label: 'Good' },
+                      { value: 'Very Good', label: 'Very Good' },
+                      { value: 'Excellent', label: 'Excellent' },
+                      { value: 'Satisfactory', label: 'Satisfactory' },
+                    ]}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <VFSelect
+                    label={t('Fee Dues Cleared', 'शुल्क बकाया चुकता')}
+                    value={tcForm.fee_dues_cleared}
+                    onChange={(e) => setTcForm((p) => ({ ...p, fee_dues_cleared: String(e.target.value) as 'Yes' | 'No' }))}
+                    options={[
+                      { value: 'Yes', label: t('Yes', 'हाँ') },
+                      { value: 'No', label: t('No', 'नहीं') },
+                    ]}
+                  />
+                  <VFSelect
+                    label={t('Qualified for Promotion', 'पदोन्नति के योग्य')}
+                    value={tcForm.qualified_for_promotion}
+                    onChange={(e) => setTcForm((p) => ({ ...p, qualified_for_promotion: String(e.target.value) as 'Yes' | 'No' }))}
+                    options={[
+                      { value: 'Yes', label: t('Yes', 'हाँ') },
+                      { value: 'No', label: t('No', 'नहीं') },
+                    ]}
+                  />
+                </div>
+              </div>
+            ) : (
+              <VFInput
+                label={t('Reason / Purpose', 'उद्देश्य')}
+                value={issueForm.reason}
+                onChange={(e) => setIssueForm((p) => ({ ...p, reason: e.target.value }))}
+              />
+            )}
           </form>
         )}
 
         {drawerMode === 'preview' && previewCert && (
           <div className="space-y-3">
-            <div className="rounded-[4px] border border-border bg-slate-100 p-3 flex items-center justify-center min-h-[280px]">
-              {previewPngUrl ? (
-                <img src={previewPngUrl} alt={previewCert.serial_number} className="w-full h-auto rounded-[2px] shadow-sm border border-slate-300" />
-              ) : (
-                <p className="text-xs text-muted-foreground">{t('Rendering high-resolution certificate...', 'उच्च-गुणवत्ता प्रमाणपत्र तैयार हो रहा है...')}</p>
-              )}
-            </div>
+            {previewCert.certificate_type === 'TC' ? (
+              <TransferCertificatePreview cert={previewCert} schoolName={schoolName} />
+            ) : (
+              <div className="rounded-[4px] border border-border bg-slate-100 p-3 flex items-center justify-center min-h-[280px]">
+                {previewPngUrl ? (
+                  <img src={previewPngUrl} alt={previewCert.serial_number} className="w-full h-auto rounded-[2px] shadow-sm border border-slate-300" />
+                ) : (
+                  <p className="text-xs text-muted-foreground">{t('Rendering high-resolution certificate...', 'उच्च-गुणवत्ता प्रमाणपत्र तैयार हो रहा है...')}</p>
+                )}
+              </div>
+            )}
             <div className="flex items-center justify-between gap-2 text-xs px-1">
               <span className="font-mono text-muted-foreground">
                 {previewCert.recipient_name} · {previewCert.issue_date}

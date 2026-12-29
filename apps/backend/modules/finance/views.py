@@ -172,6 +172,9 @@ class FeeStructureSerializer(serializers.ModelSerializer):
             "transport_fee_inr",
             "library_fee_inr",
             "fee_heads_json",
+            "charge_category",
+            "gst_rate_pct",
+            "gst_mode",
             "annual_total_inr",
             "period_gross_inr",
             "late_fine_enabled",
@@ -700,8 +703,15 @@ class StudentFeeInvoiceListCreateView(APIView):
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         qs = _filtered_invoices_qs(request, membership)
-        payload = StudentFeeInvoiceSerializer(qs, many=True).data
-        return Response({"success": True, "data": payload, "results": payload})
+        from common.pagination import paginate_api_queryset
+        return paginate_api_queryset(
+            request,
+            qs,
+            StudentFeeInvoiceSerializer,
+            default_page_size=20,
+            max_page_size=100,
+            fallback_limit=250,
+        )
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)

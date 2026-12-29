@@ -229,7 +229,7 @@ class Command(BaseCommand):
             defaults={
                 "two_factor_enforced": True,
                 "session_timeout_minutes": 30,
-                "ip_whitelist_cidrs": ["103.21.244.0/24"],
+                "ip_whitelist_cidrs": [],
             },
         )
 

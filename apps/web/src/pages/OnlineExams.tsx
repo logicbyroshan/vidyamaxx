@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
+import { splitClassSection } from '@vidyafloww/utils';
 import {
   VFBadge,
   VFButton,
@@ -38,6 +39,7 @@ import {
   VFTextarea,
 } from '@vidyafloww/ui';
 import {
+  AlertTriangle,
   Archive,
   ArrowRight,
   BookOpen,
@@ -56,6 +58,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useOptionalViewParam } from '../lib/useOptionalViewParam';
 import { ROLES, getEffectiveRoles, type Role } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
@@ -358,6 +361,8 @@ function OnlineExamsWorkspace({
 
   const isAuthor = effectiveRoles.some((r) => AUTHOR_ROLES.has(r)) || AUTHOR_ROLES.has(role);
   const isStudent = effectiveRoles.includes(ROLES.STUDENT) || role === ROLES.STUDENT;
+  const { view: urlView, setView: pushUrlView } = useOptionalViewParam();
+  const activeView: 'exams' | 'question-bank' = urlView === 'question-bank' ? 'question-bank' : 'exams';
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -490,6 +495,31 @@ function OnlineExamsWorkspace({
             'Online tests and quizzes are available to staff, school administrators, and students.',
             'ऑनलाइन टेस्ट व क्विज़ केवल स्टाफ, स्कूल प्रशासक और विद्यार्थियों के लिए उपलब्ध हैं।',
           )}
+        />
+      </VFPageContainer>
+    );
+  }
+
+  if (isAuthor && activeView === 'question-bank') {
+    return (
+      <VFPageContainer>
+        <QuestionBankPanel
+          scopeKey={scopeKey}
+          tr={tr}
+          onSendToComposer={(items) => {
+            const mapped: AuthorQuestion[] = items.map((item) => ({
+              prompt: item.prompt,
+              choices: [...item.choices],
+              correct: item.correct,
+            }));
+            if (mapped.length === 0) return;
+            setComposerQuestions((prev) => {
+              const kept = prev.filter((q) => q.prompt.trim() !== '');
+              return [...kept, ...mapped];
+            });
+            setShowCreateForm(true);
+            pushUrlView('/online-exams', 'exams');
+          }}
         />
       </VFPageContainer>
     );
@@ -646,7 +676,8 @@ function OnlineExamsWorkspace({
                   <VFTableHead>
                     <VFTableRow>
                       <VFTableHeaderCell>{tr('Title', 'शीर्षक')}</VFTableHeaderCell>
-                      <VFTableHeaderCell>{tr('Class / Section', 'कक्षा / वर्ग')}</VFTableHeaderCell>
+                      <VFTableHeaderCell align="center">{tr('Class', 'कक्षा')}</VFTableHeaderCell>
+                      <VFTableHeaderCell align="center">{tr('Section', 'सेक्शन')}</VFTableHeaderCell>
                       <VFTableHeaderCell>{tr('Duration', 'अवधि')}</VFTableHeaderCell>
                       <VFTableHeaderCell>{tr('Status', 'स्थिति')}</VFTableHeaderCell>
                       <VFTableHeaderCell>
@@ -683,7 +714,12 @@ function OnlineExamsWorkspace({
                                   </VFBadge>
                                 </div>
                               </VFTableCell>
-                              <VFTableCell>{exam.class_section}</VFTableCell>
+                              <VFTableCell align="center" className="text-xs font-medium text-foreground">
+                                {splitClassSection(exam.class_section).className}
+                              </VFTableCell>
+                              <VFTableCell align="center" className="text-xs text-muted-foreground">
+                                {splitClassSection(exam.class_section).section}
+                              </VFTableCell>
                               <VFTableCell>
                                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                                   <Clock className="h-3.5 w-3.5" />
@@ -1399,10 +1435,22 @@ function StudentExamTaker({
   const [takerError, setTakerError] = useState<string | null>(null);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
 
+  // Fullscreen Exam Proctoring Lock & Rule Violation / AI-Paste Detection
+  const MAX_VIOLATIONS = 3;
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false,
+  );
+  const [violations, setViolations] = useState<Array<{ reason: string; at: string }>>([]);
+  const [activeWarning, setActiveWarning] = useState<{ reason: string; count: number; disqualified: boolean } | null>(null);
+  const violationCountRef = useRef(0);
+  const lastViolationTsRef = useRef(0);
+
   const editVersionRef = useRef(0);
   const autoSubmittedRef = useRef(false);
   const answersRef = useRef(answers);
-  answersRef.current = answers;
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
 
   const deadlineMs = useMemo(() => new Date(attempt.deadline).getTime(), [attempt.deadline]);
   const hasValidDeadline = !Number.isNaN(deadlineMs);
@@ -1440,8 +1488,20 @@ function StudentExamTaker({
     },
     onSuccess: async () => {
       setTakerError(null);
+      if (document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {});
+      }
       await onRefetch();
-      toast.success(tr('Exam submitted successfully.', 'परीक्षा सफलतापूर्वक जमा हो गई।'));
+      if (violationCountRef.current >= MAX_VIOLATIONS) {
+        toast.error(
+          tr(
+            'Exam submitted and flagged for 0 marks due to repeated rule violations.',
+            'बार-बार नियम उल्लंघन के कारण परीक्षा 0 अंक के लिए चिह्नित होकर जमा हुई।',
+          ),
+        );
+      } else {
+        toast.success(tr('Exam submitted successfully.', 'परीक्षा सफलतापूर्वक जमा हो गई।'));
+      }
       onClose();
     },
     onError: (err) => {
@@ -1500,37 +1560,156 @@ function StudentExamTaker({
     ),
   });
 
+  // Enter fullscreen lock on mount & enforce tab/focus/paste/AI-content proctoring rules
+  useEffect(() => {
+    const requestLock = () => {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        void document.documentElement.requestFullscreen().catch(() => {});
+      }
+    };
+    requestLock();
+
+    const recordViolation = (reason: string) => {
+      if (autoSubmittedRef.current || submitMutation.isPending) return;
+      const nowTs = Date.now();
+      // Debounce simultaneous visibilitychange + blur firing for the same tab switch.
+      if (nowTs - lastViolationTsRef.current < 1500) return;
+      lastViolationTsRef.current = nowTs;
+      const nextCount = violationCountRef.current + 1;
+      violationCountRef.current = nextCount;
+      setViolations((prev) => [...prev, { reason, at: new Date().toLocaleTimeString() }]);
+      const disqualified = nextCount >= MAX_VIOLATIONS;
+      setActiveWarning({ reason, count: nextCount, disqualified });
+      if (disqualified) {
+        autoSubmittedRef.current = true;
+        window.setTimeout(() => {
+          submitMutation.mutate(answersRef.current);
+        }, 1800);
+      }
+    };
+
+    const onFullscreenChange = () => {
+      const fs = Boolean(document.fullscreenElement);
+      setIsFullscreen(fs);
+      if (!fs) {
+        recordViolation(tr('Exited fullscreen exam lock', 'फ़ुलस्क्रीन परीक्षा लॉक से बाहर गए'));
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        recordViolation(tr('Switched browser tab or minimized window', 'ब्राउज़र टैब बदला या विंडो छोटी की'));
+      }
+    };
+
+    const onWindowBlur = () => {
+      recordViolation(tr('Left the exam window / switched application', 'परीक्षा विंडो छोड़कर दूसरे ऐप पर गए'));
+    };
+
+    const onPaste = (e: ClipboardEvent) => {
+      e.preventDefault();
+      const pastedText = e.clipboardData?.getData('text/plain') || '';
+      const aiPattern = /(as an ai|chatgpt|openai|gemini|here is the answer|certainly!|let's break)/i;
+      const isAiLike = pastedText.length > 60 || aiPattern.test(pastedText);
+      recordViolation(
+        isAiLike
+          ? tr('Paste / AI-assisted answer detected (blocked)', 'पेस्ट / AI-सहायता प्राप्त उत्तर पकड़ा गया')
+          : tr('Copy/paste is prohibited during the exam', 'परीक्षा के दौरान कॉपी/पेस्ट प्रतिबंधित है'),
+      );
+    };
+
+    const onCopyCut = (e: ClipboardEvent) => {
+      e.preventDefault();
+    };
+
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (
+        e.key === 'F12' ||
+        ((e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 't', 'n', 'u', 'p'].includes(k)) ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(k))
+      ) {
+        e.preventDefault();
+        if ((e.ctrlKey || e.metaKey) && k === 'v') {
+          recordViolation(tr('Paste shortcut / AI lookup attempt blocked', 'पेस्ट शॉर्टकट अवरुद्ध'));
+        }
+      }
+    };
+
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', onWindowBlur);
+    document.addEventListener('paste', onPaste, true);
+    document.addEventListener('copy', onCopyCut, true);
+    document.addEventListener('cut', onCopyCut, true);
+    document.addEventListener('contextmenu', onContextMenu, true);
+    window.addEventListener('keydown', onKeyDown, true);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onWindowBlur);
+      document.removeEventListener('paste', onPaste, true);
+      document.removeEventListener('copy', onCopyCut, true);
+      document.removeEventListener('cut', onCopyCut, true);
+      document.removeEventListener('contextmenu', onContextMenu, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const answeredCount = answers.filter((a) => a >= 0).length;
   const totalCount = attempt.questions.length;
   const unansweredCount = totalCount - answeredCount;
   const isLowTime = remainingSeconds <= 60;
 
   return (
-    <VFCard accentColor={isLowTime ? 'rose' : 'primary'}>
-      <VFCardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    <div className="fixed inset-0 z-[100] bg-background flex flex-col overflow-hidden select-none">
+    <VFCard accentColor={isLowTime ? 'rose' : 'primary'} className="flex-1 flex flex-col rounded-none border-0 overflow-hidden" bodyClassName="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 max-w-5xl w-full mx-auto space-y-4">
+      <VFCardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-slate-900 text-white border-b border-slate-700 rounded-none">
         <div>
-          <VFCardTitle>{exam.title}</VFCardTitle>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <VFCardTitle className="text-white">{exam.title}</VFCardTitle>
+            <VFBadge variant={violations.length > 0 ? 'danger' : 'success'} className="text-[10px]">
+              {tr(`Locked · Violations ${violations.length}/${MAX_VIOLATIONS}`, `लॉक · उल्लंघन ${violations.length}/${MAX_VIOLATIONS}`)}
+            </VFBadge>
+          </div>
+          <p className="text-xs text-slate-300 mt-0.5">
             {exam.class_section} · {answeredCount}/{totalCount}{' '}
-            {tr('answered', 'उत्तर दिए गए')}
+            {tr('answered', 'उत्तर दिए गए')} · {tr('Do not switch tabs, exit fullscreen, or paste answers.', 'टैब न बदलें, फ़ुलस्क्रीन बंद न करें और उत्तर पेस्ट न करें।')}
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {!isFullscreen && (
+            <VFButton
+              type="button"
+              size="sm"
+              variant="outline"
+              className="border-amber-400 text-amber-200 hover:bg-amber-900/40"
+              onClick={() => void document.documentElement.requestFullscreen?.().catch(() => {})}
+            >
+              {tr('Re-enter Fullscreen', 'फ़ुलस्क्रीन लॉक')}
+            </VFButton>
+          )}
           <div
             role="timer"
             aria-live="polite"
             className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-[4px] border text-xs font-bold tabular-nums ${
               isLowTime
-                ? 'border-destructive/40 bg-destructive/10 text-destructive'
-                : 'border-border bg-muted text-foreground'
+                ? 'border-destructive/60 bg-destructive text-white'
+                : 'border-slate-600 bg-slate-800 text-white'
             }`}
           >
             <Clock className="h-3.5 w-3.5" />
             {formatRemaining(remainingSeconds)}
           </div>
 
-          <span role="status" className="text-xs text-muted-foreground px-1">
+          <span role="status" className="text-xs text-slate-300 px-1">
             {saveState === 'saving'
               ? tr('Saving...', 'सहेजा जा रहा है...')
               : saveState === 'saved'
@@ -1544,6 +1723,7 @@ function StudentExamTaker({
             type="button"
             variant="outline"
             size="sm"
+            className="border-slate-500 text-white hover:bg-slate-800"
             leftIcon={<Save className="h-3.5 w-3.5" />}
             isLoading={saveMutation.isPending}
             disabled={submitMutation.isPending}
@@ -1685,6 +1865,56 @@ function StudentExamTaker({
       </VFCardContent>
       <UnsavedChangesDialog guard={unsavedGuard} />
     </VFCard>
+
+      {/* Rule Violation / AI-Paste Warning Overlay */}
+      {activeWarning && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[120] bg-slate-950/85 flex items-center justify-center p-6"
+        >
+          <div className="max-w-md w-full rounded-[4px] border-2 border-rose-500 bg-white p-6 space-y-4 shadow-xl text-center">
+            <div className="h-12 w-12 mx-auto rounded-[4px] bg-rose-100 border border-rose-300 text-rose-700 flex items-center justify-center">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-lg font-black text-rose-800">
+                {activeWarning.disqualified
+                  ? tr('Exam Disqualified — Zero Marks', 'परीक्षा अयोग्य — 0 अंक')
+                  : tr('Rule Violated!', 'नियम उल्लंघन!')}
+              </h2>
+              <p className="text-xs font-bold text-slate-900">{activeWarning.reason}</p>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {activeWarning.disqualified
+                  ? tr(
+                      'You reached 3 rule violations. This paper has been flagged for 0 marks and is being auto-submitted now.',
+                      '3 नियम उल्लंघन पूरे हो गए हैं। यह पेपर 0 अंक के लिए चिह्नित होकर स्वतः जमा हो रहा है।',
+                    )
+                  : tr(
+                      `Warning ${activeWarning.count} of ${MAX_VIOLATIONS}. Leaving this tab, exiting fullscreen, or pasting/AI-assisted answers is strictly prohibited. Reaching ${MAX_VIOLATIONS} violations will result in 0 marks for this paper.`,
+                      `चेतावनी ${activeWarning.count}/${MAX_VIOLATIONS}। टैब बदलना, फ़ुलस्क्रीन से बाहर जाना या AI/पेस्ट उत्तर उपयोग करना सख्त मना है। ${MAX_VIOLATIONS} उल्लंघन होने पर आपको 0 अंक दिए जाएँगे।`,
+                    )}
+              </p>
+            </div>
+            {!activeWarning.disqualified && (
+              <VFButton
+                size="sm"
+                variant="danger"
+                className="w-full"
+                onClick={() => {
+                  setActiveWarning(null);
+                  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                    void document.documentElement.requestFullscreen().catch(() => {});
+                  }
+                }}
+              >
+                {tr('I Understand — Return to Fullscreen Exam', 'मैं समझता हूँ — परीक्षा में लौटें')}
+              </VFButton>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -2111,7 +2341,9 @@ export function QuestionBankPanel({
                     />
                   </VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false}>{tr('Question & Learning Outcome', 'प्रश्न एवं अधिगम प्रतिफल')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky={false}>{tr('Subject & Class', 'विषय एवं कक्षा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false}>{tr('Subject', 'विषय')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="center">{tr('Class', 'कक्षा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky={false} align="center">{tr('Section', 'सेक्शन')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false}>{tr('Difficulty & Bloom', 'कठिनाई एवं ब्लूम स्तर')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false}>{tr('Marks & Key', 'अंक एवं उत्तर')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky={false} align="right">{tr('Actions', 'कार्य')}</VFTableHeaderCell>
@@ -2165,11 +2397,14 @@ export function QuestionBankPanel({
                           </div>
                         </div>
                       </VFTableCell>
-                      <VFTableCell>
-                        <div className="flex flex-col gap-0.5">
-                          <span className="text-xs font-bold text-foreground">{item.subject}</span>
-                          <span className="text-xs text-muted-foreground">{item.class_section}</span>
-                        </div>
+                      <VFTableCell className="text-xs font-bold text-foreground">
+                        {item.subject}
+                      </VFTableCell>
+                      <VFTableCell align="center" className="text-xs font-medium text-foreground">
+                        {splitClassSection(item.class_section).className}
+                      </VFTableCell>
+                      <VFTableCell align="center" className="text-xs text-muted-foreground">
+                        {splitClassSection(item.class_section).section}
                       </VFTableCell>
                       <VFTableCell>
                         <div className="flex items-center gap-1.5 flex-wrap">

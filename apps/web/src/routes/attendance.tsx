@@ -4,17 +4,18 @@ import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-route
 import {
   AttendanceOverviewView,
   ParentNotificationsView,
-  StaffAttendanceView,
   StudentLeaveView,
   type AttendanceView,
 } from '../components/attendance/AttendanceSubViews';
-import LeavePage from '../pages/Leave';
+import { StaffAttendancePunchView } from '../components/staff/StaffAttendancePunchView';
+import { FamilyAttendanceCalendar } from '../components/attendance/FamilyAttendanceCalendar';
 import {
   confirmAction as confirmModalAction,
   showCompletionModal,
   showErrorModal,
   showRejectionModal,
 } from '../lib/actionModal';
+import { showToast } from '../layouts/ToastContainer';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -50,7 +51,6 @@ import {
   Check,
   X,
   Eye,
-  AlertCircle,
   ChevronLeft,
   ChevronRight,
   Printer,
@@ -60,7 +60,6 @@ import {
   Download,
   Clock,
   CalendarOff,
-  RotateCcw,
   Send,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
@@ -69,6 +68,7 @@ import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
+import { splitClassSection } from '@vidyafloww/utils';
 
 export const Route = createFileRoute('/attendance')({
   component: AttendancePage,
@@ -106,50 +106,6 @@ interface FamilyStudentSummary {
   full_name: string;
   class_section_label: string;
   attendance_pct: string;
-}
-
-interface StaffLeaveItem {
-  id: string;
-  source: string;
-  employee_code: string;
-  staff_name: string;
-  department_name: string;
-  leave_type: string;
-  from_date: string;
-  to_date: string;
-  days_count: number;
-  status: 'pending' | 'approved' | 'rejected';
-  reason: string;
-  remarks: string;
-}
-
-interface StaffAbsenceSummaryRow {
-  staff_id: string | null;
-  employee_code: string;
-  staff_name: string;
-  department_name: string;
-  designation_title: string;
-  employment_status: string;
-  total_leave_days: number;
-  approved_count: number;
-  pending_count: number;
-  rejected_count: number;
-  leaves: StaffLeaveItem[];
-}
-
-interface StaffAbsenceReportPayload {
-  summary: {
-    total_staff: number;
-    staff_with_absences: number;
-    total_leave_days: number;
-    approved_count: number;
-    pending_count: number;
-    rejected_count: number;
-    on_leave_today: number;
-  };
-  departments: string[];
-  staff_summary: StaffAbsenceSummaryRow[];
-  records: StaffLeaveItem[];
 }
 
 const attendanceStatuses = {
@@ -334,8 +290,16 @@ function AttendancePage() {
   const location = useLocation();
   const navigate = useNavigate();
   React.useEffect(() => {
-    document.title = t('page.attendance') + ' – VidyaFloww';
+    document.title = t('page.attendance') + ' – AdarshFlow';
   }, [t]);
+
+  const isStaffPunchView = React.useMemo(() => {
+    try {
+      return new URLSearchParams(location.searchStr || '').get('view') === 'staff-punch';
+    } catch {
+      return false;
+    }
+  }, [location.searchStr]);
 
   const activeView = React.useMemo<AttendanceView>(() => {
     try {
@@ -343,9 +307,7 @@ function AttendancePage() {
       const valid: AttendanceView[] = [
         'overview',
         'students',
-        'staff',
         'student-leave',
-        'staff-leave',
         'reports',
         'notifications',
       ];
@@ -362,30 +324,20 @@ function AttendancePage() {
     [navigate]
   );
 
-  const [mainTab, setMainTab] = React.useState<'register' | 'staffAbsences'>('register');
-  React.useEffect(() => {
-    if (activeView === 'reports') setMainTab('staffAbsences');
-    else setMainTab('register');
-  }, [activeView]);
   const [classFilter, setClassFilter] = React.useState('');
   const [selectedDate, setSelectedDate] = React.useState(localDateString);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [draftMarks, setDraftMarks] = React.useState<Record<string, SavedStatus>>({});
+  const [isDraftDrawerOpen, setIsDraftDrawerOpen] = React.useState(false);
   const [isSavingBulk, setIsSavingBulk] = React.useState(false);
   const [isSubmitDialogOpen, setIsSubmitDialogOpen] = React.useState(false);
   const [submitCorrectionReason, setSubmitCorrectionReason] = React.useState('');
-  const [statusBanner, setStatusBanner] = React.useState<{ type: 'saved' | 'error'; message: string } | null>(null);
   const [confirmAction, setConfirmAction] = React.useState<
     { type: 'markAll' } | { type: 'leave'; id: string; name: string; decision: 'Approved' | 'Rejected' } | null
   >(null);
 
-  // Staff Absence Report Filters
-  const [absenceStart, setAbsenceStart] = React.useState('');
-  const [absenceEnd, setAbsenceEnd] = React.useState('');
-  const [absenceDept, setAbsenceDept] = React.useState('');
-  const [absenceStatus, setAbsenceStatus] = React.useState('');
+  // Student Attendance Report export
   const [isExportingCsv, setIsExportingCsv] = React.useState(false);
-  const [selectedStaffForDetail, setSelectedStaffForDetail] = React.useState<StaffAbsenceSummaryRow | null>(null);
 
   // Student / Parent Self-View State
   const [selectedChildAdm, setSelectedChildAdm] = React.useState('');
@@ -400,7 +352,7 @@ function AttendancePage() {
   // Staff / Admin Roster Query (never triggered for STUDENT / PARENT)
   const roster = useQuery({
     queryKey: [...key, 'roster', selectedDate, classFilter],
-    enabled: !isStudentOrParent && mainTab === 'register',
+    enabled: !isStudentOrParent,
     queryFn: async ({ signal }) =>
       (
         await apiClient.get<{
@@ -408,6 +360,7 @@ function AttendancePage() {
           classes: string[];
           class_section: string | null;
           active_leaves?: AttendanceLeave[];
+          all_leaves?: AttendanceLeave[];
           submission?: AttendanceSubmissionSummary | null;
         }>('/attendance/roster/', {
           signal,
@@ -427,27 +380,6 @@ function AttendancePage() {
           leaves?: AttendanceLeave[];
           students?: FamilyStudentSummary[];
         }>('/attendance/records/', { signal })
-      ).data,
-  });
-
-  // Staff Absence Report Query (Admin / Executive only)
-  const staffAbsences = useQuery({
-    queryKey: [...key, 'staff-absences', absenceStart, absenceEnd, absenceDept, absenceStatus],
-    enabled: !isStudentOrParent && isAdminOrExec && (mainTab === 'staffAbsences' || activeView === 'overview'),
-    queryFn: async ({ signal }) =>
-      (
-        await apiClient.get<{ data: StaffAbsenceReportPayload } & StaffAbsenceReportPayload>(
-          '/attendance/staff-absences/',
-          {
-            signal,
-            params: {
-              start: absenceStart || undefined,
-              end: absenceEnd || undefined,
-              department: absenceDept || undefined,
-              status: absenceStatus || undefined,
-            },
-          }
-        )
       ).data,
   });
 
@@ -615,7 +547,6 @@ function AttendancePage() {
 
     if (isSavingBulk || entries.length === 0 || !selectedClass) return false;
     setIsSavingBulk(true);
-    setStatusBanner(null);
     try {
       const reason = (correctionReasonOverride ?? submitCorrectionReason).trim();
       const res = await apiClient.post<SubmitAttendanceResponse>(API_ENDPOINTS.ATTENDANCE.SUBMIT, {
@@ -636,22 +567,22 @@ function AttendancePage() {
       setSubmitCorrectionReason('');
       setIsSubmitDialogOpen(false);
       await client.invalidateQueries({ queryKey: key });
-      setStatusBanner({
-        type: 'saved',
-        message: isHindi
-          ? `${selectedClass} (${selectedDate}) की उपस्थिति सबमिट हो गई। अभिभावक अलर्ट — In-App: ${ns.in_app_sent} · WhatsApp: ${ns.whatsapp_sent} · अवरुद्ध: ${ns.blocked}`
-          : `Attendance submitted for ${selectedClass} (${selectedDate}). Parent alerts — In-App: ${ns.in_app_sent} · WhatsApp: ${ns.whatsapp_sent} · Blocked: ${ns.blocked}`,
+      showToast({
+        type: 'success',
+        duration: 5000,
+        title: isHindi
+          ? `${selectedClass} (${selectedDate}) की उपस्थिति सबमिट हो गई`
+          : `Attendance submitted — ${selectedClass} (${selectedDate})`,
+        description: isHindi
+          ? `अभिभावक अलर्ट · In-App: ${ns.in_app_sent} · WhatsApp: ${ns.whatsapp_sent} · अवरुद्ध: ${ns.blocked}`
+          : `Parent alerts · In-App: ${ns.in_app_sent} · WhatsApp: ${ns.whatsapp_sent} · Blocked: ${ns.blocked}`,
       });
       return true;
     } catch (err) {
-      setStatusBanner({
+      showToast({
         type: 'error',
-        message:
-          err instanceof Error
-            ? err.message
-            : isHindi
-            ? 'उपस्थिति सबमिट नहीं की जा सकी।'
-            : 'Could not submit attendance.',
+        title: isHindi ? 'उपस्थिति सबमिट नहीं हो सकी' : 'Could not submit attendance',
+        description: err instanceof Error ? err.message : undefined,
       });
       return false;
     } finally {
@@ -689,7 +620,6 @@ function AttendancePage() {
   const handleStatusToggle = (id: string, state: SavedStatus) => {
     const target = baseRoster.find((student) => student.id === id && student.canMark);
     if (!target) return;
-    setStatusBanner(null);
     setDraftMarks((prev) => {
       const next = { ...prev };
       if (state === target.rawStatus) {
@@ -702,7 +632,6 @@ function AttendancePage() {
   };
 
   const handleMarkAllPresent = () => {
-    setStatusBanner(null);
     setDraftMarks((prev) => {
       const next = { ...prev };
       for (const student of baseRoster) {
@@ -724,15 +653,15 @@ function AttendancePage() {
     try {
       await apiClient.post(API_ENDPOINTS.ATTENDANCE.LEAVE_DECIDE(id), { status: decision });
       await client.invalidateQueries({ queryKey: key });
-      setStatusBanner({
-        type: 'saved',
-        message: isHindi ? 'अवकाश का निर्णय सहेजा गया।' : 'Leave decision saved.',
+      showToast({
+        type: 'success',
+        title: isHindi ? 'अवकाश का निर्णय सहेजा गया' : 'Leave decision saved',
       });
       setConfirmAction(null);
     } catch {
-      setStatusBanner({
+      showToast({
         type: 'error',
-        message: isHindi ? 'अवकाश का निर्णय सहेजा नहीं जा सका।' : 'Could not save the leave decision.',
+        title: isHindi ? 'अवकाश का निर्णय सहेजा नहीं जा सका' : 'Could not save the leave decision',
       });
       setConfirmAction(null);
     } finally {
@@ -740,33 +669,31 @@ function AttendancePage() {
     }
   };
 
-  const handleExportStaffAbsenceCsv = async () => {
+  const handleExportStudentReportCsv = () => {
     setIsExportingCsv(true);
     try {
-      const response = await apiClient.get<Blob>('/attendance/staff-absences/', {
-        params: {
-          start: absenceStart || undefined,
-          end: absenceEnd || undefined,
-          department: absenceDept || undefined,
-          status: absenceStatus || undefined,
-          format: 'csv',
-        },
-        responseType: 'blob',
-      });
-      const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8;' });
+      const headers = ['Admission No', 'Roll No', 'Student Name', 'Class', 'Status', 'Check-in', 'Remarks'];
+      const rows = studentRoster.map((s) => [
+        s.admNo,
+        s.rollNo,
+        s.name,
+        s.class,
+        s.status,
+        s.punchTime || '',
+        s.remarks || '',
+      ]);
+      const csv = [headers, ...rows]
+        .map((line) => line.map((cell) => `"${String(cell || '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const downloadUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = downloadUrl;
-      anchor.download = `staff-absences-${localDateString()}.csv`;
+      anchor.download = `student-attendance-${selectedClass || 'all'}-${selectedDate}.csv`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(downloadUrl);
-    } catch {
-      setStatusBanner({
-        type: 'error',
-        message: isHindi ? 'CSV निर्यात विफल रहा।' : 'Could not export staff absence CSV.',
-      });
     } finally {
       setIsExportingCsv(false);
     }
@@ -805,6 +732,7 @@ function AttendancePage() {
   // ═══════════════════════════════════════════════════════════════════════════
   // READ-ONLY STUDENT / PARENT SELF-SCOPED VIEW
   // ═══════════════════════════════════════════════════════════════════════════
+  const [familySubTab, setFamilySubTab] = React.useState<'calendar' | 'leaves'>('calendar');
   const familyStudents = familyRecords.data?.students ?? [];
   const activeFamilyChild =
     familyStudents.find((c) => c.admission_number === selectedChildAdm) ?? familyStudents[0];
@@ -816,9 +744,6 @@ function AttendancePage() {
   const familyLeaves = familyRecords.data?.leaves ?? [];
 
   if (isStudentOrParent) {
-    const famPresent = familyAttendanceLogs.filter((r) => r.status === 'present' || r.status === 'late').length;
-    const famAbsent = familyAttendanceLogs.filter((r) => r.status === 'absent').length;
-    const famLeave = familyAttendanceLogs.filter((r) => r.status === 'medical_leave').length;
     const famRate =
       familyAttendanceLogs.length > 0
         ? computeWeightedRate(familyAttendanceLogs)
@@ -828,168 +753,112 @@ function AttendancePage() {
 
     return (
       <VFPageContainer className="overflow-hidden">
-        <VFPageToolbar>
-          <div className="flex items-center gap-2 min-w-0">
-            <CalendarDays className="h-4 w-4 text-primary shrink-0" />
-            <h1 className="text-sm font-black text-foreground truncate">
-              {isHindi ? 'मेरी उपस्थिति और अवकाश रिकॉर्ड' : 'Attendance & Leave Summary'}
-            </h1>
-            {activeFamilyChild && (
-              <VFBadge variant="outline" className="rounded-[4px] text-xs font-mono">
-                {activeFamilyChild.full_name} · {activeFamilyChild.class_section_label}
-              </VFBadge>
-            )}
-          </div>
+        <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <VFTabs
+            variant="pills"
+            activeTabId={familySubTab}
+            onTabChange={(id) => setFamilySubTab(id as 'calendar' | 'leaves')}
+            items={[
+              {
+                id: 'calendar',
+                label: isHindi ? 'कैलेंडर व उपस्थिति लॉग' : 'Calendar & Attendance Log',
+                icon: <CalendarDays className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'leaves',
+                label: isHindi ? 'अवकाश आवेदन' : 'Leave Applications',
+                icon: <FileCheck className="h-3.5 w-3.5" />,
+                badge: familyLeaves.length || undefined,
+              },
+            ]}
+          />
           {familyStudents.length > 1 && (
-            <div className="w-56 shrink-0">
-              <VFSelect
-                size="sm"
-                value={activeFamilyChild?.admission_number ?? ''}
-                options={familyStudents.map((c) => ({
-                  value: c.admission_number,
-                  label: `${c.full_name} (${c.class_section_label})`,
-                }))}
-                onChange={(e) => setSelectedChildAdm(String(e.target.value))}
-              />
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {familyStudents.map((c) => {
+                const selected = activeFamilyChild?.admission_number === c.admission_number;
+                return (
+                  <button
+                    key={c.admission_number}
+                    type="button"
+                    onClick={() => setSelectedChildAdm(c.admission_number)}
+                    className={cn(
+                      'inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] border text-xs transition-colors cursor-pointer',
+                      selected
+                        ? 'bg-primary border-orange-800 text-white shadow-2xs font-bold'
+                        : 'bg-card border-border text-foreground hover:border-primary/40',
+                    )}
+                  >
+                    <span>{c.full_name}</span>
+                    <span className={cn('text-[10px] font-mono', selected ? 'text-orange-100' : 'text-muted-foreground')}>
+                      {c.class_section_label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
-        </VFPageToolbar>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-          <VFStatCard
-            title={isHindi ? 'अटेंडेंस रेट' : 'Attendance Rate'}
-            value={`${famRate}%`}
-            icon={<UserCheck className="h-[18px] w-[18px]" />}
-            accentColor="blue"
-          />
-          <VFStatCard
-            title={isHindi ? 'उपस्थित दिन' : 'Days Present'}
-            value={String(famPresent)}
-            icon={<Check className="h-[18px] w-[18px]" />}
-            accentColor="emerald"
-          />
-          <VFStatCard
-            title={isHindi ? 'अनुपस्थित दिन' : 'Days Absent'}
-            value={String(famAbsent)}
-            icon={<UserX className="h-[18px] w-[18px]" />}
-            accentColor="rose"
-          />
-          <VFStatCard
-            title={isHindi ? 'अवकाश दिन' : 'Leave Days'}
-            value={String(famLeave)}
-            icon={<FileCheck className="h-[18px] w-[18px]" />}
-            accentColor="indigo"
-          />
         </div>
 
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
-          <VFCard
-            className="lg:col-span-2 flex flex-col min-h-0 rounded-[4px]"
-            bodyClassName="p-3 flex-1 min-h-0 flex flex-col overflow-hidden"
-            title={isHindi ? 'दैनिक उपस्थिति लॉग' : 'Daily Attendance Log'}
-          >
-            {familyRecords.isPending ? (
-              <VFLoadingTable rows={5} cols={4} />
-            ) : familyRecords.isError ? (
-              <div role="alert" className="p-3 rounded-[4px] border border-destructive/30 bg-rose-50 text-xs text-rose-800">
-                {isHindi ? 'उपस्थिति लॉग लोड नहीं हो सका।' : 'Could not load attendance records.'}
-              </div>
-            ) : familyAttendanceLogs.length === 0 ? (
-              <VFEmptyState
-                compact
-                title={t('attendance.noRecords')}
-                description={isHindi ? 'अभी कोई उपस्थिति रिकॉर्ड दर्ज नहीं है।' : 'No attendance records recorded yet.'}
-              />
-            ) : (
-              <VFTable className="flex-1" containerClassName="border-0 rounded-none shadow-none" maxHeight="100%">
-                <VFTableHead>
-                  <VFTableRow>
-                    <VFTableHeaderCell>{isHindi ? 'तारीख' : 'Date'}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{isHindi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{isHindi ? 'आगमन समय' : 'Check-in'}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{isHindi ? 'टिप्पणी' : 'Remarks'}</VFTableHeaderCell>
-                  </VFTableRow>
-                </VFTableHead>
-                <VFTableBody>
-                  {familyAttendanceLogs.map((rec, idx) => (
-                    <VFTableRow key={rec.id ?? `${rec.attendance_date}-${idx}`}>
-                      <VFTableCell className="font-mono text-xs">{rec.attendance_date}</VFTableCell>
-                      <VFTableCell className="text-xs">{rec.class_section_label || '—'}</VFTableCell>
-                      <VFTableCell>
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pb-2">
+          {familySubTab === 'calendar' ? (
+            <FamilyAttendanceCalendar
+              queryScope={`${key.join(':')}:${activeFamilyChild?.admission_number ?? ''}`}
+              logs={familyAttendanceLogs}
+              isLoading={familyRecords.isPending}
+              isError={familyRecords.isError}
+              isHindi={isHindi}
+              statusLabel={(s) => statusLabel(s as Parameters<typeof statusLabel>[0])}
+              overallRate={famRate}
+            />
+          ) : (
+            <VFCard
+              className="rounded-[4px]"
+              bodyClassName="p-3"
+              title={isHindi ? 'अवकाश आवेदन' : 'Leave Applications'}
+              description={isHindi ? 'आपके द्वारा जमा किए गए सभी अवकाश आवेदन और उनकी स्थिति।' : 'All submitted leave applications and approval status.'}
+            >
+              {familyLeaves.length === 0 ? (
+                <VFEmptyState
+                  compact
+                  title={isHindi ? 'कोई अवकाश आवेदन नहीं' : 'No leave applications yet'}
+                  description={isHindi ? 'जमा किए गए अवकाश आवेदन यहाँ दिखाई देंगे।' : 'Submitted leave applications will appear here.'}
+                />
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {familyLeaves.map((leave) => (
+                    <div key={leave.id} className="rounded-[4px] border border-border bg-white p-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-foreground">{leave.leave_type}</span>
                         <VFBadge
                           variant={
-                            rec.status === 'present'
+                            leave.status === 'Approved'
                               ? 'success'
-                              : rec.status === 'absent'
+                              : leave.status === 'Rejected'
                               ? 'danger'
-                              : rec.status === 'late' || rec.status === 'half_day'
-                              ? 'warning'
-                              : 'outline'
+                              : 'warning'
                           }
-                          className={cn(
-                            'rounded-[4px] text-[11px]',
-                            rec.status === 'medical_leave' && 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                          )}
+                          className="rounded-[4px] text-[11px]"
                         >
-                          {statusLabel(rec.status)}
+                          {isHindi
+                            ? { Approved: 'स्वीकृत', Rejected: 'अस्वीकृत', Pending: 'लंबित' }[leave.status]
+                            : leave.status}
                         </VFBadge>
-                      </VFTableCell>
-                      <VFTableCell className="font-mono text-xs text-muted-foreground">
-                        {rec.check_in_time || '—'}
-                      </VFTableCell>
-                      <VFTableCell className="text-xs text-muted-foreground">{rec.remarks || '—'}</VFTableCell>
-                    </VFTableRow>
+                      </div>
+                      <p className="text-[11px] font-mono text-muted-foreground">
+                        {leave.from_date} – {leave.to_date}
+                      </p>
+                      <p className="text-xs text-slate-700 break-words">{leave.reason}</p>
+                      {leave.decision_remarks && (
+                        <p className="text-[11px] text-muted-foreground bg-slate-50 border border-border rounded-[4px] px-2 py-1">
+                          {leave.decision_remarks}
+                        </p>
+                      )}
+                    </div>
                   ))}
-                </VFTableBody>
-              </VFTable>
-            )}
-          </VFCard>
-
-          <VFCard
-            className="flex flex-col min-h-0 rounded-[4px]"
-            bodyClassName="p-3 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5"
-            title={isHindi ? 'अवकाश पर्चियाँ' : 'Leave Slips'}
-          >
-            {familyLeaves.length === 0 ? (
-              <VFEmptyState
-                compact
-                title={isHindi ? 'कोई अवकाश पर्ची नहीं' : 'No leave slips'}
-                description={isHindi ? 'अभी कोई अवकाश आवेदन नहीं है।' : 'No leave applications submitted.'}
-              />
-            ) : (
-              familyLeaves.map((leave) => (
-                <div key={leave.id} className="rounded-[4px] border border-border bg-white p-3 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-foreground">{leave.leave_type}</span>
-                    <VFBadge
-                      variant={
-                        leave.status === 'Approved'
-                          ? 'success'
-                          : leave.status === 'Rejected'
-                          ? 'danger'
-                          : 'warning'
-                      }
-                      className="rounded-[4px] text-[11px]"
-                    >
-                      {isHindi
-                        ? { Approved: 'स्वीकृत', Rejected: 'अस्वीकृत', Pending: 'लंबित' }[leave.status]
-                        : leave.status}
-                    </VFBadge>
-                  </div>
-                  <p className="text-[11px] font-mono text-muted-foreground">
-                    {leave.from_date} – {leave.to_date}
-                  </p>
-                  <p className="text-xs text-slate-700 break-words">{leave.reason}</p>
-                  {leave.decision_remarks && (
-                    <p className="text-[11px] text-muted-foreground bg-slate-50 border border-border rounded-[4px] px-2 py-1">
-                      {leave.decision_remarks}
-                    </p>
-                  )}
                 </div>
-              ))
-            )}
-          </VFCard>
+              )}
+            </VFCard>
+          )}
         </div>
       </VFPageContainer>
     );
@@ -1024,29 +893,14 @@ function AttendancePage() {
       header: isHindi ? 'स्टूडेंट का नाम' : 'Student Name',
       accessorKey: 'name',
       cell: (r: StudentAttendanceRecord) => (
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => openStudentDrawer(r)}
-              className="text-left text-xs font-semibold text-slate-900 hover:underline cursor-pointer max-w-[200px] truncate block rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
-              title={r.name}
-            >
-              {r.name}
-            </button>
-          </div>
-          {r.correctionCount > 0 && (
-            <span
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700"
-              title={r.latestCorrectionReason}
-            >
-              <History className="h-2.5 w-2.5" />
-              {isHindi
-                ? `${r.correctionCount} सुधार`
-                : `${r.correctionCount} correction${r.correctionCount > 1 ? 's' : ''}`}
-            </span>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => openStudentDrawer(r)}
+          className="text-left text-xs font-semibold text-slate-900 hover:underline cursor-pointer max-w-[220px] truncate block rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+          title={r.name}
+        >
+          {r.name}
+        </button>
       ),
     },
     {
@@ -1058,11 +912,19 @@ function AttendancePage() {
       ),
     },
     {
-      header: isHindi ? 'क्लास / सेक्शन' : 'Class / Section',
+      header: isHindi ? 'कक्षा' : 'Class',
       accessorKey: 'class',
       align: 'center',
       cell: (r: StudentAttendanceRecord) => (
-        <span className="text-xs font-medium text-slate-800">{r.class}</span>
+        <span className="text-xs font-medium text-slate-800">{splitClassSection(r.class).className}</span>
+      ),
+    },
+    {
+      header: isHindi ? 'सेक्शन' : 'Section',
+      accessorKey: 'section',
+      align: 'center',
+      cell: (r: StudentAttendanceRecord) => (
+        <span className="text-xs text-slate-700">{splitClassSection(r.class).section}</span>
       ),
     },
     {
@@ -1172,8 +1034,7 @@ function AttendancePage() {
     },
   ];
 
-  const absenceReport = staffAbsences.data?.data ?? staffAbsences.data;
-  const studentLeavesList = (roster.data?.active_leaves ?? []).map((lv) => ({
+  const studentLeavesList = (roster.data?.all_leaves ?? roster.data?.active_leaves ?? []).map((lv) => ({
     ...lv,
     days_count: lv.days_count,
   }));
@@ -1216,20 +1077,39 @@ function AttendancePage() {
     }
   };
 
-  if (activeView === 'staff-leave') {
-    return <LeavePage />;
-  }
-
   return (
     <VFPageContainer className="overflow-hidden">
-      {activeView === 'overview' ? (
+      {isAdminOrExec && (
+        <div className="shrink-0 flex items-center justify-end gap-2 pb-1">
+          <VFButton
+            size="sm"
+            variant={isStaffPunchView ? 'primary' : 'outline'}
+            className="h-8"
+            onClick={() =>
+              navigate({
+                to: '/attendance',
+                search: (isStaffPunchView ? { view: 'overview' } : { view: 'staff-punch' }) as never,
+              })
+            }
+          >
+            {isStaffPunchView
+              ? isHindi
+                ? 'छात्र उपस्थिति पर लौटें'
+                : 'Back to Student Attendance'
+              : isHindi
+              ? 'स्टाफ उपस्थिति व पंच लॉग'
+              : 'Staff Attendance & Punch Log'}
+          </VFButton>
+        </div>
+      )}
+      {isStaffPunchView ? (
+        <StaffAttendancePunchView />
+      ) : activeView === 'overview' ? (
         <AttendanceOverviewView
           attendanceRate={`${attendanceRate}%`}
           presentCount={presentCount}
           absentCount={absentCount}
           leaveCount={onLeaveCount}
-          staffTotal={absenceReport?.summary.total_staff ?? 0}
-          pendingStaffLeaves={absenceReport?.summary.pending_count ?? 0}
           recentStudents={studentRoster.map((s) => ({
             id: s.id,
             name: s.name,
@@ -1240,8 +1120,6 @@ function AttendancePage() {
           onNavigateView={handleSetActiveView}
           isAdminOrExec={isAdminOrExec}
         />
-      ) : activeView === 'staff' && isAdminOrExec ? (
-        <StaffAttendanceView />
       ) : activeView === 'student-leave' ? (
         <StudentLeaveView
           leaves={studentLeavesList}
@@ -1265,77 +1143,52 @@ function AttendancePage() {
         />
       ) : (
       <>
-      {mainTab === 'staffAbsences' && isAdminOrExec ? (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+      {activeView === 'reports' && isAdminOrExec ? (
+        <div className="flex-1 min-h-0 flex flex-col gap-3.5 overflow-hidden">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 shrink-0">
             <VFStatCard
-              title={isHindi ? 'कुल स्वीकृत अवकाश दिन' : 'Total Leave Days'}
-              value={String(absenceReport?.summary.total_leave_days ?? 0)}
-              icon={<CalendarOff className="h-[18px] w-[18px]" />}
-              accentColor="indigo"
+              title={isHindi ? 'उपस्थिति दर' : 'Attendance Rate'}
+              value={`${attendanceRate}%`}
+              icon={<UserCheck className="h-[18px] w-[18px]" />}
+              accentColor="blue"
             />
             <VFStatCard
-              title={isHindi ? 'स्वीकृत आवेदन' : 'Approved Requests'}
-              value={String(absenceReport?.summary.approved_count ?? 0)}
+              title={t('attendance.present')}
+              value={String(presentCount)}
               icon={<Check className="h-[18px] w-[18px]" />}
               accentColor="emerald"
             />
             <VFStatCard
-              title={isHindi ? 'लंबित आवेदन' : 'Pending Requests'}
-              value={String(absenceReport?.summary.pending_count ?? 0)}
-              icon={<Clock className="h-[18px] w-[18px]" />}
-              accentColor="amber"
-            />
-            <VFStatCard
-              title={isHindi ? 'आज अवकाश पर' : 'On Leave Today'}
-              value={String(absenceReport?.summary.on_leave_today ?? 0)}
+              title={t('attendance.absent')}
+              value={String(absentCount)}
               icon={<UserX className="h-[18px] w-[18px]" />}
               accentColor="rose"
+            />
+            <VFStatCard
+              title={isHindi ? 'अवकाश पर' : 'On Leave'}
+              value={String(onLeaveCount)}
+              icon={<CalendarOff className="h-[18px] w-[18px]" />}
+              accentColor="indigo"
             />
           </div>
 
           <VFPageToolbar>
-            <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
-              <div className="w-[144px] shrink-0">
+            <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
+              <div className="w-[152px] shrink-0">
                 <VFDatePicker
                   size="sm"
-                  placeholder={isHindi ? 'आरंभ तिथि' : 'Start date'}
-                  value={absenceStart}
-                  onChange={(e) => setAbsenceStart(e.target.value)}
+                  value={selectedDate}
+                  onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
                 />
               </div>
-              <div className="w-[144px] shrink-0">
-                <VFDatePicker
-                  size="sm"
-                  placeholder={isHindi ? 'अंत तिथि' : 'End date'}
-                  value={absenceEnd}
-                  onChange={(e) => setAbsenceEnd(e.target.value)}
-                />
-              </div>
-              <div className="w-40 shrink-0">
+              <div className="w-44 shrink-0">
                 <VFSelect
                   size="sm"
-                  value={absenceDept}
-                  placeholder={isHindi ? 'सभी विभाग' : 'All Departments'}
-                  options={[
-                    { value: '', label: isHindi ? 'सभी विभाग' : 'All Departments' },
-                    ...(absenceReport?.departments ?? []).map((dept) => ({ value: dept, label: dept })),
-                  ]}
-                  onChange={(e) => setAbsenceDept(String(e.target.value))}
-                />
-              </div>
-              <div className="w-36 shrink-0">
-                <VFSelect
-                  size="sm"
-                  value={absenceStatus}
-                  placeholder={isHindi ? 'सभी स्थिति' : 'All Statuses'}
-                  options={[
-                    { value: '', label: isHindi ? 'सभी स्थिति' : 'All Statuses' },
-                    { value: 'approved', label: isHindi ? 'स्वीकृत' : 'Approved' },
-                    { value: 'pending', label: isHindi ? 'लंबित' : 'Pending' },
-                    { value: 'rejected', label: isHindi ? 'अस्वीकृत' : 'Rejected' },
-                  ]}
-                  onChange={(e) => setAbsenceStatus(String(e.target.value))}
+                  value={selectedClass}
+                  placeholder={isHindi ? 'कक्षा चुनें' : 'Select class'}
+                  disabled={!roster.data?.classes.length}
+                  options={(roster.data?.classes ?? []).map((label) => ({ value: label, label }))}
+                  onChange={(e) => setClassFilter(String(e.target.value))}
                 />
               </div>
             </div>
@@ -1346,7 +1199,7 @@ function AttendancePage() {
               className="h-8 rounded-[4px]"
               isLoading={isExportingCsv}
               leftIcon={<Download className="h-3.5 w-3.5" />}
-              onClick={() => void handleExportStaffAbsenceCsv()}
+              onClick={handleExportStudentReportCsv}
             >
               {isHindi ? 'CSV डाउनलोड' : 'Export CSV'}
             </VFButton>
@@ -1356,129 +1209,55 @@ function AttendancePage() {
             className="flex-1 min-h-0 flex flex-col rounded-[4px]"
             bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
           >
-            {staffAbsences.isPending ? (
-              <VFLoadingTable rows={5} cols={6} />
-            ) : staffAbsences.isError ? (
-              <div role="alert" className="p-3 rounded-[4px] border border-destructive/30 bg-rose-50 text-xs text-rose-800">
-                {isHindi ? 'स्टाफ अनुपस्थिति रिपोर्ट लोड नहीं हो सकी।' : 'Could not load staff absence report.'}
-              </div>
-            ) : (absenceReport?.staff_summary.length ?? 0) === 0 ? (
+            {isLoadingRoster ? (
+              <VFLoadingTable rows={6} cols={5} />
+            ) : studentRoster.length === 0 ? (
               <VFEmptyState
                 compact
-                title={isHindi ? 'कोई डेटा उपलब्ध नहीं' : 'No absence records'}
-                description={isHindi ? 'चुने गए फ़िल्टर के लिए कोई स्टाफ रिकॉर्ड नहीं मिला।' : 'No staff absence records matched the selected filters.'}
+                title={t('attendance.noRecords')}
+                description={isHindi ? 'चुनी गई कक्षा या तिथि के लिए कोई उपस्थिति रिकॉर्ड नहीं मिला।' : 'No student attendance records found for the selected class and date.'}
               />
             ) : (
               <VFTable className="flex-1" containerClassName="border-0 rounded-none shadow-none" maxHeight="100%">
                 <VFTableHead>
                   <VFTableRow>
-                    <VFTableHeaderCell>{isHindi ? 'कोड' : 'Emp Code'}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{isHindi ? 'स्टाफ नाम' : 'Staff Name'}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{isHindi ? 'विभाग' : 'Department'}</VFTableHeaderCell>
-                    <VFTableHeaderCell align="center">{isHindi ? 'अवकाश दिन' : 'Leave Days'}</VFTableHeaderCell>
-                    <VFTableHeaderCell align="center">{isHindi ? 'स्वीकृत' : 'Approved'}</VFTableHeaderCell>
-                    <VFTableHeaderCell align="center">{isHindi ? 'लंबित' : 'Pending'}</VFTableHeaderCell>
-                    <VFTableHeaderCell align="center">{isHindi ? 'अस्वीकृत' : 'Rejected'}</VFTableHeaderCell>
-                    <VFTableHeaderCell align="center">{t('col.action')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{isHindi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{isHindi ? 'प्रवेश संख्या' : 'Admission No'}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{isHindi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+                    <VFTableHeaderCell align="center">{isHindi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                    <VFTableHeaderCell align="center">{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{isHindi ? 'आगमन समय' : 'Check-in'}</VFTableHeaderCell>
                   </VFTableRow>
                 </VFTableHead>
                 <VFTableBody>
-                  {(absenceReport?.staff_summary ?? []).map((row) => (
-                    <VFTableRow key={row.staff_id ?? row.employee_code}>
-                      <VFTableCell className="font-mono text-xs">{row.employee_code}</VFTableCell>
-                      <VFTableCell>
-                        <div className="text-xs font-semibold text-foreground">{row.staff_name}</div>
-                        <div className="text-[11px] text-muted-foreground">{row.designation_title}</div>
-                      </VFTableCell>
-                      <VFTableCell className="text-xs">{row.department_name}</VFTableCell>
-                      <VFTableCell align="center" className="font-mono font-bold text-xs">
-                        {row.total_leave_days}
-                      </VFTableCell>
+                  {studentRoster.map((row) => (
+                    <VFTableRow key={row.id}>
+                      <VFTableCell className="font-mono text-xs">{row.rollNo}</VFTableCell>
+                      <VFTableCell className="font-mono text-xs text-muted-foreground">{row.admNo}</VFTableCell>
+                      <VFTableCell className="text-xs font-semibold text-foreground">{row.name}</VFTableCell>
+                      <VFTableCell align="center" className="text-xs">{row.class}</VFTableCell>
                       <VFTableCell align="center">
-                        <VFBadge variant="success" className="rounded-[4px] text-[11px] font-mono">
-                          {row.approved_count}
-                        </VFBadge>
-                      </VFTableCell>
-                      <VFTableCell align="center">
-                        <VFBadge variant="warning" className="rounded-[4px] text-[11px] font-mono">
-                          {row.pending_count}
-                        </VFBadge>
-                      </VFTableCell>
-                      <VFTableCell align="center">
-                        <VFBadge variant="danger" className="rounded-[4px] text-[11px] font-mono">
-                          {row.rejected_count}
-                        </VFBadge>
-                      </VFTableCell>
-                      <VFTableCell align="center">
-                        <VFButton
-                          type="button"
-                          size="icon"
-                          variant="outline"
-                          className="h-7 w-7 rounded-[4px]"
-                          aria-label={isHindi ? `${row.staff_name} का विवरण देखें` : `View leave details for ${row.staff_name}`}
-                          onClick={() => setSelectedStaffForDetail(row)}
+                        <VFBadge
+                          variant={
+                            row.status === 'Present'
+                              ? 'success'
+                              : row.status === 'Absent'
+                              ? 'danger'
+                              : row.status === 'Leave'
+                              ? 'warning'
+                              : 'outline'
+                          }
                         >
-                          <Eye className="h-3.5 w-3.5" />
-                        </VFButton>
+                          {statusLabel(row.status)}
+                        </VFBadge>
                       </VFTableCell>
+                      <VFTableCell className="font-mono text-xs text-muted-foreground">{row.punchTime || '—'}</VFTableCell>
                     </VFTableRow>
                   ))}
                 </VFTableBody>
               </VFTable>
             )}
           </VFCard>
-
-          <VFDrawer
-            isOpen={Boolean(selectedStaffForDetail)}
-            onClose={() => setSelectedStaffForDetail(null)}
-            title={selectedStaffForDetail?.staff_name ?? ''}
-            description={
-              selectedStaffForDetail
-                ? `${selectedStaffForDetail.employee_code} · ${selectedStaffForDetail.department_name}`
-                : ''
-            }
-            className="max-w-lg"
-            bodyClassName="p-4 space-y-2.5"
-          >
-            {selectedStaffForDetail?.leaves.length === 0 ? (
-              <VFEmptyState
-                compact
-                title={isHindi ? 'कोई अवकाश नहीं' : 'No leave records'}
-                description={isHindi ? 'इस अवधि में कोई अवकाश दर्ज नहीं है।' : 'No leaves in this period.'}
-              />
-            ) : (
-              selectedStaffForDetail?.leaves.map((lv) => (
-                <div key={lv.id} className="rounded-[4px] border border-border bg-card p-3 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold">{lv.leave_type}</span>
-                    <VFBadge
-                      variant={
-                        lv.status === 'approved'
-                          ? 'success'
-                          : lv.status === 'rejected'
-                          ? 'danger'
-                          : 'warning'
-                      }
-                      className="rounded-[4px] text-[11px]"
-                    >
-                      {isHindi
-                        ? { approved: 'स्वीकृत', rejected: 'अस्वीकृत', pending: 'लंबित' }[lv.status]
-                        : lv.status}
-                    </VFBadge>
-                  </div>
-                  <p className="text-[11px] font-mono text-muted-foreground">
-                    {lv.from_date} – {lv.to_date} ({lv.days_count} {isHindi ? 'दिन' : 'days'})
-                  </p>
-                  <p className="text-xs text-foreground">{lv.reason}</p>
-                  {lv.remarks && (
-                    <p className="text-[11px] text-muted-foreground bg-slate-50 border border-border rounded-[4px] px-2 py-1">
-                      {lv.remarks}
-                    </p>
-                  )}
-                </div>
-              ))
-            )}
-          </VFDrawer>
         </div>
       ) : (
         <>
@@ -1529,7 +1308,6 @@ function AttendancePage() {
                     unsavedGuard.confirmAction(() => {
                       setSelectedDate(nextDate);
                       setDraftMarks({});
-                      setStatusBanner(null);
                       setIsDrawerOpen(false);
                       setSelectedStudentIndex(null);
                     });
@@ -1553,7 +1331,6 @@ function AttendancePage() {
                     unsavedGuard.confirmAction(() => {
                       setClassFilter(nextClass);
                       setDraftMarks({});
-                      setStatusBanner(null);
                       setIsDrawerOpen(false);
                       setSelectedStudentIndex(null);
                     });
@@ -1592,12 +1369,12 @@ function AttendancePage() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-8 rounded-[4px]"
+                  className="h-8 rounded-[4px] border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
                   disabled={isSavingBulk}
-                  onClick={() => setDraftMarks({})}
-                  leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                  onClick={() => setIsDraftDrawerOpen(true)}
+                  leftIcon={<Clock className="h-3.5 w-3.5 text-amber-700" />}
                 >
-                  {isHindi ? 'ड्राफ़्ट रद्द करें' : 'Discard Draft'}
+                  {isHindi ? `${dirtyCount} ड्राफ़्ट` : `${dirtyCount} Draft`}
                 </VFButton>
               )}
               <VFButton
@@ -1623,64 +1400,87 @@ function AttendancePage() {
               >
                 {isHindi ? 'उपस्थिति सबमिट करें' : 'Submit Attendance'}
                 {dirtyCount > 0 && (
-                  <span className="ml-1 inline-flex items-center justify-center rounded-[3px] bg-white/20 px-1.5 py-0.5 text-[10px] font-mono font-bold leading-none">
+                  <span className="ml-1 inline-flex items-center justify-center rounded-[3px] bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-[1.2]">
                     {dirtyCount}
                   </span>
                 )}
               </VFButton>
+              {submission?.is_submitted && dirtyCount === 0 && (
+                <VFBadge
+                  variant="success"
+                  className="shrink-0 h-8 px-2.5 text-xs font-bold rounded-[4px] gap-1.5"
+                  title={`${submission.submitted_by_name ? `${submission.submitted_by_name} · ` : ''}${
+                    submission.submitted_at
+                      ? new Date(submission.submitted_at).toLocaleString(isHindi ? 'hi-IN' : 'en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })
+                      : ''
+                  } · In-App: ${submission.in_app_sent_count ?? 0} · WhatsApp: ${submission.whatsapp_sent_count ?? 0} · ${isHindi ? 'अवरुद्ध' : 'Blocked'}: ${submission.blocked_count ?? 0}`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  {isHindi ? 'सबमिट' : 'Submitted'}
+                </VFBadge>
+              )}
             </div>
           </VFPageToolbar>
 
-          {/* Draft Unsubmitted Strip */}
-          {dirtyCount > 0 && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-[4px] border border-amber-300 bg-amber-50 text-xs font-medium text-amber-900"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-                <span className="truncate">
-                  {isHindi
-                    ? `${dirtyCount} असबमिट बदलाव ड्राफ़्ट में हैं — सहेजने और अनुपस्थित छात्रों के अभिभावकों को अलर्ट भेजने के लिए "उपस्थिति सबमिट करें" पर क्लिक करें।`
-                    : `${dirtyCount} unsaved change${dirtyCount > 1 ? 's' : ''} in draft — click "Submit Attendance" to confirm and alert parents of absent students.`}
-                </span>
+          <VFDrawer
+            isOpen={isDraftDrawerOpen && dirtyCount > 0}
+            onClose={() => setIsDraftDrawerOpen(false)}
+            title={isHindi ? `असबमिट उपस्थिति ड्राफ़्ट (${dirtyCount})` : `Unsaved Attendance Draft (${dirtyCount})`}
+            description={
+              isHindi
+                ? 'सबमिट करने से पहले ड्राफ़्ट बदलावों की समीक्षा करें।'
+                : 'Review draft marks before submitting attendance and alerting parents.'
+            }
+            bodyClassName="p-3 space-y-2"
+            footerActions={
+              <div className="flex items-center justify-between gap-2 w-full">
+                <VFButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px]"
+                  onClick={() => {
+                    setDraftMarks({});
+                    setIsDraftDrawerOpen(false);
+                  }}
+                >
+                  {isHindi ? 'ड्राफ़्ट रद्द करें' : 'Discard Draft'}
+                </VFButton>
+                <VFButton
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  className="h-8 rounded-[4px]"
+                  onClick={() => {
+                    setIsDraftDrawerOpen(false);
+                    setSubmitCorrectionReason('');
+                    setIsSubmitDialogOpen(true);
+                  }}
+                >
+                  {isHindi ? 'उपस्थिति सबमिट करें' : 'Submit Attendance'}
+                </VFButton>
               </div>
+            }
+          >
+            <div className="divide-y divide-border rounded-[4px] border border-border bg-white">
+              {studentRoster
+                .filter((s) => s.isDraftDirty)
+                .map((s) => (
+                  <div key={s.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-foreground truncate">{s.name}</p>
+                      <p className="text-[11px] font-mono text-muted-foreground">{s.admNo} · {s.class}</p>
+                    </div>
+                    <VFBadge variant="warning" className="shrink-0 rounded-[4px]">
+                      {statusLabel(s.status)}
+                    </VFBadge>
+                  </div>
+                ))}
             </div>
-          )}
-
-          {/* Persistent Submitted Status Strip */}
-          {submission?.is_submitted && dirtyCount === 0 && !statusBanner && (
-            <div
-              role="status"
-              className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-[4px] border border-emerald-300 bg-emerald-50/90 text-xs text-emerald-900 flex-wrap"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                <span className="font-bold">
-                  {isHindi ? 'रजिस्टर सबमिट हो चुका है' : 'Register Submitted'}
-                </span>
-                <span className="text-emerald-800/90 truncate">
-                  {submission.submitted_by_name ? `${submission.submitted_by_name} · ` : ''}
-                  {submission.submitted_at
-                    ? new Date(submission.submitted_at).toLocaleString(isHindi ? 'hi-IN' : 'en-IN', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })
-                    : ''}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-emerald-800 shrink-0">
-                <span>In-App: {submission.in_app_sent_count ?? 0}</span>
-                <span aria-hidden="true">·</span>
-                <span>WhatsApp: {submission.whatsapp_sent_count ?? 0}</span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {isHindi ? 'अवरुद्ध' : 'Blocked'}: {submission.blocked_count ?? 0}
-                </span>
-              </div>
-            </div>
-          )}
+          </VFDrawer>
 
           {roster.isError && (
             <div role="alert" className="flex shrink-0 items-center justify-between gap-2 rounded-[4px] border border-border bg-card p-3 text-sm">
@@ -1691,34 +1491,33 @@ function AttendancePage() {
             </div>
           )}
 
-          {/* Inline Error / Save Status Banner */}
-          {statusBanner && (
+          {/* Absentee Action Strip (visible when class has absent students) */}
+          {absentCount > 0 && dirtyCount === 0 && (
             <div
-              role={statusBanner.type === 'error' ? 'alert' : 'status'}
-              aria-live={statusBanner.type === 'error' ? 'assertive' : 'polite'}
-              className={cn(
-                'shrink-0 flex items-center justify-between gap-3 px-3 py-2 rounded-[4px] border text-xs font-semibold',
-                statusBanner.type === 'error'
-                  ? 'border-destructive/40 bg-rose-50 text-rose-800'
-                  : 'border-emerald-300 bg-emerald-50 text-emerald-800'
-              )}
+              role="status"
+              aria-live="polite"
+              className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-[4px] border border-rose-200 bg-rose-50/70 text-xs font-medium text-rose-900"
             >
               <div className="flex items-center gap-2 min-w-0">
-                {statusBanner.type === 'error' ? (
-                  <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
-                )}
-                <span className="truncate">{statusBanner.message}</span>
+                <Send className="h-3.5 w-3.5 shrink-0 text-rose-700" />
+                <span className="truncate">
+                  {isHindi
+                    ? `${absentCount} छात्र अनुपस्थित चिह्नित हैं — अभिभावकों को सहमति-आधारित In-App व WhatsApp अलर्ट भेजने के लिए तैयार।`
+                    : `${absentCount} student${absentCount > 1 ? 's' : ''} marked absent — ready to send consent-gated In-App & WhatsApp parent alerts.`}
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setStatusBanner(null)}
-                aria-label={isHindi ? 'संदेश बंद करें' : 'Dismiss status message'}
-                className="h-6 w-6 rounded-[4px] flex items-center justify-center hover:bg-black/5 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-7 shrink-0 rounded-[4px] border-rose-300 bg-white text-rose-800 hover:bg-rose-100 text-[11px] font-bold"
+                onClick={() => {
+                  setSubmitCorrectionReason('');
+                  setIsSubmitDialogOpen(true);
+                }}
+                leftIcon={<Send className="h-3 w-3" />}
               >
-                <X className="h-3.5 w-3.5" />
-              </button>
+                {isHindi ? 'अभिभावक अलर्ट' : 'Alert Parents'}
+              </VFButton>
             </div>
           )}
 

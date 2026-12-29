@@ -84,6 +84,8 @@ class GradeClassListCreateView(APIView):
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
+        from django.db import transaction
+
         membership = resolve_user_tenant_context(request, require_school=True)
         branch = getattr(request, "branch", None)
         branch_id = getattr(branch, "id", None)
@@ -95,22 +97,28 @@ class GradeClassListCreateView(APIView):
                 message=f"Class with code '{code}' already exists in this school.",
                 code="DUPLICATE_CLASS_CODE",
             )
-        grade_class = serializer.save(
-            school=request.school,
-            branch=branch,
-            created_by_id=membership.user_id,
-        )
-        for sec_name in request.data.get("section_names", ["A", "B"]):
-            Section.objects.get_or_create(
+        raw_sections = request.data.get("section_names", ["A", "B"])
+        if not isinstance(raw_sections, list):
+            raw_sections = ["A", "B"]
+        section_names = [str(s).strip()[:20] for s in raw_sections if str(s).strip()]
+
+        with transaction.atomic():
+            grade_class = serializer.save(
                 school=request.school,
-                grade_class=grade_class,
-                name=sec_name,
-                defaults={
-                    "code": f"{grade_class.numeric_grade}-{sec_name}",
-                    "branch": branch,
-                    "created_by_id": membership.user_id,
-                },
+                branch=branch,
+                created_by_id=membership.user_id,
             )
+            for sec_name in section_names:
+                Section.objects.get_or_create(
+                    school=request.school,
+                    grade_class=grade_class,
+                    name=sec_name,
+                    defaults={
+                        "code": f"{grade_class.numeric_grade}-{sec_name}",
+                        "branch": branch,
+                        "created_by_id": membership.user_id,
+                    },
+                )
         grade_class = _grade_class_qs(request.school.id, branch_id).get(id=grade_class.id)
         payload = GradeClassSerializer(grade_class).data
         return Response(
@@ -227,7 +235,10 @@ class SectionDetailView(APIView):
             Section.objects.for_school(request.school.id).for_branch(branch_id),
             id=pk,
         )
-        serializer = SectionSerializer(section, data=request.data, partial=True)
+        data = dict(request.data)
+        if data.get("class_teacher_id") == "":
+            data["class_teacher_id"] = None
+        serializer = SectionSerializer(section, data=data, partial=True)
         serializer.fields["grade_class"].queryset = GradeClass.objects.for_school(request.school.id).for_branch(
             branch_id
         )
@@ -308,6 +319,30 @@ class ClassSubjectDetailView(APIView):
     work_division = WorkDivision.ACADEMICS
     serializer_class = ClassSubjectMappingSerializer
     permission_classes = [HasWorkDivisionAccess]
+
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        mapping = get_object_or_404(
+            ClassSubjectMapping.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_related("subject"),
+            id=pk,
+        )
+        allowed_fields = (
+            "teacher_in_charge",
+            "weekly_periods",
+            "theory_marks",
+            "internal_marks",
+            "syllabus_chapters",
+            "status",
+        )
+        data = {k: v for k, v in request.data.items() if k in allowed_fields}
+        serializer = ClassSubjectMappingSerializer(mapping, data=data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        mapping = serializer.save(updated_by_id=membership.user_id)
+        payload = ClassSubjectMappingSerializer(mapping).data
+        return Response({"success": True, "data": payload, "mapping": payload})
 
     def delete(self, request, pk):
         resolve_user_tenant_context(request, require_school=True)

@@ -18,6 +18,7 @@ const BRANCH_STORAGE_KEY = 'vf_active_branch_id';
 const MEMBERSHIP_STORAGE_KEY = 'vf_active_membership_id';
 
 let inMemoryAccessToken: string | null = null;
+let supportSessionActive = false;
 let activeSchoolId: string | null =
   typeof window !== 'undefined' ? window.sessionStorage.getItem(SCHOOL_STORAGE_KEY) : null;
 let activeBranchId: string | null =
@@ -32,6 +33,14 @@ export function setAuthToken(token: string | null): void {
 
 export function getAuthToken(): string | null {
   return inMemoryAccessToken;
+}
+
+export function setSupportSessionActive(active: boolean): void {
+  supportSessionActive = active;
+}
+
+export function isSupportSessionActive(): boolean {
+  return supportSessionActive;
 }
 
 export function setTenantHeaders(schoolId: string | null, branchId: string | null = null, membershipId?: string | null): void {
@@ -54,6 +63,7 @@ export function getTenantHeaders(): { schoolId: string | null; branchId: string 
 
 export function clearSessionTokens(): void {
   inMemoryAccessToken = null;
+  supportSessionActive = false;
   setTenantHeaders(null, null, null);
 }
 
@@ -89,10 +99,23 @@ function normalizeUrl(baseURL: string | undefined, url: string | undefined): str
 
 const refreshRequests = new WeakMap<AxiosInstance, Promise<string | null>>();
 
+function isPublicAuthEndpoint(url: string | undefined): boolean {
+  if (!url) return false;
+  return (
+    url.includes('/auth/token/refresh/') ||
+    url.includes('/auth/login/') ||
+    url.includes('/auth/register/')
+  );
+}
+
 export function refreshAccessToken(client: AxiosInstance): Promise<string | null> {
   const pending = refreshRequests.get(client);
   if (pending) return pending;
-  const request = client.post<{ access_token: string }>('/auth/token/refresh/')
+  const request = client.post<{ access_token: string }>(
+    '/auth/token/refresh/',
+    undefined,
+    { headers: { Authorization: undefined } }
+  )
     .then(({ data }) => {
       inMemoryAccessToken = data.access_token || null;
       return inMemoryAccessToken;
@@ -120,6 +143,13 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
 
   instance.interceptors.request.use((req: InternalAxiosRequestConfig) => {
     req.url = normalizeUrl(req.baseURL ?? config.baseURL, req.url);
+    if (isPublicAuthEndpoint(req.url)) {
+      if (req.headers) {
+        delete req.headers.Authorization;
+        delete (req.headers as Record<string, unknown>).authorization;
+      }
+      return req;
+    }
     if (inMemoryAccessToken && !req.headers.Authorization) {
       req.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
     }
@@ -139,13 +169,26 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
       const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
       const status = error.response?.status ?? 0;
 
-      const isAuthEndpoint =
-        original?.url?.includes('/auth/token/refresh/') ||
-        original?.url?.includes('/auth/login/') ||
-        original?.url?.includes('/auth/register/');
-
-      if (status === 401 && original && !original._retry && !isAuthEndpoint) {
+      if (status === 401 && original && !original._retry && !isPublicAuthEndpoint(original.url)) {
         original._retry = true;
+        if (supportSessionActive) {
+          authFailureHandler?.();
+          return Promise.reject(
+            new ApiError('This support session has ended.', status, {
+              code: 'SUPPORT_SESSION_ENDED',
+              message: 'This support session has ended.',
+            })
+          );
+        }
+        const sentAuth = String(original.headers?.Authorization ?? '');
+        const sentToken = sentAuth.startsWith('Bearer ') ? sentAuth.slice(7) : null;
+
+        // If another concurrent request already rotated to a fresh token, retry immediately.
+        if (inMemoryAccessToken && sentToken && inMemoryAccessToken !== sentToken) {
+          original.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
+          return instance(original);
+        }
+
         try {
           const refreshedToken = await refreshAccessToken(instance);
           if (refreshedToken) {
@@ -155,6 +198,7 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
           authFailureHandler?.();
         } catch {
           inMemoryAccessToken = null;
+          authFailureHandler?.();
         }
       }
 
@@ -178,8 +222,11 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
 
 /// <reference types="vite/client" />
 
+const metaEnv = (import.meta as unknown as { env?: Record<string, string | boolean> }).env;
+
 export const apiClient = createApiClient({
   baseURL:
-    (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL ??
-    (import.meta.env?.DEV ? '/api/v1' : 'http://localhost:8000/api/v1'),
+    (typeof metaEnv?.VITE_API_URL === 'string' && metaEnv.VITE_API_URL.trim()
+      ? metaEnv.VITE_API_URL.trim()
+      : '/api/v1'),
 });

@@ -189,12 +189,97 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
         branch_id=branch.id if branch else None,
     )
     if school:
+        enforce_school_ip_whitelist(
+            school=school, roles=effective, user=user, ip_address=get_client_ip(request)
+        )
         from core.organizations.entitlements import enforce_school_module
 
         enforce_school_module(request, school)
         bind_postgres_rls_school(school.id)
 
     return getattr(request, "membership", None)
+
+
+def enforce_school_ip_whitelist(*, school, roles: set[str], user, ip_address: Optional[str]) -> None:
+    """Enforce SecurityPolicy.ip_whitelist_cidrs when configured (never locks out PLATFORM_ADMIN)."""
+    import ipaddress
+    from core.users.models import UserType
+    from core.permissions.models import SecurityPolicy
+    from core.permissions.services import extract_policy_matrix
+    from platform_services.audit.services import record_audit_event
+
+    if UserType.PLATFORM_ADMIN in roles or UserType.DEMO in roles:
+        return
+    policy = SecurityPolicy.objects.filter(school_id=school.id).first()
+    if not policy:
+        return
+    cidrs, _ = extract_policy_matrix(policy)
+    clean_cidrs = [c.strip() for c in cidrs if isinstance(c, str) and c.strip()]
+    if not clean_cidrs:
+        return
+
+    raw_ip = (ip_address or "").strip()
+    try:
+        client_ip = ipaddress.ip_address(raw_ip)
+    except ValueError:
+        allowed = False
+    else:
+        allowed = False
+        for cidr in clean_cidrs:
+            try:
+                if client_ip in ipaddress.ip_network(cidr, strict=False):
+                    allowed = True
+                    break
+            except ValueError:
+                continue
+
+    if not allowed:
+        record_audit_event(
+            school_id=school.id,
+            actor_user_id=user.id,
+            actor_name=user.full_name,
+            actor_role_label=",".join(sorted(roles)) or "Unknown",
+            category="Security",
+            action="IP_WHITELIST_BLOCKED",
+            target_type="SecurityPolicy",
+            target_id=str(policy.id),
+            ip_address=raw_ip,
+            status="Blocked",
+        )
+        raise TenantAccessDeniedError(
+            message="Access denied: your network IP address is not in this school's allowed list.",
+            code="IP_NOT_ALLOWED",
+        )
+
+
+def _check_role_matrix_override(school_id, roles: set[str], work_division: str, action: str) -> Optional[bool]:
+    """
+    Checks explicit boolean overrides in SecurityPolicy.role_matrix_json.
+    Supports dict shape: {role_key: {work_division: {action: bool} | bool}}.
+    Returns None when no explicit override exists (preserving default RBAC).
+    """
+    from core.permissions.models import SecurityPolicy
+    from core.permissions.services import extract_policy_matrix
+
+    if not school_id:
+        return None
+    policy = SecurityPolicy.objects.filter(school_id=school_id).only("role_matrix_json", "ip_whitelist_cidrs").first()
+    if not policy:
+        return None
+    _, matrix = extract_policy_matrix(policy)
+    if not isinstance(matrix, dict) or not matrix:
+        return None
+
+    for role in roles:
+        role_cfg = matrix.get(role) or matrix.get(role.lower())
+        if not isinstance(role_cfg, dict):
+            continue
+        div_cfg = role_cfg.get(work_division)
+        if isinstance(div_cfg, bool):
+            return div_cfg
+        if isinstance(div_cfg, dict) and action in div_cfg and isinstance(div_cfg[action], bool):
+            return div_cfg[action]
+    return None
 
 
 def evaluate_staff_responsibility(
@@ -231,9 +316,16 @@ def evaluate_staff_responsibility(
             return False
         if work_division == "school_administration" and action != "view":
             return False
+        override = _check_role_matrix_override(membership.school_id, roles, work_division, action)
+        if override is False:
+            return False
         return True
 
     if UserType.TEACHER not in roles:
+        return False
+
+    override = _check_role_matrix_override(membership.school_id, roles, work_division, action)
+    if override is False:
         return False
 
     teacher_membership = membership

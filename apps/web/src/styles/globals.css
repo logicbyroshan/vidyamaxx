@@ -53,7 +53,7 @@
     ─────────────────────────────────────────────────────────────── */
     --ui-font: 'Anek Devanagari', system-ui, -apple-system, sans-serif;
     --ui-font-stretch: 90%;
-    --ui-font-weight: 480;
+    --ui-font-weight: 460;
     --ui-line-height: 1.48;
     --ui-letter-spacing: 0.005em;
 
@@ -103,30 +103,47 @@
   html.lang-hi {
     --ui-font: 'Anek Devanagari', system-ui, -apple-system, sans-serif;
     --ui-font-stretch: 90%;
-    --ui-font-weight: 480;
+    --ui-font-weight: 460;
     --ui-line-height: 1.55;
     --ui-letter-spacing: 0.005em;
   }
 
-  /* Responsive root type scale (+1px base bump, scaled consistently across 1000px – 2560px+) */
-  html {
-    font-size: clamp(17px, 15.5px + 0.16vw, 20.5px);
-  }
+  /* Responsive root type scale stepping +0.5px every 100px of viewport width (1000px – 2600px+) */
+  html { font-size: 14.5px; }
+  @media (min-width: 1100px) { html { font-size: 15px; } }
+  @media (min-width: 1200px) { html { font-size: 15.5px; } }
+  @media (min-width: 1300px) { html { font-size: 16px; } }
+  @media (min-width: 1400px) { html { font-size: 16.5px; } }
+  @media (min-width: 1500px) { html { font-size: 17px; } }
+  @media (min-width: 1600px) { html { font-size: 17.5px; } }
+  @media (min-width: 1700px) { html { font-size: 18px; } }
+  @media (min-width: 1800px) { html { font-size: 18.5px; } }
+  @media (min-width: 1900px) { html { font-size: 19px; } }
+  @media (min-width: 2000px) { html { font-size: 19.5px; } }
+  @media (min-width: 2100px) { html { font-size: 20px; } }
+  @media (min-width: 2200px) { html { font-size: 20.5px; } }
+  @media (min-width: 2300px) { html { font-size: 21px; } }
+  @media (min-width: 2400px) { html { font-size: 21.5px; } }
+  @media (min-width: 2500px) { html { font-size: 22px; } }
+  @media (min-width: 2600px) { html { font-size: 22.5px; } }
 
-  @media (min-width: 1280px) {
-    html { font-size: 17.5px; }
+  /* Ensure fixed-pixel Tailwind text utilities also scale proportionally with root rem on large screens */
+  [class*="text-[10px]"],
+  [class*="text-[10.5px]"] {
+    font-size: 0.6875rem !important;
   }
-  @media (min-width: 1440px) {
-    html { font-size: 18px; }
+  [class*="text-[11px]"] {
+    font-size: 0.75rem !important;
   }
-  @media (min-width: 1680px) {
-    html { font-size: 18.5px; }
+  [class*="text-[12px]"] {
+    font-size: 0.8125rem !important;
   }
-  @media (min-width: 1920px) {
-    html { font-size: 19.5px; }
+  [class*="text-[13px]"],
+  [class*="text-[13.5px]"] {
+    font-size: 0.875rem !important;
   }
-  @media (min-width: 2560px) {
-    html { font-size: 20.5px; }
+  [class*="text-[14px]"] {
+    font-size: 0.9375rem !important;
   }
 
   * {
@@ -194,6 +211,26 @@
   a {
     font-family: inherit;
     font-stretch: inherit;
+  }
+
+  /* Calibrate Tailwind font weights specifically for Anek Devanagari (sturdy variable strokes)
+     so headings, badges, and buttons stay crisp and legible without looking overly thick/heavy. */
+  .font-normal { font-weight: 420 !important; }
+  .font-medium { font-weight: 480 !important; }
+  .font-semibold { font-weight: 520 !important; }
+  .font-bold,
+  strong,
+  b { font-weight: 580 !important; }
+  .font-extrabold { font-weight: 620 !important; }
+  .font-black { font-weight: 640 !important; }
+
+  /* Unify font-mono globally with Anek Devanagari + crisp tabular digits */
+  .font-mono,
+  kbd,
+  samp {
+    font-family: var(--ui-font) !important;
+    font-stretch: var(--ui-font-stretch);
+    font-variant-numeric: tabular-nums;
   }
 
   td, th {
@@ -338,18 +375,18 @@
   animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Minimum readable font-size floor (+1px bump across all micro/caption sizes) */
+/* Balanced minimum readable font-size floor across all screen widths */
 [class~="text-[8px]"],
 [class~="text-[9px]"] {
-  font-size: clamp(12.5px, 0.74rem + 0.04vw, 13.5px);
+  font-size: clamp(11px, 0.7rem, 12px);
 }
 [class~="text-[10px]"],
 [class~="text-[10.5px]"] {
-  font-size: clamp(13px, 0.765rem + 0.04vw, 14px);
+  font-size: clamp(11.5px, 0.73rem, 12.5px);
 }
 [class~="text-[11px]"],
 [class~="text-[11.5px]"] {
-  font-size: clamp(13.5px, 0.795rem + 0.04vw, 14.5px);
+  font-size: clamp(12px, 0.76rem, 13px);
 }
 
 /* Enterprise Accessibility: respect user reduced-motion preferences */

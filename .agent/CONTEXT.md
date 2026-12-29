@@ -17,7 +17,8 @@
   * Typography: **Mukta** (`--ui-font`) covering Latin and Devanagari (`en` / `hi` via `useTranslation`).
 * **Decoupled Standalone Subsystems (`packages/constants/src/subsystems.ts`)**:
   * Registered in `SUBSYSTEMS` with `getSubsystemUrl()` resolving `localhost:8010–8022` in dev and `https://*.vidyafloww.com` in production:
-    * Design Lab (`:8010`), Hostel (`:8011`), Transport (`:8012`), HR & Biometrics (`:8013`), E-Library (`:8014`), E-Class (`:8016`), Parent & Student Portal (`:8017`), Admissions (`:8018`), LMS (`:8019`), Payments (`:8020`), Examinations (`:8021`), Communication (`:8022`).
+    * **Permanently separated standalone projects** (outside `AdarshFlow ERP/apps/web`; never re-embed into ERP): **AdarshFlow HOS** (`:8011`), **AdarshFlow TRN** (`:8012`), **AdarshFlow LIB** (`:8014`).
+    * Additional subsystems: Design Lab (`:8010`), HR & Biometrics (`:8013`), E-Class (`:8016`), Parent & Student Portal (`:8017`), Admissions (`:8018`), LMS (`:8019`), Payments (`:8020`), Examinations (`:8021`), Communication (`:8022`).
 * **Backend API (`apps/backend`)**:
   * Python 3.12+, Django 5.1+, Django REST Framework 3.15+, SimpleJWT, Django Channels 4.1+, Celery 5.4+, `drf-spectacular`.
   * Database: PostgreSQL (`psycopg3`) configured in `base.py` / `production.py`; `development.py` defaults to SQLite (`USE_SQLITE=true`) unless overridden.
@@ -77,17 +78,18 @@ src/
 │   ├── audit.tsx                 # Live audit log viewer + CSV export
 │   ├── complaints.tsx            # Grievance redressal queue
 │   ├── homework.tsx              # Assignment authoring and submission review
-│   ├── license.tsx               # Subscription and billing invoices
-│   ├── login.tsx                 # Login, registration, OTP, and account recovery
+│   ├── license.tsx               # Left long-bar license summary, printable A4 certificate & tabbed invoice history
+│   ├── login.tsx                 # Login, registration, OTP, and account recovery (bottom-right toasts)
+│   ├── modules.tsx               # 3-tab Module Control: ON/OFF switches, add-on pricing store & permissions
 │   ├── operations.tsx            # 8-tab Campus Operations & Welfare Hub
-│   ├── reports.tsx               # Reports catalog & CSV/JSON/HTML export builder
+│   ├── reports.tsx               # Government & Statutory Reports Hub (10 live UDISE+, CBSE, MPBSE packs)
+│   ├── school-profile.tsx        # Standalone school branding, board (CBSE/MPBSE), UDISE+ & school codes
 │   ├── security.tsx              # Role matrix, security policies, scoped staff responsibilities
-│   ├── settings.tsx              # School identity, branding, and branches
+│   ├── settings.tsx              # School governance links and campus branch directory
 │   ├── shortcuts.tsx             # Dashboard quick action configurator
-│   ├── statistics.tsx            # Institutional BI analytics
 │   ├── students.tsx              # Student 360° directory, custom fields, certificates
 │   ├── surveys.tsx               # Institutional surveys & feedback
-│   ├── teachers.tsx              # Faculty roster and profiles
+│   ├── teachers.tsx              # Staff directory, departments, subjects, HR & attendance views
 │   ├── teaching.tsx              # Lesson planner and daily teaching schedule
 │   └── timetable.tsx             # CSS Grid weekly timetable and proxy substitutions
 ├── stores/
@@ -106,16 +108,17 @@ src/
 ## 5. Important Conventions, Design System & UI Tokens
 
 1. **Desktop-Only Viewport Gate**: Minimum width **1000px** via `SmallScreenBlocker` in `AppShell.tsx`.
-2. **Unified Header Metric**: `Header.tsx` and `Sidebar.tsx` header use `h-[72px]`.
+2. **Unified Header Metric & Uniform Control Heights**: `Header.tsx` and `Sidebar.tsx` header use `h-[56px]`, with uniform `h-[32px]` (`h-8`) control boxes across header icons, sidebar items/profile box, buttons, inputs, selects, search bars, and `VFBadge size="md"` toolbar badges. All `<Toaster />` instances (including `/login` and `ToastContainer.tsx`) are locked to `position="bottom-right"`.
 3. **Bilingual Localization (i18n)**: `useTranslation` (`en` / `hi`) with unified **Mukta** font (`--ui-font`).
-4. **Sharp Geometric Border Radius Rule**: Never use `rounded-xl`, `rounded-2xl`, `rounded-3xl`, or bubbly capsules. Standard is `rounded-[4px]` / `rounded-sm` / `rounded-md`, with uniform `border border-border` (no extra colored top borders on cards).
+4. **Sharp Geometric Border Radius & Spacing Rule**: Never use `rounded-xl`, `rounded-2xl`, `rounded-3xl`, bubbly capsules, or top-only orange stripes on cards. Standard is `rounded-[4px]` / `rounded-[2px]`, uniform `p-2` / `gap-2` / `space-y-2` spacing, and clean `border border-border`.
 5. **Component Library First**: Use `@vidyafloww/ui` primitives rather than bespoke duplicates; use `VFDrawer` for forms/details and `VFDialog`/`VFConfirmDialog` only for confirmations/sign-out/destructive actions.
 6. **Zero Secrets & Credentials**: Never commit `.env` files, passwords, keys, or tokens.
 7. **Inner-Scroll Only Workspaces**: Pages lock `VFPageContainer` with `overflow-hidden` and scroll content internally instead of scrolling the full page.
 8. **Role-Scoped Workspaces (`@vidyafloww/constants`)**:
    - **Teacher (`STAFF`)**: Strictly teaching & classroom modules + common self-service (`/`, `/profile` with Staff ID Card & self-scoped My Salary, `/students`, `/attendance`, `/timetable`, `/academics`, `/teaching`, `/homework`, `/examinations`, `/online-exams`, `/communication`, `/leave`, `/tasks`, `/complaints`, `/surveys`, `/reports`).
-   - **Executive (`SCHOOL_EXECUTIVE`)**: Common workspace modules (`/`, `/profile`, `/students`, `/attendance`, `/communication`, `/tasks`, `/complaints`, `/surveys`, `/reports`) + Executive operational modules (`/teachers`, `/admissions`, `/finance`, `/library`, `/transport`, `/hostel`, `/certificates`, `/integrations`, `/purchasing`, `/operations`, `/shortcuts`). Teacher-only classroom tools (`/timetable`, `/academics`, `/teaching`, `/homework`, `/examinations`, `/online-exams`, `/leave`), Principal-only accounting/payroll, and Platform governance are hidden in Executive mode.
+   - **Executive (`SCHOOL_EXECUTIVE`)**: Common workspace modules (`/`, `/profile`, `/students`, `/attendance`, `/communication`, `/tasks`, `/complaints`, `/surveys`, `/reports`) + Executive operational modules (`/teachers`, `/admissions`, `/finance`, `/certificates`, `/integrations`, `/purchasing`, `/operations`, `/shortcuts`). Teacher-only classroom tools (`/timetable`, `/academics`, `/teaching`, `/homework`, `/examinations`, `/online-exams`), Principal-only accounting/payroll, and Platform governance are hidden in Executive mode. Library (`:8014`), Transport (`:8012`), and Hostel (`:8011`) live in their standalone projects (`AdarshFlow LIB`, `AdarshFlow TRN`, `AdarshFlow HOS`).
    - **Principal (`SCHOOL_ADMIN`)**: Full school management & oversight (no Platform governance).
+   - **Unified Communication & Retired Statistics**: `/communication` is the single hub for `Circulars`, `Messages`, `Templates`, `Auto Alerts & Retries`, and `Consent` (`/messages` redirects to `/communication?view=messages`). `/statistics` is retired in favor of per-module Reports. `Staff` and `HR & Attendance` are separated in the Sidebar alongside `Payroll`.
 9. **Mandatory Branching & GitHub CLI PR Workflow**: Never commit/push directly to `main`. Use `feature/*` or `fix/*`, verify, `gh pr create`, and `gh pr merge --merge`.
 
 ---

@@ -149,7 +149,58 @@ def test_otp_registration_password_reset_and_username_lookup(api_client, saas_ec
         format="json",
     )
     assert lookup.status_code == 200
-    assert lookup.json()["matched_user"]["username"] == "owner@vidyafloww.edu.in"
+    assert lookup.json()["matched_user"]["username"] == saas_ecosystem["super_admin"].username
+
+
+@pytest.mark.django_db
+def test_generated_account_identifiers_support_sign_in_without_contact_details(api_client):
+    from secrets import token_urlsafe
+    from core.accounts.models import User
+
+    test_password = token_urlsafe(24)
+    first = User.objects.create_user(full_name="Synthetic Account", password=test_password)
+    second = User.objects.create_user(full_name="Synthetic Account")
+    assert first.email is None and first.phone is None
+    assert first.erp_id.startswith("ERP2026") and len(first.erp_id) == 11
+    assert first.erp_id[-4:].isalnum()
+    assert first.erp_id != second.erp_id
+    assert first.username != second.username
+
+    for identifier in (first.erp_id.lower(), first.username.upper()):
+        response = api_client.post(
+            "/api/v1/auth/login/",
+            {"identifier": identifier, "password": test_password},
+            format="json",
+        )
+        assert response.status_code == 200
+        assert response.json()["user"]["erp_id"] == first.erp_id
+        assert response.json()["user"]["username"] == first.username
+
+
+@pytest.mark.django_db
+def test_login_applies_school_network_policy_before_issuing_session(api_client, saas_ecosystem):
+    from secrets import token_urlsafe
+    from core.permissions.models import SecurityPolicy
+    from core.sessions.models import DeviceSession
+
+    school = saas_ecosystem["school_a"]
+    user = saas_ecosystem["school_admin_a"]
+    test_password = token_urlsafe(24)
+    user.set_password(test_password)
+    user.save(update_fields=["password"])
+    SecurityPolicy.objects.update_or_create(
+        school=school, defaults={"ip_whitelist_cidrs": ["192.0.2.0/24"]}
+    )
+    payload = {"identifier": user.erp_id, "password": test_password}
+
+    denied = api_client.post("/api/v1/auth/login/", payload, format="json", REMOTE_ADDR="198.51.100.1")
+    assert denied.status_code == 403
+    assert denied.json()["code"] == "IP_NOT_ALLOWED"
+    assert not DeviceSession.objects.filter(user=user).exists()
+
+    allowed = api_client.post("/api/v1/auth/login/", payload, format="json", REMOTE_ADDR="192.0.2.1")
+    assert allowed.status_code == 200
+    assert DeviceSession.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db

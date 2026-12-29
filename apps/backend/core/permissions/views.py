@@ -198,9 +198,12 @@ class DelegationTargetsView(APIView):
         allowed_grade_set = set(actor_scope["grade_class_ids"]) if actor_scope is not None else None
         allowed_sec_set = set(actor_scope["section_ids"]) if actor_scope is not None else None
 
+        from django.db.models import Prefetch
+        from modules.academics.models import Section
+
         classes_qs = (
             GradeClass.objects.filter(school=request.school)
-            .prefetch_related("sections")
+            .prefetch_related(Prefetch("sections", queryset=Section.objects.order_by("name")))
             .order_by("display_order", "numeric_grade", "name")
         )
         assignable_classes = []
@@ -208,7 +211,7 @@ class DelegationTargetsView(APIView):
             gid = str(gc.id)
             grade_visible = allowed_grade_set is None or gid in allowed_grade_set
             sections_payload = []
-            for sec in gc.sections.all().order_by("name"):
+            for sec in gc.sections.all():
                 sid = str(sec.id)
                 sec_visible = grade_visible or (allowed_sec_set is not None and sid in allowed_sec_set)
                 if sec_visible:
@@ -282,6 +285,8 @@ class DelegationUpdateView(APIView):
     serializer_class = DelegationUpdateSerializer
 
     def put(self, request, membership_id):
+        from django.db import transaction
+
         actor = resolve_user_tenant_context(request, require_school=True)
         roles = effective_roles(request)
         target = get_object_or_404(Membership, id=membership_id, school=request.school, is_active=True)
@@ -289,39 +294,40 @@ class DelegationUpdateView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        updated_scope = None
-        if any(k in data for k in ("all_classes", "grade_class_ids", "section_ids")):
-            updated_scope = set_delegated_class_scope(
-                school=request.school,
-                actor_membership=actor,
-                target_membership=target,
-                all_classes=bool(data.get("all_classes", False)),
-                grade_class_ids=[str(x) for x in data.get("grade_class_ids", [])],
-                section_ids=[str(x) for x in data.get("section_ids", [])],
-                actor_roles=roles,
-            )
+        with transaction.atomic():
+            updated_scope = None
+            if any(k in data for k in ("all_classes", "grade_class_ids", "section_ids")):
+                updated_scope = set_delegated_class_scope(
+                    school=request.school,
+                    actor_membership=actor,
+                    target_membership=target,
+                    all_classes=bool(data.get("all_classes", False)),
+                    grade_class_ids=[str(x) for x in data.get("grade_class_ids", [])],
+                    section_ids=[str(x) for x in data.get("section_ids", [])],
+                    actor_roles=roles,
+                )
 
-        updated_modules = None
-        if "teacher_modules" in data:
-            updated_modules = set_delegated_teacher_modules(
-                school=request.school,
-                actor_membership=actor,
-                target_membership=target,
-                allowed_modules=data.get("teacher_modules"),
-                actor_roles=roles,
-            )
+            updated_modules = None
+            if "teacher_modules" in data:
+                updated_modules = set_delegated_teacher_modules(
+                    school=request.school,
+                    actor_membership=actor,
+                    target_membership=target,
+                    allowed_modules=data.get("teacher_modules"),
+                    actor_roles=roles,
+                )
 
-        is_exec_result = Membership.objects.filter(
-            user=target.user, school=request.school, user_type=UserType.SCHOOL_EXECUTIVE, is_active=True
-        ).exists()
-        if "also_school_executive" in data:
-            is_exec_result = set_teacher_executive_access(
-                school=request.school,
-                actor_membership=actor,
-                target_membership=target,
-                grant_executive=bool(data["also_school_executive"]),
-                actor_roles=roles,
-            )
+            is_exec_result = Membership.objects.filter(
+                user=target.user, school=request.school, user_type=UserType.SCHOOL_EXECUTIVE, is_active=True
+            ).exists()
+            if "also_school_executive" in data:
+                is_exec_result = set_teacher_executive_access(
+                    school=request.school,
+                    actor_membership=actor,
+                    target_membership=target,
+                    grant_executive=bool(data["also_school_executive"]),
+                    actor_roles=roles,
+                )
 
         return Response(
             {

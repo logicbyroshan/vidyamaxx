@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -38,11 +38,17 @@ import {
   ShieldCheck,
   ArrowLeft,
   ArrowRight,
+  Settings2,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
-import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, SUBSYSTEMS, getEffectiveRoles, getSubsystemUrl } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { AcademicsParityPanel } from '../components/academics/AcademicsParityPanel';
+import {
+  ClassConfigurationsView,
+  SubjectTeacherMatrixView,
+} from '../components/academics/AcademicsConfigAndMatrixPanel';
 
 export const Route = createFileRoute('/academics')({
   component: AcademicsPage,
@@ -159,7 +165,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   const currentTeacherId = currentUser?.id ? String(currentUser.id) : '';
 
   React.useEffect(() => {
-    document.title = (isHindi ? 'अकादमिक्स' : 'Academics') + ' \u2013 VidyaFloww';
+    document.title = (isHindi ? 'अकादमिक्स' : 'Academics') + ' \u2013 AdarshFlow';
   }, [isHindi]);
 
   // Selected Class & Views (starts on Classes directory hub)
@@ -177,6 +183,8 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   const curriculumKey = ['academics-curriculum', scope] as const;
   const curriculum = useQuery({
     queryKey: curriculumKey,
+    enabled: hasAdminOrExecRole || isTeacher,
+    retry: false,
     queryFn: async ({ signal }) => (await apiClient.get<CurriculumSnapshot>(CURRICULUM_URL, { signal })).data,
   });
   const [isCtNotesDrawerOpen, setIsCtNotesDrawerOpen] = React.useState(false);
@@ -310,6 +318,16 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   ]);
 
   // Keep selectedClassId inside classOptions
+  const [directoryTab, setDirectoryTab] = React.useState<
+    'classes' | 'class-configs' | 'subject-matrix' | 'masters' | 'optional'
+  >('classes');
+  const liveStaffQuery = useQuery({
+    queryKey: ['staff', 'all-for-academics'],
+    queryFn: async () =>
+      extractApiList<{ id: string; employee_code: string; full_name: string }>(
+        await apiClient.get(API_ENDPOINTS.STAFF.LIST, { params: { page_size: 100 } }),
+      ),
+  });
   React.useEffect(() => {
     if (classOptions.length === 0) return;
     if (!classOptions.some((o) => o.value === selectedClassId)) {
@@ -590,7 +608,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
       weeklyPeriods: 5,
       theoryMarks: 80,
       internalMarks: 20,
-      teacherInCharge: currentClassProfile.classMentor || 'Dr. Rajesh Sharma',
+      teacherInCharge: currentClassProfile.classMentor || '',
       syllabusChapters: 12,
     });
     setIsSubjectDrawerOpen(true);
@@ -1081,8 +1099,10 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
       cell: (r: ClassSubject) => {
         const bookTitle = r.book?.title || `${r.name} Textbook`;
         return (
-          <Link
-            to="/library"
+          <a
+            href={getSubsystemUrl(SUBSYSTEMS.ELIBRARY, '/')}
+            target="_blank"
+            rel="noreferrer"
             title={`${bookTitle} – ${isHindi ? 'ई-लाइब्रेरी में ओपन करें' : 'Open in E-Library'}`}
             className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-[4px] bg-white hover:bg-slate-100 border border-border/70 hover:border-teal-500/60 text-xs font-semibold text-foreground transition-all cursor-pointer group max-w-sm text-left shadow-2xs"
           >
@@ -1090,7 +1110,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             <span className="text-[10px] px-1.5 py-0.5 rounded-[3px] bg-teal-500/15 text-teal-700 border border-teal-500/30 font-bold shrink-0">
               {isHindi ? 'ई-लाइब्रेरी →' : 'E-Library →'}
             </span>
-          </Link>
+          </a>
         );
       },
     },
@@ -1141,7 +1161,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         );
       },
     },
-    ...(!isTeacher
+    ...(hasAdminOrExecRole
       ? [
           {
             header: isHindi ? 'एक्शंस' : 'Actions',
@@ -1229,40 +1249,75 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         <>
           <VFPageToolbar>
             <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
-              <VFSearchBar
-                size="sm"
-                showShortcut={false}
-                value={classSearch}
-                onSearch={setClassSearch}
-                placeholder={isHindi ? 'कक्षा, सेक्शन या शिक्षक खोजें...' : 'Search classes, sections, or mentors...'}
-                className="max-w-xs"
+              <VFTabs
+                variant="pills"
+                activeTabId={directoryTab}
+                onTabChange={(id) =>
+                  setDirectoryTab(
+                    id as 'classes' | 'class-configs' | 'subject-matrix' | 'masters' | 'optional',
+                  )
+                }
+                items={[
+                  { id: 'classes', label: isHindi ? 'कक्षाएँ' : 'Classes', icon: <BookOpen className="h-3.5 w-3.5" /> },
+                  ...(!isTeacher
+                    ? [
+                        { id: 'class-configs', label: isHindi ? 'कक्षा कॉन्फ़िगरेशन' : 'Class Configurations', icon: <Settings2 className="h-3.5 w-3.5" /> },
+                        { id: 'subject-matrix', label: isHindi ? 'विषय व शिक्षक मैट्रिक्स' : 'Subject & Teacher Matrix', icon: <Users className="h-3.5 w-3.5" /> },
+                        { id: 'masters', label: isHindi ? 'मास्टर्स व रोल नंबर' : 'Masters & Roll Nos', icon: <Grid className="h-3.5 w-3.5" /> },
+                        { id: 'optional', label: isHindi ? 'वैकल्पिक विषय' : 'Optional Subjects', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
+                      ]
+                    : []),
+                ]}
               />
-              {isTeacher && hasCtClasses && hasNonCtClasses && (
-                <VFTabs
-                  variant="pills"
-                  activeTabId={classFilterMode}
-                  onTabChange={(id) => setClassFilterMode(id as 'all' | 'ct')}
-                  items={[
-                    {
-                      id: 'all',
-                      label: isHindi ? 'सभी' : 'All',
-                    },
-                    {
-                      id: 'ct',
-                      label: isHindi ? 'क्लास टीचर' : 'Class Teacher',
-                      icon: <ShieldCheck className="h-3.5 w-3.5" />,
-                    },
-                  ]}
-                />
+              {directoryTab === 'classes' && (
+                <>
+                  <VFSearchBar
+                    size="sm"
+                    showShortcut={false}
+                    value={classSearch}
+                    onSearch={setClassSearch}
+                    placeholder={isHindi ? 'कक्षा, सेक्शन या शिक्षक खोजें...' : 'Search classes, sections, or mentors...'}
+                    className="max-w-xs"
+                  />
+                  {isTeacher && hasCtClasses && hasNonCtClasses && (
+                    <VFTabs
+                      variant="pills"
+                      activeTabId={classFilterMode}
+                      onTabChange={(id) => setClassFilterMode(id as 'all' | 'ct')}
+                      items={[
+                        {
+                          id: 'all',
+                          label: isHindi ? 'सभी' : 'All',
+                        },
+                        {
+                          id: 'ct',
+                          label: isHindi ? 'क्लास टीचर' : 'Class Teacher',
+                          icon: <ShieldCheck className="h-3.5 w-3.5" />,
+                        },
+                      ]}
+                    />
+                  )}
+                </>
               )}
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <VFBadge variant="outline" className="font-mono text-xs h-7 px-2.5 rounded-[4px]">
-                {filteredClassCards.length} {isHindi ? 'कक्षाएँ' : filteredClassCards.length === 1 ? 'Class' : 'Classes'}
-              </VFBadge>
-            </div>
+            {directoryTab === 'classes' && (
+              <div className="flex items-center gap-2 shrink-0">
+                <VFBadge variant="outline" className="font-mono text-xs h-7 px-2.5 rounded-[4px]">
+                  {filteredClassCards.length} {isHindi ? 'कक्षाएँ' : filteredClassCards.length === 1 ? 'Class' : 'Classes'}
+                </VFBadge>
+              </div>
+            )}
           </VFPageToolbar>
 
+          {directoryTab === 'class-configs' && !isTeacher ? (
+            <ClassConfigurationsView />
+          ) : directoryTab === 'subject-matrix' && !isTeacher ? (
+            <SubjectTeacherMatrixView />
+          ) : directoryTab === 'masters' && !isTeacher ? (
+            <AcademicsParityPanel mode="masters" />
+          ) : directoryTab === 'optional' && !isTeacher ? (
+            <AcademicsParityPanel mode="optional" />
+          ) : (
           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
             {isLoadingClasses ? (
               <div className="p-6 text-center text-xs text-muted-foreground">
@@ -1413,6 +1468,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               </div>
             )}
           </div>
+          )}
         </>
       ) : (
         /* ──────────────────────────────────────────────────────────────────────────
@@ -1487,7 +1543,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                   >
                     {isHindi ? 'एक्सपोर्ट' : 'Export'}
                   </VFButton>
-                  {!isTeacher && (
+                  {hasAdminOrExecRole && (
                     <VFButton
                       size="sm"
                       onClick={handleOpenAddSubject}
@@ -1565,7 +1621,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             description={isHindi ? 'पीरियड्स अलॉटमेंट & मेंटर्स' : 'Period allocations & mentors'}
             className="bg-white border-border/80 md:col-span-2 rounded-[4px]"
             actions={
-              !isTeacher ? (
+              hasAdminOrExecRole ? (
                 <VFButton
                   type="button"
                   size="sm"
@@ -1648,7 +1704,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                                   </span>
                                 </div>
                               </div>
-                              {!isTeacher && (
+                              {hasAdminOrExecRole && (
                                 <VFButton
                                   type="button"
                                   size="icon"
@@ -1677,7 +1733,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             description={isHindi ? 'सेशन रोडमैप' : 'Session roadmap'}
             className="bg-white border-border/80 rounded-[4px]"
             actions={
-              !isTeacher ? (
+              hasAdminOrExecRole ? (
                 <VFButton
                   size="sm"
                   onClick={handleOpenAddMilestone}
@@ -1693,7 +1749,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               {classMilestones.length === 0 ? (
                 <div className="p-4 rounded-[4px] bg-slate-100 border border-border/60 text-center space-y-2">
                   <p className="text-muted-foreground">{isHindi ? 'कोई एकेडमिक माइलस्टोन कॉन्फ़िगर नहीं है।' : 'No academic milestones configured.'}</p>
-                  {!isTeacher && (
+                  {hasAdminOrExecRole && (
                     <VFButton size="sm" onClick={handleOpenAddMilestone} className="text-xs rounded-[3px]">
                       {isHindi ? 'पहला माइलस्टोन क्रिएट करें' : 'Create First Milestone'}
                     </VFButton>
@@ -1767,7 +1823,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                     )}
 
                     {/* Card Actions: Edit & Delete (Admin/School only) */}
-                    {!isTeacher && (
+                    {hasAdminOrExecRole && (
                       <div className="flex justify-end gap-1.5 pt-1.5 border-t border-border/50">
                         <VFButton
                           type="button"
@@ -2050,12 +2106,22 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                 ]}
                 className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
               />
-              <VFInput
-                label={isHindi ? 'मेंटर' : 'Mentor'}
-                placeholder="e.g. Dr. Rajesh Sharma"
+              <VFSelect
+                label={isHindi ? 'मेंटर' : 'Teacher In Charge'}
                 value={subjectForm.teacherInCharge}
-                onChange={(e) => setSubjectForm({ ...subjectForm, teacherInCharge: e.target.value })}
-                className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
+                onChange={(e) => setSubjectForm({ ...subjectForm, teacherInCharge: String(e.target.value) })}
+                options={[
+                  { label: isHindi ? 'अनावंटित' : 'Unassigned', value: '' },
+                  ...(liveStaffQuery.data ?? []).map((s) => ({
+                    label: `${s.full_name} (${s.employee_code})`,
+                    value: s.full_name,
+                  })),
+                  ...(subjectForm.teacherInCharge &&
+                  !(liveStaffQuery.data ?? []).some((s) => s.full_name === subjectForm.teacherInCharge)
+                    ? [{ label: subjectForm.teacherInCharge, value: subjectForm.teacherInCharge }]
+                    : []),
+                ]}
+                className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
               />
             </div>
           </div>
@@ -2095,12 +2161,14 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                 <Book className="h-3.5 w-3.5 text-foreground/70" />
                 {isHindi ? 'टेक्स्टबुक्स:' : 'Textbooks:'}
               </span>
-              <Link
-                to="/library"
+              <a
+                href={getSubsystemUrl(SUBSYSTEMS.ELIBRARY, '/')}
+                target="_blank"
+                rel="noreferrer"
                 className="text-foreground hover:underline font-bold flex items-center gap-1 text-[11px]"
               >
                 {isHindi ? 'ई-लाइब्रेरी →' : 'E-Library →'}
-              </Link>
+              </a>
             </div>
           </div>
         </form>
@@ -2145,13 +2213,22 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               {isHindi ? 'मेंटर & रूम' : 'Mentor & Room'}
             </h4>
 
-            <VFInput
-              label={isHindi ? 'क्लास टीचर' : 'Mentor'}
-              required
-              placeholder="e.g. Dr. Rajesh Sharma"
+            <VFSelect
+              label={isHindi ? 'क्लास टीचर' : 'Class Mentor'}
               value={classDetailsForm.classMentor}
-              onChange={(e) => setClassDetailsForm({ ...classDetailsForm, classMentor: e.target.value })}
-              className="bg-slate-100 border-border h-9 text-xs rounded-[4px]"
+              onChange={(e) => setClassDetailsForm({ ...classDetailsForm, classMentor: String(e.target.value) })}
+              options={[
+                { label: isHindi ? 'अनावंटित' : 'Unassigned', value: '' },
+                ...(liveStaffQuery.data ?? []).map((s) => ({
+                  label: `${s.full_name} (${s.employee_code})`,
+                  value: s.full_name,
+                })),
+                ...(classDetailsForm.classMentor &&
+                !(liveStaffQuery.data ?? []).some((s) => s.full_name === classDetailsForm.classMentor)
+                  ? [{ label: classDetailsForm.classMentor, value: classDetailsForm.classMentor }]
+                  : []),
+              ]}
+              className="bg-slate-100 border-border h-9 text-xs rounded-[4px] w-full"
             />
 
             <VFInput

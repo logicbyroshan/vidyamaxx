@@ -17,6 +17,7 @@ from drf_spectacular.views import (
     SpectacularRedocView,
     SpectacularSwaggerView,
 )
+from modules.analytics.views import PortalOverviewView
 
 
 def health_check_view(_request):
@@ -59,6 +60,7 @@ urlpatterns = [
     path("api/v1/audit/", include("platform_services.audit.urls")),
     path("api/v1/storage/", include("platform_services.storage.urls")),
     path("api/v1/notifications/", include("platform_services.notifications.urls")),
+    path("api/v1/support/", include("platform_services.support.urls")),
 
     # ─── API v1 Phase 2: Core Institutional Data ────────────────────────────
     path("api/v1/academics/", include("modules.academics.urls")),
@@ -82,24 +84,27 @@ urlpatterns = [
 
     # ─── API v1 Phase 5: School Operational Domains ─────────────────────────
     path("api/v1/operations/", include("modules.events.urls")),
+    path("api/v1/campus-life/", include("modules.campus_life.urls")),
 
     # ─── API v1 Phase 6: Engagement, Health, Counselling & Support ──────────
     path("api/v1/engagement/", include("modules.discipline.urls")),
 
     # ─── API v1 Phase 7 & 8: Analytics, Reports, Compliance, AI & Subsystems ─
     path("api/v1/analytics/", include("modules.analytics.urls")),
-    path("api/v1/portal/overview/", __import__("modules.analytics.views", fromlist=["PortalOverviewView"]).PortalOverviewView.as_view(), name="portal-overview"),
+    path("api/v1/portal/overview/", PortalOverviewView.as_view(), name="portal-overview"),
 
     # ─── API v1 External Integrations (Payment, Biometrics) ─────────────────
     path("api/v1/integrations/payment/", include("integrations.payment.urls")),
     path("api/v1/integrations/whatsapp/", include("integrations.whatsapp.urls")),
     path("api/v1/integrations/biometric/", include("integrations.biometric.urls")),
-
-    # ─── API Schema & Docs ──────────────────────────────────────────────────
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("api/docs/swagger/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
-    path("api/docs/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
 ]
+
+if settings.DEBUG or getattr(settings, "TESTING", False):
+    urlpatterns += [
+        path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+        path("api/docs/swagger/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+        path("api/docs/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+    ]
 
 if settings.DEBUG:
     try:
