@@ -1271,10 +1271,7 @@ function SchoolDashboard() {
                       {attExceptions.slice(0, 4).map((exception) => (
                         <li
                           key={exception.id}
-                          className={cn(
-                            'flex items-center justify-between gap-3 px-3.5 py-2.5 bg-white hover:bg-slate-50 transition-colors border-l-2',
-                            exception.severity === 'danger' ? 'border-l-rose-500' : 'border-l-amber-500',
-                          )}
+                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-white hover:bg-slate-50 transition-colors"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-xs font-bold text-foreground">{exception.student}</p>
@@ -1310,40 +1307,41 @@ function SchoolDashboard() {
                 </VFCard>
               )}
 
+              {summary.isPending && !data ? (
+                <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
+                  <VFLoadingList rows={3} showIcon showBadge />
+                </VFCard>
+              ) : rows.length > 0 && (
+                <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {rows.map(({ route, label, icon: Icon, value, detail }) => (
+                      <Link
+                        key={route}
+                        to={route}
+                        className="flex items-center gap-3 p-2.5 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
+                      >
+                        <span className="h-8 w-8 rounded-[4px] border border-orange-200 bg-orange-50 text-primary flex items-center justify-center shrink-0">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-bold text-foreground">{label}</p>
+                          {detail && <p className="truncate text-[11px] text-muted-foreground">{detail}</p>}
+                        </div>
+                        <span className="text-sm font-black font-mono tabular-nums text-foreground shrink-0">
+                          {value === undefined ? '—' : typeof value === 'number' ? formatNumber(value) : value}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </VFCard>
+              )}
+
               <QuickActionsCard title={t('dashboard.shortcuts')} shortcuts={shortcutItems} {...access} />
             </>
           )}
         </div>
 
-        <div className="w-full lg:w-[30%] flex-[1] min-w-0 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-          {summary.isPending && !data ? (
-            <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
-              <VFLoadingList rows={4} showIcon showBadge />
-            </VFCard>
-          ) : rows.length > 0 && (
-            <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
-              <div className="space-y-2">
-                {rows.map(({ route, label, icon: Icon, value, detail }) => (
-                  <Link
-                    key={route}
-                    to={route}
-                    className="flex items-center gap-3 p-2.5 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
-                  >
-                    <span className="h-8 w-8 rounded-[4px] border border-orange-200 bg-orange-50 text-primary flex items-center justify-center shrink-0">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-foreground">{label}</p>
-                      {detail && <p className="truncate text-[11px] text-muted-foreground">{detail}</p>}
-                    </div>
-                    <span className="text-sm font-black font-mono tabular-nums text-foreground shrink-0">
-                      {value === undefined ? '—' : typeof value === 'number' ? formatNumber(value) : value}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </VFCard>
-          )}
+        <div className="w-full lg:w-[30%] flex-[1] min-w-0 min-h-0 flex flex-col overflow-hidden">
           <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} className="flex-1 min-h-0" />
         </div>
       </div>

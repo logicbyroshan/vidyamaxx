@@ -48,6 +48,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
       '/admissions',
       '/attendance',
       '/timetable',
+      '/academics',
       '/teaching',
       '/examinations',
       '/teachers',

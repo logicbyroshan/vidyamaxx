@@ -5,7 +5,7 @@ import { cn } from './utils';
 export function VFPage({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("min-h-screen flex flex-col w-full bg-background animate-fade-in", className)}
+      className={cn("min-h-screen flex flex-col w-full bg-background", className)}
       {...props}
     />
   );
@@ -14,7 +14,7 @@ export function VFPage({ className, ...props }: React.HTMLAttributes<HTMLDivElem
 export function VFPageContainer({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("w-full max-w-[2000px] min-w-0 h-full min-h-0 mx-auto flex-1 flex flex-col overflow-y-auto no-scrollbar p-2.5 sm:p-3 bg-background animate-fade-in space-y-2.5", className)}
+      className={cn("w-full max-w-[2000px] min-w-0 h-full min-h-0 mx-auto flex-1 flex flex-col overflow-y-auto no-scrollbar p-2.5 sm:p-3 bg-background space-y-2.5", className)}
       {...props}
     />
   );
