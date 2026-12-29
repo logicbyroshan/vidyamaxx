@@ -115,6 +115,7 @@ function LibraryRegister({
   const activeView: LibraryView = controlledView ?? localView;
   const navigateLibraryView = (view: LibraryView) => {
     setSearch('');
+    setStatusFilter('all');
     if (onNavigateView) onNavigateView(view);
     else setLocalView(view);
   };
@@ -127,6 +128,7 @@ function LibraryRegister({
       ? 'fines'
       : 'search';
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const query = useDebounce(search.trim());
   const [selection, setSelection] = useState<Selection>();
   const [dueDate, setDueDate] = useState('');
@@ -345,6 +347,49 @@ function LibraryRegister({
       <VFBadge variant={badgeVariant}>{statusLabels[row.status ?? ''] ?? '—'}</VFBadge>,
     ];
   };
+  const todayIso = localDate.format(new Date());
+  const rowStatusKey = (row: Row): string => {
+    if (section === 'loans') {
+      if (row.returned_at) return 'returned';
+      return row.due_date && row.due_date < todayIso ? 'overdue' : 'active';
+    }
+    return row.status ?? '';
+  };
+  const filterOptions: Record<Section, Array<[string, string]>> = {
+    search: [],
+    loans: [
+      ['all', tr('All', 'सभी')],
+      ['active', tr('On loan', 'उधार पर')],
+      ['overdue', tr('Overdue', 'वापसी लंबित')],
+      ['returned', tr('Returned', 'वापस')],
+    ],
+    holds: [
+      ['all', tr('All', 'सभी')],
+      ['waiting', tr('Waiting', 'प्रतीक्षा में')],
+      ['ready', tr('Ready', 'तैयार')],
+      ['fulfilled', tr('Issued', 'जारी')],
+      ['cancelled', tr('Cancelled', 'रद्द')],
+    ],
+    fines: [
+      ['all', tr('All', 'सभी')],
+      ['unpaid', tr('Unpaid', 'बकाया')],
+      ['paid', tr('Paid', 'भुगतान हुआ')],
+      ['waived', tr('Waived', 'माफ़')],
+    ],
+  };
+  const visibleRows = (records.data ?? []).filter(
+    (row) => section === 'search' || statusFilter === 'all' || rowStatusKey(row) === statusFilter,
+  );
+  const fineTotals = (records.data ?? []).reduce(
+    (acc, row) => {
+      const amount = Number(row.amount_inr ?? 0) || 0;
+      if (row.status === 'unpaid') acc.unpaid += amount;
+      else if (row.status === 'paid') acc.paid += amount;
+      else if (row.status === 'waived') acc.waived += amount;
+      return acc;
+    },
+    { unpaid: 0, paid: 0, waived: 0 },
+  );
   const selectedRow = selection?.row;
   if (!canView)
     return (
@@ -395,9 +440,29 @@ function LibraryRegister({
                 className="w-60 sm:w-72"
               />
               <VFBadge variant="outline" className="h-8 inline-flex items-center px-2.5 font-mono text-[11px]">
-                {tabs[section]} · {records.data?.length ?? 0}
+                {tabs[section]} · {visibleRows.length}
               </VFBadge>
+              {section === 'fines' && (
+                <VFBadge variant="outline" className="h-8 inline-flex items-center px-2.5 font-mono text-[11px]">
+                  {tr('Unpaid', 'बकाया')} ₹{fineTotals.unpaid.toFixed(2)} · {tr('Paid', 'भुगतान')} ₹{fineTotals.paid.toFixed(2)} · {tr('Waived', 'माफ़')} ₹{fineTotals.waived.toFixed(2)}
+                </VFBadge>
+              )}
             </div>
+            {filterOptions[section].length > 0 && (
+              <div className="flex items-center gap-1" role="group" aria-label={tr('Status filter', 'स्थिति फ़िल्टर')}>
+                {filterOptions[section].map(([value, label]) => (
+                  <VFButton
+                    key={value}
+                    size="sm"
+                    className="h-8"
+                    variant={statusFilter === value ? 'primary' : 'outline'}
+                    onClick={() => setStatusFilter(value)}
+                  >
+                    {label}
+                  </VFButton>
+                ))}
+              </div>
+            )}
             {section === 'search' && canCreate && (
               <VFButton size="sm" className="h-8" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => open('add')}>
                 {actionLabels.add}
@@ -422,7 +487,7 @@ function LibraryRegister({
               rows={5}
               cols={headers[section].length + (showActions ? 1 : 0)}
             />
-          ) : !records.data?.length ? (
+          ) : !visibleRows.length ? (
             <div className="p-8 flex-1 flex items-center justify-center">
               <VFEmptyState
                 compact
@@ -450,7 +515,7 @@ function LibraryRegister({
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
-                {records.data.map((row) => (
+                {visibleRows.map((row) => (
                   <VFTableRow key={row.id}>
                     {cells(row).map((value, index) => (
                       <VFTableCell key={index}>{value}</VFTableCell>

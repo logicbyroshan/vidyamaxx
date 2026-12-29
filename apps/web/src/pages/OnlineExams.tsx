@@ -57,6 +57,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useOptionalViewParam } from '../lib/useOptionalViewParam';
 import { ROLES, getEffectiveRoles, type Role } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
@@ -359,6 +360,8 @@ function OnlineExamsWorkspace({
 
   const isAuthor = effectiveRoles.some((r) => AUTHOR_ROLES.has(r)) || AUTHOR_ROLES.has(role);
   const isStudent = effectiveRoles.includes(ROLES.STUDENT) || role === ROLES.STUDENT;
+  const { view: urlView, setView: pushUrlView } = useOptionalViewParam();
+  const activeView: 'exams' | 'question-bank' = urlView === 'question-bank' ? 'question-bank' : 'exams';
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -491,6 +494,31 @@ function OnlineExamsWorkspace({
             'Online tests and quizzes are available to staff, school administrators, and students.',
             'ऑनलाइन टेस्ट व क्विज़ केवल स्टाफ, स्कूल प्रशासक और विद्यार्थियों के लिए उपलब्ध हैं।',
           )}
+        />
+      </VFPageContainer>
+    );
+  }
+
+  if (isAuthor && activeView === 'question-bank') {
+    return (
+      <VFPageContainer>
+        <QuestionBankPanel
+          scopeKey={scopeKey}
+          tr={tr}
+          onSendToComposer={(items) => {
+            const mapped: AuthorQuestion[] = items.map((item) => ({
+              prompt: item.prompt,
+              choices: [...item.choices],
+              correct: item.correct,
+            }));
+            if (mapped.length === 0) return;
+            setComposerQuestions((prev) => {
+              const kept = prev.filter((q) => q.prompt.trim() !== '');
+              return [...kept, ...mapped];
+            });
+            setShowCreateForm(true);
+            pushUrlView('/online-exams', 'exams');
+          }}
         />
       </VFPageContainer>
     );
