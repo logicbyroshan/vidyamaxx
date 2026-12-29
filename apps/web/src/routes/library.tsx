@@ -10,7 +10,16 @@ function LibraryRoute() {
   const activeView: LibraryView = React.useMemo(() => {
     try {
       const v = new URLSearchParams(location.searchStr || '').get('view') || 'overview';
-      if (v === 'catalog' || v === 'loans' || v === 'holds' || v === 'fines' || v === 'reports') return v;
+      if (
+        v === 'catalog' ||
+        v === 'loans' ||
+        v === 'holds' ||
+        v === 'fines' ||
+        v === 'verification' ||
+        v === 'masters' ||
+        v === 'reports'
+      )
+        return v;
       return 'overview';
     } catch {
       return 'overview';

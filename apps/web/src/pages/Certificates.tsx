@@ -46,6 +46,7 @@ import {
   CertificateDesigner,
   type StudioTemplateRecord,
 } from '../components/certificates/CertificateDesigner';
+import { SuspensionLettersTab } from '../components/certificates/SuspensionLettersTab';
 import {
   type CertificateDesignSchema,
   type CertificatePresetId,
@@ -151,14 +152,14 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
   const schoolName = useGlobalStore((s) => s.schoolProfile?.name) || membership?.school_name || 'AdarshFlow School';
 
   const { view: urlView, setView: pushUrlView } = useOptionalViewParam();
-  const urlTab: 'issued' | 'studio' | 'bulk' =
-    urlView === 'issued' || urlView === 'studio' || urlView === 'bulk' ? urlView : 'issued';
-  const [tab, setTabState] = React.useState<'issued' | 'studio' | 'bulk'>(urlTab);
+  const urlTab: 'issued' | 'suspension' | 'studio' | 'bulk' =
+    urlView === 'issued' || urlView === 'suspension' || urlView === 'studio' || urlView === 'bulk' ? urlView : 'issued';
+  const [tab, setTabState] = React.useState<'issued' | 'suspension' | 'studio' | 'bulk'>(urlTab);
   React.useEffect(() => {
     setTabState(urlTab);
   }, [urlTab]);
   const setTab = React.useCallback(
-    (next: 'issued' | 'studio' | 'bulk') => {
+    (next: 'issued' | 'suspension' | 'studio' | 'bulk') => {
       setTabState(next);
       pushUrlView('/certificates', next);
     },
@@ -527,9 +528,10 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
           <VFTabs
             variant="pills"
             activeTabId={tab}
-            onTabChange={(id) => setTab(id as 'issued' | 'studio' | 'bulk')}
+            onTabChange={(id) => setTab(id as 'issued' | 'suspension' | 'studio' | 'bulk')}
             items={[
               { id: 'issued', label: t('Issued', 'जारी'), icon: <Award className="h-3.5 w-3.5" /> },
+              { id: 'suspension', label: t('Suspension Letters', 'निलंबन पत्र'), icon: <XCircle className="h-3.5 w-3.5" /> },
               { id: 'studio', label: t('Certificate Form', 'प्रमाणपत्र फ़ॉर्म'), icon: <LayoutTemplate className="h-3.5 w-3.5" /> },
               { id: 'bulk', label: t('Bulk Issue', 'थोक जारी'), icon: <Layers className="h-3.5 w-3.5" /> },
             ]}
@@ -681,6 +683,8 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
       )}
 
       {/* TAB 2: DRAG-AND-DROP DESIGN STUDIO */}
+      {tab === 'suspension' && <SuspensionLettersTab />}
+
       {tab === 'studio' && (
         <CertificateDesigner
           schoolName={schoolName}

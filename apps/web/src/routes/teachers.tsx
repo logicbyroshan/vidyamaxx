@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { StaffOverviewView } from '../components/staff/StaffOverviewView';
-import { StaffAttendanceView } from '../components/attendance/AttendanceSubViews';
+import { StaffMastersView } from '../components/staff/StaffMastersView';
+import { StaffAttendancePunchView } from '../components/staff/StaffAttendancePunchView';
 import LeavePage from '../pages/Leave';
 import {
   StaffReportsView,
@@ -567,13 +568,38 @@ function StaffPage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
+      <div className="shrink-0 pb-2">
+        <VFTabs
+          variant="pills"
+          activeTabId={activeStaffView}
+          onTabChange={(id) =>
+            navigate({
+              to: '/teachers',
+              search: id === 'directory' ? {} : ({ view: id } as never),
+            })
+          }
+          items={[
+            { id: 'overview', label: isHindi ? 'सारांश' : 'Overview' },
+            { id: 'directory', label: isHindi ? 'स्टाफ निर्देशिका' : 'Staff Directory' },
+            { id: 'masters', label: isHindi ? 'HR मास्टर व जियोफेंस' : 'HR Masters & Geofence' },
+            { id: 'bulk-updates', label: isHindi ? 'बल्क अपडेट' : 'Bulk Updates' },
+            { id: 'attendance', label: isHindi ? 'उपस्थिति व पंच' : 'Attendance & Punch' },
+            { id: 'reports', label: isHindi ? 'रिपोर्ट' : 'Reports' },
+            { id: 'roles', label: isHindi ? 'रोल एक्सेस' : 'Role Access' },
+          ]}
+        />
+      </div>
       {activeStaffView === 'overview' ? (
         <StaffOverviewView
           staff={staffList}
           onOpenDirectory={() => navigate({ to: '/teachers' })}
         />
+      ) : activeStaffView === 'masters' ? (
+        <StaffMastersView staff={staffList} initialTab="leave-types" onStaffUpdated={loadStaff} />
+      ) : activeStaffView === 'bulk-updates' ? (
+        <StaffMastersView staff={staffList} initialTab="bulk-updates" onStaffUpdated={loadStaff} />
       ) : activeStaffView === 'attendance' ? (
-        <StaffAttendanceView />
+        <StaffAttendancePunchView staff={staffList} />
       ) : activeStaffView === 'reports' ? (
         <StaffReportsView staff={staffList} />
       ) : activeStaffView === 'roles' ? (

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiClient } from '@vidyafloww/api';
 import { ROLES } from '@vidyafloww/constants';
 import {
@@ -7,11 +7,13 @@ import {
   VFButton,
   VFCard,
   VFCardContent,
+  VFCheckbox,
   VFDrawer,
   VFInput,
   VFPageContainer,
   VFPageToolbar,
   VFSearchBar,
+  VFSelect,
   VFTextarea,
 } from '@vidyafloww/ui';
 import {
@@ -412,11 +414,82 @@ export default function Integrations() {
   const isPlatformAdmin = effectiveRoles.some(
     (r) => r === ROLES.PLATFORM_ADMIN || r === ROLES.PLATFORM_EXECUTIVE,
   );
+  const canManageOpenAI = effectiveRoles.some(
+    (r) =>
+      r === ROLES.SCHOOL_ADMIN ||
+      r === ROLES.PLATFORM_ADMIN ||
+      r === ROLES.PLATFORM_EXECUTIVE,
+  );
   const schoolId = membership?.school_id || currentUser?.active_school_id || '';
+  const queryClient = useQueryClient();
 
   const [category, setCategory] = React.useState<IntegrationCategory>('all');
   const [search, setSearch] = React.useState('');
   const [showDiagnostics, setShowDiagnostics] = React.useState(false);
+
+  // OpenAI synthetic local config drawer state
+  const [openaiDrawerOpen, setOpenaiDrawerOpen] = React.useState(false);
+  const [openaiApiKeyInput, setOpenaiApiKeyInput] = React.useState('');
+  const [openaiModel, setOpenaiModel] = React.useState('gpt-4o-mini');
+  const [openaiEnabled, setOpenaiEnabled] = React.useState(false);
+  const [openaiTokenCap, setOpenaiTokenCap] = React.useState('100000');
+
+  const openaiConfigQuery = useQuery({
+    queryKey: ['school-openai-config', schoolId],
+    enabled: Boolean(schoolId) && canManageOpenAI,
+    queryFn: async ({ signal }) => {
+      const res = await apiClient.get('/api/v1/schools/integrations/openai/', { signal });
+      return (res.data?.config ?? res.data?.data) as {
+        is_configured: boolean;
+        key_hint: string;
+        model_name: string;
+        enabled: boolean;
+        monthly_token_cap: number;
+        updated_by_name?: string;
+        updated_at?: string | null;
+      };
+    },
+  });
+
+  React.useEffect(() => {
+    if (openaiConfigQuery.data) {
+      setOpenaiModel(openaiConfigQuery.data.model_name || 'gpt-4o-mini');
+      setOpenaiEnabled(Boolean(openaiConfigQuery.data.enabled));
+      setOpenaiTokenCap(String(openaiConfigQuery.data.monthly_token_cap ?? 100000));
+    }
+  }, [openaiConfigQuery.data]);
+
+  const saveOpenaiMutation = useMutation({
+    mutationFn: async (clearKey: boolean) => {
+      const payload: Record<string, unknown> = clearKey
+        ? { clear_key: true }
+        : {
+            model_name: openaiModel,
+            enabled: openaiEnabled,
+            monthly_token_cap: Math.max(0, Number(openaiTokenCap) || 0),
+          };
+      if (!clearKey && openaiApiKeyInput.trim()) {
+        payload.api_key = openaiApiKeyInput.trim();
+      }
+      const res = await apiClient.put('/api/v1/schools/integrations/openai/', payload);
+      return res.data;
+    },
+    onSuccess: (_data, clearKey) => {
+      setOpenaiApiKeyInput('');
+      queryClient.invalidateQueries({ queryKey: ['school-openai-config', schoolId] });
+      toast.success(
+        clearKey
+          ? tr('OpenAI key cleared (synthetic local config).', 'OpenAI कुंजी हटाई गई।')
+          : tr('OpenAI configuration saved (masked metadata only).', 'OpenAI कॉन्फ़िगरेशन सहेजा गया।'),
+      );
+      setOpenaiDrawerOpen(false);
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof ApiError ? err.message : tr('Failed to update OpenAI setup.', 'OpenAI सेटअप अपडेट नहीं हो सका।'),
+      );
+    },
+  });
 
   // Request setup drawer state
   const [requestItem, setRequestItem] = React.useState<IntegrationCatalogItem | null>(null);
@@ -472,6 +545,9 @@ export default function Integrations() {
   });
 
   const resolveStatus = (item: IntegrationCatalogItem): IntegrationAvailability => {
+    if (item.id === 'chatgpt' && openaiConfigQuery.data?.is_configured && openaiConfigQuery.data?.enabled) {
+      return 'active';
+    }
     if (item.channelKey) {
       const ch = channelStatusQuery.data?.channels?.[item.channelKey];
       if (ch?.ready) return 'active';
@@ -648,22 +724,39 @@ export default function Integrations() {
                             ? tr('Register early interest', 'पूर्व रुचि दर्ज करें')
                             : tr('Configured by our team', 'टीम द्वारा सेटअप उपलब्ध')}
                       </span>
-                      <VFButton
-                        size="sm"
-                        variant={status === 'active' ? 'outline' : 'primary'}
-                        rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-                        onClick={() => {
-                          setRequestItem(item);
-                          setContactNote('');
-                          setVendorName('');
-                        }}
-                      >
-                        {status === 'active'
-                          ? tr('Need help?', 'मदद चाहिए?')
-                          : status === 'coming_soon'
-                            ? tr('Notify me', 'सूचित करें')
-                            : tr('Request setup', 'सेटअप माँगें')}
-                      </VFButton>
+                      {item.id === 'chatgpt' && canManageOpenAI ? (
+                        <VFButton
+                          size="sm"
+                          variant={openaiConfigQuery.data?.is_configured ? 'outline' : 'primary'}
+                          className="h-8 rounded-[4px]"
+                          rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                          onClick={() => {
+                            setOpenaiApiKeyInput('');
+                            setOpenaiDrawerOpen(true);
+                          }}
+                        >
+                          {openaiConfigQuery.data?.is_configured
+                            ? tr(`Configured (${openaiConfigQuery.data.key_hint})`, `कॉन्फ़िगर (${openaiConfigQuery.data.key_hint})`)
+                            : tr('Configure Key', 'कुंजी कॉन्फ़िगर करें')}
+                        </VFButton>
+                      ) : (
+                        <VFButton
+                          size="sm"
+                          variant={status === 'active' ? 'outline' : 'primary'}
+                          rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                          onClick={() => {
+                            setRequestItem(item);
+                            setContactNote('');
+                            setVendorName('');
+                          }}
+                        >
+                          {status === 'active'
+                            ? tr('Need help?', 'मदद चाहिए?')
+                            : status === 'coming_soon'
+                              ? tr('Notify me', 'सूचित करें')
+                              : tr('Request setup', 'सेटअप माँगें')}
+                        </VFButton>
+                      )}
                     </div>
                   </VFCard>
                 );
@@ -731,6 +824,124 @@ export default function Integrations() {
             </p>
           </div>
         )}
+      </VFDrawer>
+
+      {/* Synthetic Local OpenAI Key Setup Drawer */}
+      <VFDrawer
+        isOpen={openaiDrawerOpen}
+        onClose={() => setOpenaiDrawerOpen(false)}
+        title={tr('OpenAI Key Setup (Local Config)', 'OpenAI कुंजी सेटअप (स्थानीय कॉन्फ़िगरेशन)')}
+        description={tr(
+          'Write-only key input: only a masked last-4 preview and non-reversible fingerprint are stored locally. Raw secrets are never returned or logged.',
+          'केवल राइट-ओनली कुंजी इनपुट: केवल अंतिम 4 अक्षरों का मास्क प्रीव्यू सहेजा जाता है।',
+        )}
+        footerActions={
+          <div className="flex items-center justify-between gap-2 w-full">
+            {openaiConfigQuery.data?.is_configured ? (
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-[4px] text-rose-600"
+                isLoading={saveOpenaiMutation.isPending}
+                onClick={() => saveOpenaiMutation.mutate(true)}
+              >
+                {tr('Clear Key', 'कुंजी हटाएं')}
+              </VFButton>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-2">
+              <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => setOpenaiDrawerOpen(false)}>
+                {tr('Cancel', 'रद्द करें')}
+              </VFButton>
+              <VFButton
+                size="sm"
+                className="h-8 rounded-[4px]"
+                isLoading={saveOpenaiMutation.isPending}
+                onClick={() => saveOpenaiMutation.mutate(false)}
+              >
+                {tr('Save Config', 'कॉन्फ़िगरेशन सहेजें')}
+              </VFButton>
+            </div>
+          </div>
+        }
+      >
+        <div className="p-4 space-y-3 text-xs">
+          <div className="rounded-[4px] border border-border bg-slate-50/70 p-3 space-y-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              {tr('1. Credentials & Key Hint', '1. क्रेडेंशियल एवं कुंजी संकेत')}
+            </div>
+            <div className="rounded-[4px] border border-border bg-white p-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div className="font-bold text-foreground">
+                  {openaiConfigQuery.data?.is_configured
+                    ? tr('Key Configured', 'कुंजी कॉन्फ़िगर की गई')
+                    : tr('Not Configured', 'कॉन्फ़िगर नहीं है')}
+                </div>
+                <div className="text-[11px] text-muted-foreground font-mono">
+                  {openaiConfigQuery.data?.key_hint || tr('No masked preview yet', 'कोई प्रीव्यू नहीं')}
+                </div>
+              </div>
+              <VFBadge variant={openaiConfigQuery.data?.is_configured ? 'success' : 'secondary'} className="rounded-[2px]">
+                {openaiConfigQuery.data?.is_configured ? tr('Configured', 'सेट') : tr('Unset', 'खाली')}
+              </VFBadge>
+            </div>
+
+            <VFInput
+              label={tr('OpenAI API Key (Write-Only)', 'OpenAI API कुंजी (राइट-ओनली)')}
+              type="password"
+              autoComplete="off"
+              value={openaiApiKeyInput}
+              onChange={(e) => setOpenaiApiKeyInput(e.target.value)}
+              placeholder={
+                openaiConfigQuery.data?.is_configured
+                  ? tr('Leave blank to keep existing key, or paste new sk-…', 'मौजूदा कुंजी रखने के लिए खाली छोड़ें')
+                  : 'sk-...'
+              }
+              className="h-8 rounded-[4px] font-mono bg-white"
+            />
+          </div>
+
+          <div className="rounded-[4px] border border-border bg-slate-50/70 p-3 space-y-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              {tr('2. Model & Monthly Quota', '2. मॉडल एवं मासिक सीमा')}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <VFSelect
+                label={tr('Default Model', 'डिफ़ॉल्ट मॉडल')}
+                value={openaiModel}
+                onChange={(val) => setOpenaiModel(String(val))}
+                options={[
+                  { value: 'gpt-4o-mini', label: 'gpt-4o-mini' },
+                  { value: 'gpt-4o', label: 'gpt-4o' },
+                  { value: 'gpt-4.1-mini', label: 'gpt-4.1-mini' },
+                ]}
+                className="h-8 rounded-[4px] bg-white"
+              />
+              <VFInput
+                label={tr('Monthly Token Cap', 'मासिक टोकन सीमा')}
+                type="number"
+                min={0}
+                value={openaiTokenCap}
+                onChange={(e) => setOpenaiTokenCap(String(e.target.value))}
+                className="h-8 rounded-[4px] bg-white"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-[4px] border border-border bg-slate-50/70 p-3 space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              {tr('3. Activation', '3. सक्रियण')}
+            </div>
+            <div className="p-2 rounded-[4px] border border-border bg-white">
+              <VFCheckbox
+                label={tr('Enable AI Assistant for School', 'स्कूल के लिए AI सहायक सक्षम करें')}
+                checked={openaiEnabled}
+                onChange={(e) => setOpenaiEnabled(e.currentTarget.checked)}
+              />
+            </div>
+          </div>
+        </div>
       </VFDrawer>
     </VFPageContainer>
   );

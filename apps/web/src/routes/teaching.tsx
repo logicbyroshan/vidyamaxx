@@ -36,6 +36,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { NotesPanel } from '../components/teaching/NotesPanel';
+import { ClassWorkAndFieldsPanel } from '../components/teaching/ClassWorkAndFieldsPanel';
 
 export const Route = createFileRoute('/teaching')({
   component: TeachingPage,
@@ -141,22 +142,22 @@ function TeachingPage() {
     document.title = (isHindi ? 'टीचिंग' : 'Teaching') + ' – AdarshFlow';
   }, [isHindi]);
 
-  const urlTab = React.useMemo<'planner' | 'diary' | 'notes' | 'live'>(() => {
+  const urlTab = React.useMemo<'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields'>(() => {
     try {
       const v = new URLSearchParams(location.searchStr || '').get('view');
-      if (v === 'planner' || v === 'diary' || v === 'notes' || v === 'live') return v;
+      if (v === 'planner' || v === 'diary' || v === 'notes' || v === 'live' || v === 'classwork' || v === 'lp-fields') return v;
     } catch {
       // ignore malformed query string
     }
     return 'planner';
   }, [location.searchStr]);
 
-  const [activeTab, setActiveTabState] = React.useState<'planner' | 'diary' | 'notes' | 'live'>(urlTab);
+  const [activeTab, setActiveTabState] = React.useState<'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields'>(urlTab);
   React.useEffect(() => {
     setActiveTabState(urlTab);
   }, [urlTab]);
   const setActiveTab = React.useCallback(
-    (next: 'planner' | 'diary' | 'notes' | 'live') => {
+    (next: 'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields') => {
       setActiveTabState(next);
       navigate({ to: '/teaching', search: { view: next } as never });
     },
@@ -656,7 +657,7 @@ function TeachingPage() {
           <VFTabs
             variant="pills"
             activeTabId={activeTab}
-            onTabChange={(id) => setActiveTab(id as 'planner' | 'diary' | 'notes' | 'live')}
+            onTabChange={(id) => setActiveTab(id as 'planner' | 'diary' | 'notes' | 'live' | 'classwork' | 'lp-fields')}
             items={[
               {
                 id: 'planner',
@@ -669,6 +670,18 @@ function TeachingPage() {
                 buttonId: 'tab-diary',
                 label: isHindi ? 'टीचिंग डायरी' : 'Teaching Diary',
                 icon: <NotebookPen className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'classwork',
+                buttonId: 'tab-classwork',
+                label: isHindi ? 'क्लास-वर्क रजिस्टर' : 'Class-Work Register',
+                icon: <ListChecks className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'lp-fields',
+                buttonId: 'tab-lp-fields',
+                label: isHindi ? 'लेसन प्लान फ़ील्ड्स' : 'Lesson Plan Fields',
+                icon: <FileText className="h-3.5 w-3.5" />,
               },
               {
                 id: 'notes',
@@ -725,7 +738,7 @@ function TeachingPage() {
             >
               {isHindi ? 'नोट्स / PDF जोड़ें' : 'Add Note / PDF'}
             </VFButton>
-          ) : (
+          ) : activeTab === 'live' ? (
             <VFButton
               size="sm"
               onClick={openNewLive}
@@ -734,7 +747,7 @@ function TeachingPage() {
             >
               {isHindi ? 'लाइव क्लास शेड्यूल करें' : 'Schedule Live Class'}
             </VFButton>
-          )}
+          ) : null}
         </div>
       </VFPageToolbar>
 
@@ -1156,6 +1169,13 @@ function TeachingPage() {
           </div>
           )}
         </div>
+      )}
+
+      {activeTab === 'classwork' && (
+        <ClassWorkAndFieldsPanel mode="classwork" classOptions={classOptions} />
+      )}
+      {activeTab === 'lp-fields' && (
+        <ClassWorkAndFieldsPanel mode="lp-fields" classOptions={classOptions} />
       )}
 
       {/* ── Schedule Live Class Drawer ── */}

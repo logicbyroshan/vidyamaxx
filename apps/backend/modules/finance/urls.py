@@ -13,6 +13,13 @@ from .views import (
     StudentFeeInvoiceExportView,
     StudentFeeInvoiceListCreateView,
 )
+from .setup_views import (
+    ConcessionTypeDetailView,
+    ConcessionTypeListCreateView,
+    PaymentModeDetailView,
+    PaymentModeListCreateView,
+    ReceiptSetupView,
+)
 
 urlpatterns = [
     path("structures/", FeeStructureListCreateView.as_view(), name="finance-structures"),
@@ -35,4 +42,9 @@ urlpatterns = [
     path("ledger/", FeeLedgerListView.as_view(), name="finance-ledger"),
     path("scholarships/", ScholarshipGrantListCreateView.as_view(), name="finance-scholarships"),
     path("accounts/", ChartOfAccountListCreateView.as_view(), name="finance-accounts"),
+    path("payment-modes/", PaymentModeListCreateView.as_view(), name="finance-payment-modes"),
+    path("payment-modes/<uuid:pk>/", PaymentModeDetailView.as_view(), name="finance-payment-mode-detail"),
+    path("concession-types/", ConcessionTypeListCreateView.as_view(), name="finance-concession-types"),
+    path("concession-types/<uuid:pk>/", ConcessionTypeDetailView.as_view(), name="finance-concession-type-detail"),
+    path("receipt-setup/", ReceiptSetupView.as_view(), name="finance-receipt-setup"),
 ]

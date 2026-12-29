@@ -39,6 +39,7 @@ class LessonPlanSerializer(serializers.ModelSerializer):
             "completion_pct",
             "status",
             "hod_remarks",
+            "custom_fields_json",
             "created_at",
         ]
         read_only_fields = ["id", "created_at"]

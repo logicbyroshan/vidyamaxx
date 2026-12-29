@@ -44,6 +44,7 @@ import { showCompletionModal, showErrorModal, showRejectionModal } from '../lib/
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { ROLES, getEffectiveRoles, getUserTypeLabel } from '@vidyafloww/constants';
+import { LeaveAllotmentPanel } from '../components/staff/LeaveAllotmentPanel';
 
 type RequestRow = {
   id: string;
@@ -216,7 +217,7 @@ function Requests({
   const cache = useQueryClient();
   const queryKey = ['staff-leave', scope];
 
-  const [viewMode, setViewMode] = useState<'requests' | 'absenceReport'>('requests');
+  const [viewMode, setViewMode] = useState<'requests' | 'absenceReport' | 'allotments'>('requests');
   const [activeTab, setActiveTab] = useState<StatusTab>('all');
   const [isApplyOpen, setIsApplyOpen] = useState(false);
   const [start, setStart] = useState('');
@@ -584,7 +585,7 @@ function Requests({
           <VFTabs
             variant="pills"
             activeTabId={viewMode}
-            onTabChange={(id) => setViewMode(id as 'requests' | 'absenceReport')}
+            onTabChange={(id) => setViewMode(id as 'requests' | 'absenceReport' | 'allotments')}
             items={[
               {
                 id: 'requests',
@@ -597,12 +598,21 @@ function Requests({
                 label: tr('Staff Absence Report', 'स्टाफ अनुपस्थिति रिपोर्ट'),
                 icon: <Users className="h-3.5 w-3.5" />,
               },
+              {
+                id: 'allotments',
+                label: tr('Leave Allotments', 'अवकाश आवंटन'),
+                icon: <CalendarOff className="h-3.5 w-3.5" />,
+              },
             ]}
           />
         </div>
       )}
 
-      {principal && viewMode === 'absenceReport' ? (
+      {principal && viewMode === 'allotments' ? (
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+          <LeaveAllotmentPanel />
+        </div>
+      ) : principal && viewMode === 'absenceReport' ? (
         <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
             <VFStatCard

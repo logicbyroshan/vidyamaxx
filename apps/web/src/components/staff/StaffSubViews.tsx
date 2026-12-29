@@ -14,7 +14,9 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
+  VFTabs,
 } from '@vidyafloww/ui';
+import { StaffAttendancePunchView } from './StaffAttendancePunchView';
 import { escapeHtml } from '@vidyafloww/utils';
 import {
   Building2,
@@ -41,6 +43,7 @@ export function StaffReportsView({ staff }: { staff: StaffRecord[] }) {
   const hi = lang === 'hi';
   const [deptFilter, setDeptFilter] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('');
+  const [reportTab, setReportTab] = React.useState<'directory' | 'attendance'>('directory');
 
   const departments = React.useMemo(
     () => Array.from(new Set(staff.map((s) => s.department).filter(Boolean))).sort(),
@@ -84,6 +87,22 @@ export function StaffReportsView({ staff }: { staff: StaffRecord[] }) {
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+      <div className="shrink-0">
+        <VFTabs
+          variant="pills"
+          activeTabId={reportTab}
+          onTabChange={(id) => setReportTab(id as 'directory' | 'attendance')}
+          items={[
+            { id: 'directory', label: hi ? 'स्टाफ निर्देशिका रिपोर्ट' : 'Staff Directory Report' },
+            { id: 'attendance', label: hi ? 'स्टाफ उपस्थिति रिपोर्ट' : 'Staff Attendance Report' },
+          ]}
+        />
+      </div>
+
+      {reportTab === 'attendance' ? (
+        <StaffAttendancePunchView staff={staff} initialTab="report" />
+      ) : (
+        <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
         <VFStatCard title={hi ? 'चयनित स्टाफ़' : 'Matched Staff'} value={String(filtered.length)} accentColor="blue" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(activeCount)} accentColor="emerald" icon={<Check className="h-[18px] w-[18px]" />} />
@@ -173,6 +192,8 @@ export function StaffReportsView({ staff }: { staff: StaffRecord[] }) {
           </VFTableBody>
         </VFTable>
       </VFCard>
+        </>
+      )}
     </div>
   );
 }

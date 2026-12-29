@@ -43,6 +43,7 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { AcademicsParityPanel } from '../components/academics/AcademicsParityPanel';
 
 export const Route = createFileRoute('/academics')({
   component: AcademicsPage,
@@ -312,6 +313,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   ]);
 
   // Keep selectedClassId inside classOptions
+  const [directoryTab, setDirectoryTab] = React.useState<'classes' | 'masters' | 'optional'>('classes');
   React.useEffect(() => {
     if (classOptions.length === 0) return;
     if (!classOptions.some((o) => o.value === selectedClassId)) {
@@ -1231,40 +1233,65 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         <>
           <VFPageToolbar>
             <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
-              <VFSearchBar
-                size="sm"
-                showShortcut={false}
-                value={classSearch}
-                onSearch={setClassSearch}
-                placeholder={isHindi ? 'कक्षा, सेक्शन या शिक्षक खोजें...' : 'Search classes, sections, or mentors...'}
-                className="max-w-xs"
+              <VFTabs
+                variant="pills"
+                activeTabId={directoryTab}
+                onTabChange={(id) => setDirectoryTab(id as 'classes' | 'masters' | 'optional')}
+                items={[
+                  { id: 'classes', label: isHindi ? 'कक्षाएँ' : 'Classes', icon: <BookOpen className="h-3.5 w-3.5" /> },
+                  ...(!isTeacher
+                    ? [
+                        { id: 'masters', label: isHindi ? 'मास्टर्स व रोल नंबर' : 'Masters & Roll Nos', icon: <Grid className="h-3.5 w-3.5" /> },
+                        { id: 'optional', label: isHindi ? 'वैकल्पिक विषय' : 'Optional Subjects', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
+                      ]
+                    : []),
+                ]}
               />
-              {isTeacher && hasCtClasses && hasNonCtClasses && (
-                <VFTabs
-                  variant="pills"
-                  activeTabId={classFilterMode}
-                  onTabChange={(id) => setClassFilterMode(id as 'all' | 'ct')}
-                  items={[
-                    {
-                      id: 'all',
-                      label: isHindi ? 'सभी' : 'All',
-                    },
-                    {
-                      id: 'ct',
-                      label: isHindi ? 'क्लास टीचर' : 'Class Teacher',
-                      icon: <ShieldCheck className="h-3.5 w-3.5" />,
-                    },
-                  ]}
-                />
+              {directoryTab === 'classes' && (
+                <>
+                  <VFSearchBar
+                    size="sm"
+                    showShortcut={false}
+                    value={classSearch}
+                    onSearch={setClassSearch}
+                    placeholder={isHindi ? 'कक्षा, सेक्शन या शिक्षक खोजें...' : 'Search classes, sections, or mentors...'}
+                    className="max-w-xs"
+                  />
+                  {isTeacher && hasCtClasses && hasNonCtClasses && (
+                    <VFTabs
+                      variant="pills"
+                      activeTabId={classFilterMode}
+                      onTabChange={(id) => setClassFilterMode(id as 'all' | 'ct')}
+                      items={[
+                        {
+                          id: 'all',
+                          label: isHindi ? 'सभी' : 'All',
+                        },
+                        {
+                          id: 'ct',
+                          label: isHindi ? 'क्लास टीचर' : 'Class Teacher',
+                          icon: <ShieldCheck className="h-3.5 w-3.5" />,
+                        },
+                      ]}
+                    />
+                  )}
+                </>
               )}
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <VFBadge variant="outline" className="font-mono text-xs h-7 px-2.5 rounded-[4px]">
-                {filteredClassCards.length} {isHindi ? 'कक्षाएँ' : filteredClassCards.length === 1 ? 'Class' : 'Classes'}
-              </VFBadge>
-            </div>
+            {directoryTab === 'classes' && (
+              <div className="flex items-center gap-2 shrink-0">
+                <VFBadge variant="outline" className="font-mono text-xs h-7 px-2.5 rounded-[4px]">
+                  {filteredClassCards.length} {isHindi ? 'कक्षाएँ' : filteredClassCards.length === 1 ? 'Class' : 'Classes'}
+                </VFBadge>
+              </div>
+            )}
           </VFPageToolbar>
 
+          {directoryTab === 'masters' && !isTeacher ? (
+            <AcademicsParityPanel mode="masters" />
+          ) : directoryTab === 'optional' && !isTeacher ? (
+            <AcademicsParityPanel mode="optional" />
+          ) : (
           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
             {isLoadingClasses ? (
               <div className="p-6 text-center text-xs text-muted-foreground">
@@ -1415,6 +1442,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               </div>
             )}
           </div>
+          )}
         </>
       ) : (
         /* ──────────────────────────────────────────────────────────────────────────

@@ -245,3 +245,70 @@ class ClassTeacherNote(TenantScopedModel):
             models.UniqueConstraint(fields=["grade_class", "owner", "branch"], condition=Q(branch__isnull=False), name="uq_acad_teacher_note_branch"),
             models.UniqueConstraint(fields=["grade_class", "owner"], condition=Q(branch__isnull=True), name="uq_acad_teacher_note_school"),
         ]
+
+
+class SubjectGroup(TenantScopedModel):
+    """School-scoped subject group master (e.g., Core, Languages, Electives, Science)."""
+
+    code = models.CharField(max_length=30)
+    name = models.CharField(max_length=120)
+    stream = models.ForeignKey(
+        Stream, on_delete=models.SET_NULL, null=True, blank=True, related_name="subject_groups"
+    )
+    description = models.CharField(max_length=255, blank=True, default="")
+    sort_order = models.PositiveSmallIntegerField(default=1)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "academics_subject_group"
+        ordering = ["sort_order", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["school", "code"], name="uq_acad_subj_group_school_code")
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
+class StudentOptionalSubject(TenantScopedModel):
+    """Dedicated per-student optional/elective subject allotment."""
+
+    student = models.ForeignKey(
+        "students.Student", on_delete=models.CASCADE, related_name="optional_subject_allotments"
+    )
+    subject = models.ForeignKey(
+        Subject, on_delete=models.CASCADE, related_name="student_optional_allotments"
+    )
+    grade_class = models.ForeignKey(
+        GradeClass, on_delete=models.SET_NULL, null=True, blank=True, related_name="optional_subject_allotments"
+    )
+    section = models.ForeignKey(
+        Section, on_delete=models.SET_NULL, null=True, blank=True, related_name="optional_subject_allotments"
+    )
+    academic_session = models.ForeignKey(
+        AcademicSession, on_delete=models.SET_NULL, null=True, blank=True, related_name="optional_subject_allotments"
+    )
+    subject_group = models.ForeignKey(
+        SubjectGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name="student_allotments"
+    )
+    notes = models.CharField(max_length=255, blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "academics_student_optional_subject"
+        ordering = ["student__admission_number", "subject__code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "subject", "academic_session"],
+                condition=Q(academic_session__isnull=False),
+                name="uq_opt_subj_student_subject_session",
+            ),
+            models.UniqueConstraint(
+                fields=["student", "subject"],
+                condition=Q(academic_session__isnull=True),
+                name="uq_opt_subj_student_subject_nosession",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.student_id} - {self.subject.code}"
