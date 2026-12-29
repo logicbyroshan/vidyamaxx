@@ -91,39 +91,49 @@ function expandHolidayMap(events: CalendarEventItem[], year: number, monthZero: 
 
 const STATUS_STYLE: Record<
   string,
-  { cell: string; badge: 'success' | 'danger' | 'warning' | 'outline'; badgeClass?: string; short: string }
+  { cell: string; badge: 'success' | 'danger' | 'warning' | 'outline'; badgeClass?: string; short: string; dayText?: string }
 > = {
   present: {
-    cell: 'bg-emerald-50 border-emerald-300 text-emerald-950',
+    cell: 'bg-emerald-600 border-emerald-700 text-white shadow-2xs',
     badge: 'success',
+    badgeClass: 'bg-emerald-600 border-emerald-700 text-white font-bold',
     short: 'P',
+    dayText: 'text-emerald-50',
   },
   absent: {
-    cell: 'bg-rose-50 border-rose-300 text-rose-950',
+    cell: 'bg-rose-600 border-rose-700 text-white shadow-2xs',
     badge: 'danger',
+    badgeClass: 'bg-rose-600 border-rose-700 text-white font-bold',
     short: 'A',
+    dayText: 'text-rose-50',
   },
   late: {
-    cell: 'bg-amber-50 border-amber-300 text-amber-950',
+    cell: 'bg-amber-400 border-amber-600 text-amber-950 shadow-2xs',
     badge: 'warning',
+    badgeClass: 'bg-amber-400 border-amber-600 text-amber-950 font-bold',
     short: 'L',
+    dayText: 'text-amber-950',
   },
   half_day: {
-    cell: 'bg-amber-50 border-amber-300 text-amber-950',
+    cell: 'bg-amber-400 border-amber-600 text-amber-950 shadow-2xs',
     badge: 'warning',
+    badgeClass: 'bg-amber-400 border-amber-600 text-amber-950 font-bold',
     short: 'HD',
+    dayText: 'text-amber-950',
   },
   medical_leave: {
-    cell: 'bg-indigo-50 border-indigo-300 text-indigo-950',
+    cell: 'bg-indigo-600 border-indigo-700 text-white shadow-2xs',
     badge: 'outline',
-    badgeClass: 'border-indigo-300 bg-indigo-50 text-indigo-700',
+    badgeClass: 'border-indigo-700 bg-indigo-600 text-white font-bold',
     short: 'ML',
+    dayText: 'text-indigo-50',
   },
   holiday: {
-    cell: 'bg-violet-50 border-violet-300 text-violet-950',
+    cell: 'bg-violet-50 border-violet-200 text-violet-800',
     badge: 'outline',
-    badgeClass: 'border-violet-300 bg-violet-50 text-violet-800',
-    short: 'H',
+    badgeClass: 'border-violet-200 bg-violet-50 text-violet-700 text-[10px]',
+    short: 'HOL',
+    dayText: 'text-violet-700',
   },
 };
 
@@ -272,8 +282,8 @@ export function FamilyAttendanceCalendar({
 
       {/* Calendar Box + Attendance & Holidays List Side-by-Side */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
-        {/* Left: One-Month Calendar Box */}
-        <VFCard className="lg:col-span-6 rounded-[4px]" bodyClassName="p-3 space-y-3">
+        {/* Left: One-Month Calendar Box (bigger cells for bold attendance marks) */}
+        <VFCard className="lg:col-span-7 rounded-[4px]" bodyClassName="p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <CalendarDays className="h-4 w-4 text-primary" />
@@ -322,7 +332,7 @@ export function FamilyAttendanceCalendar({
           {/* Day Boxes */}
           <div className="grid grid-cols-7 gap-1.5">
             {Array.from({ length: firstWeekday }).map((_, i) => (
-              <div key={`pad-${i}`} className="h-[70px] rounded-[4px] bg-muted/20 border border-transparent" />
+              <div key={`pad-${i}`} className="h-[74px] rounded-[4px] bg-muted/20 border border-transparent" />
             ))}
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const day = i + 1;
@@ -336,6 +346,7 @@ export function FamilyAttendanceCalendar({
 
               const styleKey = log?.status ? log.status : holiday ? 'holiday' : null;
               const style = styleKey ? STATUS_STYLE[styleKey] : null;
+              const isHolidayOnly = !log && Boolean(holiday);
               const titleText = [
                 iso,
                 log ? `${statusLabel(log.status)}${log.check_in_time ? ` · ${log.check_in_time}` : ''}` : '',
@@ -352,29 +363,46 @@ export function FamilyAttendanceCalendar({
                   title={titleText}
                   onClick={() => setSelectedIso((prev) => (prev === iso ? null : iso))}
                   className={cn(
-                    'h-[70px] rounded-[4px] border p-2 flex flex-col justify-between text-left transition-colors cursor-pointer',
+                    'h-[74px] rounded-[4px] border p-2 flex flex-col justify-between text-left transition-colors cursor-pointer',
                     style
                       ? style.cell
                       : isSunday
                         ? 'bg-slate-100/80 border-slate-200 text-slate-500'
                         : 'bg-card border-border text-foreground hover:border-primary/40',
-                    isToday && 'ring-1 ring-primary ring-offset-0',
+                    isToday && !log && 'ring-1 ring-primary ring-offset-0',
+                    isToday && log && 'ring-2 ring-slate-900 ring-offset-1',
                     isSelected && 'ring-2 ring-slate-900',
                   )}
                 >
                   <div className="flex items-center justify-between">
-                    <span className={cn('text-xs font-mono font-bold', isToday && 'text-primary')}>
+                    <span
+                      className={cn(
+                        'text-xs font-mono font-bold',
+                        style?.dayText ? style.dayText : isToday ? 'text-primary' : '',
+                      )}
+                    >
                       {day}
                     </span>
-                    {isToday && <span className="h-1.5 w-1.5 rounded-[1px] bg-primary" />}
+                    {isToday && (
+                      <span
+                        className={cn(
+                          'h-1.5 w-1.5 rounded-[1px]',
+                          log ? 'bg-white' : 'bg-primary',
+                        )}
+                      />
+                    )}
                   </div>
                   <div className="truncate">
-                    {style ? (
-                      <span className="text-[10px] font-black tracking-tight uppercase">
-                        {log ? style.short : 'HOL'}
+                    {log && style ? (
+                      <span className="block text-lg font-black tracking-tight leading-none uppercase">
+                        {style.short}
+                      </span>
+                    ) : isHolidayOnly ? (
+                      <span className="text-[9px] font-semibold tracking-wide uppercase text-violet-700/90">
+                        {tr('Hol', 'अव.')}
                       </span>
                     ) : isSunday ? (
-                      <span className="text-[9.5px] font-bold uppercase text-slate-400">
+                      <span className="text-[9.5px] font-semibold uppercase text-slate-400">
                         {tr('Sun', 'रवि')}
                       </span>
                     ) : null}
@@ -385,18 +413,18 @@ export function FamilyAttendanceCalendar({
           </div>
 
           {/* Color Legend */}
-          <div className="pt-2 border-t border-border flex items-center gap-x-3 gap-y-1.5 flex-wrap text-[10.5px] font-medium text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-200 border border-emerald-400" />{tr('Present (P)', 'उपस्थित')}</span>
-            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] bg-rose-200 border border-rose-400" />{tr('Absent (A)', 'अनुपस्थित')}</span>
-            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] bg-amber-200 border border-amber-400" />{tr('Late / Half Day', 'विलंब / अर्ध')}</span>
-            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] bg-indigo-200 border border-indigo-400" />{tr('Leave (ML)', 'अवकाश')}</span>
-            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] bg-violet-200 border border-violet-400" />{tr('Holiday (HOL)', 'छुट्टी')}</span>
+          <div className="pt-2 border-t border-border flex items-center gap-x-3 gap-y-1.5 flex-wrap text-[10.5px] font-semibold text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-[2px] bg-emerald-600 border border-emerald-700" />{tr('Present (P)', 'उपस्थित')}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-[2px] bg-rose-600 border border-rose-700" />{tr('Absent (A)', 'अनुपस्थित')}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-[2px] bg-amber-400 border border-amber-600" />{tr('Late / Half Day', 'विलंब / अर्ध')}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-[2px] bg-indigo-600 border border-indigo-700" />{tr('Leave (ML)', 'अवकाश')}</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] bg-violet-100 border border-violet-300" />{tr('Holiday', 'छुट्टी')}</span>
             <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] bg-slate-200 border border-slate-300" />{tr('Sunday', 'रविवार')}</span>
           </div>
         </VFCard>
 
-        {/* Right: Side-by-Side Attendance & Holidays List */}
-        <VFCard className="lg:col-span-6 rounded-[4px]" bodyClassName="p-0 flex flex-col">
+        {/* Right: Attendance Log (Prominent) & Compact Holidays */}
+        <VFCard className="lg:col-span-5 rounded-[4px]" bodyClassName="p-0 flex flex-col">
           <div className="px-3.5 py-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <Clock className="h-4 w-4 text-primary" />
@@ -464,20 +492,20 @@ export function FamilyAttendanceCalendar({
                           key={`hol-${entry.date}-${idx}`}
                           onClick={() => setSelectedIso(entry.date)}
                           className={cn(
-                            'cursor-pointer bg-violet-50/60 hover:bg-violet-50',
+                            'cursor-pointer bg-violet-50/40 hover:bg-violet-50',
                             isSelected && 'ring-1 ring-inset ring-slate-900',
                           )}
                         >
-                          <VFTableCell className="font-mono text-xs font-medium whitespace-nowrap">
+                          <VFTableCell className="py-1.5 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
                             {formatDayShort(entry.date)}
                           </VFTableCell>
-                          <VFTableCell>
-                            <VFBadge variant="outline" className="rounded-[4px] text-[11px] border-violet-300 bg-violet-100 text-violet-900">
-                              {tr('Holiday', 'छुट्टी')}
+                          <VFTableCell className="py-1.5">
+                            <VFBadge variant="outline" className="rounded-[3px] text-[9.5px] px-1.5 py-0 border-violet-200 bg-violet-50 text-violet-700">
+                              {tr('Hol', 'छुट्टी')}
                             </VFBadge>
                           </VFTableCell>
-                          <VFTableCell className="text-xs">
-                            <span className="font-bold text-violet-950">{entry.event.title}</span>
+                          <VFTableCell className="py-1.5 text-[11px]">
+                            <span className="font-medium text-violet-900">{entry.event.title}</span>
                             {entry.event.category && (
                               <span className="ml-1.5 text-[10.5px] text-violet-700">({entry.event.category})</span>
                             )}
