@@ -32,7 +32,7 @@ const ALL_INSTITUTIONAL_ROLES: Role[] = [
 /**
  * Explicit subview-level role allowances used by Sidebar, AppShell direct URL guards,
  * CommandPalette, and QuickActionsCard so parent route access never exposes unrelated
- * task subviews (e.g. family accounts opening /attendance?view=staff or /timetable?view=load).
+ * task subviews (e.g. family accounts opening /teachers?view=attendance or /timetable?view=load).
  */
 export const SUBVIEW_ROLE_RULES: Record<string, Role[]> = {
   // Students subviews
@@ -43,14 +43,20 @@ export const SUBVIEW_ROLE_RULES: Record<string, Role[]> = {
   '/students?view=transfer': SCHOOL_ONLY_ROLES,
   '/students?view=reports': SCHOOL_ONLY_ROLES,
 
-  // Attendance subviews
+  // Attendance subviews (Student-focused)
   '/attendance?view=family': ADMIN_EXEC_FAMILY_TEACHER_ROLES,
   '/attendance?view=overview': ADMIN_EXEC_TEACHER_ROLES,
   '/attendance?view=students': ADMIN_EXEC_TEACHER_ROLES,
-  '/attendance?view=staff': SCHOOL_ONLY_ROLES,
   '/attendance?view=student-leave': ADMIN_EXEC_TEACHER_ROLES,
   '/attendance?view=reports': SCHOOL_ONLY_ROLES,
   '/attendance?view=notifications': ADMIN_EXEC_TEACHER_ROLES,
+
+  // Staff & HR subviews
+  '/teachers?view=overview': SCHOOL_ONLY_ROLES,
+  '/teachers?view=attendance': SCHOOL_ONLY_ROLES,
+  '/teachers?view=payroll': SCHOOL_ONLY_ROLES,
+  '/teachers?view=reports': SCHOOL_ONLY_ROLES,
+  '/teachers?view=roles': [ROLES.SCHOOL_ADMIN],
 
   // Timetable subviews
   '/timetable?view=overview': SCHOOL_ONLY_ROLES,

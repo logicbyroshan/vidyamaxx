@@ -351,9 +351,9 @@ export function QuickActionsCard({
   return (
     <VFCard
       title={title}
-      headerClassName="px-2.5 py-1.5 shrink-0"
+      headerClassName="px-3.5 py-2.5 shrink-0"
       className={cn('border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0', className)}
-      bodyClassName="p-2 flex-1 min-h-0 overflow-y-auto"
+      bodyClassName="p-3.5 flex-1 min-h-0 overflow-y-auto"
       actions={
         isDashboardRouteAccessible('/shortcuts', access) ? (
           <Link to="/shortcuts" aria-label={t('action.edit')} title={t('action.edit')}
@@ -363,7 +363,7 @@ export function QuickActionsCard({
         ) : undefined
       }
     >
-      <div className="grid grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
         {visible.map((action) => {
           const Icon = action.icon;
           const style = SHORTCUT_ACCENT_STYLES[action.accent];
@@ -374,7 +374,7 @@ export function QuickActionsCard({
               to={action.route as never}
               search={(action.search ?? {}) as never}
               className={cn(
-                'relative overflow-hidden py-2 px-1.5 rounded-[4px] border transition-all duration-200 flex flex-col items-center justify-center gap-1 text-center group/shortcut shadow-sm cursor-pointer',
+                'relative overflow-hidden py-3 px-2.5 rounded-[4px] border transition-all duration-200 flex flex-col items-center justify-center gap-1.5 text-center group/shortcut shadow-sm cursor-pointer',
                 style.card
               )}
             >
