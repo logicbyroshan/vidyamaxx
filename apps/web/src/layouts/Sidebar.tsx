@@ -219,6 +219,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         children: [
           { id: 'hw-give', labelEn: 'Homework', labelHi: 'होमवर्क', route: '/homework', search: { view: 'give' }, icon: ClipboardList, moduleId: 'homework' },
           { id: 'hw-review', labelEn: 'Submissions', labelHi: 'प्रस्तुतियाँ', route: '/homework', search: { view: 'review' }, icon: ClipboardCheck, moduleId: 'homework', roles: STAFF_EDIT_ROLES },
+          { id: 'hw-my', labelEn: 'My Homework', labelHi: 'मेरा होमवर्क', route: '/homework', search: { view: 'review' }, icon: ClipboardCheck, moduleId: 'homework', roles: FAMILY_ROLES },
         ],
       },
     ],
@@ -244,7 +245,16 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'exm-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/examinations', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'examinations', roles: ADMIN_EXEC_ROLES },
         ],
       },
-      { id: 'online-exams', labelKey: 'nav.online-exams', route: '/online-exams', icon: ClipboardCheck },
+      {
+        id: 'online-exams',
+        labelKey: 'nav.online-exams',
+        route: '/online-exams',
+        icon: ClipboardCheck,
+        children: [
+          { id: 'oex-exams', labelEn: 'Tests & Quizzes', labelHi: 'टेस्ट व क्विज़', route: '/online-exams', search: { view: 'exams' }, icon: ClipboardCheck },
+          { id: 'oex-bank', labelEn: 'Question Bank', labelHi: 'प्रश्न बैंक', route: '/online-exams', search: { view: 'question-bank' }, icon: ListChecks, roles: STAFF_EDIT_ROLES },
+        ],
+      },
     ],
   },
   {
@@ -306,9 +316,46 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'campus',
     labelKey: 'navGroup.campus',
     items: [
-      { id: 'transport', labelKey: 'nav.transport', route: '/transport', icon: Bus },
-      { id: 'library', labelKey: 'nav.library', route: '/library', icon: BookOpen },
-      { id: 'hostel', labelKey: 'nav.hostel', route: '/hostel', icon: BedDouble },
+      {
+        id: 'transport',
+        labelKey: 'nav.transport',
+        route: '/transport',
+        icon: Bus,
+        children: [
+          { id: 'trn-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/transport', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'transport' },
+          { id: 'trn-routes', labelEn: 'Routes & Vehicles', labelHi: 'रूट व वाहन', route: '/transport', search: { view: 'routes' }, icon: Bus, moduleId: 'transport' },
+          { id: 'trn-passes', labelEn: 'Bus Passes', labelHi: 'बस पास', route: '/transport', search: { view: 'passes' }, icon: IdCard, moduleId: 'transport' },
+          { id: 'trn-map', labelEn: 'Route Map', labelHi: 'रूट मैप', route: '/transport', search: { view: 'map' }, icon: CalendarRange, moduleId: 'transport' },
+          { id: 'trn-trips', labelEn: 'Trip Logs', labelHi: 'यात्रा लॉग', route: '/transport', search: { view: 'trips' }, icon: Clock, moduleId: 'transport' },
+          { id: 'trn-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/transport', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'transport' },
+        ],
+      },
+      {
+        id: 'library',
+        labelKey: 'nav.library',
+        route: '/library',
+        icon: BookOpen,
+        children: [
+          { id: 'lib-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/library', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'library' },
+          { id: 'lib-catalog', labelEn: 'Book Catalog', labelHi: 'पुस्तक सूची', route: '/library', search: { view: 'catalog' }, icon: BookOpen, moduleId: 'library' },
+          { id: 'lib-loans', labelEn: 'Issue & Return', labelHi: 'निर्गम व वापसी', route: '/library', search: { view: 'loans' }, icon: ClipboardList, moduleId: 'library' },
+          { id: 'lib-holds', labelEn: 'Reservations', labelHi: 'आरक्षण', route: '/library', search: { view: 'holds' }, icon: CalendarCheck, moduleId: 'library' },
+          { id: 'lib-fines', labelEn: 'Fines & Dues', labelHi: 'जुर्माना व बकाया', route: '/library', search: { view: 'fines' }, icon: Receipt, moduleId: 'library' },
+          { id: 'lib-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/library', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'library' },
+        ],
+      },
+      {
+        id: 'hostel',
+        labelKey: 'nav.hostel',
+        route: '/hostel',
+        icon: BedDouble,
+        children: [
+          { id: 'hst-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/hostel', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'hostel' },
+          { id: 'hst-rooms', labelEn: 'Rooms & Beds', labelHi: 'कमरे व बिस्तर', route: '/hostel', search: { view: 'rooms' }, icon: BedDouble, moduleId: 'hostel' },
+          { id: 'hst-allocations', labelEn: 'Allocations', labelHi: 'आवंटन', route: '/hostel', search: { view: 'allocations' }, icon: UserCheck, moduleId: 'hostel' },
+          { id: 'hst-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/hostel', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'hostel' },
+        ],
+      },
       {
         id: 'purchasing',
         labelKey: 'nav.purchasing',
