@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -320,7 +320,16 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   ]);
 
   // Keep selectedClassId inside classOptions
-  const { view: searchView } = Route.useSearch();
+  // Use useLocation() instead of Route.useSearch() so AcademicsPage also works safely
+  // when embedded by AppShell under merged routes such as /timetable?view=academics.
+  const location = useLocation();
+  const searchView = React.useMemo(() => {
+    try {
+      return new URLSearchParams(location.searchStr || '').get('view') || undefined;
+    } catch {
+      return undefined;
+    }
+  }, [location.searchStr]);
   const validDirectoryTabs = ['classes', 'class-configs', 'subject-matrix', 'masters', 'optional'] as const;
   type DirectoryTab = (typeof validDirectoryTabs)[number];
   const [directoryTab, setDirectoryTab] = React.useState<DirectoryTab>(() =>
