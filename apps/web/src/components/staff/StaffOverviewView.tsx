@@ -22,7 +22,6 @@ import {
   CalendarOff,
   ShieldCheck,
   UserCheck,
-  UserPlus,
   Users,
   UserX,
 } from 'lucide-react';
@@ -75,15 +74,15 @@ export function StaffOverviewView({
   }, [staff, statusFilter]);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-3.5 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 shrink-0">
         <VFStatCard title={hi ? 'कुल स्टाफ' : 'Total Staff'} value={String(total)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'सक्रिय' : 'Active Staff'} value={String(activeCount)} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'निष्क्रिय / निकास' : 'Inactive / Exited'} value={String(inactiveCount)} accentColor="rose" icon={<UserX className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'विभाग' : 'Departments'} value={String(deptMap.length)} accentColor="indigo" icon={<Building2 className="h-[18px] w-[18px]" />} />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 overflow-hidden">
         {/* Left: Live Staff Snapshot with Status Filter */}
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
@@ -162,7 +161,7 @@ export function StaffOverviewView({
         </VFCard>
 
         {/* Right: Department Breakdown + Status Mix + 2x2 Quick Actions */}
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-3.5 overflow-hidden">
           <VFCard
             className="flex-1 min-h-0 flex flex-col"
             title={hi ? 'विभाग-वार वितरण' : 'Department Strength'}
@@ -223,13 +222,13 @@ export function StaffOverviewView({
             </div>
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 grid grid-cols-2 gap-1.5">
-            <VFButton size="sm" className="w-full justify-between" onClick={onOpenDirectory}>
-              <span>{hi ? 'पंजीकरण' : 'Register'}</span>
-              <UserPlus className="h-3.5 w-3.5" />
+          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-3 grid grid-cols-2 gap-2">
+            <VFButton size="sm" className="w-full justify-between" onClick={() => navigate({ to: '/teachers', search: { view: 'attendance' } as never })}>
+              <span>{hi ? 'स्टाफ उपस्थिति' : 'Attendance'}</span>
+              <UserCheck className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/attendance', search: { view: 'staff-leave' } as never })}>
-              <span>{hi ? 'अवकाश' : 'Staff Leave'}</span>
+            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/teachers', search: { view: 'leave' } as never })}>
+              <span>{hi ? 'स्टाफ अवकाश' : 'Staff Leave'}</span>
               <CalendarOff className="h-3.5 w-3.5" />
             </VFButton>
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/teachers', search: { view: 'payroll' } as never })}>

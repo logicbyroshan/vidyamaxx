@@ -51,9 +51,7 @@ import { useGlobalStore } from '../../stores/globalStore';
 export type AttendanceView =
   | 'overview'
   | 'students'
-  | 'staff'
   | 'student-leave'
-  | 'staff-leave'
   | 'reports'
   | 'notifications';
 
@@ -70,8 +68,6 @@ interface OverviewProps {
   presentCount: number;
   absentCount: number;
   leaveCount: number;
-  staffTotal: number;
-  pendingStaffLeaves: number;
   recentStudents?: OverviewStudentItem[];
   onNavigateView: (view: AttendanceView) => void;
   isAdminOrExec: boolean;
@@ -82,8 +78,6 @@ export function AttendanceOverviewView({
   presentCount,
   absentCount,
   leaveCount,
-  staffTotal,
-  pendingStaffLeaves,
   recentStudents = [],
   onNavigateView,
   isAdminOrExec,
@@ -94,8 +88,8 @@ export function AttendanceOverviewView({
   const pct = (val: number) => (totalMarked > 0 ? Math.round((val / totalMarked) * 100) : 0);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-3.5 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 shrink-0">
         <VFStatCard
           title={hi ? 'छात्र उपस्थिति दर' : 'Attendance Rate'}
           value={attendanceRate}
@@ -122,7 +116,7 @@ export function AttendanceOverviewView({
         />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 overflow-hidden">
         {/* Left: Live Today's Register Table */}
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
@@ -189,9 +183,9 @@ export function AttendanceOverviewView({
           )}
         </VFCard>
 
-        {/* Right: Daily Breakdown + Staff/Leave Summary + Quick Actions */}
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
-          <VFCard className="shrink-0" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-2">
+        {/* Right: Daily Breakdown + Quick Actions */}
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-3.5 overflow-hidden">
+          <VFCard className="shrink-0" title={hi ? 'दैनिक उपस्थिति अनुपात' : 'Daily Breakdown'} bodyClassName="p-3">
             <div className="flex items-center gap-3 w-full">
               <div className="w-[104px] shrink-0">
                 <VFPieChart
@@ -227,41 +221,23 @@ export function AttendanceOverviewView({
             </div>
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'स्टाफ एवं अवकाश स्थिति' : 'Leave & Staff Pulse'} bodyClassName="p-2 divide-y divide-slate-200 text-xs">
-            <div className="py-1.5 flex items-center justify-between">
-              <span className="font-semibold text-slate-700">{hi ? 'कुल स्टाफ' : 'Total Staff'}</span>
-              <span className="font-mono font-black text-slate-950">{staffTotal}</span>
-            </div>
-            <div className="py-1.5 flex items-center justify-between">
-              <span className="font-semibold text-slate-700">{hi ? 'लंबित स्टाफ अवकाश' : 'Pending Staff Leaves'}</span>
-              <VFBadge variant={pendingStaffLeaves > 0 ? 'warning' : 'success'}>{pendingStaffLeaves}</VFBadge>
-            </div>
-          </VFCard>
-
-          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 grid grid-cols-2 gap-1.5">
+          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-3 grid grid-cols-2 gap-2">
             <VFButton size="sm" className="w-full justify-between" onClick={() => onNavigateView('students')}>
-              <span>{hi ? 'छात्र रजिस्टर' : 'Students'}</span>
+              <span>{hi ? 'छात्र रजिस्टर' : 'Register'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </VFButton>
-            {isAdminOrExec && (
-              <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('staff')}>
-                <span>{hi ? 'स्टाफ उपस्थिति' : 'Staff'}</span>
-                <Users className="h-3.5 w-3.5" />
-              </VFButton>
-            )}
+            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('student-leave')}>
+              <span>{hi ? 'छात्र अवकाश' : 'Student Leave'}</span>
+              <CalendarOff className="h-3.5 w-3.5" />
+            </VFButton>
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('notifications')}>
               <span>{hi ? 'अभिभावक अलर्ट' : 'Parent Alerts'}</span>
               <Bell className="h-3.5 w-3.5" />
             </VFButton>
-            {isAdminOrExec ? (
+            {isAdminOrExec && (
               <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('reports')}>
                 <span>{hi ? 'रिपोर्ट' : 'Reports'}</span>
                 <FileSpreadsheet className="h-3.5 w-3.5" />
-              </VFButton>
-            ) : (
-              <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('student-leave')}>
-                <span>{hi ? 'अवकाश' : 'Leave'}</span>
-                <CalendarOff className="h-3.5 w-3.5" />
               </VFButton>
             )}
           </VFCard>

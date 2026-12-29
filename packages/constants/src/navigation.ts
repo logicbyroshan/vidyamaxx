@@ -339,7 +339,7 @@ export const MODULE_REGISTRY: ModuleConfig[] = [
     id: 'leave',
     code: '18',
     label: 'Staff Leave',
-    route: '/attendance?view=staff-leave',
+    route: '/teachers?view=leave',
     iconName: 'CalendarOff',
     description: 'Staff leave requests, principal approvals, and proxy class cover',
     submodules: [

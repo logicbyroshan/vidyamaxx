@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { StaffOverviewView } from '../components/staff/StaffOverviewView';
+import { StaffAttendanceView } from '../components/attendance/AttendanceSubViews';
+import LeavePage from '../pages/Leave';
 import {
   StaffReportsView,
   StaffRoleAccessView,
@@ -559,6 +561,10 @@ function StaffPage() {
     },
   ];
 
+  if (activeStaffView === 'leave') {
+    return <LeavePage />;
+  }
+
   return (
     <VFPageContainer className="overflow-hidden">
       {activeStaffView === 'overview' ? (
@@ -566,6 +572,8 @@ function StaffPage() {
           staff={staffList}
           onOpenDirectory={() => navigate({ to: '/teachers' })}
         />
+      ) : activeStaffView === 'attendance' ? (
+        <StaffAttendanceView />
       ) : activeStaffView === 'reports' ? (
         <StaffReportsView staff={staffList} />
       ) : activeStaffView === 'roles' ? (

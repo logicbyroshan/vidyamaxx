@@ -10,6 +10,7 @@ import {
   VFDrawer,
   VFEmptyState,
   VFLoadingList,
+  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import {
@@ -108,7 +109,11 @@ interface NotificationsPanelProps {
   onViewAll: () => void;
 }
 
-function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
+function NotificationsPanel({
+  isHindi,
+  onViewAll,
+  className,
+}: NotificationsPanelProps & { className?: string }) {
   const { notifications, markNotificationRead, markAllNotificationsRead } = useGlobalStore();
   const navigate = useNavigate();
 
@@ -123,7 +128,7 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
   );
 
   return (
-    <div className="w-full lg:w-[28%] flex-[1] min-w-0 min-h-0 flex flex-col">
+    <div className={cn('w-full min-w-0 min-h-0 flex flex-col', className)}>
       <VFCard
         title={
           <div className="flex items-center gap-1.5 min-w-0">
@@ -135,9 +140,9 @@ function NotificationsPanel({ isHindi, onViewAll }: NotificationsPanelProps) {
             )}
           </div>
         }
-        headerClassName="px-2.5 py-1.5 shrink-0"
+        headerClassName="px-3.5 py-2.5 shrink-0"
         className="rounded-[4px] border-border/80 bg-card shadow-xs flex flex-col flex-1 h-full min-h-0"
-        bodyClassName="p-2 flex flex-col flex-1 min-h-0 overflow-hidden"
+        bodyClassName="p-3 flex flex-col flex-1 min-h-0 overflow-hidden"
         actions={
           <div className="flex items-center gap-1.5">
             {unreadNotifCount > 0 && (
@@ -915,20 +920,20 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
         <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2 shrink-0">{statsContent}</div>
       )}
 
-      {/* ── MAIN CONTENT: WORKSPACE (72%) + NOTIFICATIONS (28%) ── */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2 items-stretch overflow-hidden">
+      {/* ── MAIN CONTENT: WORKSPACE (70%) + NOTIFICATIONS (30%) ── */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3.5 items-stretch overflow-hidden">
         {isTeacher ? (
           <div
             className={cn(
-              'w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 grid gap-2 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar',
+              'w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 grid gap-3.5 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar',
               'grid-cols-1 md:grid-cols-2 md:grid-rows-2',
             )}
           >
             {teacherWorkspace.cards}
           </div>
         ) : (
-          <div className="w-full lg:w-[72%] flex-[3] min-w-0 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+          <div className="w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 flex flex-col gap-3.5 overflow-y-auto no-scrollbar">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
               {platformSections.map((section) => {
                 const Icon = section.icon;
                 return (
@@ -967,7 +972,7 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
           </div>
         )}
 
-        <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} />
+        <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} className="lg:w-[30%] flex-[1]" />
       </div>
 
       <AllNotificationsDialog
@@ -1021,6 +1026,7 @@ function SchoolDashboard() {
     ? getPlatformGovernanceSections(t, isHindi, canOpen)
     : [];
   const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
+  const [schoolDashTab, setSchoolDashTab] = React.useState<'overview' | 'classroom' | 'platform'>('overview');
   const summary = useQuery({
     queryKey: ['school-dashboard', activeMembership?.id, activeBranchId, activeSession],
     enabled: Boolean(activeMembership?.school_id),
@@ -1036,7 +1042,7 @@ function SchoolDashboard() {
   const currentKpis = dashboardKpiOrder?.length === 4 ? dashboardKpiOrder : DEFAULT_DASHBOARD_KPIS;
   const kpis = {
     students: { title: t('nav.students'), value: data?.total_students, icon: GraduationCap, accent: 'blue', route: '/students' },
-    teachers: { title: t('nav.teachers'), value: data?.total_staff, icon: Users, accent: 'cyan', route: '/teachers' },
+    teachers: { title: tr('Staff & HR', 'स्टाफ व HR'), value: data?.total_staff, icon: Users, accent: 'cyan', route: '/teachers' },
     attendance: { title: t('nav.attendance'), value: attendance, icon: CalendarCheck, accent: 'emerald', route: '/attendance' },
     admissions: { title: tr('Pending admissions', 'लंबित प्रवेश'), value: data?.pending_admissions, icon: UserPlus, accent: 'purple', route: '/admissions' },
   } as const;
@@ -1046,9 +1052,18 @@ function SchoolDashboard() {
     const kpi = kpis[id as keyof typeof kpis];
     if (!kpi || !canOpen(kpi.route) || (kpi.value === undefined && !summary.isPending)) return null;
     const Icon = kpi.icon;
-    return <VFStatCard key={id} title={kpi.title}
-      value={typeof kpi.value === 'number' ? formatNumber(kpi.value) : kpi.value ?? '—'}
-      accentColor={kpi.accent} icon={<Icon className="h-5 w-5" />} isLoading={summary.isPending} />;
+    return (
+      <Link key={id} to={kpi.route} className="block group/kpi focus:outline-none">
+        <VFStatCard
+          title={kpi.title}
+          value={typeof kpi.value === 'number' ? formatNumber(kpi.value) : kpi.value ?? '—'}
+          accentColor={kpi.accent}
+          icon={<Icon className="h-5 w-5" />}
+          isLoading={summary.isPending}
+          className="h-full transition-colors group-hover/kpi:border-primary/60"
+        />
+      </Link>
+    );
   });
 
   React.useEffect(() => {
@@ -1059,10 +1074,6 @@ function SchoolDashboard() {
     ? new Intl.DateTimeFormat(isHindi ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(data.attendance_date))
     : tr('No daily attendance register recorded.', 'दैनिक उपस्थिति रजिस्टर दर्ज नहीं है।');
   const rows = [
-    { route: '/students', label: t('nav.students'), icon: GraduationCap, value: data?.total_students,
-      detail: data?.active_students === undefined ? tr('Student directory & profiles', 'छात्र सूची व प्रोफ़ाइल') : tr('Active students', 'सक्रिय छात्र') + ' · ' + formatNumber(data.active_students) },
-    { route: '/teachers', label: t('nav.teachers'), icon: Users, value: data?.total_staff,
-      detail: data?.active_staff === undefined ? tr('Faculty & staff roster', 'शिक्षक व स्टाफ सूची') : tr('Active staff', 'सक्रिय स्टाफ') + ' · ' + formatNumber(data.active_staff) },
     { route: '/academics', label: t('nav.academics'), icon: School, value: data?.total_classes,
       detail: tr('Classes', 'कक्षाएँ') },
     { route: '/admissions', label: t('nav.admissions'), icon: UserPlus, value: data?.pending_admissions,
@@ -1098,167 +1109,47 @@ function SchoolDashboard() {
     return mapped.length > 0 ? mapped : ARCHIVED_SHORTCUTS;
   }, [dashboardShortcuts, hasDualTeacherExecutive]);
 
+  const showClassroomTab = hasTeacherScope && teacherWorkspace.cards.length > 0;
+  const showPlatformTab = hasPlatformScope && platformSections.length > 0;
+  const dashTabs = [
+    { id: 'overview', label: tr('School Overview', 'स्कूल अवलोकन') },
+    ...(showClassroomTab ? [{ id: 'classroom', label: tr('My Classroom', 'मेरी कक्षाएँ') }] : []),
+    ...(showPlatformTab ? [{ id: 'platform', label: tr('Platform Admin', 'प्लेटफ़ॉर्म नियंत्रण') }] : []),
+  ];
+  const effectiveDashTab = dashTabs.some((tab) => tab.id === schoolDashTab) ? schoolDashTab : 'overview';
+
   return (
     <VFPageContainer className="overflow-hidden">
       {metrics.some(Boolean) && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2 shrink-0">{metrics}</div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 shrink-0">{metrics}</div>
       )}
-      <div className="flex min-h-0 flex-1 gap-2 overflow-hidden">
-        <div className="min-h-0 min-w-0 flex-[3] space-y-2 overflow-y-auto no-scrollbar">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row gap-3.5 overflow-hidden">
+        <div className="min-h-0 min-w-0 w-full lg:w-[70%] flex-[2.4] flex flex-col gap-3.5 overflow-y-auto no-scrollbar">
           {summary.isError && (
-            <div role="status" className="flex items-center justify-between gap-3 rounded-[4px] border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+            <div role="status" className="flex items-center justify-between gap-3 rounded-[4px] border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 shrink-0">
               <span>{tr('Could not load the latest school summary.', 'नवीनतम विद्यालय सारांश लोड नहीं हुआ।')}</span>
               <VFButton size="sm" variant="outline" className="h-7 rounded-[4px] bg-white text-[11px]" onClick={() => void summary.refetch()}>
                 {tr('Retry', 'पुनः प्रयास')}
               </VFButton>
             </div>
           )}
-          {visibleAttendance && (
-            <VFCard
-              title={
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="h-6 w-6 rounded-[4px] border border-emerald-800 bg-emerald-700 text-white flex items-center justify-center shrink-0">
-                    <CalendarCheck className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="truncate">{t('nav.attendance')}</span>
-                  {data?.attendance_date && (
-                    <VFBadge variant="outline" className="text-[10px] font-mono rounded-[3px] shrink-0">
-                      {attendanceDescription}
-                    </VFBadge>
-                  )}
-                </div>
-              }
-              headerClassName="px-2.5 py-1.5 shrink-0"
-              bodyClassName="p-2 space-y-2"
-              className="rounded-[4px] border-border/80 bg-card shadow-xs"
-              actions={
-                <Link
-                  to="/attendance"
-                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[4px] border border-orange-700 bg-primary hover:bg-orange-700 text-[11px] font-bold text-white transition-colors shrink-0"
-                >
-                  {tr('Open Register', 'रजिस्टर खोलें')}
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              }
-            >
-              {/* Compact Square Box Gauge + Attendance Summary Metrics (balanced widths, locked equal height) */}
-              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,0.75fr)_minmax(0,1fr)] items-stretch gap-2">
-                <div className="h-full min-h-[64px] rounded-[4px] border border-border bg-white px-3 py-2 flex items-center gap-2.5">
-                  <div className="h-11 w-11 shrink-0 flex items-center justify-center">
-                    <svg viewBox="0 0 44 44" className="h-full w-full" aria-hidden="true">
-                      <rect
-                        x="3"
-                        y="3"
-                        width="38"
-                        height="38"
-                        rx="3"
-                        fill="none"
-                        stroke="#e2e8f0"
-                        strokeWidth="5"
-                      />
-                      <rect
-                        x="3"
-                        y="3"
-                        width="38"
-                        height="38"
-                        rx="3"
-                        fill="none"
-                        pathLength={100}
-                        stroke={
-                          attTone === 'emerald'
-                            ? '#059669'
-                            : attTone === 'amber'
-                              ? '#d97706'
-                              : attTone === 'rose'
-                                ? '#e11d48'
-                                : '#94a3b8'
-                        }
-                        strokeWidth="5"
-                        strokeLinecap="butt"
-                        strokeDasharray={`${Math.min(100, Math.max(0, hasAttPct ? attPctNumeric : 0))} 100`}
-                      />
-                    </svg>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium text-muted-foreground leading-none">
-                      {tr('Attendance Rate', 'उपस्थिति दर')}
-                    </p>
-                    <p
-                      className={cn(
-                        'text-base font-bold tabular-nums leading-tight mt-0.5',
-                        attTone === 'emerald' && 'text-emerald-800',
-                        attTone === 'amber' && 'text-amber-800',
-                        attTone === 'rose' && 'text-rose-800',
-                        attTone === 'slate' && 'text-foreground',
-                      )}
-                    >
-                      {attendance ?? '—'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="h-full min-h-[64px] rounded-[4px] border border-border bg-white px-3 py-2 flex flex-col justify-center">
-                  <span className="text-[11px] font-medium text-muted-foreground leading-none">{tr('Exceptions', 'अपवाद')}</span>
-                  <span className={cn('text-base font-bold tabular-nums leading-tight mt-0.5', attExceptions.length > 0 ? 'text-rose-700' : 'text-emerald-700')}>
-                    {attExceptions.length}
-                  </span>
-                </div>
-                <div className="h-full min-h-[64px] rounded-[4px] border border-border bg-white px-3 py-2 flex flex-col justify-center">
-                  <span className="text-[11px] font-medium text-muted-foreground leading-none">{tr('Register Date', 'रजिस्टर तिथि')}</span>
-                  <span className="text-xs font-bold text-foreground truncate mt-1">{data?.attendance_date ? attendanceDescription : tr('Not marked', 'दर्ज नहीं')}</span>
-                </div>
-              </div>
-
-              {attExceptions.length > 0 ? (
-                <ul className="divide-y divide-border rounded-[4px] border border-border overflow-hidden">
-                  {attExceptions.slice(0, 5).map((exception) => (
-                    <li
-                      key={exception.id}
-                      className={cn(
-                        'flex items-center justify-between gap-3 px-3 py-2 bg-white hover:bg-slate-50 transition-colors border-l-2',
-                        exception.severity === 'danger' ? 'border-l-rose-500' : 'border-l-amber-500',
-                      )}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-foreground">{exception.student}</p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {[exception.class_section, exception.roll_number, exception.remarks].filter(Boolean).join(' · ')}
-                        </p>
-                      </div>
-                      <VFBadge variant={exception.severity === 'danger' ? 'danger' : 'warning'} className="shrink-0 rounded-[3px] text-[10px]">
-                        {exception.severity === 'danger' ? tr('Alert', 'चेतावनी') : tr('Note', 'सूचना')}
-                      </VFBadge>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="flex items-center justify-between gap-3 rounded-[4px] border border-emerald-200 bg-emerald-50/60 px-3 py-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
-                    <span className="text-xs font-semibold text-emerald-900 truncate">
-                      {attendance
-                        ? tr('All clear — no attendance exceptions recorded today.', 'सब सामान्य — आज कोई उपस्थिति अपवाद दर्ज नहीं है।')
-                        : tr('No attendance register recorded yet for today.', 'आज के लिए अभी उपस्थिति दर्ज नहीं हुई है।')}
-                    </span>
-                  </div>
-                  <Link
-                    to="/attendance"
-                    search={{ view: 'students' } as never}
-                    className="text-[11px] font-bold text-emerald-800 hover:underline whitespace-nowrap shrink-0"
-                  >
-                    {tr('Mark now', 'अभी दर्ज करें')}
-                  </Link>
-                </div>
-              )}
-            </VFCard>
-          )}
-          {hasTeacherScope && teacherWorkspace.cards.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {teacherWorkspace.cards}
+          {dashTabs.length > 1 && (
+            <div className="shrink-0">
+              <VFTabs
+                variant="pills"
+                activeTabId={effectiveDashTab}
+                onTabChange={(id) => setSchoolDashTab(id as typeof schoolDashTab)}
+                items={dashTabs}
+              />
             </div>
           )}
-          {hasPlatformScope && platformSections.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2">
+
+          {effectiveDashTab === 'classroom' && showClassroomTab ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {teacherWorkspace.cards}
+            </div>
+          ) : effectiveDashTab === 'platform' && showPlatformTab ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {platformSections.map((section) => {
                 const Icon = section.icon;
                 return (
@@ -1272,35 +1163,171 @@ function SchoolDashboard() {
                         <span className="truncate">{section.title}</span>
                       </div>
                     }
-                    headerClassName="px-2.5 py-1.5 shrink-0"
-                    bodyClassName="p-2 flex flex-col justify-between gap-2"
                     className="rounded-[4px] border-border/80 bg-card shadow-xs"
+                    bodyClassName="p-3.5 flex flex-col justify-between gap-3"
                   >
-                    <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">{section.desc}</p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{section.desc}</p>
                     <Link
                       to={section.route}
-                      className="inline-flex items-center justify-between h-7 px-2.5 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-[11px] font-bold text-foreground transition-colors"
+                      className="inline-flex items-center justify-between h-8 px-3 rounded-[4px] border border-border bg-white hover:bg-slate-50 text-xs font-bold text-foreground transition-colors"
                     >
                       <span>{tr('Open', 'खोलें')}</span>
-                      <ArrowRight className="h-3 w-3 text-primary" />
+                      <ArrowRight className="h-3.5 w-3.5 text-primary" />
                     </Link>
                   </VFCard>
                 );
               })}
             </div>
+          ) : (
+            <>
+              {visibleAttendance && (
+                <VFCard
+                  title={
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="h-6 w-6 rounded-[4px] border border-emerald-800 bg-emerald-700 text-white flex items-center justify-center shrink-0">
+                        <CalendarCheck className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="truncate">{t('nav.attendance')}</span>
+                      {data?.attendance_date && (
+                        <VFBadge variant="outline" className="text-[10px] font-mono rounded-[3px] shrink-0">
+                          {attendanceDescription}
+                        </VFBadge>
+                      )}
+                    </div>
+                  }
+                  headerClassName="px-3.5 py-2.5 shrink-0"
+                  bodyClassName="p-3.5 space-y-3"
+                  className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0"
+                  actions={
+                    <Link
+                      to="/attendance"
+                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[4px] border border-orange-700 bg-primary hover:bg-orange-700 text-[11px] font-bold text-white transition-colors shrink-0"
+                    >
+                      {tr('Open Register', 'रजिस्टर खोलें')}
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  }
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-3 items-stretch gap-3">
+                    <div className="h-full min-h-[68px] rounded-[4px] border border-border bg-white px-3.5 py-2.5 flex items-center gap-3">
+                      <div className="h-11 w-11 shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 44 44" className="h-full w-full" aria-hidden="true">
+                          <rect x="3" y="3" width="38" height="38" rx="3" fill="none" stroke="#e2e8f0" strokeWidth="5" />
+                          <rect
+                            x="3"
+                            y="3"
+                            width="38"
+                            height="38"
+                            rx="3"
+                            fill="none"
+                            pathLength={100}
+                            stroke={
+                              attTone === 'emerald'
+                                ? '#059669'
+                                : attTone === 'amber'
+                                  ? '#d97706'
+                                  : attTone === 'rose'
+                                    ? '#e11d48'
+                                    : '#94a3b8'
+                            }
+                            strokeWidth="5"
+                            strokeLinecap="butt"
+                            strokeDasharray={`${Math.min(100, Math.max(0, hasAttPct ? attPctNumeric : 0))} 100`}
+                          />
+                        </svg>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-medium text-muted-foreground leading-none">
+                          {tr('Attendance Rate', 'उपस्थिति दर')}
+                        </p>
+                        <p
+                          className={cn(
+                            'text-lg font-bold tabular-nums leading-tight mt-1',
+                            attTone === 'emerald' && 'text-emerald-800',
+                            attTone === 'amber' && 'text-amber-800',
+                            attTone === 'rose' && 'text-rose-800',
+                            attTone === 'slate' && 'text-foreground',
+                          )}
+                        >
+                          {attendance ?? '—'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="h-full min-h-[68px] rounded-[4px] border border-border bg-white px-3.5 py-2.5 flex flex-col justify-center">
+                      <span className="text-[11px] font-medium text-muted-foreground leading-none">{tr('Exceptions', 'अपवाद')}</span>
+                      <span className={cn('text-lg font-bold tabular-nums leading-tight mt-1', attExceptions.length > 0 ? 'text-rose-700' : 'text-emerald-700')}>
+                        {attExceptions.length}
+                      </span>
+                    </div>
+                    <div className="h-full min-h-[68px] rounded-[4px] border border-border bg-white px-3.5 py-2.5 flex flex-col justify-center">
+                      <span className="text-[11px] font-medium text-muted-foreground leading-none">{tr('Register Date', 'रजिस्टर तिथि')}</span>
+                      <span className="text-xs font-bold text-foreground truncate mt-1.5">{data?.attendance_date ? attendanceDescription : tr('Not marked', 'दर्ज नहीं')}</span>
+                    </div>
+                  </div>
+
+                  {attExceptions.length > 0 ? (
+                    <ul className="divide-y divide-border rounded-[4px] border border-border overflow-hidden">
+                      {attExceptions.slice(0, 4).map((exception) => (
+                        <li
+                          key={exception.id}
+                          className={cn(
+                            'flex items-center justify-between gap-3 px-3.5 py-2.5 bg-white hover:bg-slate-50 transition-colors border-l-2',
+                            exception.severity === 'danger' ? 'border-l-rose-500' : 'border-l-amber-500',
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-foreground">{exception.student}</p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {[exception.class_section, exception.roll_number, exception.remarks].filter(Boolean).join(' · ')}
+                            </p>
+                          </div>
+                          <VFBadge variant={exception.severity === 'danger' ? 'danger' : 'warning'} className="shrink-0 rounded-[3px] text-[10px]">
+                            {exception.severity === 'danger' ? tr('Alert', 'चेतावनी') : tr('Note', 'सूचना')}
+                          </VFBadge>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 rounded-[4px] border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
+                        <span className="text-xs font-semibold text-emerald-900 truncate">
+                          {attendance
+                            ? tr('All clear — no attendance exceptions recorded today.', 'सब सामान्य — आज कोई उपस्थिति अपवाद दर्ज नहीं है।')
+                            : tr('No attendance register recorded yet for today.', 'आज के लिए अभी उपस्थिति दर्ज नहीं हुई है।')}
+                        </span>
+                      </div>
+                      <Link
+                        to="/attendance"
+                        search={{ view: 'students' } as never}
+                        className="text-[11px] font-bold text-emerald-800 hover:underline whitespace-nowrap shrink-0"
+                      >
+                        {tr('Mark now', 'अभी दर्ज करें')}
+                      </Link>
+                    </div>
+                  )}
+                </VFCard>
+              )}
+
+              <QuickActionsCard title={t('dashboard.shortcuts')} shortcuts={shortcutItems} {...access} />
+            </>
           )}
+        </div>
+
+        <div className="w-full lg:w-[30%] flex-[1] min-w-0 min-h-0 flex flex-col gap-3.5 overflow-hidden">
           {summary.isPending && !data ? (
-            <VFCard title={tr('School Overview', 'विद्यालय सारांश')} headerClassName="px-2.5 py-1.5" bodyClassName="p-2" className="rounded-[4px] border-border/80 bg-card shadow-xs">
-              <VFLoadingList rows={5} showIcon showBadge />
+            <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
+              <VFLoadingList rows={4} showIcon showBadge />
             </VFCard>
           ) : rows.length > 0 && (
-            <VFCard title={tr('School Overview', 'विद्यालय सारांश')} headerClassName="px-2.5 py-1.5" bodyClassName="p-2" className="rounded-[4px] border-border/80 bg-card shadow-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
+              <div className="space-y-2">
                 {rows.map(({ route, label, icon: Icon, value, detail }) => (
                   <Link
                     key={route}
                     to={route}
-                    className="flex items-center gap-2 p-2 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
+                    className="flex items-center gap-3 p-2.5 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
                   >
                     <span className="h-8 w-8 rounded-[4px] border border-orange-200 bg-orange-50 text-primary flex items-center justify-center shrink-0">
                       <Icon className="h-4 w-4" />
@@ -1317,9 +1344,8 @@ function SchoolDashboard() {
               </div>
             </VFCard>
           )}
-          <QuickActionsCard title={t('dashboard.shortcuts')} shortcuts={shortcutItems} {...access} />
+          <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} className="flex-1 min-h-0" />
         </div>
-        <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} />
       </div>
       <AllNotificationsDialog isOpen={isAllNotifsOpen} onClose={() => setIsAllNotifsOpen(false)} isHindi={isHindi} />
     </VFPageContainer>

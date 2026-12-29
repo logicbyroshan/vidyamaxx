@@ -1,7 +1,7 @@
 export const MERGED_MODULE_VIEWS = {
   '/id-cards': { route: '/students', view: 'id-cards' },
   '/enquiries': { route: '/admissions', view: 'enquiries' },
-  '/leave': { route: '/attendance', view: 'staff-leave' },
+  '/leave': { route: '/teachers', view: 'leave' },
   '/payroll': { route: '/teachers', view: 'payroll' },
   '/calendar': { route: '/timetable', view: 'calendar' },
   '/academics': { route: '/timetable', view: 'academics' },

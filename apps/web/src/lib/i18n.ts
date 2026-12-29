@@ -78,7 +78,7 @@ export const translations = {
   'navGroup.academics':       { en: 'Academics',          hi: 'एकेडमिक्स' },
   'navGroup.assessments':     { en: 'Exams & Tests',      hi: 'परीक्षा व टेस्ट' },
   'navGroup.admissions':      { en: 'Admissions',         hi: 'एडमिशन' },
-  'navGroup.staffPayroll':    { en: 'Staff & Payroll',    hi: 'स्टाफ व पेरोल' },
+  'navGroup.staffPayroll':    { en: 'Staff & HR',         hi: 'स्टाफ व HR' },
   'navGroup.documents':       { en: 'Documents & Cards',  hi: 'दस्तावेज़ व कार्ड' },
   'navGroup.finance':         { en: 'Fees & Accounts',    hi: 'फीस व खाते' },
   'navGroup.feesAccounting':  { en: 'Fees & Accounting',  hi: 'फीस व लेखांकन' },

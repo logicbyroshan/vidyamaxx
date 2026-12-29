@@ -168,12 +168,10 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         children: [
           { id: 'att-family', labelEn: 'My Attendance', labelHi: 'मेरी उपस्थिति', route: '/attendance', search: { view: 'family' }, icon: UserCheck, moduleId: 'attendance', roles: FAMILY_ROLES },
           { id: 'att-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/attendance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
-          { id: 'att-students', labelEn: 'Students', labelHi: 'छात्र', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
-          { id: 'att-staff', labelEn: 'Staff', labelHi: 'स्टाफ', route: '/attendance', search: { view: 'staff' }, icon: Users, moduleId: 'attendance', roles: ADMIN_EXEC_ROLES },
+          { id: 'att-students', labelEn: 'Student Register', labelHi: 'छात्र रजिस्टर', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
           { id: 'att-student-leave', labelEn: 'Student Leave', labelHi: 'छात्र अवकाश', route: '/attendance', search: { view: 'student-leave' }, icon: CalendarOff, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
-          { id: 'att-staff-leave', labelEn: 'Staff Leave', labelHi: 'स्टाफ अवकाश', route: '/attendance', search: { view: 'staff-leave' }, icon: CalendarOff, moduleId: 'leave', roles: STAFF_EDIT_ROLES },
-          { id: 'att-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/attendance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'attendance', roles: ADMIN_EXEC_ROLES },
           { id: 'att-notifications', labelEn: 'Parent Alerts', labelHi: 'सूचनाएँ', route: '/attendance', search: { view: 'notifications' }, icon: Bell, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
+          { id: 'att-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/attendance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'attendance', roles: ADMIN_EXEC_ROLES },
         ],
       },
     ],
@@ -260,9 +258,11 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         icon: Users,
         children: [
           { id: 'stf-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/teachers', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'teachers' },
-          { id: 'stf-registration', labelEn: 'Registration', labelHi: 'पंजीकरण', route: '/teachers', icon: UserPlus, moduleId: 'teachers' },
-          { id: 'stf-salary', labelEn: 'Staff Salary', labelHi: 'वेतन', route: '/teachers', search: { view: 'payroll' }, icon: Banknote, moduleId: 'payroll' },
-          { id: 'stf-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/teachers', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'teachers' },
+          { id: 'stf-registration', labelEn: 'Directory & Onboarding', labelHi: 'स्टाफ सूची व भर्ती', route: '/teachers', icon: UserPlus, moduleId: 'teachers' },
+          { id: 'stf-attendance', labelEn: 'Staff Attendance', labelHi: 'स्टाफ उपस्थिति', route: '/teachers', search: { view: 'attendance' }, icon: UserCheck, moduleId: 'teachers', roles: ADMIN_EXEC_ROLES },
+          { id: 'stf-leave', labelEn: 'Staff Leave', labelHi: 'स्टाफ अवकाश', route: '/teachers', search: { view: 'leave' }, icon: CalendarOff, moduleId: 'leave', roles: STAFF_EDIT_ROLES },
+          { id: 'stf-salary', labelEn: 'Staff Salary', labelHi: 'वेतन व पेरोल', route: '/teachers', search: { view: 'payroll' }, icon: Banknote, moduleId: 'payroll' },
+          { id: 'stf-reports', labelEn: 'HR Reports', labelHi: 'HR रिपोर्ट', route: '/teachers', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'teachers' },
           { id: 'stf-roles', labelEn: 'Role Access', labelHi: 'भूमिकाएँ', route: '/teachers', search: { view: 'roles' }, icon: Shield, moduleId: 'teachers', roles: ADMIN_ONLY_ROLES },
         ],
       },
@@ -497,8 +497,8 @@ export function Sidebar() {
     (item: NavItem) =>
       item.id === 'teachers'
         ? isHindi
-          ? 'स्टाफ'
-          : 'Staff'
+          ? 'स्टाफ व HR'
+          : 'Staff & HR'
         : item.id === 'finance'
         ? isHindi
           ? 'शुल्क'
