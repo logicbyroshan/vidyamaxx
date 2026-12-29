@@ -95,6 +95,7 @@ const DEFAULT_ROUTE_VIEW: Record<string, string> = {
   '/teaching': 'planner',
   '/homework': 'give',
   '/accounting': 'journal',
+  '/reports': 'udise',
   '/purchasing': 'purchase-orders',
   '/operations': 'visitors',
   '/certificates': 'issued',
@@ -328,7 +329,19 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     labelKey: 'navGroup.governance',
     items: [
       { id: 'school-profile', labelKey: 'nav.schoolProfile', route: '/school-profile', icon: School },
-      { id: 'reports', labelKey: 'nav.reports', route: '/reports', icon: FileSpreadsheet },
+      {
+        id: 'reports',
+        labelKey: 'nav.reports',
+        route: '/reports',
+        icon: FileSpreadsheet,
+        children: [
+          { id: 'rep-udise', labelEn: 'UDISE+', labelHi: 'UDISE+', route: '/reports', search: { view: 'udise' }, icon: Building2, moduleId: 'reports' },
+          { id: 'rep-cbse', labelEn: 'CBSE', labelHi: 'CBSE', route: '/reports', search: { view: 'cbse' }, icon: Shield, moduleId: 'reports' },
+          { id: 'rep-mpbse', labelEn: 'MP Board', labelHi: 'MP बोर्ड', route: '/reports', search: { view: 'mpbse' }, icon: School, moduleId: 'reports' },
+          { id: 'rep-rte', labelEn: 'RTE & TC', labelHi: 'RTE व TC', route: '/reports', search: { view: 'rte' }, icon: Scale, moduleId: 'reports' },
+          { id: 'rep-filings', labelEn: 'Filing Log', labelHi: 'फाइलिंग लॉग', route: '/reports', search: { view: 'filings' }, icon: ClipboardList, moduleId: 'reports' },
+        ],
+      },
       { id: 'modules', labelKey: 'nav.modules', route: '/modules', icon: SlidersHorizontal },
       { id: 'license', labelKey: 'nav.license', route: '/license', icon: Key },
       { id: 'security', labelKey: 'nav.security', route: '/security', icon: Shield },
