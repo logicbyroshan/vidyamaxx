@@ -172,7 +172,7 @@ export function TransportFamilyLivePanel({ scope }: { scope?: string }) {
 
   return (
     <VFCard className="rounded-[4px]" bodyClassName="p-0">
-      <VFCardHeader className="flex flex-row items-center justify-between gap-2 px-4 py-3 border-b border-border bg-muted/60">
+      <VFCardHeader className="flex flex-row items-center justify-between gap-2 px-3 py-2 border-b border-border bg-muted/60">
         <VFCardTitle className="flex items-center gap-2 text-sm font-bold">
           <Bus className="h-4 w-4 text-primary" />
           <span>{tr('Live Transport Tracking (Map + Stop Progress)', 'लाइव बस ट्रैकिंग (मैप + स्टॉप प्रगति)')}</span>
@@ -181,7 +181,7 @@ export function TransportFamilyLivePanel({ scope }: { scope?: string }) {
           {trips.length > 0 ? tr(`${trips.length} Live Trip`, `${trips.length} लाइव`) : tr('Auto-refreshes every 20s', 'हर 20 सेकंड में अपडेट')}
         </VFBadge>
       </VFCardHeader>
-      <VFCardContent className="p-4 space-y-4">
+      <VFCardContent className="p-3 space-y-2.5">
         {liveQuery.isPending ? (
           <p className="text-xs text-muted-foreground">
             {tr('Checking active trips…', 'सक्रिय यात्राएँ जाँची जा रही हैं…')}
@@ -197,7 +197,7 @@ export function TransportFamilyLivePanel({ scope }: { scope?: string }) {
             </span>
           </div>
         ) : trips.length === 0 ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
             <div className="lg:col-span-7 rounded-[4px] border border-dashed border-border bg-slate-50/70 p-6 flex flex-col items-center justify-center text-center min-h-[200px] gap-2">
               <MapPin className="h-7 w-7 text-muted-foreground/70" />
               <p className="text-xs font-bold text-foreground">
@@ -210,7 +210,7 @@ export function TransportFamilyLivePanel({ scope }: { scope?: string }) {
                 )}
               </p>
             </div>
-            <div className="lg:col-span-5 rounded-[4px] border border-dashed border-border bg-slate-50/70 p-5 flex flex-col justify-center gap-2 min-h-[200px]">
+            <div className="lg:col-span-5 rounded-[4px] border border-dashed border-border bg-slate-50/70 p-3 flex flex-col justify-center gap-2 min-h-[200px]">
               <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <Navigation className="h-3.5 w-3.5 text-primary" />
                 {tr('Step-by-Step Stop Progress', 'स्टॉप-दर-स्टॉप प्रगति बार')}
@@ -224,7 +224,7 @@ export function TransportFamilyLivePanel({ scope }: { scope?: string }) {
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {trips.map((trip) => {
               const stops = normalizeStops(trip, schoolLabel);
               const currentIdx = findCurrentStopIndex(trip, stops);
@@ -243,7 +243,7 @@ export function TransportFamilyLivePanel({ scope }: { scope?: string }) {
                   className="rounded-[4px] border border-border bg-white overflow-hidden"
                 >
                   {/* Trip Header */}
-                  <div className="px-4 py-2.5 border-b border-border bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-3 py-2 border-b border-border bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-bold text-foreground">
                         {trip.route_code} · {trip.route_name} ·{' '}
@@ -267,7 +267,7 @@ export function TransportFamilyLivePanel({ scope }: { scope?: string }) {
                   {/* 2-Part Body: Map (Left) + Step-by-Step Stop Progress Bar (Right) */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 divide-y lg:divide-y-0 lg:divide-x divide-border">
                     {/* Part 1: Live Map */}
-                    <div className="lg:col-span-7 p-3.5 space-y-2.5">
+                    <div className="lg:col-span-7 p-3 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                           <MapPin className="h-3.5 w-3.5 text-primary" />
@@ -296,7 +296,7 @@ export function TransportFamilyLivePanel({ scope }: { scope?: string }) {
                           />
                         </div>
                       ) : (
-                        <div className="rounded-[4px] border border-dashed border-border bg-slate-50 h-[280px] flex flex-col items-center justify-center p-4 text-center gap-1.5">
+                        <div className="rounded-[4px] border border-dashed border-border bg-slate-50 h-[280px] flex flex-col items-center justify-center p-3 text-center gap-1.5">
                           <MapPin className="h-6 w-6 text-muted-foreground" />
                           <span className="text-xs font-medium text-muted-foreground">
                             {tr('Waiting for the first GPS location ping…', 'पहले GPS लोकेशन सिग्नल की प्रतीक्षा…')}
@@ -322,7 +322,7 @@ export function TransportFamilyLivePanel({ scope }: { scope?: string }) {
                     </div>
 
                     {/* Part 2: Step-by-Step Stop Progress Bar */}
-                    <div className="lg:col-span-5 p-3.5 space-y-3">
+                    <div className="lg:col-span-5 p-3 space-y-3">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">

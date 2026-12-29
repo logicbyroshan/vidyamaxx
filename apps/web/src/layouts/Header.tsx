@@ -65,6 +65,10 @@ export function Header({ onSearchClick }: HeaderProps) {
     currentUser?.user_type,
   );
   const isTeacherOnly = effectiveRoles.length === 1 && effectiveRoles[0] === ROLES.TEACHER;
+  const isEndUser =
+    effectiveRoles.length > 0 &&
+    effectiveRoles.every((r) => r === ROLES.STUDENT || r === ROLES.PARENT);
+  const isStaticSessionOrBranch = isTeacherOnly || isEndUser;
 
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -151,7 +155,7 @@ export function Header({ onSearchClick }: HeaderProps) {
 
         <div className="h-5 w-px bg-slate-300 mx-0.5 shrink-0" />
 
-        {isTeacherOnly ? (
+        {isStaticSessionOrBranch ? (
           <div
             className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-100 border border-slate-400 text-slate-900 shrink-0"
             title={isHindi ? 'वर्तमान एकेडमिक वर्ष' : 'Current Academic Year'}
@@ -224,8 +228,8 @@ export function Header({ onSearchClick }: HeaderProps) {
         </div>
         )}
 
-        {/* Campus Branch: static read-only label for Teacher-only users (assigned to one campus), switcher for other roles */}
-        {branches.length > 0 && activeBranch && (
+        {/* Campus Branch: hidden completely for Students & Parents; read-only for Teacher-only; switcher for Admin/Executive */}
+        {!isEndUser && branches.length > 0 && activeBranch && (
           isTeacherOnly ? (
             <div
               className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-100 border border-slate-400 text-slate-900 max-w-[200px]"
@@ -288,7 +292,8 @@ export function Header({ onSearchClick }: HeaderProps) {
 
       {/* Right: Search, Notifications & Language */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {/* Square Search Button Beside Notifications */}
+        {/* Square Search Button Beside Notifications (Staff & Admin only) */}
+        {!isEndUser && (
         <button
           onClick={onSearchClick}
           className="relative text-slate-800 rounded-[4px] bg-white hover:bg-orange-50 hover:text-primary border border-slate-300 hover:border-orange-400 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-2xs group"
@@ -296,6 +301,7 @@ export function Header({ onSearchClick }: HeaderProps) {
         >
           <Search className="h-3.5 w-3.5 transition-colors" />
         </button>
+        )}
 
         {/* In-App Notifications Bell Popover */}
         <div className="relative shrink-0" ref={notifMenuRef}>

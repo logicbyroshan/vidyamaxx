@@ -531,15 +531,19 @@ export function AppShell() {
   );
   const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || currentUser?.active_school_id || 'platform');
   React.useEffect(() => {
+    const isEndUserRole =
+      effectiveRoles.length > 0 &&
+      effectiveRoles.every((r) => r === 'STUDENT' || r === 'PARENT');
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (isEndUserRole) return;
         e.preventDefault();
         setIsCommandPaletteOpen(true);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [effectiveRoles]);
 
   const legacyRoute = isMergedModulePath(location.pathname) ? MERGED_MODULE_VIEWS[location.pathname] : null;
   const viewParam = new URLSearchParams(location.searchStr).get('view');

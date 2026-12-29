@@ -921,19 +921,19 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
       )}
 
       {/* ── MAIN CONTENT: WORKSPACE (70%) + NOTIFICATIONS (30%) ── */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3.5 items-stretch overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 items-stretch overflow-hidden">
         {isTeacher ? (
           <div
             className={cn(
-              'w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 grid gap-3.5 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar',
+              'w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 grid gap-2.5 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar',
               'grid-cols-1 md:grid-cols-2 md:grid-rows-2',
             )}
           >
             {teacherWorkspace.cards}
           </div>
         ) : (
-          <div className="w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 flex flex-col gap-3.5 overflow-y-auto no-scrollbar">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          <div className="w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 flex flex-col gap-2.5 overflow-y-auto no-scrollbar">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
               {platformSections.map((section) => {
                 const Icon = section.icon;
                 return (
@@ -1121,10 +1121,10 @@ function SchoolDashboard() {
   return (
     <VFPageContainer className="overflow-hidden">
       {metrics.some(Boolean) && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 shrink-0">{metrics}</div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">{metrics}</div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row gap-3.5 overflow-hidden">
-        <div className="min-h-0 min-w-0 w-full lg:w-[70%] flex-[2.4] flex flex-col gap-3.5 overflow-y-auto no-scrollbar">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row gap-2.5 overflow-hidden">
+        <div className="min-h-0 min-w-0 w-full lg:w-[70%] flex-[2.4] flex flex-col gap-2.5 overflow-y-auto no-scrollbar">
           {summary.isError && (
             <div role="status" className="flex items-center justify-between gap-3 rounded-[4px] border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 shrink-0">
               <span>{tr('Could not load the latest school summary.', 'नवीनतम विद्यालय सारांश लोड नहीं हुआ।')}</span>
@@ -1145,11 +1145,11 @@ function SchoolDashboard() {
           )}
 
           {effectiveDashTab === 'classroom' && showClassroomTab ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {teacherWorkspace.cards}
             </div>
           ) : effectiveDashTab === 'platform' && showPlatformTab ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {platformSections.map((section) => {
                 const Icon = section.icon;
                 return (
@@ -1164,7 +1164,7 @@ function SchoolDashboard() {
                       </div>
                     }
                     className="rounded-[4px] border-border/80 bg-card shadow-xs"
-                    bodyClassName="p-3.5 flex flex-col justify-between gap-3"
+                    bodyClassName="p-3 flex flex-col justify-between gap-3"
                   >
                     <p className="text-xs text-muted-foreground leading-relaxed">{section.desc}</p>
                     <Link
@@ -1196,7 +1196,7 @@ function SchoolDashboard() {
                     </div>
                   }
                   headerClassName="px-3.5 py-2.5 shrink-0"
-                  bodyClassName="p-3.5 space-y-3"
+                  bodyClassName="p-3 space-y-3"
                   className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0"
                   actions={
                     <Link
@@ -1315,7 +1315,7 @@ function SchoolDashboard() {
           )}
         </div>
 
-        <div className="w-full lg:w-[30%] flex-[1] min-w-0 min-h-0 flex flex-col gap-3.5 overflow-hidden">
+        <div className="w-full lg:w-[30%] flex-[1] min-w-0 min-h-0 flex flex-col gap-2.5 overflow-hidden">
           {summary.isPending && !data ? (
             <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
               <VFLoadingList rows={4} showIcon showBadge />
