@@ -32,6 +32,8 @@ import {
   Calendar,
   CalendarCheck,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   FileText,
   Globe,
@@ -121,6 +123,7 @@ interface PortalLibraryBook {
   category: string;
   total_copies: number;
   available_copies: number;
+  cover_url?: string;
 }
 
 interface PortalResource {
@@ -305,6 +308,7 @@ export function FamilyDashboard() {
   const [examSubTab, setExamSubTab] = useState<'marks' | 'grading' | 'hall-ticket'>('marks');
   const [librarySearch, setLibrarySearch] = useState('');
   const [libraryCategory, setLibraryCategory] = useState('all');
+  const [libraryPage, setLibraryPage] = useState(1);
   const [readerBook, setReaderBook] = useState<ReaderBookItem | null>(null);
   const [activeWatchItem, setActiveWatchItem] = useState<WatchableContentItem | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
@@ -1107,9 +1111,9 @@ export function FamilyDashboard() {
               return (
                 <>
                   {/* Warm bookstore header */}
-                  <div className="rounded-[6px] border border-amber-200/80 bg-gradient-to-r from-amber-50 via-stone-50 to-orange-50/70 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="rounded-[4px] border border-amber-200/80 bg-gradient-to-r from-amber-50 via-stone-50 to-orange-50/70 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="h-11 w-11 rounded-[6px] bg-amber-900 text-amber-100 flex items-center justify-center shrink-0 shadow-sm">
+                      <div className="h-11 w-11 rounded-[4px] bg-amber-900 text-amber-100 flex items-center justify-center shrink-0 shadow-sm">
                         <BookOpenCheck className="h-5 w-5" />
                       </div>
                       <div className="min-w-0 space-y-0.5">
@@ -1140,8 +1144,14 @@ export function FamilyDashboard() {
                         size="sm"
                         showShortcut={false}
                         value={librarySearch}
-                        onChange={setLibrarySearch}
-                        onSearch={setLibrarySearch}
+                        onChange={(v) => {
+                          setLibrarySearch(v);
+                          setLibraryPage(1);
+                        }}
+                        onSearch={(v) => {
+                          setLibrarySearch(v);
+                          setLibraryPage(1);
+                        }}
                         placeholder={tr('Search title, author…', 'पुस्तक या लेखक खोजें…')}
                         className="w-full sm:w-56 bg-white"
                       />
@@ -1196,17 +1206,20 @@ export function FamilyDashboard() {
                     </div>
                   )}
 
-                  {/* Shelf category pills */}
+                  {/* Shelf category chips (sharp corners per ERP rules) */}
                   {categories.length > 0 && (
                     <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                       <button
                         type="button"
-                        onClick={() => setLibraryCategory('all')}
+                        onClick={() => {
+                          setLibraryCategory('all');
+                          setLibraryPage(1);
+                        }}
                         className={cn(
-                          'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer border',
+                          'shrink-0 rounded-[3px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer border',
                           libraryCategory === 'all'
                             ? 'bg-stone-900 border-stone-900 text-amber-50'
-                            : 'bg-white border-stone-200 text-stone-700 hover:bg-amber-50',
+                            : 'bg-white border-stone-300 text-stone-700 hover:bg-amber-50',
                         )}
                       >
                         {tr('All Shelves', 'सभी श्रेणियाँ')}
@@ -1215,12 +1228,15 @@ export function FamilyDashboard() {
                         <button
                           key={cat}
                           type="button"
-                          onClick={() => setLibraryCategory(cat)}
+                          onClick={() => {
+                            setLibraryCategory(cat);
+                            setLibraryPage(1);
+                          }}
                           className={cn(
-                            'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer border',
+                            'shrink-0 rounded-[3px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer border',
                             libraryCategory === cat
                               ? 'bg-stone-900 border-stone-900 text-amber-50'
-                              : 'bg-white border-stone-200 text-stone-700 hover:bg-amber-50',
+                              : 'bg-white border-stone-300 text-stone-700 hover:bg-amber-50',
                           )}
                         >
                           {cat}
@@ -1229,101 +1245,159 @@ export function FamilyDashboard() {
                     </div>
                   )}
 
-                  {/* Vertical Book-Cover Shelf */}
-                  {shelfBooks.length === 0 ? (
-                    <VFCard bodyClassName="p-8">
-                      <VFEmptyState
-                        compact
-                        title={tr('No books match your search', 'कोई पुस्तक नहीं मिली')}
-                        description={tr('Try another shelf category or search term.', 'दूसरी श्रेणी या शब्द आज़माएँ।')}
-                      />
-                    </VFCard>
-                  ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
-                      {shelfBooks.map((book) => {
-                        const palette = BOOK_COVER_PALETTES[hashIndex(book.title + book.category, BOOK_COVER_PALETTES.length)];
-                        const openBook = () =>
-                          setReaderBook({
-                            title: book.title,
-                            author: book.author,
-                            category: book.category,
-                            code: book.isbn_or_code,
-                          });
-                        return (
-                          <div
-                            key={book.id}
-                            className="group rounded-[6px] border border-stone-200 bg-white overflow-hidden flex flex-col hover:border-amber-400 hover:shadow-lg transition-all duration-200"
-                          >
-                            <button
-                              type="button"
-                              onClick={openBook}
-                              className={cn(
-                                'relative aspect-[3/4] w-full bg-gradient-to-br text-white p-3.5 pl-5 flex flex-col justify-between text-left overflow-hidden cursor-pointer',
-                                palette.bg,
-                              )}
-                            >
-                              {/* Book spine & crease */}
-                              <span className={cn('absolute inset-y-0 left-0 w-2', palette.spine)} />
-                              <span className="absolute inset-y-0 left-2 w-px bg-black/40" />
-                              <span className="absolute inset-y-0 left-[9px] w-px bg-white/15" />
+                  {/* Vertical Physical Book-Cover Shelf */}
+                  {(() => {
+                    const BOOKS_PER_PAGE = 10;
+                    const totalShelfPages = Math.max(1, Math.ceil(shelfBooks.length / BOOKS_PER_PAGE));
+                    const safePage = Math.min(libraryPage, totalShelfPages);
+                    const pagedBooks = shelfBooks.slice((safePage - 1) * BOOKS_PER_PAGE, safePage * BOOKS_PER_PAGE);
 
-                              <div className="flex items-start justify-between gap-2">
-                                <span className={cn('text-[10px] font-bold uppercase tracking-widest truncate', palette.accent)}>
-                                  {book.category}
-                                </span>
-                              </div>
+                    if (shelfBooks.length === 0) {
+                      return (
+                        <VFCard bodyClassName="p-8">
+                          <VFEmptyState
+                            compact
+                            title={tr('No books match your search', 'कोई पुस्तक नहीं मिली')}
+                            description={tr('Try another shelf category or search term.', 'दूसरी श्रेणी या शब्द आज़माएँ।')}
+                          />
+                        </VFCard>
+                      );
+                    }
 
-                              <div className={cn('my-auto border-y py-3 space-y-1', palette.rule)}>
-                                <h3 className="text-sm font-black leading-snug line-clamp-3 text-white">
-                                  {book.title}
-                                </h3>
-                              </div>
+                    return (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5">
+                          {pagedBooks.map((book) => {
+                            const palette = BOOK_COVER_PALETTES[hashIndex(book.title + book.category, BOOK_COVER_PALETTES.length)];
+                            const openBook = () =>
+                              setReaderBook({
+                                title: book.title,
+                                author: book.author,
+                                category: book.category,
+                                code: book.isbn_or_code,
+                                coverUrl: book.cover_url,
+                              });
+                            return (
+                              <div
+                                key={book.id}
+                                className="group rounded-[4px] border border-stone-200 bg-white overflow-hidden flex flex-col hover:border-amber-500 hover:shadow-lg transition-all duration-200"
+                              >
+                                <div className="p-2.5 pb-0 bg-gradient-to-b from-stone-100/80 to-white">
+                                  <button
+                                    type="button"
+                                    onClick={openBook}
+                                    className={cn(
+                                      'relative aspect-[3/4] w-full rounded-r-[3px] rounded-l-[2px] border-r-[5px] border-b-[5px] border-r-stone-200 border-b-stone-300 shadow-[0_8px_18px_rgba(28,25,23,0.22)] text-white p-3 pl-5 flex flex-col justify-between text-left overflow-hidden cursor-pointer bg-gradient-to-br group-hover:-translate-y-0.5 transition-transform duration-200',
+                                      palette.bg,
+                                    )}
+                                    style={{
+                                      backgroundImage: book.cover_url ? `url(${book.cover_url})` : undefined,
+                                      backgroundSize: 'cover',
+                                      backgroundPosition: 'center',
+                                    }}
+                                  >
+                                    {/* Cloth spine & double hinge crease */}
+                                    <span className={cn('absolute inset-y-0 left-0 w-2.5', palette.spine)} />
+                                    <span className="absolute inset-y-0 left-2.5 w-px bg-black/45" />
+                                    <span className="absolute inset-y-0 left-[11px] w-px bg-white/15" />
 
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[10.5px] font-medium text-white/80 truncate">
-                                  {book.author}
-                                </span>
-                                <span className="text-[9.5px] font-mono text-white/50 shrink-0">
-                                  {book.isbn_or_code}
-                                </span>
-                              </div>
+                                    {book.cover_url && <span className="absolute inset-0 bg-slate-950/45" />}
 
-                              {/* Hover overlay */}
-                              <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-black text-stone-950 shadow-md">
-                                  <BookOpen className="h-3.5 w-3.5" />
-                                  {tr('Read Book', 'पढ़ें')}
-                                </span>
-                              </div>
-                            </button>
+                                    {/* Ornamental inner hardcover frame */}
+                                    <div className={cn('relative z-10 h-full border p-2.5 flex flex-col justify-between rounded-[2px]', palette.rule)}>
+                                      <div className="flex items-start justify-between gap-1.5">
+                                        <span className={cn('text-[9px] font-black uppercase tracking-[0.14em] truncate', palette.accent)}>
+                                          {book.category}
+                                        </span>
+                                      </div>
 
-                            <div className="p-3 flex flex-col gap-2 flex-1 bg-white">
-                              <div className="min-w-0">
-                                <div className="text-xs font-bold text-stone-900 truncate" title={book.title}>
-                                  {book.title}
+                                      <div className="my-auto text-center space-y-2 py-2">
+                                        <div className={cn('mx-auto h-7 w-7 rounded-[2px] border flex items-center justify-center bg-white/5', palette.rule, palette.accent)}>
+                                          <BookOpen className="h-3.5 w-3.5" />
+                                        </div>
+                                        <h3 className="font-serif text-[13px] font-bold leading-snug line-clamp-3 text-white">
+                                          {book.title}
+                                        </h3>
+                                        <div className={cn('mx-auto w-8 border-t', palette.rule)} />
+                                      </div>
+
+                                      <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-white/15">
+                                        <span className="text-[9.5px] font-semibold text-white/85 truncate uppercase tracking-wide">
+                                          {book.author}
+                                        </span>
+                                        <span className="text-[8.5px] font-mono text-white/55 shrink-0">
+                                          {book.isbn_or_code}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    {/* Hover overlay (sharp corners) */}
+                                    <div className="absolute inset-0 z-20 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                      <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-amber-300 bg-amber-400 px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-stone-950 shadow-md">
+                                        <BookOpen className="h-3.5 w-3.5" />
+                                        {tr('Open Book', 'खोलें')}
+                                      </span>
+                                    </div>
+                                  </button>
                                 </div>
-                                <div className="text-[11px] text-stone-500 truncate">{book.author}</div>
+
+                                <div className="p-3 flex flex-col gap-2 flex-1 bg-white">
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-stone-900 truncate" title={book.title}>
+                                      {book.title}
+                                    </div>
+                                    <div className="text-[11px] text-stone-500 truncate">{book.author}</div>
+                                  </div>
+                                  <div className="mt-auto pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
+                                    <VFBadge variant={book.available_copies > 0 ? 'success' : 'danger'} className="text-[10px] rounded-[3px]">
+                                      {book.available_copies}/{book.total_copies}
+                                    </VFBadge>
+                                    <VFButton
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 px-2.5 rounded-[3px] text-[11px] font-bold border-amber-300 text-amber-900 hover:bg-amber-50"
+                                      leftIcon={<BookOpen className="h-3 w-3" />}
+                                      onClick={openBook}
+                                    >
+                                      {tr('Read', 'पढ़ें')}
+                                    </VFButton>
+                                  </div>
+                                </div>
                               </div>
-                              <div className="mt-auto pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
-                                <VFBadge variant={book.available_copies > 0 ? 'success' : 'danger'} className="text-[10px]">
-                                  {book.available_copies}/{book.total_copies}
-                                </VFBadge>
-                                <VFButton
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-7 px-2.5 text-[11px] font-bold border-amber-300 text-amber-900 hover:bg-amber-50"
-                                  leftIcon={<BookOpen className="h-3 w-3" />}
-                                  onClick={openBook}
-                                >
-                                  {tr('Read', 'पढ़ें')}
-                                </VFButton>
-                              </div>
-                            </div>
+                            );
+                          })}
+                        </div>
+
+                        {totalShelfPages > 1 && (
+                          <div className="flex items-center justify-between gap-2 rounded-[4px] border border-stone-200 bg-white px-3 py-2">
+                            <VFButton
+                              size="sm"
+                              variant="outline"
+                              disabled={safePage <= 1}
+                              className="h-7 rounded-[3px]"
+                              leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
+                              onClick={() => setLibraryPage((p) => Math.max(1, p - 1))}
+                            >
+                              {tr('Previous Page', 'पिछला पृष्ठ')}
+                            </VFButton>
+                            <span className="text-xs font-mono font-bold text-stone-700">
+                              {tr(`Shelf Page ${safePage} of ${totalShelfPages}`, `पृष्ठ ${safePage} / ${totalShelfPages}`)}
+                            </span>
+                            <VFButton
+                              size="sm"
+                              variant="outline"
+                              disabled={safePage >= totalShelfPages}
+                              className="h-7 rounded-[3px]"
+                              rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
+                              onClick={() => setLibraryPage((p) => Math.min(totalShelfPages, p + 1))}
+                            >
+                              {tr('Next Page', 'अगला पृष्ठ')}
+                            </VFButton>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                        )}
+                      </div>
+                    );
+                  })()}
                 </>
               );
             })()}
@@ -1344,9 +1418,9 @@ export function FamilyDashboard() {
               return (
                 <>
                   {/* YouTube-style header bar with search & compact progress */}
-                  <div className="rounded-[6px] border border-border bg-white p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="rounded-[4px] border border-border bg-white p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-rose-600 text-white shadow-xs">
+                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] bg-rose-600 text-white shadow-xs">
                         <PlaySquare className="h-4.5 w-4.5" />
                       </span>
                       <div className="min-w-0">
@@ -1362,9 +1436,9 @@ export function FamilyDashboard() {
                     </div>
                     <div className="flex items-center gap-3 flex-wrap">
                       {scopedContent.length > 0 && (
-                        <div className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1.5">
+                        <div className="flex items-center gap-2 rounded-[3px] border border-emerald-200 bg-emerald-50/70 px-3 py-1.5">
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-                          <div className="w-20 h-1.5 rounded-full bg-emerald-200/80 overflow-hidden">
+                          <div className="w-20 h-1.5 rounded-[2px] bg-emerald-200/80 overflow-hidden">
                             <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
                           </div>
                           <span className="text-[11px] font-mono font-bold text-emerald-900 whitespace-nowrap">
@@ -1391,10 +1465,10 @@ export function FamilyDashboard() {
                         type="button"
                         onClick={() => setSelectedSubject(null)}
                         className={cn(
-                          'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+                          'shrink-0 rounded-[3px] border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer',
                           selectedSubject === null
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-800 hover:bg-slate-200',
+                            ? 'bg-slate-900 border-slate-900 text-white'
+                            : 'bg-white border-border text-slate-800 hover:bg-slate-100',
                         )}
                       >
                         {tr('All', 'सभी')} ({scopedContent.length})
@@ -1405,10 +1479,10 @@ export function FamilyDashboard() {
                           type="button"
                           onClick={() => setSelectedSubject(group.subject)}
                           className={cn(
-                            'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+                            'shrink-0 rounded-[3px] border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer',
                             selectedSubject === group.subject
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-slate-100 text-slate-800 hover:bg-slate-200',
+                              ? 'bg-slate-900 border-slate-900 text-white'
+                              : 'bg-white border-border text-slate-800 hover:bg-slate-100',
                           )}
                         >
                           {group.subject}
@@ -1509,7 +1583,7 @@ export function FamilyDashboard() {
                         return (
                           <div
                             key={res.id}
-                            className="group rounded-[6px] border border-border bg-white overflow-hidden flex flex-col hover:border-slate-300 hover:shadow-md transition-all"
+                            className="group rounded-[4px] border border-border bg-white overflow-hidden flex flex-col hover:border-slate-300 hover:shadow-md transition-all"
                           >
                             {/* 16:9 Media Thumbnail */}
                             <button
@@ -1529,7 +1603,7 @@ export function FamilyDashboard() {
                                 />
                               ) : (
                                 <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-4">
-                                  <div className="h-11 w-11 rounded-full bg-white/15 backdrop-blur-[1px] flex items-center justify-center border border-white/25">
+                                  <div className="h-11 w-11 rounded-[4px] bg-white/15 backdrop-blur-[1px] flex items-center justify-center border border-white/25">
                                     {res.kind === 'video' ? (
                                       <Play className="h-5 w-5 fill-white text-white ml-0.5" />
                                     ) : res.kind === 'blog' ? (
@@ -1547,7 +1621,7 @@ export function FamilyDashboard() {
                               {/* Hover play overlay */}
                               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
                                 {(res.kind === 'youtube' || res.kind === 'video') && (
-                                  <span className="h-11 w-11 rounded-full bg-rose-600/95 text-white flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100 transition-all">
+                                  <span className="h-11 w-11 rounded-[4px] bg-rose-600/95 text-white flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100 transition-all">
                                     <Play className="h-5 w-5 fill-white ml-0.5" />
                                   </span>
                                 )}
@@ -1583,7 +1657,7 @@ export function FamilyDashboard() {
                               <div className="flex items-start gap-2.5">
                                 <span
                                   className={cn(
-                                    'h-8 w-8 rounded-full border shrink-0 flex items-center justify-center text-[11px] font-black uppercase',
+                                    'h-8 w-8 rounded-[4px] border shrink-0 flex items-center justify-center text-[11px] font-black uppercase',
                                     avatarTone,
                                   )}
                                 >

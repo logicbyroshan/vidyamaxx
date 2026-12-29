@@ -402,7 +402,7 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                   )}
                 </>
               ) : active.submitted ? (
-                <div className="rounded-[6px] border border-emerald-200 bg-emerald-50/70 p-4 text-sm font-semibold text-emerald-900">
+                <div className="rounded-[4px] border border-emerald-200 bg-emerald-50/70 p-4 text-sm font-semibold text-emerald-900">
                   {t('Your response has been received. Thank you!', 'आपका उत्तर प्राप्त हो गया है। धन्यवाद!')}
                 </div>
               ) : (

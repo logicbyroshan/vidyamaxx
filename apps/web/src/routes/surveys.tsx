@@ -442,7 +442,7 @@ function SurveysManagementPage() {
                 return (
                   <div
                     key={s.id}
-                    className="p-4 rounded-[6px] border border-border bg-card hover:border-primary/40 transition-colors flex flex-col justify-between gap-3.5"
+                    className="p-4 rounded-[4px] border border-border bg-card hover:border-primary/40 transition-colors flex flex-col justify-between gap-3.5"
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
