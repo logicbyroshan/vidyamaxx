@@ -94,7 +94,7 @@ export function YouTubeContentModal({
       onClick={onClose}
     >
       <div
-        className="flex h-full max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[6px] border border-slate-700 bg-slate-950 text-slate-100 shadow-2xl"
+        className="flex h-full max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[4px] border border-slate-700 bg-slate-950 text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}
@@ -123,7 +123,7 @@ export function YouTubeContentModal({
         <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col lg:flex-row">
           {/* Primary player column */}
           <div className="flex-1 min-w-0 lg:overflow-y-auto p-3.5 sm:p-4 space-y-3.5">
-            <div className="relative aspect-video w-full overflow-hidden rounded-[6px] bg-black border border-slate-800">
+            <div className="relative aspect-video w-full overflow-hidden rounded-[4px] bg-black border border-slate-800">
               {ytId ? (
                 <iframe
                   title={item.title}
@@ -141,7 +141,7 @@ export function YouTubeContentModal({
                 />
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6 text-center">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-600/20 text-rose-400 border border-rose-500/30">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-[4px] bg-rose-600/20 text-rose-400 border border-rose-500/30">
                     {item.kind === 'video' ? <Video className="h-7 w-7" /> : <Play className="h-7 w-7" />}
                   </div>
                   <div className="max-w-md space-y-1">
@@ -175,7 +175,7 @@ export function YouTubeContentModal({
               </h2>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/20 border border-primary/40 text-xs font-black text-orange-300 uppercase">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] bg-primary/20 border border-primary/40 text-xs font-black text-orange-300 uppercase">
                     {(item.subject || item.uploaded_by || 'A').slice(0, 2)}
                   </div>
                   <div className="min-w-0">
@@ -188,7 +188,7 @@ export function YouTubeContentModal({
                     type="button"
                     onClick={() => onToggleDone(item.id)}
                     className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer border',
+                      'inline-flex items-center gap-1.5 rounded-[3px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer border',
                       isDone
                         ? 'bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-500'
                         : 'bg-slate-800 border-slate-700 text-slate-100 hover:bg-slate-700',
@@ -202,7 +202,7 @@ export function YouTubeContentModal({
                       href={item.file_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-bold text-slate-100 hover:bg-slate-700 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-[3px] border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-100 hover:bg-slate-700 transition-colors"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       {ytId ? tr('Open on YouTube', 'YouTube पर खोलें') : tr('Open Source', 'स्रोत खोलें')}
@@ -212,7 +212,7 @@ export function YouTubeContentModal({
               </div>
 
               {/* Description box */}
-              <div className="rounded-[6px] bg-slate-900 border border-slate-800 p-3.5 space-y-1.5">
+              <div className="rounded-[4px] bg-slate-900 border border-slate-800 p-3.5 space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap text-[11px] font-semibold text-slate-300">
                   <VFBadge variant="outline" className="border-slate-700 bg-slate-800 text-slate-200 text-[10px]">
                     {item.resource_type}
@@ -244,7 +244,7 @@ export function YouTubeContentModal({
               {tr('Up Next', 'आगे देखें')} ({upNext.length})
             </div>
             {upNext.length === 0 ? (
-              <div className="rounded-[6px] border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">
+              <div className="rounded-[4px] border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">
                 {tr('No other videos queued right now.', 'अभी कोई अन्य वीडियो सूची में नहीं है।')}
               </div>
             ) : (
@@ -257,7 +257,7 @@ export function YouTubeContentModal({
                       key={next.id}
                       type="button"
                       onClick={() => onSelect(next)}
-                      className="group w-full flex gap-2.5 rounded-[6px] p-1.5 text-left hover:bg-slate-900 transition-colors cursor-pointer"
+                      className="group w-full flex gap-2.5 rounded-[4px] p-1.5 text-left hover:bg-slate-900 transition-colors cursor-pointer"
                     >
                       <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-[4px] bg-slate-800 border border-slate-700/80">
                         {thumb ? (
@@ -279,7 +279,7 @@ export function YouTubeContentModal({
                           </div>
                         )}
                         {watched && (
-                          <span className="absolute right-1 top-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white shadow">
+                          <span className="absolute right-1 top-1 inline-flex h-4 w-4 items-center justify-center rounded-[3px] bg-emerald-600 text-white shadow">
                             <CheckCircle2 className="h-3 w-3" />
                           </span>
                         )}
