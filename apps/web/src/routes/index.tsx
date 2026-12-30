@@ -610,8 +610,8 @@ function useTeacherClassroomWorkspace(
           </div>
         }
         headerClassName="py-2 px-3 shrink-0"
-        className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[170px] lg:min-h-0 h-full"
-        bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"
+        className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col shrink-0"
+        bodyClassName="p-2.5 space-y-2"
         actions={
           <Link to="/attendance" search={{ view: 'students' } as never} className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
             {isHindi ? 'रजिस्टर खोलें' : 'Mark Register'}
@@ -682,8 +682,8 @@ function useTeacherClassroomWorkspace(
           </div>
         }
         headerClassName="py-2 px-3 shrink-0"
-        className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[170px] lg:min-h-0 h-full"
-        bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+        className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col shrink-0"
+        bodyClassName="p-2.5"
         actions={
           <Link to="/academics" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
             {isHindi ? 'खोलें' : 'Open'}
@@ -1408,7 +1408,7 @@ function SchoolDashboard() {
                   <VFLoadingList rows={5} showIcon showBadge />
                 </div>
               ) : recentExpenses.length === 0 ? (
-                <div className="p-6 text-xs text-muted-foreground text-center">
+                <div className="p-4 text-xs text-muted-foreground text-center">
                   {tr('No expense entries recorded yet in Accounting.', 'लेखांकन में अभी कोई व्यय दर्ज नहीं है।')}
                 </div>
               ) : (

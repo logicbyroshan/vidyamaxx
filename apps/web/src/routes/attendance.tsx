@@ -1073,7 +1073,7 @@ function AttendancePage() {
       ) : (
       <>
       {activeView === 'reports' && isAdminOrExec ? (
-        <div className="flex-1 min-h-0 flex flex-col gap-3.5 overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 shrink-0">
             <VFStatCard
               title={isHindi ? 'उपस्थिति दर' : 'Attendance Rate'}
@@ -1560,7 +1560,7 @@ function AttendancePage() {
             )}
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 rounded-[4px] bg-card border border-border shadow-xs">
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2.5">
                 <div className="h-20 w-16 rounded-[4px] border border-border/90 shadow-xs overflow-hidden bg-muted shrink-0 flex items-center justify-center">
                   <span className="flex h-full w-full items-center justify-center bg-primary/10 text-lg font-bold text-primary">
                     {activeStudent.name.slice(0, 2).toUpperCase()}

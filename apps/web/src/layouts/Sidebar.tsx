@@ -164,7 +164,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'att-family-leaves', labelEn: 'Leave Applications', labelHi: 'अवकाश आवेदन', route: '/attendance', search: { view: 'leaves' }, icon: CalendarOff, moduleId: 'attendance', roles: FAMILY_ROLES },
           { id: 'att-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/attendance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'attendance', roles: ADMIN_EXEC_ROLES },
           { id: 'att-students', labelEn: 'Student Register', labelHi: 'छात्र रजिस्टर', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance', roles: TEACHER_ONLY_ROLES },
-          { id: 'att-teacher-self', labelEn: 'My Attendance', labelHi: 'मेरी उपस्थिति', route: '/profile', search: { tab: 'attendance' }, icon: CalendarCheck, moduleId: 'attendance', roles: TEACHER_ONLY_ROLES },
           { id: 'att-student-leave', labelEn: 'Student Leave', labelHi: 'छात्र अवकाश', route: '/attendance', search: { view: 'student-leave' }, icon: CalendarOff, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
           { id: 'att-notifications', labelEn: 'Parent Alerts', labelHi: 'सूचनाएँ', route: '/attendance', search: { view: 'notifications' }, icon: Bell, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
           { id: 'att-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/attendance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'attendance', roles: ADMIN_EXEC_ROLES },
@@ -638,7 +637,7 @@ export function Sidebar() {
     if (item.children && item.children.length === 1) {
       const single = item.children[0];
       const SingleIcon = single.icon;
-      const singleLabel = isHindi ? single.labelHi : single.labelEn;
+      const singleLabel = getSubLabel(single);
       const isActive = isSubItemActive(single);
       return (
         <Link

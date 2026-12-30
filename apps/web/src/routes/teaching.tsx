@@ -775,7 +775,7 @@ function TeachingPage() {
                     }
                   >
                     <div className="space-y-2.5">
-                      <div className="flex items-center gap-4 flex-wrap text-xs text-muted-foreground pb-3 border-b border-border/80">
+                      <div className="flex items-center gap-2.5 flex-wrap text-xs text-muted-foreground pb-2.5 border-b border-border/80">
                         <span className="flex items-center gap-1.5 font-mono">
                           <Calendar className="h-3.5 w-3.5 text-primary" />
                           {activePlan.scheduledDate || (isHindi ? 'तारीख तय नहीं' : 'Not scheduled')}
@@ -1054,7 +1054,7 @@ function TeachingPage() {
 
                     <h3 className="text-sm font-bold text-foreground">{session.title}</h3>
 
-                    <div className="flex items-center gap-4 flex-wrap text-xs text-muted-foreground">
+                    <div className="flex items-center gap-2.5 flex-wrap text-xs text-muted-foreground">
                       <span className="flex items-center gap-1.5 font-mono">
                         <Calendar className="h-3.5 w-3.5 text-primary" />
                         {formatDateTimeDisplay(session.scheduledStart)}

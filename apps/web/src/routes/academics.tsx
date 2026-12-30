@@ -1346,7 +1346,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                 }
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
                 {filteredClassCards.map(({ opt, profile }) => {
                   const isCt = isClassTeacherForProfile(profile);
                   const owned = getOwnedSectionLabels(profile);
