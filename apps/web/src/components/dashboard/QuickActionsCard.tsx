@@ -6,15 +6,18 @@
 import { Link } from '@tanstack/react-router';
 import { VFCard, cn } from '@vidyafloww/ui';
 import {
+  BookOpen,
   Calendar,
   CalendarCheck,
   ClipboardCheck,
+  ClipboardList,
   FileSpreadsheet,
   GraduationCap,
   ListChecks,
   LucideIcon,
   Megaphone,
   MessageSquareWarning,
+  NotebookPen,
   PhoneCall,
   SlidersHorizontal,
   UserPlus,
@@ -326,16 +329,83 @@ export const ARCHIVED_SHORTCUTS: ShortcutAction[] = [
   },
 ];
 
+export const TEACHER_QUICK_ACTIONS: ShortcutAction[] = [
+  {
+    id: 'teacher-mark-attendance',
+    labelEn: 'Attendance',
+    labelHi: 'उपस्थिति',
+    route: '/attendance',
+    search: { view: 'students' },
+    moduleId: 'attendance',
+    icon: CalendarCheck,
+    accent: 'emerald',
+  },
+  {
+    id: 'teacher-give-homework',
+    labelEn: 'Homework',
+    labelHi: 'होमवर्क',
+    route: '/teaching',
+    search: { view: 'homework' },
+    moduleId: 'homework',
+    icon: ClipboardList,
+    accent: 'orange',
+  },
+  {
+    id: 'teacher-enter-marks',
+    labelEn: 'Enter Marks',
+    labelHi: 'अंक प्रविष्टि',
+    route: '/examinations',
+    search: { view: 'marks' },
+    moduleId: 'examinations',
+    icon: ClipboardCheck,
+    accent: 'violet',
+  },
+  {
+    id: 'teacher-lesson-plan',
+    labelEn: 'Lesson Plan',
+    labelHi: 'पाठ योजना',
+    route: '/teaching',
+    search: { view: 'planner' },
+    moduleId: 'teaching',
+    icon: BookOpen,
+    accent: 'blue',
+  },
+  {
+    id: 'teacher-class-diary',
+    labelEn: 'Class Diary',
+    labelHi: 'कक्षा डायरी',
+    route: '/teaching',
+    search: { view: 'diary' },
+    moduleId: 'teaching',
+    icon: NotebookPen,
+    accent: 'teal',
+  },
+  {
+    id: 'teacher-classwork',
+    labelEn: 'Class-Work',
+    labelHi: 'क्लास-वर्क',
+    route: '/teaching',
+    search: { view: 'classwork' },
+    moduleId: 'teaching',
+    icon: ListChecks,
+    accent: 'indigo',
+  },
+];
+
 export interface QuickActionsCardProps extends DashboardAccessOptions {
   title: string;
   shortcuts?: ShortcutAction[];
   className?: string;
+  compact?: boolean;
+  showEditButton?: boolean;
 }
 
 export function QuickActionsCard({
   title,
   shortcuts = ARCHIVED_SHORTCUTS,
   className,
+  compact = false,
+  showEditButton = true,
   ...access
 }: QuickActionsCardProps) {
   const { t, lang } = useTranslation();
@@ -351,11 +421,11 @@ export function QuickActionsCard({
   return (
     <VFCard
       title={title}
-      headerClassName="px-3.5 py-2.5 shrink-0"
+      headerClassName={compact ? 'px-3 py-2 shrink-0' : 'px-3.5 py-2.5 shrink-0'}
       className={cn('border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0', className)}
-      bodyClassName="p-3.5 flex-1 min-h-0 overflow-y-auto"
+      bodyClassName={compact ? 'p-2.5' : 'p-3.5 flex-1 min-h-0 overflow-y-auto'}
       actions={
-        isDashboardRouteAccessible('/shortcuts', access) ? (
+        showEditButton && isDashboardRouteAccessible('/shortcuts', access) ? (
           <Link to="/shortcuts" aria-label={t('action.edit')} title={t('action.edit')}
             className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-orange-800/70 bg-primary text-white hover:bg-orange-800 shadow-xs">
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -363,7 +433,14 @@ export function QuickActionsCard({
         ) : undefined
       }
     >
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+      <div
+        className={cn(
+          'grid gap-2',
+          compact
+            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3'
+            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5'
+        )}
+      >
         {visible.map((action) => {
           const Icon = action.icon;
           const style = SHORTCUT_ACCENT_STYLES[action.accent];
@@ -374,7 +451,8 @@ export function QuickActionsCard({
               to={action.route as never}
               search={(action.search ?? {}) as never}
               className={cn(
-                'relative overflow-hidden py-3 px-2.5 rounded-[4px] border transition-all duration-200 flex flex-col items-center justify-center gap-1.5 text-center group/shortcut shadow-sm cursor-pointer',
+                'relative overflow-hidden rounded-[4px] border transition-all duration-200 flex flex-col items-center justify-center text-center group/shortcut shadow-sm cursor-pointer',
+                compact ? 'py-2 px-1.5 gap-1' : 'py-3 px-2.5 gap-1.5',
                 style.card
               )}
             >
@@ -386,13 +464,14 @@ export function QuickActionsCard({
               />
               <div
                 className={cn(
-                  'relative z-1 w-8 h-8 rounded-[4px] border flex items-center justify-center transition-[transform,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/shortcut:scale-[1.06] shrink-0',
+                  'relative z-1 rounded-[4px] border flex items-center justify-center transition-[transform,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/shortcut:scale-[1.06] shrink-0',
+                  compact ? 'w-7 h-7' : 'w-8 h-8',
                   style.plate
                 )}
               >
-                <Icon className={cn('w-4 h-4 transition-colors shrink-0', style.icon)} strokeWidth={2.2} />
+                <Icon className={cn(compact ? 'w-3.5 h-3.5' : 'w-4 h-4', 'transition-colors shrink-0', style.icon)} strokeWidth={2.2} />
               </div>
-              <p className={cn('relative z-1 w-full text-[11px] font-bold text-slate-900 transition-colors leading-tight truncate px-0.5', style.titleHover)}>
+              <p className={cn('relative z-1 w-full font-bold text-slate-900 transition-colors leading-tight truncate px-0.5', compact ? 'text-[10.5px]' : 'text-[11px]', style.titleHover)}>
                 {label}
               </p>
             </Link>
