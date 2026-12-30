@@ -29,10 +29,14 @@ class CurriculumSelector:
         branch_id = getattr(branch, "id", None)
         if self.is_teacher and membership.default_branch_id not in (None, branch_id):
             raise PermissionDenied("Academic records are restricted to your assigned branch.")
-        self.classes = GradeClass.objects.for_school(school.id).filter(Q(branch=branch) | Q(branch__isnull=True))
-        self.mappings = ClassSubjectMapping.objects.for_school(school.id).filter(
-            Q(branch=branch) | Q(branch__isnull=True), grade_class__in=self.classes
-        )
+        if branch is not None:
+            self.classes = GradeClass.objects.for_school(school.id).filter(Q(branch=branch) | Q(branch__isnull=True))
+            self.mappings = ClassSubjectMapping.objects.for_school(school.id).filter(
+                Q(branch=branch) | Q(branch__isnull=True), grade_class__in=self.classes
+            )
+        else:
+            self.classes = GradeClass.objects.for_school(school.id)
+            self.mappings = ClassSubjectMapping.objects.for_school(school.id).filter(grade_class__in=self.classes)
         self.allowed_subjects = set()
         self.timetable_subjects = set()
         self.mapping_subject_ids = set()
@@ -119,10 +123,14 @@ class CurriculumSelector:
         )
 
     def snapshot(self):
-        syllabus = SyllabusProgress.objects.filter(school=self.school, branch=self.branch, mapping__in=self.mappings)
+        syllabus = SyllabusProgress.objects.filter(school=self.school, mapping__in=self.mappings)
+        if self.branch is not None:
+            syllabus = syllabus.filter(Q(branch=self.branch) | Q(branch__isnull=True))
         notes = ClassTeacherNote.objects.filter(
-            school=self.school, branch=self.branch, owner=self.membership, grade_class_id__in=self.class_teacher_grades
+            school=self.school, owner=self.membership, grade_class_id__in=self.class_teacher_grades
         )
+        if self.branch is not None:
+            notes = notes.filter(Q(branch=self.branch) | Q(branch__isnull=True))
         return {
             "chapters": {str(row.mapping_id): row.chapters for row in syllabus},
             "notes": {str(row.grade_class_id): row.content for row in notes},

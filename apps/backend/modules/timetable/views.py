@@ -76,7 +76,7 @@ class TimetableEntryListCreateView(APIView):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsSchoolAdminOnly()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = TimetableEntry.objects.for_school(request.school.id).for_branch(branch_id)
         roles = effective_roles(request)
@@ -202,7 +202,7 @@ class ProxySubstitutionListCreateView(APIView):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsSchoolAdminOnly()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         qs = ProxySubstitution.objects.for_school(request.school.id).for_branch(
             getattr(request, "branch", None).id if getattr(request, "branch", None) else None
         )
@@ -277,7 +277,7 @@ class PeriodSlotListCreateView(APIView):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsSchoolAdminOnly()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         qs = PeriodSlotDefinition.objects.for_school(request.school.id).order_by("period_number")
         payload = PeriodSlotDefinitionSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})

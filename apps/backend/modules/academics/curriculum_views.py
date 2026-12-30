@@ -32,7 +32,9 @@ class SyllabusProgressView(APIView):
         selector = CurriculumSelector(
             request.school, request.branch, request.membership, effective_user_types=effective_roles(request)
         )
-        mapping = get_object_or_404(selector.mappings.select_related("subject"), id=pk)
+        mapping = get_object_or_404(
+            ClassSubjectMapping.objects.for_school(request.school.id).select_related("subject"), id=pk
+        )
         if not selector.can_edit_syllabus(mapping):
             raise PermissionDenied("You can only edit syllabus progress for assigned subjects.")
         serializer = self.serializer_class(data=request.data)
