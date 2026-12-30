@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import {
   VFBadge,
@@ -21,6 +22,7 @@ import {
   Check,
   CheckCircle2,
   DoorOpen,
+  ExternalLink,
   Layers,
   Pencil,
   Plus,
@@ -117,6 +119,7 @@ export function ClassTeachersView() {
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
   const tr = (en: string, hi: string) => (isHindi ? hi : en);
+  const navigate = useNavigate();
   const qc = useQueryClient();
 
   const [search, setSearch] = React.useState('');
@@ -356,18 +359,39 @@ export function ClassTeachersView() {
                                 {sec.student_count ?? 0}/{sec.capacity || 40}
                               </span>
                             </div>
-                            <VFSelect
-                              size="sm"
-                              value={sec.class_teacher_id || ''}
-                              disabled={savingSectionId === sec.id}
-                              onChange={(e) =>
-                                updateTeacherMutation.mutate({
-                                  sectionId: sec.id,
-                                  teacherId: String(e.target.value) || null,
-                                })
-                              }
-                              options={staffOptions}
-                            />
+                            <div className="flex items-center gap-1.5">
+                              <div className="flex-1 min-w-0">
+                                <VFSelect
+                                  size="sm"
+                                  value={sec.class_teacher_id || ''}
+                                  disabled={savingSectionId === sec.id}
+                                  onChange={(e) =>
+                                    updateTeacherMutation.mutate({
+                                      sectionId: sec.id,
+                                      teacherId: String(e.target.value) || null,
+                                    })
+                                  }
+                                  options={staffOptions}
+                                />
+                              </div>
+                              {hasTeacher && sec.class_teacher_id && (
+                                <VFButton
+                                  size="icon"
+                                  variant="outline"
+                                  className="h-8 w-8 shrink-0 bg-white"
+                                  title={tr('Open Staff Profile', 'स्टाफ प्रोफ़ाइल खोलें')}
+                                  aria-label={tr('Open Staff Profile', 'स्टाफ प्रोफ़ाइल खोलें')}
+                                  onClick={() =>
+                                    navigate({
+                                      to: '/teachers/$staffId',
+                                      params: { staffId: String(sec.class_teacher_id) },
+                                    })
+                                  }
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5 text-slate-600" />
+                                </VFButton>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
@@ -394,6 +418,7 @@ export function SubjectTeacherMatrixView() {
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
   const tr = (en: string, hi: string) => (isHindi ? hi : en);
+  const navigate = useNavigate();
   const qc = useQueryClient();
 
   const [search, setSearch] = React.useState('');
@@ -910,12 +935,39 @@ export function SubjectTeacherMatrixView() {
             </>
           )}
 
-          <VFSelect
-            label={tr('Assigned Subject Teacher', 'नियुक्त विषय शिक्षक')}
-            value={formTeacherName}
-            onChange={(e) => setFormTeacherName(String(e.target.value))}
-            options={effectiveTeacherOptions}
-          />
+          <div className="flex items-end gap-1.5">
+            <div className="flex-1 min-w-0">
+              <VFSelect
+                label={tr('Assigned Subject Teacher', 'नियुक्त विषय शिक्षक')}
+                value={formTeacherName}
+                onChange={(e) => setFormTeacherName(String(e.target.value))}
+                options={effectiveTeacherOptions}
+              />
+            </div>
+            {(() => {
+              const matched = (staffQuery.data ?? []).find(
+                (s) => s.full_name.trim().toLowerCase() === formTeacherName.trim().toLowerCase(),
+              );
+              return matched ? (
+                <VFButton
+                  size="icon"
+                  variant="outline"
+                  className="h-9 w-9 shrink-0"
+                  title={tr('Open Staff Profile', 'स्टाफ प्रोफ़ाइल खोलें')}
+                  aria-label={tr('Open Staff Profile', 'स्टाफ प्रोफ़ाइल खोलें')}
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    void navigate({
+                      to: '/teachers/$staffId',
+                      params: { staffId: String(matched.id) },
+                    });
+                  }}
+                >
+                  <ExternalLink className="h-3.5 w-3.5 text-slate-700" />
+                </VFButton>
+              ) : null;
+            })()}
+          </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <VFInput

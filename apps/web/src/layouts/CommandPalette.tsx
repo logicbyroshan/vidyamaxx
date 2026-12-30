@@ -291,6 +291,70 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
 
     const actionCommands = [
       {
+        id: 'act-add-staff',
+        icon: Users,
+        label: 'Onboard / Manage Staff & HR',
+        sublabel: 'Create staff profile, subjects, payroll & attendance',
+        route: '/teachers',
+        view: null as string | null,
+        moduleId: 'teachers',
+        category: 'actions' as const,
+        categoryLabel: 'Action',
+        shortcut: 'Shift+H',
+        onSelect: () => {
+          navigate({ to: '/teachers', search: { action: 'add' } as never });
+          onClose();
+        },
+      },
+      {
+        id: 'act-class-teachers',
+        icon: Shield,
+        label: 'Assign Class Teachers',
+        sublabel: 'Manage class & section teachers in Academics',
+        route: '/academics',
+        view: 'class-teachers' as string | null,
+        moduleId: 'academics',
+        category: 'actions' as const,
+        categoryLabel: 'Action',
+        shortcut: 'Shift+C',
+        onSelect: () => {
+          navigate({ to: '/academics', search: { view: 'class-teachers' } as never });
+          onClose();
+        },
+      },
+      {
+        id: 'act-subject-teachers',
+        icon: BookOpen,
+        label: 'Assign Subject Teachers',
+        sublabel: 'Map subjects & teachers per class in Academics',
+        route: '/academics',
+        view: 'subject-matrix' as string | null,
+        moduleId: 'academics',
+        category: 'actions' as const,
+        categoryLabel: 'Action',
+        shortcut: 'Shift+B',
+        onSelect: () => {
+          navigate({ to: '/academics', search: { view: 'subject-matrix' } as never });
+          onClose();
+        },
+      },
+      {
+        id: 'act-collect-fee',
+        icon: CreditCard,
+        label: 'Collect Fee Payment',
+        sublabel: 'Open Fee Collection counter & receipts',
+        route: '/finance',
+        view: 'collection' as string | null,
+        moduleId: 'fees',
+        category: 'actions' as const,
+        categoryLabel: 'Action',
+        shortcut: 'Shift+F',
+        onSelect: () => {
+          navigate({ to: '/finance', search: { view: 'collection' } as never });
+          onClose();
+        },
+      },
+      {
         id: 'act-new-admit',
         icon: Plus,
         label: 'Student Directory & Records',
@@ -573,6 +637,24 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                         <p className="font-bold text-foreground truncate leading-tight">{rec.label}</p>
                         <p className="text-[11px] text-muted-foreground truncate">{rec.sublabel}</p>
                       </div>
+                      {rec.type === 'Faculty' && canAccessRouteForRoles('/teachers', effectiveRoles, responsibilities) && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate({
+                              to: '/teachers' as never,
+                              search: { view: 'payroll' } as never,
+                            });
+                            onClose();
+                          }}
+                          className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-800 text-[10px] font-bold shrink-0 cursor-pointer"
+                          title={isHindi ? 'पेरोल खोलें' : 'Open Staff Payroll'}
+                        >
+                          <Banknote className="h-3 w-3" />
+                          {isHindi ? 'वेतन' : 'Payroll'}
+                        </button>
+                      )}
                       {rec.type === 'Student' && rec.admNo && canCollectFees && (
                         <button
                           type="button"
