@@ -1,6 +1,12 @@
+import hashlib
+import hmac
+import os
+import re
+
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.storage import default_storage
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponseForbidden, HttpResponseNotFound
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -374,3 +380,62 @@ class StorageReadinessStatusView(APIView):
         resolve_user_tenant_context(request, require_school=True)
         payload = get_storage_and_scan_status()
         return Response({"success": True, **payload, "data": payload})
+
+
+_PHOTO_SCHOOL_ID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_PHOTO_FILENAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(jpg|jpeg|png|webp)$", re.IGNORECASE)
+_PHOTO_SIG_RE = re.compile(r"^[0-9a-f]{24}$")
+_PHOTO_CONTENT_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+
+
+def sign_private_photo_path(school_id: str, kind: str, filename: str) -> str:
+    """Return a deterministic 24-hex HMAC-SHA256 signature for a private photo path."""
+    msg = f"adarshflow-private-photo-v1:{school_id}:{kind}:{filename}".encode("utf-8")
+    key = settings.SECRET_KEY.encode("utf-8")
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()[:24]
+
+
+class PrivatePhotoView(APIView):
+    """
+    Serves private staff/student portrait photos strictly via HMAC-signed URLs so
+    browser <img> tags render without Bearer headers while preventing unauthenticated
+    enumeration, guessing, cross-school leakage, and directory traversal.
+    """
+
+    authentication_classes = []
+    permission_classes = []
+
+    def get(self, request, school_id: str, kind: str, filename: str):
+        if kind not in ("staff", "students"):
+            return HttpResponseForbidden("Invalid photo category.")
+        if not _PHOTO_SCHOOL_ID_RE.match(school_id):
+            return HttpResponseForbidden("Invalid school identifier.")
+        if not _PHOTO_FILENAME_RE.match(filename) or ".." in filename:
+            return HttpResponseForbidden("Invalid photo filename.")
+
+        sig = (request.query_params.get("sig") or "").strip().lower()
+        if not _PHOTO_SIG_RE.match(sig):
+            return HttpResponseForbidden("Missing or invalid signature.")
+        expected = sign_private_photo_path(school_id, kind, filename)
+        if not hmac.compare_digest(sig, expected):
+            return HttpResponseForbidden("Invalid signature.")
+
+        base_dir = os.path.realpath(os.path.join(str(settings.MEDIA_ROOT), "private_photos", school_id))
+        target = os.path.realpath(os.path.join(base_dir, kind, filename))
+        if not target.startswith(base_dir + os.sep):
+            return HttpResponseForbidden("Invalid path.")
+        if not os.path.isfile(target):
+            return HttpResponseNotFound("Photo not found.")
+
+        ext = os.path.splitext(filename)[1].lower()
+        content_type = _PHOTO_CONTENT_TYPES.get(ext, "application/octet-stream")
+        response = FileResponse(open(target, "rb"), content_type=content_type)
+        response["Cache-Control"] = "private, max-age=86400"
+        response["X-Content-Type-Options"] = "nosniff"
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        return response
