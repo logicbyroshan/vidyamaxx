@@ -16,7 +16,7 @@ class InboxPermission(IsAuthenticatedTenantMember):
             request,
             UserType.PARENT,
             UserType.STUDENT,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
         )
 
 
@@ -31,7 +31,7 @@ class Inbox(APIView):
         )
 
     def post(self, request):
-        if request_has_role(request, UserType.SCHOOL_ADMIN) and not request_has_role(request, UserType.DEMO):
+        if request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL) and not request_has_role(request, UserType.DEMO):
             raise PermissionDenied("School administrators cannot initiate unsolicited family threads.")
         payload = Start(data=request.data)
         payload.is_valid(raise_exception=True)

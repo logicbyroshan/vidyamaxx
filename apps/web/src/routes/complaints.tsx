@@ -66,6 +66,7 @@ function ComplaintsWorkspace() {
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const hasAdminOrExec =
     effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.PRINCIPAL) ||
     effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
   const isFamily =
     !hasAdminOrExec &&

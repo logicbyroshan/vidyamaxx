@@ -213,6 +213,7 @@ function TimetablePage() {
   const fallbackRole = activeMembership?.user_type ?? currentUser?.user_type ?? null;
   const hasAdminOrExec =
     effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.PRINCIPAL) ||
     effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
     effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
     effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
@@ -229,8 +230,8 @@ function TimetablePage() {
   const isFixedTimetableScope = isTeacher || isFamilyRole;
   const canEditTimetable =
     effectiveRoles.length > 0
-      ? effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
-      : fallbackRole === ROLES.SCHOOL_ADMIN;
+      ? effectiveRoles.includes(ROLES.PRINCIPAL) || effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+      : fallbackRole === ROLES.PRINCIPAL || fallbackRole === ROLES.SCHOOL_ADMIN;
   const [familyClassLabel, setFamilyClassLabel] = React.useState<string>('');
   const [familyClassOptions, setFamilyClassOptions] = React.useState<string[]>([]);
   const [selectedFamilyClass, setSelectedFamilyClass] = React.useState<string>('');

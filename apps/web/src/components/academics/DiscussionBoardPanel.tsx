@@ -58,8 +58,8 @@ export interface DiscussionBoardPanelProps {
 }
 
 const DISCUSSIONS_URL = '/teaching/discussions/';
-const BOARD_ROLES = new Set<string>([ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.PARENT, ROLES.STUDENT]);
-const THREAD_CREATOR_ROLES = new Set<string>([ROLES.SCHOOL_ADMIN, ROLES.TEACHER]);
+const BOARD_ROLES = new Set<string>([ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.PARENT, ROLES.STUDENT]);
+const THREAD_CREATOR_ROLES = new Set<string>([ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER]);
 
 function formatApiError(error: unknown, tr: TranslateFn, fallback: string): string {
   if (error instanceof ApiError) {
@@ -120,7 +120,7 @@ function getStateLabel(state: DiscussionState, tr: TranslateFn): string {
 function getRoleBadgeVariant(
   role: string,
 ): 'primary' | 'info' | 'secondary' | 'default' {
-  if (role === ROLES.SCHOOL_ADMIN) return 'primary';
+  if (role === ROLES.SCHOOL_ADMIN || role === ROLES.PRINCIPAL) return 'primary';
   if (role === ROLES.TEACHER) return 'info';
   if (role === ROLES.PARENT) return 'secondary';
   return 'default';
@@ -128,6 +128,7 @@ function getRoleBadgeVariant(
 
 function getRoleLabel(role: string, tr: TranslateFn): string {
   if (role === ROLES.SCHOOL_ADMIN) return tr('School Admin', 'स्कूल एडमिन');
+  if (role === ROLES.PRINCIPAL) return tr('Principal', 'प्रधानाचार्य');
   if (role === ROLES.TEACHER) return tr('Teacher', 'शिक्षक');
   if (role === ROLES.PARENT) return tr('Parent', 'अभिभावक');
   if (role === ROLES.STUDENT) return tr('Student', 'विद्यार्थी');
@@ -145,7 +146,11 @@ export function DiscussionBoardPanel({ compact: _compact = false }: DiscussionBo
   const effectiveRoles = getEffectiveRoles(membership, memberships);
   const role = membership?.user_type ?? currentUser?.user_type ?? '';
 
-  const isAdmin = effectiveRoles.includes(ROLES.SCHOOL_ADMIN) || role === ROLES.SCHOOL_ADMIN;
+  const isAdmin =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.PRINCIPAL) ||
+    role === ROLES.SCHOOL_ADMIN ||
+    role === ROLES.PRINCIPAL;
   const canCreateThread =
     effectiveRoles.some((r) => THREAD_CREATOR_ROLES.has(r)) || THREAD_CREATOR_ROLES.has(role);
   const canReply = effectiveRoles.some((r) => BOARD_ROLES.has(r)) || BOARD_ROLES.has(role);

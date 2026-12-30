@@ -86,6 +86,7 @@ export default function Communication() {
   const isTeacherOnly =
     effectiveRoles.includes(ROLES.TEACHER) &&
     !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.PRINCIPAL) &&
     !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
   const hasCommView = hasDivisionAccess('communication', 'view');
   const hasCommCreate = hasDivisionAccess('communication', 'create');

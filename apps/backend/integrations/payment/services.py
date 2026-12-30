@@ -1419,7 +1419,7 @@ def process_signed_webhook_settlement(
             school_id=invoice.school_id,
             is_active=True,
             user_type__in=[
-                UserType.SCHOOL_ADMIN,
+                UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
                 UserType.SCHOOL_EXECUTIVE,
                 UserType.PLATFORM_ADMIN,
                 UserType.TEACHER,
@@ -1577,7 +1577,7 @@ def _resolve_system_actor(school_id) -> Membership:
             school_id=school_id,
             is_active=True,
             user_type__in=[
-                UserType.SCHOOL_ADMIN,
+                UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
                 UserType.SCHOOL_EXECUTIVE,
                 UserType.PLATFORM_ADMIN,
                 UserType.TEACHER,

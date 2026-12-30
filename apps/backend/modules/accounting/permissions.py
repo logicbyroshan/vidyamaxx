@@ -9,9 +9,9 @@ from core.users.models import UserType
 
 
 class IsSchoolAdminOnly(BasePermission):
-    """Allows access strictly to active SCHOOL_ADMIN members within a resolved school/branch scope."""
+    """Allows full double-entry accounting access to PRINCIPAL & SCHOOL_EXECUTIVE, read-only oversight to SCHOOL_ADMIN."""
 
-    message = "Only school administrators can access double-entry accounting."
+    message = "Only the Principal or School Executive can access double-entry accounting."
 
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
@@ -19,4 +19,10 @@ class IsSchoolAdminOnly(BasePermission):
         membership = resolve_user_tenant_context(request, require_school=True)
         if not membership or not getattr(request, "school", None):
             return False
-        return request_has_role(request, UserType.SCHOOL_ADMIN)
+        if request_has_role(request, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE):
+            return True
+        if request.method in ("GET", "HEAD", "OPTIONS") and request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE
+        ):
+            return True
+        return False

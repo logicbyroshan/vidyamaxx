@@ -130,7 +130,7 @@ class FileDownloadView(APIView):
         is_unlinked = not is_entity_owned
         roles = effective_roles(request)
 
-        if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN}:
+        if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL}:
             pass
         elif UserType.SCHOOL_EXECUTIVE in roles:
             has_audit = evaluate_staff_responsibility(
@@ -302,7 +302,7 @@ class StorageQuarantineView(APIView):
 
     def _assert_quarantine_manage_access(self, request, membership) -> None:
         roles = effective_roles(request)
-        if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN}:
+        if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL}:
             return
         if evaluate_staff_responsibility(
             membership,

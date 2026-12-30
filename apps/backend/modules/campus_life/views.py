@@ -45,7 +45,7 @@ def _can_manage(request):
     return request_has_role(
         request,
         UserType.PLATFORM_ADMIN,
-        UserType.SCHOOL_ADMIN,
+        UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
         UserType.SCHOOL_EXECUTIVE,
         UserType.TEACHER,
         UserType.DEMO,

@@ -8,7 +8,7 @@ from .models import PersonalTask
 class TaskAccess(IsAuthenticatedTenantMember):
     def has_permission(self, request, view):
         return super().has_permission(request, view) and request_has_role(
-            request, UserType.TEACHER, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE,
+            request, UserType.TEACHER, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE,
         )
 
 

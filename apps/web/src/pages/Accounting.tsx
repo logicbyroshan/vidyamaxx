@@ -222,7 +222,11 @@ export default function Accounting() {
     );
   }
 
-  if (!effectiveRoles.includes(ROLES.SCHOOL_ADMIN)) {
+  if (
+    !effectiveRoles.includes(ROLES.PRINCIPAL) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+  ) {
     return (
       <VFPageContainer>
         <VFCard bodyClassName="p-2.5" className="border-destructive/30">

@@ -712,7 +712,7 @@ class StatutoryReportsView(APIView):
     def get(self, request):
         if not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,

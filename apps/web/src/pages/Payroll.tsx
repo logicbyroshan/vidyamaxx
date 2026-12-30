@@ -190,6 +190,7 @@ export default function Payroll() {
 
   if (
     !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.PRINCIPAL) &&
     !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
   ) {
     return (

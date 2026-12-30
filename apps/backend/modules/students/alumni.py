@@ -20,7 +20,7 @@ class SchoolAdmin(BasePermission):
         if not request.user.is_authenticated:
             return False
         member = resolve_user_tenant_context(request, require_school=True)
-        return bool(member and request_has_role(request, UserType.SCHOOL_ADMIN))
+        return bool(member and request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL))
 
 
 class GraduationInput(serializers.Serializer):

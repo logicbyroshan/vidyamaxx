@@ -66,7 +66,7 @@ def _resolve_current_session(school):
 def _can_manage_calendar(request, membership, branch_id):
     if request_has_role(
         request,
-        UserType.SCHOOL_ADMIN,
+        UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
         UserType.SCHOOL_EXECUTIVE,
         UserType.PLATFORM_ADMIN,
         UserType.PLATFORM_EXECUTIVE,
@@ -167,7 +167,7 @@ class YearlyCalendarView(APIView):
         leaves = []
         if request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
@@ -218,7 +218,7 @@ class YearlyCalendarView(APIView):
                 )
         elif UserType.TEACHER in effective_roles(request) and not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,

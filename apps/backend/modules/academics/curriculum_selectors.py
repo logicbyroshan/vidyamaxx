@@ -20,7 +20,7 @@ class CurriculumSelector:
         self.is_teacher = UserType.TEACHER in roles and not bool(
             roles
             & {
-                UserType.SCHOOL_ADMIN,
+                UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
                 UserType.SCHOOL_EXECUTIVE,
                 UserType.PLATFORM_ADMIN,
                 UserType.PLATFORM_EXECUTIVE,

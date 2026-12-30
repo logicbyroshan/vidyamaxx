@@ -27,7 +27,7 @@ class IsSchoolAdminOnly(BasePermission):
         if not request.user or not request.user.is_authenticated:
             return False
         membership = resolve_user_tenant_context(request, require_school=True)
-        return bool(membership and request_has_role(request, UserType.SCHOOL_ADMIN))
+        return bool(membership and request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL))
 
 
 class TimetableEntrySerializer(serializers.ModelSerializer):
@@ -82,7 +82,7 @@ class TimetableEntryListCreateView(APIView):
         roles = effective_roles(request)
         is_privileged = request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,

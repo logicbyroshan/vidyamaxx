@@ -432,6 +432,7 @@ export default function Integrations() {
   const canManageIntegrations = effectiveRoles.some(
     (r) =>
       r === ROLES.SCHOOL_ADMIN ||
+      r === ROLES.PRINCIPAL ||
       r === ROLES.PLATFORM_ADMIN ||
       r === ROLES.PLATFORM_EXECUTIVE,
   );

@@ -67,7 +67,9 @@ export default function Purchasing() {
 
   const { view: urlView, setView: pushUrlView } = useOptionalViewParam();
   const effectiveRoles = getEffectiveRoles(member, memberships);
-  const isSchoolAdmin = effectiveRoles.includes(ROLES.SCHOOL_ADMIN);
+  const isSchoolAdmin =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.PRINCIPAL);
   const defaultTab = isSchoolAdmin ? 'purchase-orders' : 'stock-issues';
   const urlTab =
     urlView === 'stock-issues' || urlView === 'asset-maintenance' || urlView === 'disposals'

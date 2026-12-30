@@ -41,7 +41,7 @@ def _branch_id(request):
 def _get_executive_class_scope(request, membership):
     if request_has_role(
         request,
-        UserType.SCHOOL_ADMIN,
+        UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
         UserType.PLATFORM_ADMIN,
         UserType.PLATFORM_EXECUTIVE,
     ):

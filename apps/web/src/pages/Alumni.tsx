@@ -54,7 +54,10 @@ export default function Alumni() {
   const scope = [member?.id, member?.school_id, branch].join('/');
   if (!member?.school_id) return null;
 
-  if (!effectiveRoles.includes(ROLES.SCHOOL_ADMIN)) {
+  if (
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.PRINCIPAL)
+  ) {
     return <AlumniSelfServicePanel key={scope} scope={scope} />;
   }
 
