@@ -156,7 +156,7 @@ export function MySalaryPanel({ profile, payslips, isLoading, lang }: MySalaryPa
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-black text-foreground flex items-center gap-2">
@@ -225,7 +225,7 @@ export function MySalaryPanel({ profile, payslips, isLoading, lang }: MySalaryPa
         bodyClassName="p-0"
       >
         {payslips.length === 0 ? (
-          <div className="p-6">
+          <div className="p-3">
             <VFEmptyState
               compact
               icon={<Wallet className="h-4 w-4" />}
@@ -335,7 +335,7 @@ export function MySalaryPanel({ profile, payslips, isLoading, lang }: MySalaryPa
         }
       >
         {selectedSlip && (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             <div className="p-4 rounded-[4px] border border-border bg-slate-50/70 grid grid-cols-2 gap-3 text-xs">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">

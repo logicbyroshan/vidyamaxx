@@ -237,9 +237,9 @@ export function ExamResultsAndTemplatesPanel({
     const previewRows = dynOutput?.results || activeRunResult || [];
     return (
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
           {/* Saved Consolidated Result Runs */}
-          <VFCard className="p-4 space-y-3">
+          <VFCard className="p-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="h-4 w-4 text-primary" />
@@ -397,7 +397,7 @@ export function ExamResultsAndTemplatesPanel({
           </VFCard>
 
           {/* Dynamic Consolidation */}
-          <VFCard className="p-4 space-y-3">
+          <VFCard className="p-2.5 space-y-2">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-bold">{tr('Dynamic Consolidation', 'डायनामिक समेकन')}</h3>
@@ -436,7 +436,7 @@ export function ExamResultsAndTemplatesPanel({
         </div>
 
         {previewRows.length > 0 && (
-          <VFCard className="p-4 space-y-2">
+          <VFCard className="p-2.5 space-y-2">
             <h3 className="text-sm font-bold">{tr('Consolidated Merit & Result Table', 'समेकित परिणाम तालिका')}</h3>
             <VFDataTable<any>
               data={previewRows}
@@ -465,7 +465,7 @@ export function ExamResultsAndTemplatesPanel({
   if (mode === 'admit-cards') {
     return (
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-        <VFCard className="p-4 space-y-3">
+        <VFCard className="p-2.5 space-y-2">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-sm font-bold">{tr('Admin Batch Admit Cards', 'बैच प्रवेश पत्र')}</h3>
             <div className="flex items-center gap-2 flex-wrap">
@@ -546,8 +546,8 @@ export function ExamResultsAndTemplatesPanel({
   // ── 3. Editable Document Templates (Hall Ticket, Date Sheet, Consolidated Results) ──
   return (
     <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <VFCard className="p-4 space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+        <VFCard className="p-2.5 space-y-2">
           <div className="flex items-center gap-2">
             <LayoutTemplate className="h-4 w-4 text-primary" />
             <h3 className="text-sm font-bold">{tr('Editable Exam Document Templates', 'संपादन योग्य परीक्षा टेम्पलेट')}</h3>
@@ -614,7 +614,7 @@ export function ExamResultsAndTemplatesPanel({
         </VFCard>
 
         {/* Live Template Preview */}
-        <VFCard className="p-4 space-y-3">
+        <VFCard className="p-2.5 space-y-2">
           <h3 className="text-sm font-bold">{tr('Live Template Preview', 'लाइव टेम्पलेट पूर्वावलोकन')}</h3>
           <div className="border border-border rounded-[4px] p-4 space-y-3 bg-white text-slate-900">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2">

@@ -945,7 +945,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-2">
               {bulkSource === 'students' ? (
                 filteredBulkStudents.length === 0 ? (
-                  <div className="p-8">
+                  <div className="p-3.5">
                     <VFEmptyState title={t('No students found', 'कोई छात्र नहीं मिला')} description={t('No students match this class filter.', 'इस कक्षा में कोई छात्र नहीं है।')} />
                   </div>
                 ) : (
@@ -1003,7 +1003,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
                   </VFTable>
                 )
               ) : csvRecipients.length === 0 ? (
-                <div className="p-8">
+                <div className="p-3.5">
                   <VFEmptyState
                     icon={<FileSpreadsheet className="h-5 w-5" />}
                     title={t('Upload a CSV file', 'CSV फ़ाइल अपलोड करें')}
@@ -1084,7 +1084,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
               if (!issueForm.recipient_name.trim() || !issueForm.recipient_code.trim()) return;
               issueSingleMutation.mutate();
             }}
-            className="space-y-3"
+            className="space-y-2"
           >
             <VFSelect
               label={t('Select Student (Optional)', 'छात्र चुनें (वैकल्पिक)')}
@@ -1225,7 +1225,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
         )}
 
         {drawerMode === 'preview' && previewCert && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {previewCert.certificate_type === 'TC' ? (
               <TransferCertificatePreview cert={previewCert} schoolName={schoolName} />
             ) : (

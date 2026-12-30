@@ -31,7 +31,7 @@ export function VFEmptyState({
     <div
       className={cn(
         "flex flex-col items-center justify-center text-center rounded-[4px] border border-dashed border-border bg-white/60 mx-auto animate-scale-in w-full",
-        compact ? "p-5 max-w-none my-0" : "p-8 md:p-10 max-w-md my-4",
+        compact ? "p-3.5 max-w-none my-0" : "p-5 max-w-md my-2",
         className
       )}
       {...props}
@@ -39,7 +39,7 @@ export function VFEmptyState({
       <div
         className={cn(
           "flex items-center justify-center rounded-[4px] bg-slate-100 border border-border text-muted-foreground",
-          compact ? "h-9 w-9 mb-2.5" : "h-11 w-11 mb-3.5"
+          compact ? "h-8 w-8 mb-2" : "h-10 w-10 mb-2.5"
         )}
       >
         {icon || (
@@ -49,7 +49,7 @@ export function VFEmptyState({
         )}
       </div>
       <h3 className={cn("font-bold text-foreground mb-1", compact ? "text-xs" : "text-sm")}>{title}</h3>
-      <p className={cn("text-muted-foreground leading-relaxed max-w-sm", compact ? "text-[11px]" : "text-xs mb-4")}>{description}</p>
+      <p className={cn("text-muted-foreground leading-relaxed max-w-sm", compact ? "text-[11px]" : "text-xs mb-3")}>{description}</p>
       
       {(primaryAction || secondaryAction) && (
         <div className="flex items-center gap-2">

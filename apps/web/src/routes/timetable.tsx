@@ -878,10 +878,11 @@ function TimetablePage() {
   return (
     <VFPageContainer className="overflow-hidden">
       {/* ═══════════════════════════════════════════════════════════════════════
-          1. MASTER CLASS SCHEDULE TOOLBAR & SLEEK DARK GRID (FULL HEIGHT)
+          1. MASTER CLASS SCHEDULE TOOLBAR & ADAPTIVE COLORFUL GRID (FULL HEIGHT)
           ═══════════════════════════════════════════════════════════════════════ */}
-      <div className="flex-1 min-h-0 flex flex-col space-y-2.5 overflow-hidden">
-        {/* Action Toolbar */}
+      <div className="flex-1 min-h-0 flex flex-col space-y-2 overflow-hidden">
+        {/* Action Toolbar (Hidden for Students/Parents — full page timetable only) */}
+        {!isFamilyRole && (
         <VFPageToolbar>
           <div className="flex items-center gap-2 flex-wrap">
             {isTeacher ? (
@@ -970,20 +971,24 @@ function TimetablePage() {
             </VFButton>
           </div>
         </VFPageToolbar>
+        )}
 
-        {/* Sleek Deep Dark Grid with Mathematically Equal Height & Width Distribution */}
-        <div className="flex-1 min-h-0 border border-slate-200 rounded-[4px] bg-slate-50 overflow-auto no-scrollbar shadow-sm flex flex-col min-w-[900px]">
+        {/* Adaptive Full-Width & Full-Height Timetable Grid */}
+        <div className="flex-1 min-h-0 border border-border rounded-[4px] bg-white overflow-auto no-scrollbar shadow-xs flex flex-col min-w-[760px]">
           {/* Header Row */}
-          <div className="grid grid-cols-[130px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50 shrink-0">
-            <div className="p-3 font-black text-xs text-slate-600 uppercase tracking-wider border-r border-slate-200 select-none flex items-center justify-center text-center">
+          <div
+            className="grid border-b border-border bg-slate-50 shrink-0"
+            style={{ gridTemplateColumns: `120px repeat(${Math.max(1, classPeriods.length)}, minmax(0, 1fr))` }}
+          >
+            <div className="p-2.5 font-black text-xs text-slate-700 uppercase tracking-wider border-r border-slate-200 select-none flex items-center justify-center text-center">
               {isHindi ? 'डे / टाइम' : 'Day / Time'}
             </div>
             {classPeriods.map((p) => (
               <div
                 key={p.id}
-                className="p-3 font-bold text-xs text-slate-700 border-r last:border-r-0 border-slate-200 select-none flex flex-col justify-center space-y-1"
+                className="p-2.5 font-bold text-xs text-slate-700 border-r last:border-r-0 border-slate-200 select-none flex flex-col justify-center space-y-0.5"
               >
-                <span className="text-slate-900 text-xs font-black uppercase tracking-wider truncate">{p.name}</span>
+                <span className="text-slate-950 text-xs font-black uppercase tracking-wider truncate">{p.name}</span>
                 <span className="text-[11px] text-slate-600 font-mono block font-medium">
                   {p.start} – {p.end}
                 </span>
@@ -998,10 +1003,26 @@ function TimetablePage() {
           )}>
             {activeDays.map((day) => {
               const dayTheme = DAY_THEMES[day] || DAY_THEMES.Monday;
+              const subjectPalette = [
+                'bg-blue-50 border-blue-200 text-blue-950',
+                'bg-emerald-50 border-emerald-200 text-emerald-950',
+                'bg-violet-50 border-violet-200 text-violet-950',
+                'bg-amber-50 border-amber-200 text-amber-950',
+                'bg-rose-50 border-rose-200 text-rose-950',
+                'bg-cyan-50 border-cyan-200 text-cyan-950',
+                'bg-indigo-50 border-indigo-200 text-indigo-950',
+                'bg-orange-50 border-orange-200 text-orange-950',
+              ];
+              const colorForSubject = (name: string) => {
+                let h = 0;
+                for (let i = 0; i < name.length; i += 1) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+                return subjectPalette[h % subjectPalette.length];
+              };
               return (
                 <div
                   key={day}
-                  className="grid grid-cols-[130px_repeat(7,minmax(0,1fr))] divide-x divide-slate-200 h-full"
+                  className="grid divide-x divide-slate-200 h-full"
+                  style={{ gridTemplateColumns: `120px repeat(${Math.max(1, classPeriods.length)}, minmax(0, 1fr))` }}
                 >
                   {/* Day Column - Distinct Vibrant Color Pill Badge */}
                   <div className="p-2 font-bold bg-slate-50 select-none flex items-center justify-center text-center">
@@ -1010,12 +1031,12 @@ function TimetablePage() {
                     </span>
                   </div>
 
-                  {/* 7 Period Slots: EXACT EQUAL HEIGHT & WIDTH */}
+                  {/* Adaptive Period Slots: EXACT EQUAL HEIGHT & WIDTH */}
                   {classPeriods.map((_, idx) => {
                     const slot = (scheduleData[day] || [])[idx];
                     if (!slot) {
                       return (
-                        <div key={idx} className="p-1.5 bg-slate-50 flex flex-col min-h-0 h-full">
+                        <div key={idx} className="p-1.5 bg-slate-50/60 flex flex-col min-h-0 h-full">
                           <div
                             onClick={
                               canEditTimetable && selectedClass
@@ -1029,7 +1050,7 @@ function TimetablePage() {
                                 : undefined
                             }
                             className={cn(
-                              "h-full w-full p-2.5 rounded-[4px] border border-dashed border-slate-200 bg-white/60 flex items-center justify-center text-[11px] font-medium text-slate-400 select-none",
+                              "h-full w-full p-2 rounded-[4px] border border-dashed border-slate-200 bg-white/60 flex items-center justify-center text-[11px] font-medium text-slate-400 select-none",
                               canEditTimetable && selectedClass && "cursor-pointer hover:border-slate-300 hover:bg-white hover:text-slate-600"
                             )}
                           >
@@ -1039,13 +1060,14 @@ function TimetablePage() {
                       );
                     }
                     return (
-                    <div key={idx} className="p-1.5 bg-slate-50 flex flex-col min-h-0 h-full">
+                    <div key={idx} className="p-1.5 bg-slate-50/60 flex flex-col min-h-0 h-full">
                       <div
                         onClick={canEditTimetable ? () => handleOpenSlotEdit(day, idx, slot) : undefined}
                         className={cn(
-                          "h-full w-full p-2.5 rounded-[4px] bg-white border border-slate-200 flex flex-col justify-between space-y-1.5 transition-all group shadow-xs select-none",
+                          "h-full w-full p-2.5 rounded-[4px] border flex flex-col justify-between space-y-1 transition-all group shadow-2xs select-none",
+                          colorForSubject(slot.subject),
                           canEditTimetable
-                            ? "cursor-pointer hover:bg-slate-50 hover:border-slate-300 hover:shadow-md"
+                            ? "cursor-pointer hover:brightness-95 hover:shadow-sm"
                             : "cursor-default"
                         )}
                         title={canEditTimetable ? `Click to edit or reassign ${slot.subject} (${slot.teacher})` : `${slot.subject} · ${slot.teacher} (${slot.room})`}
@@ -1146,7 +1168,7 @@ function TimetablePage() {
           </div>
         }
       >
-        <div className="flex-1 min-h-0 flex flex-col p-4 sm:p-5 space-y-3.5 overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col p-2 sm:p-2.5 space-y-2 overflow-hidden">
           <div className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-1 shrink-0">
             <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
               {tr('Standard Daily Session Structure', 'मानक दैनिक सत्र संरचना')}
@@ -1264,9 +1286,9 @@ function TimetablePage() {
           </div>
         }
       >
-        <div className="p-4 sm:p-5 space-y-5">
+        <div className="p-2.5 sm:p-3 space-y-2.5">
           {/* Operating Working Days Option */}
-          <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+          <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-2">
             <div>
               <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                 {tr('Academic School Operating Week', 'विद्यालय कार्य सप्ताह')}
@@ -1314,11 +1336,11 @@ function TimetablePage() {
           </div>
 
           {/* Class Teacher & Section Settings */}
-          <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+          <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-2">
             <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
               {tr('Class Section & Mentor Assignment', 'कक्षा सेक्शन और मेंटर आवंटन')}
             </h4>
-            <div className="space-y-3">
+            <div className="space-y-2">
               <VFSelect
                 label={tr('Assigned Class Teacher', 'आवंटित क्लास टीचर')}
                 value={classTeacher}
@@ -1356,7 +1378,7 @@ function TimetablePage() {
           `${selectedClass} · आवंटित व्याख्यान पीरियड एवं शिक्षक विवरण`
         )}
         className="max-w-lg"
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-2.5 sm:p-3 space-y-2"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -1379,7 +1401,7 @@ function TimetablePage() {
         }
       >
         {editingSlot && (
-          <div className="p-4 sm:p-5 space-y-4">
+          <div className="p-2.5 sm:p-3 space-y-2.5">
             <div>
               <VFSelect
                 label={tr('Subject Name', 'विषय का नाम')}
@@ -1502,7 +1524,7 @@ function TimetablePage() {
           </div>
         }
       >
-        <div className="p-4 sm:p-5 space-y-4">
+        <div className="p-2.5 sm:p-3 space-y-2.5">
           {/* Drawer Segmented Tab Control */}
           <VFTabs
             variant="pills"
@@ -1530,7 +1552,7 @@ function TimetablePage() {
 
           {/* TAB 1: SUBSTITUTIONS */}
           {workloadDrawerTab === 'substitutions' && (
-            <div className="space-y-4">
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
@@ -1551,7 +1573,7 @@ function TimetablePage() {
               </div>
 
               {isAssigningProxy && (
-                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 shadow-md space-y-3 animate-scale-in">
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 shadow-md space-y-2 animate-scale-in">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                     <div className="flex items-center gap-2">
                       <UserCheck className="h-4 w-4 text-slate-900" />
@@ -1644,7 +1666,7 @@ function TimetablePage() {
 
               <div className="space-y-2.5">
                 {substitutionsList.length === 0 ? (
-                  <div className="p-6 rounded-[4px] bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                  <div className="p-3.5 rounded-[4px] bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
                     {tr('No proxy substitutions scheduled today.', 'आज कोई प्रॉक्सी प्रतिस्थापन निर्धारित नहीं है।')}
                   </div>
                 ) : (
@@ -1722,7 +1744,7 @@ function TimetablePage() {
 
           {/* TAB 2: FACULTY WORKLOAD */}
           {workloadDrawerTab === 'faculty' && (
-            <div className="space-y-3">
+            <div className="space-y-2">
               <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
@@ -1739,7 +1761,7 @@ function TimetablePage() {
 
               <div className="space-y-2.5">
                 {facultyList.length === 0 ? (
-                  <div className="p-6 rounded-[4px] bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                  <div className="p-3.5 rounded-[4px] bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
                     {tr('No faculty workload data yet. Schedule timetable periods to see live assignments.', 'अभी कोई शिक्षक कार्यभार डेटा नहीं है। लाइव आवंटन देखने के लिए टाइमटेबल पीरियड शेड्यूल करें।')}
                   </div>
                 ) : (
@@ -1783,7 +1805,7 @@ function TimetablePage() {
 
           {/* TAB 3: ROOM UTILIZATION */}
           {workloadDrawerTab === 'rooms' && (
-            <div className="space-y-3">
+            <div className="space-y-2">
               <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
@@ -1800,7 +1822,7 @@ function TimetablePage() {
 
               <div className="space-y-2.5">
                 {roomList.length === 0 ? (
-                  <div className="p-6 rounded-[4px] bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                  <div className="p-3.5 rounded-[4px] bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
                     {tr('No room utilization data yet. Schedule timetable periods to see live occupancy.', 'अभी कोई कक्ष उपयोग डेटा नहीं है। लाइव उपलब्धता देखने के लिए टाइमटेबल पीरियड शेड्यूल करें।')}
                   </div>
                 ) : (
@@ -1848,7 +1870,7 @@ function TimetablePage() {
           `${selectedClass} के लिए साप्ताहिक पीरियड शेड्यूल, स्प्रेडशीट व पैकेज डाउनलोड करें`
         )}
         className="max-w-lg"
-        bodyClassName="p-4 sm:p-5 space-y-4"
+        bodyClassName="p-2.5 sm:p-3 space-y-2.5"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -1870,7 +1892,7 @@ function TimetablePage() {
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           <div className={cn('grid gap-2.5', isTeacher ? 'grid-cols-2' : 'grid-cols-3')}>
             {!isTeacher && (
               <button

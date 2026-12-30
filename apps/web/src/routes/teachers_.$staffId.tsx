@@ -491,8 +491,8 @@ function StaffProfilePage() {
             {isHindi ? 'स्टाफ़ सूची पर वापस' : 'Back to Staff'}
           </VFButton>
         </VFPageToolbar>
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="rounded-[4px] border border-border bg-white px-5 py-4 text-xs font-semibold text-muted-foreground">
+        <div className="flex-1 flex items-center justify-center p-3">
+          <div className="rounded-[4px] border border-border bg-white px-3 py-2.5 text-xs font-semibold text-muted-foreground">
             {isHindi ? 'स्टाफ़ प्रोफ़ाइल लोड हो रही है...' : 'Loading staff profile...'}
           </div>
         </div>
@@ -513,8 +513,8 @@ function StaffProfilePage() {
             {isHindi ? 'स्टाफ़ सूची पर वापस' : 'Back to Staff'}
           </VFButton>
         </VFPageToolbar>
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-5 text-center space-y-2.5 shadow-sm">
+        <div className="flex-1 flex items-center justify-center p-3">
+          <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-3.5 text-center space-y-2 shadow-sm">
             <h2 className="text-base font-bold text-foreground">
               {isHindi ? 'स्टाफ़ रिकॉर्ड नहीं मिला' : 'Staff Record Not Found'}
             </h2>
@@ -903,7 +903,7 @@ function StaffProfilePage() {
                   <VFTableBody>
                     {activeStaff.schedule.length === 0 ? (
                       <VFTableRow>
-                        <VFTableCell colSpan={5} className="py-8 text-center text-xs text-muted-foreground">
+                        <VFTableCell colSpan={5} className="py-4 text-center text-xs text-muted-foreground">
                           {isHindi ? 'अभी कोई समय-सारणी आवंटित नहीं है।' : 'No timetable slots assigned yet.'}
                         </VFTableCell>
                       </VFTableRow>
@@ -1114,7 +1114,7 @@ function StaffProfilePage() {
                           <VFLoadingTableRows rows={4} cols={3} />
                         ) : staffHistory.length === 0 ? (
                           <VFTableRow>
-                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                            <VFTableCell colSpan={3} className="py-3.5 text-center text-xs text-muted-foreground">
                               {isHindi ? 'कोई इतिहास प्रविष्टि नहीं मिली।' : 'No lifecycle events recorded yet.'}
                             </VFTableCell>
                           </VFTableRow>
@@ -1216,7 +1216,7 @@ function StaffProfilePage() {
                           <VFLoadingTableRows rows={4} cols={3} />
                         ) : staffDocs.length === 0 ? (
                           <VFTableRow>
-                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                            <VFTableCell colSpan={3} className="py-3.5 text-center text-xs text-muted-foreground">
                               {isHindi ? 'कोई दस्तावेज़ अपलोड नहीं है।' : 'No documents uploaded for this staff member.'}
                             </VFTableCell>
                           </VFTableRow>

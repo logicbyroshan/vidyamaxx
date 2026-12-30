@@ -325,7 +325,7 @@ export function StaffAttendanceView() {
             <VFLoadingTable rows={5} cols={6} />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-8">
+          <div className="p-3.5">
             <VFEmptyState
               title={hi ? 'कोई स्टाफ रिकॉर्ड नहीं मिला' : 'No staff records found'}
               description={hi ? 'खोज या विभाग फ़िल्टर बदलकर पुनः प्रयास करें।' : 'Try adjusting your search or department filter.'}
@@ -437,7 +437,7 @@ export function StudentLeaveView({
           </VFBadge>
         </div>
         {filtered.length === 0 ? (
-          <div className="p-8">
+          <div className="p-3.5">
             <VFEmptyState
               title={hi ? 'कोई छात्र अवकाश आवेदन नहीं' : 'No student leave requests'}
               description={hi ? 'चुने गए फ़िल्टर या तिथि के लिए कोई लंबित आवेदन नहीं मिला।' : 'No student leave requests found for the active date and filter.'}
@@ -693,7 +693,7 @@ export function ParentNotificationsView({
         bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
       >
         {absentStudents.length === 0 ? (
-          <div className="p-8">
+          <div className="p-3.5">
             <VFEmptyState
               title={hi ? 'आज कोई अनुपस्थित छात्र नहीं' : 'No Absent Students'}
               description={hi ? 'इस तिथि और कक्षा के लिए सभी छात्र उपस्थित हैं।' : 'All students in the selected class/date register are present or on leave.'}

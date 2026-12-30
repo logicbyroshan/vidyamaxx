@@ -1068,7 +1068,7 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
             </div>
             <div className="flex-1 min-h-0 overflow-hidden p-2 flex flex-col">
               {(bulkSource === 'exam_sync' ? syncableRecords : csvPreview).length === 0 ? (
-                <div className="p-8">
+                <div className="p-3.5">
                   <VFEmptyState
                     icon={<FileSpreadsheet className="h-5 w-5" />}
                     title={
@@ -1187,7 +1187,7 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
         }
       >
         {drawerMode === 'edit' && (
-          <form id="report-card-edit-form" onSubmit={handleSaveCard} className="space-y-4">
+          <form id="report-card-edit-form" onSubmit={handleSaveCard} className="space-y-2.5">
             <VFSelect
               label={tr('Select Student (Optional)', 'छात्र चुनें (वैकल्पिक)')}
               disabled={!studentsEnabled}

@@ -309,7 +309,7 @@ export function AccessDelegationDrawer({
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-2.5">
         {actorRestricted && (
           <div className="p-3 rounded-[4px] border border-amber-300 bg-amber-50 flex items-start gap-2.5 text-xs text-amber-900">
             <AlertCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
@@ -584,7 +584,7 @@ export function AccessDelegationDrawer({
                       </div>
                     </div>
 
-                    <div className="p-4 space-y-3">
+                    <div className="p-2.5 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                         <span>
                           {tr(
@@ -804,7 +804,7 @@ export function TeacherAccessPanel({
 
   if (loading && !target) {
     return (
-      <div className="p-6 text-center text-xs text-muted-foreground">
+      <div className="p-3 text-center text-xs text-muted-foreground">
         {tr('Loading access & module permissions...', 'एक्सेस एवं मॉड्यूल अनुमतियाँ लोड हो रही हैं...')}
       </div>
     );
@@ -812,7 +812,7 @@ export function TeacherAccessPanel({
 
   if (!target) {
     return (
-      <div className="p-6">
+      <div className="p-3">
         <VFEmptyState
           title={tr('No linked login account found', 'कोई लिंक किया गया लॉगिन खाता नहीं मिला')}
           description={tr(
@@ -1032,7 +1032,7 @@ export function TeacherAccessPanel({
             </div>
           </div>
 
-          <div className="p-4 space-y-3">
+          <div className="p-2.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
               <span>
                 {tr(

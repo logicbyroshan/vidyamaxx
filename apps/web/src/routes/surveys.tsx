@@ -837,7 +837,7 @@ function SurveysManagementPage() {
       {!isFamilyView && activeTab === 'results' && (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2 space-y-4">
           {/* Sentiment & NPS Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="p-3.5 rounded-[4px] border border-border/80 bg-card space-y-2.5">
               <h5 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <Users className="h-4 w-4 text-primary" />
@@ -909,7 +909,7 @@ function SurveysManagementPage() {
               <VFTableBody>
                 {visibleArchivedRows.length === 0 ? (
                   <VFTableRow>
-                    <VFTableCell colSpan={7} className="p-6">
+                    <VFTableCell colSpan={7} className="p-3">
                       <VFEmptyState
                         compact
                         icon={<BarChart3 className="h-5 w-5" />}
@@ -998,7 +998,7 @@ function SurveysManagementPage() {
         title={isHindi ? 'न्यू इंस्टीट्यूशनल सर्वे क्रिएट करें' : 'Create Institutional Survey'}
         description={isHindi ? 'टाइटल, टारगेट ऑडियंस और रिस्पॉन्स टारगेट सेट करें' : 'Configure stakeholder polling audience and deployment parameters'}
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-2.5 sm:p-3 space-y-2"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -1072,7 +1072,7 @@ function SurveysManagementPage() {
         title={isHindi ? 'सर्वे में अपनी राय दें' : 'Submit Survey Response'}
         description={voteTarget ? (isFamilyView ? voteTarget.title : `${voteTarget.title} · ${voteTarget.targetAudience}`) : ''}
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5 space-y-4"
+        bodyClassName="p-2.5 sm:p-3 space-y-2.5"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={() => setVoteTarget(null)}>
@@ -1084,7 +1084,7 @@ function SurveysManagementPage() {
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           <div className="space-y-2">
             <span className="block text-xs font-bold text-foreground">
               {isHindi ? 'आपकी रेटिंग (1–5)' : 'Your Rating (1–5)'}
@@ -1134,7 +1134,7 @@ function SurveysManagementPage() {
           title={selectedSurvey.title}
           description={`${selectedSurvey.id} · ${selectedSurvey.targetAudience} · Category: ${selectedSurvey.category}`}
           className="max-w-md"
-          bodyClassName="p-4 sm:p-5 space-y-3"
+          bodyClassName="p-2.5 sm:p-3 space-y-2"
           footerActions={
             <VFButton
               variant="outline"

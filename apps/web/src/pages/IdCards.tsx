@@ -823,7 +823,7 @@ export default function IdCards() {
         }
       >
         {drawerMode === 'connect' && (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {/* CSV Import */}
             <div className="p-4 rounded-[4px] border border-border bg-white space-y-3">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
@@ -926,7 +926,7 @@ export default function IdCards() {
         )}
 
         {drawerMode === 'preview' && previewCard && (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             <VFSelect
               size="sm"
               label={tr('Card Theme', 'कार्ड थीम')}

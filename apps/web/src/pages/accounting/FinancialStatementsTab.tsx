@@ -393,7 +393,7 @@ export function FinancialStatementsTab({
 
       {/* VIEW 1: INCOME & EXPENDITURE STATEMENT */}
       {statementMode === 'income' && (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           {incomeStatementQuery.isError && (
             <div
               role="alert"
@@ -462,10 +462,10 @@ export function FinancialStatementsTab({
                 </VFBadge>
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
                 {/* Revenue / Income Card */}
                 <VFCard className="p-0 overflow-hidden">
-                  <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+                  <div className="px-3 py-2 border-b border-border flex items-center justify-between">
                     <h3 className="text-sm font-bold text-foreground">
                       {tr('Income / Revenue', 'आय / राजस्व')}
                     </h3>
@@ -474,7 +474,7 @@ export function FinancialStatementsTab({
                     </VFBadge>
                   </div>
                   {incomeData.income_rows.length === 0 ? (
-                    <div className="p-4">
+                    <div className="p-2.5">
                       <VFEmptyState
                         title={tr('No income accounts', 'कोई आय खाता नहीं')}
                         description={tr(
@@ -521,7 +521,7 @@ export function FinancialStatementsTab({
 
                 {/* Expenditure / Expense Card */}
                 <VFCard className="p-0 overflow-hidden">
-                  <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+                  <div className="px-3 py-2 border-b border-border flex items-center justify-between">
                     <h3 className="text-sm font-bold text-foreground">
                       {tr('Expenditure / Expenses', 'व्यय / खर्च')}
                     </h3>
@@ -530,7 +530,7 @@ export function FinancialStatementsTab({
                     </VFBadge>
                   </div>
                   {incomeData.expense_rows.length === 0 ? (
-                    <div className="p-4">
+                    <div className="p-2.5">
                       <VFEmptyState
                         title={tr('No expense accounts', 'कोई व्यय खाता नहीं')}
                         description={tr(
@@ -582,7 +582,7 @@ export function FinancialStatementsTab({
 
       {/* VIEW 2: BALANCE SHEET */}
       {statementMode === 'balance-sheet' && (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           {balanceSheetQuery.isError && (
             <div
               role="alert"
@@ -674,10 +674,10 @@ export function FinancialStatementsTab({
                 />
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 items-start">
                 {/* Assets Card */}
                 <VFCard className="p-0 overflow-hidden">
-                  <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+                  <div className="px-3 py-2 border-b border-border flex items-center justify-between">
                     <h3 className="text-sm font-bold text-foreground">
                       {tr('Assets', 'संपत्तियाँ')}
                     </h3>
@@ -686,7 +686,7 @@ export function FinancialStatementsTab({
                     </VFBadge>
                   </div>
                   {bsData.asset_rows.length === 0 ? (
-                    <div className="p-4">
+                    <div className="p-2.5">
                       <VFEmptyState
                         title={tr('No asset accounts', 'कोई संपत्ति खाता नहीं')}
                         description={tr(
@@ -732,9 +732,9 @@ export function FinancialStatementsTab({
                 </VFCard>
 
                 {/* Liabilities & Equity Card */}
-                <div className="space-y-4">
+                <div className="space-y-2.5">
                   <VFCard className="p-0 overflow-hidden">
-                    <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+                    <div className="px-3 py-2 border-b border-border flex items-center justify-between">
                       <h3 className="text-sm font-bold text-foreground">
                         {tr('Liabilities', 'देयताएँ')}
                       </h3>
@@ -743,7 +743,7 @@ export function FinancialStatementsTab({
                       </VFBadge>
                     </div>
                     {bsData.liability_rows.length === 0 ? (
-                      <div className="p-4">
+                      <div className="p-2.5">
                         <VFEmptyState
                           compact
                           title={tr('No liability accounts', 'कोई देयता खाता नहीं')}
@@ -790,7 +790,7 @@ export function FinancialStatementsTab({
                   </VFCard>
 
                   <VFCard className="p-0 overflow-hidden">
-                    <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+                    <div className="px-3 py-2 border-b border-border flex items-center justify-between">
                       <h3 className="text-sm font-bold text-foreground">
                         {tr('Equity & Retained Surplus', 'पूंजी एवं संचित अधिशेष')}
                       </h3>

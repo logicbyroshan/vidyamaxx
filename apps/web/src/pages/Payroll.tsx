@@ -176,7 +176,7 @@ export default function Payroll() {
   if (!membership?.school_id) {
     return (
       <VFPageContainer>
-        <VFCard className="p-6">
+        <VFCard className="p-3">
           <p className="text-sm text-muted-foreground">
             {t(
               'Please select a school to access the payroll ledger.',
@@ -1275,7 +1275,7 @@ function PayrollLedger() {
           </>
         }
       >
-        <form id="payroll-run-form" onSubmit={handleCreateRun} className="space-y-3">
+        <form id="payroll-run-form" onSubmit={handleCreateRun} className="space-y-2">
           <VFSelect
             label={t('Payroll month', 'वेतन माह')}
             value={String(periodMonth)}

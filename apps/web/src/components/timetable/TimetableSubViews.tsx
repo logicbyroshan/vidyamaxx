@@ -361,7 +361,7 @@ export function TimetableOverviewView({
           bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
         >
           {classPeriodSummary.length === 0 ? (
-            <div className="p-8 flex-1 flex items-center justify-center">
+            <div className="p-3.5 flex-1 flex items-center justify-center">
               <VFEmptyState
                 compact
                 icon={<Calendar className="h-5 w-5" />}
@@ -542,7 +542,7 @@ export function TimetableSessionView() {
           bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
         >
           {calendarQuery.isPending ? (
-            <div className="p-4"><VFLoadingTable rows={6} cols={5} /></div>
+            <div className="p-2.5"><VFLoadingTable rows={6} cols={5} /></div>
           ) : (
             <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
               <VFTableHead>
@@ -579,7 +579,7 @@ export function TimetableSessionView() {
           bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
         >
           {holidays.length === 0 ? (
-            <div className="p-8 flex-1 flex items-center justify-center">
+            <div className="p-3.5 flex-1 flex items-center justify-center">
               <VFEmptyState
                 compact
                 icon={<Sun className="h-5 w-5" />}
@@ -773,9 +773,9 @@ export function TimetableClassSubjectsView({ mode = 'subjects' }: { mode?: 'subj
         </div>
 
         {classesQuery.isPending ? (
-          <div className="p-4"><VFLoadingTable rows={6} cols={5} /></div>
+          <div className="p-2.5"><VFLoadingTable rows={6} cols={5} /></div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 flex-1 flex items-center justify-center">
+          <div className="p-3.5 flex-1 flex items-center justify-center">
             <VFEmptyState
               compact
               icon={<BookOpen className="h-5 w-5" />}
@@ -844,7 +844,7 @@ export function TimetableClassSubjectsView({ mode = 'subjects' }: { mode?: 'subj
           </div>
         }
       >
-        <div className="space-y-3">
+        <div className="space-y-2">
           <VFSelect
             label={hi ? 'कक्षा' : 'Class'}
             value={editing?.classId || ''}
@@ -974,9 +974,9 @@ export function TimetableTeacherLoadView() {
         </div>
 
         {entriesQuery.isPending ? (
-          <div className="p-4"><VFLoadingTable rows={5} cols={8} /></div>
+          <div className="p-2.5"><VFLoadingTable rows={5} cols={8} /></div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 flex-1 flex items-center justify-center">
+          <div className="p-3.5 flex-1 flex items-center justify-center">
             <VFEmptyState
               compact
               icon={<Clock className="h-5 w-5" />}
@@ -1111,7 +1111,7 @@ export function TimetableReportsView() {
         </div>
       </div>
       {entries.length === 0 ? (
-        <div className="p-8 flex-1 flex items-center justify-center">
+        <div className="p-3.5 flex-1 flex items-center justify-center">
           <VFEmptyState
             compact
             icon={<FileSpreadsheet className="h-5 w-5" />}

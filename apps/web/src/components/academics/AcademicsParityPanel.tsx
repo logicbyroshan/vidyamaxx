@@ -268,9 +268,9 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
   if (mode === 'masters') {
     return (
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
           {/* Subject Groups Master */}
-          <VFCard className="p-4 space-y-3">
+          <VFCard className="p-2.5 space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Layers className="h-4 w-4 text-primary" />
@@ -348,7 +348,7 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
           </VFCard>
 
           {/* Bulk Roll-Number Generation */}
-          <VFCard className="p-4 space-y-3">
+          <VFCard className="p-2.5 space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-primary" />
@@ -572,7 +572,7 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-      <VFCard className="p-4 space-y-3">
+      <VFCard className="p-2.5 space-y-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <ListChecks className="h-4 w-4 text-primary" />
@@ -691,7 +691,7 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
       </VFCard>
 
       {/* Optional Subject List Report */}
-      <VFCard className="p-4 space-y-3">
+      <VFCard className="p-2.5 space-y-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h3 className="text-sm font-bold">{tr('Optional Subject List Report', 'वैकल्पिक विषय सूची रिपोर्ट')}</h3>
           <div className="flex items-center gap-1.5 flex-wrap">

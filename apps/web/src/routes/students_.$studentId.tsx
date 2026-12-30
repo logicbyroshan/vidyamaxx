@@ -732,8 +732,8 @@ function StudentProfilePage() {
             {isHindi ? 'छात्र सूची पर वापस' : 'Back to Students'}
           </VFButton>
         </VFPageToolbar>
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="rounded-[4px] border border-border bg-white px-5 py-4 text-xs font-semibold text-muted-foreground">
+        <div className="flex-1 flex items-center justify-center p-3">
+          <div className="rounded-[4px] border border-border bg-white px-3 py-2.5 text-xs font-semibold text-muted-foreground">
             {isHindi ? 'छात्र प्रोफ़ाइल लोड हो रही है...' : 'Loading student profile...'}
           </div>
         </div>
@@ -754,8 +754,8 @@ function StudentProfilePage() {
             {isHindi ? 'छात्र सूची पर वापस' : 'Back to Students'}
           </VFButton>
         </VFPageToolbar>
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-5 text-center space-y-2.5 shadow-sm">
+        <div className="flex-1 flex items-center justify-center p-3">
+          <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-3.5 text-center space-y-2 shadow-sm">
             <h2 className="text-base font-bold text-foreground">
               {isHindi ? 'छात्र रिकॉर्ड नहीं मिला' : 'Student Record Not Found'}
             </h2>
@@ -1212,7 +1212,7 @@ function StudentProfilePage() {
                   <VFTableBody>
                     {testRows.length === 0 ? (
                       <VFTableRow>
-                        <VFTableCell colSpan={3} className="py-8 text-center text-xs text-muted-foreground">
+                        <VFTableCell colSpan={3} className="py-4 text-center text-xs text-muted-foreground">
                           {isHindi ? 'इस सत्र के लिए अभी कोई अंक दर्ज नहीं हैं।' : `No marks recorded for ${activeSession} yet.`}
                         </VFTableCell>
                       </VFTableRow>
@@ -1291,7 +1291,7 @@ function StudentProfilePage() {
                         <VFLoadingTableRows rows={3} cols={7} />
                       ) : studentInvoices.length === 0 ? (
                         <VFTableRow>
-                          <VFTableCell colSpan={7} className="py-8 text-center text-xs text-muted-foreground">
+                          <VFTableCell colSpan={7} className="py-4 text-center text-xs text-muted-foreground">
                             {isHindi
                               ? 'इस छात्र के लिए कोई शुल्क चालान नहीं मिला।'
                               : 'No fee invoices recorded for this student yet.'}
@@ -1564,7 +1564,7 @@ function StudentProfilePage() {
                           <VFLoadingTableRows rows={4} cols={3} />
                         ) : historyEvents.length === 0 ? (
                           <VFTableRow>
-                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                            <VFTableCell colSpan={3} className="py-3.5 text-center text-xs text-muted-foreground">
                               {isHindi ? 'अभी कोई इतिहास प्रविष्टि नहीं है।' : 'No timeline events recorded yet.'}
                             </VFTableCell>
                           </VFTableRow>
@@ -1674,7 +1674,7 @@ function StudentProfilePage() {
                           <VFLoadingTableRows rows={4} cols={3} />
                         ) : studentDocs.length === 0 ? (
                           <VFTableRow>
-                            <VFTableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                            <VFTableCell colSpan={3} className="py-3.5 text-center text-xs text-muted-foreground">
                               {isHindi ? 'कोई दस्तावेज़ अपलोड नहीं है।' : 'No documents uploaded for this student.'}
                             </VFTableCell>
                           </VFTableRow>
@@ -1736,7 +1736,7 @@ function StudentProfilePage() {
                           <VFLoadingTableRows rows={3} cols={4} />
                         ) : studentGuardians.length === 0 ? (
                           <VFTableRow>
-                            <VFTableCell colSpan={4} className="py-6 text-center text-xs text-muted-foreground">
+                            <VFTableCell colSpan={4} className="py-3.5 text-center text-xs text-muted-foreground">
                               {isHindi ? 'कोई अभिभावक लिंक नहीं है।' : 'No linked guardians found.'}
                             </VFTableCell>
                           </VFTableRow>

@@ -902,8 +902,8 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
               </VFBadge>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4">
-              <div className="bg-white border border-border rounded-[4px] p-5 space-y-3.5 shadow-xs">
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5">
+              <div className="bg-white border border-border rounded-[4px] p-3 space-y-2.5 shadow-xs">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <VFBadge variant="primary" className="text-[10px] min-h-[22px] px-2 rounded-[3px]">
@@ -944,7 +944,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
                       dangerouslySetInnerHTML={{ __html: sanitizeHtml(previewHtml) }}
                     />
                   ) : (
-                    <p className="text-xs text-muted-foreground italic py-6 text-center">
+                    <p className="text-xs text-muted-foreground italic py-3.5 text-center">
                       {isHindi
                         ? 'बाईं ओर होमवर्क लिखें और देखें कि यह विद्यार्थियों को कैसा दिखेगा।'
                         : 'Type instructions on the left to preview exactly how students see this homework.'}
@@ -966,7 +966,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
           bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
         >
           {filteredHomework.length === 0 ? (
-            <div className="p-6">
+            <div className="p-3">
               <VFEmptyState
                 compact
                 icon={<FileText className="h-5 w-5" />}
@@ -1077,7 +1077,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
       {activeTab === 'review' && detailHW && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           {detailHW.instructions && (
-            <div className="p-4 rounded-[4px] bg-white border border-border space-y-2 shrink-0 max-h-52 overflow-y-auto no-scrollbar">
+            <div className="p-2.5 rounded-[4px] bg-white border border-border space-y-2 shrink-0 max-h-52 overflow-y-auto no-scrollbar">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <p className="text-sm font-bold text-foreground">{detailHW.title}</p>
                 <span className="text-[11px] font-mono text-muted-foreground">

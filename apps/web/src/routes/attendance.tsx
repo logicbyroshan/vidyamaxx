@@ -9,6 +9,7 @@ import {
 } from '../components/attendance/AttendanceSubViews';
 import { StaffAttendancePunchView } from '../components/staff/StaffAttendancePunchView';
 import { FamilyAttendanceCalendar } from '../components/attendance/FamilyAttendanceCalendar';
+import { FamilyLeaveApplicationsPanel } from '../components/attendance/FamilyLeaveApplicationsPanel';
 import {
   confirmAction as confirmModalAction,
   showCompletionModal,
@@ -787,7 +788,14 @@ function AttendancePage() {
           </div>
         )}
 
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2">
+        <div
+          className={cn(
+            'flex-1 min-h-0',
+            familySubTab === 'family'
+              ? 'flex flex-col overflow-hidden'
+              : 'overflow-y-auto no-scrollbar space-y-2 pb-2',
+          )}
+        >
           {familySubTab === 'family' ? (
             <FamilyAttendanceCalendar
               queryScope={`${key.join(':')}:${activeFamilyChild?.admission_number ?? ''}`}
@@ -811,53 +819,14 @@ function AttendancePage() {
               mode="holidays"
             />
           ) : (
-            <VFCard
-              className="rounded-[4px]"
-              bodyClassName="p-2.5"
-              title={isHindi ? 'अवकाश आवेदन' : 'Leave Applications'}
-              description={isHindi ? 'आपके द्वारा जमा किए गए सभी अवकाश आवेदन और उनकी स्थिति।' : 'All submitted leave applications and approval status.'}
-            >
-              {familyLeaves.length === 0 ? (
-                <VFEmptyState
-                  compact
-                  title={isHindi ? 'कोई अवकाश आवेदन नहीं' : 'No leave applications yet'}
-                  description={isHindi ? 'जमा किए गए अवकाश आवेदन यहाँ दिखाई देंगे।' : 'Submitted leave applications will appear here.'}
-                />
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {familyLeaves.map((leave) => (
-                    <div key={leave.id} className="rounded-[4px] border border-border bg-white p-3 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-foreground">{leave.leave_type}</span>
-                        <VFBadge
-                          variant={
-                            leave.status === 'Approved'
-                              ? 'success'
-                              : leave.status === 'Rejected'
-                              ? 'danger'
-                              : 'warning'
-                          }
-                          className="rounded-[4px] text-[11px]"
-                        >
-                          {isHindi
-                            ? { Approved: 'स्वीकृत', Rejected: 'अस्वीकृत', Pending: 'लंबित' }[leave.status]
-                            : leave.status}
-                        </VFBadge>
-                      </div>
-                      <p className="text-[11px] font-mono text-muted-foreground">
-                        {leave.from_date} – {leave.to_date}
-                      </p>
-                      <p className="text-xs text-slate-700 break-words">{leave.reason}</p>
-                      {leave.decision_remarks && (
-                        <p className="text-[11px] text-muted-foreground bg-slate-50 border border-border rounded-[4px] px-2 py-1">
-                          {leave.decision_remarks}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </VFCard>
+            <FamilyLeaveApplicationsPanel
+              leaves={familyLeaves}
+              studentName={activeFamilyChild?.full_name || ''}
+              studentClass={activeFamilyChild?.class_section_label || ''}
+              admissionNumber={activeFamilyChild?.admission_number || ''}
+              isHindi={isHindi}
+              onSubmitted={() => void familyRecords.refetch()}
+            />
           )}
         </div>
       </VFPageContainer>
@@ -1560,7 +1529,7 @@ function AttendancePage() {
         hideHeader={true}
         title={activeStudent ? activeStudent.name : isHindi ? 'उपस्थिति रिकॉर्ड' : 'Attendance Record'}
         className="w-[1040px] max-w-[98vw] sm:max-w-4xl lg:max-w-5xl xl:max-w-6xl"
-        bodyClassName="p-5 sm:p-6 space-y-4"
+        bodyClassName="p-2.5 space-y-2"
         footerActions={
           <div className="flex items-center justify-between w-full gap-3 flex-wrap">
             <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-[4px] border border-border">
@@ -1615,7 +1584,7 @@ function AttendancePage() {
         }
       >
         {activeStudent && (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {dossier.isPending && (
               <p role="status" className="text-sm text-muted-foreground">
                 {isHindi ? 'रिकॉर्ड लोड हो रहे हैं…' : 'Loading history…'}
@@ -1630,7 +1599,7 @@ function AttendancePage() {
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[4px] bg-card border border-border shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 rounded-[4px] bg-card border border-border shadow-xs">
               <div className="flex items-center gap-4">
                 <div className="h-20 w-16 rounded-[4px] border border-border/90 shadow-xs overflow-hidden bg-muted shrink-0 flex items-center justify-center">
                   <span className="flex h-full w-full items-center justify-center bg-primary/10 text-lg font-bold text-primary">
@@ -1767,7 +1736,7 @@ function AttendancePage() {
             />
 
             {drawerActiveTab === 'heatmap' && (
-              <div className="space-y-4">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between p-2.5 rounded-[4px] bg-card border border-border shadow-xs flex-wrap gap-2 text-xs">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mr-1">
@@ -1866,19 +1835,19 @@ function AttendancePage() {
                 )}
 
                 {dossier.isPending || dossier.isError ? null : activeStudent.monthlyHeatmap.length === 0 ? (
-                  <div className="p-8 rounded-[4px] bg-muted/20 border border-dashed border-border text-center text-xs text-muted-foreground">
+                  <div className="p-3.5 rounded-[4px] bg-muted/20 border border-dashed border-border text-center text-xs text-muted-foreground">
                     {isHindi
                       ? 'इस छात्र के लिए मासिक कैलेंडर इतिहास अभी उपलब्ध नहीं है।'
                       : 'Monthly calendar attendance history is not yet available for this student.'}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
                     {activeStudent.monthlyHeatmap.map((month) => (
                       <div
                         key={`${month.year}-${month.monthName}`}
                         className="rounded-[4px] bg-card border border-border shadow-xs flex flex-col justify-between overflow-hidden"
                       >
-                        <div className="px-4 py-3 bg-muted/20 border-b border-border flex items-center justify-between">
+                        <div className="px-3 py-2 bg-muted/20 border-b border-border flex items-center justify-between">
                           <div>
                             <h4 className="text-sm font-extrabold text-foreground tracking-tight">
                               {month.monthName} {month.year}
@@ -1903,7 +1872,7 @@ function AttendancePage() {
                           </span>
                         </div>
 
-                        <div className="p-4 space-y-2">
+                        <div className="p-2.5 space-y-2">
                           <div className="grid grid-cols-7 gap-1.5 text-center select-none mb-1">
                             {(isHindi ? ['सो', 'मं', 'बु', 'गु', 'शु', 'श', 'र'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S']).map(
                               (dayHeader, idx) => (
@@ -1959,7 +1928,7 @@ function AttendancePage() {
                           </div>
                         </div>
 
-                        <div className="px-4 py-2.5 bg-muted/20 border-t border-border flex items-center justify-between text-[11px] font-mono">
+                        <div className="px-3 py-2 bg-muted/20 border-t border-border flex items-center justify-between text-[11px] font-mono">
                           <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
                             <span className="h-1.5 w-1.5 rounded-[2px] bg-emerald-500" />
                             <span>{month.presentDays}P</span>
@@ -1983,7 +1952,7 @@ function AttendancePage() {
             )}
 
             {!isTeacherOnly && drawerActiveTab === 'leaves' && (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {dossier.isSuccess && activeStudent.leaves.length === 0 && (
                   <p className="rounded-[4px] border border-border bg-card p-3 text-sm text-muted-foreground">
                     {isHindi ? 'कोई अवकाश आवेदन दर्ज नहीं है।' : 'No leave applications recorded.'}
@@ -2113,7 +2082,7 @@ function AttendancePage() {
           </div>
         }
       >
-        <div className="space-y-3">
+        <div className="space-y-2">
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-[4px] border border-emerald-200 bg-emerald-50 px-2.5 py-2">
               <div className="text-[11px] font-bold text-emerald-800">{t('attendance.present')}</div>

@@ -741,7 +741,7 @@ function StaffPage() {
           <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
             {addStaffStep === 'personal' && (
               <div className="space-y-4 animate-fade-in">
-                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-2">
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Demographic & Personal Identity
                   </h4>
@@ -822,7 +822,7 @@ function StaffPage() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-2">
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Contact Information
                   </h4>
@@ -853,7 +853,7 @@ function StaffPage() {
 
             {addStaffStep === 'academic' && (
               <div className="space-y-4 animate-fade-in">
-                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-2">
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Teaching Subject & Qualifications
                   </h4>
@@ -927,7 +927,7 @@ function StaffPage() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-2">
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Homeroom Mentorship & Assigned Classes
                   </h4>
@@ -991,7 +991,7 @@ function StaffPage() {
 
             {addStaffStep === 'payroll' && (
               <div className="space-y-4 animate-fade-in">
-                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-2">
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Compensation & Institutional Grade
                   </h4>
@@ -1014,7 +1014,7 @@ function StaffPage() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-2">
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Direct Bank Deposit & Provident Fund
                   </h4>
@@ -1060,7 +1060,7 @@ function StaffPage() {
             : 'Generate formatted spreadsheet reports, printable PDF lists, or digital identity packages'
         }
         className="max-w-lg"
-        bodyClassName="p-4 sm:p-5 space-y-4"
+        bodyClassName="p-2.5 sm:p-3 space-y-2.5"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -1088,7 +1088,7 @@ function StaffPage() {
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           <div className="grid grid-cols-3 gap-2.5">
             <button
               type="button"
