@@ -453,7 +453,8 @@ class AttendanceRecordListView(APIView):
                         .filter(
                             applicant_type=LeaveApplication.ApplicantType.STUDENT,
                             applicant_code__in=adm_nos,
-                        )[:100]
+                        )
+                        .order_by("-created_at")[:100]
                     )
         elif not is_institutional and request_has_role(request, UserType.PARENT):
             linked_students = list(
@@ -481,7 +482,8 @@ class AttendanceRecordListView(APIView):
                         .filter(
                             applicant_type=LeaveApplication.ApplicantType.STUDENT,
                             applicant_code__in=adm_nos,
-                        )[:100]
+                        )
+                        .order_by("-created_at")[:100]
                     )
         elif not request_has_role(
             request,
@@ -1026,7 +1028,7 @@ class FamilyLeaveCreateView(APIView):
         serializer.is_valid(raise_exception=True)
         leave_app = serializer.save(
             school=request.school,
-            branch=getattr(request, "branch", None),
+            branch=getattr(request, "branch", None) or getattr(student, "branch", None),
             created_by_id=membership.user_id,
             status=LeaveApplication.Status.PENDING,
         )
