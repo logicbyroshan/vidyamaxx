@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from common.exceptions import ForbiddenActionError, VidyaFlowError
 from common.permissions import (
     HasWorkDivisionAccess,
+    IsAuthenticatedTenantMember,
     IsInstitutionalStaffOrAdmin,
     effective_roles,
     evaluate_staff_responsibility,
