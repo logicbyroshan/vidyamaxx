@@ -126,13 +126,13 @@ export function StudentsOverviewView({
             id: 'classes',
             label: hi ? 'कक्षाएँ' : 'Classes',
             icon: Layers,
-            onClick: () => navigate({ to: '/students', search: { view: 'classes' } as never }),
+            onClick: () => navigate({ to: '/academics', search: { view: 'classes' } as never }),
           },
           {
             id: 'houses',
             label: hi ? 'हाउस' : 'Houses',
             icon: Home,
-            onClick: () => navigate({ to: '/students', search: { view: 'houses' } as never }),
+            onClick: () => navigate({ to: '/academics', search: { view: 'houses' } as never }),
           },
           {
             id: 'promotion',
@@ -236,7 +236,7 @@ export function StudentsOverviewView({
                 size="sm"
                 variant="outline"
                 className="h-7 px-2.5 text-xs"
-                onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}
+                onClick={() => navigate({ to: '/academics', search: { view: 'classes' } as never })}
               >
                 {hi ? 'कक्षा प्रबंधन' : 'Manage Classes'}
               </VFButton>
@@ -358,7 +358,7 @@ export function StudentsOverviewView({
                     size="sm"
                     variant="outline"
                     className="h-7 px-2 text-[11px]"
-                    onClick={() => navigate({ to: '/students', search: { view: 'houses' } as never })}
+                    onClick={() => navigate({ to: '/academics', search: { view: 'houses' } as never })}
                   >
                     {hi ? 'देखें' : 'View'}
                   </VFButton>
