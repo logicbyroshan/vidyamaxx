@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
 import {
@@ -10,22 +9,13 @@ import {
   VFCheckbox,
   VFDrawer,
   VFInput,
-  VFPersonPhoto,
+  VFPageToolbar,
   VFSearchBar,
   VFSelect,
-  VFTable,
-  VFTableBody,
-  VFTableCell,
-  VFTableHead,
-  VFTableHeaderCell,
-  VFTableRow,
+  VFStatCard,
   cn,
 } from '@vidyafloww/ui';
-import { splitClassSection } from '@vidyafloww/utils';
 import {
-  ArrowRightLeft,
-  ChevronLeft,
-  ChevronRight,
   Crown,
   Home,
   Pencil,
@@ -33,6 +23,7 @@ import {
   Shield,
   Trash2,
   UserCheck,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -70,43 +61,25 @@ interface ApiStudentRow {
   admission_number: string;
   full_name: string;
   class_section_label: string;
-  current_roll_number: string;
-  primary_guardian_name: string;
   house_name: string;
-  gender: string;
-  status: string;
-  avatar_url?: string;
 }
 
-const PAGE_SIZE = 20;
-
 const HOUSE_COLORS = [
-  '#2563eb', // Blue
-  '#dc2626', // Red
-  '#059669', // Emerald
-  '#d97706', // Amber
-  '#7c3aed', // Violet
-  '#0d9488', // Teal
-  '#e11d48', // Rose
-  '#4f46e5', // Indigo
+  '#2563eb',
+  '#dc2626',
+  '#059669',
+  '#d97706',
+  '#7c3aed',
+  '#0d9488',
+  '#e11d48',
+  '#4f46e5',
 ];
 
 export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const t = (en: string, h: string) => (hi ? h : en);
-
-  const [selectedHouse, setSelectedHouse] = React.useState<string>('');
-  const [search, setSearch] = React.useState('');
-  const [page, setPage] = React.useState(1);
-  const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
-
-  // Assign House Drawer
-  const [assignDrawerOpen, setAssignDrawerOpen] = React.useState(false);
-  const [targetHouse, setTargetHouse] = React.useState('');
-  const [assigning, setAssigning] = React.useState(false);
 
   // Create / Edit House Drawer
   const [houseDrawerOpen, setHouseDrawerOpen] = React.useState(false);
@@ -119,6 +92,12 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
   const [hCaptain, setHCaptain] = React.useState('');
   const [hViceCaptain, setHViceCaptain] = React.useState('');
   const [savingHouse, setSavingHouse] = React.useState(false);
+
+  // Assign Students Drawer (search-on-demand — no repetitive full table on page)
+  const [assignHouseTarget, setAssignHouseTarget] = React.useState<HouseSummaryRow | null>(null);
+  const [assignSearch, setAssignSearch] = React.useState('');
+  const [assignSelectedIds, setAssignSelectedIds] = React.useState<string[]>([]);
+  const [assigning, setAssigning] = React.useState(false);
 
   const housesQuery = useQuery({
     queryKey: ['student-house-report-full'],
@@ -136,42 +115,27 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
     },
   });
 
-  const studentsQuery = useQuery({
-    queryKey: ['student-house-roster', selectedHouse, search, page],
+  const searchStudentsQuery = useQuery({
+    queryKey: ['student-house-assign-search', assignSearch],
+    enabled: Boolean(assignHouseTarget && assignSearch.trim().length >= 2),
     queryFn: async () => {
-      const params: Record<string, string | number> = {
-        page,
-        page_size: PAGE_SIZE,
-      };
-      if (selectedHouse) params.house = selectedHouse;
-      if (search.trim()) params.search = search.trim();
-      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { params });
-      const rows = extractApiList<ApiStudentRow>(res);
-      const payload = res.data as { count?: number; total_pages?: number };
-      const count = typeof payload?.count === 'number' ? payload.count : rows.length;
-      const totalPages =
-        typeof payload?.total_pages === 'number'
-          ? payload.total_pages
-          : Math.max(1, Math.ceil(count / PAGE_SIZE));
-      return { rows, count, totalPages };
+      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, {
+        params: { search: assignSearch.trim(), page_size: 20, status: 'active' },
+      });
+      return extractApiList<ApiStudentRow>(res);
     },
   });
 
   const houses = housesQuery.data ?? [];
   const configurableHouses = houses.filter((h) => h.house_name.toLowerCase() !== 'unassigned');
+  const unassignedRow = houses.find((h) => h.house_name.toLowerCase() === 'unassigned');
+  const totalStudents = houses.reduce((acc, h) => acc + h.total_students, 0);
+  const assignedStudents = totalStudents - (unassignedRow?.total_students ?? 0);
   const staffOptions = staffQuery.data ?? [];
-  const rows = studentsQuery.data?.rows ?? [];
-  const totalItems = studentsQuery.data?.count ?? 0;
-  const totalPages = studentsQuery.data?.totalPages ?? 1;
-  const startIdx = totalItems === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
-  const endIdx = Math.min(totalItems, page * PAGE_SIZE);
-
-  const visibleIds = rows.map((r) => r.id);
-  const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+  const searchResults = searchStudentsQuery.data ?? [];
 
   const invalidateAll = async () => {
     await queryClient.invalidateQueries({ queryKey: ['student-house-report-full'] });
-    await queryClient.invalidateQueries({ queryKey: ['student-house-roster'] });
     await queryClient.invalidateQueries({ queryKey: ['students-overview-summary'] });
     onUpdated?.();
   };
@@ -257,7 +221,6 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
     if (!ok) return;
     try {
       await apiClient.delete(`/api/v1/students/houses/${h.id}/`);
-      if (selectedHouse.toLowerCase() === h.house_name.toLowerCase()) setSelectedHouse('');
       await invalidateAll();
     } catch (err) {
       showErrorModal({
@@ -267,361 +230,223 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
     }
   };
 
-  const handleAssignHouse = async () => {
-    if (selectedIds.length === 0 || !targetHouse) return;
+  const handleAssignToHouse = async () => {
+    if (!assignHouseTarget || assignSelectedIds.length === 0) return;
     setAssigning(true);
     try {
       await apiClient.post('/api/v1/students/bulk-update/', {
-        student_ids: selectedIds,
-        updates: { house_name: targetHouse },
+        student_ids: assignSelectedIds,
+        updates: { house_name: assignHouseTarget.house_name },
         dry_run: false,
-        reason: `House assignment to ${targetHouse}`,
+        reason: `House assignment to ${assignHouseTarget.house_name}`,
       });
-      const movedCount = selectedIds.length;
-      setSelectedIds([]);
-      setAssignDrawerOpen(false);
+      const movedCount = assignSelectedIds.length;
+      const targetName = assignHouseTarget.house_name;
+      setAssignHouseTarget(null);
+      setAssignSearch('');
+      setAssignSelectedIds([]);
       await invalidateAll();
       showCompletionModal({
-        title: t('House Assigned', 'हाउस आवंटित हुआ'),
-        description: t(`Moved ${movedCount} student(s) to ${targetHouse}.`, `${movedCount} छात्र ${targetHouse} में जोड़े गए।`),
+        title: t('Students Assigned', 'छात्र आवंटित हुए'),
+        description: t(`Moved ${movedCount} student(s) to ${targetName}.`, `${movedCount} छात्र ${targetName} में जोड़े गए।`),
       });
     } catch (err) {
       showErrorModal({
-        title: t('Update Failed', 'अपडेट विफल'),
-        description: err instanceof Error ? err.message : 'Unable to assign house.',
+        title: t('Assignment Failed', 'आवंटन विफल'),
+        description: err instanceof Error ? err.message : 'Unable to assign students.',
       });
     } finally {
       setAssigning(false);
     }
   };
 
-  const selectedStudentsList = rows.filter((r) => selectedIds.includes(r.id));
-
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-      {/* House Cards Grid with Leadership & Edit Controls */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
-        {housesQuery.isPending ? (
-          [0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-32 rounded-[4px] border border-border bg-white animate-pulse" />
-          ))
-        ) : (
-          <>
-            {houses.map((h) => {
-              const isSelected = selectedHouse.toLowerCase() === h.house_name.toLowerCase();
-              const color = h.color_hex || '#2563eb';
-              const isUnassigned = h.house_name.toLowerCase() === 'unassigned';
-              return (
-                <div
-                  key={h.house_name}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    setSelectedHouse(isSelected ? '' : h.house_name);
-                    setPage(1);
-                    setSelectedIds([]);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      setSelectedHouse(isSelected ? '' : h.house_name);
-                      setPage(1);
-                      setSelectedIds([]);
-                    }
-                  }}
-                  className={cn(
-                    'text-left rounded-[4px] border bg-white p-3 transition-all cursor-pointer flex flex-col gap-2 relative overflow-hidden',
-                    isSelected
-                      ? 'border-primary ring-1 ring-primary/30 bg-orange-50/20'
-                      : 'border-border hover:border-slate-400'
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="h-7 w-7 rounded-[4px] flex items-center justify-center shrink-0 text-white"
-                        style={{ backgroundColor: color }}
-                      >
-                        <Home className="h-3.5 w-3.5" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-black text-slate-950 truncate leading-tight">{h.house_name}</p>
-                        <span className="font-mono text-[10px] font-bold text-muted-foreground">{h.code}</span>
+    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+      {/* KPI Summary Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
+        <VFStatCard
+          title={t('Configured Houses', 'कुल हाउस')}
+          value={String(configurableHouses.length)}
+          accentColor="blue"
+          icon={<Home className="h-[18px] w-[18px]" />}
+          isLoading={housesQuery.isPending}
+        />
+        <VFStatCard
+          title={t('Assigned Students', 'आवंटित छात्र')}
+          value={assignedStudents.toLocaleString('en-IN')}
+          accentColor="emerald"
+          icon={<UserCheck className="h-[18px] w-[18px]" />}
+          isLoading={housesQuery.isPending}
+        />
+        <VFStatCard
+          title={t('Unassigned', 'बिना हाउस')}
+          value={(unassignedRow?.total_students ?? 0).toLocaleString('en-IN')}
+          accentColor="amber"
+          icon={<Users className="h-[18px] w-[18px]" />}
+          isLoading={housesQuery.isPending}
+        />
+        <VFStatCard
+          title={t('Heads Assigned', 'नियुक्त प्रमुख')}
+          value={`${configurableHouses.filter((h) => Boolean(h.house_head_name)).length} / ${configurableHouses.length}`}
+          accentColor="indigo"
+          icon={<Crown className="h-[18px] w-[18px]" />}
+          isLoading={housesQuery.isPending}
+        />
+      </div>
+
+      {/* Action Toolbar */}
+      <VFPageToolbar className="shrink-0">
+        <div className="text-xs text-muted-foreground font-medium">
+          {t(
+            'Manage houses, assign a House Head, Captain, and Vice-Captain, or assign students directly to any house.',
+            'हाउस प्रबंधित करें, हाउस प्रमुख, कप्तान व उप-कप्तान नियुक्त करें, और छात्रों को सीधे हाउस आवंटित करें।'
+          )}
+        </div>
+        <VFButton
+          size="sm"
+          className="h-8 ml-auto"
+          leftIcon={<Plus className="h-3.5 w-3.5" />}
+          onClick={openCreateHouse}
+        >
+          {t('Add New House', 'नया हाउस जोड़ें')}
+        </VFButton>
+      </VFPageToolbar>
+
+      {/* Full-Height House Cards Grid (no repetitive student list below) */}
+      <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          {housesQuery.isPending ? (
+            [0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-52 rounded-[4px] border border-border bg-white animate-pulse" />
+            ))
+          ) : (
+            <>
+              {configurableHouses.map((h) => {
+                const color = h.color_hex || '#2563eb';
+                const share = totalStudents > 0 ? Math.round((h.total_students / totalStudents) * 100) : 0;
+                return (
+                  <VFCard
+                    key={h.house_name}
+                    className="flex flex-col overflow-hidden"
+                    bodyClassName="p-4 flex flex-col gap-3 flex-1"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className="h-10 w-10 rounded-[4px] flex items-center justify-center shrink-0 text-white shadow-xs"
+                          style={{ backgroundColor: color }}
+                        >
+                          <Home className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="text-base font-black text-slate-950 truncate leading-tight">
+                            {h.house_name}
+                          </h3>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <VFBadge variant="outline" className="font-mono text-[10px]">{h.code}</VFBadge>
+                            <span className="font-mono text-[11px] text-muted-foreground">{share}%</span>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    {!isUnassigned && (
-                      <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
                           onClick={() => openEditHouse(h)}
-                          className="h-6 w-6 rounded-[4px] border border-border bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
-                          title={t('Edit House & Head', 'हाउस व प्रमुख बदलें')}
+                          className="h-7 w-7 rounded-[4px] border border-border bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+                          title={t('Edit House & Leadership', 'हाउस व प्रमुख बदलें')}
                         >
-                          <Pencil className="h-3 w-3" />
+                          <Pencil className="h-3.5 w-3.5" />
                         </button>
                         {h.id && (
                           <button
                             type="button"
                             onClick={() => void handleDeleteHouse(h)}
-                            className="h-6 w-6 rounded-[4px] border border-border bg-white hover:bg-rose-50 hover:border-rose-300 text-rose-600 inline-flex items-center justify-center cursor-pointer"
+                            className="h-7 w-7 rounded-[4px] border border-border bg-white hover:bg-rose-50 hover:border-rose-300 text-rose-600 inline-flex items-center justify-center cursor-pointer"
                             title={t('Delete House', 'हाउस हटाएँ')}
                           >
-                            <Trash2 className="h-3 w-3" />
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         )}
                       </div>
+                    </div>
+
+                    {h.motto && (
+                      <p className="text-xs text-muted-foreground italic border-l-2 pl-2.5" style={{ borderColor: color }}>
+                        "{h.motto}"
+                      </p>
                     )}
-                  </div>
 
-                  {h.motto && (
-                    <p className="text-[11px] text-muted-foreground truncate italic">"{h.motto}"</p>
-                  )}
-
-                  {!isUnassigned && (
-                    <div className="space-y-1 text-[11px] bg-slate-50/80 rounded-[4px] border border-border/60 px-2 py-1.5">
+                    {/* Leadership Block */}
+                    <div className="space-y-1.5 text-xs bg-slate-50 rounded-[4px] border border-border/70 p-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold shrink-0">
-                          <UserCheck className="h-3 w-3 text-primary" />
-                          {t('Head', 'प्रमुख')}
+                        <span className="inline-flex items-center gap-1.5 text-muted-foreground font-semibold">
+                          <UserCheck className="h-3.5 w-3.5 text-primary" />
+                          {t('House Head', 'हाउस प्रमुख')}
                         </span>
-                        <span className="font-bold text-slate-900 truncate">
-                          {h.house_head_name || t('Not set', 'तय नहीं')}
+                        <span className="font-bold text-slate-950 truncate">
+                          {h.house_head_name || t('Not assigned', 'नियुक्त नहीं')}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold shrink-0">
-                          <Crown className="h-3 w-3 text-amber-600" />
+                        <span className="inline-flex items-center gap-1.5 text-muted-foreground font-semibold">
+                          <Crown className="h-3.5 w-3.5 text-amber-600" />
                           {t('Captain', 'कप्तान')}
                         </span>
-                        <span className="font-semibold text-slate-800 truncate">
+                        <span className="font-semibold text-slate-900 truncate">
                           {h.captain_name || '—'}
                         </span>
                       </div>
-                      {h.vice_captain_name && (
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold shrink-0">
-                            <Shield className="h-3 w-3 text-slate-500" />
-                            {t('Vice Capt.', 'उप-कप्तान')}
-                          </span>
-                          <span className="font-semibold text-slate-800 truncate">{h.vice_captain_name}</span>
-                        </div>
-                      )}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-muted-foreground font-semibold">
+                          <Shield className="h-3.5 w-3.5 text-slate-500" />
+                          {t('Vice-Captain', 'उप-कप्तान')}
+                        </span>
+                        <span className="font-semibold text-slate-900 truncate">
+                          {h.vice_captain_name || '—'}
+                        </span>
+                      </div>
                     </div>
-                  )}
 
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 mt-auto">
-                    <span className="inline-flex items-center gap-1 font-bold text-slate-900">
-                      <Users className="h-3.5 w-3.5 text-slate-500" />
-                      <span className="font-mono">{h.total_students.toLocaleString('en-IN')}</span>
-                    </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      B: {h.male_count} · G: {h.female_count}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-            <button
-              type="button"
-              onClick={openCreateHouse}
-              className="min-h-[120px] rounded-[4px] border border-dashed border-slate-300 bg-slate-50/50 hover:bg-orange-50/40 hover:border-primary/60 p-3 flex flex-col items-center justify-center gap-1.5 text-xs font-bold text-slate-700 hover:text-primary transition-colors cursor-pointer"
-            >
-              <Plus className="h-5 w-5" />
-              <span>{t('Add New House', 'नया हाउस जोड़ें')}</span>
-            </button>
-          </>
-        )}
-      </div>
+                    {/* Strength & Actions Footer */}
+                    <div className="mt-auto pt-2 border-t border-border flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-mono text-sm font-black text-slate-950">
+                          {h.total_students.toLocaleString('en-IN')} <span className="text-[11px] font-medium text-muted-foreground">{t('students', 'छात्र')}</span>
+                        </p>
+                        <p className="font-mono text-[11px] text-muted-foreground">
+                          {t('Boys', 'छात्र')}: {h.male_count} · {t('Girls', 'छात्राएँ')}: {h.female_count}
+                        </p>
+                      </div>
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs"
+                        leftIcon={<UserPlus className="h-3.5 w-3.5" />}
+                        onClick={() => {
+                          setAssignHouseTarget(h);
+                          setAssignSearch('');
+                          setAssignSelectedIds([]);
+                        }}
+                      >
+                        {t('Assign Students', 'छात्र जोड़ें')}
+                      </VFButton>
+                    </div>
+                  </VFCard>
+                );
+              })}
 
-      {/* Filter + Move Button + Paginated Table */}
-      <VFCard className="flex-1 min-h-0 flex flex-col overflow-hidden" bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden">
-        <div className="p-2.5 border-b border-border bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <VFSearchBar
-              size="sm"
-              showShortcut={false}
-              value={search}
-              onChange={(v) => {
-                setSearch(v);
-                setPage(1);
-              }}
-              onSearch={(v) => {
-                setSearch(v);
-                setPage(1);
-              }}
-              placeholder={t('Search student name or Adm No...', 'छात्र नाम या प्रवेश क्र. खोजें...')}
-              className="w-60 sm:w-72"
-            />
-            <div className="w-44">
-              <VFSelect
-                size="sm"
-                value={selectedHouse}
-                onChange={(e) => {
-                  setSelectedHouse(String(e.target.value));
-                  setPage(1);
-                  setSelectedIds([]);
-                }}
-                options={[
-                  { value: '', label: t('All Houses', 'सभी हाउस') },
-                  ...houses.map((h) => ({ value: h.house_name, label: `${h.house_name} (${h.total_students})` })),
-                ]}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {selectedIds.length > 0 && (
-              <VFButton
-                size="sm"
-                leftIcon={<ArrowRightLeft className="h-3.5 w-3.5" />}
-                onClick={() => {
-                  setTargetHouse(configurableHouses[0]?.house_name || '');
-                  setAssignDrawerOpen(true);
-                }}
+              <button
+                type="button"
+                onClick={openCreateHouse}
+                className="min-h-[210px] rounded-[4px] border border-dashed border-slate-300 bg-slate-50/50 hover:bg-orange-50/40 hover:border-primary/60 p-4 flex flex-col items-center justify-center gap-2 text-sm font-bold text-slate-700 hover:text-primary transition-colors cursor-pointer"
               >
-                {t(`Move to House (${selectedIds.length})`, `हाउस बदलें (${selectedIds.length})`)}
-              </VFButton>
-            )}
-            <VFButton
-              size="sm"
-              variant="outline"
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-              onClick={openCreateHouse}
-            >
-              {t('Add House', 'हाउस जोड़ें')}
-            </VFButton>
-          </div>
+                <Plus className="h-6 w-6" />
+                <span>{t('Add New House', 'नया हाउस जोड़ें')}</span>
+              </button>
+            </>
+          )}
         </div>
-
-        <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
-          <VFTableHead>
-            <VFTableRow>
-              <VFTableHeaderCell sticky width="44px" align="center">
-                <VFCheckbox
-                  label=""
-                  checked={allSelected}
-                  onChange={(e) => setSelectedIds(e.target.checked ? visibleIds : [])}
-                />
-              </VFTableHeaderCell>
-              <VFTableHeaderCell sticky width="60px" align="center">{t('Photo', 'फ़ोटो')}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{t('Student Name', 'छात्र नाम')}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{t('Adm No.', 'प्रवेश क्र.')}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="center">{t('Class-Sec', 'कक्षा-सेक्शन')}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="center">{t('Roll', 'रोल')}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{t('House', 'हाउस')}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
-            </VFTableRow>
-          </VFTableHead>
-          <VFTableBody>
-            {studentsQuery.isPending ? (
-              Array.from({ length: 8 }).map((_, i) => (
-                <VFTableRow key={`hsk-${i}`}>
-                  <VFTableCell colSpan={8} className="p-2">
-                    <div className="h-6 rounded-[4px] bg-slate-100 animate-pulse" />
-                  </VFTableCell>
-                </VFTableRow>
-              ))
-            ) : rows.length === 0 ? (
-              <VFTableRow>
-                <VFTableCell colSpan={8} className="py-8 text-center text-xs text-muted-foreground">
-                  {t('No students found for this house.', 'इस हाउस के लिए कोई छात्र नहीं मिला।')}
-                </VFTableCell>
-              </VFTableRow>
-            ) : (
-              rows.map((s) => {
-                const checked = selectedIds.includes(s.id);
-                const parsed = splitClassSection(s.class_section_label);
-                const houseMeta = houses.find(
-                  (h) => h.house_name.toLowerCase() === String(s.house_name || '').toLowerCase()
-                );
-                return (
-                  <VFTableRow
-                    key={s.id}
-                    className={cn('cursor-pointer', checked && 'bg-orange-50/70')}
-                    onClick={() =>
-                      navigate({
-                        to: '/students/$studentId',
-                        params: { studentId: encodeURIComponent(s.id) },
-                      })
-                    }
-                  >
-                    <VFTableCell align="center" onClick={(e) => e.stopPropagation()}>
-                      <VFCheckbox
-                        label=""
-                        checked={checked}
-                        onChange={(e) =>
-                          setSelectedIds((prev) =>
-                            e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id)
-                          )
-                        }
-                      />
-                    </VFTableCell>
-                    <VFTableCell align="center">
-                      <VFPersonPhoto src={s.avatar_url} name={s.full_name} size="sm" />
-                    </VFTableCell>
-                    <VFTableCell className="font-bold text-slate-950 truncate">{s.full_name}</VFTableCell>
-                    <VFTableCell className="font-mono text-xs text-slate-700">{s.admission_number}</VFTableCell>
-                    <VFTableCell align="center" className="text-xs font-semibold text-slate-800">
-                      {parsed.className}{parsed.section ? `-${parsed.section}` : ''}
-                    </VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs text-slate-800">
-                      {s.current_roll_number || '—'}
-                    </VFTableCell>
-                    <VFTableCell>
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                        <span
-                          className="h-2.5 w-2.5 rounded-[2px] shrink-0"
-                          style={{ backgroundColor: houseMeta?.color_hex || '#64748b' }}
-                        />
-                        {s.house_name || t('Unassigned', 'बिना हाउस')}
-                      </span>
-                    </VFTableCell>
-                    <VFTableCell align="center">
-                      <VFBadge variant={String(s.status).toLowerCase() === 'active' ? 'success' : 'outline'}>
-                        {s.status}
-                      </VFBadge>
-                    </VFTableCell>
-                  </VFTableRow>
-                );
-              })
-            )}
-          </VFTableBody>
-        </VFTable>
-
-        <div className="shrink-0 px-3 py-1.5 border-t border-border bg-slate-50/80 flex items-center justify-between gap-2 text-xs">
-          <span className="text-muted-foreground font-medium">
-            {totalItems > 0
-              ? `${startIdx}–${endIdx} / ${totalItems.toLocaleString('en-IN')}`
-              : t('0 students', '0 छात्र')}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <VFButton
-              size="sm"
-              variant="outline"
-              className="h-7 px-2"
-              disabled={page <= 1 || studentsQuery.isFetching}
-              leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              {t('Prev', 'पिछला')}
-            </VFButton>
-            <span className="px-2 font-mono text-[11px] font-bold text-slate-800 whitespace-nowrap">
-              {page} / {totalPages}
-            </span>
-            <VFButton
-              size="sm"
-              variant="outline"
-              className="h-7 px-2"
-              disabled={page >= totalPages || studentsQuery.isFetching}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              <span className="inline-flex items-center gap-1">
-                {t('Next', 'अगला')}
-                <ChevronRight className="h-3.5 w-3.5" />
-              </span>
-            </VFButton>
-          </div>
-        </div>
-      </VFCard>
+      </div>
 
       {/* Create / Edit House Drawer */}
       <VFDrawer
@@ -706,52 +531,88 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
         />
       </VFDrawer>
 
-      {/* Move Selected Students to House Drawer */}
+      {/* Search & Assign Students to House Drawer */}
       <VFDrawer
-        isOpen={assignDrawerOpen}
-        onClose={() => setAssignDrawerOpen(false)}
-        title={t(`Move ${selectedIds.length} Student(s) to House`, `${selectedIds.length} छात्रों को हाउस में भेजें`)}
+        isOpen={Boolean(assignHouseTarget)}
+        onClose={() => setAssignHouseTarget(null)}
+        title={
+          assignHouseTarget
+            ? t(`Assign Students · ${assignHouseTarget.house_name}`, `छात्र जोड़ें · ${assignHouseTarget.house_name}`)
+            : ''
+        }
+        description={t('Search by student name or admission number to assign them to this house.', 'छात्र का नाम या प्रवेश क्रमांक खोजकर इस हाउस में जोड़ें।')}
         className="max-w-md"
         bodyClassName="p-4 space-y-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
-            <VFButton variant="outline" size="sm" onClick={() => setAssignDrawerOpen(false)}>
+            <VFButton variant="outline" size="sm" onClick={() => setAssignHouseTarget(null)}>
               {t('Cancel', 'रद्द करें')}
             </VFButton>
             <VFButton
               size="sm"
-              disabled={!targetHouse}
+              disabled={assignSelectedIds.length === 0}
               isLoading={assigning}
-              leftIcon={<ArrowRightLeft className="h-3.5 w-3.5" />}
-              onClick={() => void handleAssignHouse()}
+              onClick={() => void handleAssignToHouse()}
             >
-              {t('Confirm Move', 'स्थानांतरित करें')}
+              {t(`Assign (${assignSelectedIds.length})`, `आवंटित करें (${assignSelectedIds.length})`)}
             </VFButton>
           </div>
         }
       >
-        <div className="rounded-[4px] border border-border bg-slate-50 p-2.5 max-h-44 overflow-y-auto space-y-1">
-          {selectedStudentsList.map((st) => (
-            <div key={st.id} className="flex items-center justify-between text-xs gap-2">
-              <span className="font-semibold text-slate-900 truncate">{st.full_name}</span>
-              <span className="font-mono text-[11px] text-muted-foreground shrink-0">
-                {st.house_name || t('Unassigned', 'बिना हाउस')}
-              </span>
-            </div>
-          ))}
-        </div>
-        <VFSelect
-          label={t('Target House', 'लक्ष्य हाउस')}
-          value={targetHouse}
-          onChange={(e) => setTargetHouse(String(e.target.value))}
-          options={[
-            { value: '', label: t('Select destination house...', 'हाउस चुनें...') },
-            ...configurableHouses.map((h) => ({
-              value: h.house_name,
-              label: `${h.house_name} (${h.total_students})`,
-            })),
-          ]}
+        <VFSearchBar
+          size="sm"
+          showShortcut={false}
+          value={assignSearch}
+          onChange={setAssignSearch}
+          onSearch={setAssignSearch}
+          placeholder={t('Type at least 2 characters (name / Adm No)...', 'कम से कम 2 अक्षर लिखें...')}
         />
+        <div className="rounded-[4px] border border-border bg-white max-h-72 overflow-y-auto divide-y divide-border">
+          {assignSearch.trim().length < 2 ? (
+            <p className="p-4 text-xs text-muted-foreground text-center">
+              {t('Search above to find students.', 'छात्र खोजने के लिए ऊपर टाइप करें।')}
+            </p>
+          ) : searchStudentsQuery.isPending ? (
+            <p className="p-4 text-xs text-muted-foreground text-center">
+              {t('Searching...', 'खोज रहे हैं...')}
+            </p>
+          ) : searchResults.length === 0 ? (
+            <p className="p-4 text-xs text-muted-foreground text-center">
+              {t('No matching students found.', 'कोई छात्र नहीं मिला।')}
+            </p>
+          ) : (
+            searchResults.map((st) => {
+              const checked = assignSelectedIds.includes(st.id);
+              return (
+                <div
+                  key={st.id}
+                  onClick={() =>
+                    setAssignSelectedIds((prev) =>
+                      prev.includes(st.id) ? prev.filter((id) => id !== st.id) : [...prev, st.id]
+                    )
+                  }
+                  className={cn(
+                    'flex items-center justify-between gap-2 px-3 py-2 cursor-pointer text-xs hover:bg-slate-50',
+                    checked && 'bg-orange-50/70'
+                  )}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <VFCheckbox label="" checked={checked} onChange={() => {}} />
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-950 truncate">{st.full_name}</p>
+                      <p className="font-mono text-[10.5px] text-muted-foreground">
+                        {st.admission_number} · {st.class_section_label}
+                      </p>
+                    </div>
+                  </div>
+                  <VFBadge variant="outline" className="text-[10px] shrink-0">
+                    {st.house_name || t('None', 'कोई नहीं')}
+                  </VFBadge>
+                </div>
+              );
+            })
+          )}
+        </div>
       </VFDrawer>
     </div>
   );
