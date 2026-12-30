@@ -1075,7 +1075,7 @@ function CreateExamForm({
           : tr('Create Timed Online Test', 'नया समयबद्ध ऑनलाइन टेस्ट बनाएँ')
       }
       className="max-w-2xl"
-      bodyClassName="p-4 space-y-4"
+      bodyClassName="p-2.5 space-y-2.5"
       headerActions={
         <VFTabs
           variant="pills"
@@ -1110,7 +1110,7 @@ function CreateExamForm({
         </div>
       }
     >
-      <form id="create-exam-form" onSubmit={handleCreate} className="space-y-4">
+      <form id="create-exam-form" onSubmit={handleCreate} className="space-y-2.5">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <VFInput
             label={tr('Title', 'शीर्षक')}
@@ -1136,7 +1136,7 @@ function CreateExamForm({
           />
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-sm font-semibold text-foreground uppercase tracking-wider">
               {tr('Questions', 'प्रश्न')} ({questions.length})
@@ -1324,7 +1324,7 @@ function AuthorReviewPanel({
       }
     >
       {exam && (
-        <div className="space-y-5">
+        <div className="space-y-2.5">
           {/* Questions Preview */}
           <div className="space-y-2.5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -1780,7 +1780,7 @@ function StudentExamTaker({
         cancelLabel={tr('Cancel', 'रद्द करें')}
       />
 
-      <VFCardContent className="space-y-4">
+      <VFCardContent className="space-y-2.5">
         {takerError && (
           <div
             role="alert"
@@ -1810,7 +1810,7 @@ function StudentExamTaker({
         </div>
 
         {/* Questions list */}
-        <div className="space-y-3">
+        <div className="space-y-2">
           {attempt.questions.map((q, qIdx) => {
             const selected = answers[qIdx] ?? -1;
             return (
@@ -2110,7 +2110,7 @@ export function QuestionBankPanel({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* KPI Summary Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <VFStatCard
@@ -2213,7 +2213,7 @@ export function QuestionBankPanel({
           </div>
         </VFCardHeader>
 
-        <VFCardContent className="space-y-3">
+        <VFCardContent className="space-y-2">
           {/* Filter Bar */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
             <div className="lg:col-span-2">
@@ -2631,7 +2631,7 @@ function QuestionBankFormDrawer({
         'पुन: उपयोगी परीक्षाओं के लिए कठिनाई, ब्लूम स्तर और अधिगम प्रतिफल मैप करें।',
       )}
       className="max-w-xl"
-      bodyClassName="p-4 space-y-4"
+      bodyClassName="p-2.5 space-y-2.5"
       footerActions={
         <div className="flex items-center justify-end gap-2 w-full">
           <VFButton type="button" variant="outline" size="sm" onClick={onClose}>

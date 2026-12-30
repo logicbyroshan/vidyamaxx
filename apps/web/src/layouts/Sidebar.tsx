@@ -203,7 +203,8 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         route: '/academics',
         icon: School,
         children: [
-          { id: 'acad-classes', labelEn: 'Classes & Syllabus', labelHi: 'कक्षाएँ व पाठ्यक्रम', route: '/academics', search: { view: 'classes' }, icon: BookOpen, moduleId: 'academics' },
+          { id: 'acad-classes', labelEn: 'Classes & Syllabus', labelHi: 'कक्षाएँ व पाठ्यक्रम', route: '/academics', search: { view: 'classes' }, icon: BookOpen, moduleId: 'academics', roles: [ROLES.PLATFORM_ADMIN, ROLES.PLATFORM_EXECUTIVE, ROLES.SCHOOL_ADMIN, ROLES.SCHOOL_EXECUTIVE, ROLES.TEACHER] },
+          { id: 'acad-syllabus', labelEn: 'Syllabus', labelHi: 'पाठ्यक्रम', route: '/academics', search: { view: 'classes' }, icon: BookOpen, moduleId: 'academics', roles: FAMILY_ROLES },
           { id: 'acad-configs', labelEn: 'Class Configs', labelHi: 'कक्षा कॉन्फ़िगरेशन', route: '/academics', search: { view: 'class-configs' }, icon: Settings, moduleId: 'academics', roles: ADMIN_EXEC_ROLES },
           { id: 'acad-matrix', labelEn: 'Subject-Teacher Matrix', labelHi: 'विषय व शिक्षक मैट्रिक्स', route: '/academics', search: { view: 'subject-matrix' }, icon: Users, moduleId: 'academics', roles: ADMIN_EXEC_ROLES },
           { id: 'acad-masters', labelEn: 'Masters & Roll Nos', labelHi: 'मास्टर्स व रोल नंबर', route: '/academics', search: { view: 'masters' }, icon: LayoutGrid, moduleId: 'academics', roles: ADMIN_EXEC_ROLES },
@@ -225,22 +226,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'tch-live', labelEn: 'Live Class', labelHi: 'लाइव क्लास', route: '/teaching', search: { view: 'live' }, icon: CalendarRange, moduleId: 'teaching' },
         ],
       },
-      {
-        id: 'fam-content',
-        labelKey: 'nav.lms',
-        labelEn: 'E-Content',
-        labelHi: 'ई-सामग्री',
-        route: '/',
-        roles: FAMILY_ROLES,
-        icon: Layers,
-        children: [
-          { id: 'fam-content-all', labelEn: 'All E-Content', labelHi: 'सभी ई-सामग्री', route: '/', search: { view: 'content' }, roles: FAMILY_ROLES, icon: Layers },
-          { id: 'fam-content-yt', labelEn: 'YouTube', labelHi: 'YouTube', route: '/', search: { view: 'content-youtube' }, roles: FAMILY_ROLES, icon: CalendarRange },
-          { id: 'fam-content-video', labelEn: 'Videos', labelHi: 'वीडियो', route: '/', search: { view: 'content-video' }, roles: FAMILY_ROLES, icon: Clock },
-          { id: 'fam-content-blog', labelEn: 'Blogs & Articles', labelHi: 'ब्लॉग व लेख', route: '/', search: { view: 'content-blog' }, roles: FAMILY_ROLES, icon: BookOpen },
-          { id: 'fam-content-pdf', labelEn: 'PDF Notes', labelHi: 'PDF नोट्स', route: '/', search: { view: 'content-pdf' }, roles: FAMILY_ROLES, icon: FileSpreadsheet },
-        ],
-      },
+      { id: 'fam-content', labelKey: 'nav.lms', labelEn: 'E-Content', labelHi: 'ई-सामग्री', route: '/', search: { view: 'content' }, roles: FAMILY_ROLES, icon: Layers },
     ],
   },
   {

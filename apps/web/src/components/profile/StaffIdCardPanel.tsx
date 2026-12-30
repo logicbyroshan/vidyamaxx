@@ -221,7 +221,7 @@ export function StaffIdCardPanel({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-black text-foreground flex items-center gap-2">
@@ -431,7 +431,7 @@ export function StaffIdCardPanel({
       <VFCard
         title={tr('ID Card & Service Details', 'आईडी कार्ड एवं सेवा विवरण')}
         className="rounded-[4px] border-border/80 bg-card shadow-xs"
-        bodyClassName="p-4"
+        bodyClassName="p-2.5"
       >
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-3 rounded-[4px] border border-border bg-slate-50/70">

@@ -21,7 +21,7 @@ export interface WatchableContentItem {
   uploaded_by: string;
   note_body: string;
   created_at: string;
-  kind: 'youtube' | 'blog' | 'video' | 'pdf';
+  kind: 'youtube' | 'blog' | 'video' | 'pdf' | 'pyq';
 }
 
 export function extractYouTubeId(url: string | null | undefined): string | null {
@@ -98,7 +98,7 @@ export function YouTubeContentModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/90 px-4 py-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/90 px-3 py-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] bg-rose-600 text-white">
               <PlaySquare className="h-4 w-4" />
@@ -122,7 +122,7 @@ export function YouTubeContentModal({
         {/* Watch stage + Up Next */}
         <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col lg:flex-row">
           {/* Primary player column */}
-          <div className="flex-1 min-w-0 lg:overflow-y-auto p-3.5 sm:p-4 space-y-3.5">
+          <div className="flex-1 min-w-0 lg:overflow-y-auto p-2.5 sm:p-3 space-y-2.5">
             <div className="relative aspect-video w-full overflow-hidden rounded-[4px] bg-black border border-slate-800">
               {ytId ? (
                 <iframe
@@ -140,7 +140,7 @@ export function YouTubeContentModal({
                   className="h-full w-full object-contain bg-black"
                 />
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6 text-center">
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 text-center">
                   <div className="flex h-14 w-14 items-center justify-center rounded-[4px] bg-rose-600/20 text-rose-400 border border-rose-500/30">
                     {item.kind === 'video' ? <Video className="h-7 w-7" /> : <Play className="h-7 w-7" />}
                   </div>
@@ -244,7 +244,7 @@ export function YouTubeContentModal({
               {tr('Up Next', 'आगे देखें')} ({upNext.length})
             </div>
             {upNext.length === 0 ? (
-              <div className="rounded-[4px] border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">
+              <div className="rounded-[4px] border border-slate-800 bg-slate-900/60 p-3 text-xs text-slate-400">
                 {tr('No other videos queued right now.', 'अभी कोई अन्य वीडियो सूची में नहीं है।')}
               </div>
             ) : (

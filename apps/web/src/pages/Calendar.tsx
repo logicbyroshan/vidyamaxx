@@ -24,15 +24,15 @@ import {
   VFTableHeaderCell,
   VFTableRow,
   VFTextarea,
-  VFTabs,
   cn,
 } from '@vidyafloww/ui';
 import {
+  ArrowLeft,
   BookOpen,
   Calendar as CalendarIcon,
   CalendarDays,
-  LayoutGrid,
-  List,
+  ChevronLeft,
+  ChevronRight,
   Pencil,
   Plus,
   RefreshCw,
@@ -208,8 +208,7 @@ export default function CalendarPage() {
   const activeBranchId = useGlobalStore((s) => s.activeBranchId);
   const scope = [activeMembership?.id, activeMembership?.school_id, activeBranchId].join(':');
 
-  const [viewMode, setViewMode] = useState<'year' | 'agenda'>('year');
-  const [filterKind, setFilterKind] = useState<'all' | 'holiday' | 'event' | 'exam'>('all');
+  const [focusedMonth, setFocusedMonth] = useState<{ year: number; monthIdx: number } | null>(null);
   const [search, setSearch] = useState('');
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [hoveredDay, setHoveredDay] = useState<HoveredDayState | null>(null);
@@ -372,11 +371,10 @@ export default function CalendarPage() {
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allEntries.filter((entry) => {
-      if (filterKind !== 'all' && entry.kind !== filterKind) return false;
       if (!q) return true;
       return `${entry.title} ${entry.detail} ${entry.startDate} ${entry.endDate}`.toLowerCase().includes(q);
     });
-  }, [allEntries, filterKind, search]);
+  }, [allEntries, search]);
 
   // Day -> entry lookup map across the active academic session
   const dayLookup = useMemo(() => {
@@ -456,378 +454,487 @@ export default function CalendarPage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* Pinned Toolbar — Always Current Session (Read-Only) */}
-      <VFPageToolbar>
-        <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
-          <div
-            className="inline-flex items-center gap-2 h-8 px-2.5 rounded-[4px] border border-border bg-slate-50 text-xs font-bold text-foreground shrink-0 select-none"
-            title={activeSession.name}
-          >
-            <CalendarIcon className="h-3.5 w-3.5 text-primary shrink-0" />
-            <span>{tr('Session', 'सत्र')}: {activeSession.code}</span>
-            <span className="text-[11px] font-medium text-muted-foreground hidden sm:inline">
-              ({formatReadableDate(activeSession.start_date, hi)} – {formatReadableDate(activeSession.end_date, hi)})
-            </span>
-          </div>
-
-          <VFTabs
-            variant="pills"
-            activeTabId={viewMode}
-            onTabChange={(id) => {
-              setHoveredDay(null);
-              setViewMode(id as 'year' | 'agenda');
-            }}
-            items={[
-              { id: 'year', label: tr('Year View', 'वार्षिक दृश्य'), icon: <LayoutGrid /> },
-              { id: 'agenda', label: tr('Holiday & Event List', 'अवकाश व कार्यक्रम सूची'), icon: <List /> },
-            ]}
-          />
-
-          <VFSelect
-            size="sm"
-            wrapperClassName="w-36"
-            aria-label={tr('Filter by type', 'प्रकार फ़िल्टर')}
-            value={filterKind}
-            onChange={(e) => setFilterKind(String(e.target.value) as typeof filterKind)}
-            options={[
-              { value: 'all', label: tr('All Items', 'सभी प्रविष्टियाँ') },
-              { value: 'holiday', label: tr('Holidays', 'अवकाश') },
-              { value: 'event', label: tr('School Events', 'स्कूल कार्यक्रम') },
-              { value: 'exam', label: tr('Exams', 'परीक्षाएँ') },
-            ]}
-          />
-
-          <VFSearchBar
-            size="sm"
-            showShortcut={false}
-            className="w-48 sm:w-56"
-            value={search}
-            onChange={setSearch}
-            onSearch={setSearch}
-            placeholder={tr('Search holidays, events, exams...', 'अवकाश, कार्यक्रम या परीक्षा खोजें...')}
-          />
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <VFButton
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-[4px]"
-            isLoading={calendarQuery.isFetching}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={() => void calendarQuery.refetch()}
-          >
-            {tr('Refresh', 'रीफ़्रेश')}
-          </VFButton>
-          {canManage && (
-            <VFButton
-              type="button"
-              variant="primary"
-              size="sm"
-              className="h-8 rounded-[4px] font-bold"
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-              onClick={() => openCreateDrawer()}
-            >
-              {tr('Add Holiday / Event', 'अवकाश / कार्यक्रम जोड़ें')}
-            </VFButton>
-          )}
-        </div>
-      </VFPageToolbar>
-
       {/* Main Scrollable Content */}
       <div
-        className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2"
+        className={cn(
+          'flex-1 min-h-0',
+          focusedMonth
+            ? 'flex flex-col gap-2 overflow-hidden'
+            : 'overflow-y-auto no-scrollbar space-y-2 pb-2',
+        )}
         onScroll={() => {
           if (hoveredDay) setHoveredDay(null);
         }}
       >
-        {/* Unified 3-Metric Summary Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <VFStatCard
-            title={tr('Holiday Days', 'अवकाश दिवस')}
-            value={payload?.summary.holiday_days ?? 0}
-            icon={<Sun />}
-            accentColor="rose"
-            isLoading={calendarQuery.isLoading}
-          />
-          <VFStatCard
-            title={tr('Examinations', 'परीक्षा तिथियाँ')}
-            value={examEntriesCount}
-            icon={<BookOpen />}
-            accentColor="blue"
-            isLoading={calendarQuery.isLoading}
-          />
-          <VFStatCard
-            title={tr('School Events', 'स्कूल कार्यक्रम')}
-            value={eventEntriesCount}
-            icon={<CalendarDays />}
-            accentColor="emerald"
-            isLoading={calendarQuery.isLoading}
-          />
-        </div>
+        {focusedMonth ? (
+          /* ── FULL-PAGE SINGLE MONTH VIEW ── */
+          (() => {
+            const { year, monthIdx } = focusedMonth;
+            const monthName = monthNames[monthIdx];
+            const firstWeekday = new Date(Date.UTC(year, monthIdx, 1)).getUTCDay();
+            const daysInMonth = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const trailingPads = 42 - (firstWeekday + daysInMonth);
+            const focusedIdx = sessionMonths.findIndex(
+              (m) => m.year === year && m.monthIdx === monthIdx,
+            );
+            const prevMonth = focusedIdx > 0 ? sessionMonths[focusedIdx - 1] : null;
+            const nextMonth =
+              focusedIdx >= 0 && focusedIdx < sessionMonths.length - 1
+                ? sessionMonths[focusedIdx + 1]
+                : null;
 
-        {/* Color Legend */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] border border-border bg-white text-xs">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-              <span className="h-2.5 w-2.5 rounded-[2px] bg-white border border-slate-300 inline-block" />
-              {tr('School / Working Day', 'कार्य दिवस')}
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-              <span className="h-2.5 w-2.5 rounded-[2px] bg-rose-500 inline-block" />
-              {tr('Holiday / Vacation', 'अवकाश')}
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-              <span className="h-2.5 w-2.5 rounded-[2px] bg-blue-500 inline-block" />
-              {tr('Examination', 'परीक्षा')}
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-              <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-500 inline-block" />
-              {tr('School Event', 'स्कूल कार्यक्रम')}
-            </span>
-          </div>
-          <span className="text-[11px] text-muted-foreground">
-            {canManage
-              ? tr(
-                  'Hover any date for details, or click a date to add or edit entries.',
-                  'विवरण देखने के लिए किसी तिथि पर होवर करें, या जोड़ने/संपादित करने के लिए क्लिक करें।',
-                )
-              : tr(
-                  'Hover or click any date to view school holidays, events, and exams.',
-                  'अवकाश, कार्यक्रम और परीक्षा देखने के लिए किसी भी तिथि पर होवर या क्लिक करें।',
-                )}
-          </span>
-        </div>
-
-        {calendarQuery.isError ? (
-          <VFCard>
-            <VFEmptyState
-              compact
-              title={tr('Could not load yearly calendar', 'वार्षिक कैलेंडर लोड नहीं हो सका')}
-              description={formatApiError(
-                calendarQuery.error,
-                tr('Check your school selection and permissions.', 'विद्यालय चयन और अनुमतियाँ जाँचें।'),
-              )}
-              primaryAction={{
-                label: tr('Retry', 'पुनः प्रयास करें'),
-                onClick: () => void calendarQuery.refetch(),
-              }}
-            />
-          </VFCard>
-        ) : calendarQuery.isLoading ? (
-          <VFLoadingTable rows={6} cols={3} />
-        ) : viewMode === 'year' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {sessionMonths.map(({ year, monthIdx }) => {
-              const monthName = monthNames[monthIdx];
-              const firstWeekday = new Date(Date.UTC(year, monthIdx, 1)).getUTCDay();
-              const daysInMonth = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
-              const todayStr = new Date().toISOString().slice(0, 10);
-
-              let mHol = 0;
-              let mExam = 0;
-              let mEvent = 0;
-              for (let d = 1; d <= daysInMonth; d += 1) {
-                const dItems = dayLookup.get(isoDate(year, monthIdx, d)) ?? [];
-                if (dItems.some((x) => x.kind === 'holiday')) mHol += 1;
-                if (dItems.some((x) => x.kind === 'exam')) mExam += 1;
-                if (dItems.some((x) => x.kind === 'event')) mEvent += 1;
-              }
-
-              return (
-                <VFCard key={`${year}-${monthIdx}`} bodyClassName="p-0 flex flex-col" className="overflow-hidden border-border shadow-xs">
-                  <div className="px-3 py-2 bg-slate-50 border-b border-border flex items-center justify-between gap-2">
-                    <div className="flex items-baseline gap-1.5 min-w-0">
-                      <h3 className="text-sm font-black tracking-tight text-slate-950 truncate">
-                        {monthName}
-                      </h3>
-                      <span className="text-xs font-mono font-semibold text-muted-foreground">
-                        {year}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {mHol > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-[3px] bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-mono font-bold">
-                          {mHol}H
-                        </span>
-                      )}
-                      {mExam > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-[3px] bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-mono font-bold">
-                          {mExam}Ex
-                        </span>
-                      )}
-                      {mEvent > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-[3px] bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-mono font-bold">
-                          {mEvent}Ev
-                        </span>
-                      )}
-                    </div>
+            return (
+              <VFCard
+                className="flex-1 min-h-0 flex flex-col overflow-hidden"
+                bodyClassName="flex-1 min-h-0 flex flex-col p-0 overflow-hidden"
+              >
+                <div className="px-2.5 py-1.5 border-b border-border bg-white flex items-center justify-between gap-2 shrink-0 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <VFButton
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-2.5 text-xs font-bold"
+                      leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                      onClick={() => {
+                        setHoveredDay(null);
+                        setFocusedMonth(null);
+                      }}
+                    >
+                      {tr('All Months', 'सभी माह')}
+                    </VFButton>
+                    <h2 className="text-base font-black text-foreground tracking-tight">
+                      {monthName}{' '}
+                      <span className="font-mono text-muted-foreground font-semibold">{year}</span>
+                    </h2>
                   </div>
 
-                  <div className="p-2.5 space-y-1.5">
-                    <div className="grid grid-cols-7 gap-1 text-center">
-                      {weekdayInitials.map((wd, idx) => (
-                        <div
-                          key={idx}
-                          className={cn(
-                            'text-[10.5px] font-bold uppercase py-1 rounded-[3px] select-none',
-                            idx === 0 ? 'text-rose-700 bg-rose-50/70' : 'text-slate-600 bg-slate-50',
-                          )}
-                        >
-                          {wd}
-                        </div>
-                      ))}
+                  <div className="flex items-center gap-1.5">
+                    <VFButton
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-2"
+                      disabled={!prevMonth}
+                      onClick={() => prevMonth && setFocusedMonth(prevMonth)}
+                      aria-label={tr('Previous month', 'पिछला माह')}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </VFButton>
+                    <VFButton
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-2"
+                      disabled={!nextMonth}
+                      onClick={() => nextMonth && setFocusedMonth(nextMonth)}
+                      aria-label={tr('Next month', 'अगला माह')}
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </VFButton>
+                    {canManage && (
+                      <VFButton
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        className="h-8 font-bold ml-1"
+                        leftIcon={<Plus className="h-3.5 w-3.5" />}
+                        onClick={() => openCreateDrawer()}
+                      >
+                        {tr('Add Entry', 'जोड़ें')}
+                      </VFButton>
+                    )}
+                  </div>
+                </div>
 
-                      {Array.from({ length: firstWeekday }, (_, i) => (
-                        <div key={`empty-${i}`} className="h-10 rounded-[3px] bg-slate-50/40" />
-                      ))}
+                <div className="grid grid-cols-7 border-b border-border bg-slate-50 shrink-0">
+                  {weekdayInitials.map((wd, idx) => (
+                    <div
+                      key={idx}
+                      className={cn(
+                        'py-2 text-center text-xs font-black uppercase tracking-wider border-r last:border-r-0 border-slate-200',
+                        idx === 0 ? 'text-rose-700 bg-rose-50/70' : 'text-slate-700',
+                      )}
+                    >
+                      {wd}
+                    </div>
+                  ))}
+                </div>
 
-                      {Array.from({ length: daysInMonth }, (_, i) => {
-                        const day = i + 1;
-                        const key = isoDate(year, monthIdx, day);
-                        const items = dayLookup.get(key) ?? [];
-                        const hasHol = items.some((x) => x.kind === 'holiday');
-                        const hasExam = items.some((x) => x.kind === 'exam');
-                        const hasEvent = items.some((x) => x.kind === 'event');
-                        const isToday = key === todayStr;
-                        const isSelected = key === selectedDay;
-                        const isSunday = (firstWeekday + i) % 7 === 0;
+                <div className="flex-1 min-h-[420px] grid grid-cols-7 grid-rows-6 gap-1.5 p-2 bg-slate-100/70">
+                  {Array.from({ length: firstWeekday }, (_, i) => (
+                    <div key={`fm-empty-s-${i}`} className="rounded-[4px] bg-slate-200/40" />
+                  ))}
+                  {Array.from({ length: daysInMonth }, (_, i) => {
+                    const day = i + 1;
+                    const key = isoDate(year, monthIdx, day);
+                    const items = dayLookup.get(key) ?? [];
+                    const hasHol = items.some((x) => x.kind === 'holiday');
+                    const hasExam = items.some((x) => x.kind === 'exam');
+                    const hasEvent = items.some((x) => x.kind === 'event');
+                    const isToday = key === todayStr;
+                    const isSunday = (firstWeekday + i) % 7 === 0;
 
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            aria-label={`${formatReadableDate(key, hi)}${items.length ? `: ${items.map((x) => x.title).join(', ')}` : ''}`}
-                            onMouseEnter={(e) => handleDayHover(key, items, e.currentTarget)}
-                            onMouseLeave={() => setHoveredDay((prev) => (prev?.key === key ? null : prev))}
-                            onFocus={(e) => handleDayHover(key, items, e.currentTarget)}
-                            onBlur={() => setHoveredDay((prev) => (prev?.key === key ? null : prev))}
-                            onClick={() => handleDayClick(key, items)}
-                            className={cn(
-                              'h-10 rounded-[3px] border text-xs font-semibold flex flex-col items-center justify-center relative transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                              isSelected
-                                ? 'border-primary bg-orange-50 text-primary font-black'
-                                : hasHol
-                                ? 'border-rose-300 bg-rose-50 text-rose-800 font-bold hover:bg-rose-100/80'
-                                : hasExam
-                                ? 'border-blue-300 bg-blue-50 text-blue-800 font-bold hover:bg-blue-100/80'
-                                : hasEvent
-                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 font-bold hover:bg-emerald-100/80'
-                                : isToday
-                                ? 'border-slate-900 bg-slate-100 text-foreground font-black'
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => handleDayClick(key, items)}
+                        className={cn(
+                          'rounded-[4px] border p-2 text-left flex flex-col justify-between min-h-0 overflow-hidden transition-colors cursor-pointer',
+                          hasHol
+                            ? 'bg-rose-600 border-rose-700 text-white hover:bg-rose-700'
+                            : hasExam
+                              ? 'bg-blue-600 border-blue-700 text-white hover:bg-blue-700'
+                              : hasEvent
+                                ? 'bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700'
                                 : isSunday
-                                ? 'border-slate-200/70 bg-slate-50/70 text-rose-600 hover:bg-slate-100'
-                                : 'border-slate-200/80 bg-white text-foreground hover:bg-slate-100',
+                                  ? 'bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100/80'
+                                  : 'bg-white border-slate-200 text-slate-900 hover:border-slate-400',
+                          isToday && 'ring-2 ring-primary ring-offset-1',
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-1">
+                          <span
+                            className={cn(
+                              'text-sm font-mono font-black leading-none',
+                              isToday && !hasHol && !hasExam && !hasEvent
+                                ? 'px-1.5 py-0.5 rounded-[3px] bg-primary text-white text-xs'
+                                : '',
                             )}
                           >
-                            <span className="leading-none font-mono">{day}</span>
-                            {items.length > 0 ? (
-                              <span className="flex items-center gap-0.5 mt-1">
-                                {hasHol && <span className="h-1.5 w-1.5 rounded-[1px] bg-rose-500" />}
-                                {hasExam && <span className="h-1.5 w-1.5 rounded-[1px] bg-blue-500" />}
-                                {hasEvent && <span className="h-1.5 w-1.5 rounded-[1px] bg-emerald-500" />}
-                              </span>
-                            ) : isToday ? (
-                              <span className="h-1 w-3 rounded-[1px] bg-primary mt-1" />
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </VFCard>
-              );
-            })}
-          </div>
-        ) : filteredEntries.length === 0 ? (
-          <VFCard>
-            <VFEmptyState
-              compact
-              icon={<CalendarIcon className="h-5 w-5" />}
-              title={tr('No holidays, events, or exams found', 'कोई अवकाश, कार्यक्रम या परीक्षा नहीं मिली')}
-              description={tr(
-                `No entries match your filters for session ${activeSession.code}.`,
-                `सत्र ${activeSession.code} के लिए वर्तमान फ़िल्टर से कोई प्रविष्टि मेल नहीं खाती।`,
-              )}
-              primaryAction={
-                canManage
-                  ? {
-                      label: tr('Add Holiday / Event', 'अवकाश / कार्यक्रम जोड़ें'),
-                      onClick: () => openCreateDrawer(),
-                    }
-                  : undefined
-              }
-            />
-          </VFCard>
-        ) : (
-          <VFTable>
-            <VFTableHead>
-              <VFTableRow>
-                <VFTableHeaderCell sticky={false} className="w-48">
-                  {tr('Date', 'तिथि')}
-                </VFTableHeaderCell>
-                <VFTableHeaderCell sticky={false}>
-                  {tr('Holiday / Event / Exam', 'अवकाश / कार्यक्रम / परीक्षा')}
-                </VFTableHeaderCell>
-                {canManage && (
-                  <VFTableHeaderCell sticky={false} align="right" className="w-24">
-                    {tr('Actions', 'कार्य')}
-                  </VFTableHeaderCell>
-                )}
-              </VFTableRow>
-            </VFTableHead>
-            <VFTableBody>
-              {filteredEntries.map((entry) => (
-                <VFTableRow key={entry.id}>
-                  <VFTableCell className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
-                    {formatDateRange(entry.startDate, entry.endDate, hi)}
-                  </VFTableCell>
-                  <VFTableCell>
-                    <div className="flex items-start gap-2.5">
-                      <span className="shrink-0 pt-0.5">{kindBadge(entry.kind)}</span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-foreground">{entry.title}</p>
-                        {entry.detail && (
-                          <p className="text-[11px] text-muted-foreground mt-0.5">{entry.detail}</p>
-                        )}
-                      </div>
-                    </div>
-                  </VFTableCell>
-                  {canManage && (
-                    <VFTableCell align="right">
-                      {entry.rawEvent ? (
-                        <div className="inline-flex items-center gap-1">
-                          <VFButton
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 rounded-[4px]"
-                            aria-label={tr('Edit entry', 'संपादित करें')}
-                            onClick={() => openEditDrawer(entry.rawEvent!)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </VFButton>
-                          <VFButton
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 rounded-[4px] text-muted-foreground hover:text-destructive"
-                            aria-label={tr('Delete entry', 'हटाएँ')}
-                            onClick={() => setDeleteTarget(entry.rawEvent!)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </VFButton>
+                            {day}
+                          </span>
+                          {isToday && (
+                            <span
+                              className={cn(
+                                'text-[9.5px] font-black uppercase tracking-wider',
+                                hasHol || hasExam || hasEvent ? 'text-white/90' : 'text-primary',
+                              )}
+                            >
+                              {tr('Today', 'आज')}
+                            </span>
+                          )}
                         </div>
-                      ) : (
-                        <span className="text-[11px] text-muted-foreground">—</span>
-                      )}
-                    </VFTableCell>
+                        <div className="space-y-0.5 min-w-0">
+                          {items.slice(0, 2).map((entry) => (
+                            <div
+                              key={entry.id}
+                              className="text-[10.5px] font-bold leading-tight truncate text-white"
+                            >
+                              {entry.title}
+                            </div>
+                          ))}
+                          {items.length > 2 && (
+                            <div className="text-[10px] font-mono text-white/85">
+                              +{items.length - 2} {tr('more', 'अन्य')}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                  {Array.from({ length: Math.max(0, trailingPads) }, (_, i) => (
+                    <div key={`fm-empty-e-${i}`} className="rounded-[4px] bg-slate-200/40" />
+                  ))}
+                </div>
+              </VFCard>
+            );
+          })()
+        ) : (
+          <>
+            {/* Unified 3-Metric Summary Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <VFStatCard
+                title={tr('Holiday Days', 'अवकाश दिवस')}
+                value={payload?.summary.holiday_days ?? 0}
+                icon={<Sun />}
+                accentColor="rose"
+                isLoading={calendarQuery.isLoading}
+              />
+              <VFStatCard
+                title={tr('Examinations', 'परीक्षा तिथियाँ')}
+                value={examEntriesCount}
+                icon={<BookOpen />}
+                accentColor="blue"
+                isLoading={calendarQuery.isLoading}
+              />
+              <VFStatCard
+                title={tr('School Events', 'स्कूल कार्यक्रम')}
+                value={eventEntriesCount}
+                icon={<CalendarDays />}
+                accentColor="emerald"
+                isLoading={calendarQuery.isLoading}
+              />
+            </div>
+
+            {/* Compact Toolbar Below Stat Cards (No Session Badge, No Tabs, No Dropdown, No Legend) */}
+            <VFPageToolbar>
+              <VFSearchBar
+                size="sm"
+                showShortcut={false}
+                className="w-full sm:w-64"
+                value={search}
+                onChange={setSearch}
+                onSearch={setSearch}
+                placeholder={tr('Search events or exams...', 'कार्यक्रम या परीक्षा खोजें...')}
+              />
+
+              <div className="flex items-center gap-2 shrink-0">
+                <VFButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 rounded-[4px]"
+                  isLoading={calendarQuery.isFetching}
+                  leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                  onClick={() => void calendarQuery.refetch()}
+                >
+                  {tr('Refresh', 'रीफ़्रेश')}
+                </VFButton>
+                {canManage && (
+                  <VFButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    className="h-8 rounded-[4px] font-bold"
+                    leftIcon={<Plus className="h-3.5 w-3.5" />}
+                    onClick={() => openCreateDrawer()}
+                  >
+                    {tr('Add Holiday / Event', 'अवकाश / कार्यक्रम जोड़ें')}
+                  </VFButton>
+                )}
+              </div>
+            </VFPageToolbar>
+
+            {calendarQuery.isError ? (
+              <VFCard>
+                <VFEmptyState
+                  compact
+                  title={tr('Could not load yearly calendar', 'वार्षिक कैलेंडर लोड नहीं हो सका')}
+                  description={formatApiError(
+                    calendarQuery.error,
+                    tr('Check your school selection and permissions.', 'विद्यालय चयन और अनुमतियाँ जाँचें।'),
                   )}
-                </VFTableRow>
-              ))}
-            </VFTableBody>
-          </VFTable>
+                  primaryAction={{
+                    label: tr('Retry', 'पुनः प्रयास करें'),
+                    onClick: () => void calendarQuery.refetch(),
+                  }}
+                />
+              </VFCard>
+            ) : calendarQuery.isLoading ? (
+              <VFLoadingTable rows={6} cols={3} />
+            ) : search.trim() ? (
+              filteredEntries.length === 0 ? (
+                <VFCard>
+                  <VFEmptyState
+                    compact
+                    icon={<CalendarIcon className="h-5 w-5" />}
+                    title={tr('No matching calendar entries', 'कोई प्रविष्टि नहीं मिली')}
+                    description={tr('Try a different search term.', 'कोई अन्य शब्द खोजें।')}
+                  />
+                </VFCard>
+              ) : (
+                <VFTable>
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell sticky={false} className="w-48">
+                        {tr('Date', 'तिथि')}
+                      </VFTableHeaderCell>
+                      <VFTableHeaderCell sticky={false}>
+                        {tr('Holiday / Event / Exam', 'अवकाश / कार्यक्रम / परीक्षा')}
+                      </VFTableHeaderCell>
+                      {canManage && (
+                        <VFTableHeaderCell sticky={false} align="right" className="w-24">
+                          {tr('Actions', 'कार्य')}
+                        </VFTableHeaderCell>
+                      )}
+                    </VFTableRow>
+                  </VFTableHead>
+                  <VFTableBody>
+                    {filteredEntries.map((entry) => (
+                      <VFTableRow key={entry.id}>
+                        <VFTableCell className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+                          {formatDateRange(entry.startDate, entry.endDate, hi)}
+                        </VFTableCell>
+                        <VFTableCell>
+                          <div className="flex items-start gap-2.5">
+                            <span className="shrink-0 pt-0.5">{kindBadge(entry.kind)}</span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-foreground">{entry.title}</p>
+                              {entry.detail && (
+                                <p className="text-[11px] text-muted-foreground mt-0.5">{entry.detail}</p>
+                              )}
+                            </div>
+                          </div>
+                        </VFTableCell>
+                        {canManage && (
+                          <VFTableCell align="right">
+                            {entry.rawEvent ? (
+                              <div className="inline-flex items-center gap-1">
+                                <VFButton
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 rounded-[4px]"
+                                  aria-label={tr('Edit entry', 'संपादित करें')}
+                                  onClick={() => openEditDrawer(entry.rawEvent!)}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </VFButton>
+                                <VFButton
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 rounded-[4px] text-muted-foreground hover:text-destructive"
+                                  aria-label={tr('Delete entry', 'हटाएँ')}
+                                  onClick={() => setDeleteTarget(entry.rawEvent!)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </VFButton>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground">—</span>
+                            )}
+                          </VFTableCell>
+                        )}
+                      </VFTableRow>
+                    ))}
+                  </VFTableBody>
+                </VFTable>
+              )
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {sessionMonths.map(({ year, monthIdx }) => {
+                  const monthName = monthNames[monthIdx];
+                  const firstWeekday = new Date(Date.UTC(year, monthIdx, 1)).getUTCDay();
+                  const daysInMonth = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
+                  const todayStr = new Date().toISOString().slice(0, 10);
+                  const trailingPads = 42 - (firstWeekday + daysInMonth);
+
+                  let mHol = 0;
+                  let mExam = 0;
+                  let mEvent = 0;
+                  for (let d = 1; d <= daysInMonth; d += 1) {
+                    const dItems = dayLookup.get(isoDate(year, monthIdx, d)) ?? [];
+                    if (dItems.some((x) => x.kind === 'holiday')) mHol += 1;
+                    if (dItems.some((x) => x.kind === 'exam')) mExam += 1;
+                    if (dItems.some((x) => x.kind === 'event')) mEvent += 1;
+                  }
+
+                  return (
+                    <VFCard key={`${year}-${monthIdx}`} bodyClassName="p-0 flex flex-col" className="overflow-hidden border-border shadow-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHoveredDay(null);
+                          setFocusedMonth({ year, monthIdx });
+                        }}
+                        className="w-full px-2.5 py-1.5 bg-slate-50 hover:bg-slate-100 border-b border-border flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                        title={tr('Open full month view', 'पूरा माह देखें')}
+                      >
+                        <div className="flex items-baseline gap-1.5 min-w-0">
+                          <h3 className="text-sm font-black tracking-tight text-slate-950 truncate">
+                            {monthName}
+                          </h3>
+                          <span className="text-xs font-mono font-semibold text-muted-foreground">
+                            {year}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {mHol > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-[3px] bg-rose-600 text-white text-[10px] font-mono font-bold">
+                              {mHol}H
+                            </span>
+                          )}
+                          {mExam > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-[3px] bg-blue-600 text-white text-[10px] font-mono font-bold">
+                              {mExam}Ex
+                            </span>
+                          )}
+                          {mEvent > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-[3px] bg-emerald-600 text-white text-[10px] font-mono font-bold">
+                              {mEvent}Ev
+                            </span>
+                          )}
+                        </div>
+                      </button>
+
+                      <div className="p-2 flex flex-col gap-1">
+                        <div className="grid grid-cols-7 gap-1 text-center">
+                          {weekdayInitials.map((wd, idx) => (
+                            <div
+                              key={idx}
+                              className={cn(
+                                'text-[10.5px] font-bold uppercase py-1 rounded-[3px] select-none',
+                                idx === 0 ? 'text-rose-700 bg-rose-50' : 'text-slate-600 bg-slate-50',
+                              )}
+                            >
+                              {wd}
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-7 grid-rows-6 gap-1">
+                          {Array.from({ length: firstWeekday }, (_, i) => (
+                            <div key={`empty-s-${i}`} className="h-9 rounded-[3px] bg-slate-100/50" />
+                          ))}
+
+                          {Array.from({ length: daysInMonth }, (_, i) => {
+                            const day = i + 1;
+                            const key = isoDate(year, monthIdx, day);
+                            const items = dayLookup.get(key) ?? [];
+                            const hasHol = items.some((x) => x.kind === 'holiday');
+                            const hasExam = items.some((x) => x.kind === 'exam');
+                            const hasEvent = items.some((x) => x.kind === 'event');
+                            const isToday = key === todayStr;
+                            const isSelected = key === selectedDay;
+                            const isSunday = (firstWeekday + i) % 7 === 0;
+
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                aria-label={`${formatReadableDate(key, hi)}${items.length ? `: ${items.map((x) => x.title).join(', ')}` : ''}`}
+                                onMouseEnter={(e) => handleDayHover(key, items, e.currentTarget)}
+                                onMouseLeave={() => setHoveredDay((prev) => (prev?.key === key ? null : prev))}
+                                onFocus={(e) => handleDayHover(key, items, e.currentTarget)}
+                                onBlur={() => setHoveredDay((prev) => (prev?.key === key ? null : prev))}
+                                onClick={() => handleDayClick(key, items)}
+                                className={cn(
+                                  'h-9 rounded-[3px] border text-xs font-mono font-bold flex items-center justify-center relative transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                                  isSelected
+                                    ? 'border-primary bg-primary text-white font-black'
+                                    : hasHol
+                                      ? 'border-rose-700 bg-rose-600 text-white hover:bg-rose-700'
+                                      : hasExam
+                                        ? 'border-blue-700 bg-blue-600 text-white hover:bg-blue-700'
+                                        : hasEvent
+                                          ? 'border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700'
+                                          : isToday
+                                            ? 'border-slate-900 bg-slate-900 text-white font-black'
+                                            : isSunday
+                                              ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                                              : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-100',
+                                )}
+                              >
+                                <span className="leading-none">{day}</span>
+                              </button>
+                            );
+                          })}
+
+                          {Array.from({ length: Math.max(0, trailingPads) }, (_, i) => (
+                            <div key={`empty-e-${i}`} className="h-9 rounded-[3px] bg-slate-100/50" />
+                          ))}
+                        </div>
+                      </div>
+                    </VFCard>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -836,7 +943,7 @@ export default function CalendarPage() {
         <div
           role="tooltip"
           style={hoveredStyle}
-          className="fixed z-50 pointer-events-none w-72 rounded-[4px] border border-border bg-white shadow-lg p-3 space-y-2"
+          className="fixed z-50 pointer-events-none w-72 rounded-[4px] border border-border bg-white shadow-lg p-2.5 space-y-1.5"
         >
           <div className="flex items-center justify-between border-b border-border/70 pb-1.5">
             <span className="text-xs font-black text-foreground">
@@ -911,7 +1018,7 @@ export default function CalendarPage() {
           </div>
         }
       >
-        <div className="space-y-3">
+        <div className="space-y-2">
           {selectedDayEntries.length === 0 ? (
             <VFEmptyState
               compact
@@ -1045,7 +1152,7 @@ export default function CalendarPage() {
             }
             saveEventMutation.mutate();
           }}
-          className="space-y-3"
+          className="space-y-2"
         >
           {formError && (
             <div

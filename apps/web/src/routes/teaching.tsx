@@ -726,7 +726,7 @@ function TeachingPage() {
               }}
             />
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
               {/* Left: Saved Plans List */}
               <div className="lg:col-span-1 space-y-2">
                 {filteredPlans.map((p) => {
@@ -774,7 +774,7 @@ function TeachingPage() {
                       </VFBadge>
                     }
                   >
-                    <div className="space-y-4">
+                    <div className="space-y-2.5">
                       <div className="flex items-center gap-4 flex-wrap text-xs text-muted-foreground pb-3 border-b border-border/80">
                         <span className="flex items-center gap-1.5 font-mono">
                           <Calendar className="h-3.5 w-3.5 text-primary" />
@@ -862,7 +862,7 @@ function TeachingPage() {
               {filteredDiary.map((entry) => (
                 <div
                   key={entry.id}
-                  className="bg-white border border-border rounded-[4px] p-4 space-y-2"
+                  className="bg-white border border-border rounded-[4px] p-2.5 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -982,7 +982,7 @@ function TeachingPage() {
                     allowFullScreen
                   />
                 ) : (
-                  <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center bg-slate-50">
+                  <div className="flex-1 flex flex-col items-center justify-center gap-2 p-4 text-center bg-slate-50">
                     <Video className="h-8 w-8 text-primary" />
                     <h3 className="text-sm font-bold text-foreground">
                       {isHindi
@@ -1037,7 +1037,7 @@ function TeachingPage() {
                 return (
                   <div
                     key={session.id}
-                    className="bg-white border border-border rounded-[4px] p-4 flex flex-col gap-3"
+                    className="bg-white border border-border rounded-[4px] p-2.5 flex flex-col gap-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1144,7 +1144,7 @@ function TeachingPage() {
             : 'Set session details and generate an instant Jitsi room or paste your Google Meet / Zoom link'
         }
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5"
+        bodyClassName="p-2.5 sm:p-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -1264,7 +1264,7 @@ function TeachingPage() {
         title={isHindi ? 'न्यू लेसन प्लान बनाएं' : 'New Lesson Plan'}
         description={isHindi ? 'टॉपिक, तारीख और लर्निंग ऑब्जेक्टिव्स जोड़ें' : 'Add the topic, scheduled date, and learning objectives'}
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5"
+        bodyClassName="p-2.5 sm:p-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -1354,7 +1354,7 @@ function TeachingPage() {
         title={isHindi ? 'टीचिंग डायरी लॉग जोड़ें' : 'Log Today’s Class'}
         description={isHindi ? 'कक्षा में जो पढ़ाया और होमवर्क दिया उसका रिकॉर्ड रखें' : 'Record the topic covered, homework assigned, and follow-up notes'}
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5"
+        bodyClassName="p-2.5 sm:p-3"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton

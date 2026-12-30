@@ -515,7 +515,7 @@ function ProfilePage() {
               className="rounded-[4px] border-border/80 bg-card shadow-xs"
               bodyClassName="p-4 flex flex-col justify-between gap-4"
             >
-              <div className="space-y-4">
+              <div className="space-y-2.5">
                 <div className="space-y-2">
                   <p className="text-xs font-semibold text-muted-foreground">
                     {tr('Display Language', 'भाषा चुनें')}
@@ -606,7 +606,7 @@ function ProfilePage() {
                   </span>
                 }
                 className="lg:col-span-3 rounded-[4px] border-border/80 bg-card shadow-xs"
-                bodyClassName="p-4"
+                bodyClassName="p-2.5"
               >
                 {assignedClasses.length === 0 && assignedSubjects.length === 0 ? (
                   <VFEmptyState
@@ -659,7 +659,7 @@ function ProfilePage() {
                   </span>
                 }
                 className="lg:col-span-3 rounded-[4px] border-border/80 bg-card shadow-xs"
-                bodyClassName="p-4 space-y-3"
+                bodyClassName="p-2.5 space-y-2"
               >
                 <p className="text-xs text-muted-foreground">
                   {tr(

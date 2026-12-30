@@ -25,7 +25,7 @@ from modules.communication.models import CircularBroadcast
 from modules.discipline.models import GrievanceTicket
 from modules.events.models import SchoolCalendarEvent
 from modules.examinations.models import ExaminationCycle, StudentExamMark
-from modules.finance.models import StudentFeeInvoice
+from modules.finance.models import FeeReceipt, StudentFeeInvoice
 from rest_framework.exceptions import PermissionDenied
 from modules.homework.models import HomeworkAssignment
 from modules.hr.models import StaffProfile
@@ -783,6 +783,8 @@ class PortalOverviewView(APIView):
             invoices_qs = (
                 StudentFeeInvoice.objects.for_school(school.id)
                 .for_branch(branch_id)
+                .select_related("fee_structure")
+                .prefetch_related("receipts")
                 .filter(admission_number__in=adm_numbers)
             )
             for inv in (invoices_qs if "finance" in modules else []):
@@ -844,14 +846,44 @@ class PortalOverviewView(APIView):
                         for a in att_qs
                     ],
                     "invoices": [
-                        {
+                        (lambda issued_receipts: {
                             "id": str(inv.id),
                             "invoice_number": inv.invoice_number,
+                            "period_label": inv.period_label or "",
+                            "payment_plan": inv.payment_plan or "",
+                            "fee_name": (inv.fee_structure.name if inv.fee_structure else "") or "",
+                            "fee_category": (inv.fee_structure.charge_category if inv.fee_structure else "") or "",
+                            "billing_frequency": (inv.fee_structure.billing_frequency if inv.fee_structure else "") or "",
+                            "due_date": inv.due_date.isoformat() if inv.due_date else None,
+                            "created_at": inv.created_at.isoformat() if inv.created_at else None,
                             "net_assessed_fee_inr": str(inv.net_assessed_fee_inr),
+                            "late_fine_inr": str(inv.late_fine_inr or "0.00"),
                             "paid_amount_inr": str(inv.paid_amount_inr),
                             "due_amount_inr": str(inv.due_amount_inr),
                             "status": inv.status,
-                        }
+                            "latest_receipt_number": issued_receipts[0].receipt_number if issued_receipts else "",
+                            "latest_payment_mode": issued_receipts[0].payment_mode if issued_receipts else "",
+                            "latest_paid_at": issued_receipts[0].paid_at.isoformat() if issued_receipts and issued_receipts[0].paid_at else None,
+                            "receipts": [
+                                {
+                                    "id": str(rec.id),
+                                    "receipt_number": rec.receipt_number,
+                                    "amount_inr": str(rec.amount_inr),
+                                    "payment_mode": rec.payment_mode or "",
+                                    "period_label": rec.period_label or inv.period_label or "",
+                                    "cashier_name": rec.cashier_name or "",
+                                    "paid_at": rec.paid_at.isoformat() if rec.paid_at else None,
+                                    "status": rec.status,
+                                }
+                                for rec in issued_receipts
+                            ],
+                        })(
+                            sorted(
+                                [r for r in inv.receipts.all() if r.status == FeeReceipt.Status.ISSUED],
+                                key=lambda r: r.paid_at.isoformat() if r.paid_at else "",
+                                reverse=True,
+                            )
+                        )
                         for inv in inv_qs
                     ],
                     "exam_marks": [

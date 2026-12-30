@@ -1456,7 +1456,7 @@ function FinanceWorkspace({
         {/* FEE COLLECTION (Invoices & Overdue) */}
         {activeView === 'collection' && (
           invoicesQuery.isError ? (
-            <VFCard bodyClassName="p-4">
+            <VFCard bodyClassName="p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-destructive">
                   {t('Could not load fee invoices.', 'शुल्क बिल लोड नहीं हो सके।')}
@@ -1649,7 +1649,7 @@ function FinanceWorkspace({
         {/* FEE STRUCTURE */}
         {activeView === 'structure' && (
           structuresQuery.isError ? (
-            <VFCard bodyClassName="p-4">
+            <VFCard bodyClassName="p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-destructive">
                   {t('Could not load fee structures.', 'शुल्क संरचनाएँ लोड नहीं हो सकीं।')}
@@ -1804,7 +1804,7 @@ function FinanceWorkspace({
                 {t('Immutable Transaction Ledger', 'लेन-देन बहीखाता')}
               </h3>
           {ledgerQuery.isError ? (
-            <VFCard bodyClassName="p-4">
+            <VFCard bodyClassName="p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-destructive">
                   {t('Could not load transaction ledger.', 'लेन-देन बहीखाता लोड नहीं हो सका।')}
@@ -1991,7 +1991,7 @@ function FinanceWorkspace({
                 {t('Student Discounts, Concessions & Scholarships', 'छात्र छूट व छात्रवृत्तियाँ')}
               </h3>
           {scholarshipsQuery.isError ? (
-            <VFCard bodyClassName="p-4">
+            <VFCard bodyClassName="p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-destructive">
                   {t('Could not load scholarships.', 'छात्रवृत्तियाँ लोड नहीं हो सकीं।')}
@@ -2069,7 +2069,7 @@ function FinanceWorkspace({
           'नामांकित विद्यार्थी के लिए शुल्क बिल बनाएँ।',
         )}
         className="max-w-lg"
-        bodyClassName="p-4 sm:p-5 space-y-4"
+        bodyClassName="p-2.5 sm:p-3 space-y-2.5"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -2203,7 +2203,7 @@ function FinanceWorkspace({
           ) : undefined
         }
         className="max-w-2xl"
-        bodyClassName="p-4 sm:p-5 space-y-4"
+        bodyClassName="p-2.5 sm:p-3 space-y-2.5"
         footerActions={
           <div className="flex items-center justify-between gap-2 w-full">
             <div>
@@ -2239,7 +2239,7 @@ function FinanceWorkspace({
         }
       >
         {currentInvoice && (
-          <div key={currentInvoice.id} className="space-y-4">
+          <div key={currentInvoice.id} className="space-y-2.5">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 rounded-[4px] border border-border bg-muted/30 p-3">
               <div>
                 <p className="text-[11px] font-semibold text-muted-foreground">{t('Gross', 'कुल')}</p>
@@ -2450,7 +2450,7 @@ function FinanceWorkspace({
             : undefined
         }
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5 space-y-4"
+        bodyClassName="p-2.5 sm:p-3 space-y-2.5"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -2477,7 +2477,7 @@ function FinanceWorkspace({
         }
       >
         {fineTargetInvoice && (
-          <form id="finance-assess-fine-form" className="space-y-3" onSubmit={submitAssessFine}>
+          <form id="finance-assess-fine-form" className="space-y-2" onSubmit={submitAssessFine}>
             <div className="rounded-[4px] border border-border bg-muted/30 p-3 text-xs space-y-1">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t('Current Due', 'वर्तमान बकाया')}</span>
@@ -2544,7 +2544,7 @@ function FinanceWorkspace({
           'शुल्क मद, बिलिंग चक्र और वैकल्पिक विलंब शुल्क नियम कॉन्फ़िगर करें।',
         )}
         className="max-w-2xl"
-        bodyClassName="p-4 sm:p-5 space-y-4"
+        bodyClassName="p-2.5 sm:p-3 space-y-2.5"
         footerActions={
           <div className="flex items-center justify-between w-full">
             <div className="text-xs text-muted-foreground">
@@ -2580,7 +2580,7 @@ function FinanceWorkspace({
           </div>
         }
       >
-        <form id="finance-structure-form" className="space-y-4" onSubmit={submitStructureForm}>
+        <form id="finance-structure-form" className="space-y-2.5" onSubmit={submitStructureForm}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <VFInput
               label={t('Structure Name', 'संरचना का नाम')}
@@ -2884,7 +2884,7 @@ function FinanceWorkspace({
             : undefined
         }
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5 space-y-4"
+        bodyClassName="p-2.5 sm:p-3 space-y-2.5"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -2910,7 +2910,7 @@ function FinanceWorkspace({
           </div>
         }
       >
-        <form id="finance-generate-invoices-form" className="space-y-3" onSubmit={submitGenerateInvoices}>
+        <form id="finance-generate-invoices-form" className="space-y-2" onSubmit={submitGenerateInvoices}>
           <VFInput
             label={t('Period Label', 'अवधि लेबल')}
             value={genPeriodLabel}
@@ -2968,7 +2968,7 @@ function FinanceWorkspace({
           'नामांकित विद्यार्थी को शुल्क छूट अनुदान आवंटित करें।',
         )}
         className="max-w-lg"
-        bodyClassName="p-4 sm:p-5 space-y-4"
+        bodyClassName="p-2.5 sm:p-3 space-y-2.5"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -3083,7 +3083,7 @@ function FinanceWorkspace({
         }
         description={printableReceipt?.school.name}
         className="max-w-lg"
-        bodyClassName="p-4 sm:p-5 space-y-4"
+        bodyClassName="p-2.5 sm:p-3 space-y-2.5"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton

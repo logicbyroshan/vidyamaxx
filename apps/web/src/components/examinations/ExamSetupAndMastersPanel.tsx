@@ -498,7 +498,7 @@ export function ExamSetupAndMastersPanel({
             )}
           </div>
           {copySummary && (
-            <div className="space-y-3">
+            <div className="space-y-2">
               <div className="border border-border rounded-[4px] p-3 bg-muted/20 text-xs space-y-2">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="font-bold">
@@ -574,8 +574,8 @@ export function ExamSetupAndMastersPanel({
   if (mode === 'masters') {
     return (
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <VFCard className="p-4 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+          <VFCard className="p-2.5 space-y-2">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-bold">{tr('Grade Remarks Master', 'ग्रेड टिप्पणी मास्टर')}</h3>
@@ -616,7 +616,7 @@ export function ExamSetupAndMastersPanel({
             />
           </VFCard>
 
-          <VFCard className="p-4 space-y-3">
+          <VFCard className="p-2.5 space-y-2">
             <div className="flex items-center gap-2">
               <Award className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-bold">{tr('Result Divisions Master', 'परिणाम श्रेणी मास्टर')}</h3>
@@ -665,8 +665,8 @@ export function ExamSetupAndMastersPanel({
   if (mode === 'result-setup') {
     return (
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <VFCard className="p-4 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+          <VFCard className="p-2.5 space-y-2">
             <h3 className="text-sm font-bold">{tr('Result Types Master', 'परिणाम प्रकार मास्टर')}</h3>
             <div className="flex gap-2">
               <VFInput placeholder={tr('Code (ANNUAL)', 'कोड')} value={rtCode} onChange={(e) => setRtCode(e.target.value)} className="h-8 w-32" />
@@ -701,7 +701,7 @@ export function ExamSetupAndMastersPanel({
             />
           </VFCard>
 
-          <VFCard className="p-4 space-y-3">
+          <VFCard className="p-2.5 space-y-2">
             <div className="flex items-center gap-2">
               <Calculator className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-bold">{tr('Configurable Result Formulas', 'विन्यास योग्य परिणाम सूत्र')}</h3>
@@ -816,7 +816,7 @@ export function ExamSetupAndMastersPanel({
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-      <VFCard className="p-4 space-y-3">
+      <VFCard className="p-2.5 space-y-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             {mode === 'attendance' ? (

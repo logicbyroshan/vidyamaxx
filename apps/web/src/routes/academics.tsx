@@ -44,6 +44,7 @@ import { useTranslation } from '../hooks/useTranslation';
 import { API_ENDPOINTS, ROLES, SUBSYSTEMS, getEffectiveRoles, getSubsystemUrl } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { AcademicsParityPanel } from '../components/academics/AcademicsParityPanel';
+import { StudentSyllabusView } from '../components/academics/StudentSyllabusView';
 import {
   ClassConfigurationsView,
   SubjectTeacherMatrixView,
@@ -143,8 +144,22 @@ interface CurriculumSnapshot {
 export default function AcademicsPage() {
   const school = useGlobalStore((s) => s.activeMembership?.school_id ?? s.currentUser?.active_school_id);
   const branch = useGlobalStore((s) => s.activeBranchId);
-  const membership = useGlobalStore((s) => s.activeMembership?.id);
-  const scope = JSON.stringify([school, branch, membership]);
+  const activeMembership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
+  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const hasStaffOrAdminRole =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
+    effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
+    effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE) ||
+    effectiveRoles.includes(ROLES.TEACHER);
+  const isStudentRole =
+    !hasStaffOrAdminRole &&
+    (effectiveRoles.includes(ROLES.STUDENT) || effectiveRoles.includes(ROLES.PARENT));
+  const scope = JSON.stringify([school, branch, activeMembership?.id]);
+  if (isStudentRole) {
+    return <StudentSyllabusView key={scope} scope={scope} />;
+  }
   return <AcademicsWorkspace key={scope} scope={scope} />;
 }
 
@@ -1316,7 +1331,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           ) : (
           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
             {isLoadingClasses ? (
-              <div className="p-6 text-center text-xs text-muted-foreground">
+              <div className="p-3 text-center text-xs text-muted-foreground">
                 {isHindi ? 'कक्षाएँ लोड हो रही हैं...' : 'Loading classes...'}
               </div>
             ) : filteredClassCards.length === 0 ? (
@@ -1354,7 +1369,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                       }}
                       className="bg-white border border-border rounded-[4px] overflow-hidden flex flex-col hover:border-slate-400 transition-colors cursor-pointer text-left group"
                     >
-                      <div className="p-4 space-y-3.5 flex-1">
+                      <div className="p-2.5 space-y-2 flex-1">
                         {/* Header */}
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -1435,7 +1450,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                       </div>
 
                       {/* Card Action Bar */}
-                      <div className="px-4 py-2.5 bg-slate-50/80 border-t border-border flex items-center justify-between gap-2">
+                      <div className="px-3 py-2 bg-slate-50/80 border-t border-border flex items-center justify-between gap-2">
                         {isCt ? (
                           <button
                             type="button"
@@ -1610,7 +1625,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           ────────────────────────────────────────────────────────────────────────── */}
       {activeView === 'overview' && (
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-3.5 lg:gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
           {/* Active Sections in Selected Class & Section-Wise Subject Period Allocation */}
           <VFCard
             title={`${currentClassProfile.className} ${isHindi ? 'सेक्शन्स' : 'Sections'}`}
@@ -1631,7 +1646,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               ) : undefined
             }
           >
-            <div className="space-y-4 pt-1">
+            <div className="space-y-2.5 pt-1">
               {currentClassProfile.sections.map((secName, idx) => {
                 const totalWeeklyPeriods = subjects.reduce((sum, s) => sum + s.weeklyPeriods, 0);
                 return (
@@ -1743,7 +1758,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           >
             <div className="space-y-3 text-xs pt-1">
               {classMilestones.length === 0 ? (
-                <div className="p-4 rounded-[4px] bg-slate-100 border border-border/60 text-center space-y-2">
+                <div className="p-2.5 rounded-[4px] bg-slate-100 border border-border/60 text-center space-y-1.5">
                   <p className="text-muted-foreground">{isHindi ? 'कोई एकेडमिक माइलस्टोन कॉन्फ़िगर नहीं है।' : 'No academic milestones configured.'}</p>
                   {hasAdminOrExecRole && (
                     <VFButton size="sm" onClick={handleOpenAddMilestone} className="text-xs rounded-[3px]">
@@ -2026,7 +2041,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             : 'Subject details & periods.'
         }
         className="max-w-xl bg-slate-50 border-l border-border/90"
-        bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
+        bodyClassName="p-3 space-y-2.5 text-xs no-scrollbar"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -2179,7 +2194,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         title={isHindi ? `${currentClassProfile.className} – डिटेल्स` : `Edit Class: ${currentClassProfile.className}`}
         description={isHindi ? 'क्लास मेंटर, रूम और कैपेसिटी।' : 'Class mentor, room and capacity.'}
         className="max-w-lg bg-slate-50 border-l border-border/90"
-        bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
+        bodyClassName="p-3 space-y-2.5 text-xs no-scrollbar"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -2279,7 +2294,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             : 'Evaluation and timeline.'
         }
         className="max-w-xl bg-slate-50 border-l border-border/90"
-        bodyClassName="p-5 space-y-4 text-xs no-scrollbar"
+        bodyClassName="p-3 space-y-2.5 text-xs no-scrollbar"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -2423,7 +2438,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         title={isHindi ? 'क्लास टीचर नोट्स अपडेट करें' : 'Edit Class Teacher Notes'}
         description={`${currentClassProfile.className}${ownedSections.length ? ` · ${ownedSections.join(', ')}` : ''}`}
         className="max-w-md"
-        bodyClassName="p-4 space-y-3"
+        bodyClassName="p-2.5 space-y-2"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton size="sm" variant="outline" onClick={() => setIsCtNotesDrawerOpen(false)}>
@@ -2435,7 +2450,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           </div>
         }
       >
-        <form onSubmit={saveCtNotes} className="space-y-3">
+        <form onSubmit={saveCtNotes} className="space-y-2">
           <VFInput
             label={isHindi ? 'क्लास मॉनिटर / CR नाम' : 'Class Monitors / CR Names'}
             value={ctNotesForm.monitors}
@@ -2476,7 +2491,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             : ''
         }
         className="max-w-lg"
-        bodyClassName="p-4 space-y-3"
+        bodyClassName="p-2.5 space-y-2"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton size="sm" variant="outline" onClick={() => setSyllabusTarget(null)}>
@@ -2505,7 +2520,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           const done = chs.filter((c) => c.completed).length;
           const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
           return (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {!canEdit && (
                 <div className="text-xs text-slate-700 bg-slate-100 border border-border rounded-[4px] px-3 py-2">
                   {isHindi

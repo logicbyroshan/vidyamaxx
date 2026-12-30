@@ -753,7 +753,7 @@ function StudentsPage() {
       <VFDrawer
         isOpen={isCertificateModalOpen}
         onClose={() => setIsCertificateModalOpen(false)}
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-2.5 sm:p-3 space-y-2"
         title={
           certificateType === 'tc'
             ? isHindi
@@ -808,8 +808,8 @@ function StudentsPage() {
         }
       >
         {certificateStudent && (
-          <div className="p-2 space-y-4 text-xs">
-            <div className="p-4 rounded-md border border-border/80 bg-card space-y-3 font-sans">
+          <div className="p-2 space-y-2.5 text-xs">
+            <div className="p-2.5 rounded-[4px] border border-border/80 bg-card space-y-2 font-sans">
               <div className="text-center border-b border-border/60 pb-3">
                 <h3 className="font-black text-sm uppercase tracking-wider text-foreground">
                   AdarshFlow Senior Secondary Academy
@@ -901,7 +901,7 @@ function StudentsPage() {
         title="Export Student Directory & Media Package"
         description={`Download structured student records, institutional spreadsheets, and high-resolution 19.5 : 25 photo archives for Academic Session ${activeSession}.`}
         className="max-w-2xl w-full"
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-2.5 sm:p-3 space-y-2"
         footerActions={
           <div className="flex items-center justify-between w-full">
             <div className="text-xs text-muted-foreground font-semibold flex items-center gap-2">
@@ -939,7 +939,7 @@ function StudentsPage() {
           </div>
         }
       >
-        <div className="space-y-5 pt-1">
+        <div className="space-y-2.5 pt-1">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-[4px] bg-muted/40 border border-border/80 text-xs">
             <div className="flex items-center gap-2.5">
               <div className="h-8 w-8 rounded-md bg-blue-500/15 text-blue-700 flex items-center justify-center font-black shrink-0 border border-blue-500/30">
@@ -987,7 +987,7 @@ function StudentsPage() {
               <div
                 onClick={() => setExportFormat('bundle')}
                 className={cn(
-                  "p-4 rounded-[4px] border-2 cursor-pointer transition-all duration-200 flex flex-col justify-between relative overflow-hidden group shadow-xs",
+                  "p-2.5 rounded-[4px] border-2 cursor-pointer transition-all duration-200 flex flex-col justify-between relative overflow-hidden group shadow-xs",
                   exportFormat === 'bundle'
                     ? "bg-blue-500/10 border-blue-500/80 shadow-md ring-1 ring-blue-500/40"
                     : "bg-slate-100 border-border/80 hover:border-border hover:bg-slate-100"
@@ -1028,7 +1028,7 @@ function StudentsPage() {
               <div
                 onClick={() => setExportFormat('xlsx')}
                 className={cn(
-                  "p-4 rounded-[4px] border-2 cursor-pointer transition-all duration-200 flex flex-col justify-between relative overflow-hidden group shadow-xs",
+                  "p-2.5 rounded-[4px] border-2 cursor-pointer transition-all duration-200 flex flex-col justify-between relative overflow-hidden group shadow-xs",
                   exportFormat === 'xlsx'
                     ? "bg-emerald-500/10 border-emerald-500/80 shadow-md ring-1 ring-emerald-500/40"
                     : "bg-slate-100 border-border/80 hover:border-border hover:bg-slate-100"
@@ -1069,7 +1069,7 @@ function StudentsPage() {
               <div
                 onClick={() => setExportFormat('zip')}
                 className={cn(
-                  "p-4 rounded-[4px] border-2 cursor-pointer transition-all duration-200 flex flex-col justify-between relative overflow-hidden group shadow-xs",
+                  "p-2.5 rounded-[4px] border-2 cursor-pointer transition-all duration-200 flex flex-col justify-between relative overflow-hidden group shadow-xs",
                   exportFormat === 'zip'
                     ? "bg-purple-500/10 border-purple-500/80 shadow-md ring-1 ring-purple-500/40"
                     : "bg-slate-100 border-border/80 hover:border-border hover:bg-slate-100"
@@ -1110,7 +1110,7 @@ function StudentsPage() {
           </div>
 
           {(exportFormat === 'zip' || exportFormat === 'bundle') && (
-            <div className="p-4 rounded-[4px] bg-slate-100 border border-border/90 space-y-3.5 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="p-2.5 rounded-[4px] bg-slate-100 border border-border/90 space-y-2 animate-in fade-in slide-in-from-top-2 duration-200">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                   <span className="h-5 w-5 rounded-[4px] bg-primary/20 text-primary flex items-center justify-center text-[10px] font-black">2</span>
@@ -1248,7 +1248,7 @@ function StudentsPage() {
           )}
 
           {isExporting && (
-            <div className="p-4 rounded-[4px] bg-primary/10 border border-primary/30 flex items-center gap-3.5 animate-pulse">
+            <div className="p-2.5 rounded-[4px] bg-primary/10 border border-primary/30 flex items-center gap-2.5 animate-pulse">
               <Loader2 className="h-5 w-5 text-primary animate-spin shrink-0" />
               <div>
                 <p className="text-sm font-black text-primary">{exportProgressText}</p>
@@ -1270,16 +1270,16 @@ function StudentsPage() {
             : 'Customize, enable, disable, and add custom fields for student profiles.'
         }
         className="max-w-xl"
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-2.5 sm:p-3 space-y-2"
         footerActions={
           <VFButton size="sm" onClick={() => setIsFieldConfigOpen(false)}>
             {isHindi ? 'सहेजें एवं लागू करें' : 'Done & Apply'}
           </VFButton>
         }
       >
-        <div className="space-y-5 py-1">
+        <div className="space-y-2.5 py-1">
           {/* Add New Custom Field Box */}
-          <div className="p-4 rounded-[4px] bg-muted/40 border border-border/80 space-y-3">
+          <div className="p-2.5 rounded-[4px] bg-muted/40 border border-border/80 space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-foreground">
               <Plus className="h-4 w-4 text-primary" />
               <span>{isHindi ? 'नया कस्टम फ़ील्ड जोड़ें' : 'Add New Custom Field'}</span>

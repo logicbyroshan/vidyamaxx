@@ -271,11 +271,11 @@ export function TransportFamilyLivePanel({
 
       {/* Main Split Body — edge-to-edge map + centered route timeline */}
       {liveQuery.isPending ? (
-        <div className="flex-1 flex items-center justify-center p-6 text-xs text-muted-foreground">
+        <div className="flex-1 flex items-center justify-center p-3 text-xs text-muted-foreground">
           {tr('Checking active trips…', 'सक्रिय यात्राएँ जाँची जा रही हैं…')}
         </div>
       ) : liveQuery.isError ? (
-        <div className="flex-1 flex items-center justify-center p-6">
+        <div className="flex-1 flex items-center justify-center p-3">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
             <span>
@@ -289,7 +289,7 @@ export function TransportFamilyLivePanel({
       ) : !trip ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 flex-1 min-h-0 divide-y lg:divide-y-0 lg:divide-x divide-border">
           {/* Waiting Map Stage (flat, no nested box) */}
-          <div className="lg:col-span-8 bg-slate-50/70 flex flex-col items-center justify-center p-8 text-center gap-2 min-h-[300px]">
+          <div className="lg:col-span-8 bg-slate-50/70 flex flex-col items-center justify-center p-4 text-center gap-2 min-h-[260px]">
             <div className="h-12 w-12 rounded-[4px] border border-border bg-white text-muted-foreground flex items-center justify-center">
               <MapPin className="h-6 w-6" />
             </div>
@@ -305,7 +305,7 @@ export function TransportFamilyLivePanel({
           </div>
 
           {/* Centered Idle Stop Progress */}
-          <div className="lg:col-span-4 bg-white p-4 flex flex-col justify-center gap-3 min-h-[260px]">
+          <div className="lg:col-span-4 bg-white p-2.5 flex flex-col justify-center gap-2 min-h-[220px]">
             <div className="flex items-center justify-between text-xs border-b border-border pb-2">
               <span className="font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                 <Navigation className="h-3.5 w-3.5 text-primary" />
@@ -382,7 +382,7 @@ export function TransportFamilyLivePanel({
                   loading="lazy"
                 />
               ) : (
-                <div className="flex-1 min-h-[300px] flex flex-col items-center justify-center p-6 text-center gap-2 bg-slate-50">
+                <div className="flex-1 min-h-[260px] flex flex-col items-center justify-center p-4 text-center gap-2 bg-slate-50">
                   <MapPin className="h-6 w-6 text-muted-foreground" />
                   <span className="text-xs font-medium text-muted-foreground">
                     {tr('Waiting for the first GPS location ping…', 'पहले GPS लोकेशन सिग्नल की प्रतीक्षा…')}
@@ -427,7 +427,7 @@ export function TransportFamilyLivePanel({
             </div>
 
             {/* Part 2: Pixel-Centered Vertical Route Progress */}
-            <div className="lg:col-span-4 bg-white p-4 flex flex-col gap-3 overflow-y-auto min-h-0">
+            <div className="lg:col-span-4 bg-white p-2.5 flex flex-col gap-2 overflow-y-auto min-h-0">
               <div className="space-y-2 shrink-0">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">

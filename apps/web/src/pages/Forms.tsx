@@ -376,7 +376,7 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
         >
           {building && admin ? (
             <form
-              className="space-y-4"
+              className="space-y-2.5"
               onSubmit={(e) => {
                 e.preventDefault();
                 setBuilderAttempted(true);
@@ -708,7 +708,7 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                 </div>
               ) : (
                 <form
-                  className="space-y-4"
+                  className="space-y-2.5"
                   onSubmit={(e) => {
                     e.preventDefault();
                     const missingRequired = active.questions.some(

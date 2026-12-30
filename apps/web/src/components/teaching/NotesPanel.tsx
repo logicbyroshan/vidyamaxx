@@ -835,7 +835,7 @@ export function NotesPanel({
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               <label className="flex flex-col items-center justify-center gap-2 p-7 rounded-[4px] border-2 border-dashed border-border bg-slate-50 hover:bg-slate-100 hover:border-primary/60 cursor-pointer transition-colors text-center">
                 <Upload className="h-6 w-6 text-primary" />
                 <span className="text-sm font-bold text-foreground">

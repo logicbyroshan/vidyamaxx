@@ -1026,9 +1026,9 @@ export default function Help({
         description={selectedTicket ? `${selectedTicket.ticket_number} · ${selectedTicket.created_by_name}` : undefined}
       >
         {ticketDetailQuery.isPending || !selectedTicket ? (
-          <div className="p-6 text-xs text-muted-foreground">{tr('Loading ticket…', 'टिकट लोड हो रहा है…')}</div>
+          <div className="p-3 text-xs text-muted-foreground">{tr('Loading ticket…', 'टिकट लोड हो रहा है…')}</div>
         ) : (
-          <div className="p-4 space-y-4">
+          <div className="p-2.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
                 <VFBadge variant={statusBadgeVariant(selectedTicket.status)}>
@@ -1213,9 +1213,9 @@ export default function Help({
         description={tr('Immutable timeline of every grant event and action.', 'हर एक्सेस घटना और कार्य का रिकॉर्ड।')}
       >
         {activityQuery.isPending ? (
-          <div className="p-6 text-xs text-muted-foreground">{tr('Loading audit log…', 'लॉग लोड हो रहा है…')}</div>
+          <div className="p-3 text-xs text-muted-foreground">{tr('Loading audit log…', 'लॉग लोड हो रहा है…')}</div>
         ) : (activityQuery.data?.events ?? []).length === 0 ? (
-          <div className="p-6 text-xs text-muted-foreground">{tr('No activity recorded yet.', 'अभी कोई गतिविधि दर्ज नहीं है।')}</div>
+          <div className="p-3 text-xs text-muted-foreground">{tr('No activity recorded yet.', 'अभी कोई गतिविधि दर्ज नहीं है।')}</div>
         ) : (
           <div className="p-4 space-y-2.5">
             {(activityQuery.data?.events ?? []).map((ev) => (

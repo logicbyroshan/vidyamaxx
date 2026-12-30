@@ -962,3 +962,76 @@ class LeaveApplicationDecideView(APIView):
         )
         payload = LeaveApplicationSerializer(updated).data
         return Response({"success": True, "data": payload, "leave": payload})
+
+
+class FamilyLeaveCreateView(APIView):
+    """Allow linked students or parents to submit a Pending leave application for themselves."""
+
+    permission_classes = [IsAuthenticatedTenantMember]
+
+    def post(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(request.branch, "id", None)
+        is_student = request_has_role(request, UserType.STUDENT)
+        is_parent = request_has_role(request, UserType.PARENT)
+        if not (is_student or is_parent):
+            raise PermissionDenied("Only linked students or parents can use this endpoint.")
+
+        qs = Student.objects.for_school(request.school.id).for_branch(branch_id)
+        if is_student and not is_parent:
+            qs = qs.filter(user=request.user)
+        elif is_parent and not is_student:
+            qs = qs.filter(
+                guardian_links__school=request.school,
+                guardian_links__guardian__school=request.school,
+                guardian_links__guardian__user=request.user,
+            ).distinct()
+        else:
+            qs = qs.filter(
+                Q(user=request.user)
+                | Q(
+                    guardian_links__school=request.school,
+                    guardian_links__guardian__school=request.school,
+                    guardian_links__guardian__user=request.user,
+                )
+            ).distinct()
+
+        requested_adm = (request.data.get("admission_number") or "").strip()
+        if requested_adm:
+            student = qs.filter(admission_number=requested_adm).first()
+        else:
+            student = qs.first()
+        if not student:
+            raise PermissionDenied("No linked student record found for this account.")
+
+        from_date = request.data.get("from_date")
+        to_date = request.data.get("to_date") or from_date
+        leave_type = (request.data.get("leave_type") or "Medical Leave").strip()[:60]
+        reason = (request.data.get("reason") or "").strip()
+        if not from_date or not reason:
+            raise ValidationError({"detail": "From date and reason are required."})
+
+        data = {
+            "applicant_type": LeaveApplication.ApplicantType.STUDENT,
+            "applicant_code": student.admission_number or str(student.id),
+            "applicant_name": student.full_name,
+            "class_or_dept": student.class_section_label or "General",
+            "leave_type": leave_type,
+            "from_date": from_date,
+            "to_date": to_date,
+            "reason": reason,
+            "status": LeaveApplication.Status.PENDING,
+        }
+        serializer = LeaveApplicationSerializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        leave_app = serializer.save(
+            school=request.school,
+            branch=getattr(request, "branch", None),
+            created_by_id=membership.user_id,
+            status=LeaveApplication.Status.PENDING,
+        )
+        payload = LeaveApplicationSerializer(leave_app).data
+        return Response(
+            {"success": True, "data": payload, "leave": payload},
+            status=status.HTTP_201_CREATED,
+        )

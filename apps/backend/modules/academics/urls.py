@@ -1,5 +1,5 @@
 from django.urls import path
-from .curriculum_views import ClassTeacherNoteView, CurriculumView, SyllabusProgressView
+from .curriculum_views import ClassTeacherNoteView, CurriculumView, StudentSyllabusView, SyllabusProgressView
 from .parity_views import (
     DepartmentDetailView,
     DepartmentListCreateView,
@@ -28,6 +28,7 @@ from .views import (
 
 urlpatterns = [
     path("curriculum/", CurriculumView.as_view(), name="academics-curriculum"),
+    path("syllabus/my/", StudentSyllabusView.as_view(), name="academics-student-syllabus"),
     path("curriculum/subjects/<uuid:pk>/", SyllabusProgressView.as_view(), name="academics-syllabus-progress"),
     path("curriculum/class-notes/<uuid:pk>/", ClassTeacherNoteView.as_view(), name="academics-class-teacher-note"),
     path("sessions/", AcademicSessionListCreateView.as_view(), name="academics-sessions"),

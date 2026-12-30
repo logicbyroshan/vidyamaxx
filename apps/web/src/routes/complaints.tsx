@@ -462,7 +462,7 @@ function ComplaintsWorkspace() {
                 if (loadError && grievances.length === 0) {
                   return (
                     <VFTableRow>
-                      <VFTableCell colSpan={8} className="p-6">
+                      <VFTableCell colSpan={8} className="p-3">
                         <VFEmptyState
                           compact
                           icon={<MessageSquareWarning className="h-5 w-5 text-rose-600" />}
@@ -491,7 +491,7 @@ function ComplaintsWorkspace() {
                 if (filtered.length === 0) {
                   return (
                     <VFTableRow>
-                      <VFTableCell colSpan={8} className="p-6">
+                      <VFTableCell colSpan={8} className="p-3">
                         <VFEmptyState
                           compact
                           icon={<MessageSquareWarning className="h-5 w-5" />}
@@ -637,7 +637,7 @@ function ComplaintsWorkspace() {
             const resolutionPct = total > 0 ? ((resolvedCount / total) * 100).toFixed(1) : '100.0';
             const deptCategories = ['Transport', 'Academics', 'Hostel', 'Fees & Accounts', 'Facilities'] as const;
             return (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="p-3.5 rounded-[4px] border border-border/80 bg-card space-y-2.5">
               <h5 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-primary" />
@@ -697,7 +697,7 @@ function ComplaintsWorkspace() {
         title={isFamily ? (isHindi ? 'शिकायत दर्ज करें' : 'Submit a Complaint') : (isHindi ? 'नई शिकायत दर्ज करें' : 'Lodge New Institutional Grievance')}
         description={isFamily ? (isHindi ? 'श्रेणी चुनें और अपनी समस्या लिखें' : 'Select a category and describe your issue') : (isHindi ? 'डिपार्टमेंट, प्रायोरिटी और डिटेल्स एंटर करें' : 'Register an official stakeholder grievance with automatic SLA routing')}
         className="max-w-md"
-        bodyClassName="p-4 sm:p-5 space-y-3"
+        bodyClassName="p-2.5 sm:p-3 space-y-2"
         footerActions={
           <div className="flex items-center justify-end gap-2 w-full">
             <VFButton
@@ -800,7 +800,7 @@ function ComplaintsWorkspace() {
           title={`${viewingTicket.id}: ${viewingTicket.subject}`}
           description={`By ${viewingTicket.complainantName} (${viewingTicket.complainantType}) · ${viewingTicket.category}`}
           className="max-w-lg"
-          bodyClassName="p-4 sm:p-5 space-y-3"
+          bodyClassName="p-2.5 sm:p-3 space-y-2"
           footerActions={
             <div className="flex items-center justify-between w-full">
               <VFBadge

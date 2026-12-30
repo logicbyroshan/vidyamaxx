@@ -244,7 +244,7 @@ export function ClassConfigurationsView() {
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-      <VFCard className="p-4 space-y-3">
+      <VFCard className="p-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -600,7 +600,7 @@ export function SubjectTeacherMatrixView() {
         </div>
       </VFCard>
 
-      <VFCard className="p-4 space-y-3">
+      <VFCard className="p-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-foreground flex items-center gap-2">

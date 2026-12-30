@@ -1348,7 +1348,7 @@ function AdmissionsWorkspace({
                     </span>
                   </div>
 
-                  <div className="p-3 space-y-3">
+                  <div className="p-2.5 space-y-2">
                     {currentStepFields.length > 0 && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                         {currentStepFields.map(renderFieldInput)}
@@ -1599,13 +1599,13 @@ function AdmissionsWorkspace({
           {/* Main Content */}
           <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-3">
             {isLoading ? (
-              <div className="rounded-[4px] border border-border bg-white p-4">
+              <div className="rounded-[4px] border border-border bg-white p-2.5">
                 <VFLoadingTable rows={5} cols={4} />
               </div>
             ) : tab === 'applications' ? (
               <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
                 {filteredApps.length === 0 ? (
-                  <div className="rounded-[4px] border border-border bg-white p-8">
+                  <div className="rounded-[4px] border border-border bg-white p-3">
                     <VFEmptyState
                       icon={<UserPlus className="h-5 w-5" />}
                       title={t('No admission applications found', 'कोई प्रवेश आवेदन नहीं मिला')}
@@ -1763,7 +1763,7 @@ function AdmissionsWorkspace({
 
                           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 space-y-2">
                             {colItems.length === 0 ? (
-                              <div className="p-4 text-center text-xs text-muted-foreground rounded-[4px] border border-dashed border-border bg-white/60">
+                              <div className="p-3 text-center text-xs text-muted-foreground rounded-[4px] border border-dashed border-border bg-white/60">
                                 {t('No enquiries in this step', 'इस चरण में कोई पूछताछ नहीं')}
                               </div>
                             ) : (
@@ -1866,7 +1866,7 @@ function AdmissionsWorkspace({
                 ) : (
                   <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
                     {filteredEnquiries.length === 0 ? (
-                      <div className="rounded-[4px] border border-border bg-white p-8">
+                      <div className="rounded-[4px] border border-border bg-white p-3">
                         <VFEmptyState
                           icon={<UserPlus className="h-5 w-5" />}
                           title={t('No enquiries found', 'कोई पूछताछ नहीं मिली')}
@@ -1982,7 +1982,7 @@ function AdmissionsWorkspace({
         title={drawerTitle}
         description={drawerDescription}
         className="max-w-2xl"
-        bodyClassName="p-5 bg-slate-50/40"
+        bodyClassName="p-3 bg-slate-50/40"
         headerActions={
           drawerMode === 'create' ? (
             <VFButton
@@ -2157,8 +2157,8 @@ function AdmissionsWorkspace({
         }
       >
         {drawerMode === 'share' && (
-          <div className="space-y-4">
-            <div className="rounded-[4px] border border-border bg-white p-4 space-y-2.5">
+          <div className="space-y-2.5">
+            <div className="rounded-[4px] border border-border bg-white p-2.5 space-y-2">
               <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
                 {t('Direct Form Link', 'सीधा फ़ॉर्म लिंक')}
               </p>
@@ -2191,7 +2191,7 @@ function AdmissionsWorkspace({
               </p>
             </div>
 
-            <div className="rounded-[4px] border border-border bg-white p-4 space-y-2.5">
+            <div className="rounded-[4px] border border-border bg-white p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
                   {t('Shareable Message & Document Checklist', 'संदेश व दस्तावेज़ सूची')}
@@ -2233,7 +2233,7 @@ function AdmissionsWorkspace({
               </div>
             </div>
 
-            <div className="rounded-[4px] border border-border bg-white p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-[4px] border border-border bg-white p-2.5 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold text-foreground">
                   {t('Printable Blank A4 Form', 'प्रिंट करने योग्य खाली A4 फ़ॉर्म')}
@@ -2271,7 +2271,7 @@ function AdmissionsWorkspace({
         )}
 
         {drawerMode === 'create' && (
-          <form id="admissions-create-form" onSubmit={handleCreateSubmit} className="space-y-4">
+          <form id="admissions-create-form" onSubmit={handleCreateSubmit} className="space-y-2.5">
             {formError && (
               <div
                 role="alert"
@@ -2289,7 +2289,7 @@ function AdmissionsWorkspace({
                   <div className="px-4 py-2 bg-slate-50 border-b border-border text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                     {sec.title}
                   </div>
-                  <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {fields.map(renderFieldInput)}
                   </div>
                 </div>
@@ -2319,7 +2319,7 @@ function AdmissionsWorkspace({
                     </button>
                   </div>
                 </div>
-                <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {enabledDocuments.map((d) => {
                     const checked = checkedDocs.includes(d.key);
                     return (
@@ -2349,7 +2349,7 @@ function AdmissionsWorkspace({
         )}
 
         {drawerMode === 'detail' && selectedCandidate && (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {actionError && (
               <div
                 role="alert"
@@ -2394,7 +2394,7 @@ function AdmissionsWorkspace({
               <div className="px-4 py-2 bg-slate-50 border-b border-border text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                 {t('Candidate & Guardian Dossier', 'आवेदक व अभिभावक विवरण')}
               </div>
-              <div className="p-4 grid grid-cols-2 gap-3 text-xs">
+              <div className="p-2.5 grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Guardian', 'अभिभावक')}</p>
                   <p className="font-bold text-foreground mt-0.5">
@@ -2473,7 +2473,7 @@ function AdmissionsWorkspace({
             </div>
 
             {selectedCandidate.stage === 'approved' && (
-              <div className="p-4 rounded-[4px] border border-border bg-white space-y-3">
+              <div className="p-2.5 rounded-[4px] border border-border bg-white space-y-2">
                 <p className="text-xs font-black uppercase tracking-wider text-foreground">
                   {t('Complete Enrollment Details', 'नामांकन विवरण पूर्ण करें')}
                 </p>
@@ -2522,7 +2522,7 @@ function AdmissionsWorkspace({
           </div>
         )}
         {drawerMode === 'enquiry-detail' && selectedEnquiry && (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {actionError && (
               <div
                 role="alert"
@@ -2571,7 +2571,7 @@ function AdmissionsWorkspace({
               <div className="px-4 py-2 bg-slate-50 border-b border-border text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                 {t('Lead & Guardian Contact', 'लीड व अभिभावक संपर्क')}
               </div>
-              <div className="p-4 grid grid-cols-2 gap-3 text-xs">
+              <div className="p-2.5 grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Guardian', 'अभिभावक')}</p>
                   <p className="font-bold text-foreground mt-0.5">{selectedEnquiry.guardian_name || '—'}</p>
@@ -2602,7 +2602,7 @@ function AdmissionsWorkspace({
             </div>
 
             {/* Follow-Up Step Form */}
-            <div className="rounded-[4px] border border-border bg-white p-4 space-y-3">
+            <div className="rounded-[4px] border border-border bg-white p-2.5 space-y-2">
               <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                 {t('Update Funnel Step & Follow-Up', 'फ़नल चरण व फ़ॉलो-अप अपडेट करें')}
               </p>

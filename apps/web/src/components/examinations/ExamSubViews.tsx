@@ -927,9 +927,9 @@ export function ExamResultAnalyticsView({
       </div>
 
       {marksQuery.isPending ? (
-        <VFCard bodyClassName="p-4"><VFLoadingTable rows={5} cols={4} /></VFCard>
+        <VFCard bodyClassName="p-2.5"><VFLoadingTable rows={5} cols={4} /></VFCard>
       ) : marks.length === 0 ? (
-        <VFCard className="flex-1 flex items-center justify-center" bodyClassName="p-8">
+        <VFCard className="flex-1 flex items-center justify-center" bodyClassName="p-3">
           <VFEmptyState
             compact
             icon={<BarChart3 className="h-5 w-5" />}

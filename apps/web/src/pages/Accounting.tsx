@@ -210,7 +210,7 @@ export default function Accounting() {
   if (!membership?.school_id) {
     return (
       <VFPageContainer>
-        <VFCard bodyClassName="p-4">
+        <VFCard bodyClassName="p-2.5">
           <p className="text-sm text-muted-foreground">
             {tr(
               'Please select an active school to access double-entry accounting.',
@@ -225,7 +225,7 @@ export default function Accounting() {
   if (!effectiveRoles.includes(ROLES.SCHOOL_ADMIN)) {
     return (
       <VFPageContainer>
-        <VFCard bodyClassName="p-4" className="border-destructive/30">
+        <VFCard bodyClassName="p-2.5" className="border-destructive/30">
           <div className="flex items-center gap-2 text-destructive font-semibold text-sm">
             <AlertTriangle className="h-4 w-4" />
             <span>
@@ -1171,7 +1171,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
           'कम से कम दो अलग खातों में कुल डेबिट और कुल क्रेडिट बराबर होना चाहिए।',
         )}
         className="max-w-2xl"
-        bodyClassName="p-4 space-y-4"
+        bodyClassName="p-2.5 space-y-2.5"
         headerActions={
           <VFBadge variant={draftTotals.isBalanced ? 'success' : 'warning'}>
             {draftTotals.isBalanced
@@ -1229,7 +1229,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
 
         <form
           id="journal-entry-form"
-          className="space-y-4"
+          className="space-y-2.5"
           onSubmit={(e) => {
             e.preventDefault();
             if (!draftTotals.canSubmit) return;
@@ -1366,7 +1366,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
           'अपनी शाखा की खाता सूची में नया खाता बनाएँ।',
         )}
         className="max-w-lg"
-        bodyClassName="p-4 space-y-4"
+        bodyClassName="p-2.5 space-y-2.5"
         footerActions={
           <>
             <VFButton
@@ -1393,7 +1393,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
       >
         <form
           id="account-create-form"
-          className="space-y-4"
+          className="space-y-2.5"
           onSubmit={(e) => {
             e.preventDefault();
             if (!accountCode.trim() || !accountName.trim()) return;
@@ -1476,7 +1476,7 @@ function AccountingWorkspace({ scopeKey }: { scopeKey: string }) {
       >
         <form
           id="journal-reversal-form"
-          className="space-y-3"
+          className="space-y-2"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
