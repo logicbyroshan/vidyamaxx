@@ -32,6 +32,7 @@ import {
   Clock,
   FileSpreadsheet,
   MessageSquare,
+  RefreshCw,
   Send,
   UserCheck,
   Users,
@@ -556,6 +557,58 @@ export function ParentNotificationsView({
   );
   const [selectedIds, setSelectedIds] = React.useState<string[]>(() => absentStudents.map((s) => s.id));
   const [sending, setSending] = React.useState(false);
+  const [logChannelFilter, setLogChannelFilter] = React.useState<string>('');
+  const [logStatusFilter, setLogStatusFilter] = React.useState<string>('');
+  const [retryingId, setRetryingId] = React.useState<string | null>(null);
+
+  const deliveryLogQuery = useQuery({
+    queryKey: ['attendance-parent-alert-logs', logChannelFilter, logStatusFilter],
+    queryFn: async () => {
+      const params: Record<string, string> = {};
+      if (logChannelFilter) params.channel = logChannelFilter;
+      if (logStatusFilter) params.status = logStatusFilter;
+      const res = await apiClient.get<{
+        results?: Array<{
+          id: string;
+          recipient_name?: string;
+          recipient_email?: string;
+          channel: string;
+          category?: string;
+          subject: string;
+          message_body: string;
+          status: string;
+          attempt_count?: number;
+          last_error?: string;
+          created_at?: string;
+          delivered_at?: string | null;
+          can_retry?: boolean;
+        }>;
+        summary?: {
+          total?: number;
+          sent?: number;
+          delivered?: number;
+          failed?: number;
+          blocked?: number;
+        };
+      }>('/api/v1/notifications/deliveries/', { params });
+      return res.data;
+    },
+  });
+
+  const handleRetryLog = async (id: string) => {
+    setRetryingId(id);
+    try {
+      await apiClient.post(`/api/v1/notifications/deliveries/${id}/retry/`, {});
+      await deliveryLogQuery.refetch();
+    } catch (err) {
+      showErrorModal({
+        title: hi ? 'पुनः प्रयास विफल' : 'Retry Failed',
+        description: err instanceof Error ? err.message : 'Unable to retry delivery.',
+      });
+    } finally {
+      setRetryingId(null);
+    }
+  };
 
   React.useEffect(() => {
     setSelectedIds(absentStudents.map((s) => s.id));
@@ -675,6 +728,7 @@ export function ParentNotificationsView({
         description: modalDescription,
         details,
       });
+      await deliveryLogQuery.refetch();
     } catch (err) {
       showErrorModal({
         title: hi ? 'सूचना भेजना विफल' : 'Dispatch Failed',
@@ -685,8 +739,21 @@ export function ParentNotificationsView({
     }
   };
 
+  const logRows = deliveryLogQuery.data?.results ?? [];
+  const logSummary = deliveryLogQuery.data?.summary ?? {};
+
+  const statusBadgeVariant = (st: string): 'success' | 'warning' | 'danger' | 'info' | 'outline' => {
+    const k = String(st || '').toLowerCase();
+    if (k === 'delivered' || k === 'sent') return 'success';
+    if (k === 'blocked') return 'warning';
+    if (k === 'failed') return 'danger';
+    if (k === 'queued' || k === 'pending') return 'info';
+    return 'outline';
+  };
+
   return (
-    <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto no-scrollbar pb-2">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 shrink-0">
       <VFCard
         className="lg:col-span-2 min-h-0 flex flex-col"
         title={hi ? `अनुपस्थित छात्र (${absentStudents.length})` : `Absent Students (${absentStudents.length})`}
@@ -807,6 +874,140 @@ export function ParentNotificationsView({
         >
           {hi ? `चयनित (${selectedIds.length}) को भेजें` : `Send to ${selectedIds.length} Selected`}
         </VFButton>
+      </VFCard>
+      </div>
+
+      {/* Persisted Parent Alert Delivery Log */}
+      <VFCard
+        className="flex-1 min-h-[260px] flex flex-col overflow-hidden"
+        title={hi ? 'अलर्ट डिलीवरी लॉग एवं इतिहास' : 'Alert Delivery Log & History'}
+        actions={
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="w-32">
+              <VFSelect
+                size="sm"
+                value={logChannelFilter}
+                onChange={(e) => setLogChannelFilter(String(e.target.value))}
+                options={[
+                  { value: '', label: hi ? 'सभी माध्यम' : 'All Channels' },
+                  { value: 'in_app', label: 'In-App' },
+                  { value: 'sms', label: 'SMS' },
+                  { value: 'whatsapp', label: 'WhatsApp' },
+                ]}
+              />
+            </div>
+            <div className="w-32">
+              <VFSelect
+                size="sm"
+                value={logStatusFilter}
+                onChange={(e) => setLogStatusFilter(String(e.target.value))}
+                options={[
+                  { value: '', label: hi ? 'सभी स्थिति' : 'All Status' },
+                  { value: 'delivered', label: hi ? 'डिलीवर' : 'Delivered' },
+                  { value: 'sent', label: hi ? 'भेजा गया' : 'Sent' },
+                  { value: 'blocked', label: hi ? 'अवरुद्ध' : 'Blocked' },
+                  { value: 'failed', label: hi ? 'विफल' : 'Failed' },
+                ]}
+              />
+            </div>
+            <VFButton
+              size="sm"
+              variant="outline"
+              leftIcon={<RefreshCw className={cn('h-3.5 w-3.5', deliveryLogQuery.isFetching && 'animate-spin')} />}
+              onClick={() => void deliveryLogQuery.refetch()}
+            >
+              {hi ? 'रीफ़्रेश' : 'Refresh'}
+            </VFButton>
+          </div>
+        }
+        bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
+        <div className="px-3 py-1.5 border-b border-border bg-slate-50 flex items-center gap-2 flex-wrap text-[11px]">
+          <VFBadge variant="outline">{hi ? 'कुल' : 'Total'}: {logSummary.total ?? logRows.length}</VFBadge>
+          <VFBadge variant="success">{hi ? 'भेजा / डिलीवर' : 'Sent/Delivered'}: {(logSummary.sent ?? 0) + (logSummary.delivered ?? 0)}</VFBadge>
+          <VFBadge variant="warning">{hi ? 'अवरुद्ध (Opt-In नहीं)' : 'Blocked'}: {logSummary.blocked ?? 0}</VFBadge>
+          <VFBadge variant="danger">{hi ? 'विफल' : 'Failed'}: {logSummary.failed ?? 0}</VFBadge>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {deliveryLogQuery.isPending ? (
+            <div className="p-3"><VFLoadingTable rows={4} cols={6} /></div>
+          ) : logRows.length === 0 ? (
+            <div className="p-4">
+              <VFEmptyState
+                compact
+                title={hi ? 'अभी कोई अलर्ट लॉग नहीं है' : 'No alert logs yet'}
+                description={hi ? 'भेजे गए अभिभावक अलर्ट, चैनल और डिलीवरी स्थिति यहाँ दर्ज होगी।' : 'Dispatched parent alerts, channels, opt-in blocks, and timestamps will appear here.'}
+              />
+            </div>
+          ) : (
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell sticky>{hi ? 'अभिभावक' : 'Recipient'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'माध्यम' : 'Channel'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'विषय व संदेश' : 'Subject & Message'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{hi ? 'प्रयास' : 'Tries'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'समय' : 'Timestamp'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="right">{hi ? 'क्रिया' : 'Action'}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {logRows.map((row) => (
+                  <VFTableRow key={row.id}>
+                    <VFTableCell>
+                      <div className="text-xs font-bold text-slate-950 truncate">{row.recipient_name || '—'}</div>
+                      <div className="text-[10.5px] font-mono text-muted-foreground truncate">{row.recipient_email || ''}</div>
+                    </VFTableCell>
+                    <VFTableCell align="center">
+                      <VFBadge variant="outline" className="uppercase font-mono text-[10px]">
+                        {String(row.channel || '').replace('_', '-')}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell className="max-w-[300px]">
+                      <div className="text-xs font-bold text-slate-900 truncate">{row.subject}</div>
+                      <div className="text-[11px] text-slate-600 truncate">{row.last_error || row.message_body}</div>
+                    </VFTableCell>
+                    <VFTableCell align="center">
+                      <VFBadge variant={statusBadgeVariant(row.status)} className="capitalize">
+                        {row.status}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-slate-700">
+                      {row.attempt_count ?? 1}
+                    </VFTableCell>
+                    <VFTableCell className="font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                      {row.delivered_at || row.created_at
+                        ? new Date(row.delivered_at || row.created_at || '').toLocaleString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : '—'}
+                    </VFTableCell>
+                    <VFTableCell align="right">
+                      {row.can_retry ? (
+                        <VFButton
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-xs"
+                          isLoading={retryingId === row.id}
+                          onClick={() => void handleRetryLog(row.id)}
+                        >
+                          {hi ? 'पुनः प्रयास' : 'Retry'}
+                        </VFButton>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </VFTableCell>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          )}
+        </div>
       </VFCard>
     </div>
   );

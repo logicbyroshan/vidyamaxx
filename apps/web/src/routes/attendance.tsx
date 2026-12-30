@@ -7,7 +7,6 @@ import {
   StudentLeaveView,
   type AttendanceView,
 } from '../components/attendance/AttendanceSubViews';
-import { StaffAttendancePunchView } from '../components/staff/StaffAttendancePunchView';
 import { FamilyAttendanceCalendar } from '../components/attendance/FamilyAttendanceCalendar';
 import { FamilyLeaveApplicationsPanel } from '../components/attendance/FamilyLeaveApplicationsPanel';
 import {
@@ -297,14 +296,6 @@ function AttendancePage() {
   React.useEffect(() => {
     document.title = t('page.attendance') + ' – AdarshFlow';
   }, [t]);
-
-  const isStaffPunchView = React.useMemo(() => {
-    try {
-      return new URLSearchParams(location.searchStr || '').get('view') === 'staff-punch';
-    } catch {
-      return false;
-    }
-  }, [location.searchStr]);
 
   const activeView = React.useMemo<AttendanceView>(() => {
     try {
@@ -1042,32 +1033,7 @@ function AttendancePage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {isAdminOrExec && (
-        <div className="shrink-0 flex items-center justify-end gap-2 pb-1">
-          <VFButton
-            size="sm"
-            variant={isStaffPunchView ? 'primary' : 'outline'}
-            className="h-8"
-            onClick={() =>
-              navigate({
-                to: '/attendance',
-                search: (isStaffPunchView ? { view: 'overview' } : { view: 'staff-punch' }) as never,
-              })
-            }
-          >
-            {isStaffPunchView
-              ? isHindi
-                ? 'छात्र उपस्थिति पर लौटें'
-                : 'Back to Student Attendance'
-              : isHindi
-              ? 'स्टाफ उपस्थिति व पंच लॉग'
-              : 'Staff Attendance & Punch Log'}
-          </VFButton>
-        </div>
-      )}
-      {isStaffPunchView ? (
-        <StaffAttendancePunchView />
-      ) : activeView === 'overview' ? (
+      {activeView === 'overview' ? (
         <AttendanceOverviewView
           attendanceRate={`${attendanceRate}%`}
           presentCount={presentCount}
