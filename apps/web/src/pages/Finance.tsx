@@ -220,9 +220,13 @@ const BASE = '/api/v1/finance/';
 export default function Finance({
   activeView: controlledView,
   onNavigateView,
+  initialSearch,
+  initialAutoOpenInvoice,
 }: {
   activeView?: FeeView;
   onNavigateView?: (view: FeeView) => void;
+  initialSearch?: string;
+  initialAutoOpenInvoice?: boolean;
 } = {}) {
   const { lang } = useTranslation();
   const membership = useGlobalStore((s) => s.activeMembership);
@@ -250,6 +254,8 @@ export default function Finance({
       ])}
       controlledView={controlledView}
       onNavigateView={onNavigateView}
+      initialSearch={initialSearch}
+      initialAutoOpenInvoice={initialAutoOpenInvoice}
     />
   );
 }
@@ -257,9 +263,13 @@ export default function Finance({
 function FinanceWorkspace({
   controlledView,
   onNavigateView,
+  initialSearch,
+  initialAutoOpenInvoice,
 }: {
   controlledView?: FeeView;
   onNavigateView?: (view: FeeView) => void;
+  initialSearch?: string;
+  initialAutoOpenInvoice?: boolean;
 }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
@@ -298,7 +308,7 @@ function FinanceWorkspace({
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [isCreateInvoiceOpen, setIsCreateInvoiceOpen] = useState(false);
 
-  // Support direct task shortcut `/finance?action=collect`
+  // Support direct task shortcuts `/finance?action=collect` and `/finance?view=collection&adm=...`
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (new URLSearchParams(window.location.search).get('action') === 'collect') {
@@ -307,6 +317,14 @@ function FinanceWorkspace({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const [didAutoOpenAdm, setDidAutoOpenAdm] = useState(false);
+  useEffect(() => {
+    if (initialSearch) {
+      setSearch(initialSearch);
+      setDidAutoOpenAdm(false);
+    }
+  }, [initialSearch]);
   const [reversingId, setReversingId] = useState<string | null>(null);
   const [fineTargetInvoice, setFineTargetInvoice] = useState<InvoiceRow | null>(null);
   const [fineAmountInput, setFineAmountInput] = useState('');
@@ -1065,6 +1083,15 @@ function FinanceWorkspace({
       .toLowerCase()
       .includes(search.trim().toLowerCase());
   });
+
+  // Auto-open the matching unpaid invoice drawer when navigating from Student Profile / Global Search
+  useEffect(() => {
+    if (!initialAutoOpenInvoice || !initialSearch || didAutoOpenAdm) return;
+    if (invoicesQuery.isPending || visibleInvoices.length === 0) return;
+    const unpaid = visibleInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0);
+    setSelectedInvoiceId((unpaid ?? visibleInvoices[0]).id);
+    setDidAutoOpenAdm(true);
+  }, [initialAutoOpenInvoice, initialSearch, didAutoOpenAdm, invoicesQuery.isPending, visibleInvoices]);
 
   const visibleStructures = (structuresQuery.data ?? []).filter((s) => {
     if (!search.trim()) return true;

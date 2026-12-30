@@ -6,7 +6,7 @@ import { API_ENDPOINTS, MODULE_REGISTRY, canAccessRouteForRoles } from '@vidyafl
 import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
 import { useSchoolDisabledModules } from '../lib/schoolModules';
 import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
-import { apiClient, getAuthToken } from '@vidyafloww/api';
+import { apiClient, extractApiList, getAuthToken } from '@vidyafloww/api';
 import {
   Search,
   LayoutDashboard,
@@ -117,60 +117,143 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
   const [search, setSearch] = React.useState('');
   const [activeCategory, setActiveCategory] = React.useState<'all' | 'modules' | 'actions'>('all');
   const [liveRecords, setLiveRecords] = React.useState<
-    Array<{ id: string; label: string; sublabel: string; route: string; type: 'Student' | 'Faculty' }>
+    Array<{
+      id: string;
+      label: string;
+      sublabel: string;
+      route: string;
+      search?: Record<string, string>;
+      type: 'Student' | 'Faculty' | 'Class';
+      admNo?: string;
+      searchTokens: string;
+    }>
   >([]);
+  const [isSearchingLive, setIsSearchingLive] = React.useState(false);
 
-  // Debounced live search against Django students & staff endpoints
+  const canCollectFees = React.useMemo(
+    () =>
+      isWorkspaceTargetAllowed(
+        '/finance',
+        { effectiveRoles, responsibilities, disabledModules: [], teacherModules, executiveAccess },
+        { view: 'collection', moduleId: 'fees' },
+      ),
+    [effectiveRoles, responsibilities, teacherModules, executiveAccess],
+  );
+
+  // Reset search when closed
   React.useEffect(() => {
-    if (!isOpen || !getAuthToken() || search.trim().length < 2) {
+    if (!isOpen) {
+      setSearch('');
       setLiveRecords([]);
+      setIsSearchingLive(false);
+    }
+  }, [isOpen]);
+
+  // Debounced live search against Django students, staff & classes endpoints
+  React.useEffect(() => {
+    const trimmed = search.trim();
+    if (!isOpen || !getAuthToken() || trimmed.length < 2) {
+      setLiveRecords([]);
+      setIsSearchingLive(false);
       return;
     }
     let cancelled = false;
+    setIsSearchingLive(true);
     const timer = setTimeout(async () => {
       try {
-        const q = encodeURIComponent(search.trim());
         const canSearchStaff = canAccessRouteForRoles('/teachers', effectiveRoles, responsibilities);
-        const [stuRes, staffRes] = await Promise.allSettled([
-          apiClient.get(`${API_ENDPOINTS.STUDENTS.LIST}?search=${q}`),
-          canSearchStaff ? apiClient.get(`${API_ENDPOINTS.STAFF.LIST}?search=${q}`) : Promise.resolve(null),
+        const canSearchClasses = canAccessRouteForRoles('/academics', effectiveRoles, responsibilities);
+        const [stuRes, staffRes, classRes] = await Promise.allSettled([
+          apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { params: { search: trimmed, page_size: 8 } }),
+          canSearchStaff
+            ? apiClient.get(API_ENDPOINTS.STAFF.LIST, { params: { search: trimmed, page_size: 6 } })
+            : Promise.resolve(null),
+          canSearchClasses ? apiClient.get(API_ENDPOINTS.ACADEMICS.CLASSES) : Promise.resolve(null),
         ]);
         if (cancelled) return;
-        const found: Array<{ id: string; label: string; sublabel: string; route: string; type: 'Student' | 'Faculty' }> = [];
+        const found: Array<{
+          id: string;
+          label: string;
+          sublabel: string;
+          route: string;
+          search?: Record<string, string>;
+          type: 'Student' | 'Faculty' | 'Class';
+          admNo?: string;
+          searchTokens: string;
+        }> = [];
         if (stuRes.status === 'fulfilled') {
-          const rows = stuRes.value.data?.results ?? stuRes.value.data?.data ?? [];
-          for (const s of rows.slice(0, 5)) {
+          const rows = extractApiList<Record<string, unknown>>(stuRes.value);
+          for (const s of rows.slice(0, 6)) {
+            const fullName = String(s.full_name || '');
+            const admNo = String(s.admission_number || '');
+            const clsLabel = String(s.class_section_label || '—');
+            const guardian = String(s.primary_guardian_name || '—');
+            const phone = String(s.primary_guardian_phone || s.guardian_phone || '');
             found.push({
-              id: `stu-${s.id}`,
-              label: `${s.full_name} (${s.admission_number})`,
-              sublabel: `Class ${s.class_section_label || '—'} · Guardian: ${s.primary_guardian_name || '—'}`,
+              id: `stu-${String(s.id)}`,
+              label: admNo ? `${fullName} (${admNo})` : fullName,
+              sublabel: `${clsLabel} · ${isHindi ? 'अभिभावक' : 'Guardian'}: ${guardian}${phone ? ` · ${phone}` : ''}`,
               route: `/students/${encodeURIComponent(String(s.id))}`,
               type: 'Student',
+              admNo,
+              searchTokens: `${trimmed} ${fullName} ${admNo} ${clsLabel} ${guardian} ${phone}`,
             });
           }
         }
         if (staffRes.status === 'fulfilled' && staffRes.value) {
-          const rows = staffRes.value.data?.results ?? staffRes.value.data?.data ?? [];
+          const rows = extractApiList<Record<string, unknown>>(staffRes.value);
           for (const st of rows.slice(0, 5)) {
+            const fullName = String(st.full_name || '');
+            const empCode = String(st.employee_code || '');
+            const desig = String(st.designation_title || 'Staff');
+            const dept = String(st.department_name || 'General');
             found.push({
-              id: `staff-${st.id}`,
-              label: `${st.full_name} (${st.employee_code})`,
-              sublabel: `${st.designation_title || 'Staff'} · ${st.department_name || 'General'}`,
+              id: `staff-${String(st.id)}`,
+              label: empCode ? `${fullName} (${empCode})` : fullName,
+              sublabel: `${desig} · ${dept}`,
               route: `/teachers/${encodeURIComponent(String(st.id))}`,
               type: 'Faculty',
+              searchTokens: `${trimmed} ${fullName} ${empCode} ${desig} ${dept}`,
             });
+          }
+        }
+        if (classRes.status === 'fulfilled' && classRes.value) {
+          const qLower = trimmed.toLowerCase();
+          const rows = extractApiList<Record<string, unknown>>(classRes.value);
+          for (const cls of rows) {
+            const clsName = String(cls.name || '');
+            const stage = String(cls.stage || '');
+            const mentor = String(cls.class_mentor_name || '');
+            if (
+              clsName.toLowerCase().includes(qLower) ||
+              stage.toLowerCase().includes(qLower) ||
+              mentor.toLowerCase().includes(qLower)
+            ) {
+              found.push({
+                id: `cls-${String(cls.id)}`,
+                label: clsName,
+                sublabel: `${stage || 'Class'}${mentor ? ` · Mentor: ${mentor}` : ''}`,
+                route: '/academics',
+                search: { view: 'classes' },
+                type: 'Class',
+                searchTokens: `${trimmed} ${clsName} ${stage} ${mentor}`,
+              });
+            }
+            if (found.filter((f) => f.type === 'Class').length >= 4) break;
           }
         }
         setLiveRecords(found);
       } catch {
         if (!cancelled) setLiveRecords([]);
+      } finally {
+        if (!cancelled) setIsSearchingLive(false);
       }
-    }, 250);
+    }, 220);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [search, isOpen, effectiveRoles, responsibilities]);
+  }, [search, isOpen, effectiveRoles, responsibilities, isHindi]);
 
   const disabledModules = useSchoolDisabledModules(
     activeMembership?.school_id || currentUser?.active_school_id || 'platform'
@@ -452,6 +535,13 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                 <p className="text-xs text-muted-foreground">{isHindi ? "स्टूडेंट्स, अटेंडेंस, टीचर्स, रिपोर्ट्स या सेटिंग्स सर्च करके देखें" : 'Try searching for "Students", "Attendance", "Teachers", "Reports" or "Settings"'}</p>
               </Command.Empty>
 
+              {isSearchingLive && (
+                <div className="px-3 py-2 text-xs text-muted-foreground flex items-center gap-2">
+                  <span className="h-3 w-3 rounded-full border-2 border-primary border-t-transparent animate-spin inline-block" />
+                  <span>{isHindi ? 'रिकॉर्ड खोजे जा रहे हैं...' : 'Searching students, staff & classes...'}</span>
+                </div>
+              )}
+
               {liveRecords.length > 0 && (
                 <Command.Group
                   heading={isHindi ? 'लाइव डेटाबेस रिजल्ट्स' : 'Live Institutional Records'}
@@ -460,24 +550,51 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                   {liveRecords.map((rec) => (
                     <Command.Item
                       key={rec.id}
-                      value={`${rec.label} ${rec.sublabel} ${rec.type}`}
+                      value={`${rec.label} ${rec.sublabel} ${rec.type} ${rec.searchTokens}`}
                       onSelect={() => {
-                        navigate({ to: rec.route });
+                        navigate({
+                          to: rec.route as never,
+                          search: (rec.search ?? {}) as never,
+                        });
                         onClose();
                       }}
                       className="w-full flex items-center gap-3 px-3 py-2 rounded-[4px] transition-all outline-none text-xs text-left cursor-pointer border border-transparent data-[selected=true]:bg-slate-100 data-[selected=true]:border-border text-foreground hover:bg-slate-50"
                     >
                       <div className="h-8 w-8 rounded-[4px] flex items-center justify-center shrink-0 bg-orange-50 border border-orange-200 text-primary">
-                        {rec.type === 'Student' ? <GraduationCap className="h-4 w-4" /> : <Users className="h-4 w-4" />}
+                        {rec.type === 'Student' ? (
+                          <GraduationCap className="h-4 w-4" />
+                        ) : rec.type === 'Faculty' ? (
+                          <Users className="h-4 w-4" />
+                        ) : (
+                          <School className="h-4 w-4" />
+                        )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-bold text-foreground truncate leading-tight">{rec.label}</p>
                         <p className="text-[11px] text-muted-foreground truncate">{rec.sublabel}</p>
                       </div>
-                      <VFBadge variant="outline" className="text-[10px] font-semibold px-2 py-0.5 bg-slate-50">
+                      {rec.type === 'Student' && rec.admNo && canCollectFees && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate({
+                              to: '/finance' as never,
+                              search: { view: 'collection', adm: rec.admNo } as never,
+                            });
+                            onClose();
+                          }}
+                          className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-bold shrink-0 cursor-pointer"
+                          title={isHindi ? 'इस छात्र का शुल्क जमा करें' : 'Collect fee for this student'}
+                        >
+                          <CreditCard className="h-3 w-3" />
+                          {isHindi ? 'फीस भरें' : 'Pay Fee'}
+                        </button>
+                      )}
+                      <VFBadge variant="outline" className="text-[10px] font-semibold px-2 py-0.5 bg-slate-50 shrink-0">
                         {rec.type}
                       </VFBadge>
-                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     </Command.Item>
                   ))}
                 </Command.Group>
