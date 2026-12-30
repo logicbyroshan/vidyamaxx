@@ -182,7 +182,12 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(canAccessRoute('/audit', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/license', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/settings', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
-    expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/teaching', ROLES.PRINCIPAL)).toBe(false);
+    expect(canAccessRoute('/attendance', ROLES.PRINCIPAL)).toBe(false);
+    expect(canAccessRoute('/attendance', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/examinations', ROLES.PRINCIPAL)).toBe(false);
+    expect(canAccessRoute('/examinations', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/students', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/accounting', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
