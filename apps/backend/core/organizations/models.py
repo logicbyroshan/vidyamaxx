@@ -9,11 +9,23 @@ from django.utils import timezone
 from common.models import TimestampedModel
 
 
+SCHOOL_BASE_ROLES = ("PRINCIPAL", "TEACHER", "STUDENT", "PARENT")
+SINGLE_SCHOOL_ADMIN_ROLES = ("SCHOOL_ADMIN", "SCHOOL_EXECUTIVE")
+MULTI_SCHOOL_ADMIN_ROLES = ("PLATFORM_ADMIN", "PLATFORM_EXECUTIVE")
+
+
 class CustomerTenant(TimestampedModel):
     """
     SaaS customer organization owning one or more Schools.
-    Managed by a Platform Admin and optionally delegated Platform Executives.
+    Provisioned by the seller in either:
+      - single_school: SCHOOL_ADMIN (+ optional SCHOOL_EXECUTIVE)
+      - multi_school:  PLATFORM_ADMIN (+ optional PLATFORM_EXECUTIVE)
+    The 4 school-side roles (PRINCIPAL, TEACHER, STUDENT, PARENT) are always common.
     """
+
+    class ProvisioningMode(models.TextChoices):
+        SINGLE_SCHOOL = "single_school", "Single School"
+        MULTI_SCHOOL = "multi_school", "Multi School"
 
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=100, unique=True)
@@ -28,12 +40,28 @@ class CustomerTenant(TimestampedModel):
     contact_phone = models.CharField(max_length=20, blank=True, default="")
     gstin = models.CharField(max_length=20, blank=True, default="")
     billing_address = models.TextField(blank=True, default="")
+    provisioning_mode = models.CharField(
+        max_length=24,
+        choices=ProvisioningMode.choices,
+        default=ProvisioningMode.SINGLE_SCHOOL,
+    )
+    enabled_admin_roles = models.JSONField(default=list, blank=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
         db_table = "core_customer_tenant"
         verbose_name = "Customer Tenant"
         verbose_name_plural = "Customer Tenants"
+
+    def get_allowed_roles(self) -> list[str]:
+        admin = list(self.enabled_admin_roles or [])
+        if not admin:
+            admin = (
+                list(MULTI_SCHOOL_ADMIN_ROLES)
+                if self.provisioning_mode == self.ProvisioningMode.MULTI_SCHOOL
+                else list(SINGLE_SCHOOL_ADMIN_ROLES)
+            )
+        return list(SCHOOL_BASE_ROLES) + admin
 
     def __str__(self):
         return f"{self.name} ({self.slug})"

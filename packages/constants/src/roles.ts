@@ -22,12 +22,13 @@ export const TIER_LABELS: Record<UserTier, string> = {
 };
 
 export const ROLES = {
-  // Platform Tier
+  // Platform Tier (multi-school mode)
   PLATFORM_ADMIN: 'PLATFORM_ADMIN',
   PLATFORM_EXECUTIVE: 'PLATFORM_EXECUTIVE',
-  // School Tier
+  // School Tier (single-school admin roles + always-enabled Principal)
   SCHOOL_ADMIN: 'SCHOOL_ADMIN',
   SCHOOL_EXECUTIVE: 'SCHOOL_EXECUTIVE',
+  PRINCIPAL: 'PRINCIPAL',
   // Teacher Tier
   TEACHER: 'TEACHER',
   // End-User Tier
@@ -39,11 +40,29 @@ export const ROLES = {
 
 export type Role = (typeof ROLES)[keyof typeof ROLES];
 
+export const SCHOOL_BASE_ROLES: Role[] = [
+  ROLES.PRINCIPAL,
+  ROLES.TEACHER,
+  ROLES.STUDENT,
+  ROLES.PARENT,
+];
+
+export const SINGLE_SCHOOL_ADMIN_ROLES: Role[] = [
+  ROLES.SCHOOL_ADMIN,
+  ROLES.SCHOOL_EXECUTIVE,
+];
+
+export const MULTI_SCHOOL_ADMIN_ROLES: Role[] = [
+  ROLES.PLATFORM_ADMIN,
+  ROLES.PLATFORM_EXECUTIVE,
+];
+
 export const ROLE_LABELS: Record<Role, string> = {
   [ROLES.PLATFORM_ADMIN]: 'Platform Admin',
   [ROLES.PLATFORM_EXECUTIVE]: 'Platform Executive',
   [ROLES.SCHOOL_ADMIN]: 'School Admin',
   [ROLES.SCHOOL_EXECUTIVE]: 'School Executive',
+  [ROLES.PRINCIPAL]: 'Principal',
   [ROLES.TEACHER]: 'Teacher',
   [ROLES.STUDENT]: 'Student',
   [ROLES.PARENT]: 'Parent',
@@ -55,6 +74,7 @@ export const ROLE_TIERS: Record<Role, UserTier> = {
   [ROLES.PLATFORM_EXECUTIVE]: USER_TIERS.PLATFORM,
   [ROLES.SCHOOL_ADMIN]: USER_TIERS.SCHOOL,
   [ROLES.SCHOOL_EXECUTIVE]: USER_TIERS.SCHOOL,
+  [ROLES.PRINCIPAL]: USER_TIERS.SCHOOL,
   [ROLES.TEACHER]: USER_TIERS.TEACHER,
   [ROLES.STUDENT]: USER_TIERS.END_USER,
   [ROLES.PARENT]: USER_TIERS.END_USER,
@@ -82,6 +102,7 @@ const ALL_ROLES: Role[] = [
   ROLES.PLATFORM_EXECUTIVE,
   ROLES.SCHOOL_ADMIN,
   ROLES.SCHOOL_EXECUTIVE,
+  ROLES.PRINCIPAL,
   ROLES.TEACHER,
   ROLES.STUDENT,
   ROLES.PARENT,
@@ -96,6 +117,7 @@ const PLATFORM_ONLY: Role[] = [
 const SCHOOL_ONLY: Role[] = [
   ROLES.SCHOOL_ADMIN,
   ROLES.SCHOOL_EXECUTIVE,
+  ROLES.PRINCIPAL,
 ];
 
 /**
@@ -118,14 +140,14 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/reports': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.TEACHER] },
   // Teacher / classroom modules
   '/attendance': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
-  '/timetable': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/timetable': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/calendar': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
-  '/academics': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT] },
-  '/teaching': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER] },
-  '/homework': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
-  '/examinations': { roles: [ROLES.SCHOOL_ADMIN, ROLES.TEACHER] },
+  '/academics': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.STUDENT] },
+  '/teaching': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER] },
+  '/homework': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/examinations': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER] },
   '/leave': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
-  // School operational modules (School Admin / School Executive; Teachers gain these when also marked Executive)
+  // School operational modules (School Admin / School Executive / Principal; Teachers gain these when also marked Executive)
   '/teachers': { roles: SCHOOL_ONLY },
   '/admissions': { roles: SCHOOL_ONLY },
   '/enquiries': { roles: SCHOOL_ONLY },
@@ -134,9 +156,9 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/shortcuts': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY] },
   // School Admin & Executive admin/doc tools
   '/payroll': { roles: SCHOOL_ONLY },
-  '/accounting': { roles: [ROLES.SCHOOL_ADMIN] },
-  '/scheduler': { roles: [ROLES.SCHOOL_ADMIN] },
-  '/school-profile': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN] },
+  '/accounting': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL] },
+  '/scheduler': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL] },
+  '/school-profile': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL] },
   '/login': { roles: ALL_ROLES },
   // Platform Tier governance
   '/modules': { roles: PLATFORM_ONLY },
@@ -270,6 +292,7 @@ export function formatEffectiveRoleLabels(roles: Role[]): string {
     ROLES.PLATFORM_EXECUTIVE,
     ROLES.SCHOOL_ADMIN,
     ROLES.SCHOOL_EXECUTIVE,
+    ROLES.PRINCIPAL,
     ROLES.TEACHER,
     ROLES.STUDENT,
     ROLES.PARENT,
