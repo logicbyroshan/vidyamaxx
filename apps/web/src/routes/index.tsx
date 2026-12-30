@@ -39,7 +39,6 @@ import {
 } from 'lucide-react';
 import {
   useGlobalStore,
-  DEFAULT_DASHBOARD_KPIS,
   getEffectiveUserRoles,
 } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -990,11 +989,33 @@ interface SchoolSummary {
   total_staff?: number;
   active_staff?: number;
   total_classes?: number;
+  total_sections?: number;
   open_grievances?: number;
   pending_admissions?: number;
   daily_attendance_pct?: string;
   attendance_date?: string | null;
+  student_present_count?: number;
+  student_total_count?: number;
+  staff_present_count?: number;
+  staff_total_count?: number;
+  staff_attendance_date?: string | null;
+  teachers_on_leave_count?: number;
+  pending_staff_leaves_count?: number;
+  pending_student_leaves_count?: number;
   fee_collection_status?: string | null;
+  fee_collection_pct?: number | null;
+  fee_total_assessed_inr?: string;
+  fee_total_paid_inr?: string;
+  fee_total_due_inr?: string;
+  total_expenses_inr?: string;
+  recent_expenses?: {
+    id: string;
+    entry_number: string;
+    entry_date: string;
+    account_name: string;
+    description: string;
+    amount_inr: string;
+  }[];
   attendance_exceptions?: {
     id: string;
     student: string;
@@ -1007,7 +1028,7 @@ interface SchoolSummary {
 
 function SchoolDashboard() {
   const {
-    dashboardKpiOrder, dashboardShortcuts, activeSession, activeMembership, activeBranchId,
+    dashboardShortcuts, activeSession, activeMembership, activeBranchId,
   } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
@@ -1038,64 +1059,123 @@ function SchoolDashboard() {
     },
   });
   const data = summary.data;
-  const attendance = data?.attendance_date ? data.daily_attendance_pct : undefined;
-  const currentKpis = dashboardKpiOrder?.length === 4 ? dashboardKpiOrder : DEFAULT_DASHBOARD_KPIS;
-  const kpis = {
-    students: { title: t('nav.students'), value: data?.total_students, icon: GraduationCap, accent: 'blue', route: '/students' },
-    teachers: { title: tr('Staff & HR', 'स्टाफ व HR'), value: data?.total_staff, icon: Users, accent: 'cyan', route: '/teachers' },
-    attendance: { title: t('nav.attendance'), value: attendance, icon: CalendarCheck, accent: 'emerald', route: '/attendance' },
-    admissions: { title: tr('Pending admissions', 'लंबित प्रवेश'), value: data?.pending_admissions, icon: UserPlus, accent: 'purple', route: '/admissions' },
-  } as const;
   const formatNumber = (value: number) => value.toLocaleString(isHindi ? 'hi-IN' : 'en-IN');
-  const metrics = currentKpis.map((item) => {
-    const id = item === 'staff' ? 'teachers' : item;
-    const kpi = kpis[id as keyof typeof kpis];
-    if (!kpi || !canOpen(kpi.route) || (kpi.value === undefined && !summary.isPending)) return null;
-    const Icon = kpi.icon;
-    return (
-      <Link key={id} to={kpi.route} className="block group/kpi focus:outline-none">
+  const formatInr = (raw: string | number | undefined) => {
+    const n = Number(raw ?? 0);
+    if (!Number.isFinite(n)) return '₹0';
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
+  };
+  const studentAttText =
+    data?.student_total_count && data.student_total_count > 0
+      ? `${formatNumber(data.student_present_count ?? 0)} / ${formatNumber(data.student_total_count)}`
+      : data?.attendance_date
+        ? data.daily_attendance_pct ?? '—'
+        : '—';
+  const staffAttText =
+    data?.staff_total_count && data.staff_total_count > 0
+      ? `${formatNumber(data.staff_present_count ?? 0)} / ${formatNumber(data.staff_total_count)}`
+      : '—';
+
+  const metrics = [
+    canOpen('/students') && (
+      <Link key="students" to="/students" className="block group/kpi focus:outline-none">
         <VFStatCard
-          title={kpi.title}
-          value={typeof kpi.value === 'number' ? formatNumber(kpi.value) : kpi.value ?? '—'}
-          accentColor={kpi.accent}
-          icon={<Icon className="h-5 w-5" />}
+          title={t('nav.students')}
+          value={data?.total_students !== undefined ? formatNumber(data.total_students) : '—'}
+          accentColor="blue"
+          icon={<GraduationCap className="h-5 w-5" />}
           isLoading={summary.isPending}
           className="h-full transition-colors group-hover/kpi:border-primary/60"
         />
       </Link>
-    );
-  });
+    ),
+    canOpen('/teachers') && (
+      <Link key="staff" to="/teachers" className="block group/kpi focus:outline-none">
+        <VFStatCard
+          title={tr('Total Staff', 'कुल स्टाफ')}
+          value={data?.total_staff !== undefined ? formatNumber(data.total_staff) : '—'}
+          accentColor="cyan"
+          icon={<Users className="h-5 w-5" />}
+          isLoading={summary.isPending}
+          className="h-full transition-colors group-hover/kpi:border-primary/60"
+        />
+      </Link>
+    ),
+    canOpen('/attendance') && (
+      <Link key="student-att" to="/attendance" search={{ view: 'overview' } as never} className="block group/kpi focus:outline-none">
+        <VFStatCard
+          title={tr('Student Attendance', 'छात्र उपस्थिति')}
+          value={studentAttText}
+          accentColor="emerald"
+          icon={<CalendarCheck className="h-5 w-5" />}
+          isLoading={summary.isPending}
+          className="h-full transition-colors group-hover/kpi:border-primary/60"
+        />
+      </Link>
+    ),
+    canOpen('/teachers') && (
+      <Link key="staff-att" to="/teachers" search={{ view: 'attendance' } as never} className="block group/kpi focus:outline-none">
+        <VFStatCard
+          title={tr('Staff Attendance', 'स्टाफ उपस्थिति')}
+          value={staffAttText}
+          accentColor="amber"
+          icon={<Clock className="h-5 w-5" />}
+          isLoading={summary.isPending}
+          className="h-full transition-colors group-hover/kpi:border-primary/60"
+        />
+      </Link>
+    ),
+  ].filter(Boolean);
 
   React.useEffect(() => {
     document.title = t('page.dashboard') + ' – AdarshFlow';
   }, [t]);
 
-  const attendanceDescription = data?.attendance_date
-    ? new Intl.DateTimeFormat(isHindi ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(data.attendance_date))
-    : tr('No daily attendance register recorded.', 'दैनिक उपस्थिति रजिस्टर दर्ज नहीं है।');
+  const feePaidNum = Number(data?.fee_total_paid_inr ?? 0);
+  const feeDueNum = Number(data?.fee_total_due_inr ?? 0);
+  const feeAssessedNum = Number(data?.fee_total_assessed_inr ?? (feePaidNum + feeDueNum));
+  const feePct = typeof data?.fee_collection_pct === 'number'
+    ? data.fee_collection_pct
+    : feeAssessedNum > 0
+      ? Math.round((feePaidNum / feeAssessedNum) * 1000) / 10
+      : 0;
+  const recentExpenses = data?.recent_expenses ?? [];
+  const totalExpensesNum = Number(data?.total_expenses_inr ?? 0);
+
   const rows = [
-    { route: '/academics', label: t('nav.academics'), icon: School, value: data?.total_classes,
-      detail: tr('Classes', 'कक्षाएँ') },
-    { route: '/admissions', label: t('nav.admissions'), icon: UserPlus, value: data?.pending_admissions,
-      detail: tr('Pending applications', 'लंबित आवेदन') },
-    { route: '/complaints', label: t('nav.complaints'), icon: MessageSquareWarning, value: data?.open_grievances,
-      detail: tr('Open complaints', 'खुली शिकायतें') },
-    { route: '/finance', label: t('nav.finance'), icon: Wallet, value: data?.fee_collection_status === 'On Track'
-      ? tr('On track', 'लक्ष्य पर') : data?.fee_collection_status === 'Attention Needed'
-        ? tr('Attention needed', 'ध्यान दें') : undefined,
-      detail: data?.fee_collection_status === null ? tr('No fees assessed', 'कोई शुल्क निर्धारित नहीं है') : tr('Collection status', 'संग्रह स्थिति') },
+    {
+      route: '/leave',
+      label: tr('Staff on Leave', 'अवकाश पर स्टाफ'),
+      icon: CalendarOff,
+      value: data?.teachers_on_leave_count ?? 0,
+      detail: data?.pending_staff_leaves_count
+        ? tr(`${data.pending_staff_leaves_count} pending request(s)`, `${data.pending_staff_leaves_count} लंबित आवेदन`)
+        : tr('Approved today', 'आज स्वीकृत'),
+    },
+    {
+      route: '/academics',
+      label: tr('Classes / Sections', 'कक्षाएँ / अनुभाग'),
+      icon: School,
+      value: data?.total_classes !== undefined
+        ? `${formatNumber(data.total_classes)} / ${formatNumber(data.total_sections ?? 0)}`
+        : '—',
+      detail: tr('Active academic units', 'सक्रिय कक्षा संरचना'),
+    },
+    {
+      route: '/admissions',
+      label: t('nav.admissions'),
+      icon: UserPlus,
+      value: data?.pending_admissions ?? 0,
+      detail: tr('Pending applications', 'लंबित आवेदन'),
+    },
+    {
+      route: '/complaints',
+      label: t('nav.complaints'),
+      icon: MessageSquareWarning,
+      value: data?.open_grievances ?? 0,
+      detail: tr('Open complaints', 'खुली शिकायतें'),
+    },
   ].filter((row) => canOpen(row.route));
-  const visibleAttendance = canOpen('/attendance');
-  const attPctNumeric = parseFloat(String(attendance ?? '').replace(/[^0-9.]/g, ''));
-  const hasAttPct = Number.isFinite(attPctNumeric);
-  const attExceptions = data?.attendance_exceptions ?? [];
-  const attTone = !hasAttPct
-    ? 'slate'
-    : attPctNumeric >= 90
-      ? 'emerald'
-      : attPctNumeric >= 75
-        ? 'amber'
-        : 'rose';
   const shortcutItems = React.useMemo(() => {
     const ids = [...(dashboardShortcuts ?? [])];
     if (hasDualTeacherExecutive) {
@@ -1180,159 +1260,124 @@ function SchoolDashboard() {
             </div>
           ) : (
             <>
-              {visibleAttendance && (
+              {summary.isPending && !data ? (
+                <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
+                  <VFLoadingList rows={4} showIcon showBadge />
+                </VFCard>
+              ) : (
                 <VFCard
-                  title={
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="h-6 w-6 rounded-[4px] border border-emerald-800 bg-emerald-700 text-white flex items-center justify-center shrink-0">
-                        <CalendarCheck className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="truncate">{t('nav.attendance')}</span>
-                      {data?.attendance_date && (
-                        <VFBadge variant="outline" className="text-[10px] font-mono rounded-[3px] shrink-0">
-                          {attendanceDescription}
-                        </VFBadge>
-                      )}
-                    </div>
-                  }
-                  headerClassName="px-3.5 py-2.5 shrink-0"
+                  title={tr('Campus Snapshot', 'कैंपस सारांश')}
+                  headerClassName="px-3.5 py-2.5"
                   bodyClassName="p-3 space-y-3"
                   className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0"
                   actions={
-                    <Link
-                      to="/attendance"
-                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[4px] border border-orange-700 bg-primary hover:bg-orange-700 text-[11px] font-bold text-white transition-colors shrink-0"
-                    >
-                      {tr('Open Register', 'रजिस्टर खोलें')}
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
+                    canOpen('/finance') ? (
+                      <Link
+                        to="/finance"
+                        className="text-[11px] font-bold text-primary hover:underline whitespace-nowrap"
+                      >
+                        {tr('Open Finance →', 'वित्त खोलें →')}
+                      </Link>
+                    ) : undefined
                   }
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-3 items-stretch gap-3">
-                    <div className="h-full min-h-[68px] rounded-[4px] border border-border bg-white px-3.5 py-2.5 flex items-center gap-3">
-                      <div className="h-11 w-11 shrink-0 flex items-center justify-center">
-                        <svg viewBox="0 0 44 44" className="h-full w-full" aria-hidden="true">
-                          <rect x="3" y="3" width="38" height="38" rx="3" fill="none" stroke="#e2e8f0" strokeWidth="5" />
-                          <rect
-                            x="3"
-                            y="3"
-                            width="38"
-                            height="38"
-                            rx="3"
-                            fill="none"
-                            pathLength={100}
-                            stroke={
-                              attTone === 'emerald'
-                                ? '#059669'
-                                : attTone === 'amber'
-                                  ? '#d97706'
-                                  : attTone === 'rose'
-                                    ? '#e11d48'
-                                    : '#94a3b8'
-                            }
-                            strokeWidth="5"
-                            strokeLinecap="butt"
-                            strokeDasharray={`${Math.min(100, Math.max(0, hasAttPct ? attPctNumeric : 0))} 100`}
-                          />
-                        </svg>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-muted-foreground leading-none">
-                          {tr('Attendance Rate', 'उपस्थिति दर')}
-                        </p>
-                        <p
-                          className={cn(
-                            'text-lg font-bold tabular-nums leading-tight mt-1',
-                            attTone === 'emerald' && 'text-emerald-800',
-                            attTone === 'amber' && 'text-amber-800',
-                            attTone === 'rose' && 'text-rose-800',
-                            attTone === 'slate' && 'text-foreground',
-                          )}
-                        >
-                          {attendance ?? '—'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="h-full min-h-[68px] rounded-[4px] border border-border bg-white px-3.5 py-2.5 flex flex-col justify-center">
-                      <span className="text-[11px] font-medium text-muted-foreground leading-none">{tr('Exceptions', 'अपवाद')}</span>
-                      <span className={cn('text-lg font-bold tabular-nums leading-tight mt-1', attExceptions.length > 0 ? 'text-rose-700' : 'text-emerald-700')}>
-                        {attExceptions.length}
-                      </span>
-                    </div>
-                    <div className="h-full min-h-[68px] rounded-[4px] border border-border bg-white px-3.5 py-2.5 flex flex-col justify-center">
-                      <span className="text-[11px] font-medium text-muted-foreground leading-none">{tr('Register Date', 'रजिस्टर तिथि')}</span>
-                      <span className="text-xs font-bold text-foreground truncate mt-1.5">{data?.attendance_date ? attendanceDescription : tr('Not marked', 'दर्ज नहीं')}</span>
-                    </div>
-                  </div>
-
-                  {attExceptions.length > 0 ? (
-                    <ul className="divide-y divide-border rounded-[4px] border border-border overflow-hidden">
-                      {attExceptions.slice(0, 4).map((exception) => (
-                        <li
-                          key={exception.id}
-                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-white hover:bg-slate-50 transition-colors"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-foreground">{exception.student}</p>
-                            <p className="truncate text-[11px] text-muted-foreground">
-                              {[exception.class_section, exception.roll_number, exception.remarks].filter(Boolean).join(' · ')}
+                  {/* Fee Collection Summary */}
+                  {canOpen('/finance') && (
+                    <div className="rounded-[4px] border border-border bg-slate-50/70 p-3 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="h-7 w-7 rounded-[4px] border border-emerald-200 bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                            <Wallet className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <p className="text-xs font-bold text-foreground leading-none">{tr('Fee Collection Overview', 'शुल्क संग्रह सारांश')}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                              {tr(`Assessed: ${formatInr(feeAssessedNum)}`, `कुल निर्धारित: ${formatInr(feeAssessedNum)}`)}
                             </p>
                           </div>
-                          <VFBadge variant={exception.severity === 'danger' ? 'danger' : 'warning'} className="shrink-0 rounded-[3px] text-[10px]">
-                            {exception.severity === 'danger' ? tr('Alert', 'चेतावनी') : tr('Note', 'सूचना')}
-                          </VFBadge>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <div className="flex items-center justify-between gap-3 rounded-[4px] border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
-                        <span className="text-xs font-semibold text-emerald-900 truncate">
-                          {attendance
-                            ? tr('All clear — no attendance exceptions recorded today.', 'सब सामान्य — आज कोई उपस्थिति अपवाद दर्ज नहीं है।')
-                            : tr('No attendance register recorded yet for today.', 'आज के लिए अभी उपस्थिति दर्ज नहीं हुई है।')}
-                        </span>
+                        </div>
+                        <VFBadge variant={feePct >= 80 ? 'success' : 'warning'} className="font-mono text-[11px]">
+                          {feePct.toFixed(1)}%
+                        </VFBadge>
                       </div>
-                      <Link
-                        to="/attendance"
-                        search={{ view: 'students' } as never}
-                        className="text-[11px] font-bold text-emerald-800 hover:underline whitespace-nowrap shrink-0"
-                      >
-                        {tr('Mark now', 'अभी दर्ज करें')}
-                      </Link>
+                      <div className="h-2 w-full rounded-[3px] bg-slate-200 overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-600 transition-all"
+                          style={{ width: `${Math.min(100, Math.max(0, feePct))}%` }}
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                        <div className="rounded-[4px] border border-emerald-200 bg-white px-3 py-2 flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-emerald-800">{tr('Collected', 'संग्रहीत')}</span>
+                          <span className="text-sm font-black font-mono tabular-nums text-emerald-900">{formatInr(feePaidNum)}</span>
+                        </div>
+                        <div className="rounded-[4px] border border-amber-200 bg-white px-3 py-2 flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-amber-800">{tr('Yet to Collect', 'शेष वसूली')}</span>
+                          <span className="text-sm font-black font-mono tabular-nums text-amber-900">{formatInr(feeDueNum)}</span>
+                        </div>
+                      </div>
                     </div>
                   )}
-                </VFCard>
-              )}
 
-              {summary.isPending && !data ? (
-                <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
-                  <VFLoadingList rows={3} showIcon showBadge />
-                </VFCard>
-              ) : rows.length > 0 && (
-                <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {rows.map(({ route, label, icon: Icon, value, detail }) => (
-                      <Link
-                        key={route}
-                        to={route}
-                        className="flex items-center gap-3 p-2.5 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
-                      >
-                        <span className="h-8 w-8 rounded-[4px] border border-orange-200 bg-orange-50 text-primary flex items-center justify-center shrink-0">
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-bold text-foreground">{label}</p>
-                          {detail && <p className="truncate text-[11px] text-muted-foreground">{detail}</p>}
+                  {/* Core Operational Counters (Leave, Classes/Sections, Admissions, Complaints) */}
+                  {rows.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {rows.map(({ route, label, icon: Icon, value, detail }) => (
+                        <Link
+                          key={route}
+                          to={route}
+                          className="flex items-center gap-3 p-2.5 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
+                        >
+                          <span className="h-8 w-8 rounded-[4px] border border-orange-200 bg-orange-50 text-primary flex items-center justify-center shrink-0">
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-bold text-foreground">{label}</p>
+                            {detail && <p className="truncate text-[11px] text-muted-foreground">{detail}</p>}
+                          </div>
+                          <span className="text-sm font-black font-mono tabular-nums text-foreground shrink-0">
+                            {value === undefined ? '—' : typeof value === 'number' ? formatNumber(value) : value}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Recent Spending / Expenses */}
+                  {canOpen('/accounting') && (
+                    <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                      <div className="px-3 py-2 border-b border-border bg-slate-50/70 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <ScrollText className="h-3.5 w-3.5 text-slate-600" />
+                          <span className="text-xs font-bold text-foreground">{tr('Recent Spending & Expenses', 'हालिया व्यय विवरण')}</span>
                         </div>
-                        <span className="text-sm font-black font-mono tabular-nums text-foreground shrink-0">
-                          {value === undefined ? '—' : typeof value === 'number' ? formatNumber(value) : value}
+                        <span className="text-[11px] font-mono font-bold text-rose-700">
+                          {tr('Total:', 'कुल:')} {formatInr(totalExpensesNum)}
                         </span>
-                      </Link>
-                    ))}
-                  </div>
+                      </div>
+                      {recentExpenses.length === 0 ? (
+                        <div className="px-3 py-4 text-xs text-muted-foreground text-center">
+                          {tr('No expense entries recorded yet in Accounting.', 'लेखांकन में अभी कोई व्यय दर्ज नहीं है।')}
+                        </div>
+                      ) : (
+                        <ul className="divide-y divide-border">
+                          {recentExpenses.map((exp) => (
+                            <li key={exp.id} className="px-3 py-2 flex items-center justify-between gap-3 text-xs hover:bg-slate-50">
+                              <div className="min-w-0 flex-1">
+                                <p className="font-bold text-foreground truncate">{exp.description || exp.account_name}</p>
+                                <p className="text-[11px] text-muted-foreground truncate">
+                                  {exp.account_name} · {exp.entry_date}
+                                </p>
+                              </div>
+                              <span className="font-mono font-black text-rose-700 whitespace-nowrap shrink-0">
+                                {formatInr(exp.amount_inr)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </VFCard>
               )}
 
